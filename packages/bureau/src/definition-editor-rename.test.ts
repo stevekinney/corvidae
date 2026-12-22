@@ -138,9 +138,10 @@ describe('renaming a saved agent', () => {
   });
 
   it.each([
-    ['nobody in particular', 'anonymous:local', UNKNOWN],
-    ['somebody else', ALICE, person(ALICE)],
-  ])('drops a renamer left behind when %s starts the change', async (_name, actor, editor) => {
+    ['nobody in particular starts the change', 'anonymous:local', UNKNOWN, false],
+    ['somebody else starts the change', ALICE, person(ALICE), false],
+    ['the new renamer cannot be recorded', ALICE, UNKNOWN, true],
+  ])('drops a renamer left behind when %s', async (_name, actor, editor, stopped) => {
     const { world, rename, editorOf, expectedHash } = await start();
     // What a refused change, or a stop before its journal, leaves behind.
     const intent = { from: 'researcher', to: 'scholar', sourceHash: expectedHash };
@@ -151,6 +152,7 @@ describe('renaming a saved agent', () => {
     });
     const key = 'bureau-definition-editor:v1:rename:researcher';
     await world.storage.put(key, new TextEncoder().encode(left));
+    if (stopped) world.stopRecording(key);
     await rename(actor);
     expect(await editorOf()).toEqual(editor);
   });

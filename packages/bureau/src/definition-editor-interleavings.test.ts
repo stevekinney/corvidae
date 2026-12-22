@@ -11,6 +11,8 @@ import { encode, KEYS } from '@lostgradient/weft';
 import { HOOK_KEY_PREFIX } from './hooks/hook-store.ts';
 import { harness } from './hooks/hooks-reactions.test-support.ts';
 import { storedScheduleState } from './schedule-editor.ts';
+import { createTemporalBureauExecution } from './temporal/driver.ts';
+import { createFakeTemporal } from './temporal/fake-temporal.test-support.ts';
 import {
   agentDefinition,
   ALICE,
@@ -281,7 +283,7 @@ describe('content changed back after stops', () => {
 
 describe('a schedule that fired', () => {
   it('answers for the input the run received until the schedule is edited', async () => {
-    const world = await start({ overrides: { maintenance: 'manual' } });
+    const world = await start();
     const { bureau } = world;
     const summary = await bureau.schedules.create(
       { agentName: 'writer', input: 'check in', spec: '1h' },
@@ -301,6 +303,35 @@ describe('a schedule that fired', () => {
     const other = { spec: '1h', input: 'other' };
     await bureau.schedules.update(summary!.id, other, { actor: { principal: BOB } });
     expect(await read()).toEqual(UNKNOWN);
+  });
+});
+
+describe('a schedule the execution engine runs', () => {
+  it('reads unknown', async () => {
+    const execution = createTemporalBureauExecution({
+      client: createFakeTemporal().client,
+      taskQueue: 'queue',
+      resolveAgent: () => ({ revision: 'r1', maximumSteps: 1 }),
+    });
+    const world = await start({ overrides: { execution, id: 'temporal-bureau' } });
+    const created = await world.bureau.schedules.create(
+      { agentName: 'writer', input: 'x', spec: '1h' },
+      { actor: { principal: ALICE } },
+    );
+    expect(created).toBeDefined();
+    expect(await world.editorOf({ kind: 'schedule', id: created!.id })).toEqual(UNKNOWN);
+  });
+});
+
+describe('a namespaced name in the owner’s own files', () => {
+  it('is nobody’s, not the deployment’s', async () => {
+    const workflowSource = createMemoryDefinitionSource('workflow', {});
+    workflowSource.set('linear:triager', JSON.stringify(workflowDefinition('linear:triager')));
+    const world = await start({ workflowSource });
+    const listed = await world.bureau.workflows!.get('linear:triager');
+    // Only a plugin’s layer may hold such a name, which is why one that loads is the plugin’s.
+    expect(listed?.state).toBe('invalid');
+    expect(await world.editorOf({ kind: 'workflow', id: 'linear:triager' })).toEqual(UNKNOWN);
   });
 });
 

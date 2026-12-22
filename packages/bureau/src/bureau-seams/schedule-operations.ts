@@ -1341,7 +1341,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const engine = runtime.durable?.engine;
     // Read before the first await: the caller owns it.
     const fired = firedInput === undefined ? undefined : structuredClone(firedInput);
-    if (engine === undefined || engineSchedules?.owns(scheduleId) === true) return UNKNOWN_EDITOR;
+    // A schedule the execution engine runs has no stored state here.
+    if (engine === undefined) return UNKNOWN_EDITOR;
     const state = await storedScheduleState(engine, scheduleId);
     if (state === undefined) return UNKNOWN_EDITOR;
     if (

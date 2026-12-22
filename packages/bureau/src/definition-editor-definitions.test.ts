@@ -501,6 +501,19 @@ describe('each write path of a code agent', () => {
     expect(pinned).toEqual(person(ALICE));
   });
 
+  it('leaves no editor when it stops between the override’s write and the editor’s', async () => {
+    const world = await start();
+    const { overrides } = world.bureau.agents;
+    world.stopRecording();
+    const { hash } = (await overrides.get('writer'))!;
+    await overrides.save(
+      'writer',
+      { instructions: 'Be bold.' },
+      { expectedHash: hash, savedBy: ALICE },
+    );
+    expect(await world.editorOf({ kind: 'agent', id: 'writer' })).toEqual(UNKNOWN);
+  });
+
   it('reads unknown when nobody in particular overrode it', async () => {
     const world = await start();
     await save(world, 'Be bold.');

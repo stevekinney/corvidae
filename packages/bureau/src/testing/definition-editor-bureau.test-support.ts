@@ -46,8 +46,11 @@ export interface EditorWorld {
   readonly storage: MemoryStorage;
   readonly agentSource: ReturnType<typeof createMemoryDefinitionSource<'agent'>>;
   readonly workflowSource: ReturnType<typeof createMemoryDefinitionSource<'workflow'>>;
-  /** From now on editor records cannot be written, as if the process stopped before them. */
-  stopRecording(stopped?: boolean): void;
+  /**
+   * From now on editor records cannot be written, as if the process stopped before them; with a
+   * `prefix`, only the records under it.
+   */
+  stopRecording(prefix?: string): void;
   editorOf(reference: DefinitionReference): ReturnType<Bureau['editorOf']>;
   dispose(): Promise<void>;
 }
@@ -64,14 +67,14 @@ const agent = (name: string) =>
 
 export async function openEditorWorld(options: EditorWorldOptions = {}): Promise<EditorWorld> {
   const storage = options.storage ?? new MemoryStorage();
-  let stopped = false;
+  let stopped: string | undefined;
   const gated = new Proxy(storage, {
     get(target, property) {
       const value: unknown = Reflect.get(target, property, target);
       if (typeof value !== 'function') return value;
       if (property !== 'put') return value.bind(target);
       return async (key: string, bytes: Uint8Array) => {
-        if (stopped && key.startsWith(EDITOR_KEYS)) {
+        if (stopped !== undefined && key.startsWith(stopped)) {
           throw new Error('the process stopped');
         }
         await target.put(key, bytes);
@@ -107,8 +110,8 @@ export async function openEditorWorld(options: EditorWorldOptions = {}): Promise
     storage,
     agentSource,
     workflowSource,
-    stopRecording(value = true) {
-      stopped = value;
+    stopRecording(prefix = EDITOR_KEYS) {
+      stopped = prefix;
     },
     editorOf: (reference) => bureau.editorOf(reference),
     dispose: () => bureau.dispose(),
