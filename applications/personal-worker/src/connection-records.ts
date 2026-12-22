@@ -31,13 +31,25 @@ export type ConnectionsState = {
   /** The owner's opt-in to export a capability summary, with the policy it was given under. */
   readonly summary: { readonly policy: string } | null;
   /**
-   * Registrations for which the provider may hold a token this home does not: noted before every
-   * token request leaves, so that no sign-out claims a revocation that could have missed one.
+   * Why a token issued to this home may still be live and named by no record. Each is noted before
+   * what could cause it, so no interruption loses it; empty means no such token is known.
    */
-  readonly unsettled: readonly string[];
+  readonly unsettled: readonly Unsettled[];
   /** Credentials the provider refused. Each names one generation, so a newer one is unaffected. */
   readonly rejected: readonly RejectedCredential[];
 };
+
+/**
+ * `renewal` and `sign-in` cover a token request whose answer may not have been saved, and go when
+ * that operation finishes with it saved. `dropped` covers a stored token that left the records with
+ * no confirmed revocation. Only a `disconnect` that has reported it removes that one.
+ */
+const unsettledCauses = ['renewal', 'sign-in', 'dropped'] as const;
+
+export type Unsettled = (typeof unsettledCauses)[number];
+
+const isUnsettled = (value: unknown): value is Unsettled =>
+  (unsettledCauses as readonly unknown[]).includes(value);
 
 type RejectedCredential = { readonly provider: ProviderName; readonly generation: string };
 
@@ -120,7 +132,8 @@ export function parseConnectionsState(value: unknown): ConnectionsState {
     !Array.isArray(clients) ||
     !clients.every(isText) ||
     !Array.isArray(unsettled) ||
-    !unsettled.every(isText) ||
+    !unsettled.every(isUnsettled) ||
+    new Set(unsettled).size !== unsettled.length ||
     !Array.isArray(refused)
   )
     throw invalid(what);

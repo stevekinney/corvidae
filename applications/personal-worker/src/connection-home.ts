@@ -3,7 +3,7 @@
  * whose records are sealed and bound to this installation. A writer holds that home's lock, under
  * the instance guard its command already holds.
  */
-import { lstatSync, rmSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { openLocalBungalow, type Bungalow } from '@lostgradient/bungalow';
@@ -18,6 +18,8 @@ import {
   createSealedCredentialStore,
   createWriteSerializer,
   credentialKeyOf,
+  SEALED_CREDENTIAL_FORMAT,
+  SEALED_CREDENTIAL_VERSION,
   type SealedCredentialStore,
   type SealedRecordStore,
 } from '@lostgradient/model-connections/credential-store';
@@ -61,6 +63,29 @@ export class UnreadableConnections extends CommandFailure {
     );
     this.name = 'UnreadableConnections';
   }
+}
+
+/**
+ * Whether any sealed file in the home says it is a newer version than this one writes. Read from the
+ * files themselves, so it needs no key and no name for a record.
+ */
+export function holdsNewerEnvelope(installation: Installation): boolean {
+  const secrets = join(installation.home, directoryName, 'secrets');
+  if (!exists(secrets)) return false;
+  return readdirSync(secrets).some((name) => {
+    let envelope: unknown;
+    try {
+      envelope = JSON.parse(readFileSync(join(secrets, name), 'utf8'));
+    } catch {
+      return false;
+    }
+    const { format, version } = (envelope ?? {}) as { format?: unknown; version?: unknown };
+    return (
+      format === SEALED_CREDENTIAL_FORMAT &&
+      typeof version === 'number' &&
+      version > SEALED_CREDENTIAL_VERSION
+    );
+  });
 }
 
 /** Removes the whole connection home, for one that can no longer be read. */

@@ -14,6 +14,7 @@ import type { ParsedArguments } from './arguments.ts';
 import { removeRedirectPage, writeRedirectPage } from './browser.ts';
 import {
   connectionSources,
+  holdsNewerEnvelope,
   openConnectionHome,
   removeConnectionHome,
   removedRecord,
@@ -44,6 +45,7 @@ import {
   heldState,
   holdsTokens,
   isPermitted,
+  readableClients,
   requirePermitted,
   type ChatgptRecords,
   type ConnectionPorts,
@@ -203,6 +205,10 @@ async function unbind(home: ConnectionHome, provider: ProviderName): Promise<voi
 
 /** Replaces a record that cannot be read, and forgets the registration it belonged to. */
 async function destroy(home: ConnectionHome, key: string): Promise<void> {
+  // A registration's record may have held a token, and nothing can say which.
+  const { unsettled } = home.state();
+  if (key !== accountPointerKey && !unsettled.includes('dropped'))
+    await home.save({ ...home.state(), unsettled: [...unsettled, 'dropped'] });
   const stored = await home.signInStore.read(key);
   if (stored !== undefined) await home.signInStore.write(key, removedRecord, stored.revision);
   const state = home.state();
@@ -257,11 +263,9 @@ async function timedOut(
   const { home, ports, exchanges, before } = attempted;
   const saved = exchanges.record;
   const stored = saved === undefined ? undefined : await home.signInStore.read(saved.client);
+  // Saving it unbound the connection, so what could not be cleared is not in use.
   const remains = saved !== undefined && stored?.revision === saved.revision;
-  // Never left in use: what could not be removed stays unbound until disconnect removes it.
-  if (remains) await unbind(home, 'chatgpt');
   const held = exchanges.issued && !exchanges.revoked;
-  if (held && saved !== undefined) await exchanges.note([saved.client]);
   const removed =
     before === 'connected' && (await heldState(home, ports, 'chatgpt')) !== 'connected';
   const left = [
@@ -279,12 +283,9 @@ async function refuseWithoutPlan(
   attempted: Attempted,
   account: ReturnType<typeof chatgptAccount>,
 ): Promise<never> {
-  const { home, exchanges, before } = attempted;
-  await unbind(home, 'chatgpt');
+  const { before } = attempted;
   const result = await account.signOut();
   const unconfirmed = result.revocation === 'not_confirmed';
-  if (unconfirmed && exchanges.record !== undefined)
-    await exchanges.note([exchanges.record.client]);
   throw new ConnectionRefusal(
     'chatgpt',
     'ineligible',
@@ -312,9 +313,10 @@ async function signIn(
   let decided = false;
   let arrived = false;
   const passed = () => deadline?.signal.aborted === true;
-  // A request still running at the deadline ends there; what takes the sign-in back gets its own.
+  // A request still running at the deadline ends there. What takes a sign-in back, after the
+  // deadline or once the sign-in is decided, gets a limit of its own.
   const exchanges = createIssuerExchanges(home, () => {
-    if (!passed()) return deadline?.signal;
+    if (!decided && !passed()) return deadline?.signal;
     cleanup ??= context.startDeadline(cleanupSeconds * 1000);
     return cleanup.signal;
   });
@@ -322,6 +324,19 @@ async function signIn(
   const account = chatgptAccount(home, ports, {
     exchanges,
     refused: () => !decided && passed(),
+    // A revocation's retries must not outlast the limit its requests are under.
+    wait: (milliseconds) =>
+      ports.wait?.(milliseconds) ??
+      new Promise((resolve) => {
+        const bound = cleanup?.signal ?? deadline?.signal;
+        if (bound?.aborted === true) return resolve();
+        const timer = setTimeout(resolve, milliseconds);
+        const end = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        bound?.addEventListener('abort', end, { once: true });
+      }),
     listen: async ({ signal }) => {
       const listener = await startLoopbackListener({ signal });
       void listener.callback.then(
@@ -374,6 +389,7 @@ async function signIn(
   } finally {
     cleanup?.cancel();
     await account.close();
+    await exchanges.finish();
   }
 }
 
@@ -528,6 +544,10 @@ async function reject(
   });
 }
 
+/** A refusal of the request that does not say the credential is bad, so nothing is marked. */
+const forbidden =
+  ' The provider refused this request (403). That does not say the credential is refused, so it is not marked; check the account and where this machine is.';
+
 /** The provider's model list through the admitted connection: the one call this command makes. */
 async function listModels(
   context: ConnectionCommandContext,
@@ -559,11 +579,18 @@ async function listModels(
   });
   const bound = await eligibility.bind(connectionIdOfProvider(home, provider), 'direct');
   if (!bound.ok) throw new ConnectionRefusal(provider, 'ineligible');
+  /** The provider's answer, which the adapter's failure codes do not keep apart. */
+  let status: number | undefined;
+  const send = guardedFetch(ports);
   const connection = createOpenAIResponsesConnection({
     admission: bound.admission,
     connection: bound.connection,
     request: bound.request,
-    fetch: guardedFetch(ports),
+    fetch: async (input, init) => {
+      const response = await send(input, init);
+      status = response.status;
+      return response;
+    },
   });
   let answer: unknown;
   try {
@@ -578,6 +605,7 @@ async function listModels(
       throw new ConnectionRefusal(provider, accountReason(cause.reason));
     const code = classifyDiscoveryFailure(error);
     if (code === 'quota-exhausted') throw new ConnectionRefusal(provider, 'quota_exhausted');
+    if (status === 403) throw new ConnectionRefusal(provider, 'provider_unavailable', forbidden);
     if (code === 'reauthorize' || code === 'signed-out') {
       if (used !== undefined) await reject(home, provider, used);
       throw new ConnectionRefusal(provider, 'reauthorize_required');
@@ -651,11 +679,11 @@ async function signOut(
   home: ConnectionHome,
   ports: ConnectionPorts,
   exchanges: IssuerExchanges,
-): Promise<'confirmed' | 'unconfirmed'> {
+): Promise<{ confirmed: boolean; refused: boolean }> {
   const account = chatgptAccount(home, ports, { removing: true, exchanges });
   const results = [await account.signOut()];
   const registrations = chatgptRegistrations(home, ports, exchanges);
-  for (const client of home.state().clients) {
+  for (const client of await readableClients(home, ports)) {
     const session = await registrations.getSession(client);
     if (session?.signedIn === true) results.push(await registrations.signOut(client));
   }
@@ -663,12 +691,13 @@ async function signOut(
     throw new CommandFailure(
       'The credential kept changing and was not removed. Run disconnect again.',
     );
-  // A token this home never saved cannot have been the one revoked.
-  const unaccounted = home.state().unsettled.length > 0;
-  await home.save({ ...home.state(), clients: [], unsettled: [] });
-  return unaccounted || results.some((result) => result.revocation === 'not_confirmed')
-    ? 'unconfirmed'
-    : 'confirmed';
+  await home.save({ ...home.state(), clients: [] });
+  const refused = results.some((result) => result.revocation === 'not_confirmed');
+  // Nothing sent confirms nothing, and a token no record names was never sent.
+  return {
+    refused,
+    confirmed: exchanges.revocationSent && !refused && home.state().unsettled.length === 0,
+  };
 }
 
 /** Whether there is anything to remove, including what an interrupted command left. */
@@ -694,10 +723,21 @@ type Removal = {
   readonly removedEveryConnection: boolean;
 };
 
-async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Promise<Removal> {
-  const records = await chatgptRecords(home, ports);
-  if (records.newer) throw new NewerRecord('ChatGPT credential record');
-  const damaged = damagedRecords(records);
+type Removed = {
+  readonly removal: Removal;
+  /** Whether what keeps it unconfirmed is a sign-in this home can no longer revoke. */
+  readonly earlier?: boolean;
+};
+
+/** Nothing is removed while any record, of either provider, belongs to a newer version. */
+async function requireNothingNewer(home: ConnectionHome, ports: ConnectionPorts): Promise<void> {
+  const { newer } = await chatgptRecords(home, ports);
+  if (newer || (await home.apiKeyCondition()) === 'newer')
+    throw new NewerRecord('credential record');
+}
+
+async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Promise<Removed> {
+  const damaged = damagedRecords(await chatgptRecords(home, ports));
   if (damaged.length === 0 && !(await holdsAnything(home, ports, 'chatgpt')))
     throw new ConnectionRefusal('chatgpt', 'not_connected');
   await unbind(home, 'chatgpt');
@@ -705,66 +745,75 @@ async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Prom
   if (damaged.length > 0)
     for (const record of new Set([accountPointerKey, ...damaged])) await destroy(home, record);
   const exchanges = createIssuerExchanges(home);
-  const revocation = await signOut(home, ports, exchanges);
+  const { confirmed, refused } = await signOut(home, ports, exchanges);
   return {
-    // A token in a record that could not be read was never sent for revocation.
-    remoteRevocation: damaged.length > 0 ? 'unconfirmed' : revocation,
-    requestSent: exchanges.revocationSent,
-    removedEveryConnection: false,
+    earlier: !refused && home.state().unsettled.length > 0,
+    removal: {
+      remoteRevocation: confirmed ? 'confirmed' : 'unconfirmed',
+      requestSent: exchanges.revocationSent,
+      removedEveryConnection: false,
+    },
   };
 }
 
-async function removeApiKey(home: ConnectionHome, ports: ConnectionPorts): Promise<Removal> {
-  const condition = await home.apiKeyCondition();
-  if (condition === 'newer') throw new NewerRecord('API key record');
-  const damaged = condition === 'damaged';
+async function removeApiKey(home: ConnectionHome, ports: ConnectionPorts): Promise<Removed> {
+  const damaged = (await home.apiKeyCondition()) === 'damaged';
   if (!damaged && !(await holdsAnything(home, ports, 'openai')))
     throw new ConnectionRefusal('openai', 'not_connected');
   await unbind(home, 'openai');
   await home.writeApiKey(null);
   return {
-    remoteRevocation: damaged ? 'unconfirmed' : 'not_applicable',
-    requestSent: false,
-    removedEveryConnection: false,
+    removal: {
+      remoteRevocation: damaged ? 'unconfirmed' : 'not_applicable',
+      requestSent: false,
+      removedEveryConnection: false,
+    },
   };
 }
 
-async function requireUnreadable(context: ConnectionCommandContext): Promise<void> {
-  try {
-    const home = await openForWrite(context);
-    home.close();
-  } catch (error) {
-    if (error instanceof UnreadableConnections) return;
-    throw error;
-  }
-  throw new CommandFailure('The stored connections changed while they were read. Run it again.');
-}
-
+/**
+ * Removes a provider and reports it. What could not be revoked is forgotten only after it has been
+ * reported, so an interruption before then reports it again.
+ */
 async function removeProvider(
   context: ConnectionCommandContext,
   provider: ProviderName,
-): Promise<Removal> {
+  report: (removed: Removed) => void,
+): Promise<Removed> {
   let home: ConnectionHome;
   try {
     home = await openExisting(context, provider);
   } catch (error) {
     if (!(error instanceof UnreadableConnections)) throw error;
-    // A writer can tell a newer version's record from a damaged one, and refuses to remove it.
-    await requireUnreadable(context);
+    if (holdsNewerEnvelope(context.installation)) throw new NewerRecord('credential record');
+    const removed: Removed = {
+      removal: {
+        remoteRevocation: 'unconfirmed',
+        requestSent: false,
+        removedEveryConnection: true,
+      },
+    };
+    report(removed);
     removeConnectionHome(context.installation);
-    return { remoteRevocation: 'unconfirmed', requestSent: false, removedEveryConnection: true };
+    return removed;
   }
   try {
+    if (holdsNewerEnvelope(context.installation)) throw new NewerRecord('credential record');
+    await requireNothingNewer(home, context.ports);
     const remove = provider === 'openai' ? removeApiKey : removeChatgpt;
-    const removal = await remove(home, context.ports);
+    const removed = await remove(home, context.ports);
     await home.registry.remove(connectionSources[provider]);
-    return removal;
+    report(removed);
+    // It is reported: a failure to forget it only has a later disconnect report it again.
+    if (provider === 'chatgpt')
+      await home.save({ ...home.state(), unsettled: [] }).catch(() => undefined);
+    return removed;
   } finally {
     home.close();
   }
 }
 
-function removalText(provider: ProviderName, removal: Removal): string {
+function removalText(provider: ProviderName, { removal, earlier }: Removed): string {
   if (removal.removedEveryConnection)
     return 'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings.';
   if (removal.remoteRevocation === 'not_applicable')
@@ -775,6 +824,8 @@ function removalText(provider: ProviderName, removal: Removal): string {
     return 'openai: removed here. The stored key could not be read; revoke it at the provider.';
   if (!removal.requestSent)
     return `${provider}: removed here. No request was sent to the provider; end the session in the account's settings.`;
+  if (earlier)
+    return `${provider}: removed here. An earlier sign-in may still be active; end the sessions in the account's settings.`;
   return `${provider}: removed here. The provider did not confirm revocation; end the session in the account's settings.`;
 }
 
@@ -782,12 +833,13 @@ function removalText(provider: ProviderName, removal: Removal): string {
 async function disconnect(context: ConnectionCommandContext): Promise<number> {
   const { parsed, writeOutput } = context;
   const provider = providerOf(parsed);
-  const removal = await removeProvider(context, provider);
-  writeOutput(
-    parsed.json
-      ? `${JSON.stringify({ version: 1, provider, local: 'removed', ...removal })}\n`
-      : `${removalText(provider, removal)}\n`,
-  );
+  const { removal } = await removeProvider(context, provider, (removed) => {
+    writeOutput(
+      parsed.json
+        ? `${JSON.stringify({ version: 1, provider, local: 'removed', ...removed.removal })}\n`
+        : `${removalText(provider, removed)}\n`,
+    );
+  });
   return removal.remoteRevocation === 'unconfirmed'
     ? exitCodes.revocationUnconfirmed
     : exitCodes.ok;

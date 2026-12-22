@@ -35,6 +35,8 @@ export type ConnectionPorts = {
   readonly openPage: (path: string) => Promise<void>;
   readonly probes: HostProbes;
   readonly now?: (() => number) | undefined;
+  /** How a failed revocation waits before it is tried again. For tests, which do not. */
+  readonly wait?: ((milliseconds: number) => Promise<void>) | undefined;
   /** Runs after each durable write. For tests, which end the process there. */
   readonly afterWrite?: (() => void) | undefined;
   /** Runs before each record write. For tests, which make one fail there. */
@@ -67,6 +69,54 @@ export function entryOf(home: ConnectionHome, provider: ProviderName): Connectio
   return home.state().connections.find((entry) => entry.provider === provider);
 }
 
+/** The refresh token a stored credential value holds, or `'unreadable'` when it cannot tell. */
+function tokenHeldBy(value: unknown): string | 'unreadable' | undefined {
+  if (typeof value !== 'object' || value === null) return 'unreadable';
+  if ((value as { removed?: unknown }).removed === true) return undefined;
+  const tokens = (value as { tokens?: unknown }).tokens;
+  if (tokens === null) return undefined;
+  const token = (tokens as { refreshToken?: unknown } | undefined)?.refreshToken;
+  return typeof token === 'string' ? token : 'unreadable';
+}
+
+/**
+ * Before a registration's record is written. A write that would drop a token the issuer has not
+ * confirmed dead is noted first, so the token is never forgotten. A sign-in's credential also
+ * unbinds the connection, so nothing calls it connected until the sign-in finishes and binds it.
+ * The revision stays: the sign-in was admitted under it.
+ */
+async function beforeCredentialWrite(
+  home: ConnectionHome,
+  client: string,
+  next: unknown,
+  exchanges: IssuerExchanges | undefined,
+): Promise<void> {
+  const cause = exchanges?.awaiting(client);
+  const stored = await home.signInStore.read(client);
+  const held = stored === undefined ? undefined : tokenHeldBy(stored.value);
+  // A renewal's answer retires the token it was asked with.
+  const drops =
+    held !== undefined &&
+    held !== tokenHeldBy(next) &&
+    cause !== 'renewal' &&
+    exchanges?.dead(held) !== true;
+  const state = home.state();
+  const noted = drops && !state.unsettled.includes('dropped');
+  const bound = cause === 'sign-in' && state.connections.some((e) => e.provider === 'chatgpt');
+  if (!noted && !bound) return;
+  await home.save({
+    ...state,
+    unsettled: noted ? [...state.unsettled, 'dropped'] : state.unsettled,
+    ...(bound
+      ? {
+          connections: state.connections.filter((entry) => entry.provider !== 'chatgpt'),
+          rejected: state.rejected.filter((each) => each.provider !== 'chatgpt'),
+          summary: null,
+        }
+      : {}),
+  });
+}
+
 /**
  * The sign-in store, which notes a registration before its credential is written, so a sign-out
  * finds a credential whose sign-in died before it was named. `removing` is a sign-out, which must
@@ -87,7 +137,9 @@ function journaledStore(
       if (!Object.hasOwn(SIGN_IN_FIXED_SLOTS, key) && !state.clients.includes(key))
         await home.save({ ...state, clients: [...state.clients, key] });
       if (!removing) requirePermitted(ports, 'chatgpt');
-      const issued = exchanges?.awaits(key) === true;
+      const issued = exchanges?.awaiting(key) !== undefined;
+      if (!Object.hasOwn(SIGN_IN_FIXED_SLOTS, key))
+        await beforeCredentialWrite(home, key, value, exchanges);
       let written;
       try {
         written = await signInStore.write(key, value, expectedRevision);
@@ -116,6 +168,8 @@ export type AccountOptions = {
   readonly exchanges?: IssuerExchanges;
   /** Whether the host has stopped admitting this command's sign-in. */
   readonly refused?: () => boolean;
+  /** How a failed revocation waits before it is tried again. */
+  readonly wait?: (milliseconds: number) => Promise<void>;
 };
 
 function issuerFetch(
@@ -143,6 +197,7 @@ export function chatgptAccount(
     store: journaledStore(home, ports, removing, options.exchanges),
     fetch: issuerFetch(ports, options.exchanges),
     applicationName,
+    ...waits(options.wait ?? ports.wait),
     ...(ports.now === undefined ? {} : { now: ports.now }),
     ...(options.renewalWindowMilliseconds === undefined
       ? {}
@@ -169,14 +224,26 @@ export function chatgptRegistrations(
     store: journaledStore(home, ports, true, exchanges),
     fetch: issuerFetch(ports, exchanges),
     applicationName,
+    ...waits(ports.wait),
     ...(ports.now === undefined ? {} : { now: ports.now }),
   });
+}
+
+const waits = (wait: ConnectionPorts['wait']) => (wait === undefined ? {} : { wait });
+
+/** The registrations with a record to read. A removed or never written one holds no tokens. */
+export async function readableClients(
+  home: ConnectionHome,
+  ports: ConnectionPorts,
+): Promise<string[]> {
+  const { clients } = await chatgptRecords(home, ports);
+  return [...clients].flatMap(([client, condition]) => (condition === 'readable' ? [client] : []));
 }
 
 /** Whether any registration still holds tokens. */
 export async function holdsTokens(home: ConnectionHome, ports: ConnectionPorts): Promise<boolean> {
   const signIn = chatgptRegistrations(home, ports);
-  for (const client of home.state().clients) {
+  for (const client of await readableClients(home, ports)) {
     const session = await signIn.getSession(client);
     if (session?.signedIn === true) return true;
   }

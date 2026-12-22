@@ -1,25 +1,36 @@
 /**
  * What one command has asked the issuer for and been told, so that it says nothing the issuer's
- * answers and the stored records do not bear out. A token request is noted durably before it
- * leaves. The note goes only when the issuer refused the request, or its answer was saved.
+ * answers and the stored records do not bear out.
+ *
+ * One durable answer covers it, `unsettled` in the connection state: may a token issued to this
+ * home still be live and named by no record? It is noted before anything that could make it so, a
+ * token request leaving here or a stored token leaving the records, so no later write is needed to
+ * keep a sign-out honest.
  */
 import type { FetchImplementation } from '@lostgradient/chatgpt-sign-in';
 
 import type { ConnectionHome } from './connection-home.ts';
+import type { Unsettled } from './connection-records.ts';
 
-type PendingRequest = { readonly renewal: boolean; readonly noted: boolean };
+type Request = {
+  readonly cause: 'renewal' | 'sign-in';
+  /** Whether this request added the note, which only its own operation may then remove. */
+  readonly added: boolean;
+};
 
 export type IssuerExchanges = {
-  /** `send`, with the note around each token request. `signal` bounds what it sends. */
+  /** `send`, with the note before each token request. `signal` bounds what it sends. */
   fetch(send: FetchImplementation): FetchImplementation;
+  /** What this command is asking for under `client` and has not yet saved. */
+  awaiting(client: string): Request['cause'] | undefined;
+  /** Whether the issuer has confirmed that `token` is no longer live. */
+  dead(token: string): boolean;
   /** Called once a registration's credential record is committed. */
   saved(client: string, revision: string): Promise<void>;
-  /** Whether this command's token request for `client` still has an answer to save. */
-  awaits(client: string): boolean;
+  /** Called when a sign-in is over, however it ended. */
+  finish(): Promise<void>;
   /** Records that an issued credential could not be saved. */
   lose(): void;
-  /** Notes that the provider may hold a token for `clients` that this home does not. */
-  note(clients: readonly string[]): Promise<void>;
   /** An answer was not saved, so the stored credential is not the newest one issued. */
   readonly lost: boolean;
   /** A token request could not be noted, so it was not sent. */
@@ -34,11 +45,25 @@ export type IssuerExchanges = {
   readonly record: { readonly client: string; readonly revision: string } | undefined;
 };
 
+/** Adds or removes one cause, without changing the revision a sign-in was admitted under. */
+async function note(home: ConnectionHome, cause: Unsettled, present: boolean): Promise<void> {
+  const state = home.state();
+  if (state.unsettled.includes(cause) === present) return;
+  await home.save({
+    ...state,
+    unsettled: present
+      ? [...state.unsettled, cause]
+      : state.unsettled.filter((each) => each !== cause),
+  });
+}
+
 export function createIssuerExchanges(
   home: ConnectionHome,
   signal: () => AbortSignal | undefined = () => undefined,
 ): IssuerExchanges {
-  const pending = new Map<string, PendingRequest>();
+  const pending = new Map<string, Request>();
+  const dead = new Set<string>();
+  let signInNoted = false;
   const seen = {
     lost: false,
     unnoted: false,
@@ -47,17 +72,6 @@ export function createIssuerExchanges(
     revocationSent: false,
     record: undefined as IssuerExchanges['record'],
   };
-
-  async function mark(client: string, unsettled: boolean): Promise<void> {
-    const state = home.state();
-    if (state.unsettled.includes(client) === unsettled) return;
-    await home.save({
-      ...state,
-      unsettled: unsettled
-        ? [...state.unsettled, client]
-        : state.unsettled.filter((each) => each !== client),
-    });
-  }
 
   return {
     fetch: (send) => async (input, init) => {
@@ -69,47 +83,53 @@ export function createIssuerExchanges(
       const grant = fields.get('grant_type');
       const client = fields.get('client_id');
       if (grant === null || client === null) {
-        const revocation = fields.has('token');
-        if (revocation) seen.revocationSent = true;
+        const token = fields.get('token');
+        if (token !== null) seen.revocationSent = true;
         const response = await send(input, sent);
-        if (revocation && response.status === 200) seen.revoked = true;
+        if (token !== null && response.status === 200) {
+          seen.revoked = true;
+          dead.add(token);
+        }
         return response;
       }
-      const noted = home.state().unsettled.includes(client);
+      const cause = grant === 'refresh_token' ? 'renewal' : 'sign-in';
+      const added = !home.state().unsettled.includes(cause);
       try {
-        await mark(client, true);
+        await note(home, cause, true);
       } catch (error) {
         // The workflow reads any throw here as the issuer not answering, so it is remembered.
         seen.unnoted = true;
         throw error;
       }
-      pending.set(client, { renewal: grant === 'refresh_token', noted });
+      pending.set(client, { cause, added });
       seen.issued = true;
       const response = await send(input, sent);
       // A refusal issued nothing, so the note says what it said before. Anything else may have.
       if (response.status >= 400 && response.status < 500) {
         pending.delete(client);
         seen.issued = false;
-        await mark(client, noted);
+        const refused = fields.get('refresh_token');
+        if (refused !== null) dead.add(refused);
+        if (added) await note(home, cause, false);
       }
       return response;
     },
+    awaiting: (client) => pending.get(client)?.cause,
+    dead: (token) => dead.has(token),
     async saved(client, revision) {
       const request = pending.get(client);
       if (request === undefined) return;
       pending.delete(client);
       seen.record = { client, revision };
-      // A renewal's answer replaces the token it was asked with, so what is stored is the newest.
-      // A sign-in starts another grant, which says nothing about an answer lost earlier. A note
-      // that cannot be cleared stays, which claims less.
-      await mark(client, !request.renewal && request.noted).catch(() => undefined);
+      // A note that cannot be removed stays, which claims less.
+      if (request.cause === 'sign-in') signInNoted = request.added;
+      else if (request.added) await note(home, 'renewal', false).catch(() => undefined);
     },
-    awaits: (client) => pending.has(client),
+    async finish() {
+      if (signInNoted) await note(home, 'sign-in', false).catch(() => undefined);
+    },
     lose: () => {
       seen.lost = true;
-    },
-    async note(clients) {
-      for (const client of clients) await mark(client, true);
     },
     get lost() {
       return seen.lost;
