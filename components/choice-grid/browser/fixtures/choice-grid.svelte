@@ -13,6 +13,16 @@
   const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const strings = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
+  // Every mark the grid draws, opt-in by query so the default fixture and its baselines stay as
+  // they are (COR-3349).
+  const showMarks = new URLSearchParams(globalThis.location.search).has('marks');
+  const markGrids = [
+    { key: 'tile', variant: 'tile', multiple: false },
+    { key: 'tile-multiple', variant: 'tile', multiple: true },
+    { key: 'card', variant: 'card', multiple: false },
+    { key: 'card-multiple', variant: 'card', multiple: true },
+  ] as const;
+
   function stateFor(value: string): ChoiceGridItemState {
     if (value === 'correct-cell') return 'correct';
     if (value === 'incorrect-cell') return 'incorrect';
@@ -20,7 +30,34 @@
   }
 </script>
 
-<div class="example-layout gap-8">
+{#if showMarks}
+  <div class="example-layout gap-8">
+    {#each markGrids as grid (grid.key)}
+      <section data-testid={grid.key}>
+        {#if grid.multiple}
+          <ChoiceGrid multiple variant={grid.variant} ariaLabel={grid.key}>
+            <ChoiceGrid.Item value="reels">Reels</ChoiceGrid.Item>
+            <ChoiceGrid.Item value="stories">Stories</ChoiceGrid.Item>
+          </ChoiceGrid>
+        {:else}
+          <ChoiceGrid variant={grid.variant} ariaLabel={grid.key}>
+            <ChoiceGrid.Item value="reels">Reels</ChoiceGrid.Item>
+            <ChoiceGrid.Item value="stories">Stories</ChoiceGrid.Item>
+          </ChoiceGrid>
+        {/if}
+      </section>
+    {/each}
+    <section data-testid="graded">
+      <ChoiceGrid ariaLabel="Graded">
+        <ChoiceGrid.Item value="correct" state="correct">Right</ChoiceGrid.Item>
+        <ChoiceGrid.Item value="incorrect" state="incorrect">Wrong</ChoiceGrid.Item>
+        <ChoiceGrid.Item value="pending" state="pending">Waiting</ChoiceGrid.Item>
+      </ChoiceGrid>
+    </section>
+  </div>
+{/if}
+
+<div class="example-layout gap-8" hidden={showMarks}>
   <ChoiceGrid ariaLabel="What is the capital of France?" bind:value={selected}>
     <ChoiceGrid.Item value="london">London</ChoiceGrid.Item>
     <ChoiceGrid.Item value="berlin">Berlin</ChoiceGrid.Item>
@@ -65,7 +102,7 @@
 </div>
 
 <style>
-  .example-layout {
+  .example-layout:not([hidden]) {
     display: flex;
     flex-direction: column;
   }

@@ -8,8 +8,8 @@ import type { DialogCancelProps } from '@lostgradient/foundation/utilities/dialo
  * Composes `<Modal>` + two `<Button>`s. Does not open its own `<dialog>` or manage
  * its own focus trap — all of that is owned by `<Modal>`.
  *
- * Default focus lands on the **cancel** button (`autofocus`) — the industry-standard
- * guard against accidental destructive confirms.
+ * Default focus lands on the **cancel** button — the industry-standard guard against accidental
+ * destructive confirms.
  *
  * A list, a short note, or one or two labelled controls that change what the confirmation does go
  * in `options`. For richer body content (a long form, several sections, multi-paragraph text),
@@ -54,8 +54,9 @@ export type ConfirmDialogProps = Omit<DialogCancelProps, 'cancelLabel'> & {
    * changes what the confirmation does, or the exact command about to run in a code block. The
    * description says what the dialog does; the options say what each choice does. Keep the
    * description short, and keep controls here labelled. Cancel keeps the first focus unless a
-   * control here carries `autofocus`: it comes before Cancel in the dialog, so it takes the first
-   * focus instead. Use that for a form the person fills in before anything can be confirmed.
+   * control here carries `data-cinder-initial-focus`: it comes before Cancel in the dialog, so it
+   * takes the first focus instead. Use that for a form the person fills in before anything can be
+   * confirmed. `autofocus` does the same, but a cross-origin frame blocks it.
    */
   options?: Snippet;
   /**

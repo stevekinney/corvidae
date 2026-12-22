@@ -27,7 +27,7 @@ if (typeof HTMLDialogElement !== 'undefined') {
   }
 }
 
-const { cleanup, render, fireEvent } = await import('@testing-library/svelte');
+const { cleanup, render, fireEvent, waitFor } = await import('@testing-library/svelte');
 const { default: AlertDialog } = await import('./alert-dialog.svelte');
 
 // AlertDialog renders a native <dialog> via showModal(); without this teardown the
@@ -62,7 +62,7 @@ describe('AlertDialog', () => {
     expect(container.querySelector('.cinder-modal__close')).toBeNull();
   });
 
-  test('acknowledge button is autofocus and closes before callback', async () => {
+  test('acknowledge button takes focus and closes before callback', async () => {
     let openValue = true;
     let callbackSawOpen = true;
     const { container } = render(AlertDialog, {
@@ -85,7 +85,7 @@ describe('AlertDialog', () => {
     const button = Array.from(container.querySelectorAll('button')).find((candidate) =>
       candidate.textContent?.includes('Sign in'),
     );
-    expect(button?.autofocus).toBe(true);
+    await waitFor(() => expect(document.activeElement === button).toBe(true));
     await fireEvent.click(requiredInstance(button, HTMLButtonElement));
     expect(openValue).toBe(false);
     expect(callbackSawOpen).toBe(false);
@@ -187,7 +187,7 @@ describe('AlertDialog', () => {
     expect(getByRole('alertdialog')).toBe(dialog);
   });
 
-  test('destructive alert dialog defaults focus to cancel when present', () => {
+  test('destructive alert dialog defaults focus to cancel when present', async () => {
     const { container } = render(AlertDialog, {
       props: {
         open: true,
@@ -201,8 +201,9 @@ describe('AlertDialog', () => {
     });
 
     const [cancelButton, deleteButton] = Array.from(container.querySelectorAll('button'));
-    expect(cancelButton?.autofocus).toBe(true);
-    expect(deleteButton?.autofocus ?? false).toBe(false);
+    await waitFor(() => expect(document.activeElement === cancelButton).toBe(true));
+    expect(cancelButton?.autofocus).toBeFalsy();
+    expect(deleteButton?.autofocus).toBeFalsy();
   });
 
   // Dialog-model boundary tests
