@@ -61,6 +61,7 @@
   let scopeChoice = $state<EditScope>(untrack(startingScope));
   let working = $state<DtcgColor | null>(null);
   let pickerEngaged = $state(false);
+  let actionsHeight = $state(0);
   let textError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   /** A brand color being drawn into its palette and fitted to the checks, which takes a moment. */
@@ -386,7 +387,12 @@
 {#if mode === 'css-only' || shown === null}
   <GenericTokenEditor {controller} {workbench} {row} {compact} />
 {:else}
-  <div class="color-editor" data-testid="color-token-editor" onfocusin={revealFocused}>
+  <div
+    class="color-editor"
+    data-testid="color-token-editor"
+    style:--_theme-actions-height={`${actionsHeight}px`}
+    onfocusin={revealFocused}
+  >
     {#snippet valuesList()}
       <dl class="values">
         <div>
@@ -567,7 +573,7 @@
          Advanced is in view: placed before it, the row scrolled away from a phone's picker. -->
     <!-- Discarding what was typed and going back to Cinder's value were one "Reset field"
          (UX audit A3): each is now its own action, and the reset names its reach. -->
-    <div class="actions">
+    <div class="actions" bind:offsetHeight={actionsHeight}>
       <Button
         label="Apply"
         variant="primary"
@@ -642,20 +648,12 @@
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
   }
+  /* A narrowed column or larger text can wrap the actions. Measure the whole row so
+     a focused control clears it both in the inspector and in the phone sheet. */
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  /*
-   * The color picker sits between the value fields and Apply, so a value typed above it left
-   * Apply off screen. In the inspector column the row pins to the bottom of the column while the
-   * editor is in view, beside whatever field is being edited. The phone's sheet is too short to
-   * give a pinned row the room.
-   */
-  /* Apply stays in view below the controls that change it, in the inspector column and in the
-     phone's editor sheet: one row of two buttons, so it never takes much of a short sheet. */
-  .actions {
     position: sticky;
     /* The phone's sheet pads its end, and a row pinned at 0 stopped above that padding with
        text showing beneath it: the sheet pins the row to its edge (--_theme-editor-end-inset). */
@@ -669,6 +667,6 @@
   /* A control scrolled into view to be edited, or reached with Tab, stops above the pinned row
      instead of under it: fields, selects and buttons alike. */
   .color-editor :global(:is(a[href], button, input, select, textarea)) {
-    scroll-margin-block-end: 4.5rem;
+    scroll-margin-block-end: calc(var(--_theme-actions-height) + var(--cinder-space-2));
   }
 </style>
