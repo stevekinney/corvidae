@@ -592,7 +592,7 @@
   }
   .family ul {
     margin: 0;
-    padding: 0 6px;
+    padding: 0;
     list-style: none;
   }
   .row {
@@ -605,9 +605,9 @@
     min-height: 2rem;
     /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
     scroll-margin-block-start: 2.5rem;
-    padding: 4px 8px;
+    padding: 4px 12px;
     border: 0;
-    border-radius: var(--cinder-radius-md);
+    border-radius: 0;
     background: transparent;
     color: var(--cinder-text-default);
     font: inherit;
@@ -623,12 +623,14 @@
   /* The selected row carries a start bar and a weight as well as a fill, so it never relies on color. */
   .row[aria-current='true'] {
     background: var(--cinder-surface-inset);
-    box-shadow: inset 3px 0 0 var(--cinder-accent-solid);
+    border-inline-start: 3px solid var(--cinder-accent-solid);
+    padding-inline-start: 9px;
     font-weight: var(--cinder-font-semibold);
   }
   .row:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   /* The name keeps the room it needs; the value takes the rest of the row, not a fixed share. */
   .row__name {
@@ -686,7 +688,6 @@
     width: 14px;
     height: 14px;
     border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-sm);
     background:
       linear-gradient(var(--swatch), var(--swatch)),
       repeating-conic-gradient(var(--cinder-checker-tile) 0 25%, var(--cinder-checker-base) 0 50%) 0
@@ -725,7 +726,7 @@
       outline-offset: -2px;
     }
     .row[aria-current='true'] {
-      outline: 2px solid Highlight;
+      border-inline-start-color: Highlight;
     }
   }
 </style>

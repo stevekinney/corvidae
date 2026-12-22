@@ -240,7 +240,16 @@ for (const width of [768, 800]) {
     const scene = await previewFrame(page);
     const project = scene.getByRole('heading', { name: 'Workspace overview' });
     await expect(project).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('[data-token-path="accent.solid"]')).toBeInViewport({ ratio: 1 });
+    const selected = page.locator('[data-token-path="accent.solid"]');
+    await expect(selected).toBeInViewport({ ratio: 1 });
+    await expect(selected).toHaveCSS('border-radius', '0px');
+    await expect(selected.locator('.row__swatch')).toHaveCSS('border-radius', '0px');
+    await expect(selected).toHaveCSS('border-inline-start-style', 'solid');
+    const list = page.locator('[data-scroll-region="catalogue"]');
+    const rowBox = (await selected.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
+    expect(rowBox.x).toBe(listBox.x);
+    expect(Math.round(rowBox.width)).toBe(await list.evaluate((node) => node.clientWidth));
     await expect(value).toBeInViewport({ ratio: 1 });
     await expect(scope).toBeInViewport({ ratio: 1 });
     await expect(apply).toBeInViewport({ ratio: 1 });
