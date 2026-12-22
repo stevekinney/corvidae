@@ -101,7 +101,16 @@
     if (outlet === undefined || outlet === null) return;
     const previous = outlet.style.scrollPaddingBlockStart;
     outlet.style.scrollPaddingBlockStart = `${noticeHeight}px`;
+    function revealSetting(event: FocusEvent): void {
+      if (!(event.target instanceof HTMLElement)) return;
+      const setting = event.target.closest('.weft-setting');
+      if (setting === null || notice === undefined) return;
+      const overlap = setting.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
+      if (overlap < 0) outlet?.scrollBy({ top: overlap });
+    }
+    outlet.addEventListener('focusin', revealSetting);
     return () => {
+      outlet.removeEventListener('focusin', revealSetting);
       outlet.style.scrollPaddingBlockStart = previous;
     };
   });
@@ -222,7 +231,6 @@
     inset-inline: 0;
     background: var(--cinder-surface-canvas);
     content: '';
-    pointer-events: none;
   }
 
   .weft-settings-restart__disclosure {

@@ -30,7 +30,7 @@ const settingRow = (page: Page, key: string) => page.locator(`[data-setting="${k
 
 /** Captures the screen at the two widths the design draws it at. */
 async function captureAtBothWidths(page: Page, state: string) {
-  for (const width of [1280, 375] as const) {
+  for (const width of [1280, 375, 320] as const) {
     await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
@@ -50,7 +50,7 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
     await resizeAndSettle(page, { width, height: 640 });
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toBeVisible();
-    for (const expanded of width === 375 ? [false, true] : [false]) {
+    for (const expanded of width < 640 ? [false, true] : [false]) {
       if (expanded) await banner.locator('summary').click();
       const embedder = page.locator('#weft-setting-memory-embedder');
       await embedder.scrollIntoViewIfNeeded();
@@ -73,7 +73,10 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
       });
       expect(visibility.top).toBeGreaterThanOrEqual(visibility.noticeBottom);
       expect(visibility.reachable).toBe(true);
-      if (width === 375) {
+      const label = page.locator('label[for="weft-setting-engine-workflowClaimRenewInterval"]');
+      const boxes = await readBoxes(page, { label, banner });
+      expect(boxes.label.y).toBeGreaterThanOrEqual(boxes.banner.y + boxes.banner.height);
+      if (width < 640) {
         const covered = await banner.evaluate((element) => {
           const notice = element.closest('.weft-settings-restart');
           const outlet = element.closest('.weft-shell-outlet');
@@ -89,6 +92,7 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
         });
         expect(covered).toBe(true);
       }
+      if (expanded) await banner.locator('summary').click();
     }
   }
 });
