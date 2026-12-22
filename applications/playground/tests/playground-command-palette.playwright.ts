@@ -323,7 +323,11 @@ test.describe('1440px viewport', () => {
 
     await searchInput(page).fill('no such component');
     await expect(palette(page).getByRole('option')).toHaveCount(0);
-    await expect(palette(page).getByRole('status')).toHaveText('No matching components.');
+    await expect(palette(page).getByRole('status')).toContainText('No matching components.');
+    await palette(page).getByRole('button', { name: 'Clear search' }).click();
+    await expect(searchInput(page)).toHaveValue('');
+    await expect(searchInput(page)).toBeFocused();
+    await expect(palette(page).getByRole('option')).toHaveCount(inventory.length);
   });
 
   test('arrow keys move the selection and Enter navigates in place', async ({ page }) => {

@@ -391,6 +391,12 @@ test.describe('responsive layout', () => {
       await openBuilder(page, { width, height: 900 });
       const show = (await page.locator('#theme-builder-preview-show').boundingBox())!;
       const context = (await page.getByRole('group', { name: 'Preview context' }).boundingBox())!;
+      const color = (await page.locator('#theme-builder-color-mode').boundingBox())!;
+      const motion = (await page.locator('#theme-builder-motion').boundingBox())!;
+      if (motion.y < color.y + color.height) {
+        expect(Math.abs(color.y - motion.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(color.height - motion.height)).toBeLessThanOrEqual(1);
+      } else expect(Math.abs(motion.x - color.x)).toBeLessThanOrEqual(1);
       const wrapped = context.y >= show.y + show.height;
       if (wrapped) expect(Math.abs(context.x - show.x)).toBeLessThanOrEqual(1);
       else expect(context.x).toBeGreaterThan(show.x + show.width);
@@ -518,7 +524,9 @@ test.describe('responsive layout', () => {
         .getByRole('radiogroup', { name: 'Color mode', exact: true })
         .getByRole('radio', { name: 'Dark', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#theme-builder-motion')).toHaveValue('reduced');
+    await expect(
+      page.locator('#theme-builder-motion').getByRole('radio', { name: 'Reduced', exact: true }),
+    ).toBeChecked();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore - 4);
   });
 

@@ -48,6 +48,8 @@ test.describe('a first visit', () => {
     await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
     await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
     await expect(page.getByTestId('start-here')).toBeVisible();
+    await expect(apply(page)).toBeDisabled();
+    await expect(apply(page)).toHaveAccessibleDescription('Change the color to enable Apply.');
     // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
     await expect(page.getByTestId('start-brand-color')).toBeHidden();
     // The developer facts fold away in the editor's one Advanced section, last, until asked for
@@ -105,6 +107,19 @@ test.describe('a first visit', () => {
         .locator('[data-example="data-table/roster"]')
         .getByText('98', { exact: true });
       await expect(grade).toBeVisible();
+      const roster = everything.locator('[data-example="data-table/roster"]');
+      await expect(roster).toContainText('1–4 of 8');
+      await roster.getByRole('button', { name: 'Go to next page' }).click();
+      await expect(roster).toContainText('5–8 of 8');
+      await expect(grade).toHaveCount(0);
+      await expect(roster).toContainText('Katherine Johnson');
+      await roster.getByRole('button', { name: 'Go to previous page' }).click();
+      await expect(grade).toBeVisible();
+      const email = everything
+        .locator('[data-example="form-section/account-settings"]')
+        .getByLabel('Email address');
+      await email.fill('ada@example.org');
+      await expect(email).toHaveAccessibleDescription('Use an address like jane@example.com.');
       // Cinder controls reach a focus ring's width past their box (Breadcrumbs,
       // SegmentedControl); the example wrapper and the page keep that reach inside their padding,
       // so neither an example nor the stage is wider than its own box.

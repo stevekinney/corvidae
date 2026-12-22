@@ -60,7 +60,6 @@
     Link,
     Meter,
     PageHeader,
-    Pagination,
     Select,
     Slider,
   } from '@lostgradient/cinder';
@@ -71,7 +70,6 @@
 
   let { chat }: { chat: Snippet } = $props();
   let filtered = $state(true);
-  let currentPage = $state(1);
 
   const prefixOf = (exampleId: string): string => `everything-${exampleId.replace('/', '-')}`;
 </script>
@@ -113,7 +111,6 @@
   <div class="everything__columns">
     <div class="everything__main">
       {@render examples(EVERYTHING_EXAMPLES.activity)}
-      <Pagination bind:currentPage totalPages={4} totalCount={20} />
     </div>
     <div class="everything__aside">
       <DescriptionList

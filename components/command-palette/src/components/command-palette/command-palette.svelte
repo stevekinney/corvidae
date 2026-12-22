@@ -162,6 +162,11 @@
     if (event.key === 'End') listboxElement.scrollTop = listboxElement.scrollHeight;
   }
 
+  function clear(): void {
+    query = '';
+    inputElement?.focus();
+  }
+
   function handleInput(event: Event) {
     const target = event.target as HTMLInputElement;
     query = target.value;
@@ -263,7 +268,7 @@
 
         {#if showEmpty && empty}
           <div class="cinder-command-palette__empty" role="status">
-            {@render empty()}
+            {@render empty({ clear })}
           </div>
         {/if}
 

@@ -10,14 +10,7 @@
    * revision and nothing else; it never touches the selected token. The section carries the
    * latest revision and whether the frame has applied it, for anything that waits on the frame.
    */
-  import {
-    Button,
-    Callout,
-    Combobox,
-    Segment,
-    SegmentedControl,
-    Select,
-  } from '@lostgradient/cinder';
+  import { Button, Callout, Combobox, Segment, SegmentedControl } from '@lostgradient/cinder';
   import Crosshair from '@lucide/svelte/icons/crosshair';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
@@ -64,11 +57,6 @@
     reduced: 'Reduced',
     'forced-reduced-motion': 'Forced reduced',
   };
-  const motionOptions = THEME_PREVIEW_MOTIONS.map((value) => ({
-    value,
-    label: MOTION_LABELS[value],
-  }));
-
   // Everything, then the scenes the checks use, then every component that has examples.
   const showOptions = previewOptions();
 
@@ -212,7 +200,7 @@
 >
   <div class="preview__bar">
     <h2 id="preview-heading" class="sr-only">Preview</h2>
-    <div class="preview__field preview__field--wide">
+    <div class="preview__field">
       <Combobox
         id="theme-builder-preview-show"
         label="Show"
@@ -234,26 +222,30 @@
         label="Color mode"
         selectionMode="single"
         size="sm"
+        spacing="compact"
         value={workbench.requestedContext.colorMode}
         onValueChange={(next) => setColorMode(next as ThemePreviewColorMode)}
       >
         <Segment value="light">Light</Segment>
         <Segment value="dark">Dark</Segment>
       </SegmentedControl>
-      <div class="preview__field">
-        <Select
-          id="theme-builder-motion"
-          label="Motion"
-          size="sm"
-          options={motionOptions}
-          value={workbench.requestedContext.motion}
-          onchange={(event) =>
-            workbench.setContext({
-              colorMode: workbench.requestedContext.colorMode,
-              motion: event.currentTarget.value as ThemePreviewMotion,
-            })}
-        />
-      </div>
+      <SegmentedControl
+        id="theme-builder-motion"
+        label="Motion"
+        selectionMode="single"
+        size="sm"
+        spacing="compact"
+        value={workbench.requestedContext.motion}
+        onValueChange={(next) =>
+          workbench.setContext({
+            colorMode: workbench.requestedContext.colorMode,
+            motion: next as ThemePreviewMotion,
+          })}
+      >
+        {#each THEME_PREVIEW_MOTIONS as motion (motion)}
+          <Segment value={motion}>{MOTION_LABELS[motion]}</Segment>
+        {/each}
+      </SegmentedControl>
     </div>
     <!--
       Its own item in the bar, so it wraps to a row of its own rather than squeeze Motion. On a
@@ -379,16 +371,15 @@
     background: var(--cinder-surface-raised);
   }
   .preview__field {
-    flex: 0 1 11rem;
+    flex: 1 1 11rem;
     min-width: 8rem;
-  }
-  .preview__field--wide {
-    flex-basis: 14rem;
   }
   /* When the bar wraps, this group starts its row at the same edge as the fields above it. */
   .preview__context {
     display: flex;
-    align-items: end;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    align-items: start;
     gap: 8px;
   }
   .preview__notes {
@@ -465,20 +456,8 @@
     .preview__bar {
       padding: 8px;
     }
-    /*
-     * A native select cannot wrap its choice, and a percentage-wide select adds nothing to its
-     * field's minimum width, so the fields keep their 8rem floor and wrap onto rows of their
-     * own rather than shrink. An example's name is the longest choice, so it always has a row.
-     */
     .preview__field {
-      flex: 1 1 9rem;
-      max-width: 100%;
-    }
-    .preview__field--wide {
       flex-basis: 100%;
-    }
-    .preview__context {
-      flex-wrap: wrap;
       max-width: 100%;
     }
     .preview__find {
@@ -520,7 +499,7 @@
     .preview__context {
       margin-inline-start: 0;
       flex: 1 1 100%;
-      justify-content: space-between;
+      justify-content: start;
     }
   }
   /*
