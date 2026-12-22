@@ -92,10 +92,10 @@ function memoryRecords(writable: boolean): SealedRecordStore {
     read: async (name) => records.get(name),
     write: async (name, text, expected) => {
       const current = records.get(name);
-      if ((current?.revision ?? null) !== expected) return { ok: false, reason: 'conflict' };
+      if ((current?.revision ?? null) !== expected) return { outcome: 'conflict' };
       const revision = String(Number(expected ?? 0) + 1);
       records.set(name, { text, revision });
-      return { ok: true, revision };
+      return { outcome: 'committed', revision };
     },
   };
 }
