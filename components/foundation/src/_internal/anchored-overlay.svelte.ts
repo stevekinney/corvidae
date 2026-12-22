@@ -192,21 +192,6 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
   let lockedPlacement: Placement | undefined;
   let arrowStyle = $state('');
 
-  // Speculatively prefetch `@floating-ui/dom` as soon as the anchor/panel elements exist,
-  // instead of waiting for `open()` to become true. By the time a user actually opens the
-  // overlay, the module has very likely already finished loading in the background, so the
-  // first `computePosition` call below doesn't pay the import cost synchronously.
-  $effect(() => {
-    const anchor = options.anchor();
-    const panel = options.panel();
-    if (!anchor || !panel) return;
-
-    cacheFloatingUiModule(() => import('@floating-ui/dom')).catch(() => {
-      // Prefetch failures are non-fatal: the open-gated effect below awaits the same cache
-      // and will retry the import when the overlay actually opens.
-    });
-  });
-
   $effect(() => {
     if (!options.open()) {
       positionReady = false;

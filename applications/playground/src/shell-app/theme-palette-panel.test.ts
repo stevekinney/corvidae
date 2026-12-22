@@ -17,6 +17,7 @@ import {
   buildPaletteProposal,
   PALETTE_FAMILY_OPTIONS,
 } from './theme-palette-proposal.ts';
+import { sourcePathOf } from './theme-token-edit.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 setupHappyDom();
@@ -167,6 +168,34 @@ describe('the Create palette panel', () => {
     family.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
     expect(seed.value).toBe('#0ea5e9');
+  });
+
+  test('a commit landing while the seed field has focus does not rewrite it under the person', async () => {
+    const { controller } = await open();
+    const seed = target.querySelector<HTMLInputElement>('[id="palette-seed"]')!;
+    const before = seed.value;
+    seed.focus();
+    await settle();
+
+    // An edit made just before the panel opened lands now, between selecting and typing.
+    const outcome = await controller.commit({
+      kind: 'edit',
+      label: 'Edit accent',
+      edit: {
+        kind: 'set-override',
+        scope: 'light',
+        path: sourcePathOf(controller.draft!.envelope, 'accent.solid'),
+        node: { $type: 'color', $value: { colorSpace: 'oklch', components: [0.6, 0.1, 250] } },
+      },
+    });
+    expect(outcome.ok).toBe(true);
+    await settle();
+    expect(seed.value).toBe(before);
+
+    // Left untyped, it goes back to following the family's color.
+    seed.blur();
+    await settle();
+    expect(seed.value).not.toBe(before);
   });
 
   test('Apply comes before the per-color list, which is folded away', async () => {

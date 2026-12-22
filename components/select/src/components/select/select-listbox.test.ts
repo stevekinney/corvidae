@@ -10,6 +10,7 @@ expect.extend(matchers as Parameters<typeof expect.extend>[0]);
 setupHappyDom();
 
 const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/svelte');
+const { default: NativeSelect } = await import('./native-select.svelte');
 const { default: Select } = await import('./select.svelte');
 const { resetEscapeStack } = await import('@lostgradient/foundation/_internal/overlay.ts');
 
@@ -51,7 +52,50 @@ function renderListbox(props: Record<string, unknown> = {}) {
   } as never);
 }
 
+test('NativeSelect submits the new option through its labelled platform control', async () => {
+  const changes: string[] = [];
+  const view = render(NativeSelect, {
+    props: {
+      id: 'agent',
+      name: 'agent',
+      label: 'Agent',
+      options: agents,
+      value: 'assistant',
+      onValueChange: (value: string) => changes.push(value),
+    },
+  });
+  const select = requiredInstance(view.getByLabelText('Agent'), HTMLSelectElement);
+  expect(select.value).toBe('assistant');
+  await fireEvent.change(select, { target: { value: 'echo' } });
+  expect(changes).toEqual(['echo']);
+  expect(select.value).toBe('echo');
+});
+
 describe('Select listbox presentation: trigger', () => {
+  test('warns only after empty options finish loading', async () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const view = renderListbox({ options: [], loading: true, value: 'assistant' });
+      expect(warnSpy).not.toHaveBeenCalled();
+      await view.rerender({ options: [], loading: false, value: 'assistant' });
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0]?.[0])).toStartWith('[cinder/Select] options is empty');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('does not warn when loading finishes with a matching option', async () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const view = renderListbox({ options: [], loading: true, value: 'assistant' });
+      expect(warnSpy).not.toHaveBeenCalled();
+      await view.rerender({ options: agents, loading: false, value: 'assistant' });
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
   test('an explicitly offered empty value shows its label and can be selected', async () => {
     const changes: string[] = [];
     const { container } = renderListbox({

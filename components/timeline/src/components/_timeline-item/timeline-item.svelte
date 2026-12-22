@@ -3,7 +3,9 @@
 </script>
 
 <script lang="ts">
-  import { Check, ChevronRight, X } from '@lucide/svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import X from '@lucide/svelte/icons/x';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import StackedListItem from '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.svelte';

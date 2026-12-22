@@ -377,6 +377,25 @@ describe.each(eras)('catalog operations as MCP tools ($era era)', ({ mode, versi
     }
   });
 
+  it('passes the same schema documents to the validator when a catalog is remounted', async () => {
+    const preparations = spyOn(DefaultJsonSchemaValidator.prototype, 'getValidator');
+    try {
+      await connect(mode);
+      const documents = preparations.mock.calls.map(([schema]) => schema);
+      expect(documents.length).toBeGreaterThan(0);
+      preparations.mockClear();
+      const { client } = await connect(mode);
+      expect(preparations.mock.calls).toHaveLength(documents.length);
+      for (const [index, [schema]] of preparations.mock.calls.entries()) {
+        expect(documents[index]).toBe(schema);
+      }
+      const invalid = await client.callTool({ name: 'probe.echo', arguments: { message: 42 } });
+      expect(invalid.isError).toBe(true);
+    } finally {
+      preparations.mockRestore();
+    }
+  });
+
   it('keeps callers and changed schemas and unknown-key policies isolated', async () => {
     const mount = createOperationMcpMount({ serverInfo });
     const revisedInput = z.object({ message: z.string().min(4) });

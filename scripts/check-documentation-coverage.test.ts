@@ -286,6 +286,24 @@ describe('readEntryPoints', () => {
     ).toEqual([{ subpath: '.', file: join(directory, 'src/index.ts') }]);
   });
 
+  test('separates component stylesheets from TypeScript entries with a styles subpath', () => {
+    expect(
+      readEntryPoints(directory, {
+        './action-button/styles': './src/styles/action-button-entry.css',
+        './card/styles': './src/card/styles.ts',
+      }),
+    ).toEqual([{ subpath: './card/styles', file: join(directory, 'src/card/styles.ts') }]);
+    for (const target of [
+      './src/styles/other-entry.css',
+      './dist/styles/card-entry.css',
+      './src/styles/card-entry.js',
+    ]) {
+      expect(() => readEntryPoints(directory, { './card/styles': target })).toThrow(
+        'must map to a TypeScript source file',
+      );
+    }
+  });
+
   test('excludes a whole source directory exported for deep imports', () => {
     expect(
       readEntryPoints(directory, {

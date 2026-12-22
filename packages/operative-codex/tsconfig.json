@@ -5,6 +5,9 @@
   "exclude": ["node_modules", "coverage"],
   "references": [
     {
+      "path": "../backchannel/tsconfig.source.json"
+    },
+    {
       "path": "../lifecycle/tsconfig.source.json"
     },
     {

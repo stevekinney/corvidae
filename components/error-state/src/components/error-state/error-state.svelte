@@ -9,7 +9,9 @@
 </script>
 
 <script lang="ts">
-  import { RefreshCw, Search, TriangleAlert } from '@lucide/svelte';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import Search from '@lucide/svelte/icons/search';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
   import Button from '@lostgradient/button/components/button/button.svelte';
   import DisclosureTrigger from '@lostgradient/disclosure-trigger/components/disclosure-trigger/disclosure-trigger.svelte';

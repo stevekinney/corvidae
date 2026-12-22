@@ -847,7 +847,8 @@ test('C9: Everything’s headings say something no label repeats, and the callou
 // UX audit B9 (owner decision 2026-12-17, Google Fonts only): a family this device lacks loads
 // from Google Fonts on request, in the builder and the preview, stays with the theme in this
 // browser, and the exported CSS starts by loading it. Google's hosts are answered here, so the
-// test never leaves the machine; the face is a font this machine already has.
+// test never leaves the machine; the face is a font this machine already has: Georgia or Times on
+// macOS and Windows, DejaVu or Liberation on Linux, whichever the image ships.
 test('B9: Load from Google Fonts loads a missing family, keeps it, and exports its @import', async ({
   page,
 }) => {

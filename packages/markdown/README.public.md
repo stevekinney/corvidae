@@ -1,0 +1,37 @@
+# @lostgradient/markdown
+
+A headless Markdown pipeline with CommonMark and GitHub Flavored Markdown parsing, deterministic serialization, HTML rendering, syntax highlighting, math, diffing, and placeholder templates. It has no Svelte dependency.
+
+## Installation
+
+```sh
+bun add @lostgradient/markdown
+```
+
+## Parsing and serialization
+
+```ts
+import { parse, serialize } from '@lostgradient/markdown';
+
+const result = parse('# Notes\n\n- [x] Write the introduction\n');
+if (!result.success) throw result.error;
+const markdown = serialize(result.ast);
+```
+
+The parser returns an mdast syntax tree. Serialization produces a deterministic Markdown representation of that tree.
+
+## Rendering HTML
+
+```ts
+import { renderMarkdown } from '@lostgradient/markdown';
+
+const { html } = renderMarkdown('Hello, **world**!');
+```
+
+HTML rendering sanitizes output by default.
+
+## Package entrypoints
+
+The package root exports the parsing, rendering, diffing, and template APIs. Focused entrypoints include `@lostgradient/markdown/pipeline`, `@lostgradient/markdown/rendering`, and `@lostgradient/markdown/diff`.
+
+The npm package includes compiled JavaScript and TypeScript declarations. Use it from a server, a build script, or browser code that bundles the APIs it imports.

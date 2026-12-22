@@ -1,0 +1,2 @@
+/* Reference chips can use Chip markup without importing the component. */
+@import '@lostgradient/chip/components/chip/chip.css';

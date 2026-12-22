@@ -57,6 +57,7 @@
       variant="ghost"
       size="sm"
       href="/"
+      data-velveteen-reload
       aria-label="Back to the Cinder components"
       data-testid="back-to-components"
     >
@@ -200,7 +201,7 @@
             Import a theme
           </Dropdown.Item>
           <Dropdown.Separator />
-          <Dropdown.Item href="/">Back to the components</Dropdown.Item>
+          <Dropdown.Item href="/" data-velveteen-reload>Back to the components</Dropdown.Item>
         </Dropdown.Menu>
       </Dropdown>
     </div>
