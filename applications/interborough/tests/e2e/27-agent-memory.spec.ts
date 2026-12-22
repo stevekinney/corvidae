@@ -638,6 +638,36 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await expect(page).toHaveURL(/\/memory\?selected=[^&]+$/);
   });
 
+  test('keeps More options across widths and closes it for another memory', async ({
+    page,
+    request,
+  }) => {
+    const first = uniqueLabel('Disclosure first');
+    const second = uniqueLabel('Disclosure second');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-first'), first);
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-second'), second);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto(MEMORY_PATH);
+    await openDetails(page, first);
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    const more = detailOf(page).locator('details.ib-memory-detail__more');
+    await expect(more).not.toHaveAttribute('open');
+    await more.locator('summary').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(more).toHaveAttribute('open', '');
+    await more.locator('summary').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(more).not.toHaveAttribute('open');
+    await more.locator('summary').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await openDetails(page, second);
+    await expect(more).not.toHaveAttribute('open');
+    await openDetails(page, first);
+    await expect(more).not.toHaveAttribute('open');
+  });
+
   test('narrows the list to a kind and to a writer, over the memories loaded so far', async ({
     page,
     request,

@@ -30,6 +30,7 @@
 
   interface QuestionPaneProps {
     readonly review: BureauHumanWait;
+    saidOpen?: boolean;
     /** Whether an answer is being sent. */
     readonly answering: boolean;
     /** What became of the last answer, when it was not simply taken. */
@@ -37,7 +38,13 @@
     readonly onAnswer: (answer: unknown) => void;
   }
 
-  let { review, answering, outcome, onAnswer }: QuestionPaneProps = $props();
+  let {
+    review,
+    answering,
+    outcome,
+    onAnswer,
+    saidOpen = $bindable(false),
+  }: QuestionPaneProps = $props();
 
   const waiting = $derived(review.status === 'pending');
   const codex = $derived(review.child?.protocol === 'codex' ? review.child : undefined);
@@ -132,6 +139,7 @@
         <!-- COR-2426, row 25f: what the agent said when it asked, collapsed under its first words. -->
         <div class="ib-review-detail__said" data-testid="review-said">
           <Collapsible
+            bind:open={saidOpen}
             trigger={REVIEWS_COPY.said(saidBy, shorten(review.said))}
             variant="flat"
             framed={false}

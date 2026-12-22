@@ -47,6 +47,7 @@
     /** What the agent is called, for the memories it wrote ("Written by Tool runner" in the rows). */
     agentName: string;
     id: string;
+    moreOpen?: boolean;
     /** What is known of this memory's legal hold, or `undefined` while nothing has said. */
     hold: 'held' | 'free' | undefined;
     /** True while a forget is being saved: it is asked once, so the action waits for it. */
@@ -79,6 +80,7 @@
     agentId,
     agentName,
     id,
+    moreOpen = $bindable(false),
     hold,
     forgetPending,
     governancePending,
@@ -320,7 +322,7 @@
 
     <DescriptionList variant="two-column" items={rows} />
 
-    <details class="ib-memory-detail__more">
+    <details class="ib-memory-detail__more" bind:open={moreOpen}>
       <summary>{MEMORY_COPY.detail.more}</summary>
       <section class="ib-memory-detail__govern" aria-label={MEMORY_COPY.govern.heading}>
         <h3 class="ib-memory-detail__subheading">{MEMORY_COPY.govern.heading}</h3>

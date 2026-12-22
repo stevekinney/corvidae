@@ -122,6 +122,10 @@
   );
   /** The open memory: the one the address names, so a link and a reload open it. */
   const selectedId = $derived(router.search.get('selected'));
+  let moreOpen = $derived.by(() => {
+    void selectedId;
+    return false;
+  });
   let automaticallyOpened = $state<string | null>(null);
   // The outlet unmounts this tab a tick after the address leaves it. In that tick no memory is named,
   // and opening the first one would navigate back over the page the person went to.
@@ -964,6 +968,7 @@
               {:else}
                 <MemoryDetail
                   {agentId}
+                  bind:moreOpen
                   {agentName}
                   id={row.id}
                   hold={holds.get(row.id)}
