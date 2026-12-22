@@ -57,6 +57,7 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toBeVisible();
     for (const expanded of width < 640 ? [false, true] : [false]) {
+      await banner.scrollIntoViewIfNeeded();
       if (expanded) await banner.locator('summary').click();
       const embedder = page.locator('#weft-setting-memory-embedder');
       await embedder.scrollIntoViewIfNeeded();
@@ -74,7 +75,10 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
         return {
           top: box.top,
           bottom: box.bottom,
-          noticeBottom: noticeBox.bottom,
+          noticeBottom:
+            getComputedStyle(notice.parentElement!).position === 'sticky'
+              ? noticeBox.bottom
+              : (element.closest('.weft-shell-outlet')?.getBoundingClientRect().top ?? 0),
           outletBottom: element.closest('.weft-shell-outlet')?.getBoundingClientRect().bottom ?? 0,
           reachable: element.contains(center),
         };
@@ -83,34 +87,48 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
       expect(visibility.bottom).toBeLessThanOrEqual(visibility.outletBottom);
       expect(visibility.reachable).toBe(true);
       await expect(banner).toContainText('1 change waits for a restart');
+      const label = page.locator('label[for="weft-setting-engine-workflowClaimRenewInterval"]');
+      const boxes = await readBoxes(page, {
+        label,
+        banner,
+        outlet: page.locator('.weft-shell-outlet'),
+        setting: settingRow(page, 'engine.workflowClaimRenewInterval'),
+      });
+      const visibleTop = width < 640 ? boxes.outlet.y : boxes.banner.y + boxes.banner.height;
+      if (boxes.setting.height <= boxes.outlet.y + boxes.outlet.height - visibleTop) {
+        expect(boxes.label.y).toBeGreaterThanOrEqual(visibleTop);
+      }
+      await banner.scrollIntoViewIfNeeded();
       await expect(banner.getByRole('button', { name: 'Revert 1 change' })).toBeVisible();
       await expect(banner.getByRole('button', { name: 'Restart now' })).toBeVisible();
-      const label = page.locator('label[for="weft-setting-engine-workflowClaimRenewInterval"]');
-      const boxes = await readBoxes(page, { label, banner });
-      if (height >= 640) {
-        expect(boxes.label.y).toBeGreaterThanOrEqual(boxes.banner.y + boxes.banner.height);
-      }
-      if (width < 640) {
-        const covered = await banner.evaluate((element) => {
-          const notice = element.closest('.weft-settings-restart');
-          const outlet = element.closest('.weft-shell-outlet');
-          if (notice === null || outlet === null) throw new Error('Settings frame is missing');
-          const noticeBox = element.getBoundingClientRect();
-          const top = outlet.getBoundingClientRect().top;
-          if (noticeBox.top <= top + 1) return true;
-          const point = document.elementFromPoint(
-            noticeBox.x + noticeBox.width / 2,
-            (top + noticeBox.top) / 2,
-          );
-          return notice.contains(point);
-        });
-        expect(covered).toBe(true);
-      }
       if (expanded && (await banner.locator('details').getAttribute('open')) !== null) {
         await banner.locator('summary').click();
       }
     }
   }
+});
+
+test('the phone notice does not cover the Embedder description when Advanced opens', async ({
+  page,
+}) => {
+  await openGeneral(page);
+  await resizeAndSettle(page, { width: 375, height: 640 });
+  const section = page.getByRole('combobox', { name: 'Section' });
+  const banner = page.getByTestId('settings-restart-summary');
+  const boxes = await readBoxes(page, { section, banner });
+  expect(boxes.banner.y).toBeGreaterThanOrEqual(boxes.section.y + boxes.section.height);
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  const description = settingRow(page, 'memory.embedder').locator('p').first();
+  await description.scrollIntoViewIfNeeded();
+  await expect(description).toBeVisible();
+  expect(
+    await description.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+      );
+    }),
+  ).toBe(true);
 });
 
 test('the desktop Settings breadcrumb has room for its keyboard focus ring', async ({ page }) => {

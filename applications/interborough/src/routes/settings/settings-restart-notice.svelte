@@ -101,7 +101,7 @@
     if (outlet === undefined || outlet === null) return;
     const scrollOutlet = outlet;
     const previous = outlet.style.scrollPaddingBlockStart;
-    outlet.style.scrollPaddingBlockStart = `${noticeHeight}px`;
+    outlet.style.scrollPaddingBlockStart = `${collapsedLayout ? 0 : noticeHeight}px`;
     let frame = 0;
     function revealSetting(event: FocusEvent): void {
       if (!(event.target instanceof HTMLElement)) return;
@@ -112,14 +112,10 @@
       frame = requestAnimationFrame(() => {
         if (document.activeElement !== target || notice === undefined) return;
         const outletBox = scrollOutlet.getBoundingClientRect();
-        let noticeBottom = notice.getBoundingClientRect().bottom;
-        let targetBox = target.getBoundingClientRect();
-        if (noticeBottom + targetBox.height > outletBox.bottom) {
-          const details = notice.querySelector('details');
-          if (details?.open) details.open = false;
-          noticeBottom = notice.getBoundingClientRect().bottom;
-          targetBox = target.getBoundingClientRect();
-        }
+        const noticeBottom = collapsedLayout
+          ? outletBox.top
+          : notice.getBoundingClientRect().bottom;
+        const targetBox = target.getBoundingClientRect();
         const settingTop = setting.getBoundingClientRect().top;
         const desired = Math.min(0, settingTop - noticeBottom);
         const minimumScroll = Math.ceil(targetBox.bottom - outletBox.bottom);
@@ -244,15 +240,8 @@
   /* The compact notice sits in a frame whose rows are space-2 apart on a phone; the space below it
      makes up the section gap the expanded notice has, so the next heading is never flush. */
   .weft-settings-restart[data-compact] {
+    position: static;
     margin-block: 0 var(--cinder-space-2);
-  }
-
-  .weft-settings-restart[data-compact]::before {
-    position: absolute;
-    inset-block: calc(-1 * var(--cinder-space-4)) 100%;
-    inset-inline: 0;
-    background: var(--cinder-surface-canvas);
-    content: '';
   }
 
   .weft-settings-restart__disclosure {
