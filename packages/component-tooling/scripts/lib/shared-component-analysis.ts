@@ -11,40 +11,53 @@ export function createComponentProject(repositoryRoot: string, types?: string[])
     skipAddingFilesFromTsConfig: true,
     skipFileDependencyResolution: false,
     ...(types === undefined ? {} : { compilerOptions: { types } }),
-    resolutionHost: (host, getCompilerOptions) => ({
-      resolveModuleNames(moduleNames, containingFile) {
-        return moduleNames.map((name) => {
-          if (name.startsWith('@lostgradient/')) {
-            try {
-              const path = realpathSync(Bun.resolveSync(name, dirname(containingFile)));
-              const within = relative(repositoryRoot, path);
-              const extension = path.endsWith('.tsx')
-                ? ts.Extension.Tsx
-                : path.endsWith('.ts') && !path.endsWith('.d.ts')
-                  ? ts.Extension.Ts
-                  : path.endsWith('.json')
-                    ? ts.Extension.Json
-                    : undefined;
-              if (
-                extension !== undefined &&
-                !isAbsolute(within) &&
-                within !== '..' &&
-                !within.startsWith(`..${sep}`) &&
-                // The alias reader also reads source subpaths from installed packages.
-                // Resolve the same file even when an exports.types target exists.
-                (!within.split(sep).includes('node_modules') || isSourceTypeModule(name))
-              ) {
-                return { resolvedFileName: path, extension, isExternalLibraryImport: false };
+    resolutionHost: (host, getCompilerOptions) => {
+      // Reuse resolution within this component only. The next edit gets a new project.
+      const resolutionCache = ts.createModuleResolutionCache(
+        repositoryRoot,
+        ts.sys.useCaseSensitiveFileNames ? (path) => path : (path) => path.toLowerCase(),
+        getCompilerOptions(),
+      );
+      return {
+        resolveModuleNames(moduleNames, containingFile) {
+          return moduleNames.map((name) => {
+            if (name.startsWith('@lostgradient/')) {
+              try {
+                const path = realpathSync(Bun.resolveSync(name, dirname(containingFile)));
+                const within = relative(repositoryRoot, path);
+                const extension = path.endsWith('.tsx')
+                  ? ts.Extension.Tsx
+                  : path.endsWith('.ts') && !path.endsWith('.d.ts')
+                    ? ts.Extension.Ts
+                    : path.endsWith('.json')
+                      ? ts.Extension.Json
+                      : undefined;
+                if (
+                  extension !== undefined &&
+                  !isAbsolute(within) &&
+                  within !== '..' &&
+                  !within.startsWith(`..${sep}`) &&
+                  // The alias reader also reads source subpaths from installed packages.
+                  // Resolve the same file even when an exports.types target exists.
+                  (!within.split(sep).includes('node_modules') || isSourceTypeModule(name))
+                ) {
+                  return { resolvedFileName: path, extension, isExternalLibraryImport: false };
+                }
+              } catch {
+                // Non-workspace and unresolved specifiers use TypeScript's normal resolution.
               }
-            } catch {
-              // Non-workspace and unresolved specifiers use TypeScript's normal resolution.
             }
-          }
-          return ts.resolveModuleName(name, containingFile, getCompilerOptions(), host)
-            .resolvedModule;
-        });
-      },
-    }),
+            return ts.resolveModuleName(
+              name,
+              containingFile,
+              getCompilerOptions(),
+              host,
+              resolutionCache,
+            ).resolvedModule;
+          });
+        },
+      };
+    },
   });
 }
 

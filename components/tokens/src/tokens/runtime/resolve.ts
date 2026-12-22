@@ -39,31 +39,30 @@ export function mergeAndExpandExtends(
   lookupDocuments: TokenDocument[] = documents,
   sourceByDocument?: ReadonlyMap<object, string>,
 ): TokenDocument {
-  // Source lookup is also a validation boundary. Propagate a provider failure even if
-  // the documents turn out to need no inheritance.
-  const sources = sourceByDocument
-    ? Array.from(
-        new Set([...lookupDocuments, ...documents]),
-        (document) => [document, sourceByDocument.get(document)] as const,
-      )
+  // Source lookup also validates the documents when inheritance is absent.
+  const extensionOrigins: ExtensionOrigins | undefined = sourceByDocument
+    ? new WeakMap()
     : undefined;
+  if (sourceByDocument && extensionOrigins)
+    for (const document of new Set([...lookupDocuments, ...documents]))
+      collectExtensionOrigins(document, '', sourceByDocument.get(document), extensionOrigins);
   // A lookup stack can contribute members only through an authored extension.
-  // Most edits need just the ordered merge, even when the caller supplies all six contexts.
   if (!documents.some(hasGroupExtension)) return mergeDocuments(documents);
-  const extensionOrigins: ExtensionOrigins | undefined = sources ? new WeakMap() : undefined;
-  if (sources && extensionOrigins)
-    for (const [document, source] of sources)
-      collectExtensionOrigins(document, '', source, extensionOrigins);
   const merged = mergeDocuments(documents, extensionOrigins);
   const groups = new Map<string, TokenGroup>();
   const lookupGroups = new Map<string, TokenGroup>();
   const ownGroups = new Map<string, TokenGroup>();
-  if (lookupDocuments !== documents) {
+  collectGroups(merged, '', ownGroups);
+  // External groups are only read while expanding an authored $extends.
+  // Ordinary documents need no merged copy of the broader lookup corpus.
+  if (
+    lookupDocuments !== documents &&
+    [...ownGroups.values()].some((group) => Boolean(group.$extends))
+  ) {
     const lookupMerged = mergeDocuments(lookupDocuments, extensionOrigins);
     collectGroups(lookupMerged, '', lookupGroups);
     collectGroups(lookupMerged, '', groups);
   }
-  collectGroups(merged, '', ownGroups);
   for (const [groupPath, group] of ownGroups) groups.set(groupPath, group);
   // Resolve only groups contributed by the authored documents. Lookup groups
   // remain indexed so an authored `$extends` can resolve forward, but an

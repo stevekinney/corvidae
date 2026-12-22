@@ -6,6 +6,8 @@
  *
  * Every component directory under `examples/` is discovered from disk, its featured example is
  * chosen the way the page chooses it, and both copies are mounted with the page's own mount helper.
+ * Loading also has its own case that checks the example's callable default export. Each case
+ * discovers, selects and imports for itself, so either can run independently.
  * Only what a copy renders in its first update is checked: content a component draws after a lazy
  * load, such as an editor's headings, is not.
  */
@@ -54,26 +56,42 @@ function duplicateIds(): string[] {
   return [...duplicates].toSorted();
 }
 
+async function loadFeaturedExample(component: string) {
+  const scenarios = await discoverExamples(component);
+  const examples = await Promise.all(
+    scenarios.map(async (scenario) => ({
+      scenario,
+      ...(await readExampleMetadata(exampleFilePath(component, scenario))),
+    })),
+  );
+  const featured = selectOverviewExample(examples, false);
+  if (featured === undefined) return { scenarios, loaded: undefined };
+
+  const module = (await import(exampleFilePath(component, featured.scenario))) as {
+    default: unknown;
+  };
+  return { scenarios, loaded: { featured, module } };
+}
+
 describe('featured example mounted twice', () => {
   it('discovers components', () => {
     expect(components.length).toBeGreaterThan(0);
   });
 
   for (const component of components) {
-    it(`${component} emits no duplicate element ids`, async () => {
-      const scenarios = await discoverExamples(component);
-      const examples = await Promise.all(
-        scenarios.map(async (scenario) => ({
-          scenario,
-          ...(await readExampleMetadata(exampleFilePath(component, scenario))),
-        })),
-      );
-      const featured = selectOverviewExample(examples, false);
-      if (featured === undefined) return;
+    it(`${component} loads its featured example`, async () => {
+      const { scenarios, loaded } = await loadFeaturedExample(component);
+      if (loaded === undefined) {
+        expect(scenarios).toEqual([]);
+        return;
+      }
+      expect(typeof loaded.module.default).toBe('function');
+    });
 
-      const module = (await import(exampleFilePath(component, featured.scenario))) as {
-        default: unknown;
-      };
+    it(`${component} emits no duplicate element ids`, async () => {
+      const { loaded } = await loadFeaturedExample(component);
+      if (loaded === undefined) return;
+      const { featured, module } = loaded;
       (window as ScenarioWindow).__CINDER_SCENARIOS__ = { [featured.scenario]: module.default };
 
       const mountErrors: Record<string, MountErrorDetail | undefined> = {};

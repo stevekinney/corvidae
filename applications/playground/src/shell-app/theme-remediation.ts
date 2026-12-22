@@ -17,6 +17,7 @@
  */
 
 import {
+  clampRgb,
   contrastRatio,
   decodeSrgb,
   evaluateCssColor,
@@ -24,6 +25,8 @@ import {
   relativeLuminance,
   requiredContrast,
   type ContrastPairing,
+  type PairingMeasurement,
+  type Rgb,
 } from '@lostgradient/cinder/tokens/runtime';
 
 import {
@@ -83,8 +86,11 @@ export function measureAffected(
   properties: Readonly<Record<string, string>>,
   theme: RemediationTheme,
 ): PairingResult {
+  return resultFor(pairing, measurePairing(pairing, properties, { theme }));
+}
+
+function resultFor(pairing: ContrastPairing, measurement: PairingMeasurement): PairingResult {
   const required = requiredFor(pairing);
-  const measurement = measurePairing(pairing, properties, { theme });
   const base = {
     pairingId: pairing.id,
     description: pairing.description,
@@ -210,9 +216,13 @@ type Plan = {
   affected: ContrastPairing[];
   /** Pairings measured before, keyed by id: a review stays a review, a pass must stay one. */
   before: Map<string, PairingResult>;
-  /** Normative pairings with a fixed, measurable ground for a direct opaque foreground. */
+  /** Pairings that must pass against an independently measurable, fixed ground. */
   fixedGrounds: Array<{ luminance: number; required: number }>;
 };
+
+function luminance([red, green, blue]: Rgb): number {
+  return relativeLuminance([decodeSrgb(red), decodeSrgb(green), decodeSrgb(blue)]);
+}
 
 function planFor(input: SearchInput, original: OriginalForeground): Plan {
   const readers = readersOf(input.properties, input.property);
@@ -221,44 +231,40 @@ function planFor(input: SearchInput, original: OriginalForeground): Plan {
       Number(b.id === input.findingPairingId) - Number(a.id === input.findingPairingId) ||
       a.id.localeCompare(b.id),
   );
-  const before = new Map(
-    affected.map((pairing) => [
-      pairing.id,
-      measureAffected(pairing, input.properties, input.theme),
-    ]),
-  );
+  const before = new Map<string, PairingResult>();
   const fixedGrounds: Plan['fixedGrounds'] = [];
-  if (original.alpha === 1) {
-    for (const pairing of affected) {
-      const required = requiredFor(pairing);
-      if (
-        pairing.scope !== 'wcag' ||
-        pairing.foreground !== input.property ||
-        pairing.opacity !== undefined ||
-        required === null ||
-        readers.has(pairing.background) ||
-        (pairing.backdrop !== undefined && readers.has(pairing.backdrop))
-      )
-        continue;
-      // Restrict the fast path to self-contained CSS layers. A variable may have unusual syntax
-      // or a fallback, so anything referring to one stays with the canonical evaluator.
-      const layers = [pairing.background, ...(pairing.backdrop ? [pairing.backdrop] : [])];
-      if (
-        layers.some((name) => {
-          if (!Object.hasOwn(input.properties, name)) return true;
-          const value = input.properties[name];
-          return value === undefined || /var\s*\(/i.test(value);
-        })
-      )
-        continue;
-      const measured = measurePairing(pairing, input.properties, { theme: input.theme });
-      if (measured.status !== 'measured') continue;
-      const { r, g, b } = measured.ground;
-      fixedGrounds.push({
-        luminance: relativeLuminance([decodeSrgb(r), decodeSrgb(g), decodeSrgb(b)]),
-        required,
-      });
-    }
+  for (const pairing of affected) {
+    const measured = measurePairing(pairing, input.properties, { theme: input.theme });
+    const result = resultFor(pairing, measured);
+    before.set(pairing.id, result);
+    const required = result.required;
+    if (
+      measured.status !== 'measured' ||
+      original.alpha !== 1 ||
+      (pairing.scope !== 'wcag' && pairing.id !== input.findingPairingId) ||
+      pairing.foreground !== input.property ||
+      pairing.opacity !== undefined ||
+      required === null ||
+      readers.has(pairing.background) ||
+      (pairing.backdrop !== undefined && readers.has(pairing.backdrop))
+    )
+      continue;
+    // Restrict the fast path to self-contained CSS layers. A variable may have unusual syntax
+    // or a fallback, so anything referring to one stays with the canonical evaluator.
+    const layers = [pairing.background, ...(pairing.backdrop ? [pairing.backdrop] : [])];
+    if (
+      layers.some((name) => {
+        if (!Object.hasOwn(input.properties, name)) return true;
+        const value = input.properties[name];
+        return value === undefined || /var\s*\(/i.test(value);
+      })
+    )
+      continue;
+    const { r, g, b } = measured.ground;
+    fixedGrounds.push({
+      luminance: luminance([r, g, b]),
+      required,
+    });
   }
   return { affected, before, fixedGrounds, properties: { ...input.properties } };
 }
@@ -290,17 +296,11 @@ function evaluateCandidate(
   collect: PairingResult[] | null,
 ): boolean {
   if (collect === null && candidate.alpha === 1 && plan.fixedGrounds.length > 0) {
-    const clamp = (value: number) => Math.min(1, Math.max(0, value));
-    const [r, g, b] = targetChannels(candidate, 'srgb');
-    const luminance = relativeLuminance([
-      decodeSrgb(clamp(r)),
-      decodeSrgb(clamp(g)),
-      decodeSrgb(clamp(b)),
-    ]);
+    const ink = luminance(clampRgb(targetChannels(candidate, 'srgb')));
     // Near the threshold, use the canonical path to avoid any floating-point boundary ambiguity.
     if (
       plan.fixedGrounds.some(
-        (ground) => contrastRatio(luminance, ground.luminance) < ground.required - 1e-10,
+        (ground) => contrastRatio(ink, ground.luminance) < ground.required - 1e-10,
       )
     ) {
       return false;

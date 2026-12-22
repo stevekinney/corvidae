@@ -27,26 +27,29 @@ async function analyzeComponent(filePath: string, options: { importPath?: string
 // ---------------------------------------------------------------------------
 
 describe('analyzeComponent — button.svelte', () => {
-  it('returns the correct name and kebabName', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  let manifest: Awaited<ReturnType<typeof analyzeComponent>>;
+
+  beforeAll(async () => {
+    manifest = await analyzeComponent(componentPath('button'));
+  });
+
+  it('returns the correct name and kebabName', () => {
     expect(manifest.name).toBe('Button');
     expect(manifest.kebabName).toBe('button');
   });
 
-  it('sets importPath correctly', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('sets importPath correctly', () => {
     expect(manifest.importPath).toBe('@lostgradient/cinder');
   });
 
   it('accepts a package-specific public import path', async () => {
-    const manifest = await analyzeComponent(componentPath('button'), {
+    const customManifest = await analyzeComponent(componentPath('button'), {
       importPath: '@example/components/button',
     });
-    expect(manifest.importPath).toBe('@example/components/button');
+    expect(customManifest.importPath).toBe('@example/components/button');
   });
 
-  it('includes a variant prop as a select control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a variant prop as a select control', () => {
     const variant = manifest.props.find((p) => p.name === 'variant');
     expect(variant).toBeDefined();
     expect(variant?.control.kind).toBe('select');
@@ -58,37 +61,32 @@ describe('analyzeComponent — button.svelte', () => {
     }
   });
 
-  it('includes a size prop as a select control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a size prop as a select control', () => {
     const size = manifest.props.find((p) => p.name === 'size');
     expect(size).toBeDefined();
     expect(size?.control.kind).toBe('select');
   });
 
-  it('includes a loading prop as a boolean control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a loading prop as a boolean control', () => {
     const loading = manifest.props.find((p) => p.name === 'loading');
     expect(loading).toBeDefined();
     expect(loading?.control.kind).toBe('boolean');
   });
 
-  it('includes a fullWidth prop as a boolean control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a fullWidth prop as a boolean control', () => {
     const fullWidth = manifest.props.find((p) => p.name === 'fullWidth');
     expect(fullWidth).toBeDefined();
     expect(fullWidth?.control.kind).toBe('boolean');
   });
 
-  it('does not include the class prop', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('does not include the class prop', () => {
     expect(manifest.props.find((p) => p.name === 'class')).toBeUndefined();
   });
 
-  it('file is the repository-relative POSIX path, so the export never names the checkout', async () => {
+  it('file is the repository-relative POSIX path, so the export never names the checkout', () => {
     // The manifest is published in `/api/manifest/<name>`, `/api/documentation/<name>`, and every
     // page's inline payload, so an absolute path would make the export depend on (and reveal)
     // the directory it was built in.
-    const manifest = await analyzeComponent(componentPath('button'));
     expect(manifest.file).toBe('components/button/src/components/button/button.svelte');
   });
 });
@@ -97,18 +95,32 @@ describe('analyzeComponent — paths in published types', () => {
   it('names a type from another module by its repository-relative path', async () => {
     // ts-morph prints a type it cannot name locally as `import("<absolute path>").Name`, and the
     // manifest is published, so an absolute path would make the export depend on the checkout.
-    const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..');
-    const manifest = await analyzeComponent(
+    const project = createComponentProject(repositoryRoot, []);
+    const manifest = await extractComponent(
       join(
         repositoryRoot,
         'components/editor/src/lib/components/markdown-editor/markdown-editor.svelte',
       ),
-      { importPath: '@lostgradient/editor' },
+      { project, repositoryRoot, importPath: '@lostgradient/editor' },
     );
     const published = JSON.stringify(manifest);
 
     expect(published).not.toContain(repositoryRoot);
     expect(published).toContain('import(\\"node_modules/.bun/@milkdown+ctx@');
+    // Resolving a plugin's public type should not pull the editor commands or the Markdown
+    // renderer into the compiler. Both are implementation dependencies of the rich editor.
+    const files = project
+      .getProgram()
+      .compilerObject.getSourceFiles()
+      .map((file) => file.fileName.replaceAll('\\', '/'));
+    expect(files.some((file) => file.endsWith('/templates/types.ts'))).toBe(true);
+    expect(
+      files.filter(
+        (file) =>
+          file.endsWith('/editor/commands.ts') ||
+          file.includes('/packages/markdown/src/rendering/'),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -623,7 +635,7 @@ export type FixtureCardProps = PadUnion<
     expect(manifest.isCompound).toBeUndefined();
   });
 
-  it('clears imported type-alias cache when the shared project is reset', async () => {
+  it('resolves changed imported type aliases in the next component project', async () => {
     const typeFilePath = join(fixtureDir, 'fixture-types.ts');
     const componentFilePath = await writeFixture(
       'cached-widget',
