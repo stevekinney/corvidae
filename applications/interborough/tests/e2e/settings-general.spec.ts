@@ -118,14 +118,25 @@ test('the phone notice does not cover the Embedder description when Advanced ope
   const boxes = await readBoxes(page, { section, banner });
   expect(boxes.banner.y).toBeGreaterThanOrEqual(boxes.section.y + boxes.section.height);
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  const description = settingRow(page, 'memory.embedder').locator('p').first();
+  const description = settingRow(page, 'memory.embedder').getByText(
+    /How memories are indexed for search/,
+  );
   await description.scrollIntoViewIfNeeded();
   await expect(description).toBeVisible();
+  await expect(description).not.toBeEmpty();
+  await description.evaluate((element, inset) => {
+    const outlet = element.closest<HTMLElement>('.weft-shell-outlet');
+    if (outlet === null) throw new Error('Settings outlet is missing');
+    outlet.scrollBy({
+      top: element.getBoundingClientRect().top - outlet.getBoundingClientRect().top - inset,
+    });
+  }, boxes.banner.height / 4);
   expect(
     await description.evaluate((element) => {
       const box = element.getBoundingClientRect();
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
       return element.contains(
-        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+        document.elementFromPoint(box.x + box.width / 2, box.y + lineHeight / 2),
       );
     }),
   ).toBe(true);
