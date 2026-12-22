@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3254",
+  "branch": "steve/cor-3254-personal-worker",
+  "checkedAt": "71396fa4b3726539c7ab37c9612ac183aadca00a",
+  "briefVersion": "b463da5cd6b9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker: command-line.integration.test.ts (help and version in a fresh directory; init under the default root leaves planted Interborough, Codex and shell-profile files unchanged), command-line.test.ts (help and version request nothing), installation.test.ts (second init writes nothing)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "installation.test.ts (two homes, concurrent init, malformed and newer data unchanged), instance-guard.test.ts (live holder refused, release and reclaim keep a replaced lock), command-line.integration.test.ts (second process refused, killed holder reads stale, a live holder keeps its guard across a host time-zone change, invalid installations refused through the executable)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "command-line.test.ts (exact status JSON per state, not-installed exit 1, usage errors exit 64 naming only a flag), command-line.integration.test.ts (no prompt, no secret markers)."
+    }
+  ]
+}
