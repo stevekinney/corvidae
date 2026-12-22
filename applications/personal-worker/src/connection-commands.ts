@@ -324,19 +324,6 @@ async function signIn(
   const account = chatgptAccount(home, ports, {
     exchanges,
     refused: () => !decided && passed(),
-    // A revocation's retries must not outlast the limit its requests are under.
-    wait: (milliseconds) =>
-      ports.wait?.(milliseconds) ??
-      new Promise((resolve) => {
-        const bound = cleanup?.signal ?? deadline?.signal;
-        if (bound?.aborted === true) return resolve();
-        const timer = setTimeout(resolve, milliseconds);
-        const end = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-        bound?.addEventListener('abort', end, { once: true });
-      }),
     listen: async ({ signal }) => {
       const listener = await startLoopbackListener({ signal });
       void listener.callback.then(

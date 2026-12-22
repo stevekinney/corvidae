@@ -168,8 +168,6 @@ export type AccountOptions = {
   readonly exchanges?: IssuerExchanges;
   /** Whether the host has stopped admitting this command's sign-in. */
   readonly refused?: () => boolean;
-  /** How a failed revocation waits before it is tried again. */
-  readonly wait?: (milliseconds: number) => Promise<void>;
 };
 
 function issuerFetch(
@@ -197,7 +195,7 @@ export function chatgptAccount(
     store: journaledStore(home, ports, removing, options.exchanges),
     fetch: issuerFetch(ports, options.exchanges),
     applicationName,
-    ...waits(options.wait ?? ports.wait),
+    ...waits(ports.wait),
     ...(ports.now === undefined ? {} : { now: ports.now }),
     ...(options.renewalWindowMilliseconds === undefined
       ? {}
