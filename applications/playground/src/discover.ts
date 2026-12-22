@@ -134,7 +134,7 @@ async function discoverSourceDefinitions(source: ComponentSource): Promise<Disco
   });
 }
 
-export async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
+async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
   const definitionsBySource = await Promise.all(componentSources().map(discoverSourceDefinitions));
   const definitions = definitionsBySource.flat();
 

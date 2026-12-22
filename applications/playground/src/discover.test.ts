@@ -22,7 +22,6 @@ import {
   discoverSidebarComponents,
   invalidateDiscoveryCache,
   refreshedComponentDefinitions,
-  scanComponentDefinitions,
 } from './discover.ts';
 import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import {
@@ -182,7 +181,7 @@ describe('discoverSidebarComponents', () => {
 // discovery and the prepared component view. These tests keep the views aligned.
 // ---------------------------------------------------------------------------
 
-describe('scanComponentDefinitions', () => {
+describe('component file discovery', () => {
   it('stages additions and removals after an unnamed edit while keeping the current inventory intact', async () => {
     const current = await discoverComponentDefinitions();
     const change = { paths: new Set<string>(), unknown: true };
@@ -198,7 +197,8 @@ describe('scanComponentDefinitions', () => {
   });
 
   async function coreFilePaths(): Promise<string[]> {
-    const definitions = await scanComponentDefinitions();
+    invalidateDiscoveryCache();
+    const definitions = await discoverComponentDefinitions();
     return definitions
       .map((component) => component.filePath)
       .filter((path) => path.startsWith(synthetic.cinder.componentsRoot + sep));

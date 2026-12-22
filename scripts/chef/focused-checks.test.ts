@@ -941,7 +941,7 @@ describe('runChecks', () => {
         expect(
           await laneAdmits(
             playgroundPackage,
-            'src/analyze.slow.test.ts',
+            'src/playground-server.slow.test.ts',
             'applications/playground',
             'test:slow',
           ),
@@ -949,7 +949,7 @@ describe('runChecks', () => {
         expect(
           await laneAdmits(
             playgroundPackage,
-            'src/analyze.test.ts',
+            'src/playground-server.test.ts',
             'applications/playground',
             'test:slow',
           ),

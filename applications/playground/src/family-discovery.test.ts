@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 
 import { documentationComponentStylesheetUrl, exampleDirectory } from './component-sources.ts';
-import { scanComponentDefinitions } from './discover.ts';
+import { discoverComponentDefinitions, refreshedComponentDefinitions } from './discover.ts';
 import {
   useSyntheticSources,
   type SyntheticSources,
@@ -33,6 +33,8 @@ describe('playground discovery from core manifest', () => {
   it('reflects a family added to and removed from core dependencies without regenerating metadata', async () => {
     const manifestPath = join(synthetic.coreRoot, 'package.json');
     const original = readFileSync(manifestPath, 'utf8');
+    const current = await discoverComponentDefinitions();
+    const change = { paths: new Set([manifestPath]), unknown: false };
     const familyRoot = join(dirname(synthetic.coreRoot), 'new-family');
     const componentRoot = join(familyRoot, 'src/components');
     try {
@@ -46,7 +48,7 @@ describe('playground discovery from core manifest', () => {
       manifest.dependencies['@lostgradient/new-family'] = 'workspace:*';
       writeFileSync(manifestPath, JSON.stringify(manifest));
       expect(synthetic.cinder.componentRoots()).toContain(componentRoot);
-      const definitions = await scanComponentDefinitions();
+      const definitions = await refreshedComponentDefinitions(current, change, new Map());
       expect(definitions.map((component) => component.filePath)).toContain(
         join(componentRoot, 'new-thing/new-thing.svelte'),
       );
@@ -55,13 +57,14 @@ describe('playground discovery from core manifest', () => {
       );
       writeFileSync(manifestPath, original);
       expect(synthetic.cinder.componentRoots()).not.toContain(componentRoot);
+      expect(await refreshedComponentDefinitions(definitions, change, new Map())).toEqual(current);
     } finally {
       writeFileSync(manifestPath, original);
       rmSync(familyRoot, { recursive: true, force: true });
     }
   });
   it('discovers a core component and a family component once each', async () => {
-    const definitions = await scanComponentDefinitions();
+    const definitions = await discoverComponentDefinitions();
     const filePaths = definitions
       .filter((component) => component.source.id === synthetic.cinder.id)
       .map((component) => component.filePath);
