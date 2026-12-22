@@ -463,15 +463,6 @@ export interface CodeAgentDetails {
   readonly visibility?: 'chat' | 'hidden' | undefined;
 }
 
-/**
- * Options for {@link createAgentCatalog}. `selectorAvailable` defaults to
- * `false`: `createBureau` passes `false` today (no selector wired yet); a
- * future selector integration (AB-66) flips it to `true` so a `selectable`
- * agent's catalog-read profile reports `selector: 'available'` — the
- * transition has this one named mechanism in this one file, rather than an
- * implicit reflection over whether a selector happens to be configured
- * elsewhere.
- */
 /** Who last edited agent `id` as it is now, or its `revision` (COR-3421). */
 export type AgentEditorRead = (
   id: string,
@@ -479,6 +470,12 @@ export type AgentEditorRead = (
   hash?: string,
 ) => Promise<DefinitionEditor>;
 
+/**
+ * Options for {@link createAgentCatalog}. The catalog defaults `selectorAvailable`
+ * to `false`. `createBureau` sets it to `true` so the generation profile of a
+ * `selectable` agent reports `selector: 'available'`. Other modes keep their
+ * original selector status.
+ */
 export interface CreateAgentCatalogOptions {
   readonly selectorAvailable?: boolean;
   /** The agents loaded from `BureauOptions.agentSource` (COR-1524). */
