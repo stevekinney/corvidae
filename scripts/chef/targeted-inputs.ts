@@ -16,8 +16,9 @@ const SAFE_PATH = /^[\w@./-]+$/;
 /** The workspace a path inside a workspace folder belongs to, from the root. */
 const OWNED_BY_WORKSPACE =
   /^((?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom))\//;
-/** The one workspace whose tests the root lane also runs (the root `test:self` lists them). */
+/** The root `test:self` also runs the groom workspace. */
 const ROOT_RUN_WORKSPACE = 'scripts/groom';
+const browserFixtures = 'components/examples/browser/fixture-support/';
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
  * inputs at 65,535 characters together, and the e2e and fixture inputs of a Cinder change take about
@@ -36,6 +37,27 @@ export interface UnitLane {
   workspace: string;
   paths: string[];
   config: string;
+}
+
+/** The root test:browser-fixtures command owns these tests, including their compiler settings. */
+export function routeBrowserFixtures(lanes: UnitLane[]): UnitLane[] {
+  const fixturePaths: string[] = [];
+  const routed = lanes.flatMap((lane) => {
+    if (lane.workspace !== 'components/examples' || lane.config !== '') return [lane];
+    const paths = lane.paths.filter((path) => {
+      const relative = `${lane.workspace}/${path.replace(/^\.\//, '')}`;
+      if (!relative.startsWith(browserFixtures)) return true;
+      fixturePaths.push(relative);
+      return false;
+    });
+    return paths.length === 0 && lane.paths.length > 0 ? [] : [{ ...lane, paths }];
+  });
+  if (fixturePaths.length === 0) return lanes;
+  const root = routed.find((lane) => lane.workspace === '.');
+  if (!root) return [{ workspace: '.', paths: fixturePaths, config: '' }, ...routed];
+  return routed.map((lane) =>
+    lane === root ? { ...root, paths: [...root.paths, ...fixturePaths] } : lane,
+  );
 }
 
 /**
@@ -139,7 +161,7 @@ export function inputsFromPlan(plan: EvidencePlan): {
       if (paths.length > 0) lanes.push({ workspace, config, paths });
     }
   }
-  const fitted = fitUnitLanes(lanes);
+  const fitted = fitUnitLanes(routeBrowserFixtures(lanes));
   if (fitted === undefined)
     undispatchable.push(
       `${lanes.length} unit lanes, ${lanes.reduce((sum, lane) => sum + lane.paths.length, 0)} test files, over the dispatch input limit`,
@@ -206,8 +228,13 @@ export function validateInputs(
         problems.push(`Unit path '${path}' does not exist in ${lane.workspace}.`);
       // The root lane runs `bun scripts/bun-test.ts` from the repository root, without the
       // workspace's conditions or bunfig, so a test of another workspace fails there.
-      const owner = root ? OWNED_BY_WORKSPACE.exec(path.replace(/^\.\//, ''))?.[1] : undefined;
-      if (owner !== undefined && owner !== ROOT_RUN_WORKSPACE)
+      const relative = path.replace(/^\.\//, '');
+      const owner = root ? OWNED_BY_WORKSPACE.exec(relative)?.[1] : undefined;
+      if (
+        owner !== undefined &&
+        owner !== ROOT_RUN_WORKSPACE &&
+        !relative.startsWith(browserFixtures)
+      )
         problems.push(
           `Unit path '${path}' belongs to the workspace '${owner}': dispatch it as a '${owner}' lane, not the root lane '.'.`,
         );

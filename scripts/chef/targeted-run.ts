@@ -81,6 +81,7 @@ import {
 import {
   inputsFromPlan,
   OVERSIZE_RULE,
+  routeBrowserFixtures,
   type TargetedDependencies,
   type TargetedInputs,
   type UnitLane,
@@ -376,7 +377,7 @@ function runTargeted(
     config: parsed.values['unit-config'] ?? '',
   };
   if (explicitLane.workspace !== '' || explicitLane.paths.length > 0 || explicitLane.config !== '')
-    explicit.unitLanes = [explicitLane];
+    explicit.unitLanes = routeBrowserFixtures([explicitLane]);
   const given =
     explicit.fixtureComponents.length +
       explicit.fixtureSpecs.length +
