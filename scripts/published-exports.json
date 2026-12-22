@@ -795,6 +795,97 @@
           "default": "./.metadata/chat/variables.js"
         }
       }
+    },
+    "conversationalist": {
+      "exports": {
+        "./sort": {
+          "types": "./dist/sort/index.d.ts",
+          "default": "./dist/sort/index.js"
+        },
+        "./test": {
+          "types": "./dist/test/index.d.ts",
+          "default": "./dist/test/index.js"
+        },
+        "./export": {
+          "types": "./dist/export/index.d.ts",
+          "browser": null,
+          "default": "./dist/export/index.js"
+        },
+        "./context": {
+          "types": "./dist/context.d.ts",
+          "default": "./dist/context.js"
+        },
+        "./history": {
+          "types": "./dist/history.d.ts",
+          "default": "./dist/history.js"
+        },
+        "./message": {
+          "types": "./dist/utilities/message.d.ts",
+          "default": "./dist/utilities/message.js"
+        },
+        "./schemas": {
+          "types": "./dist/schemas.d.ts",
+          "default": "./dist/schemas.js"
+        },
+        "./markdown": {
+          "types": "./dist/markdown/index.d.ts",
+          "browser": null,
+          "default": "./dist/markdown/index.js"
+        },
+        "./redaction": {
+          "types": "./dist/plugins/pii-redaction.d.ts",
+          "default": "./dist/plugins/pii-redaction.js"
+        },
+        "./streaming": {
+          "types": "./dist/streaming.d.ts",
+          "default": "./dist/streaming.js"
+        },
+        "./utilities": {
+          "types": "./dist/utilities/index.d.ts",
+          "default": "./dist/utilities/index.js"
+        },
+        "./projection": {
+          "types": "./dist/projection.d.ts",
+          "default": "./dist/projection.js"
+        },
+        "./versioning": {
+          "types": "./dist/versioning/index.d.ts",
+          "default": "./dist/versioning/index.js"
+        },
+        "./composition": {
+          "types": "./dist/composition/index.d.ts",
+          "default": "./dist/composition/index.js"
+        },
+        "./conversation": {
+          "types": "./dist/conversation/index.d.ts",
+          "default": "./dist/conversation/index.js"
+        },
+        "./adapters/gemini": {
+          "types": "./dist/adapters/gemini/index.d.ts",
+          "default": "./dist/adapters/gemini/index.js"
+        },
+        "./adapters/openai": {
+          "types": "./dist/adapters/openai/index.d.ts",
+          "default": "./dist/adapters/openai/index.js"
+        },
+        "./adapters/anthropic": {
+          "types": "./dist/adapters/anthropic/index.d.ts",
+          "default": "./dist/adapters/anthropic/index.js"
+        },
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./testing": {
+          "types": "./dist/testing/index.d.ts",
+          "default": "./dist/testing/index.js"
+        },
+        "./adapters/anthropic/sdk": {
+          "types": "./dist/adapters/anthropic/sdk.d.ts",
+          "browser": null,
+          "default": "./dist/adapters/anthropic/sdk.js"
+        }
+      }
     }
   }
 }
