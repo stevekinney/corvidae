@@ -714,8 +714,9 @@ test.describe('Home on a new installation that lists Assistant', () => {
         const outlet = block.closest('main') as HTMLElement;
         const content = outlet.getBoundingClientRect();
         const style = getComputedStyle(outlet);
-        const left = content.left + parseFloat(style.paddingLeft);
-        const right = content.right - parseFloat(style.paddingRight);
+        const left = content.left + outlet.clientLeft + parseFloat(style.paddingLeft);
+        const right =
+          content.left + outlet.clientLeft + outlet.clientWidth - parseFloat(style.paddingRight);
         const box = block.getBoundingClientRect();
         const reading = parseFloat(
           getComputedStyle(document.documentElement).getPropertyValue(

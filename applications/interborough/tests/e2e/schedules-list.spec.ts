@@ -142,13 +142,12 @@ test('the schedule list uses the content width at 1920 pixels and keeps its 1280
       const outlet = section.closest('main');
       if (outlet === null) throw new Error('the schedule outlet is drawn');
       const outletStyle = getComputedStyle(outlet);
-      const outletBox = outlet.getBoundingClientRect();
       return {
         width: section.getBoundingClientRect().width,
         maxInlineSize: getComputedStyle(section).maxInlineSize,
         contentWidth: contentWidth * parseFloat(rootStyle.fontSize),
         available:
-          outletBox.width -
+          outlet.clientWidth -
           parseFloat(outletStyle.paddingInlineStart) -
           parseFloat(outletStyle.paddingInlineEnd),
       };

@@ -36,10 +36,11 @@ async function headerInsetFromFrame(
     const style = getComputedStyle(outlet);
     const box = outlet.getBoundingClientRect();
     const gutter = parseFloat(style.paddingInlineStart);
-    const frameStart = box.left + gutter;
-    const frameEnd = box.right - parseFloat(style.paddingInlineEnd);
+    const frameStart = box.left + outlet.clientLeft + gutter;
+    const frameEnd =
+      box.left + outlet.clientLeft + outlet.clientWidth - parseFloat(style.paddingInlineEnd);
     const contentWidth = 72 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const room = box.width - 2 * gutter;
+    const room = outlet.clientWidth - 2 * gutter;
     const headerBox = header.getBoundingClientRect();
     return {
       start: Math.round(headerBox.left - frameStart),
