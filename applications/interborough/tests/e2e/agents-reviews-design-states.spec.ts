@@ -1665,11 +1665,31 @@ test.describe('Agent shared FormActions', () => {
           instructions: 'Answer the question.',
         });
         await page.goto(`/agents/${id}/edit`);
-        const actions = page.getByRole('group', { name: 'Form actions' });
+        const form = page.getByRole('form', { name: editorCopy.formLabel });
+        const actions = form.getByRole('group', { name: 'Form actions' });
         await expect(actions).toBeVisible();
         await expectSavedSummaryOnOneLine(actions);
-        await expect(actions.getByRole('switch', { name: editorCopy.a2aLabel })).toBeVisible();
-        await expect(actions.getByText(editorCopy.a2aDescription, { exact: true })).toBeVisible();
+        const a2a = form.getByRole('switch', { name: editorCopy.a2aLabel });
+        const description = form.getByText(editorCopy.a2aDescription, { exact: true });
+        await expect(a2a).toBeVisible();
+        await expect(description).toBeVisible();
+        await expect(actions.getByRole('switch', { name: editorCopy.a2aLabel })).toHaveCount(0);
+        expect(
+          await description.evaluate((element) => {
+            const footer = element.closest('form')?.querySelector('.cinder-form-actions');
+            return (
+              footer != null &&
+              Boolean(element.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING)
+            );
+          }),
+        ).toBe(true);
+        const checked = await a2a.getAttribute('aria-checked');
+        await a2a.focus();
+        await expect(a2a).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(a2a).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+        await page.keyboard.press('Space');
+        await expect(a2a).toHaveAttribute('aria-checked', checked ?? 'false');
         await expect(actions.getByRole('button')).toHaveText([
           editorCopy.cancelAction,
           editorCopy.saveAction,
