@@ -1,7 +1,7 @@
 import type { ContrastPairing } from '@lostgradient/cinder/tokens/runtime';
 import { expect, test } from 'bun:test';
 
-import { searchForeground } from './theme-remediation.ts';
+import { readersOf, searchForeground } from './theme-remediation.ts';
 
 const pairing: ContrastPairing = {
   id: 'foreground',
@@ -40,4 +40,19 @@ test('searches candidate colors without recopying unrelated input properties', (
   expect(reads).toBe(2);
   expect(properties['--foreground']).toBe('oklch(0.57 0.01 245)');
   expect(properties['--background']).toBe('oklch(1 0 0)');
+});
+
+test('indexes variable readers once for reversed dependency chains and cycles', () => {
+  let reads = 0;
+  const properties = Object.freeze({
+    '--last': 'var(--middle)',
+    '--middle': 'var(--first)',
+    '--first': 'var(--last)',
+    get '--unrelated'() {
+      reads += 1;
+      return '1px';
+    },
+  });
+  expect(readersOf(properties, '--first')).toEqual(new Set(['--first', '--middle', '--last']));
+  expect(reads).toBe(1);
 });

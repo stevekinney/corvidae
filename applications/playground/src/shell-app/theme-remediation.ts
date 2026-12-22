@@ -103,20 +103,19 @@ export function readersOf(
   properties: Readonly<Record<string, string>>,
   property: string,
 ): ReadonlySet<string> {
-  const closure = new Set<string>([property]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [name, value] of Object.entries(properties)) {
-      if (closure.has(name)) continue;
-      for (const match of value.matchAll(VARIABLE_READ)) {
-        if (closure.has(match[1]!)) {
-          closure.add(name);
-          grew = true;
-          break;
-        }
-      }
+  const readers = new Map<string, Set<string>>();
+  for (const [name, value] of Object.entries(properties)) {
+    for (const match of value.matchAll(VARIABLE_READ)) {
+      const referenced = match[1]!;
+      const dependents = readers.get(referenced) ?? new Set<string>();
+      dependents.add(name);
+      readers.set(referenced, dependents);
     }
+  }
+  const closure = new Set<string>([property]);
+  // Set iteration visits newly added readers too, once each, including cyclic references.
+  for (const referenced of closure) {
+    for (const reader of readers.get(referenced) ?? []) closure.add(reader);
   }
   return closure;
 }
