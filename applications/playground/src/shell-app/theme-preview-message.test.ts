@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { ThemePreviewApplier } from './theme-preview-applier.ts';
+import { measureChange } from './theme-preview-change-marks.ts';
 import { startThemePreviewFrame } from './theme-preview-frame.ts';
 import {
   createAppliedMessage,
@@ -16,7 +17,7 @@ import {
   validateParentMessage,
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
-import { PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
+import { previewChange, PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
 
 const ORIGIN = 'https://playground.local';
 const BUILDER = { name: 'builder window' };
@@ -444,6 +445,56 @@ describe('the frame applier', () => {
       expect(root.style.colorScheme).toBe(context.colorMode);
       expect(root.dataset['reducedMotion']).toBe(context.motion === 'default' ? 'off' : 'on');
       expect(root.getAttribute('data-cinder-motion')).toBe(context.motion);
+    }
+  });
+});
+
+describe('the preview change report', () => {
+  it('compares the entire scene for mixed changes, substitutions, removals, and resets', () => {
+    const before = new Map([
+      ['--cinder-radius-md', '4px'],
+      ['--cinder-accent-solid', 'red'],
+    ]);
+    const color = new Map(before).set('--cinder-accent-solid', 'blue');
+    expect(previewChange(before, new Map([...before].toReversed()))).toBe('unchanged');
+    expect(previewChange(before, color)).toBe('color');
+    expect(previewChange(before, new Map(color).set('--cinder-radius-md', '2px'))).toBe('all');
+    expect(previewChange(before, new Map([['--cinder-radius-md', '4px']]))).toBe('all');
+    expect(
+      previewChange(
+        before,
+        new Map([
+          ['--cinder-radius-md', '4px'],
+          ['--cinder-radius-sm', '2px'],
+        ]),
+      ),
+    ).toBe('all');
+    expect(previewChange(before, null)).toBe('all');
+  });
+
+  it('reports a change to just the trailing corner of a grouped control', () => {
+    const control = document.createElement('button');
+    // Happy DOM computes styles but has no layout engine.
+    control.getClientRects = () => [new DOMRect(0, 0, 60, 32)] as unknown as DOMRectList;
+    control.style.borderBottomRightRadius = '4px';
+    document.body.append(control);
+    try {
+      const change = previewChange(
+        new Map([['--cinder-radius-md', '4px']]),
+        new Map([['--cinder-radius-md', '8px']]),
+      );
+      if (change !== 'radius') throw new Error('Expected a radius edit');
+      const changed = measureChange(
+        control,
+        () => {
+          control.style.borderBottomRightRadius = '8px';
+        },
+        change,
+      );
+      expect(changed).toHaveLength(1);
+      expect(changed[0]).toBe(control);
+    } finally {
+      control.remove();
     }
   });
 });

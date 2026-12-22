@@ -21,6 +21,7 @@ import {
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
 import { startPickMode } from './theme-preview-pick.ts';
+import { previewChange } from './theme-preview-properties.ts';
 import { syncWebFontLinks } from './theme-web-fonts.ts';
 
 export type ThemePreviewFrameOptions = {
@@ -56,7 +57,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
   let context: ThemePreviewContext | null = null;
   let lastSceneId: string | null = null;
   /** The values the frame shows, and how many places they changed when they arrived. */
-  let shownValues: string | null = null;
+  let shownValues: ReadonlyMap<string, string> | null = null;
   let shownChangedPlaces: number | null = null;
   let shownChanged: Element[] = [];
   const parent = frameWindow.parent === frameWindow ? null : frameWindow.parent;
@@ -121,16 +122,20 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     // places again, since the outlines drawn while typing have faded by the time Apply is chosen.
     const values =
       message.type === THEME_PREVIEW_MESSAGE_TYPES.apply
-        ? JSON.stringify(message.properties.map(({ name, value }) => [name, value]))
+        ? new Map(message.properties.map(({ name, value }) => [name, value]))
         : null;
+    const change = previewChange(shownValues, values);
     let changedPlaces: number | null = null;
-    if (measurable && values !== null && values === shownValues) {
+    if (measurable && change === 'unchanged') {
       apply();
       changedPlaces = shownChangedPlaces;
       shownChanged = shownChanged.filter((element) => element.isConnected);
       marks.show(shownChanged, message.context.motion !== 'default');
     } else if (measurable) {
-      shownChanged = marks.show(measureChange(stage, apply), message.context.motion !== 'default');
+      shownChanged = marks.show(
+        measureChange(stage, apply, change),
+        message.context.motion !== 'default',
+      );
       changedPlaces = shownChanged.length;
     } else {
       shownChanged = [];

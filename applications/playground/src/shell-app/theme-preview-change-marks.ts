@@ -12,17 +12,28 @@
  * marks that point at it.
  */
 
-const COMPARED = [
+const COLOR = [
   'color',
   'background-color',
   'background-image',
   'border-top-color',
-  'border-top-width',
-  'border-top-left-radius',
   'box-shadow',
   'outline-color',
   'fill',
   'stroke',
+] as const;
+
+const RADIUS = [
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+] as const;
+
+const COMPARED = [
+  ...COLOR,
+  ...RADIUS,
+  'border-top-width',
   'font-family',
   'font-size',
   'font-weight',
@@ -110,7 +121,7 @@ function measured(root: Element): Element[] {
   );
 }
 
-function read(elements: readonly Element[]): Snapshot {
+function read(elements: readonly Element[], fields: readonly string[]): Snapshot {
   const view = elements[0]?.ownerDocument.defaultView;
   const snapshot: Snapshot = new Map();
   if (view == null) return snapshot;
@@ -118,14 +129,14 @@ function read(elements: readonly Element[]): Snapshot {
     const style = view.getComputedStyle(element);
     snapshot.set(
       element,
-      COMPARED.map((name) => style.getPropertyValue(name)),
+      fields.map((name) => style.getPropertyValue(name)),
     );
   }
   return snapshot;
 }
 
 /** The elements whose own look differs between two snapshots, inherited runs counted once. */
-function changedBetween(before: Snapshot, after: Snapshot): Element[] {
+function changedBetween(before: Snapshot, after: Snapshot, fields: readonly string[]): Element[] {
   const changed: Element[] = [];
   for (const [element, next] of after) {
     const previous = before.get(element);
@@ -134,7 +145,7 @@ function changedBetween(before: Snapshot, after: Snapshot): Element[] {
       element.parentElement === null ? undefined : after.get(element.parentElement);
     const parentPrevious =
       element.parentElement === null ? undefined : before.get(element.parentElement);
-    const differs = COMPARED.some((name, index) => {
+    const differs = fields.some((name, index) => {
       if (previous[index] === next[index]) return false;
       if (!INHERITED.has(name) || parentNext === undefined || parentPrevious === undefined) {
         return true;
@@ -160,17 +171,22 @@ function settleTransitions(document: Document): void {
 }
 
 /** Run `apply` and return the elements under `root` whose settled look changed. */
-export function measureChange(root: Element, apply: () => void): Element[] {
+export function measureChange(
+  root: Element,
+  apply: () => void,
+  change: 'color' | 'radius' | 'all',
+): Element[] {
   const document = root.ownerDocument;
+  const fields = change === 'color' ? COLOR : change === 'radius' ? RADIUS : COMPARED;
   settleTransitions(document);
   // Applying theme variables is synchronous and does not replace any nodes. Only
   // elements with an original box can change, and shownBox checks the result.
   const elements = measured(root);
-  const before = read(elements);
+  const before = read(elements, fields);
   apply();
   settleTransitions(document);
-  const after = read(elements);
-  return changedBetween(before, after);
+  const after = read(elements, fields);
+  return changedBetween(before, after, fields);
 }
 
 /** Outlines over changed elements, drawn in the frame's own document and gone after a moment. */
