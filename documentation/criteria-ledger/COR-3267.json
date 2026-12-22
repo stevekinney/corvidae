@@ -1,7 +1,7 @@
 {
   "issue": "COR-3267",
   "branch": "steve/cor-3267-worker-connect",
-  "checkedAt": "2b22914c09209dbd45af04fc2939385d18df5cf4",
+  "checkedAt": "e137b5a36b4f23aa6d08b0f2baf0025315fd1cf6",
   "briefVersion": "f0d310aca5c2",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection-commands.test.ts and worker-connect.integration.test.ts: late, replayed and cancelled callbacks leave the newer binding; not_connected (5), reauthorize_required (6), quota_exhausted (7), provider_unavailable (8) and ineligible (9) each with zero calls to another connection, counted at the fake provider"
+      "evidence": "connection-commands.test.ts and worker-connect.integration.test.ts: the test 'a timed-out sign-in closes its listener, and its callback never replaces the next binding' replays the cancelled attempt's callback against a newer one; 'expired beyond renewal' and the exhausted, rejected, unavailable and missing cases; not_connected (5), reauthorize_required (6), quota_exhausted (7), provider_unavailable (8) and ineligible (9) each with zero calls to another connection, counted at the fake provider"
     },
     {
       "id": "AC3",
