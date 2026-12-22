@@ -2,7 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
+import {
+  rejectionOf,
+  throwingRejectionOf,
+} from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
   isExampleDirectory,
   isTestArtifact,
@@ -65,9 +68,9 @@ test('the bundled package resolves locally first and falls back to the hoisted i
     expect(await Bun.file(join(scratch, 'node_modules/unrelated/index.js')).exists()).toBe(false);
   }
   const empty = await stage({});
-  await expect(linkBundledDependencies(empty, [empty], ['@icons/core'])).rejects.toThrow(
-    '@icons/core',
-  );
+  expect(
+    await throwingRejectionOf(linkBundledDependencies(empty, [empty], ['@icons/core'])),
+  ).toThrow('@icons/core');
 });
 
 describe('the exports map of a packed release', () => {
