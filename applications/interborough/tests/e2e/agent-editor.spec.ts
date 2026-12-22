@@ -721,6 +721,16 @@ for (const width of WIDTHS) {
       const effort = page.getByLabel(AGENT_EDITOR_COPY.effort.label);
       await page.goto('/agents/new');
       const model = newAgentModelField(page);
+      await expect(model).toBeVisible();
+      await expect(effort).toBeVisible();
+      const { picker, select } = await readBoxes(page, { picker: model, select: effort });
+      if (width >= 768) {
+        expect(select.x).toBeGreaterThanOrEqual(picker.x + picker.width);
+        expect(Math.abs(picker.y - select.y)).toBeLessThanOrEqual(1);
+      } else {
+        expect(Math.abs(picker.x - select.x)).toBeLessThanOrEqual(1);
+        expect(select.y).toBeGreaterThanOrEqual(picker.y + picker.height);
+      }
       await model.click();
       await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       await expect(effort.locator('option')).toHaveText([
