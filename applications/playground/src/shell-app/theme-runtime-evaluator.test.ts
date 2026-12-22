@@ -3,9 +3,14 @@ import { describe, expect, it } from 'bun:test';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
 import { EvaluationGate } from './theme-draft-evaluation.ts';
-import type { ThemeContextId, ThemeEnvelope } from './theme-draft-types.ts';
+import {
+  OVERRIDE_DOCUMENTS,
+  type ThemeContextId,
+  type ThemeEnvelope,
+} from './theme-draft-types.ts';
 import { applyEdit, createDraft, type DraftEdit } from './theme-draft.ts';
 import { createEnvelope } from './theme-envelope.ts';
+import { trustedThemeSources } from './theme-recipe-trust.ts';
 import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
 
 const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
@@ -33,6 +38,33 @@ async function property(
 }
 
 describe('buildThemeSources', () => {
+  it('reuses immutable empty override documents per scope without sharing edited content', () => {
+    const first = envelopeWith();
+    const second = envelopeWith();
+    const initial = trustedThemeSources(first, 1);
+    const repeated = trustedThemeSources(second, 2);
+    const documents = Object.values(OVERRIDE_DOCUMENTS);
+    for (const path of documents) {
+      expect(repeated.documents[path]).toBe(initial.documents[path]);
+      expect(Object.isFrozen(initial.documents[path])).toBe(true);
+    }
+    expect(new Set(documents.map((path) => initial.documents[path])).size).toBe(documents.length);
+    expect(repeated.revision).toBe(2);
+    expect(repeated.resolver).toEqual(buildThemeSources(second, 2).resolver);
+    expect(repeated.documents).toEqual(buildThemeSources(second, 2).documents);
+    const edited = envelopeWith({
+      kind: 'set-override',
+      scope: 'light',
+      path: 'radius.medium',
+      node: px(3),
+    });
+    const editedSources = trustedThemeSources(edited, 3);
+    expect(editedSources.documents[OVERRIDE_DOCUMENTS.light]).toBe(edited.overrides.light);
+    expect(initial.documents[OVERRIDE_DOCUMENTS.light]).toEqual({});
+    expect(first.overrides.light).toEqual({});
+    expect(second.overrides.light).toEqual({});
+  });
+
   it('inserts each override document after the layer it overrides', () => {
     const sources = buildThemeSources(envelopeWith(), 4);
     const resolver = sources.resolver as {
