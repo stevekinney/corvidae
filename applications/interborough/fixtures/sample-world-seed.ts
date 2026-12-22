@@ -710,6 +710,9 @@ async function monday(
   await missedRunsLogged(context);
   storageAlertFires(context);
   const { release, refund, refund4472: refundEarlier } = SAMPLE_WORLD_CHATS;
+  // Both chats read 9:46 AM and the lists put the release question first, so it is saved second: on
+  // a clock that stands still the later save is the later chat (COR-3319).
+  await releaseHelperChatHeldByPlugin(context);
   runtime.setTime(SAMPLE_WORLD_TIMES.releaseAsked);
   await sendChatMessage(host, release.agent, release.threadId, release.message);
   const releaseReview = await pendingReviewOf(host, release.threadId);
@@ -720,7 +723,6 @@ async function monday(
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
   await writeReleaseHelperMemory(host, runtime);
-  await releaseHelperChatHeldByPlugin(context);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done

@@ -10,8 +10,9 @@ import {
 } from '../src/host/e2e-chat-host-times.test-support.ts';
 import { createThawableClock } from '../tests/e2e/capture-host-clock.ts';
 import { SAMPLE_NOW_MILLISECONDS } from './sample-now.ts';
+import { bureauCall } from './sample-world-host.ts';
 import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
-import { seedSampleWorld } from './sample-world-seed.ts';
+import { SAMPLE_WORLD_CHATS, seedSampleWorld } from './sample-world-seed.ts';
 
 /** The `emittedAtMs` of every fleet event the host replays, read up to the end of its replay. */
 async function replayedFleetTimes(url: URL): Promise<number[]> {
@@ -53,11 +54,18 @@ async function replayedFleetTimes(url: URL): Promise<number[]> {
   }
 }
 
+/** A chat as the chat list and Home read it: they order chats by `updatedAt`, the newest first. */
+interface ListedChat {
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
 /**
  * One seeding on a real clock that stands still while it seeds and runs again after: its audit keys
- * (COR-3148), and every time its chats show, one of them started after the seed (COR-3319).
+ * (COR-3148), its chats in the order they are listed, and every time its chats show, one of them
+ * started after the seed (COR-3319).
  */
-async function boot(): Promise<{ keys: string[]; shown: string[] }> {
+async function boot(): Promise<{ keys: string[]; chats: ListedChat[]; shown: string[] }> {
   const root = await mkdtemp(join(tmpdir(), 'sample-world-frozen-clock-'));
   try {
     const clock = createThawableClock();
@@ -75,6 +83,10 @@ async function boot(): Promise<{ keys: string[]; shown: string[] }> {
         .trim()
         .split('\n')
         .map((line) => (JSON.parse(line) as { key: string }).key);
+      const { contexts: chats } = await bureauCall<{ contexts: ListedChat[] }>(
+        world.host,
+        'bureau.contexts.list',
+      );
       const threads = [...Object.values(SAMPLE_WORLD_THREADS), 'after-the-seed'];
       const instants = instantsOf(
         await sendMessage(world.host, 'assistant', 'after-the-seed', 'hello'),
@@ -84,7 +96,7 @@ async function boot(): Promise<{ keys: string[]; shown: string[] }> {
         instants.push(...instantsOf(await chatReads(world.host, thread), thread));
       }
       const shown = instants.map(([path, instant]) => `${path} ${new Date(instant).toISOString()}`);
-      return { keys, shown: [...new Set(shown)].toSorted() };
+      return { keys, chats, shown: [...new Set(shown)].toSorted() };
     } finally {
       await world.host.close();
     }
@@ -116,9 +128,16 @@ test('a frozen seed stamps every fleet event with the story clock, never the rea
 }, 280_000);
 
 test('a frozen seed stamps a start before the missed runs it finds, and the same keys and chat times every time', async () => {
-  const { keys: first, shown } = await boot();
+  const { keys: first, chats, shown } = await boot();
   const second = await boot();
   expect(second.keys).toEqual(first);
+  // No two chats share a last activity, so nothing but the story decides their order: the release
+  // question that waits on you is above the chat the Demo plugin holds, both at 9:46 AM.
+  const { release, releaseHelper } = SAMPLE_WORLD_CHATS;
+  const morning: string[] = [release.threadId, releaseHelper.threadId];
+  expect(new Set(chats.map(({ updatedAt }) => updatedAt)).size).toBe(chats.length);
+  expect(chats.map(({ id }) => id).filter((id) => morning.includes(id))).toEqual(morning);
+  expect(second.chats).toEqual(chats);
   // What a chat shows is the same on both, the chat begun once real time ran again included.
   expect(shown.filter((line) => line.startsWith('after-the-seed')).length).toBeGreaterThan(3);
   expect(second.shown).toEqual(shown);
