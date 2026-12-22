@@ -52,6 +52,18 @@ export function createWriteSerializer(): WriteSerializer {
 }
 
 /**
+ * Refuses an adapter built over no home, as a host that loads Bungalow optionally and finds it
+ * absent would build it, before the missing value turns into a property error.
+ */
+function assertOpenHome(home: BungalowCredentialHome | undefined): void {
+  if (typeof home !== 'object' || home === null) {
+    throw new Error(
+      'This adapter needs an open home from the optional @lostgradient/bungalow package. Install it and pass the home it opens.',
+    );
+  }
+}
+
+/**
  * The record store over a home's deployment secrets, one secret file per record.
  *
  * It is `writable` when the home is local, on a personal machine, not shared between instances, with
@@ -79,6 +91,7 @@ export function createBungalowRecordStore(
     readonly exclusiveHomeLock?: boolean;
   } = {},
 ): SealedRecordStore {
+  assertOpenHome(home);
   const secrets = home.deploymentSecrets;
   const serializer = options.serializer;
   const writable =
@@ -126,6 +139,7 @@ function isDocument(value: unknown): value is Record<string, unknown> {
 export function createBungalowLegacyTextReader(
   home: BungalowCredentialHome,
 ): (secretName: string) => Promise<string | undefined> {
+  assertOpenHome(home);
   return async (secretName) => {
     const snapshot = await home.readConfiguration();
     let document: unknown = {};
