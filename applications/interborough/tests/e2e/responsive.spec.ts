@@ -1051,7 +1051,9 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     expect(result.timesFit).toBe(true);
     if (pattern === '/workflows/:workflow/runs') {
       await expect(page.locator('.weft-shell-outlet')).toHaveAttribute('data-width', 'content');
-      await expect(page.locator('.weft-workflow-list__snapshot')).toContainText(
+      const open = page.getByRole('link', { name: 'Open the workflow', exact: true });
+      await expect(open).toBeVisible();
+      await expect(page.locator('p').filter({ has: open })).toContainText(
         'start. Open the workflow',
       );
       const search = page.getByRole('searchbox', { name: 'Filter by workflow ID prefix' });
@@ -1063,7 +1065,11 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
         if (context === null) return false;
         const style = getComputedStyle(element);
         context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        return context.measureText(element.placeholder).width <= element.clientWidth;
+        const available =
+          element.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight);
+        return context.measureText(element.placeholder).width <= available;
       });
       expect(placeholderFits).toBe(true);
     }
