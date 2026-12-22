@@ -145,7 +145,7 @@
   }
 
   /* Checked state — paint the box with the accent color. The visible glyph is
- * drawn by the aria-hidden sibling indicator with `mask-image` so the icon
+ * drawn by the aria-hidden sibling indicator with `clip-path` so the icon
  * color tracks `--cinder-accent-contrast` through theme switches. */
   .cinder-checkbox:checked {
     background: var(--cinder-accent-solid);
@@ -166,8 +166,17 @@
   }
 
   .cinder-checkbox-field__indicator {
-    --_cinder-checkbox-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.7 4.3L6.5 10.6 3.3 7.4 2 8.7l4.5 4.5 7.6-7.6z'/%3E%3C/svg%3E");
-    --_cinder-checkbox-indeterminate-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='7' width='10' height='2' rx='1'/%3E%3C/svg%3E");
+    /* The glyphs are clip shapes, not images: a policy of `default-src 'none'` blocks a `data:`
+       URL mask. */
+    --_cinder-checkbox-check-shape: polygon(
+      79.375% 26.875%,
+      40.625% 66.25%,
+      20.625% 46.25%,
+      12.5% 54.375%,
+      40.625% 82.5%,
+      88.125% 35%
+    );
+    --_cinder-checkbox-indeterminate-shape: inset(43.75% 18.75% round 6.25%);
     position: absolute;
     inset-block-start: 50%;
     left: 50%;
@@ -179,25 +188,17 @@
     opacity: 0;
     color: var(--cinder-accent-contrast);
     background-color: currentColor;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
   }
 
   .cinder-checkbox:checked + .cinder-checkbox-field__indicator,
   .cinder-checkbox--indicator[data-cinder-checked] + .cinder-checkbox-field__indicator {
     opacity: 1;
-    -webkit-mask-image: var(--_cinder-checkbox-check-mask);
-    mask-image: var(--_cinder-checkbox-check-mask);
+    clip-path: var(--_cinder-checkbox-check-shape);
   }
 
   .cinder-checkbox:indeterminate + .cinder-checkbox-field__indicator {
     opacity: 1;
-    -webkit-mask-image: var(--_cinder-checkbox-indeterminate-mask);
-    mask-image: var(--_cinder-checkbox-indeterminate-mask);
+    clip-path: var(--_cinder-checkbox-indeterminate-shape);
   }
 
   @media (forced-colors: active) {

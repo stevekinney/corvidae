@@ -314,7 +314,6 @@
   }
 
   .cinder-multi-select__checkbox-indicator > .cinder-checkbox-field__indicator {
-    --_cinder-checkbox-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.7 4.3L6.5 10.6 3.3 7.4 2 8.7l4.5 4.5 7.6-7.6z'/%3E%3C/svg%3E");
     position: absolute;
     inset-block-start: 50%;
     left: 50%;
@@ -326,14 +325,15 @@
     opacity: 0;
     color: var(--cinder-accent-contrast);
     background-color: currentColor;
-    -webkit-mask-image: var(--_cinder-checkbox-check-mask);
-    mask-image: var(--_cinder-checkbox-check-mask);
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: 0.875rem 0.875rem;
-    mask-size: 0.875rem 0.875rem;
+    /* Checkbox's check, as a clip shape: a policy of `default-src 'none'` blocks a `data:` URL. */
+    clip-path: polygon(
+      79.375% 26.875%,
+      40.625% 66.25%,
+      20.625% 46.25%,
+      12.5% 54.375%,
+      40.625% 82.5%,
+      88.125% 35%
+    );
   }
 
   .cinder-checkbox--indicator[data-cinder-checked] + .cinder-checkbox-field__indicator {

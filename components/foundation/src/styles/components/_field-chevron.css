@@ -6,8 +6,9 @@
  * field's outer inline-end edge and centred on its block axis, and it takes no pointer events, so
  * a click on it lands on the field. Each field reserves room for it with its own inline-end
  * padding, and keeps its own state rules (disabled colour, read-only, ghost size, open rotation).
- * The glyph is painted with a mask and `currentColor`, so it follows `--cinder-text-muted`
- * through theme switches.
+ * The glyph is `currentColor` cut with `clip-path`, so it follows `--cinder-text-muted`
+ * through theme switches and loads no image: a policy of `default-src 'none'` blocks a `data:`
+ * URL.
  */
 @layer cinder.components {
   .cinder-_field-chevron {
@@ -24,18 +25,25 @@
     color: var(--cinder-text-muted);
     background-color: currentColor;
 
-    --_cinder-field-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
-
-    -webkit-mask-image: var(--_cinder-field-chevron-mask);
-    mask-image: var(--_cinder-field-chevron-mask);
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: 1.125rem 1.125rem;
-    mask-size: 1.125rem 1.125rem;
+    /* A chevron with rounded ends, its arcs stepped as straight edges. */
+    clip-path: polygon(
+      26.15% 36.05%,
+      28.75% 35%,
+      31.45% 36.15%,
+      50% 55.84%,
+      68.55% 36.15%,
+      71.25% 35%,
+      73.85% 36.15%,
+      75% 38.75%,
+      73.95% 41.35%,
+      52.7% 63.85%,
+      50% 65%,
+      47.3% 63.85%,
+      26.05% 41.35%,
+      25% 38.75%
+    );
   }
-  /* Forced Colors Mode suppresses `background-color: currentColor`, which would leave the masked
+  /* Forced Colors Mode suppresses `background-color: currentColor`, which would leave the clipped
    * glyph invisible. Opt the glyph out and paint it with a system colour that survives. */
   @media (forced-colors: active) {
     .cinder-_field-chevron {

@@ -163,9 +163,9 @@
     border-color: var(--cinder-accent-solid);
   }
 
-  /* Sibling indicator: a circular dot drawn with `mask-image` so the inner
- * glyph color tracks `--cinder-accent-contrast`. Input keeps the border,
- * focus ring, and interaction; indicator is non-interactive. */
+  /* Sibling indicator: a circular dot cut with `clip-path` (a `data:` URL image is blocked by a
+ * policy of `default-src 'none'`), so the inner glyph color tracks `--cinder-accent-contrast`.
+ * Input keeps the border, focus ring, and interaction; indicator is non-interactive. */
 
   .cinder-radio-row__control {
     position: relative;
@@ -176,8 +176,6 @@
   }
 
   .cinder-radio-row__indicator {
-    --_cinder-radio-dot-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3.5'/%3E%3C/svg%3E");
-
     position: absolute;
     inset-block-start: 50%;
     left: 50%;
@@ -190,20 +188,12 @@
 
     color: var(--cinder-accent-contrast);
     background-color: currentColor;
-
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: 0.875rem 0.875rem;
-    mask-size: 0.875rem 0.875rem;
+    clip-path: circle(21.875%);
   }
 
   .cinder-radio:checked + .cinder-radio-row__indicator,
   .cinder-radio[data-cinder-checked] + .cinder-radio-row__indicator {
     opacity: 1;
-    -webkit-mask-image: var(--_cinder-radio-dot-mask);
-    mask-image: var(--_cinder-radio-dot-mask);
   }
 
   /* Forced Colors Mode override — see checkbox.css for rationale. */
