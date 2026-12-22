@@ -263,3 +263,31 @@ test('a wrapper owns binding permissions and overrides even when the child destr
     ['size', 'small', false],
   ]);
 });
+
+test('editor wrappers expose their required inputs and child defaults without adding bindings', async () => {
+  for (const [path, property, value, bound] of [
+    [
+      'editor/src/lib/components/review-editor/review-editor',
+      'mode',
+      'edit',
+      ['original', 'value', 'threads'],
+    ],
+    [
+      'json-schema-editor/src/components/json-schema-editor/json-schema-editor',
+      'variant',
+      'document',
+      ['view'],
+    ],
+  ] as const) {
+    const { playground } = await analyzeSharedComponent({
+      filePath: join(repositoryRoot, 'components', path + '.svelte'),
+      repositoryRoot,
+      importPath: '@example',
+    });
+    expect(playground.props.find((prop) => prop.name === 'id')?.optional).toBe(false);
+    expect(playground.props.find((prop) => prop.name === property)?.defaultValue).toBe(value);
+    expect(playground.props.filter((prop) => prop.bindable).map((prop) => prop.name)).toEqual([
+      ...bound,
+    ]);
+  }
+});
