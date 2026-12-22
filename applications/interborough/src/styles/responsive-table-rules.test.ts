@@ -54,10 +54,9 @@ describe('the tables that hold long values', () => {
 
   test('the workflow revision keeps its shortened hash whole while a comparison badge wraps', async () => {
     const table = await read('../routes/workflows/list/workflow-table.svelte');
-    const columns = [...table.matchAll(/<col\b([^>]*)\/>/g)].map((match) => match[1] ?? '');
-    // Eleven 0.75rem monospace glyphs need more than the 6.5rem column leaves after cell padding.
-    expect(columns).toContain(' style="width: max(6.625rem, 12ch)" ');
-    expect(columns).toContain(' style="width: max(6rem, 12ch)" ');
+    expect(table).toContain('label="Status" sizing="content"');
+    expect(table).toContain('label="Revision" sizing="content"');
+    expect(table).toContain('label="Updated" align="right" sizing="content"');
     const stylesheet = await read('./workflows.css');
     const revisionTrigger = ruleOf(stylesheet, '.weft-workflows-table__revision-tooltip');
     expect(revisionTrigger).toMatch(/flex:\s*none/);

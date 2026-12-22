@@ -1010,6 +1010,18 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       };
       return {
         separation: textBox(updated).left - textBox(revision).right,
+        headersFit: headers.every((header) => {
+          const text = textBox(header);
+          const bounds = header.getBoundingClientRect();
+          return text.left >= bounds.left && text.right <= bounds.right;
+        }),
+        statusesFit: [...element.querySelectorAll('tbody tr')].every((row) => {
+          const cell = row.querySelector('[data-cinder-stack="status"]');
+          if (!cell) return false;
+          const text = textBox(cell);
+          const bounds = cell.getBoundingClientRect();
+          return text.left >= bounds.left && text.right <= bounds.right;
+        }),
         timesFit: [...element.querySelectorAll('tbody time')].every((time) => {
           const cell = time.closest('td');
           if (!cell) return false;
@@ -1020,6 +1032,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       };
     });
     expect(result.separation).toBeGreaterThan(0);
+    expect(result.headersFit).toBe(true);
+    expect(result.statusesFit).toBe(true);
     expect(result.timesFit).toBe(true);
   });
 
