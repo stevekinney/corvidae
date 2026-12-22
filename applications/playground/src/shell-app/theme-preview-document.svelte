@@ -69,7 +69,11 @@
   );
   const chatStates = $derived(
     exampleIds.some((id) => id.startsWith('chat/'))
-      ? loadExampleDescriptions('chat')
+      ? loadExampleDescriptions('chat').then((states) =>
+          states.toSorted((left, right) =>
+            left.scenario < right.scenario ? -1 : left.scenario > right.scenario ? 1 : 0,
+          ),
+        )
       : Promise.resolve([]),
   );
   // Settled, not all: an example that fails shows its own one-line problem in place.
