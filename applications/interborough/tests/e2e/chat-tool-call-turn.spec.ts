@@ -611,21 +611,18 @@ for (const width of [375, 1280]) {
     const commandOutput = transcript.getByText('Fixture command output', { exact: true });
     await expect(commandOutput).toBeHidden();
     const targetGap = width === 375 ? 42 : 32;
-    await completedCommand.evaluate((node, gap) => {
-      const timeline = node.closest<HTMLElement>('.chat-timeline')!;
-      timeline.scrollBy({
-        top: gap - (timeline.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom),
-        behavior: 'instant',
-      });
-    }, targetGap);
+    // The last turn can still settle after Stop disappears. Establish the reading position
+    // across a layout before opening the command. The disclosure itself is pressed just once.
     await expect
       .poll(() =>
-        completedCommand.evaluate((node) =>
-          Math.round(
-            node.closest('.chat-timeline')!.getBoundingClientRect().bottom -
-              node.getBoundingClientRect().bottom,
-          ),
-        ),
+        completedCommand.evaluate(async (node, gap) => {
+          const timeline = node.closest<HTMLElement>('.chat-timeline')!;
+          const room = () =>
+            timeline.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom;
+          timeline.scrollBy({ top: gap - room(), behavior: 'instant' });
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          return Math.round(room());
+        }, targetGap),
       )
       .toBe(targetGap);
     await completedCommand.click();
