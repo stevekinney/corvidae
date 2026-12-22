@@ -44,6 +44,11 @@ fi
 if [ "$manifest" = 1 ]; then
   bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
 fi
+# Bun treats bare paths as substring filters. Resolve each selection from the lane's
+# working directory so scripts/ cannot pull in another workspace's scripts/.
+for index in "${!paths[@]}"; do
+  paths[$index]="./${paths[$index]#./}"
+done
 if [ "$UNIT_WORKSPACE" = . ]; then
   bun_test "${reporter[@]}" "${exclude[@]}" "${paths[@]}"
   exit
@@ -53,23 +58,25 @@ config=()
 if [ -z "$UNIT_CONFIG" ] && [ "$UNIT_WORKSPACE" = applications/interborough ]; then
   host=0
   for path in "${paths[@]}"; do
-    case "$path" in src/host|src/host/*|fixtures|fixtures/*) host=1 ;; esac
+    case "${path#./}" in src/host|src/host/*|fixtures|fixtures/*) host=1 ;; esac
   done
   if [ "$host" = 0 ]; then UNIT_CONFIG=./bunfig.ui.toml; fi
   if [ "$host" = 1 ]; then echo "::notice::host-lane paths run under the default bunfig; dispatch UI tests separately with unit_config=./bunfig.ui.toml"; fi
 fi
 if [ -n "$UNIT_CONFIG" ]; then config=("--config=$UNIT_CONFIG"); fi
-conditions=(--conditions browser --conditions svelte)
-if [ -z "$UNIT_CONFIG" ] && [ "$UNIT_WORKSPACE" = applications/interborough ]; then
-  conditions=()
-fi
-# Bureau SDK's own `test` script runs without the browser condition, under which prettier resolves
-# to its standalone build and scripts/generate.test.ts cannot load.
-if [ "$UNIT_WORKSPACE" = packages/bureau-sdk ]; then
-  conditions=()
-fi
+# Playground's custom runner supplies its own browser conditions. The other
+# workspaces declare them on the test command. Server packages need the defaults.
 if [ "$UNIT_WORKSPACE" = applications/playground ]; then
-  bun_test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${exclude[@]}" "${paths[@]}"
+  bun_test "${reporter[@]}" --isolate "${config[@]}" --conditions browser --conditions svelte "${exclude[@]}" "${paths[@]}"
   exit
+fi
+conditions=()
+if [ "$UNIT_WORKSPACE" != applications/interborough ] || [ -n "$UNIT_CONFIG" ]; then
+  test_command=$(bun -e 'console.log((await Bun.file("package.json").json()).scripts?.test ?? "")')
+  for condition in browser svelte; do
+    if [[ " $test_command " == *" --conditions $condition "* ]]; then
+      conditions+=(--conditions "$condition")
+    fi
+  done
 fi
 bun_test "${reporter[@]}" "${config[@]}" "${conditions[@]}" "${exclude[@]}" "${paths[@]}"
