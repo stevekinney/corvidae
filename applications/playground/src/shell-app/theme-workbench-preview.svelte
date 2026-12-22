@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { previewOptions } from './theme-preview-selection.ts';
+
+  // The example inventory belongs to this bundle. Prepare it once, before hydration.
+  const showOptions = previewOptions();
+</script>
+
 <script lang="ts">
   /*
    * The preview: the workbench's middle column, and a strip above the token list on a phone. Its
@@ -33,7 +40,6 @@
     type ThemePreviewColorMode,
     type ThemePreviewMotion,
   } from './theme-preview-message.ts';
-  import { previewOptions } from './theme-preview-selection.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -68,9 +74,6 @@
     value,
     label: MOTION_LABELS[value],
   }));
-
-  // Everything, then the scenes the checks use, then every component that has examples.
-  const showOptions = previewOptions();
 
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
   // frame is never reloaded by a scene change.

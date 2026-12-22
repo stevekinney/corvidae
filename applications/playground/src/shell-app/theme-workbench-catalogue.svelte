@@ -143,7 +143,12 @@
     const properties = shownRows
       .filter((row) => row.type === 'color')
       .map((row) => row.cssProperty);
-    derivedColors = resolveDerivedColors(host, values, properties);
+    // Batch the initial computed-style reads with the list's first layout. A newer
+    // draft or filter cancels the old measurement before it can replace the swatches.
+    const frame = requestAnimationFrame(() => {
+      derivedColors = resolveDerivedColors(host, values, properties);
+    });
+    return () => cancelAnimationFrame(frame);
   });
   const tabStopPath = $derived(
     shownRows.some((row) => row.path === workbench.selectedTokenPath)
