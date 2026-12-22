@@ -1,24 +1,24 @@
 {
   "issue": "COR-3234",
   "branch": "steve/cor-3234-worker-binding",
-  "checkedAt": "0efcb7bc4c72708665f168099b5af4489109a99c",
+  "checkedAt": "8ed966d4dd69c74ca1ae91dcf60d45980429f82f",
   "briefVersion": "c01d534f958d",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "worker-binding.test.ts 'enrollment and restart', 'what cannot replace a binding or open admission' and 'replacing the controller or principal'; worker-session.test.ts expiry, revalidation and supersession cases."
+      "evidence": "worker-binding.test.ts 'enrollment and restart', 'what cannot replace a binding or open admission' and 'replacing the controller or principal'; worker-session.test.ts; worker-overlap.test.ts session and admission cases."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "worker-binding.test.ts 'concurrent operations' with explicit barriers, and the 'every failed step' tables for enrollment, rotation and unpair."
+      "evidence": "worker-overlap.test.ts overlapping rotate, unpair, enroll and open cases with barriers; worker-binding.test.ts 'concurrent operations' and the 'every failed step' tables."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "worker-binding.test.ts 'what leaves the host' (results, console, status, stored bytes), 'unpair' and 'configuration and port answers'."
+      "evidence": "worker-binding.test.ts 'what leaves the host', 'unpair', 'configuration and port answers' and the unpair fault table's remoteRevocation assertions; worker-overlap.test.ts 'the recorded revocation outcome'."
     }
   ]
 }
