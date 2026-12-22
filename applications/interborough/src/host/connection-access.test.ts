@@ -85,7 +85,10 @@ async function workspace(options: { shared?: boolean; workspaceId?: string } = {
     ].map((member) => [member.actorId, member]),
   );
   const clock = { now: 1_000 };
-  const lookups: { hold: ((owner: string) => Promise<void>) | undefined } = { hold: undefined };
+  const lookups: {
+    hold: ((owner: string) => Promise<void>) | undefined;
+    answer: ((owner: string) => WorkspaceMembership | undefined) | undefined;
+  } = { hold: undefined, answer: undefined };
   const access = createConnectionAccess({
     store,
     workspaceId,
@@ -94,7 +97,11 @@ async function workspace(options: { shared?: boolean; workspaceId?: string } = {
     connections: () => registry.list(),
     member: async (owner) => {
       await lookups.hold?.(owner);
-      return [...directory.values()].find((member) => member.owner === owner) ?? null;
+      return (
+        lookups.answer?.(owner) ??
+        [...directory.values()].find((member) => member.owner === owner) ??
+        null
+      );
     },
     now: () => clock.now,
   });
@@ -112,7 +119,10 @@ async function workspace(options: { shared?: boolean; workspaceId?: string } = {
 /** The routes over one workspace, counting what reaches the plan and the providers. */
 function serve(home: Awaited<ReturnType<typeof workspace>>) {
   const effects = { signIns: 0, signOuts: 0, providerDisconnects: 0 };
-  const session: { after: (() => void) | undefined } = { after: undefined };
+  const session: {
+    after: (() => void) | undefined;
+    reading: (() => Promise<void>) | undefined;
+  } = { after: undefined, reading: undefined };
   const member = async (request: Request) => {
     const found = home.directory.get(request.headers.get('x-actor') ?? '');
     // Whatever changes a session does so after the request was first identified.
@@ -141,7 +151,10 @@ function serve(home: Awaited<ReturnType<typeof workspace>>) {
   };
   const settings = {
     '/host/chatgpt': {
-      GET: () => Response.json({ signedIn: true }),
+      GET: async () => {
+        await session.reading?.();
+        return Response.json({ signedIn: true });
+      },
       DELETE: () => Response.json({}),
     },
     '/host/chatgpt/sign-in': { POST: () => Response.json({}) },
@@ -352,6 +365,23 @@ describe('use at dispatch', () => {
   });
 
   test.each([
+    ['another workspace’s entry', { workspaceId: 'workspace-2' }],
+    ['another person’s entry', { owner: 'team:carol' }],
+    ['an entry that may no longer use the workspace', { capabilities: [] }],
+  ])('takes %s for no member', async (_name, change) => {
+    const home = await sharedWith();
+    const answered = { ...home.directory.get('bob')!, ...change };
+    home.lookups.answer = (owner) => (owner === 'team:bob' ? answered : undefined);
+    expect(await may(home, 'bob')).toBe(false);
+  });
+
+  test('refuses a run of the holder after a disconnect', async () => {
+    const home = await sharedWith();
+    await home.access.end(home.plan, HOME);
+    expect(await may(home, 'alice')).toBe(false);
+  });
+
+  test.each([
     [
       'a revocation',
       async (home: Awaited<ReturnType<typeof sharedWith>>) =>
@@ -503,17 +533,42 @@ describe('the record', () => {
     expect(read.text).not.toContain(home.plan);
   });
 
-  test('a membership that changes during a management request signs nothing out', async () => {
+  test.each([
+    ['DELETE', ''],
+    ['POST', '/authorize'],
+  ])(
+    'a membership that changes during a %s%s request signs nothing in or out',
+    async (method, suffix) => {
+      const home = await workspace();
+      const served = serve(home);
+      served.session.after = () => {
+        served.session.after = undefined;
+        home.directory.set('alice', { ...home.directory.get('alice')!, membershipRevision: 'r2' });
+      };
+      const path = `/host/connections/${home.plan}${suffix}`;
+      expect((await served.call('alice', method, path)).status).toBe(403);
+      expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    },
+  );
+
+  test('a session that changes during a revocation writes nothing', async () => {
     const home = await workspace();
+    await make(home, 'bob');
+    home.fault.writes = 0;
+    expect(
+      await rejectionOf(
+        home.access.revokeGrant(await alice(home), home.plan, 'team:bob', async () => false),
+      ),
+    ).toMatchObject({ code: 'identity-changed' });
+    expect(home.fault.writes).toBe(0);
+  });
+
+  test('a plan taken while its settings are read is not answered', async () => {
+    const home = await workspace();
+    home.directory.delete('alice');
     const served = serve(home);
-    served.session.after = () => {
-      served.session.after = undefined;
-      home.directory.set('alice', { ...home.directory.get('alice')!, membershipRevision: 'r2' });
-    };
-    expect((await served.call('alice', 'DELETE', `/host/connections/${home.plan}`)).status).toBe(
-      403,
-    );
-    expect(served.effects.signOuts).toBe(0);
+    served.session.reading = () => home.access.claim(home.plan, 'team:bob');
+    expect((await served.call('admin', 'GET', '/host/chatgpt')).status).toBe(403);
   });
 
   test.each([

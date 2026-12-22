@@ -209,6 +209,10 @@ describe('a workspace with members', () => {
     ] as const)
       expect((await call('other-admin', method, path)).status, `${method} ${path}`).toBe(403);
     expect((await call('admin', 'GET', '/host/chatgpt')).status).toBe(200);
+    // Codex asks outside any run, so in a shared workspace it is never handed the plan.
+    const codex = await call('other-admin', 'GET', '/host/codex');
+    expect(codex.status).toBe(200);
+    expect(JSON.parse(codex.text)).not.toHaveProperty('billing');
 
     await run('bob');
     await run('other-admin');

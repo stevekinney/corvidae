@@ -1300,7 +1300,6 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       credentials,
       workspaceId: bungalow.workspaceId,
       shared: options.workspaceAuthentication !== undefined,
-      planAvailable: localCredentialStorage,
       directory: () =>
         hostWorkspaceWithA2a(bungalow.workspaceId, options.workspaceAuthentication?.workspace),
       runOwner: async (runId) => (await held.bureau?.tasks.get(runId))?.owner,

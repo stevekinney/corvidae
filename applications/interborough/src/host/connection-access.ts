@@ -400,13 +400,13 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      */
     async mayUse(connectionId: string, runOwner: string | undefined): Promise<boolean> {
       if (runOwner === undefined) return false;
-      const holder = ownershipOf((await load()).sharing, connectionId);
-      if (holder === undefined || holder.ended) return false;
-      const [actor, owner] = await Promise.all([member(runOwner), member(holder.owner)]);
-      if (actor === undefined || actor.actorKind === 'service' || owner === undefined) return false;
+      const holder = ownershipOf((await load()).sharing, connectionId)?.owner;
+      if (holder === undefined) return false;
+      const [actor, owner] = await Promise.all([member(runOwner), member(holder)]);
+      if (actor === undefined || owner === undefined) return false;
       const { sharing } = await load();
       const held = ownershipOf(sharing, connectionId);
-      if (held === undefined || held.ended || held.owner !== holder.owner) return false;
+      if (held === undefined || held.ended) return false;
       const standing = { ownership: 'personal', owner: held.owner } as const;
       return (
         decideConnection(

@@ -27,8 +27,6 @@ export type HostConnectionsOptions = {
   readonly workspaceId: string;
   /** Whether the host was given a member directory. */
   readonly shared: boolean;
-  /** Whether this home can hold the plan's credential. */
-  readonly planAvailable: boolean;
   /** The host's member directory. */
   readonly directory: () => WorkspaceMembershipOptions;
   /** The owner of the host's own record of a run. */
@@ -49,7 +47,7 @@ const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
 
 /** Binds the gate to an open home. */
 export function createHostConnections(options: HostConnectionsOptions) {
-  const { credentials, workspaceId, shared, planAvailable, directory, runOwner, plan } = options;
+  const { credentials, workspaceId, shared, directory, runOwner, plan } = options;
   const planId = credentials.registry.idOf(PLAN_CONNECTION_SOURCE);
   const access = createConnectionAccess({
     store: credentials.sharingStore,
@@ -97,7 +95,9 @@ export function createHostConnections(options: HostConnectionsOptions) {
       };
       /** Every grant ends before the credential goes: a failure here leaves the sign-in as it was. */
       const disconnectPlan = async () => {
-        if (planAvailable) await access.end(planId, ANONYMOUS_LOCAL_OWNER);
+        // A home the plan is not offered on refuses the sign-out itself and has no grant to end.
+        const { available } = await plan().status();
+        if (available) await access.end(planId, ANONYMOUS_LOCAL_OWNER);
         return parts.signOut();
       };
       const connection = {

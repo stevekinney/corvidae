@@ -122,6 +122,9 @@ type HarnessOptions = {
   readonly removeSupersededRecords?: () => Promise<void>;
   /** Wraps the credential store, to make a write fail the way a test says. */
   readonly wrapStore?: (store: HomeSignInStore) => HomeSignInStore;
+  /** The connection gate's answer for a call, and its record of a sign-in (COR-3235). */
+  readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
+  readonly onSignedIn?: (attemptId: string) => Promise<void>;
 };
 
 async function createHarness(options: HarnessOptions = {}) {
@@ -189,6 +192,8 @@ async function createHarness(options: HarnessOptions = {}) {
         ? {}
         : { removeSupersededRecords: options.removeSupersededRecords }),
       ...(policy.workload === undefined ? {} : { workload: policy.workload }),
+      ...(options.mayUse === undefined ? {} : { mayUse: options.mayUse }),
+      ...(options.onSignedIn === undefined ? {} : { onSignedIn: options.onSignedIn }),
       eligibility: (binding) =>
         chatgptEligibility(
           {
@@ -1719,5 +1724,46 @@ describe('a request refused before it was sent (COR-3248 AC3)', () => {
     expect(chatgptRunFailure(((await waiting) as Error).message)).toBe('usage-limit');
     expect(h.client.calls).toHaveLength(1);
     expect(h.apiKeyRequests).toEqual([]);
+  });
+});
+
+describe('a call for a member (COR-3235)', () => {
+  test('a refusal at the send is a permission refusal: nothing sent, spent or republished', async () => {
+    const permit = { asked: 0, until: Number.POSITIVE_INFINITY };
+    const h = await createHarness({
+      policy: {},
+      mayUse: async () => {
+        permit.asked += 1;
+        return permit.asked <= permit.until;
+      },
+    });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    await generate(context());
+    // How often one admitted call asks: everything up to the send asks the first half.
+    const perCall = permit.asked;
+    permit.asked = 0;
+    permit.until = Math.floor(perCall / 2);
+
+    const error = await h.failure(generate(context()));
+
+    expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'permission' });
+    expect(h.client.calls).toHaveLength(1);
+    permit.until = Number.POSITIVE_INFINITY;
+    await generate(context());
+    expect(h.client.calls).toHaveLength(2);
+  });
+
+  test('a sign-in the gate cannot record is revoked and leaves nobody signed in', async () => {
+    const h = await createHarness({
+      policy: {},
+      onSignedIn: async () => {
+        throw new Error('the record is unreadable');
+      },
+    });
+    await h.signInThroughBrowser();
+
+    expect(await h.signedIn()).toBe(false);
+    expect(h.issuer.revokedTokens).toHaveLength(1);
   });
 });
