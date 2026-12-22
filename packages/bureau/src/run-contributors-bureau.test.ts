@@ -386,7 +386,8 @@ describe('a workflow instance', () => {
     expect(await answerOnceRecorded(world, await stepRunOf(world))).toEqual(known(ALICE, BOB));
   });
 
-  it('started by an agent’s tool takes that run’s people, not the run’s owner', async () => {
+  // The agent's own start tool is in `run-contributors-changes.test.ts`.
+  it('whose origin is a run takes that run’s people, not the start’s owner', async () => {
     const world = await start();
     await saveWorkflow(world, BOB);
     await overrideAgent(world, 'writer', CAROL);

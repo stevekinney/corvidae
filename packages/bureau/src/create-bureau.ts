@@ -4834,6 +4834,10 @@ async function constructBureau<const D extends AgentDefinitions>(
   // COR-2429 — a continuation on a disabled agent is admitted only for a decided approval on record.
   disabledAgentAdmissionReads.decidedReviews = () => resolvedReviewStore.list();
 
+  // COR-3422 — who decides a review shaped its run. One nobody can name leaves it not fully known.
+  const recordReviewer = (runId: string, principal: string): Promise<void> =>
+    runContributors.join(runId, runContributors.changeContribution(principal, runId));
+
   // COR-1577 — the human-wait reviews of `bureau.run()` runs, which have no session. Held apart
   // from `listPendingReviews()` above so the session path (and what COR-1302 excluded) is as it
   // was; the wrappers on the Bureau object below add them to the public list and to resolution.
@@ -4882,8 +4886,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       await tasks.announceChanged(review.runId);
     },
     checkDelivery: (review, payload, decision) => refuseUnsealedSecrets(review, payload, decision),
-    prepareDelivery: (review, payload, principal, decision) =>
-      prepareHumanWaitDelivery(review, payload, principal, decision),
+    // Called before the signal is sent, so the reviewer is on the record before the run reads it.
+    prepareDelivery: async (review, payload, principal, decision) => {
+      await recordReviewer(review.runId, principal);
+      return prepareHumanWaitDelivery(review, payload, principal, decision);
+    },
     decisions: reviewDecisions,
     released: (runId) => unfollowFireReviewsWhenNoneRemain(runId),
     classifyRun: (runId) => runtime.classifyCatalogRecoveredRun(runId),
@@ -4940,6 +4947,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       );
     },
     recordDecision: async (review, decision, principal, reason, surface) => {
+      // COR-3422: before the child is told, on the run that asked for it.
+      await recordReviewer(review.runId, principal);
       // COR-1622: a close follows the request it closes in the history.
       await fireReviewSeeds.pending(review.runId);
       const audit = buildReviewDecisionAuditRecord(

@@ -7,6 +7,7 @@ import { createManualRuntimeServices } from '@lostgradient/lifecycle';
 import { definePlugin, type PluginHost } from '@lostgradient/interborough-plugin';
 import { createAgent } from '@lostgradient/operative';
 import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
@@ -97,9 +98,12 @@ async function saveStarter(bureau: Bureau<AgentDefinitions>, agentName = 'writer
   );
 }
 
-async function startWaiter(bureau: Bureau<AgentDefinitions>, owner?: string) {
-  // No owner is what an unauthenticated local host passes, which the signal tool can reach.
-  const { runId } = await bureau.workflows!.start('waiter', { owner: owner as string });
+/** The deployment's own owner names no person, so it adds nobody. */
+async function startWaiter(bureau: Bureau<AgentDefinitions>, owner = 'anonymous:local') {
+  const { runId } = await bureau.workflows!.start('waiter', {
+    owner,
+    origin: { kind: 'person', principal: owner, surface: 'api' },
+  });
   await waitsFor(bureau, runId, 'go');
   return runId;
 }
@@ -126,6 +130,8 @@ describe('a signal an agent’s tool sends', () => {
     const { bureau } = harness;
     await saveWaiter(bureau);
     await saveStarter(bureau, 'anchor');
+    // Without a workspace only the deployment owner's runs may use the workflow tools, so both the
+    // calling run and the instance it reaches are that owner's.
     const waiting = await startWaiter(bureau);
     const called = await harness.callTool(
       'bureau__workflows-signal',
@@ -200,16 +206,12 @@ describe('the signal operation', () => {
     const answer = await rpc(keyed, 'bureau.workflows.signal', { name: 'go' }, 'operator-key');
     const started = answer.result?.['started'] as string[];
     expect(answer.result?.['delivered']).toEqual([waiting]);
-    const operator = 'api-key:tasks-operator';
-    const operators = await answerOnceEnded(bureau, waiting);
-    expect(operators).toMatchObject({ known: true });
-    expect(operators.known && operators.people).toContain(ALICE);
-    expect(operators.known && operators.people).toHaveLength(3);
-    const startedPeople = await answerOnceEnded(bureau, started[0]!);
-    expect(startedPeople.known && startedPeople.people).toHaveLength(2);
-    expect(JSON.stringify(startedPeople)).not.toContain(ALICE);
-    const state = await bureau.durableEngine()!.get(started[0]!);
-    expect(JSON.stringify(state?.input)).not.toContain(operator.slice('api-key:'.length));
+    const operator = 'api-key:operator';
+    expect(await answerOnceEnded(bureau, waiting)).toEqual(known(ALICE, BOB, operator));
+    expect(await answerOnceEnded(bureau, started[0]!)).toEqual(known(BOB, operator));
+    // Who owns what a signal starts is as it was: the recorded sender is not made its owner.
+    const startedRun = await bureau.workflows!.getRun(started[0]!);
+    expect(startedRun?.trigger).not.toHaveProperty('origin');
     const after = await bureau.durableEngine()!.get(waiting);
     expect(after?.tags).toEqual(before?.tags);
   });
@@ -472,9 +474,8 @@ describe('a host’s own workflow identifiers', () => {
     const { world, storage } = await named(['mine', 'mine']);
     await startWaiter(world.bureau, ALICE);
     const before = await storedRecord(storage, 'mine');
-    await expect(world.bureau.workflows!.start('waiter', { owner: DAVE })).rejects.toThrow(
-      'already exists',
-    );
+    const refusal = await rejectionOf(world.bureau.workflows!.start('waiter', { owner: DAVE }));
+    expect(String(refusal)).toContain('already exists');
     expect(await storedRecord(storage, 'mine')).toBe(before);
   });
 
@@ -484,9 +485,8 @@ describe('a host’s own workflow identifiers', () => {
     engine.start = async () => {
       throw new Error('refused');
     };
-    await expect(world.bureau.workflows!.start('waiter', { owner: ALICE })).rejects.toThrow(
-      'refused',
-    );
+    const refusal = await rejectionOf(world.bureau.workflows!.start('waiter', { owner: ALICE }));
+    expect(String(refusal)).toContain('refused');
     expect(await storedRecord(storage, 'refused')).toBeNull();
   });
 
@@ -544,7 +544,136 @@ describe('a fire whose editors cannot be read', () => {
   });
 });
 
+describe('a review somebody decides', () => {
+  async function reviewed() {
+    const world = await start();
+    await world.bureau.workflows!.create(
+      'waiter',
+      {
+        ...workflowDefinition('waiter'),
+        trigger: { kind: 'manual' as const },
+        steps: [{ kind: 'await-signal', signal: 'go', review: true }],
+      },
+      { actor: BOB },
+    );
+    const runId = await startWaiter(world.bureau, ALICE);
+    await waitUntil(() => world.bureau.reviews.list().length === 1);
+    const [review] = world.bureau.reviews.list();
+    return { world, runId, review: review! };
+  }
+
+  it('adds who decided it to the instance that waited', async () => {
+    const { world, runId, review } = await reviewed();
+    await world.bureau.reviews.resolve({ id: review.id, decision: 'approve', principal: DAVE });
+    expect(await answerOnceEnded(world.bureau, runId)).toEqual(known(ALICE, BOB, DAVE));
+  });
+
+  it('leaves the instance not fully known when nobody can name who did', async () => {
+    const { world, runId, review } = await reviewed();
+    await world.bureau.reviews.resolve({
+      id: review.id,
+      decision: 'approve',
+      principal: 'anonymous:local',
+    });
+    expect(await answerOnceEnded(world.bureau, runId)).toEqual(UNKNOWN);
+  });
+
+  it('adds who approved a tool call to the run that asked for it', async () => {
+    const harness = await startWorkflowToolsBureau({
+      overrides: { agentApprovalSecret: 'contributors-secret' },
+    });
+    cleanups.push(() => harness.dispose());
+    await harness.bureau.agents.create(
+      'asker',
+      { ...agentDefinition('Ask.\n'), tools: ['bureau:workflows-signal'] },
+      { savedBy: CAROL },
+    );
+    const called = await harness.callTool(
+      'bureau__workflows-signal',
+      { name: 'go' },
+      { agent: 'asker', principal: ALICE },
+    );
+    expect(await harness.bureau.contributorsOf(called.runId)).toEqual(known(ALICE, CAROL));
+    const review = harness.bureau.reviews.list().find((entry) => entry.runId === called.runId);
+    await harness.bureau.reviews.resolve({ id: review!.id, decision: 'approve', principal: DAVE });
+    expect(await harness.bureau.contributorsOf(called.runId)).toEqual(known(ALICE, CAROL, DAVE));
+  });
+});
+
+describe('input taken back before delivery', () => {
+  it('changes nothing about the run it was sent to', async () => {
+    const release = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const writer = createAgent({
+      name: 'writer',
+      generate: async () => {
+        reached.resolve();
+        await release.promise;
+        return { content: 'written', toolCalls: [] };
+      },
+    });
+    const world = await start({ overrides: { agents: { writer } } });
+    const task = await world.bureau.tasks.start('writer', 'go', { principal: ALICE });
+    await reached.promise;
+    const before = await storedRecord(world.storage, task.id);
+    await world.bureau.contexts.input(task.contextId, {
+      id: 'follow-up',
+      principal: ALICE,
+      deliveryMode: 'queue',
+      payload: 'also this',
+    });
+    const retracted = await world.bureau.contexts.retract(task.contextId, {
+      id: 'follow-up',
+      principal: ALICE,
+    });
+    expect(retracted.outcome).toBe('retracted');
+    release.resolve();
+    await task.result();
+    expect(await storedRecord(world.storage, task.id)).toBe(before);
+  });
+});
+
 describe('the maintenance pass', () => {
+  /** A minute past the ten the second sighting of a run that is gone must wait. */
+  const PAST_GRACE = 11 * 60 * 1000;
+
+  it('keeps the record of a start whose instance is not there yet', async () => {
+    const runtime = createManualRuntimeServices();
+    const storage = new MemoryStorage();
+    const world = await start({ storage, overrides: { runtime } });
+    await saveWaiter(world.bureau);
+    const engine = world.bureau.durableEngine()!;
+    const startRun = engine.start.bind(engine);
+    let passed = 0;
+    // Both passes run with the record made and the engine not yet told of the instance.
+    engine.start = async (...parameters: Parameters<typeof startRun>) => {
+      await world.bureau.maintain();
+      runtime.setTime(runtime.clock.now() + PAST_GRACE);
+      await world.bureau.maintain();
+      passed += 1;
+      return startRun(...parameters);
+    };
+    const runId = await startWaiter(world.bureau, ALICE);
+    expect(passed).toBe(1);
+    expect(await world.bureau.contributorsOf(runId)).toEqual(known(ALICE, BOB));
+  });
+
+  it('keeps the record of an instance another process is to recover', async () => {
+    const runtime = createManualRuntimeServices();
+    const storage = new MemoryStorage();
+    const first = await start({ storage, overrides: { runtime } });
+    await saveWaiter(first.bureau);
+    const runId = await startWaiter(first.bureau, ALICE);
+    await first.bureau.dispose();
+    const second = await start({ storage, overrides: { runtime } });
+    await second.bureau.maintain();
+    runtime.setTime(runtime.clock.now() + PAST_GRACE);
+    await second.bureau.maintain();
+    expect(await storedRecord(storage, runId)).not.toBeNull();
+  });
+});
+
+describe('the maintenance pass over purged runs', () => {
   it('removes the records of purged runs, and keeps the ones of runs still held', async () => {
     const runtime = createManualRuntimeServices();
     const storage = new MemoryStorage();
