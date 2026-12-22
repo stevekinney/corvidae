@@ -752,6 +752,12 @@ for (const width of WIDTHS) {
       await expect(approval).toContainText('Issue refund');
       await expect(approval).toContainText('issue-refund');
       await expect(approval).toContainText('Dangerous');
+      const risk = approval.getByText('Dangerous', { exact: true });
+      await expect(risk).toBeVisible();
+      const questionSize = await approval
+        .locator('.ib-decision__question')
+        .evaluate((element) => getComputedStyle(element).fontSize);
+      await expect(risk).toHaveCSS('font-size', questionSize);
       await expect(approval).not.toContainText("Can't be undone");
       await expect(approval.getByRole('button', { name: 'Approve' })).toBeVisible();
       await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();

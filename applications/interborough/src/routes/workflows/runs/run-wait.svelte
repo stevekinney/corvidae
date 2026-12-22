@@ -287,7 +287,7 @@
             identifiers={[approvalCaption.toolName]}
           /></Text
         >
-        <Text variant="caption"
+        <Text variant="body"
           >{approvalCaption.risk}{#if approvalCaption.irreversible}, Can't be undone{/if}{#if approvalCaption.consequence !== undefined}.
             {approvalCaption.consequence}{/if}</Text
         >
