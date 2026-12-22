@@ -392,10 +392,9 @@
     border-radius: var(--cinder-radius-md);
   }
 
-  /* A failed run, or a notice: one line that wraps beside its action, nothing filled. */
+  /* Keep a failure or notice beside its glyph. Let the action wrap before it crowds the reason. */
   .chat-note[data-kind='stopped'][data-failed],
   .chat-note[data-kind='stopped'][data-notice] {
-    flex-wrap: nowrap;
     align-items: flex-start;
   }
 
@@ -405,7 +404,7 @@
 
   .chat-note[data-kind='stopped'][data-failed] .chat-note__reason,
   .chat-note[data-kind='stopped'][data-notice] .chat-note__reason {
-    flex: 1 1 auto;
+    flex: 1 1 min(30ch, calc(100% - 1rem - var(--cinder-space-2)));
     min-inline-size: 0;
   }
 
