@@ -112,11 +112,22 @@ With `--json`, `connections`, `models` and `disconnect` print these:
 
 ### What a sign-out can and cannot claim
 
-`remoteRevocation` is `confirmed` only when the issuer confirmed revoking what is stored here and this home knows of no newer token. Before any token request leaves, the home notes it; the note goes when the issuer refuses the request or its answer is saved. So a request with no answer, an answer that could not be saved (`refresh` and `models` then exit 6), or a process killed in between makes a later `disconnect` report `unconfirmed`. A renewal that is saved afterwards settles it.
+The home keeps one durable answer to "may a token issued to this home still be live and named by no record?". `remoteRevocation` is `confirmed` only when that answer is no, a revocation request was sent and none went unconfirmed. So `confirmed` always comes with `requestSent: true`; after a refused renewal, which leaves nothing to revoke, `disconnect` reports `unconfirmed` with `requestSent: false`.
 
-Some tokens cannot be revoked from here, and the command says the provider may still hold them: one from a sign-in as another account, and one for a code the issuer had accepted when `--timeout` ended the request. A sign-in that is replaced by a later one is not revoked either, so after a lost renewal, connecting again and then renewing lets a later `disconnect` report `confirmed` although the lost token may still be live.
+The answer is noted before a token request leaves, and before a stored token leaves the records without a confirmed revocation. An operation removes its own note when the issuer refuses its request, or when it finishes with the answer saved: a saved renewal never removes a sign-in's note, or an earlier renewal's. So each of these makes a later `disconnect` report `unconfirmed`:
 
-A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection.
+- a renewal or sign-in with no answer, with an answer that could not be saved (`refresh` and `models` then exit 6), or with its process killed part way
+- a sign-in as another account, or one for a code the issuer had accepted when `--timeout` ended the request
+- connecting ChatGPT again over a stored sign-in: the replaced token is not revoked, so `connect` twice and then `disconnect` says an earlier sign-in may still be active
+- a registration record that could not be read
+
+Only a `disconnect` that has reported it removes such a note, after printing. An interrupted `disconnect` can be run again: it finishes the removal, and reports `unconfirmed` if the earlier run had already cleared the stored token.
+
+`disconnect` removes nothing, of either provider, while any record belongs to a newer version.
+
+A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection. Revoking a sign-in that does not permit plan use has its own ten-second limit, after which it is reported as unconfirmed.
+
+A provider answer of 403 refuses that request, not necessarily the credential (a region block answers a good key that way). `models` then exits 8, says so and marks nothing.
 
 ### Where a model account is permitted
 
@@ -161,7 +172,7 @@ They are in `model-connections/` in the home, a Bungalow home of its own. The re
 | 5 | `not_connected`: the provider has no connection here. |
 | 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |
 | 7 | `quota_exhausted`: the account used up its limit. |
-| 8 | `provider_unavailable`: the provider or issuer gave no usable answer. |
+| 8 | `provider_unavailable`: the provider or issuer gave no usable answer, or answered 403. |
 | 9 | `ineligible`: this machine, account or plan is not permitted. |
 | 64 | Usage error: an unknown command or flag, a missing value, or several default installations to choose from. |
 

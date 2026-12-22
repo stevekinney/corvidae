@@ -780,8 +780,8 @@ async function removeProvider(
         removedEveryConnection: true,
       },
     };
-    report(removed);
     removeConnectionHome(context.installation);
+    report(removed);
     return removed;
   }
   try {
