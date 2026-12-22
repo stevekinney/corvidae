@@ -92,7 +92,6 @@ test('at twice the text size the search action stays on one line and the page cl
       }
       return {
         lines: lines.size,
-        label: button.innerText.trim(),
         pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         dockOverflow: dock.scrollWidth - dock.clientWidth,
         buttonOverflow: button.scrollWidth - button.clientWidth,
@@ -101,7 +100,7 @@ test('at twice the text size the search action stays on one line and the page cl
       };
     });
     expect(metrics.lines, `search label at ${width}px`).toBe(1);
-    expect(metrics.label).toMatch(/^Search( components)?$/);
+    await expect(search).toHaveText(/^Search( components)?$/, { useInnerText: true });
     expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
     expect(metrics.dockOverflow).toBeLessThanOrEqual(0);
     expect(metrics.buttonOverflow).toBeLessThanOrEqual(0);
