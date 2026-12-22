@@ -1377,7 +1377,6 @@ for (const width of [320, 375]) {
           boxWidth: box.getBoundingClientRect().width,
           selectRight: select.getBoundingClientRect().right,
           rowsRight: row.getBoundingClientRect().right,
-          options: Array.from(select.options).map((option) => option.textContent ?? ''),
         };
       });
     expect(sort.selectHeight).toBeLessThanOrEqual(36);
@@ -1386,7 +1385,16 @@ for (const width of [320, 375]) {
     // The control keeps 4px of room inside its scroll box for its focus ring, so it ends 4px short
     // of the rows' edge.
     expect(Math.abs(sort.selectRight - (sort.rowsRight - 4))).toBeLessThanOrEqual(1);
-    expect(sort.options.filter((option) => option.startsWith('Sort: ')).length).toBeGreaterThan(0);
+    const models = page.locator('[data-section="models"]');
+    const picker = models.getByRole('combobox', { name: 'Sort by', exact: true });
+    await expect(picker).toBeEnabled();
+    for (const column of ['Model', 'Context']) {
+      const header = models.locator('thead th[aria-sort]').filter({ hasText: column });
+      for (const direction of ['ascending', 'descending']) {
+        await picker.selectOption({ label: `${column} ${direction}` });
+        await expect(header).toHaveAttribute('aria-sort', direction);
+      }
+    }
   });
 
   test(`Internal workflows stacks as flat rows at ${width} pixels`, async ({ page }) => {

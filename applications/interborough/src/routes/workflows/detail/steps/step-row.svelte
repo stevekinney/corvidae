@@ -45,6 +45,7 @@
   selected={row.selected}
   selectedState="current"
   density="condensed"
+  clampDescription={false}
   onclick={row.open}
   data-step-row={entry.step}
 >

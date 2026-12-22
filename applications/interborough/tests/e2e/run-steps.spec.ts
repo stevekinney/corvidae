@@ -15,7 +15,9 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { RUN_STEPS_RUN_ID } from '~/fixtures/run-steps-ids.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 
@@ -89,6 +91,30 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   expect(Math.abs((input?.y ?? 0) - (output?.y ?? 1))).toBeLessThan(2);
   expect(output?.x ?? 0).toBeGreaterThan((input?.x ?? 0) + (input?.width ?? 0) - 2);
   await checkA11y('run steps — a step open');
+});
+
+test('the waterfall stays visible below a wrapped operation name at double text size', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}/runs/${encodeURIComponent(world.runs.done)}`);
+  const section = await openHowItRan(page);
+  const tracks = section.locator('[data-step-row] [data-waterfall]');
+  await expect(tracks.first()).toBeVisible();
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = '200%';
+    await document.fonts.ready;
+  });
+  const clipped = await tracks.evaluateAll(
+    (elements) =>
+      elements.filter((track) => {
+        const box = track.getBoundingClientRect();
+        const description = track.parentElement!.getBoundingClientRect();
+        return !box.height || box.top < description.top - 1 || box.bottom > description.bottom + 1;
+      }).length,
+  );
+  expect(clipped).toBe(0);
 });
 
 test('each step shows the log lines placed under it, and the whole log is still under Details', async ({
