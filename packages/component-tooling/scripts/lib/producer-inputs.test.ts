@@ -138,6 +138,28 @@ test('discovery records absent paths, directory membership and roots portably', 
   });
 });
 
+test('manifest observations are shared only within a producer snapshot', () => {
+  const root = mkdtempSync(join(scratch, 'manifest-snapshot-'));
+  directories.push(root);
+  const family = join(root, 'components/button');
+  const dependency = join(root, 'components/card');
+  mkdirSync(family, { recursive: true });
+  mkdirSync(join(dependency, 'src'), { recursive: true });
+  writeFileSync(join(dependency, 'package.json'), '{}');
+  const manifest = join(family, 'package.json');
+  writeFileSync(
+    manifest,
+    JSON.stringify({ dependencies: { '@lostgradient/card': 'workspace:*' } }),
+  );
+  const source = join(dependency, 'src/card.ts');
+  writeFileSync(source, 'export {}');
+  const snapshot = createProducerSnapshot();
+  expect(componentProducerInputs(root, family, false, undefined, snapshot)).toContain(source);
+  writeFileSync(manifest, JSON.stringify({ dependencies: {} }));
+  expect(componentProducerInputs(root, family, false, undefined, snapshot)).toContain(source);
+  expect(componentProducerInputs(root, family, false)).not.toContain(source);
+});
+
 test('producer discovery scopes source, examples and outputs to their owners', () => {
   const root = mkdtempSync(join(scratch, 'inputs-'));
   directories.push(root);

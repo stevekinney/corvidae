@@ -117,36 +117,36 @@ export async function collectionProofFast(
       return false;
     const names = new Set<string>();
     const resolver = createDiscoveryResolver(root);
-    const paths: string[] = [];
-    for (const entry of proof.files) {
-      if (
-        !entry ||
-        typeof entry.path !== 'string' ||
-        typeof entry.hash !== 'string' ||
-        !/^[a-f0-9]{64}$/.test(entry.hash) ||
-        Object.keys(entry).length !== 2 ||
-        names.has(entry.path)
-      )
-        return false;
-      const resolved = resolver.lookup(entry.path);
-      if (!resolved.exists) return false;
-      paths.push(resolved.path);
-      names.add(entry.path);
-    }
     let index = 0;
     const readers = Array.from({ length: 8 }, async () => {
       while (index < proof.files.length) {
         const current = index++;
         const entry = proof.files[current]!;
-        const bytes = await Bun.file(paths[current]!).bytes();
+        if (
+          !entry ||
+          typeof entry.path !== 'string' ||
+          typeof entry.hash !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(entry.hash) ||
+          Object.keys(entry).length !== 2 ||
+          names.has(entry.path)
+        )
+          throw new Error('Invalid producer file evidence');
+        const resolved = resolver.lookup(entry.path);
+        if (!resolved.exists) throw new Error('Producer file is missing');
+        names.add(entry.path);
+        const bytes = await Bun.file(resolved.path).bytes();
         if (Bun.SHA256.hash(bytes, 'hex') !== entry.hash) throw new Error('Producer file changed');
       }
     });
-    const [membership] = await Promise.all([
+    const [membership, reads] = await Promise.all([
       producerDiscoveryFresh(root, proof.discovery, roots, resolver),
-      Promise.all(readers),
+      Promise.allSettled(readers),
     ]);
-    return membership && text === readFileSync(path, 'utf8');
+    return (
+      membership &&
+      reads.every((result) => result.status === 'fulfilled') &&
+      text === readFileSync(path, 'utf8')
+    );
   } catch {
     return false;
   }

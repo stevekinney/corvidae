@@ -88,6 +88,7 @@ import {
   affectedVariableOwners,
   classifyComponentChanges,
   componentDependencyIndex,
+  createPreparedFactsReader,
   jsonTypeSurface,
   readPreparedComponentFacts,
   tokenTypeInputs,
@@ -467,7 +468,9 @@ const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
  * `manifest-cache.ts`. Cleared by `file-watcher.ts`'s
  * `invalidateCachesForChange` on every invalidation tier.
  */
-async function getManifests(): Promise<ComponentManifest[]> {
+async function getManifests(
+  read?: ReturnType<typeof createPreparedFactsReader>,
+): Promise<ComponentManifest[]> {
   if (manifestCache !== null) return manifestCache;
   // Captured before awaiting so we can tell, once the analysis resolves,
   // whether an invalidation raced past us — see the publish guard below.
@@ -476,7 +479,9 @@ async function getManifests(): Promise<ComponentManifest[]> {
   // same package sources. Discovery has already rejected duplicate route slugs.
   let inFlight = manifestPromise;
   if (inFlight === null) {
-    inFlight = discoverComponentDefinitions().then(readComponentDefinitions);
+    inFlight = discoverComponentDefinitions().then((definitions) =>
+      readComponentDefinitions(definitions, read),
+    );
     setManifestPromise(inFlight);
   }
   try {
@@ -521,11 +526,12 @@ async function readComponentDefinition(
  */
 export async function readComponentDefinitions(
   definitions: readonly DiscoveredComponent[],
+  read?: ReturnType<typeof createPreparedFactsReader>,
 ): Promise<ComponentManifest[]> {
   const prepared = isLiveReloadAdvertised()
     ? definitions.filter((definition) => !liveManifests.has(definition.name))
     : definitions;
-  const manifests = await readPreparedComponentFacts(prepared);
+  const manifests = await readPreparedComponentFacts(prepared, read);
   if (isLiveReloadAdvertised()) {
     for (const definition of definitions) {
       const live = liveManifests.get(definition.name);
@@ -1063,11 +1069,11 @@ export function warmupInstabilityReasons(
 
 /** Run warmup work after pending invalidation settles and validate its generation boundary. */
 export async function runGenerationCheckedWarmup<T>(
-  work: () => Promise<T>,
+  work: (sourceMtimeAtStart: number | null) => Promise<T>,
 ): Promise<{ value: T; instabilityReasons: string[] }> {
   const generationAtStart = await waitForPendingRebuild();
   const sourceMtimeAtStart = newestSourceMtimeMs(REPOSITORY_ROOT);
-  const value = await work();
+  const value = await work(sourceMtimeAtStart);
   const sourceMtimeAtEnd = newestSourceMtimeMs(REPOSITORY_ROOT);
   return {
     value,
@@ -1132,9 +1138,14 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     process.stdout.write(`[playground] Listening at http://localhost:${actualPort}\n`);
 
     viewEpoch += 1;
+    const startupEpoch = viewEpoch;
+    const startupGeneration = getRebuildGeneration();
+    const startupMtime = newestSourceMtimeMs(REPOSITORY_ROOT);
+    const readStartupFacts = createPreparedFactsReader();
     dependencyIndex = await componentDependencyIndex(
       await discoverComponentDefinitions(),
       REPOSITORY_ROOT,
+      readStartupFacts,
     );
     tokenTypeSurfaces = new Map();
     for (const path of dependencyIndex.keys()) {
@@ -1146,9 +1157,19 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     watchers = startWatcher();
     advertiseLiveReload(true);
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const warmup = await runGenerationCheckedWarmup(() =>
-        Promise.all([nativeDocuments.get(), getManifests()]),
-      );
+      const warmup = await runGenerationCheckedWarmup((sourceMtimeAtStart) => {
+        const reuse =
+          attempt === 0 &&
+          startupEpoch === viewEpoch &&
+          startupGeneration === getRebuildGeneration() &&
+          !hasPendingRebuild() &&
+          startupMtime !== null &&
+          startupMtime === sourceMtimeAtStart;
+        return Promise.all([
+          nativeDocuments.get(),
+          getManifests(reuse ? readStartupFacts : undefined),
+        ]);
+      });
       if (warmup.instabilityReasons.length === 0) {
         startupReady = true;
         break;
