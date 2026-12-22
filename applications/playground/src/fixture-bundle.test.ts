@@ -10,6 +10,7 @@ import {
   clearFixtureBundleCaches,
   findFixtureArtifact,
   fixtureEntryByKey,
+  invalidateFixtureBundlesForExamples,
   publishFixtureArtifacts,
   reclaimExpiredFixtureLeases,
   retainFixtureEntry,
@@ -21,6 +22,33 @@ import { incrementRebuildGeneration } from './rebuild-generation.ts';
 const COMPONENTS_ROOT = dirname(CINDER_COMPONENT_SOURCE.componentDirectory('input'));
 
 describe('publishFixtureArtifacts', () => {
+  it('retains a fixture for unrelated examples and invalidates a recorded dependency', async () => {
+    clearFixtureBundleCaches();
+    try {
+      const fixtureFile = await loadFixtureFile(resolveFixtureFilePath('input', COMPONENTS_ROOT));
+      if (fixtureFile === null) throw new Error('input fixture file is missing');
+      const fixture = fixtureFile.fixtures.find((candidate) => candidate.name === 'disabled');
+      if (!fixture) throw new Error('input disabled fixture is missing');
+      const componentPath = resolve(COMPONENTS_ROOT, 'input', 'input.svelte');
+      const entryKey = `fixture-input-${fixture.name}-${fixtureFile.contentHash}`;
+      expect(
+        await buildFixtureBundle('input', fixture, fixtureFile.contentHash, componentPath),
+      ).not.toBeNull();
+      invalidateFixtureBundlesForExamples(
+        new Set([
+          resolve(
+            import.meta.dir,
+            '../../../components/examples/src/components/button/examples/primary.example.svelte',
+          ),
+        ]),
+      );
+      expect(fixtureEntryByKey.has(entryKey)).toBe(true);
+      invalidateFixtureBundlesForExamples(new Set([componentPath]));
+      expect(fixtureEntryByKey.has(entryKey)).toBe(false);
+    } finally {
+      clearFixtureBundleCaches();
+    }
+  });
   it('evicts old fixture entries without deleting chunks retained by a newer entry', async () => {
     clearFixtureBundleCaches();
     try {
