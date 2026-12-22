@@ -574,6 +574,20 @@
     display: inline;
   }
 
+  /* Block facts inside an inline box can outgrow its line box. Flatten the wrapping
+     metadata into the grid item so those facts contribute their full height. */
+  .cinder-stacked-list-item--wrap-meta.cinder-stacked-list-item--status-inline
+    .cinder-stacked-list-item__line-two {
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-subtle);
+  }
+
+  .cinder-stacked-list-item--wrap-meta.cinder-stacked-list-item--status-inline
+    .cinder-stacked-list-item__meta {
+    display: contents;
+  }
+
   /* A third line (a phone schedule's reason and cadence): muted like line two, but it wraps, so
      nothing on it is cut. It shares the details row, which no row uses at the same time, and
      starts under the title; on a phone, where the status leads line two, it starts at the left

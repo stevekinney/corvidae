@@ -57,8 +57,29 @@
   </DataList>
 </div>
 
+<div class="stacked-list-item-wrap-meta-fixture" data-testid="wrap-meta-blocks">
+  <DataList items={[1, 2]} key={(row) => row}>
+    {#snippet children(row)}
+      <StackedListItem href={`#row-${row}`} wrapMeta>
+        {#snippet status()}<StatusDot word="Scheduled" size="sm" />{/snippet}
+        {#snippet title()}Schedule {row}{/snippet}
+        {#snippet meta()}
+          <span
+            ><span class="fact">Every weekday at 9:00 AM</span><span class="fact"
+              >Next run tomorrow morning</span
+            ></span
+          >
+        {/snippet}
+      </StackedListItem>
+    {/snippet}
+  </DataList>
+</div>
+
 <style>
   .stacked-list-item-wrap-meta-fixture {
     inline-size: 20rem;
+  }
+  .fact {
+    display: block;
   }
 </style>

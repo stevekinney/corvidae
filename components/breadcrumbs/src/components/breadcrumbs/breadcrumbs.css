@@ -46,7 +46,7 @@
     font-size: var(--cinder-text-sm);
     /* The type scale's 20px line for 13px text, as the navigation rows use: the page's 1.5 would
        make every crumb a 19.5px box whose centre sits on a half pixel beside the selector. */
-    line-height: 1.25rem;
+    line-height: max(1.25rem, 1.25em);
     color: var(--cinder-text-muted);
     /* By default the trail stays on one row: earlier ancestors fold into the "…" menu
      (`maxVisible`), and what is left clips with an ellipsis. */
@@ -143,6 +143,7 @@
   .cinder-breadcrumbs__current {
     color: var(--cinder-text-default);
     font-weight: var(--cinder-font-medium);
+    line-height: max(1.25rem, 1.25em);
     /* The current crumb is the priority: its low-shrink item (see `:last-child`)
      makes ancestors yield first. But it must never hard-clip against the
      container edge — `max-width: 100%` plus `min-width: 0` bound it to the

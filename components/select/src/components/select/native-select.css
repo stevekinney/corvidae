@@ -56,7 +56,7 @@
     font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     /* The normal leading, held to 20px so the 16px touch-screen text still fits the drawn height
        of every size; at a fine pointer the normal leading is under the cap and unchanged. */
-    line-height: min(calc(var(--cinder-leading-normal) * 1em), 1.25rem);
+    line-height: max(1.25em, min(calc(var(--cinder-leading-normal) * 1em), 1.25rem));
     color: var(--cinder-text-default);
 
     background-color: var(--cinder-control-background);

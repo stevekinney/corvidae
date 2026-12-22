@@ -59,6 +59,16 @@ async function measure(page: Page, id: string) {
 }
 
 test.describe('Select width (computed style)', () => {
+  test('enlarged select text keeps a complete line box', async ({ componentPage }) => {
+    const page = await openFixture(componentPage);
+    await page.addStyleTag({ content: '* { font-size: 200% !important; }' });
+    const size = await page.locator('#width-listbox .cinder-select__value').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { font: parseFloat(style.fontSize), line: parseFloat(style.lineHeight) };
+    });
+    expect(size.line).toBeGreaterThanOrEqual(size.font);
+  });
+
   test('auto sizes a default select to its content and keeps its size height', async ({
     componentPage,
   }) => {

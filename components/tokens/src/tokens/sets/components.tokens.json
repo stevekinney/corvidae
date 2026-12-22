@@ -791,19 +791,15 @@
     },
     "edge": {
       "$type": "color",
-      "$value": {
-        "colorSpace": "oklch",
-        "components": [0, 0, 0],
-        "alpha": 0
-      },
-      "$description": "The block's edge against the page. Transparent in both themes: the inset field sets the block apart by its fill alone, so the block never carries two cues and never draws a box inside a card. A consumer can set it to draw a hairline.",
+      "$value": "{border.strong}",
+      "$description": "The structural edge separating the code field from its surrounding surface.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-code-block-edge",
           "public": true,
           "category": "color",
           "component": "code-block",
-          "cssRecipe": "transparent"
+          "cssRecipe": "var(--cinder-border-strong)"
         }
       }
     },

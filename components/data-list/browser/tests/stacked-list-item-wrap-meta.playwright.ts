@@ -3,6 +3,21 @@ import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
+test('block facts stay inside their row and above the next activation area', async ({ page }) => {
+  await resizeAndSettle(page, { width: 375, height: 800 });
+  await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'wrap-meta' }));
+  const rows = page.locator('[data-testid="wrap-meta-blocks"] .cinder-stacked-list-item');
+  await expect(rows).toHaveCount(2);
+  const first = await rows.nth(0).boundingBox();
+  const fact = await rows.nth(0).locator('.fact').last().boundingBox();
+  const next = await rows.nth(1).boundingBox();
+  expect(first).not.toBeNull();
+  expect(fact).not.toBeNull();
+  expect(next).not.toBeNull();
+  expect(fact!.y + fact!.height).toBeLessThanOrEqual(first!.y + first!.height);
+  expect(fact!.y + fact!.height).toBeLessThanOrEqual(next!.y);
+});
+
 for (const width of [320, 375] as const) {
   test.describe(`wrap-meta at ${width}px with a coarse pointer`, () => {
     test.use({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
