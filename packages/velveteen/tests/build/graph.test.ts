@@ -15,7 +15,10 @@ import { readProductionGeneration } from "../../src/build/publication.ts";
 import { createApplication } from "../../src/server/index.ts";
 import { buildRouteManifest } from "../../src/routing/index.ts";
 import { buildProductionGraph } from "../../src/build/graph.ts";
-import { writeProductionFixture } from "./production-fixture.ts";
+import {
+  writeProductionFixture,
+  writeLazyStylesFixture,
+} from "./production-fixture.ts";
 
 test("external production output renders a context-using route", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
@@ -389,55 +392,14 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
   await mkdir(parent, { recursive: true });
   const project = await mkdtemp(join(parent, "lazy-styles-"));
   try {
-    const { routesDirectory } = await writeProductionFixture(project);
-    await Bun.write(
-      join(routesDirectory, "+page.svelte"),
-      '<script>import "./base.css";</script><button onclick={() => import("./panel.svelte")}>Open</button><button onclick={() => import("lazy-picker")}>Pick</button>',
-    );
-    const picker = join(project, "node_modules/lazy-picker");
-    await Bun.write(
-      join(picker, "package.json"),
-      JSON.stringify({
-        name: "lazy-picker",
-        main: "index.js",
-        type: "module",
-        sideEffects: ["**/*.css"],
-      }),
-    );
-    await Bun.write(
-      join(picker, "index.js"),
-      'import "./picker.css";export const label="picker";',
-    );
-    await Bun.write(
-      join(picker, "picker.css"),
-      ".lazy-picker { display: grid }",
-    );
-    await Bun.write(
-      join(routesDirectory, "base.css"),
-      ".always-visible { color: red }",
-    );
-    await Bun.write(
-      join(routesDirectory, "panel.css"),
-      '.lazy-panel { background: url("../assets/background.svg") }',
-    );
-    await Bun.write(
-      join(routesDirectory, "common.css"),
-      ".module-dependency { margin: 2px }",
-    );
-    await Bun.write(
-      join(routesDirectory, "panel.module.css"),
-      '@import "./common.css"; .card { color: blue }',
-    );
-    await Bun.write(
-      join(routesDirectory, "panel.svelte"),
-      '<script>import "./base.css"; import "./panel.css"; import "./common.css"; import classes from "./panel.module.css";</script><div class="lazy-panel" class:card={classes.card}>Panel</div><style>.lazy-panel { padding: 23px }</style>',
-    );
+    const routesDirectory = await writeLazyStylesFixture(project);
     const { manifest, directory } = await buildProduction({
       projectDirectory: project,
       routesDirectory,
       outputDirectory: join(project, "output"),
       basePath: "/app",
       deferStylesheets: true,
+      sharedStylesheets: ["./routes/declared.css"],
     });
     const read = (url: string) =>
       readFile(
@@ -447,6 +409,7 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
     const initial = (
       await Promise.all(manifest.routes["/"].stylesheets.map(read))
     ).join("");
+    expect(initial).toContain(".declared");
     expect(initial).toContain(".always-visible");
     expect(initial).toContain(".module-dependency");
     expect(initial).not.toContain(".lazy-panel");
@@ -470,6 +433,47 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
     expect(css).toContain("data:image/svg+xml");
     expect(css).not.toContain(".always-visible");
     expect(css).not.toContain(".module-dependency");
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
+test("shared lazy styles keep their order around a feature-specific rule", async () => {
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  const project = await mkdtemp(join(parent, "ordered-styles-"));
+  try {
+    const { routesDirectory } = await writeProductionFixture(project);
+    const write = (file: string, content: string) =>
+      Bun.write(join(routesDirectory, file), content);
+    await write(
+      "+page.svelte",
+      '<button onclick={() => import("./a.js")}>A</button><button onclick={() => import("./b.js")}>B</button>',
+    );
+    await write(
+      "a.js",
+      'import "./reset.css"; import "./widget.css"; import "./theme.css";',
+    );
+    await write("b.js", 'import "./reset.css"; import "./theme.css";');
+    for (const name of ["reset", "widget", "theme"])
+      await write(name + ".css", `.control { color: var(--${name}) }`);
+    const { manifest, directory } = await buildProduction({
+      projectDirectory: project,
+      routesDirectory,
+      outputDirectory: join(project, "output"),
+      deferStylesheets: true,
+    });
+    const sheets = manifest.assets.filter((asset) =>
+      asset.url.startsWith("/_assets/deferred/"),
+    );
+    const css = await Promise.all(
+      sheets.map((sheet) => readFile(join(directory, sheet.file), "utf8")),
+    );
+    expect(css).toHaveLength(3);
+    for (const name of ["reset", "widget", "theme"])
+      expect(css.filter((sheet) => sheet.includes("--" + name))).toHaveLength(
+        1,
+      );
   } finally {
     await rm(project, { recursive: true, force: true });
   }

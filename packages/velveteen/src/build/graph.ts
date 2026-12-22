@@ -254,6 +254,7 @@ export async function buildProductionGraph(
     !!options.deferStylesheets &&
       !options.hotUpdates &&
       options.mode !== "development",
+    shared?.sources,
   );
   if (!browserBuild.success || browserBuild.logs.length)
     throw new AggregateError(
