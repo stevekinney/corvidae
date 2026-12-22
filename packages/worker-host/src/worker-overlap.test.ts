@@ -8,12 +8,12 @@ import {
   admit,
   approving,
   barrier,
+  closed,
   createInstallation,
   installationIdOf,
   OTHER_OWNER,
   type Installation,
 } from './worker-host.test-support.ts';
-import { closedAuthority as closed } from './worker-session.ts';
 
 type Host = ReturnType<Installation['host']>;
 type Controller = Installation['control']['controller'];

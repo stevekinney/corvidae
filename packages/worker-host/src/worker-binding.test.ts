@@ -9,6 +9,7 @@ import {
   approving,
   barrier,
   bindingOf,
+  closed,
   configuration,
   createControlPlane,
   createInstallation,
@@ -26,7 +27,6 @@ import {
   type Fault,
   type Installation,
 } from './worker-host.test-support.ts';
-import { closedAuthority as closed } from './worker-session.ts';
 
 async function enrolled(installation: Installation = createInstallation()) {
   const host = installation.host();

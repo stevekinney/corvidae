@@ -15,10 +15,19 @@ import type {
   WorkerController,
   WorkerCredential,
   WorkerEnrollmentConfirmation,
+  WorkerHostAuthority,
   WorkerHostSession,
   WorkerSecretStore,
 } from './types.ts';
 import { createWorkerBinding } from './worker-binding.ts';
+
+/** The refused authority a test expects of a session. */
+export function closed(
+  outcome: Extract<WorkerHostAuthority, { ok: false }>['outcome'],
+  reason: Extract<WorkerHostAuthority, { ok: false }>['reason'],
+): WorkerHostAuthority {
+  return { ok: false, outcome, reason };
+}
 
 export const ORIGIN = 'https://control.example.test';
 export const OTHER_ORIGIN = 'https://other.example.test';

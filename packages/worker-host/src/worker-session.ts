@@ -7,7 +7,7 @@ type Closed = Extract<WorkerHostAuthority, { ok: false }>;
 
 const open = { ok: true } as const;
 
-export function closedAuthority(outcome: Closed['outcome'], reason: Closed['reason']): Closed {
+function closedAuthority(outcome: Closed['outcome'], reason: Closed['reason']): Closed {
   return { ok: false, outcome, reason };
 }
 

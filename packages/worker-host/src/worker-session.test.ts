@@ -4,6 +4,7 @@ import {
   admit,
   approving,
   bindingOf,
+  closed,
   createInstallation,
   GRANT_END,
   installationIdOf,
@@ -11,7 +12,6 @@ import {
   START,
   type Installation,
 } from './worker-host.test-support.ts';
-import { closedAuthority as closed } from './worker-session.ts';
 
 const open = { ok: true } as const;
 const unreachable = closed('offline', 'heartbeat_stale');
