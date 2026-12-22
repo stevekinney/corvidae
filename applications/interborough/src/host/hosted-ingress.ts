@@ -122,6 +122,8 @@ export type HostedIngress = {
    * `Origin`, and a header claiming an identity.
    */
   readonly refuse: (request: Request) => Response | undefined;
+  /** The headers a request the host makes to itself needs to act as the caller of another. */
+  readonly signInHeaders: readonly string[];
   /** Verify the token, map the identity, and read the member's current membership and scopes. */
   readonly authenticate: OperationHandlerAuthenticate;
   /** Every request is a hosted one. */
@@ -202,6 +204,7 @@ export function createHostedIngress(options: {
     publicOrigin: settings.publicOrigin,
     workspace,
     requireKnownActors: () => requireKnownActors(actors, workspace),
+    signInHeaders: [ACCESS_ASSERTION_HEADER],
     refuse(request) {
       const guarded = guard(request);
       if (guarded !== undefined) return guarded;

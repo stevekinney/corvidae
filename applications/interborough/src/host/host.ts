@@ -2246,6 +2246,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             bureau.internals.reviewPolicy?.mayDecide(review, principal) ?? false,
         }),
         sharedPanelBrowserCredentials(authority.authenticate, sharedBrowser),
+        hosted?.signInHeaders,
       ),
       ...skillRoutes(skills, refuse, authority, log),
       ...toolSourceRoutes(
