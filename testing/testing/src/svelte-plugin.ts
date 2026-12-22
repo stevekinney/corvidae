@@ -22,6 +22,8 @@ export type SvelteCompilerPluginOptions = {
   allowStyleBlock?: (path: string) => boolean;
   /** Rewrites the source filename used by the compiler. */
   filename?: (path: string) => string;
+  /** Directory used by the compiler to normalize filenames and CSS scope identities. */
+  rootDir?: string;
   /** Transforms generated server output. */
   transformServerOutput?: (input: { code: string; path: string; dev: boolean }) => string;
 };
@@ -165,6 +167,9 @@ function bunPluginSvelteOptions(options: SvelteCompilerPluginOptions): SvelteOpt
   };
 
   if (filename !== undefined) pluginOptions.compileFilename = filename;
+  if (options.rootDir !== undefined) {
+    pluginOptions.compilerOptions = { rootDir: options.rootDir };
+  }
 
   if (allowStyleBlock !== undefined) {
     pluginOptions.preprocess = (source, { kind, path }) => {

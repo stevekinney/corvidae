@@ -200,6 +200,7 @@ const libraries = [
   'terminal',
   'ventriloquist',
   'model-connection-picker',
+  'worker-host',
   ...cinderFamilies,
 ];
 
@@ -272,6 +273,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/node-host',
   '@lostgradient/process-lease',
   '@lostgradient/personal-worker',
+  '@lostgradient/worker-host',
   '@lostgradient/codex-app-server',
   '@lostgradient/storage',
   '@lostgradient/storage-bun-sqlite',

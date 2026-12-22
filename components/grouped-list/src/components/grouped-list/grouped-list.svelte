@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { Plus } from '@lucide/svelte';
+  import Plus from '@lucide/svelte/icons/plus';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';

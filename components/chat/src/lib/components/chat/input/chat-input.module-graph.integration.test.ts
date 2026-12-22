@@ -5,9 +5,9 @@
  * process has long since loaded the engine through other test files, and reports every module in
  * Bun's loader registry (`require.cache`, which lists ES modules as well as CommonJS ones).
  *
- * The positive control imports the composer's engine module the same way and must find Milkdown
- * and ProseMirror, so a registry that stopped listing modules would fail here rather than pass
- * vacuously.
+ * The positive control mounts a real composer and waits for its engine. It must find Milkdown and
+ * ProseMirror, so a registry that stopped listing modules would fail here rather than pass
+ * vacuously. Its graph also excludes editors the composer never uses.
  */
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
@@ -49,8 +49,7 @@ async function modulesLoaded(generate: 'client' | 'server', body: string): Promi
 const entryPath = new URL('../../../../index.ts', import.meta.url).pathname;
 const chatPath = new URL('../chat.svelte', import.meta.url).pathname;
 const buildersPath = new URL('../builders.ts', import.meta.url).pathname;
-// The composer loads its engine as this package specifier, resolved from Chat's package root.
-const engineSpecifier = '@lostgradient/editor';
+const composerSupportPath = new URL('./rich-composer-test-support.ts', import.meta.url).pathname;
 
 // The fresh Bun processes are the behavior under test (a clean module registry), so they run here
 // at module scope, off the per-test clock, and the tests only assert.
@@ -68,7 +67,19 @@ const [entryModules, serverModules, engineModules] = await Promise.all([
       if (!body.includes('chat-input-editor')) throw new Error('Chat rendered no composer');
     `,
   ),
-  modulesLoaded('client', `await import(${JSON.stringify(engineSpecifier)});`),
+  modulesLoaded(
+    'client',
+    `
+      const { render } = await import('@testing-library/svelte');
+      const { default: Chat } = await import(${JSON.stringify(chatPath)});
+      const { createConversation } = await import(${JSON.stringify(buildersPath)});
+      const { composerEditor } = await import(${JSON.stringify(composerSupportPath)});
+      const { container } = render(Chat, {
+        id: 'mounted', conversation: createConversation({ id: 'mounted' }),
+      });
+      await composerEditor(container);
+    `,
+  ),
 ]);
 
 describe('the composer editor engine loads only in a mounted browser composer', () => {
@@ -82,8 +93,15 @@ describe('the composer editor engine loads only in a mounted browser composer', 
     expect(serverModules.filter((path) => ENGINE_MODULE_PATH.test(path))).toEqual([]);
   });
 
-  it('positive control: importing the composer engine loads Milkdown and ProseMirror', () => {
+  it('positive control: mounting the composer loads Milkdown and ProseMirror without unrelated editors', () => {
     expect(engineModules.some((path) => /\/node_modules\/@milkdown\//.test(path))).toBe(true);
     expect(engineModules.some((path) => /\/node_modules\/prosemirror-/.test(path))).toBe(true);
+    expect(
+      engineModules.filter((path) =>
+        /\/editor\/src\/lib\/(?:session|diff-review-state|components\/(?:diff-review|diff-viewer|review-editor|diff-review-comments))\//.test(
+          path,
+        ),
+      ),
+    ).toEqual([]);
   });
 });
