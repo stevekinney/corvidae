@@ -1888,10 +1888,6 @@
     "@lostgradient/playground#dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["prepare:metadata"]
-    },
-    "@lostgradient/playground#prepare:metadata": {
-      "cache": false,
       "passThroughEnv": [
         "TURBO_API",
         "TURBO_CACHE",
