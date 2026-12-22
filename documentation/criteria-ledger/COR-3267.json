@@ -1,24 +1,24 @@
 {
   "issue": "COR-3267",
   "branch": "steve/cor-3267-worker-connect",
-  "checkedAt": "e137b5a36b4f23aa6d08b0f2baf0025315fd1cf6",
+  "checkedAt": "8091f5706b3090f5bbd41fc0aa3f6c57b57e2b0e",
   "briefVersion": "f0d310aca5c2",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "worker-connect.integration.test.ts (two temporary homes, two distinct synthetic credentials, fake issuer and provider: a connection survives a new process and neither home selects the other's account) and connection-commands.test.ts (each refused profile starts no sign-in, reads no key, makes no network call and advertises nothing); worker-pair and worker-connect integration 25 pass"
+      "evidence": "worker-connect.integration.test.ts (two temporary homes, two distinct synthetic credentials: a connection survives a new process and neither home selects the other's account) and connection-commands.test.ts (each refused profile starts no sign-in, reads no key, makes no network call and advertises nothing); worker-pair and worker-connect process tests 26 pass"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection-commands.test.ts and worker-connect.integration.test.ts: the test 'a timed-out sign-in closes its listener, and its callback never replaces the next binding' replays the cancelled attempt's callback against a newer one; 'expired beyond renewal' and the exhausted, rejected, unavailable and missing cases; not_connected (5), reauthorize_required (6), quota_exhausted (7), provider_unavailable (8) and ineligible (9) each with zero calls to another connection, counted at the fake provider"
+      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; a sign-in past its deadline never succeeds at any durable write; not_connected, reauthorize_required, quota_exhausted, provider_unavailable and ineligible each call no other connection; unsaved, unanswered and interrupted renewals never lead to a confirmed revocation"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Process test scans every output and every non-secret record for the synthetic key, refresh token, verifier and account identifier; disconnect removes availability and the capability summary; redacted transcript and call counts are in the pull request body"
+      "evidence": "Process and in-process tests scan every output and every non-secret record for the synthetic key, refresh token, verifier and account identifier; disconnect removes availability and the capability summary; redacted transcript and call counts are in the pull request body"
     }
   ]
 }
