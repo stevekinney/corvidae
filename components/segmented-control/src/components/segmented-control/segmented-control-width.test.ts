@@ -43,10 +43,25 @@ describe('SegmentedControl width', () => {
 });
 
 describe('SegmentedControl selection indicator', () => {
-  test('the selected and pressed segments draw a contrast-tier ring inside their edge', () => {
+  test('the selected edge covers the track padding without a second inset or drop shadow', () => {
+    const track = declarationsFor(css, '.cinder-segmented-control');
+    expect(track.get('padding')).toBe('var(--cinder-border-width)');
+    for (const attribute of ['selected', 'current']) {
+      const option = declarationsFor(
+        css,
+        `.cinder-segmented-control-option[data-cinder-${attribute}]`,
+      );
+      expect(option.get('box-shadow')).toBe(
+        '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast)',
+      );
+    }
+  });
+
+  test('pressed and detached options keep their own contrast edge', () => {
     for (const selector of [
-      '.cinder-segmented-control-option[data-cinder-selected]',
       '.cinder-segmented-control-option[data-cinder-pressed]',
+      '.cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option[data-cinder-selected]',
+      '.cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option[data-cinder-current]',
     ]) {
       expect(declarationsFor(css, selector).get('box-shadow')).toContain(
         'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast)',
