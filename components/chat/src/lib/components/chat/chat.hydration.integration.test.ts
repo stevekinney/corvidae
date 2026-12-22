@@ -124,9 +124,10 @@ const [realClockHtml, fixedClockHtml, emptyHtml] = await Promise.all([
 
 describe('Chat hydration', () => {
   test('hydrates the same bounded nonempty window and preserves scrolling', async () => {
-    let conversation = createConversation({ id: 'window-hydration' });
+    const environment = { now: () => '2026-06-01T12:00:00.000Z' };
+    let conversation = createConversation({ id: 'window-hydration' }, environment);
     for (let index = 0; index < 80; index += 1) {
-      conversation = appendUserMessage(conversation, `Message ${index}`);
+      conversation = appendUserMessage(conversation, `Message ${index}`, undefined, environment);
     }
     const originalConversation = structuredClone(conversation);
     const props = {

@@ -102,9 +102,10 @@ function appendMessage(
   conversation: TestConversation,
   role: TestRole,
   content: string,
+  timestamp?: string,
 ): TestConversation {
   const id = `test-message-${++testMessageCounter}`;
-  const now = new Date().toISOString();
+  const now = timestamp ?? new Date().toISOString();
   return {
     ...conversation,
     ids: [...conversation.ids, id],
@@ -1849,12 +1850,18 @@ describe('Chat — SSR safety', () => {
   });
 
   test('virtualization renders a bounded initial window and preserves scrolling', async () => {
-    let conversation = createConversation({ id: 'initial-window' });
+    const timestamp = '2026-06-01T12:00:00.000Z';
+    let conversation = {
+      ...createConversation({ id: 'initial-window' }),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
     for (let index = 0; index < 80; index += 1) {
       conversation = appendMessage(
         conversation,
         index % 2 === 0 ? 'user' : 'assistant',
         `Message ${index}`,
+        timestamp,
       );
     }
     const originalConversation = structuredClone(conversation);
