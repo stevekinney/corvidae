@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { defineOperation } from '../operation-registry.ts';
 import { principalFromApiKey, type AuthenticatedPrincipal } from '../principal.ts';
 import { createOperationHandler } from './operation-handler.ts';
-import { createWorkspaceRevalidation, guardWorkspaceResponse } from './workspace-release.ts';
+import {
+  answerWithinWorkspace,
+  createWorkspaceRevalidation,
+  guardWorkspaceResponse,
+} from './workspace-release.ts';
 
 function principal(): AuthenticatedPrincipal {
   return {
@@ -197,6 +201,22 @@ for (const [path, text] of exchanges) {
     expect(stored).toEqual(['written']);
   });
 }
+
+test("an unchanged caller's failure stays a failure, not a refusal", async () => {
+  const request = new Request('http://localhost/adapter', { method: 'POST', body: 'x' });
+  const failed = answerWithinWorkspace(
+    request,
+    async () => true,
+    async () => {
+      throw new Error('the adapter broke');
+    },
+  );
+  const failure = await failed.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  expect(failure).toEqual(new Error('the adapter broke'));
+});
 
 test('a caller with no credential is refused without its body being read', async () => {
   const { caller, handler } = held();

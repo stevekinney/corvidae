@@ -50,11 +50,13 @@ async function sharedHost() {
     },
   );
   const written: unknown[] = [];
+  const route = { broken: false };
   const routes = authorizeHostRoutes(
     {
       [ROUTE]: {
         POST: async (request: Bun.BunRequest<typeof ROUTE>) => {
           const { value } = (await request.json()) as { value: string };
+          if (route.broken) throw new Error('the route broke');
           written.push([request.params.name, value]);
           return Response.json({ value });
         },
@@ -98,7 +100,7 @@ async function sharedHost() {
     rest.resolve();
     return answered;
   };
-  return { members, session, written, send };
+  return { members, session, written, route, send };
 }
 
 type SharedHost = Awaited<ReturnType<typeof sharedHost>>;
@@ -123,6 +125,17 @@ describe('a shared-sign-in caller whose body is still arriving (COR-2273)', () =
     expect(response.ok).toBe(false);
     expect([401, 403]).toContain(response.status);
     expect(host.written).toEqual([]);
+  });
+
+  test("is not told it was refused when the route's own work fails", async () => {
+    const host = await sharedHost();
+    const failure = await host
+      .send(() => void (host.route.broken = true))
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    expect(failure).toEqual(new Error('the route broke'));
   });
 
   test('is served, with its route parameters, while nothing about it changes', async () => {
