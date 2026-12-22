@@ -1,7 +1,7 @@
 {
   "issue": "COR-3253",
   "branch": "steve/cor-3253-worker-runtime",
-  "checkedAt": "c63201a79373b4af2ef56966253e68bf9b1a5327",
+  "checkedAt": "fbfcab4059fce4f59667ae4fd58ae4326764bdcc",
   "briefVersion": "818d35632cd9",
   "status": "READY",
   "criteria": [
