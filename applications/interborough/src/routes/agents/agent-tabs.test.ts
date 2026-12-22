@@ -248,9 +248,9 @@ describe('the Instructions tab', () => {
     ).toEqual(['references/style.md', 'references/glossary.md']);
     // Each document says its size, a whole number of units without its decimal.
     const items = [...references.querySelectorAll('li')];
-    expect(items[0]?.textContent).toContain('4 KB');
+    expect(items[0]?.textContent).toContain('4\u00a0KB');
     expect(items[0]?.textContent).not.toContain('4.0');
-    expect(items[1]?.textContent).toContain('1.5 KB');
+    expect(items[1]?.textContent).toContain('1.5\u00a0KB');
     // The documents are changed in the editor, which the note's link opens.
     const note = await findByTestId('agent-references-note');
     expect(note.textContent).toContain(

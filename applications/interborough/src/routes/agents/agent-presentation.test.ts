@@ -245,11 +245,11 @@ describe('versionLine', () => {
 
 describe('referenceSizeText', () => {
   test('drops the decimal of a whole number of units and keeps the rest', () => {
-    expect(referenceSizeText(4096)).toBe('4 KB');
-    expect(referenceSizeText(1536)).toBe('1.5 KB');
+    expect(referenceSizeText(4096)).toBe('4\u00a0KB');
+    expect(referenceSizeText(1536)).toBe('1.5\u00a0KB');
     expect(referenceSizeText(1024 ** 3)).toBe('1\u00a0GB');
-    expect(referenceSizeText(214_016)).toBe('209 KB');
-    expect(referenceSizeText(512)).toBe('512 B');
+    expect(referenceSizeText(214_016)).toBe('209\u00a0KB');
+    expect(referenceSizeText(512)).toBe('512\u00a0B');
   });
 
   test('says nothing when the Bureau did not give a size', () => {

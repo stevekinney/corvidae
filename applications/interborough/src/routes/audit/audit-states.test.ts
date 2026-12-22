@@ -15,6 +15,13 @@ const draft = (overrides: Partial<AuditDraft>): AuditDraft => ({
 });
 
 describe('auditLoadFailure', () => {
+  test('keeps each audit period with its unit', () => {
+    expect([
+      AUDIT_COPY.periods['7d'],
+      AUDIT_COPY.periods['30d'],
+      AUDIT_COPY.periods['90d'],
+    ]).toEqual(['Last 7\u00a0days', 'Last 30\u00a0days', 'Last 90\u00a0days']);
+  });
   test('names the status a server error answered with, and that nothing the person did caused it', () => {
     const failure = auditLoadFailure(new HttpClientError(500, 'Broke.'));
 
@@ -66,7 +73,7 @@ describe('auditNoMatches', () => {
   test('puts the action before who, and the period last', () => {
     expect(
       auditNoMatches(draft({ actor: 'you', action: 'approved', period: '30d' })).description,
-    ).toBe('Nothing approved by you was recorded in the last 30 days. Try a longer period.');
+    ).toBe('Nothing approved by you was recorded in the last 30\u00a0days. Try a longer period.');
     expect(auditNoMatches(draft({ actor: 'interborough' })).description).toBe(
       'Nothing by Interborough was recorded in the last 7\u00a0days. Try a longer period.',
     );
@@ -80,7 +87,7 @@ describe('auditNoMatches', () => {
 
   test('suggests another filter once the period cannot reach further back', () => {
     expect(auditNoMatches(draft({ action: 'removed', period: '90d' })).description).toBe(
-      'Nothing removed was recorded in the last 90 days. Try all time, or change a filter.',
+      'Nothing removed was recorded in the last 90\u00a0days. Try all time, or change a filter.',
     );
     expect(auditNoMatches(draft({ actor: 'agents', period: 'all' })).description).toBe(
       'Nothing by agents has been recorded. Change or clear a filter.',

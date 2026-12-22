@@ -178,7 +178,7 @@ describe('the storage size', () => {
     expect(storageUseSize(0.4 * 1024 ** 3)).toBe('0.4\u00a0GB');
     expect(storageUseSize(1_717_986_918)).toBe('1.6\u00a0GB');
     expect(storageUseSize(12 * 1024 ** 3)).toBe('12\u00a0GB');
-    expect(storageUseSize(30 * 1024 ** 2)).toBe('30 MB');
-    expect(storageUseSize(900)).toBe('900 B');
+    expect(storageUseSize(30 * 1024 ** 2)).toBe('30\u00a0MB');
+    expect(storageUseSize(900)).toBe('900\u00a0B');
   });
 });
