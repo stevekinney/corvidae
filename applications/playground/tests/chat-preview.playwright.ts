@@ -107,29 +107,64 @@ test('all discovered Chat states render individually at phone width', async ({ p
     return Math.abs(text.top + text.height / 2 - (icon.top + icon.height / 2));
   });
   expect(titleOffset).toBeLessThanOrEqual(1);
-  // The keyboard and pointer journeys above cover opening, filtering and focus.
-  // Exercise each option directly here, without scrolling the list on every pick.
-  const labels = await choices.allTextContents();
-  for (const [index, label] of labels.entries()) {
-    if (index > 0) await page.locator('#chat-state').dispatchEvent('click');
-    await choices.nth(index).dispatchEvent('mousedown');
-    // Wait on the selected module's first painted frame. Retrying a locator assertion
-    // with backoff after every import spends most of this inventory test sleeping.
-    const ready = await page.waitForFunction((id) => {
-      const example = document.querySelector(`[data-example="chat/${id}"]`);
-      const child = example?.firstElementChild;
-      if (!child?.checkVisibility({ visibilityProperty: true }) || !child.getClientRects().length)
-        return undefined;
-      return {
-        problem: example?.querySelector('.example__problem')?.textContent,
-        width: document.documentElement.scrollWidth,
-      };
-    }, scenarios[index]!);
-    const result = (await ready.jsonValue())!;
-    expect(result.problem, label).toBeUndefined();
-    expect(result.width, label).toBeLessThanOrEqual(375);
-    await ready.dispose();
+  // The keyboard and pointer journeys above cover the picker. Keep this inventory in
+  // the page so tracing does not take a DOM snapshot for every menu selection.
+  const results = await page.evaluate(async (ids) => {
+    const results = [];
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    for (const [index, id] of ids.entries()) {
+      if (index > 0) document.querySelector<HTMLElement>('#chat-state')!.click();
+      const option = () =>
+        document.querySelectorAll<HTMLElement>('#chat-state-listbox [role="option"]')[index];
+      while (!option()) await frame();
+      option()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      for (;;) {
+        const example = document.querySelector(`[data-example="chat/${id}"]`);
+        const child = example?.firstElementChild;
+        if (child?.checkVisibility({ visibilityProperty: true }) && child.getClientRects().length) {
+          results.push({
+            id,
+            problem: example?.querySelector('.example__problem')?.textContent,
+            width: document.documentElement.scrollWidth,
+          });
+          break;
+        }
+        await frame();
+      }
+    }
+    return results;
+  }, scenarios);
+  expect(results.map(({ id }) => id)).toEqual(scenarios);
+  for (const { id, problem, width } of results) {
+    expect(problem, id).toBeUndefined();
+    expect(width, id).toBeLessThanOrEqual(375);
   }
+});
+
+test('enlarged Chat messages keep list items, step titles and suggested replies readable', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await page.goto('/theme-builder/preview');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const chat = page.locator('[aria-labelledby="everything-chat"]');
+  async function expectTextToFit(selector: string) {
+    const parts = chat.locator(selector);
+    await expect(parts.first()).toBeVisible();
+    expect(
+      await parts.evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.scrollWidth > node.clientWidth + 1)
+          .map((node) => node.textContent),
+      ),
+    ).toEqual([]);
+  }
+  await expectTextToFit('.message-content-preview ol li');
+  await chooseState(page, 'With reasoning and steps');
+  await expectTextToFit('.chat-step-body');
+  await chooseState(page, 'With suggested replies');
+  await expectTextToFit('.chat-suggestion-chip');
+  await expectTextToFit('.message-content-preview ul li');
 });
 
 test('tool steps and file names leave room for their actions with enlarged text', async ({

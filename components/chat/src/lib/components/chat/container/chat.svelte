@@ -4503,6 +4503,14 @@
     }
   }
 
+  /* At high text zoom, keep both gutters proportional to the space left for words. */
+  @container (width < 13rem) {
+    .chat-timeline,
+    .chat-input-area {
+      padding-inline: min(var(--cinder-chat-narrow-padding), 4%);
+    }
+  }
+
   /* ==========================================================================
    * Variant — flat: remove bubble backgrounds; role is communicated via
    * alignment and role label only. Text renders on the shared transcript

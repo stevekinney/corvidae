@@ -2261,6 +2261,13 @@
     }
   }
 
+  /* Keep some reading width for indented lists when text is enlarged. */
+  @container (width < 13rem) {
+    .chat-message {
+      padding-inline: min(var(--cinder-space-3), 5%);
+    }
+  }
+
   /* Forced-colors: box-shadow rings are suppressed in Windows High Contrast Mode,
      so repaint the reserved transparent outline channel with a system color.
      Text-entry focus uses Highlight; pressable regions use ButtonText.

@@ -34,6 +34,7 @@
   .cinder-chat .message-content-preview {
     inline-size: 100%;
     max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 
   .cinder-chat .message-content-preview > :not(.message-content-wide, [data-cinder-markdown-node]) {

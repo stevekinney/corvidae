@@ -58,18 +58,17 @@
        otherwise produce a chip narrower than the 44px target. */
     min-inline-size: var(--cinder-touch-target-min, 2.75rem);
     padding-block: var(--cinder-space-2);
-    padding-inline: var(--cinder-space-4);
+    padding-inline: min(8%, var(--cinder-space-4));
     background: var(--cinder-chat-suggestion-bg);
     border: 1px solid var(--cinder-chat-suggestion-border);
-    border-radius: var(--cinder-radius-full, 9999px);
+    border-radius: min(var(--cinder-radius-full), calc(var(--cinder-touch-target-min) / 2));
     color: var(--cinder-chat-suggestion-text);
     font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
     line-height: 1.25;
     cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-inline-size: 24rem;
+    max-inline-size: min(100%, 24rem);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
 
     /* Focus-visible ring — not just :focus so mouse users don't see the ring. */
