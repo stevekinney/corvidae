@@ -17,7 +17,7 @@ import {
 import { InputFailure, type CredentialInput } from './credential-input.ts';
 import type { PairingPorts, PairingStatusReport, UnpairReport } from './pairing-commands.ts';
 import { createPairingController, scopeId } from './pairing-controller.test-support.ts';
-import { freshDirectory, invoke, removeFreshDirectories } from './worker.test-support.ts';
+import { freshDirectory, invoke, removeFreshDirectories, snapshot } from './worker.test-support.ts';
 
 const origin = 'https://control.example.test';
 const otherOrigin = 'https://other.example.test';
@@ -79,6 +79,7 @@ async function createWorld() {
           : state.respond(request),
       pairing: {
         createCredential: async () => ({ keyId: crypto.randomUUID(), secret: marker }),
+        now: () => now,
         ...pairing,
       },
     });
@@ -91,6 +92,12 @@ async function createWorld() {
   ) {
     answers.push(options.code ?? controller.issue('pair'), ...then);
     return run(['pair', '--origin', options.to ?? origin, '--scope', scopeId], options.pairing);
+  }
+
+  /** `pair` again, answering only these prompts: a kept attempt needs no new code. */
+  async function resume(...then: readonly Answer[]) {
+    answers.push(...then);
+    return run(['pair', '--origin', origin, '--scope', scopeId]);
   }
 
   async function record(): Promise<EnrollmentRecord | undefined> {
@@ -124,6 +131,7 @@ async function createWorld() {
     state,
     run,
     pair,
+    resume,
     record,
     bindingState,
     secrets,
@@ -211,6 +219,7 @@ describe('before anything is paired', () => {
     'accepts the loopback origin %s',
     async (local) => {
       const world = await createWorld();
+      world.controller.identity.origin = local;
       const paired = await world.pair(['yes'], { to: local });
       expect(paired.code).toBe(0);
     },
@@ -354,8 +363,10 @@ describe('confirmation', () => {
         reason === 'timed_out' ? 'within 120 seconds' : 'interrupted',
       );
       expect(await world.bindingState()).toBe('pairing');
-      const resumed = await world.pair();
+      world.prompts.length = 0;
+      const resumed = await world.resume('yes');
       expect(resumed.code).toBe(0);
+      expect(world.prompts).toEqual([{ prompt: 'Type yes to pair: ', echo: true }]);
       expect(kinds(world)).toEqual(['start', 'claim']);
       expect(world.secrets()).toHaveLength(1);
     },
@@ -391,6 +402,36 @@ describe('confirmation', () => {
 });
 
 describe('after the controller has been asked', () => {
+  test('a controller reached under an origin that is not its own records nothing', async () => {
+    const world = await createWorld();
+    const result = await world.pair([], { to: otherOrigin });
+    expect(result.code).toBe(3);
+    expect(world.controller.bindings.size).toBe(0);
+  });
+
+  test('a kept attempt the controller never received asks for the code when it sends it', async () => {
+    const world = await createWorld();
+    world.state.respond = async (request) => {
+      if (request.url.endsWith('/command')) throw new Error('lost before arrival');
+      return world.controller.handle(request);
+    };
+    const lost = await world.pair([]);
+    expect(lost.code).toBe(3);
+    expect(await world.bindingState()).toBe('pairing');
+    world.state.respond = world.controller.handle;
+
+    const unanswered = await world.resume(new InputFailure('timed_out'));
+    expect(unanswered.code).toBe(3);
+    expect(unanswered.errors).toContain('The attempt is kept');
+    expect(await world.bindingState()).toBe('pairing');
+
+    const empty = await world.resume('');
+    expect(empty.errors).toContain('No pairing code was entered. The attempt is kept');
+
+    const sent = await world.resume(world.controller.issue('pair'), 'yes');
+    expect(sent.code).toBe(0);
+    expect(world.controllerStates()).toEqual(['active']);
+  });
   test('an answer about another origin makes no binding', async () => {
     const world = await createWorld();
     world.state.respond = async (request) => {
@@ -414,8 +455,10 @@ describe('after the controller has been asked', () => {
     expect(world.controllerStates()).toEqual(['active']);
     expect(await world.bindingState()).toBe('confirmed');
 
-    const retried = await world.pair([]);
+    world.prompts.length = 0;
+    const retried = await world.resume();
     expect(retried.code).toBe(0);
+    expect(world.prompts).toEqual([]);
     expect(await world.bindingState()).toBe('active');
     expect(world.controller.bindings.size).toBe(1);
     expect(world.secrets()).toHaveLength(1);
@@ -525,16 +568,58 @@ describe('unpair', () => {
   });
 
   test.each(['timed_out', 'interrupted'] as const)(
-    'a code prompt that %s leaves the binding as it was',
+    'has stopped admission when its code prompt %s, and removes the binding all the same',
     async (reason) => {
       const world = await paired();
-      world.answers.push(new InputFailure(reason));
+      let atPrompt: string | undefined;
+      world.answers.push(async () => {
+        atPrompt = await world.bindingState();
+        throw new InputFailure(reason);
+      });
       const result = await world.run(['unpair']);
-      expect(result.code).toBe(3);
-      expect(await world.bindingState()).toBe('active');
-      expect(world.secrets()).toHaveLength(1);
+      expect(atPrompt).toBe('unpairing');
+      expect(result.code).toBe(4);
+      expect(result.errors).toContain('Removing the pairing without it');
+      expect(world.secrets()).toEqual([]);
     },
   );
+
+  test.each([
+    ['expired', 'has expired', (code: { expiresAt: number }) => (code.expiresAt = 0)],
+    ['used', 'already used', (code: { used: boolean }) => (code.used = true)],
+  ])('with an %s revocation code says why it is not confirmed', async (_name, words, spoil) => {
+    const world = await paired();
+    const code = world.controller.issue('revoke', 'MARKER-revocation');
+    spoil(world.controller.codes.get(code)!);
+    world.answers.push(code);
+    const removed = await world.run(['unpair']);
+    expect(removed.code).toBe(4);
+    expect(removed.errors).toContain(words);
+    expect(removed.errors).not.toContain('MARKER');
+  });
+
+  test('says to revoke on the controller when pairing again after an unconfirmed removal', async () => {
+    const world = await paired();
+    world.answers.push('');
+    await world.run(['unpair']);
+    const again = await world.pair([]);
+    expect(again.code).toBe(3);
+    expect(again.errors).toContain('active pairing');
+    expect(again.errors).not.toContain('five minutes');
+  });
+
+  test('pairing status changes nothing in the home', async () => {
+    const world = await paired();
+    // `-shm` is SQLite's in-memory index of the write-ahead log, which every reader marks.
+    const stored = () => {
+      const { 'enrollment.sqlite-shm': _index, ...rest } = snapshot(world.home);
+      return rest;
+    };
+    const before = stored();
+    await world.run(['pairing', 'status']);
+    await world.run(['pairing', 'status', '--json']);
+    expect(stored()).toEqual(before);
+  });
 
   test('a save that fails leaves the binding, and unpair works again', async () => {
     const world = await paired();
@@ -607,6 +692,7 @@ describe('unpair', () => {
     await world.run(['unpair']);
     // A second controller: this one holds the revoked binding for the first origin.
     const second = createPairingController();
+    second.identity.origin = otherOrigin;
     world.state.respond = second.handle;
     const code = second.issue('pair');
     const moved = await world.pair(['yes'], { to: otherOrigin, code });

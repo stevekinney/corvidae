@@ -26,6 +26,7 @@ const refusalReasons = [
   'code_used',
   'code_unknown',
   'attempt_in_progress',
+  'already_paired',
   'refused',
 ] as const;
 export type ControllerRefusal = (typeof refusalReasons)[number];
@@ -48,8 +49,11 @@ export type ControllerClientOptions = {
   readonly origin: string;
   readonly transport: WorkerTransport;
   readonly startDeadline: StartDeadline;
-  /** The owner's one-use code: sent with `start` and `revoke`, the commands an owner authorizes. */
-  readonly ownerCode?: string | undefined;
+  /**
+   * The owner's one-use code, asked for only when a command an owner authorizes (`start` or
+   * `revoke`) is about to be sent. `undefined` sends none.
+   */
+  readonly ownerCode?: (() => Promise<string | undefined>) | undefined;
 };
 
 /** A response body as JSON, refusing one too large to be an answer of this protocol. */
@@ -121,6 +125,7 @@ export function createControllerClient(options: ControllerClientOptions): {
     },
     async send(command, proof) {
       const owner = command.kind === 'start' || command.kind === 'revoke';
+      const code = owner ? await ownerCode?.() : undefined;
       if (command.kind === 'claim') report.claim = 'sent';
       const answer = await post(
         controllerPaths.command,
@@ -130,7 +135,7 @@ export function createControllerClient(options: ControllerClientOptions): {
         },
         {
           ...proofHeaders(proof.credential),
-          ...(owner && ownerCode !== undefined ? { [ownerCodeHeader]: ownerCode } : {}),
+          ...(code === undefined ? {} : { [ownerCodeHeader]: code }),
         },
       );
       const ok = ownValue(answer, 'ok') === true;

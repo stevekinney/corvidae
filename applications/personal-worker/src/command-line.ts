@@ -51,8 +51,8 @@ export type CommandLineDependencies = {
   /** Where the one-use code and the confirmation come from. */
   readonly input: CredentialInput;
   readonly startDeadline: StartDeadline;
-  /** Stands in for the durable storage and the credential maker. For tests. */
-  readonly pairing?: Pick<PairingPorts, 'openStorage' | 'createCredential'>;
+  /** Stands in for the durable storage, the credential maker and the clock. For tests. */
+  readonly pairing?: Pick<PairingPorts, 'openStorage' | 'createCredential' | 'now'>;
   readonly extensions?: readonly CommandExtension[];
   readonly guard?: GuardOptions & InitializeOptions;
 };

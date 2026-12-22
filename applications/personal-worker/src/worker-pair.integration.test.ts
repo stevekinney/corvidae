@@ -48,6 +48,7 @@ type World = ReturnType<typeof createWorld>;
 function createWorld() {
   const controller = createPairingController();
   const origin = serve(controller.handle);
+  controller.identity.origin = origin;
   const userHome = freshDirectory('pair-user');
   const work = freshDirectory('pair-work');
   const capture = join(work, 'children.txt');
@@ -57,14 +58,20 @@ function createWorld() {
   const environment: Record<string, string> = {
     PATH: `${capturingPs(capture)}:${dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: userHome,
+    // Temporary files land where the scan reads them.
+    TMPDIR: work,
     // Both would expose a request, the proxy in the clear.
     BUN_CONFIG_VERBOSE_FETCH: 'curl',
     HTTP_PROXY: serve(() => new Response('a proxy saw a request', { status: 599 })),
   };
 
-  function start(argumentList: readonly string[], stdin: 'ignore' | 'pipe' | Blob = 'ignore') {
+  function start(
+    argumentList: readonly string[],
+    stdin: 'ignore' | 'pipe' | Blob = 'ignore',
+    at = home,
+  ) {
     argumentLists.push(argumentList.join(' '));
-    const child = spawnWithHangGuard([main, ...argumentList, '--home', home], {
+    const child = spawnWithHangGuard([main, ...argumentList, '--home', at], {
       cwd: work,
       env: environment,
       stdin,
@@ -82,8 +89,8 @@ function createWorld() {
     return { child, finished };
   }
 
-  const run = (argumentList: readonly string[], input?: string) =>
-    start(argumentList, input === undefined ? 'ignore' : new Blob([input])).finished;
+  const run = (argumentList: readonly string[], input?: string, at?: string) =>
+    start(argumentList, input === undefined ? 'ignore' : new Blob([input]), at).finished;
 
   async function exitOf(argumentList: readonly string[], input?: string) {
     const { code } = await run(argumentList, input);
@@ -250,6 +257,9 @@ const concurrentAndOffline = await outcomeOf(async () => {
       new Blob([`${world.controller.issue('pair')}\n`]),
     );
     await held.entered;
+    const during = await world.run(['pairing', 'status']);
+    expect(during.code).toBe(0);
+    expect(during.output).toContain('confirmed, not finished');
     const second = await world.run(world.pairArguments(), `${world.controller.issue('pair')}\n`);
     expect(second.code).toBe(3);
     expect(second.errors).toContain('held by running process');
@@ -277,6 +287,47 @@ const concurrentAndOffline = await outcomeOf(async () => {
       remoteRevocation: 'unconfirmed',
     });
     expect(leaked(world, [stored!])).toEqual([]);
+  } finally {
+    cleanUp();
+  }
+});
+
+/** A second home replays the first one's code, and two homes race one code. */
+const twoHomes = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    const otherHome = join(world.work, 'other-home');
+    const inOther = (argumentList: readonly string[], input?: string) =>
+      world.run(argumentList, input, otherHome);
+    await world.run(['init']);
+    await inOther(['init']);
+
+    const code = world.controller.issue('pair', 'MARKER-first-code');
+    expect(await world.exitOf(world.pairArguments(), `${code}\n`)).toBe(0);
+    const replayed = await inOther(world.pairArguments(), `${code}\n`);
+    expect(replayed.code).toBe(3);
+    expect(replayed.errors).toContain('already used');
+    expect(world.controller.bindings.size).toBe(1);
+
+    const racing = createWorld();
+    const secondHome = join(racing.work, 'other-home');
+    await racing.run(['init']);
+    await racing.run(['init'], undefined, secondHome);
+    const shared = racing.controller.issue('pair', 'MARKER-raced-code');
+    const held = racing.controller.hold('start');
+    const contenders = [racing.home, secondHome].map((home) =>
+      racing.start(racing.pairArguments(), new Blob([`${shared}\n`]), home),
+    );
+    await waitUntil(
+      () => racing.controller.commands.filter(({ kind }) => kind === 'start').length === 2,
+      { message: 'both start commands' },
+    );
+    held.release();
+    const results = await Promise.all(contenders.map(({ finished }) => finished));
+    expect(results.map((result) => result.code).toSorted((left, right) => left - right)).toEqual([
+      0, 3,
+    ]);
+    expect(racing.controller.bindings.size).toBe(1);
   } finally {
     cleanUp();
   }
@@ -432,6 +483,10 @@ describe('pairing through the shipped command', () => {
 
   test('a concurrent claim makes no second binding, and an offline unpair says so', () => {
     rethrow(concurrentAndOffline);
+  });
+
+  test('a code replayed from a second home, or raced by two, makes one binding', () => {
+    rethrow(twoHomes);
   });
 
   test('redirects, missing input and credential arguments are refused', () => {

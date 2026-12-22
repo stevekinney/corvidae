@@ -49,7 +49,8 @@ export function createPairingController(clock: () => number = Date.now) {
   /** Everything each request carried, for scans. */
   const requests: { path: string; headers: Record<string, string>; body: string }[] = [];
   const holds = new Map<WorkerPairingCommand['kind'], () => Promise<void>>();
-  const seen = { secrets: new Set<string>() };
+  /** The controller's own origin and scope, which every authority carries, never the request's. */
+  const identity = { origin: 'https://control.example.test', scopeId };
 
   const pairings: WorkerPairingStore = {
     load: async (key) => {
@@ -80,10 +81,9 @@ export function createPairingController(clock: () => number = Date.now) {
     return clock() >= code.expiresAt ? 'code_expired' : undefined;
   }
 
-  async function confirm(command: WorkerPairingCommand & { kind: 'start' }): Promise<void> {
-    const { record } = bindings.get(command.installationId)!;
-    const { scopeId: scope, installationId, origin } = command;
-    const destination = { scopeId: scope, installationId, origin };
+  async function confirm(installationId: string): Promise<void> {
+    const { record } = bindings.get(installationId)!;
+    const destination = { ...identity, installationId };
     await applyWorkerPairing(
       pairings,
       {
@@ -103,17 +103,20 @@ export function createPairingController(clock: () => number = Date.now) {
     credential: WorkerCredential | undefined,
     code: string | null,
   ): Promise<{ ok: boolean; reason?: ControllerRefusal }> {
-    const { scopeId: scope, installationId, origin } = value;
-    const destination = { scopeId: scope, installationId, origin };
+    const { installationId } = value;
+    const destination = { ...identity, installationId };
     let authority: WorkerPairingAuthority;
+    let spent: Code | undefined;
     if (value.kind === 'revoke') {
       const problem = codeProblem(code, 'revoke');
       if (problem) return { ok: false, reason: problem };
+      spent = codes.get(code!);
       authority = ownerAuthority(destination);
     } else {
       if (value.kind === 'start') {
         const problem = codeProblem(code, 'pair');
         if (problem) return { ok: false, reason: problem };
+        spent = codes.get(code!);
       } else if (!proves(credential)) return { ok: false, reason: 'refused' };
       if (!credential) return { ok: false, reason: 'refused' };
       const current = bindings.get(installationId)?.record;
@@ -125,17 +128,19 @@ export function createPairingController(clock: () => number = Date.now) {
         attemptId: 'attemptId' in value ? value.attemptId : current?.attemptId,
       };
     }
+    // Spent before the first await, so two requests cannot both use one code.
+    if (spent) spent.used = true;
     const result = await applyWorkerPairing(pairings, value, authority, clock());
-    if (!result.ok)
-      return {
-        ok: false,
-        reason:
-          value.kind === 'start' && result.code === 'state' ? 'attempt_in_progress' : 'refused',
-      };
-    if (value.kind === 'start' || value.kind === 'revoke') codes.get(code!)!.used = true;
+    if (!result.ok) {
+      if (spent) spent.used = false;
+      if (value.kind !== 'start' || result.code !== 'state')
+        return { ok: false, reason: 'refused' };
+      const active = bindings.get(installationId)?.record.state === 'active';
+      return { ok: false, reason: active ? 'already_paired' : 'attempt_in_progress' };
+    }
     if (value.kind === 'start') {
       keys.set(credential!.keyId, credential!.secret);
-      await confirm(value);
+      await confirm(installationId);
     }
     return { ok: true };
   }
@@ -146,9 +151,10 @@ export function createPairingController(clock: () => number = Date.now) {
   ) {
     const record = bindings.get(query.installationId)?.record;
     if (!record || !proves(credential)) return undefined;
-    const { attemptId, ...destination } = query;
+    const { attemptId, installationId } = query;
     const status = observeWorkerPairing(record, {
-      ...destination,
+      ...identity,
+      installationId,
       kind: 'machine',
       ownerId: record.ownerId,
       keyId: credential!.keyId,
@@ -169,7 +175,6 @@ export function createPairingController(clock: () => number = Date.now) {
     const body = JSON.parse(text) as Record<string, unknown>;
     const secret = request.headers.get('authorization')?.replace(/^Bearer /, '');
     const keyId = request.headers.get(keyIdentifierHeader);
-    if (secret !== undefined) seen.secrets.add(secret);
     const credential = secret !== undefined && keyId !== null ? { keyId, secret } : undefined;
 
     if (path === controllerPaths.generation)
@@ -195,7 +200,7 @@ export function createPairingController(clock: () => number = Date.now) {
     codes,
     commands,
     requests,
-    seen,
+    identity,
     /** Parks every command of this kind until released. */
     hold(kind: WorkerPairingCommand['kind']) {
       const gate = barrier();

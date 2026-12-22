@@ -15,7 +15,7 @@ function client(answer: (request: Request) => Response) {
   let cancelled = 0;
   const made = createControllerClient({
     origin,
-    ownerCode: 'MARKER-code',
+    ownerCode: async () => 'MARKER-code',
     startDeadline: (milliseconds) => {
       deadlines.push(milliseconds);
       return { signal: new AbortController().signal, cancel: () => (cancelled += 1) };

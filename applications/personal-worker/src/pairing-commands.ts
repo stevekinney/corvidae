@@ -44,6 +44,8 @@ export type PairingPorts = {
   readonly openStorage?: (path: string) => Storage & Disposable;
   /** Makes a machine credential. For tests. */
   readonly createCredential?: () => Promise<WorkerCredential>;
+  /** Epoch milliseconds, which an attempt's expiry is judged by. For tests. */
+  readonly now?: () => number;
 };
 
 /**
@@ -148,12 +150,16 @@ function inputFailureText(reason: InputFailure['reason'], seconds: number): stri
   return 'the input could not be read, or is a terminal that would show it';
 }
 
-/** The one-use code, or `''` when the operator entered none. It is never repeated back. */
+/**
+ * The one-use code, or `''` when the operator entered none. It is never repeated back.
+ * `consequence` says what a failed read leaves behind.
+ */
 async function readCode(
   ports: PairingPorts,
   source: 'stdin' | number | undefined,
   prompt: string,
   seconds: number,
+  consequence: string,
 ): Promise<string> {
   let text: string;
   try {
@@ -164,9 +170,7 @@ async function readCode(
     );
   } catch (error) {
     if (!(error instanceof InputFailure)) throw error;
-    throw refuse(
-      `No code was read: ${inputFailureText(error.reason, seconds)}. Nothing was changed.`,
-    );
+    throw refuse(`No code was read: ${inputFailureText(error.reason, seconds)}. ${consequence}`);
   }
   const code = text.trim();
   // The code travels in a header, where any other character would fail with the code in the error.
@@ -222,7 +226,7 @@ async function withBinding<Value>(
   home: string,
   ports: PairingPorts,
   controlPlane: { origin: string; scopeId: string },
-  ownerCode: string | undefined,
+  ownerCode: () => Promise<string | undefined>,
   work: (
     binding: ReturnType<typeof createWorkerBinding>,
     report: ControllerReport,
@@ -240,18 +244,19 @@ async function withBinding<Value>(
     secrets: createSecretStore(home),
     controller,
     createCredential: ports.createCredential ?? newCredential,
-    now: Date.now,
+    now: ports.now ?? Date.now,
   });
   return await work(binding, report);
 }
 
 const controllerRefusals: Record<ControllerRefusal, string> = {
-  code_expired: 'The pairing code has expired. Get a new code and run pair again.',
-  code_used:
-    'The pairing code was already used. A code works once; get a new code and run pair again.',
-  code_unknown: 'The controller does not know this pairing code. Check it, or get a new one.',
+  code_expired: 'The code has expired.',
+  code_used: 'The code was already used. A code works once.',
+  code_unknown: 'The controller does not know this code.',
   attempt_in_progress:
     'The controller still holds an earlier attempt for this installation. It expires within five minutes of its start; run pair again after that.',
+  already_paired:
+    'The controller still holds an active pairing for this installation. Revoke it there, then run pair again.',
   refused: 'The controller refused the request.',
 };
 
@@ -317,10 +322,29 @@ export async function pair(
       throw refuse(bindingRefusals.unpair_required);
   }
 
-  const code = await readCode(ports, source, 'Pairing code: ', seconds);
-  if (code === '') throw refuse('No pairing code was entered. Nothing was changed.');
+  async function readPairingCode(consequence: string): Promise<string> {
+    const code = await readCode(ports, source, 'Pairing code: ', seconds, consequence);
+    if (code === '') throw refuse(`No pairing code was entered. ${consequence}`);
+    return code;
+  }
 
-  return withBinding(home, ports, destination, code, async (binding, report) => {
+  // A new attempt needs a code, read before anything is written. A kept attempt needs one only if
+  // the controller never received it, so it is asked for at that point.
+  const kept = existing !== undefined && existing.binding.state !== 'unpaired';
+  let code = kept ? undefined : await readPairingCode('Nothing was changed.');
+  let unread: CommandFailure | undefined;
+  async function ownerCode(): Promise<string> {
+    try {
+      code ??= await readPairingCode('The attempt is kept; run pair again.');
+      return code;
+    } catch (error) {
+      // The binding discards what a port throws, so the reason is kept here.
+      if (error instanceof CommandFailure) unread = error;
+      throw error;
+    }
+  }
+
+  return withBinding(home, ports, destination, ownerCode, async (binding, report) => {
     let confirmation: ConfirmationOutcome | undefined;
     const result = await binding.enroll({
       async confirm(request) {
@@ -351,7 +375,7 @@ export async function pair(
       );
       return exitCodes.ok;
     }
-    throw refuse(pairingRefusal(result.code, report, confirmation, seconds));
+    throw unread ?? refuse(pairingRefusal(result.code, report, confirmation, seconds));
   });
 }
 
@@ -375,10 +399,11 @@ function pairingRefusal(
     if (reason !== undefined)
       return `Not confirmed: ${inputFailureText(reason, seconds)}. Nothing was claimed. Run pair again to be asked about the same attempt.`;
   }
-  const said =
-    code === 'controller_refused' && report.refusal !== undefined
-      ? controllerRefusals[report.refusal]
-      : bindingRefusals[code];
+  let said = bindingRefusals[code];
+  if (code === 'controller_refused' && report.refusal !== undefined) {
+    said = controllerRefusals[report.refusal];
+    if (report.refusal.startsWith('code_')) said += ' Get a new code and run pair again.';
+  }
   if (report.claim === undefined) return said;
   const accepted =
     report.claim === 'accepted'
@@ -473,27 +498,43 @@ export async function unpair(
     secrets: 'removed',
   };
   if (record !== undefined) {
-    const { state } = record.binding;
-    // Only a binding still to be revoked can use the owner's code. None is required: without it,
-    // or without a controller, the local credentials are removed all the same.
-    const askable = state !== 'unpaired' && state !== 'revoked';
-    const code =
-      askable && (source !== undefined || ports.input.isTerminal)
-        ? await readCode(
-            ports,
-            source,
-            'Owner revocation code (press Enter if you have none): ',
-            seconds,
-          )
-        : '';
+    // Asked for only when a `revoke` is about to be sent, which is after the binding has stopped
+    // admitting work. None is required: without it, or without a controller, the local credentials
+    // are removed all the same.
+    let asked: Promise<string | undefined> | undefined;
+    const readOwnerCode = async () => {
+      if (source === undefined && !ports.input.isTerminal) return undefined;
+      try {
+        const code = await readCode(
+          ports,
+          source,
+          'Owner revocation code (press Enter if you have none): ',
+          seconds,
+          'Removing the pairing without it.',
+        );
+        return code === '' ? undefined : code;
+      } catch (error) {
+        if (!(error instanceof CommandFailure)) throw error;
+        ports.writeError(`corvidae-worker: ${error.message}\n`);
+        return undefined;
+      }
+    };
     // Configured from the stored record, never from an argument, so revocation reaches the
     // controller that holds the binding.
     const result = await withBinding(
       home,
       ports,
       record.controlPlane,
-      code === '' ? undefined : code,
-      (binding) => binding.unpair(),
+      () => (asked ??= readOwnerCode()),
+      async (binding, controllerReport) => {
+        const outcome = await binding.unpair();
+        const { refusal } = controllerReport;
+        if (outcome.ok && outcome.remoteRevocation === 'unconfirmed' && (await asked) !== undefined)
+          ports.writeError(
+            `corvidae-worker: the revocation code did not confirm it. ${refusal === undefined ? '' : controllerRefusals[refusal]}\n`,
+          );
+        return outcome;
+      },
     );
     if (!result.ok)
       throw refuse(`${bindingRefusals[result.code]} Run unpair again to finish removing it.`);
