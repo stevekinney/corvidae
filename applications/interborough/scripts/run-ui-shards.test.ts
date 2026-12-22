@@ -255,6 +255,52 @@ describe('runUiShards', () => {
     };
   }
 
+  it('measures the same shards one at a time and retains a failure while finishing the rest', async () => {
+    const setup = layout('measure', 10);
+    const ordinary = await run(setup, {});
+    const commands: string[][] = [];
+    const finished: number[] = [];
+    const code = await runUiShards([...uiFlags, 'src'], {
+      packageRoot: setup.packageDirectory,
+      repositoryRoot: setup.repositoryRoot,
+      environment: { CORVIDAE_MEASURE_TEST_DURATIONS: '1' },
+      subscribe: () => undefined,
+      writeStandardError: () => undefined,
+      writeStandardOutput: () => {
+        finished.push(commands.length);
+      },
+      spawn(command) {
+        commands.push(command);
+        return fakeChild(commands.length === 2 ? 7 : 0, '', '');
+      },
+    });
+    expect(commands).toEqual(ordinary.commands);
+    expect(finished).toEqual([1, 2, 3, 4]);
+    expect(code).toBe(7);
+  });
+
+  it('does not launch queued shards after measurement is interrupted', async () => {
+    const setup = layout('interrupt-measurement', 8);
+    let interrupt: () => void = () => undefined;
+    let started = 0;
+    const code = await runUiShards([...uiFlags, 'src'], {
+      packageRoot: setup.packageDirectory,
+      repositoryRoot: setup.repositoryRoot,
+      environment: { CORVIDAE_MEASURE_TEST_DURATIONS: '1' },
+      subscribe(signal, handler) {
+        if (signal === 'SIGTERM') interrupt = handler;
+      },
+      writeStandardError: () => undefined,
+      writeStandardOutput: () => interrupt(),
+      spawn() {
+        started++;
+        return fakeChild(0, '', '');
+      },
+    });
+    expect(started).toBe(1);
+    expect(code).not.toBe(0);
+  });
+
   const filesOf = (command: string[]) => command.filter((token) => token.startsWith('./'));
 
   it('runs every discovered file exactly once across shards with their own reports', async () => {
