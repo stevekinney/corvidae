@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import { isExampleDirectory, isTestArtifact } from './cinder-release-files.ts';
 import {
@@ -169,14 +168,12 @@ describe('the exports map of a packed release', () => {
 
 describe('the editor entries of a packed release', () => {
   test('the reference chip stylesheet resolves through the same Cinder entry in a workspace consumer', async () => {
-    const editorStylesheet = fileURLToPath(
-      new URL(
-        '../components/editor/src/lib/components/markdown-editor/prosemirror.css',
-        import.meta.url,
-      ),
+    const editorStylesheet = join(
+      import.meta.dir,
+      '../components/editor/src/lib/components/markdown-editor/prosemirror.css',
     );
     const styles = workspaceSpecifiersIn(
-      await readFile(editorStylesheet, 'utf8'),
+      await Bun.file(editorStylesheet).text(),
       editorStylesheet,
       '@lostgradient/cinder',
     ).filter((specifier) => specifier.endsWith('/styles'));
