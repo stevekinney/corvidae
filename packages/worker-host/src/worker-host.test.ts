@@ -360,6 +360,19 @@ describe('AC2: slots', () => {
     expectReleased(rig);
   });
 
+  test('an admission abandoned by a stop reads no authority afterwards', async () => {
+    const rig = await createRig();
+    await rig.launch();
+    const gate = rig.holdAdmission();
+    void rig.deliver();
+    await gate.entered;
+    rig.host.stop();
+    const reads = rig.installation.control.faults.counts.get('observe');
+    gate.release();
+    await flush();
+    expect(rig.installation.control.faults.counts.get('observe')).toBe(reads);
+  });
+
   test('a cancel during the last authority read never starts', async () => {
     const rig = await createRig();
     await rig.launch();

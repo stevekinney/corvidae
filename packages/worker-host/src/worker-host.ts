@@ -429,6 +429,8 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     };
     try {
       const admission = await adapter.admit(request, context);
+      // Already cancelled, drained or stopped: ask storage and the controller nothing more.
+      if (attempts.get(attempt.operationId) !== attempt) return;
       if (!admission.admitted) return finish(attempt, refused(admission));
       const authority = await session!.revalidate();
       // Cancelled, drained or stopped while either was asked: the slot is already free.
