@@ -27,7 +27,8 @@ import type {
 import type { BureauCore, ReviewAuditAttachment, ScheduledFireApprovalEnding } from './core';
 import { isScheduledFireAuthority } from '../bureau-invariant-hooks';
 import { type BureauToolbox } from '../runtime-composition-types';
-import type { JSONValue, PeerCallJournalEntry } from '@lostgradient/operative';
+import type { JSONValue } from '@lostgradient/operative';
+import type { PeerCallJournalEntry } from '@lostgradient/operative/a2a';
 import { PinnedToolUnavailableError, pinnedToolUnavailable } from '../bureau-errors';
 import { ReviewCanceledEvent } from '../events';
 import {

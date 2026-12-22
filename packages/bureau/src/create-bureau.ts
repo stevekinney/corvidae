@@ -50,12 +50,12 @@ import {
   SessionOutboxAppendedEvent,
   type SessionSummary,
   type SteeringRequestedValue,
-  type PeerCallJournal,
   type Store,
   StoreActionEvent,
   readDurableRunResult,
   type OperativeHookMap,
 } from '@lostgradient/operative';
+import { type PeerCallJournal } from '@lostgradient/operative/a2a';
 import {
   createSkillArtifactLoader,
   SkillActivatedEvent,

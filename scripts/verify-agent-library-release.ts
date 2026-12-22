@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { catalog } from '../package.json';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
 import { verifyInstalledAnthropic } from '../packages/operative-anthropic/scripts/verify-installed.ts';
+import { verifyInstalledOperative } from '../packages/operative/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { withWorker } from '../testing/workerd/src/index.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
@@ -1319,134 +1320,7 @@ try {
   } else if (library === 'operative-anthropic') {
     await verifyInstalledAnthropic(consumer);
   } else if (library === 'operative') {
-    const bunTestingEntries = new Set([
-      '@lostgradient/operative/decision-testing',
-      '@lostgradient/operative/provider-testing',
-    ]);
-    const verificationFile = join(consumer, 'verify.mjs');
-    await Bun.write(
-      verificationFile,
-      `
-      import { deepStrictEqual, strictEqual } from 'node:assert';
-      import { fileURLToPath } from 'node:url';
-      import { createAgent, createRunEngine } from '@lostgradient/operative';
-      import { assembleBaselineArtifact, createScriptedGenerate, readReproductionArtifact, writeReproductionArtifact } from '@lostgradient/operative/testing';
-      import { workflow } from '@lostgradient/weft';
-      import { MemoryStorage } from '@lostgradient/weft/storage';
-      import { createTool } from 'armorer';
-      import { z } from 'zod';
-      import { ProviderStopError } from '@lostgradient/operative/provider-kit';
-
-      for (const specifier of ${JSON.stringify(specifiers.filter((entry) => !bunTestingEntries.has(entry)))}) {
-        await import(specifier);
-      }
-
-      // COR-3029 (H4): a response the loop discards was still billed, and counts toward the run once.
-      const billed = { prompt: 10, completion: 5, total: 15 };
-      const discarded = await createAgent({
-        generate: async () => {
-          throw new ProviderStopError({
-            provider: 'openai',
-            stop: 'content-filter',
-            rawStop: 'content_filter',
-            usage: billed,
-            toolCallCount: 0,
-          });
-        },
-      })
-        .run('hello')
-        .result();
-      strictEqual(discarded.finishReason, 'error', 'a discarded response fails the run');
-      deepStrictEqual(
-        [discarded.usage.prompt, discarded.usage.completion, discarded.usage.total],
-        [10, 5, 15],
-        'a discarded response is counted once',
-      );
-
-      // COR-3029 (H6): a tool call whose id repeats cannot be answered, so the run fails with an error
-      // and no tool of the response runs.
-      const ran = [];
-      const probe = createTool({
-        name: 'probe',
-        description: 'Records that it ran',
-        input: z.object({}),
-        execute: async () => {
-          ran.push('probe');
-          return 'ok';
-        },
-      });
-      const duplicate = await createAgent({
-        tools: { probe },
-        generate: createScriptedGenerate([
-          {
-            kind: 'respond',
-            response: {
-              content: '',
-              toolCalls: [
-                { id: 'repeated', name: 'probe', arguments: {} },
-                { id: 'repeated', name: 'probe', arguments: {} },
-              ],
-            },
-          },
-        ]),
-      })
-        .run('go')
-        .result();
-      strictEqual(duplicate.finishReason, 'error', 'a repeated tool-call id fails the run');
-      deepStrictEqual(ran, [], 'no tool of a response with a repeated id runs');
-
-      const generate = createScriptedGenerate([
-        { kind: 'respond', response: { content: 'installed agent', toolCalls: [] } },
-      ]);
-      const agent = createAgent({ instructions: 'Reply with the test response.', generate });
-      strictEqual((await agent.run('hello').result()).content, 'installed agent');
-      generate.assertReceived(0, { tools: [] });
-
-      const artifact = await assembleBaselineArtifact({ randomSeed: 'release-smoke' });
-      const artifactPath = fileURLToPath(new URL('./artifacts/reproduction.json', import.meta.url));
-      await writeReproductionArtifact(artifact, artifactPath);
-      deepStrictEqual(await readReproductionArtifact(artifactPath), artifact);
-
-      const runWorkflow = workflow({ name: 'agentRun' }).execute(async function* (_context, input) {
-        return { doubled: input.value * 2 };
-      });
-      const { engine } = await createRunEngine({ storage: new MemoryStorage(), runWorkflow, recover: false });
-      try {
-        const handle = await engine.start('agentRun', { value: 21 });
-        deepStrictEqual(await handle.result(), { doubled: 42 });
-      } finally {
-        await engine[Symbol.asyncDispose]();
-      }
-    `,
-    );
-    await $`node ${verificationFile}`.cwd(consumer);
-    await $`bun ${verificationFile}`.cwd(consumer);
-
-    const testingFile = join(consumer, 'verify-testing.test.ts');
-    await Bun.write(
-      testingFile,
-      `
-      import { expect, test } from 'bun:test';
-      import { runDecisionModelContract } from '@lostgradient/operative/decision-testing';
-      import { runProviderContract } from '@lostgradient/operative/provider-testing';
-
-      test('the installed Bun testing entry points export their contracts', () => {
-        expect(typeof runDecisionModelContract).toBe('function');
-        expect(typeof runProviderContract).toBe('function');
-      });
-    `,
-    );
-    await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${testingFile}`;
-
-    const browserEntry = join(consumer, 'verify-browser.js');
-    await Bun.write(
-      browserEntry,
-      "export { parseStepRowIdentifier } from '@lostgradient/operative';",
-    );
-    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
-    if (!browser.success || browser.logs.length > 0) {
-      throw new Error(browser.logs.map((log) => log.message).join('\n'));
-    }
+    await verifyInstalledOperative(consumer, specifiers);
   } else if (library === 'chatgpt-sign-in') {
     // The installed manifest names exactly the three entries and needs nothing installed beside it.
     const installed = join(consumer, 'node_modules', packageName);

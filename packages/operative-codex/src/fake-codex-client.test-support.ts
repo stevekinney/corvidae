@@ -15,10 +15,12 @@ import type {
   ChildApprovalGate,
   ChildApprovalOutcome,
   ChildApprovalRequest,
+} from '@lostgradient/operative';
+import type {
   PeerCallJournal,
   PeerCallJournalEntry,
   PeerCallJournalKey,
-} from '@lostgradient/operative';
+} from '@lostgradient/operative/a2a';
 
 import type {
   CodexClientPort,

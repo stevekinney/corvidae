@@ -4,7 +4,8 @@ import {
 } from './http/workspace-principal.ts';
 import { type RuntimeServices } from '@lostgradient/lifecycle';
 import { createGovernedMemoryTools } from '@lostgradient/memory';
-import { type PeerCallJournal, SKILL_TOOL_DENIED_CODE } from '@lostgradient/operative';
+import { SKILL_TOOL_DENIED_CODE } from '@lostgradient/operative';
+import { type PeerCallJournal } from '@lostgradient/operative/a2a';
 import { type ConditionalTextValueStore } from '@lostgradient/storage';
 import { type Tool } from 'armorer';
 import { type AgentDefinitions } from './agent-catalog';
