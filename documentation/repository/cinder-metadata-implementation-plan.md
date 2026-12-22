@@ -245,6 +245,21 @@ The browser timed 20 edits per case from the file write until the new value appe
 
 An example edit performed zero component analyses. A Button type edit reanalyzed the seven affected components once each. Atomic replacements, overlapping saves and a malformed edit followed by repair kept the same server alive. The malformed edit surfaced an error and preserved the last usable preview.
 
+### Theme builder responsiveness
+
+The theme builder measures a separate interaction from editing a component file. Chromium starts the clock at input, clicks Apply and waits for the new preview to paint. After each sample, it verifies that the draft advances one revision, palette fitting finishes, and the committed row and applied preview agree. Adjacent colors can fit to the same accessible solid. Waiting for a second visible color change after Apply would miss a correct commit.
+
+On `958810ede8`, both editing cases used three warmups and 20 measured edits each. The p95 is the nineteenth sorted sample. Cold-start observation runs from before the first script through draft, preview and checks readiness. The existing limits remain unchanged.
+
+| Browser measurement                        | Result   | Limit  |
+| ------------------------------------------ | -------- | ------ |
+| Radius input to paint, p95                 | 155.8 ms | 200 ms |
+| Accent input to paint, p95                 | 158.1 ms | 200 ms |
+| Longest ordinary cold-start task           | 98 ms    | 200 ms |
+| Longest cold-start task at 4× CPU slowdown | 524 ms   | 600 ms |
+
+The same development build passed delayed-stylesheet probes at 375, 800 and 1280 pixels. Each width covered a direct load, navigation before hydration and navigation after hydration. All 539 sampled visible frames were styled. A direct load held first contentful paint until the stylesheet arrived. Client navigation kept the originating page visible until the new route was ready.
+
 ### Peak memory and tradeoffs
 
 Peak resident memory is in MiB. The direct Interborough build and fresh checks used more memory than their control noise. Both playground launches used about half as much.

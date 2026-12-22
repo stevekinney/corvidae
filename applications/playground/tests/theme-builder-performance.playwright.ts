@@ -192,7 +192,7 @@ async function commitEdit(
     const revision = pane.dataset.previewRevision;
     const draft = document.querySelector<HTMLElement>('[data-testid="draft-ready"]')!;
     const committed = Number(draft.dataset.draftRevision);
-    const path = document.querySelector('[data-testid="selected-token-path"]')!.textContent!.trim();
+    const path = document.querySelector('[data-testid="selected-token-path"]')!.textContent.trim();
     const row = document.querySelector(`[data-token-path="${path}"] [data-testid="row-value"]`)!;
     const input = document.querySelector<HTMLInputElement>(field)!;
     const apply = [...document.querySelectorAll('button')].find(
