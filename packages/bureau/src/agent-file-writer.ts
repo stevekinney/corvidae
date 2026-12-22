@@ -489,11 +489,13 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     },
 
     create(id, definition, saveOptions) {
+      // COR-3421: who saves is read at the call, not after the queue: the caller owns the options.
+      const savedBy = saveOptions?.savedBy;
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = serializeNewAgentFile(definition);
         await checkWritable(id, bytes);
-        return replace(id, bytes, null, saveOptions?.savedBy);
+        return replace(id, bytes, null, savedBy);
       });
     },
 
@@ -534,11 +536,12 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     },
 
     duplicate(id, saveOptions) {
+      const savedBy = saveOptions?.savedBy;
       return exclusive(async () => {
         const { name, bytes } = await duplicateBytes(id);
         checkIdentifier(name);
         await checkWritable(name, bytes);
-        return replace(name, bytes, null, saveOptions?.savedBy);
+        return replace(name, bytes, null, savedBy);
       });
     },
 

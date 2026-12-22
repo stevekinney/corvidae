@@ -138,13 +138,12 @@ describe('renaming a saved agent', () => {
   });
 
   it.each([
-    ['nobody in particular starts the change', 'anonymous:local', UNKNOWN, false],
-    ['somebody else starts the change', ALICE, person(ALICE), false],
-    ['the new renamer cannot be recorded', ALICE, UNKNOWN, true],
-  ])('drops a renamer left behind when %s', async (_name, actor, editor, stopped) => {
+    ['nobody in particular starts the change', 'anonymous:local', UNKNOWN],
+    ['somebody else starts the change', ALICE, person(ALICE)],
+  ])('drops a renamer left behind when %s', async (_name, actor, editor) => {
     const { world, rename, editorOf, expectedHash } = await start();
-    // What a refused change, or a stop before its journal, leaves behind.
-    const intent = { from: 'researcher', to: 'scholar', sourceHash: expectedHash };
+    // What a release that ends a journal without knowing of the record leaves behind.
+    const intent = { from: 'researcher', to: 'scholar', sourceHash: expectedHash, target: null };
     const left = JSON.stringify({
       version: 1,
       digest: definitionDigest(intent),
@@ -152,9 +151,18 @@ describe('renaming a saved agent', () => {
     });
     const key = 'bureau-definition-editor:v1:rename:researcher';
     await world.storage.put(key, new TextEncoder().encode(left));
-    if (stopped) world.stopRecording(key);
     await rename(actor);
     expect(await editorOf()).toEqual(editor);
+    expect(await world.storage.get(key)).toBeNull();
+  });
+
+  it('removes the renamer when a change is refused before it publishes', async () => {
+    const { world, rename, expectedHash } = await start();
+    const key = 'bureau-definition-editor:v1:rename:researcher';
+    await world.bureau.agents.create('scholar', agentDefinition('Taken.\n'));
+    expect(await rejectionOf(rename(BOB))).toBeInstanceOf(Error);
+    expect(await world.storage.get(key)).toBeNull();
+    expect((await world.bureau.agents.detail('researcher'))!.definitionHash).toBe(expectedHash);
   });
 
   it('keeps the first renamer when somebody else asks for the same change again', async () => {

@@ -348,6 +348,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const owner = ownerFromPrincipal(definition.principal, toBadRequest);
     // Who asks is read with the definition, before the first await (COR-2545).
     const actor = options?.actor;
+    const editor = editorOfActor(actor?.principal);
     if (!runtime.durable) return undefined;
     if (workspace !== undefined) {
       // A workspace schedule carries the authority of its owner, which an input the workflow
@@ -370,7 +371,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         metadata: workflowScheduleMetadata(owner),
       },
     );
-    await scheduleEditors.created(scheduleId, editorOfActor(actor?.principal));
+    await scheduleEditors.created(scheduleId, editor);
     // The schedule exists from here, so its creation is announced before the locator read below
     // can fail: its audit trail then has a creation beside its pause, resume and cancel.
     const created = new AgentScheduledEvent({
@@ -1100,6 +1101,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     update = structuredClone(update);
     // Who asks is read with it, before the first await, for the audit entry written after the commit.
     const actor = guard?.actor;
+    const editor = editorOfActor(actor?.principal);
     if (update.overlap !== undefined && update.overlap !== 'skip' && update.overlap !== 'allow') {
       throw new BureauError(
         `overlap policy '${String(update.overlap)}' is not supported by Bureau; only 'skip' and 'allow' are offered`,
@@ -1310,7 +1312,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       // COR-3421: the rename cutover's rewrite keeps the editor the schedule had.
       await scheduleEditors.edited(
         scheduleId,
-        editorOfActor(actor?.principal),
+        editor,
         () =>
           engine.updateSchedule(scheduleId, toScheduleSpec(update.spec), {
             ...(update.description === undefined ? {} : { description: update.description }),

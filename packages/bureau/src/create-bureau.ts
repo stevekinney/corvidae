@@ -5251,15 +5251,6 @@ async function constructBureau<const D extends AgentDefinitions>(
         referenceDocuments,
       });
     }
-    // COR-3421: who asked, kept beside the journal so a resumed change can name them. The journal
-    // keeps its stored form, which an older release advances by comparing its text. It is written
-    // only ahead of a new journal, so whoever resumes one does not take it over.
-    const renameIntent = { from, to, sourceHash: expectedHash };
-    if ((await agentIdRenames.get(from)) === undefined) {
-      const key = definitionEditorKey('rename', from);
-      await definitionEditors.forget(key);
-      await definitionEditors.record(key, definitionDigest(renameIntent), editorOfActor(actor));
-    }
     return await createAgentIdRenameExecutor(agentIdRenames, {
       capture: async (id, hash) => {
         const source = await fileAgents?.files.read(id);
@@ -5368,22 +5359,18 @@ async function constructBureau<const D extends AgentDefinitions>(
         // cutover journal authorizes treating an absent source as that delete's replay; any
         // present source still goes through the writer's hash fence.
         // COR-3421: the renamer is the editor of the agent under its new identifier, stamped here
-        // so that a resumed change names the one the journal holds.
-        const { sourceHash } = record;
+        // so that a resumed change names the one who made the journal.
         await fileAgents?.files.recordRenamer(
           record.to,
-          record.target?.hash ?? sourceHash,
-          await definitionEditors.read(
-            definitionEditorKey('rename', record.from),
-            definitionDigest({ from: record.from, to: record.to, sourceHash }),
-          ),
+          record.target?.hash ?? record.sourceHash,
+          await agentIdRenames.renamer(record),
         );
         if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
           expectedHash: record.sourceHash,
         });
       },
-    }).rename(from, to, expectedHash, target);
+    }).rename(from, to, expectedHash, target, editorOfActor(actor));
   };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of

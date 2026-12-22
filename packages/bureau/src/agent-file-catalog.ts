@@ -2145,6 +2145,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     list: (id) => versionStore.list(id),
 
     async restore(id, revision, restoreOptions) {
+      // Read before the first await: the caller owns `restoreOptions`.
+      const { expectedHash, savedBy } = restoreOptions;
       const version = await versionStore.read(id, revision);
       if (version === undefined) {
         throw new AgentFileError(
@@ -2152,7 +2154,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           `Agent "${id}" has no stored version ${revision}.`,
         );
       }
-      return writer.update(id, agentFileInputOf(version.definition), restoreOptions);
+      return writer.update(id, agentFileInputOf(version.definition), { expectedHash, savedBy });
     },
   };
 

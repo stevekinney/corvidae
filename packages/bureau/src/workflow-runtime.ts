@@ -2730,25 +2730,33 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
   }
 
   /**
+   * COR-3421 — who a write is by, read before its first await: the caller owns `context`. A rename
+   * cutover's rewrite of a reference keeps the editor the file had.
+   */
+  function writerOf(context: WorkflowWriteContext | undefined) {
+    const keeps = context !== undefined && options.keepsEditor?.(context) === true;
+    return { keeps, editor: keeps ? undefined : editorOfActor(context?.actor) };
+  }
+
+  /**
    * COR-3421 — runs a write of workflow `id` and records who made the content it put on disk. A
-   * write that changes nothing that makes a version keeps the editor, and so does a rename
-   * cutover's rewrite of a reference. `work` wraps the file write in `wrote`, which reads the
-   * content it replaces and the hash it writes.
+   * write that changes nothing that makes a version keeps the editor. `work` wraps the file write
+   * in `wrote`, which reads the content it replaces and, once the source has taken the write, the
+   * hash it wrote.
    */
   async function recordingEditor<T>(
     id: string,
-    context: WorkflowWriteContext | undefined,
+    writer: ReturnType<typeof writerOf>,
     creating: boolean,
     work: (
-      wrote: <R>(
+      wrote: <R extends { readonly hash: string }>(
         onWritten: (hash: string) => void,
         run: (told: (hash: string) => void) => Promise<R>,
       ) => Promise<R>,
     ) => Promise<T>,
   ): Promise<T> {
-    // Read before the first await: the caller owns `context`.
-    const keeps = context !== undefined && options.keepsEditor?.(context) === true;
-    let editor = keeps ? undefined : editorOfActor(context?.actor);
+    const { keeps } = writer;
+    let { editor } = writer;
     let before: string | undefined;
     let written: string | undefined;
     try {
@@ -2757,10 +2765,15 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         // A file made again with the content of one that is gone is its maker's, not the last one's.
         if (creating && before === undefined) await workflowEditors.forget(id);
         if (keeps && before !== undefined) editor = await workflowEditors.read(id, before);
-        return run((hash) => {
-          written = hash;
+        // The hash is told ahead of the source write, which may still be refused: only a write
+        // that was attempted and then answered is this caller's.
+        let attempted = false;
+        const result = await run((hash) => {
+          attempted = true;
           onWritten(hash);
         });
+        if (attempted) written = result.hash;
+        return result;
       });
     } finally {
       // Also after a failed apply: the file changed. A file another hand changed since is not mine.
@@ -3004,9 +3017,10 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     },
 
     create: async (id, definition, context) => {
+      const writer = writerOf(context);
       const release = await options.admitAgentReferencesWrite?.(definition, context);
       try {
-        return await recordingEditor(id, context, true, (wrote) =>
+        return await recordingEditor(id, writer, true, (wrote) =>
           write(
             'workflow.created',
             context,
@@ -3021,9 +3035,10 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       }
     },
     update: async (id, definition, update) => {
+      const writer = writerOf(update);
       const release = await options.admitAgentReferencesWrite?.(definition, update);
       try {
-        return await recordingEditor(id, update, false, (wrote) =>
+        return await recordingEditor(id, writer, false, (wrote) =>
           write(
             'workflow.updated',
             update,

@@ -9,14 +9,26 @@
  * `bureau-definition-editor:v1:<kind>:<encoded id>[:<revision>]` holds
  * `{"version":1,"digest":"…","editor":{"by":"person","principal":"…"}}`, or an
  * `{"by":"agent-run","runId":"…"}` editor. `digest` names the content the editor wrote, so a
- * definition changed by any other hand reads as unknown. A record that is absent, unreadable, of
- * another version, or for other content reads as unknown too.
+ * definition changed by any other hand to other content reads as unknown. A record that is absent,
+ * unreadable (bytes that are not text included), of another version, or for other content reads as
+ * unknown too. The digest names content and not a write: where a release that predates this family
+ * edits a definition and the recorded content comes back, or deletes it and makes it again with
+ * identical content, the record matches again and names who first wrote it.
+ *
+ * `by: 'person'` means a credential's principal. It does not prove a human: a service credential
+ * such as `api-key:a2a` is stored under its own name, and whoever spends a person's plan checks
+ * the membership's `actorKind`.
  *
  * @module definition-editor
  */
 
 import { sha256HexSync } from '@lostgradient/cryptography';
-import { MemoryStorage, type TextValueStore, textValueStore } from '@lostgradient/storage';
+import {
+  MemoryStorage,
+  type TextValueStore,
+  type TextValueStoreBatchOperation,
+  textValueStore,
+} from '@lostgradient/storage';
 import type { DiagnosticSink } from './bureau-types/options';
 
 /** Where the records live. */
@@ -116,6 +128,28 @@ function encodeDefinitionEditor(digest: string, editor: StoredDefinitionEditor):
   });
 }
 
+/**
+ * The batch operation that records `editor` as the writer of what `digest` names, for a caller that
+ * writes it in one step with its own record. A writer who is nobody removes the record.
+ */
+export function definitionEditorOperation(
+  key: string,
+  digest: string,
+  editor: StoredDefinitionEditor | undefined,
+): TextValueStoreBatchOperation {
+  return editor === undefined
+    ? { type: 'delete', key }
+    : { type: 'set', key, value: encodeDefinitionEditor(digest, editor) };
+}
+
+/** Whether a read failed because the stored bytes are not text, and not because storage failed. */
+function isUndecodable(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    (error as { readonly code?: unknown }).code === 'ERR_ENCODING_INVALID_ENCODED_DATA'
+  );
+}
+
 /** An own data property of `value`, so nothing inherited or computed is read. */
 function own(value: unknown, key: string): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
@@ -178,7 +212,14 @@ export function createDefinitionEditorStore(
 ): DefinitionEditorStore {
   return {
     async read(key, digest) {
-      const record = parseDefinitionEditor(await store.get(key));
+      let text: string | null;
+      try {
+        text = await store.get(key);
+      } catch (error) {
+        if (isUndecodable(error)) return undefined;
+        throw error;
+      }
+      const record = parseDefinitionEditor(text);
       if (record === undefined) return undefined;
       return digest === undefined || record.digest === digest ? record.editor : undefined;
     },
