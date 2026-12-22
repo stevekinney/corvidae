@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3240",
+  "branch": "steve/cor-3240-packed-connections",
+  "checkedAt": "e7ac212c916d716d49a97644b5020cea51fdfce0",
+  "briefVersion": "1b8026ddd312",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "scripts/agent-library-pack.integration.test.ts (--pack builds, installs and reports; the optional Bungalow integration runs once installed) over packages/model-connections/scripts/verify-installed.ts: Node and Bun consumers compile and run the same allowed and denied fixtures with Bungalow absent, the root entry loads in workerd with no compatibility flags, and its module graph is checked; exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "scripts/agent-library-pack.integration.test.ts: removed export, stale archive and wrong version each refused by their message, plus missing target, test file, workspace link, planted secret and unresolved declaration; exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "bun scripts/verify-agent-library-release.ts model-connections --pack 0.0.0-local.0 (documented in packages/model-connections/README.md) exit 0; dirty-tree and moved-tree refusals in scripts/agent-library-pack.integration.test.ts and scripts/agent-library-candidate.test.ts"
+    }
+  ]
+}
