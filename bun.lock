@@ -140,6 +140,12 @@
       },
       "dependencies": {
         "@lostgradient/backchannel": "workspace:*",
+        "@lostgradient/bungalow": "workspace:*",
+        "@lostgradient/chatgpt-sign-in": "workspace:*",
+        "@lostgradient/cryptography": "workspace:*",
+        "@lostgradient/host-eligibility": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
+        "@lostgradient/operative-openai": "workspace:*",
         "@lostgradient/process-lease": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/storage-bun-sqlite": "workspace:*",

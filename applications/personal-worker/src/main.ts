@@ -5,9 +5,15 @@
 // command, turn certificate verification off or run other code.
 import { homedir } from 'node:os';
 
+import { openPage } from './browser.ts';
 import { runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
-import { bypassProxyForLoopback, readHomeEnvironment } from './environment-configuration.ts';
+import {
+  bypassProxyForLoopback,
+  readContainerEnvironment,
+  readHomeEnvironment,
+} from './environment-configuration.ts';
+import { inspectPath } from './host-profile.ts';
 
 bypassProxyForLoopback();
 
@@ -26,6 +32,22 @@ process.exitCode = await runCommandLine(Bun.argv.slice(2), {
     open: (source) => (source === 'stdin' ? Bun.stdin : Bun.file(source)).stream(),
   }),
   startDeadline,
+  connections: {
+    // As above, and never redirected: a request carries a token or a key.
+    fetch: (input, init) =>
+      fetch(input, {
+        ...init,
+        redirect: 'error',
+        verbose: false,
+        tls: { rejectUnauthorized: true },
+      }),
+    openPage: (path) => openPage(path, process.platform),
+    probes: {
+      platform: process.platform,
+      environment: readContainerEnvironment(),
+      inspect: inspectPath,
+    },
+  },
   writeOutput: (text) => process.stdout.write(text),
   writeError: (text) => process.stderr.write(text),
 });

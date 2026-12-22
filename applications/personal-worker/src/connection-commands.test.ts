@@ -1,0 +1,588 @@
+/**
+ * COR-3267: connecting, using and removing a model account, in process over a fake issuer, a fake
+ * provider and a real loopback listener.
+ */
+import { cpSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import type { CapabilitySummary, ConnectionsReport } from './connection-commands.ts';
+import { openConnectionHome } from './connection-home.ts';
+import type { ConnectionPorts } from './connection-session.ts';
+import {
+  createProviderWorld,
+  quotaExhausted,
+  secretsOf,
+  unauthorized,
+  type ProviderWorld,
+} from './connection.test-support.ts';
+import type { CredentialInput } from './credential-input.ts';
+import type { HostProbes } from './host-profile.ts';
+import { readInstallation } from './installation.ts';
+import {
+  freshDirectory,
+  invoke,
+  personalMachine,
+  removeFreshDirectories,
+  snapshot,
+} from './worker.test-support.ts';
+
+afterEach(removeFreshDirectories);
+
+const API_KEY = 'sk-synthetic-KEY-ALPHA-0000000000';
+
+const inContainer: HostProbes = { ...personalMachine, environment: { container: 'docker' } };
+
+/** One installation and everything its commands have said. */
+async function installation(world?: ProviderWorld) {
+  const provider = world ?? (await createProviderWorld());
+  const home = join(freshDirectory('connect'), 'home');
+  const transcript: string[] = [];
+  let probes = personalMachine;
+  const ports: ConnectionPorts = {
+    fetch: (input, init) => provider.fetch(input, init),
+    openPage: (page) => provider.openPage(page),
+    get probes() {
+      return probes;
+    },
+  };
+  async function run(
+    argumentList: readonly string[],
+    overrides: {
+      ports?: Partial<ConnectionPorts>;
+      deadline?: AbortSignal;
+      onKeyRead?: () => void;
+    } = {},
+  ) {
+    const input: CredentialInput = {
+      isTerminal: false,
+      readTerminal: () => Promise.reject(new Error('The key comes from standard input.')),
+      readProtected: () => {
+        overrides.onKeyRead?.();
+        return Promise.resolve(`${API_KEY}\n`);
+      },
+      end: () => undefined,
+    };
+    const result = await invoke([...argumentList, '--home', home], {
+      input,
+      connections: Object.assign(Object.create(ports) as ConnectionPorts, overrides.ports),
+      ...(overrides.deadline === undefined
+        ? {}
+        : { startDeadline: () => ({ signal: overrides.deadline!, cancel: () => undefined }) }),
+    });
+    transcript.push(
+      `$ corvidae-worker ${argumentList.join(' ')}\n${result.output}${result.errors}[exit ${result.code}]`,
+    );
+    return result;
+  }
+  async function code(
+    argumentList: readonly string[],
+    overrides?: Parameters<typeof run>[1],
+  ): Promise<number> {
+    const result = await run(argumentList, overrides);
+    return result.code;
+  }
+  async function states(): Promise<Record<string, string>> {
+    const result = await run(['connections', '--json']);
+    const report = JSON.parse(result.output) as ConnectionsReport;
+    return Object.fromEntries(report.connections.map(({ provider: name, state }) => [name, state]));
+  }
+  expect(await code(['init'])).toBe(0);
+  return {
+    home,
+    run,
+    code,
+    states,
+    async state(name: string): Promise<string | undefined> {
+      return new Map(Object.entries(await states())).get(name);
+    },
+    world: provider,
+    transcript,
+    setProbes: (next: HostProbes) => {
+      probes = next;
+    },
+    async summary(): Promise<CapabilitySummary> {
+      const result = await run(['capability']);
+      expect(result.code).toBe(0);
+      return JSON.parse(result.output) as CapabilitySummary;
+    },
+  };
+}
+
+const connectChatgpt = ['connect', '--provider', 'chatgpt'];
+const connectOpenai = ['connect', '--provider', 'openai', '--key-stdin'];
+const models = (provider: string) => ['models', '--provider', provider];
+
+describe('a permitted connection', () => {
+  test('connects both providers, survives a new process and lists each with its own credential', async () => {
+    const worker = await installation();
+    expect(await worker.states()).toEqual({ chatgpt: 'not_connected', openai: 'not_connected' });
+
+    expect(await worker.code(connectChatgpt)).toBe(0);
+    expect(await worker.code(connectOpenai)).toBe(0);
+
+    expect(await worker.states()).toEqual({ chatgpt: 'connected', openai: 'connected' });
+    const planModels = await worker.run(models('chatgpt'));
+    const keyModels = await worker.run(models('openai'));
+    expect(planModels.output).toContain('plan-model');
+    expect(keyModels.output).toContain('key-model');
+    expect(worker.world.providerCalls).toHaveLength(2);
+    expect(worker.world.providerCalls[0]).toStartWith('access-token-');
+    expect(worker.world.providerCalls[1]).toBe(API_KEY);
+  });
+
+  test('prints no token, key, verifier, address or account identifier, and seals what it stores', async () => {
+    const worker = await installation();
+    for (const command of [
+      connectChatgpt,
+      connectOpenai,
+      models('chatgpt'),
+      models('openai'),
+      ['refresh', '--provider', 'chatgpt'],
+      ['capability', '--share'],
+      ['capability'],
+      ['connections'],
+      connectChatgpt,
+    ])
+      expect(await worker.code(command)).toBe(0);
+    worker.world.provider.answer = unauthorized;
+    await worker.run(models('chatgpt'));
+    await worker.run(models('openai'));
+
+    const written = `${worker.transcript.join('\n')}\n${Object.values(snapshot(worker.home)).join('\n')}`;
+    const secrets = [...secretsOf(worker.world), API_KEY];
+    expect(secrets.length).toBeGreaterThan(8);
+    expect(secrets.filter((secret) => written.includes(secret))).toEqual([]);
+    expect(written).not.toContain('auth.openai.com');
+    expect(worker.transcript.join('\n')).not.toContain('issued-client');
+    expect(existsSync(join(worker.home, 'sign-in-redirect.html'))).toBe(false);
+  });
+
+  test('keeps every entry readable only by its owner, whatever the process allows', async () => {
+    const before = process.umask(0);
+    try {
+      const worker = await installation();
+      await worker.run(connectChatgpt);
+      await worker.run(connectOpenai);
+      const open = Object.entries(snapshot(join(worker.home, 'model-connections'))).filter(
+        ([, entry]) => !/^(?:directory 700$|600 )/.test(entry),
+      );
+
+      expect(open).toEqual([]);
+    } finally {
+      process.umask(before);
+    }
+  });
+
+  test('is not selectable by another installation, even from a copy of its records', async () => {
+    const first = await installation();
+    await first.run(connectChatgpt);
+    await first.run(connectOpenai);
+    const second = await installation(first.world);
+    cpSync(join(first.home, 'model-connections'), join(second.home, 'model-connections'), {
+      recursive: true,
+    });
+
+    expect(await second.states()).toEqual({ chatgpt: 'not_connected', openai: 'not_connected' });
+    expect(await second.code(models('openai'))).toBe(5);
+    expect(await second.code(models('chatgpt'))).toBe(5);
+    expect(first.world.providerCalls).toEqual([]);
+  });
+});
+
+describe('a profile that is not permitted', () => {
+  test.each([
+    ['a container variable', inContainer],
+    [
+      'a Kubernetes pod',
+      { ...personalMachine, environment: { KUBERNETES_SERVICE_HOST: '10.0.0.1' } },
+    ],
+    ['a container marker file', { ...personalMachine, inspect: () => undefined }],
+    [
+      'an unreadable marker',
+      {
+        ...personalMachine,
+        inspect: () => {
+          throw Object.assign(new Error('denied'), { code: 'EACCES' });
+        },
+      },
+    ],
+    ['another platform', { ...personalMachine, platform: 'win32' }],
+  ])('%s starts no sign-in, takes no key and advertises nothing', async (_name, probes) => {
+    const worker = await installation();
+    worker.setProbes(probes);
+    const before = snapshot(worker.home);
+
+    for (const command of [
+      connectChatgpt,
+      connectOpenai,
+      ['connections'],
+      ['capability'],
+      ['capability', '--share'],
+      models('openai'),
+      ['refresh', '--provider', 'chatgpt'],
+    ]) {
+      const result = await worker.run(command);
+      expect(result.code).toBe(9);
+      expect(result.errors).toContain('(reason: ineligible)');
+      expect(result.output).toBe('');
+    }
+    expect(snapshot(worker.home)).toEqual(before);
+    expect(worker.world.issuer.requests).toEqual([]);
+    expect(worker.world.providerCalls).toEqual([]);
+  });
+
+  test('advertises and calls nothing already connected, and still removes it', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(['capability', '--share']);
+    const issued = worker.world.issuer.requests.length;
+    worker.setProbes(inContainer);
+
+    expect(await worker.code(['capability'])).toBe(9);
+    expect(await worker.code(models('chatgpt'))).toBe(9);
+    const removed = await worker.run(['disconnect', '--provider', 'chatgpt']);
+
+    // Nothing could be sent, so the provider confirmed no revocation.
+    expect(removed.code).toBe(4);
+    expect(worker.world.issuer.requests).toHaveLength(issued);
+    expect(worker.world.providerCalls).toEqual([]);
+    worker.setProbes(personalMachine);
+    expect(await worker.state('chatgpt')).toBe('not_connected');
+  });
+
+  test('that appears while the code is exchanged keeps no credential and binds nothing', async () => {
+    const worker = await installation();
+    worker.world.issuer.state.onToken = () => {
+      worker.setProbes(inContainer);
+      return undefined;
+    };
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.code).toBe(9);
+    worker.setProbes(personalMachine);
+    expect(await worker.state('chatgpt')).toBe('not_connected');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+
+  test('that appears after the key is read stores no key', async () => {
+    const worker = await installation();
+    const result = await worker.run(connectOpenai, {
+      onKeyRead: () => worker.setProbes(inContainer),
+    });
+
+    expect(result.code).toBe(9);
+    expect(existsSync(join(worker.home, 'model-connections'))).toBe(false);
+  });
+});
+
+/** The registrations that hold tokens, read back through the sealed records. */
+async function storedCredentials(home: string): Promise<string[]> {
+  const opened = await openConnectionHome({
+    installation: readInstallation(home)!,
+    access: 'read',
+  });
+  try {
+    const held: string[] = [];
+    for (const client of opened!.state().clients) {
+      const record = await opened!.signInStore.read(client);
+      if ((record?.value as { tokens?: unknown } | undefined)?.tokens != null) held.push(client);
+    }
+    return held;
+  } finally {
+    opened?.close();
+  }
+}
+
+describe('a connection that cannot be used', () => {
+  test.each([
+    ['exhausted', quotaExhausted, 7, 'quota_exhausted'],
+    ['rejected', unauthorized, 6, 'reauthorize_required'],
+    ['unavailable', () => new Response('', { status: 503 }), 8, 'provider_unavailable'],
+  ] as const)(
+    '%s: says so with its own exit code and calls no other connection',
+    async (_name, answer, code, reason) => {
+      for (const provider of ['chatgpt', 'openai'] as const) {
+        const worker = await installation();
+        await worker.run(connectChatgpt);
+        await worker.run(connectOpenai);
+        worker.world.provider.answer = answer;
+
+        const result = await worker.run(models(provider));
+
+        expect(result.code).toBe(code);
+        expect(result.errors).toContain(`${provider}: `);
+        expect(result.errors).toContain(`(reason: ${reason})`);
+        expect(worker.world.providerCalls).toHaveLength(1);
+        expect(worker.world.providerCalls[0] === API_KEY).toBe(provider === 'openai');
+      }
+    },
+  );
+
+  test('missing: exits 5 with no call anywhere', async () => {
+    const worker = await installation();
+    await worker.run(connectOpenai);
+
+    const result = await worker.run(models('chatgpt'));
+
+    expect(result.code).toBe(5);
+    expect(result.errors).toContain('(reason: not_connected)');
+    expect(worker.world.providerCalls).toEqual([]);
+  });
+
+  test('expired beyond renewal: asks to connect again with no call to any provider', async () => {
+    let now = Date.now();
+    const world = await createProviderWorld({ now: () => now });
+    const worker = await installation(world);
+    const clock = { ports: { now: () => now } };
+    await worker.run(connectChatgpt, clock);
+    await worker.run(connectOpenai, clock);
+    for (const token of world.issuer.issuedTokens) world.issuer.retire(token);
+    now += 4000 * 1000;
+
+    const result = await worker.run(models('chatgpt'), clock);
+
+    expect(result.code).toBe(6);
+    expect(world.providerCalls).toEqual([]);
+    expect(await worker.state('chatgpt')).toBe('reauthorize_required');
+    expect(await worker.state('openai')).toBe('connected');
+  });
+
+  test('without the plan scope: is refused as not permitted and leaves no credential', async () => {
+    const worker = await installation();
+    worker.world.issuer.state.scope = 'openid profile email offline_access';
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.code).toBe(9);
+    expect(await worker.state('chatgpt')).toBe('not_connected');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+});
+
+describe('sign-in races', () => {
+  test('a timed-out sign-in closes its listener, and its callback never replaces the next binding', async () => {
+    const worker = await installation();
+    const deadline = new AbortController();
+    let stale = '';
+    const abandoned = await worker.run(connectChatgpt, {
+      deadline: deadline.signal,
+      ports: {
+        openPage: async (page) => {
+          stale = worker.world.approve(page);
+          deadline.abort();
+        },
+      },
+    });
+    expect(abandoned.code).toBe(3);
+    expect(abandoned.errors).toContain('No sign-in arrived');
+    expect(worker.world.issuer.requestsTo('/oauth/token')).toEqual([]);
+
+    worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+    const statuses: number[] = [];
+    const connected = await worker.run(connectChatgpt, {
+      ports: {
+        openPage: async (page) => {
+          const current = worker.world.approve(page);
+          const replayed = new URL(current);
+          replayed.search = new URL(stale).search;
+          const replay = await fetch(replayed);
+          statuses.push(replay.status);
+          await fetch(current);
+        },
+      },
+    });
+
+    expect(statuses).toEqual([400]);
+    expect(connected.code).toBe(0);
+    expect(await worker.state('chatgpt')).toBe('connected');
+    const exchanged = worker.world.issuer
+      .requestsTo('/oauth/token')
+      .map(({ form }) => form.get('code'));
+    expect(exchanged).not.toContain(new URL(stale).searchParams.get('code'));
+  });
+
+  test('a denied sign-in changes nothing', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const summaryBefore = await worker.code(['capability', '--share']);
+
+    const denied = await worker.run(connectChatgpt, {
+      ports: {
+        openPage: async (page) => {
+          await fetch(worker.world.approve(page, { error: 'access_denied' }));
+        },
+      },
+    });
+
+    expect(summaryBefore).toBe(0);
+    expect(denied.code).toBe(3);
+    expect(await worker.state('chatgpt')).toBe('connected');
+    expect(await worker.code(['capability'])).toBe(0);
+  });
+
+  test('a second command that writes is refused while a sign-in waits, and writes nothing', async () => {
+    const worker = await installation();
+    await worker.run(connectOpenai);
+    const results: number[] = [];
+
+    const connected = await worker.run(connectChatgpt, {
+      ports: {
+        openPage: async (page) => {
+          for (const command of [
+            ['disconnect', '--provider', 'openai'],
+            models('openai'),
+            ['capability', '--share'],
+          ])
+            results.push(await worker.code(command));
+          await fetch(worker.world.approve(page));
+        },
+      },
+    });
+
+    expect(results).toEqual([3, 3, 3]);
+    expect(connected.code).toBe(0);
+    expect(await worker.state('openai')).toBe('connected');
+    expect(worker.world.providerCalls).toEqual([]);
+  });
+});
+
+describe('disconnect', () => {
+  test('revokes and removes a ChatGPT credential and only that one', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectOpenai);
+
+    const result = await worker.run(['disconnect', '--provider', 'chatgpt', '--json']);
+
+    expect(JSON.parse(result.output)).toEqual({
+      version: 1,
+      provider: 'chatgpt',
+      local: 'removed',
+      remoteRevocation: 'confirmed',
+    });
+    expect(result.code).toBe(0);
+    expect(worker.world.issuer.revokedTokens).toHaveLength(1);
+    expect(await worker.states()).toEqual({ chatgpt: 'not_connected', openai: 'connected' });
+    expect(await worker.code(models('chatgpt'))).toBe(5);
+    expect(worker.world.providerCalls).toEqual([]);
+    expect(await worker.code(['disconnect', '--provider', 'chatgpt'])).toBe(5);
+  });
+
+  test('removes an API key and then signs in the same ChatGPT account again', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectOpenai);
+    await worker.run(['disconnect', '--provider', 'chatgpt']);
+
+    expect(await worker.code(['disconnect', '--provider', 'openai'])).toBe(0);
+    expect(await worker.code(connectChatgpt)).toBe(0);
+
+    expect(await worker.states()).toEqual({ chatgpt: 'connected', openai: 'not_connected' });
+  });
+
+  test('says when the issuer does not confirm the revocation', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.world.issuer.state.onRevocation = () => new Response('', { status: 503 });
+
+    const result = await worker.run(['disconnect', '--provider', 'chatgpt']);
+
+    expect(result.code).toBe(4);
+    expect(await worker.state('chatgpt')).toBe('not_connected');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+});
+
+describe('the capability summary', () => {
+  test('is off until the owner opts in, and holds only the versioned fields', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectOpenai);
+    const off = await worker.run(['capability']);
+    expect(off.code).toBe(3);
+    expect(off.output).toBe('');
+
+    await worker.run(['capability', '--share']);
+    const summary = await worker.summary();
+
+    expect(summary.generation).toMatch(/^[0-9a-f]{64}$/);
+    expect({ ...summary, generation: '' }).toEqual({
+      version: 1,
+      generation: '',
+      providers: [
+        {
+          provider: 'chatgpt',
+          mode: 'plan',
+          billing: 'plan',
+          workloads: ['interactive', 'unattended'],
+        },
+        {
+          provider: 'openai',
+          mode: 'api-key',
+          billing: 'api-key',
+          workloads: ['interactive', 'unattended'],
+        },
+      ],
+    });
+    expect(await worker.summary()).toEqual(summary);
+  });
+
+  test('is stale after a renewal, while the opt-in stands', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(['capability', '--share']);
+    const before = await worker.summary();
+
+    expect(await worker.code(['refresh', '--provider', 'chatgpt'])).toBe(0);
+    const after = await worker.summary();
+
+    expect(worker.world.issuer.requestsTo('/oauth/token')).toHaveLength(2);
+    expect(after.providers).toEqual(before.providers);
+    expect(after.generation).not.toBe(before.generation);
+  });
+
+  test.each([
+    ['a reconnect', connectChatgpt],
+    ['a replaced key', connectOpenai],
+    ['a sign-out', ['disconnect', '--provider', 'chatgpt']],
+    ['withdrawing it', ['capability', '--withdraw']],
+  ])('is withdrawn by %s', async (_name, command) => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(['capability', '--share']);
+
+    expect(await worker.code(command)).toBe(0);
+    const result = await worker.run(['capability']);
+
+    expect(result.code).toBe(3);
+    expect(result.output).toBe('');
+  });
+
+  test('is withdrawn by a policy other than the one it was given under', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(['capability', '--share']);
+    const opened = (await openConnectionHome({
+      installation: readInstallation(worker.home)!,
+      access: 'write',
+    }))!;
+    await opened.save({ ...opened.state(), summary: { policy: 'an earlier policy' } });
+    opened.close();
+
+    const result = await worker.run(['capability']);
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('because the policy changed');
+  });
+
+  test('cannot be shared with nothing connected', async () => {
+    const worker = await installation();
+
+    expect(await worker.code(['capability', '--share'])).toBe(5);
+    expect(await worker.code(['capability', '--withdraw'])).toBe(0);
+    expect(existsSync(join(worker.home, 'model-connections'))).toBe(false);
+  });
+});

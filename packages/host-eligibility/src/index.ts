@@ -1,4 +1,8 @@
-export { chatgptEligibility, type ChatgptEligibilityFacts } from './chatgpt-eligibility.ts';
+export {
+  CHATGPT_PLAN_CAPABILITY,
+  chatgptEligibility,
+  type ChatgptEligibilityFacts,
+} from './chatgpt-eligibility.ts';
 export {
   createCredentialEligibilityStore,
   createHostEligibility,

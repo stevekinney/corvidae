@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, and pairs the installation with one controller. It does not start a Worker or install a service. Only `pair` and `unpair` use the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, and connects a model account the provider permits on a person's own machine. It does not start a Worker or install a service. `pair` and `unpair` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -22,8 +22,14 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 | `pair`           | Pairs with a controller, using a one-use code.                | Yes           |
 | `pairing status` | Reports the stored pairing without contacting the controller. | No record     |
 | `unpair`         | Removes the pairing and its local credentials.                | Yes           |
+| `connect`        | Connects a model account. Also reauthorizes or replaces one.  | Yes           |
+| `connections`    | Reports each provider's connection from local records.        | No            |
+| `models`         | Lists the models a connection offers.                         | May renew     |
+| `refresh`        | Renews the ChatGPT credential now.                            | Yes           |
+| `disconnect`     | Removes a connection and its credential.                      | Yes           |
+| `capability`     | Prints the capability summary, once the owner has opted in.   | With a flag   |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `pairing status` and `unpair`. Only `pair` and `unpair` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair` and `connect` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
 
 ## Pairing
 
@@ -67,16 +73,71 @@ At a terminal, echo stays off from the first prompt until the command ends, and 
 
 `pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running. That means `unpair` cannot stop the admissions of a running Worker: stop it first. No shipped command starts one yet.
 
+## Model connections
+
+Two providers can be connected, one account each. No pairing is needed.
+
+```sh
+corvidae-worker connect --provider chatgpt
+corvidae-worker connect --provider openai --key-stdin < key-file
+corvidae-worker models --provider chatgpt
+corvidae-worker disconnect --provider chatgpt
+```
+
+`connect --provider chatgpt` signs in with ChatGPT in a browser on this machine. It writes `sign-in-redirect.html` in the home, readable only by its owner, opens that file and prints its path. The sign-in address itself can name the account, so it is never printed or passed to another process. The file is removed when the sign-in ends, or by the next command that writes. `--timeout <seconds>` bounds the wait (default 120, at most 600). Signing in again, also after `disconnect`, is for the same ChatGPT account: this installation refuses another one.
+
+`connect --provider openai` takes an API key from a prompt without echo, from `--key-stdin` or from `--key-fd <n>`, never from an argument. It does not call the provider; `models` is what proves the key.
+
+`connections` reports `not_connected`, `connected` or `reauthorize_required` for each provider. The last covers a credential that expired or was revoked and a command that died half way: `connect` finishes it and `disconnect` removes it. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
+
+### Where a model account is permitted
+
+Only on one person's own macOS or Linux machine. A machine with `/.dockerenv`, `/run/.containerenv`, a `container` variable or `KUBERNETES_SERVICE_HOST`, or where one of those files cannot be checked, is refused with exit 9 by everything but `disconnect`, which removes the credential and, since it sends nothing, reports revocation as unconfirmed. No flag overrides this. The limit: a remote virtual machine with none of these signs reads as a local machine, the same limit Interborough records for its own home.
+
+The ChatGPT plan follows the declaration Interborough uses (`@lostgradient/host-eligibility`): a user's own installation, for interactive and unattended work. An OpenAI API key is allowed the same way, which is narrower than the provider requires and can be widened later.
+
+### Capability summary
+
+Off until `capability --share`. `capability` then prints one JSON object with the providers, billing modes and workloads, and nothing that names an account. Nothing sends it anywhere.
+
+```json
+{
+  "version": 1,
+  "generation": "…",
+  "providers": [
+    {
+      "provider": "chatgpt",
+      "mode": "plan",
+      "billing": "plan",
+      "workloads": ["interactive", "unattended"]
+    }
+  ]
+}
+```
+
+`generation` names the credentials and policy the summary describes. After a renewal an earlier summary is stale and has to be produced again, while the opt-in stands. Connecting, disconnecting, a change of policy and `capability --withdraw` end the opt-in.
+
+### Connection files
+
+They are in `model-connections/` in the home, a Bungalow home of its own. The records are sealed with a key kept beside them in its `secrets/`, both readable only by the owner, and bound to this installation, so a copy of the directory gives another installation nothing. Sealing protects a record copied without the key, not against someone who can read the whole home.
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
-| 1 | No installation: `status`, `pair`, `pairing status` and `unpair`. |
+| 1 | No installation: any command that needs one. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
-| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, or a pairing the controller or operator did not complete. |
-| 4 | `unpair`, or `pairing status` after it: removed here, but the controller never confirmed revocation. |
+| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, or a pairing or sign-in that did not complete. |
+| 4 | Removed here, but revocation was not confirmed: `unpair`, `pairing status` after it, or `disconnect`. |
+| 5 | `not_connected`: the provider has no connection here. |
+| 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |
+| 7 | `quota_exhausted`: the account used up its limit. |
+| 8 | `provider_unavailable`: the provider or issuer gave no usable answer. |
+| 9 | `ineligible`: this machine, account or plan is not permitted. |
 | 64 | Usage error: an unknown command or flag, a missing value, or several default installations to choose from. |
+
+Codes 5 to 9 print their reason as `(reason: …)` on standard error.
 
 ## Choosing a home
 
@@ -130,4 +191,4 @@ The command calls three `POST` paths under the origin, `/worker-pairing/v1/gener
 
 ## Adding a command
 
-`runCommandLine` takes `extensions`, the place for connection setup, foreground start and diagnostics. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.
+`runCommandLine` takes `extensions`, the place for foreground start and diagnostics. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.

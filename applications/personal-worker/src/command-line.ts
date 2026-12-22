@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 import manifest from '../package.json' with { type: 'json' };
 import { parseArguments, type ParsedArguments } from './arguments.ts';
+import type { ConnectionCommandName } from './connection-commands.ts';
+import type { ConnectionPorts } from './connection-session.ts';
 import type { WorkerTransport } from './controller-client.ts';
 import type { CredentialInput, StartDeadline } from './credential-input.ts';
 import { CommandFailure, errorCode, exitCodes } from './failure.ts';
@@ -24,7 +26,7 @@ import { acquireGuard, inspectGuard, type GuardOptions } from './instance-guard.
 import type { PairingPorts } from './pairing-commands.ts';
 
 /**
- * A command added to the foundation, such as login, connection setup, foreground start or
+ * A command added to the foundation, such as foreground start or
  * diagnostics. It runs against an existing installation and takes no arguments beyond `--home`.
  *
  * @internal No shipped command uses it yet; the tests do.
@@ -51,6 +53,8 @@ export type CommandLineDependencies = {
   /** Where the one-use code and the confirmation come from. */
   readonly input: CredentialInput;
   readonly startDeadline: StartDeadline;
+  /** The network, browser and host facts the connection commands use. */
+  readonly connections: ConnectionPorts;
   /** Stands in for the durable storage, the credential maker and the clock. For tests. */
   readonly pairing?: Pick<PairingPorts, 'openStorage' | 'createCredential' | 'now'>;
   readonly extensions?: readonly CommandExtension[];
@@ -77,7 +81,25 @@ const builtInCommands = [
   { name: 'pair', summary: 'Pair with a controller, using a one-use code.' },
   { name: 'pairing status', summary: 'Report the pairing, without contacting the controller.' },
   { name: 'unpair', summary: 'Remove the pairing and its local credentials.' },
+  {
+    name: 'connect',
+    summary: 'Connect a model account: sign in with ChatGPT, or take an API key.',
+  },
+  { name: 'connections', summary: 'Report the model connections, without contacting a provider.' },
+  { name: 'models', summary: 'List the models a connection offers.' },
+  { name: 'refresh', summary: 'Renew the ChatGPT credential now.' },
+  { name: 'disconnect', summary: 'Remove a model connection and its credential.' },
+  { name: 'capability', summary: 'Print the capability summary, off until --share.' },
 ] as const;
+
+const connectionCommands: ReadonlySet<string> = new Set<ConnectionCommandName>([
+  'connect',
+  'connections',
+  'models',
+  'refresh',
+  'disconnect',
+  'capability',
+]);
 
 function helpText(extensions: readonly CommandExtension[]): string {
   const commands = [...builtInCommands, ...extensions]
@@ -91,23 +113,31 @@ ${commands}
 Flags:
   --home <path>      Installation home. Otherwise CORVIDAE_WORKER_HOME, otherwise the one
                      installation under ~/.corvidae/worker.
-  --json             Print JSON (status, pairing status, unpair).
+  --json             Print JSON (status, pairing status, unpair, connections, models,
+                     disconnect). capability always prints JSON.
+  --provider <name>  chatgpt or openai (connect, models, refresh, disconnect).
+  --key-stdin        Read the OpenAI API key from standard input (connect).
+  --key-fd <n>       Read the OpenAI API key from inherited descriptor n (connect).
+  --share            Opt in to exporting the capability summary (capability).
+  --withdraw         Turn the capability summary off (capability).
   --origin <origin>  The controller's exact origin (pair).
   --scope <id>       The scope to pair into (pair).
   --code-stdin       Read the one-use code from standard input (pair, unpair).
   --code-fd <n>      Read the one-use code from inherited descriptor n (pair, unpair).
   --yes              Approve the printed pairing without asking (pair).
-  --timeout <secs>   How long to wait for the code or confirmation, default 120 (pair, unpair).
+  --timeout <secs>   How long to wait for the code, confirmation, key or browser sign-in,
+                     default 120 (pair, unpair, connect).
   --forget-unrevoked Pair elsewhere though the last controller never confirmed revocation, and may
                      still accept this installation (pair).
   -h, --help        Show this help.
   --version          Show the version.
 
-A code is never taken as an argument. Without --code-stdin or --code-fd it is asked for at the
-terminal, without echo.
+A code or an API key is never taken as an argument. Without a --...-stdin or --...-fd flag it is
+asked for at the terminal, without echo.
 
 Exit codes: 0 ok, 1 not installed, 2 stale instance guard, 3 refused or failed, 4 removed locally
-but revocation not confirmed, 64 usage error.
+but revocation not confirmed, 5 not connected, 6 connect again, 7 quota used up, 8 provider
+unavailable, 9 not permitted here, 64 usage error.
 `;
 }
 
@@ -184,6 +214,34 @@ async function runPairing(
   }
 }
 
+/** A connection command that writes holds the instance guard; one that only reads takes none. */
+async function runConnection(
+  command: ConnectionCommandName,
+  parsed: ParsedArguments,
+  selection: HomeSelection,
+  dependencies: CommandLineDependencies,
+): Promise<number> {
+  const { home, installation } = installedAt(selection);
+  // Loaded only when needed, so `help` and `version` load none of it.
+  const { changesConnections, runConnectionCommand } = await import('./connection-commands.ts');
+  const guard = changesConnections(parsed)
+    ? await acquireGuard(join(home, instanceGuardFileName), dependencies.guard)
+    : undefined;
+  try {
+    return await runConnectionCommand(command, {
+      installation,
+      parsed,
+      ports: dependencies.connections,
+      input: dependencies.input,
+      startDeadline: dependencies.startDeadline,
+      writeOutput: dependencies.writeOutput,
+    });
+  } finally {
+    dependencies.input.end();
+    await guard?.release();
+  }
+}
+
 async function runExtension(
   extension: CommandExtension,
   selection: HomeSelection,
@@ -242,13 +300,15 @@ async function dispatch(
     parsed.command === 'unpair'
   )
     return runPairing(parsed.command, parsed, selection, dependencies);
+  if (parsed.command !== undefined && connectionCommands.has(parsed.command))
+    return runConnection(parsed.command as ConnectionCommandName, parsed, selection, dependencies);
   const extension = extensions.find(({ name }) => name === parsed.command)!;
   return runExtension(extension, selection, dependencies);
 }
 
 /**
- * Runs the command and returns its exit code. Only `pair` and `unpair` prompt or read standard
- * input.
+ * Runs the command and returns its exit code. Only `pair`, `unpair` and `connect` prompt or read
+ * standard input.
  */
 export async function runCommandLine(
   argumentList: readonly string[],

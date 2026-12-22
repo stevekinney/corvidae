@@ -1,0 +1,337 @@
+/**
+ * COR-3267: the connection commands as processes of their own, so every command is a restart. A
+ * process is killed after each of its durable writes, and the next command finishes or removes what
+ * it left. The issuer and the provider are fakes in this process.
+ */
+import { dirname, join } from 'node:path';
+
+import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import {
+  createProviderWorld,
+  offeredModels,
+  quotaExhausted,
+  secretsOf,
+} from './connection.test-support.ts';
+import { freshDirectory, removeFreshDirectories, snapshot } from './worker.test-support.ts';
+
+const entry = join(import.meta.dir, 'connect-entry.test-support.ts');
+const main = join(import.meta.dir, 'main.ts');
+const API_KEY = 'sk-synthetic-KEY-ALPHA-0000000000';
+const OTHER_API_KEY = 'sk-synthetic-KEY-BRAVO-1111111111';
+const servers: { stop: (force?: boolean) => unknown }[] = [];
+
+afterEach(() => {
+  for (const server of servers.splice(0)) server.stop(true);
+  removeFreshDirectories();
+});
+
+type Run = { code: number; output: string; errors: string; killed: boolean };
+
+/** One issuer and provider, serving any number of installations. */
+async function createServer() {
+  const world = await createProviderWorld();
+  const browser = { open: (page: string) => world.openPage(page), visits: [] as Promise<void>[] };
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      if (new URL(request.url).pathname === '/browser') {
+        browser.visits.push(browser.open(await request.text()));
+        return new Response('');
+      }
+      const headers = new Headers(request.headers);
+      const target = headers.get('x-target')!;
+      headers.delete('x-target');
+      return world.fetch(target, {
+        method: request.method,
+        headers,
+        body: await request.text(),
+      });
+    },
+  });
+  servers.push(server);
+  return { world, browser, address: `http://127.0.0.1:${server.port}` };
+}
+
+type Server = Awaited<ReturnType<typeof createServer>>;
+
+async function installation(server: Server) {
+  const root = freshDirectory('connect-process');
+  const home = join(root, 'home');
+  const transcript: string[] = [];
+  const argumentLists: string[] = [];
+  const environment = {
+    PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+    HOME: freshDirectory('connect-user'),
+    TMPDIR: root,
+  };
+
+  function start(
+    argumentList: readonly string[],
+    options: { key?: string; dieAfter?: number } = {},
+  ) {
+    const full = [...argumentList, '--home', home];
+    const command = [
+      process.execPath,
+      entry,
+      server.address,
+      String(options.dieAfter ?? 0),
+      ...full,
+    ];
+    argumentLists.push(command.join(' '));
+    const child = spawnWithHangGuard(command, {
+      cwd: root,
+      env: environment,
+      stdin: options.key === undefined ? 'ignore' : new Blob([`${options.key}\n`]),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const finished: Promise<Run> = Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]).then(([code, output, errors]) => {
+      transcript.push(
+        `$ corvidae-worker ${argumentList.join(' ')}\n${output}${errors}[exit ${code}]`,
+      );
+      return { code, output, errors, killed: child.signalCode === 'SIGKILL' };
+    });
+    return { child, finished };
+  }
+  const run = (argumentList: readonly string[], options?: Parameters<typeof start>[1]) =>
+    start(argumentList, options).finished;
+  async function code(
+    argumentList: readonly string[],
+    options?: Parameters<typeof start>[1],
+  ): Promise<number> {
+    const result = await run(argumentList, options);
+    return result.code;
+  }
+  async function states(): Promise<string> {
+    const result = await run(['connections']);
+    return result.output;
+  }
+  expect(await code(['init'])).toBe(0);
+  return { home, start, run, code, states, transcript, argumentLists };
+}
+
+const connectChatgpt = ['connect', '--provider', 'chatgpt'];
+const connectOpenai = ['connect', '--provider', 'openai', '--key-stdin'];
+const disconnect = (provider: string) => ['disconnect', '--provider', provider];
+const models = (provider: string) => ['models', '--provider', provider];
+
+test('connect, restart, renewal, quota, replay and disconnect, with the calls each made', async () => {
+  const server = await createServer();
+  const worker = await installation(server);
+  const { world } = server;
+  const calls: [string, number, number][] = [];
+  async function step(argumentList: readonly string[], expected: number, key?: string) {
+    const before = [world.providerCalls.length, world.issuer.requestsTo('/oauth/token').length];
+    const result = await worker.run(argumentList, key === undefined ? {} : { key });
+    expect(result.code).toBe(expected);
+    calls.push([
+      argumentList.join(' '),
+      world.providerCalls.length - before[0]!,
+      world.issuer.requestsTo('/oauth/token').length - before[1]!,
+    ]);
+    return result;
+  }
+
+  await step(connectChatgpt, 0);
+  await step(connectOpenai, 0, API_KEY);
+  await step(['connections'], 0);
+  await step(models('chatgpt'), 0);
+  await step(models('openai'), 0);
+  await step(['capability', '--share'], 0);
+  const before = await step(['capability'], 0);
+  await step(['refresh', '--provider', 'chatgpt'], 0);
+  const after = await step(['capability'], 0);
+  expect(after.output).not.toBe(before.output);
+  world.provider.answer = quotaExhausted;
+  await step(models('chatgpt'), 7);
+  world.provider.answer = offeredModels;
+  await step(disconnect('chatgpt'), 0);
+  await step(models('chatgpt'), 5);
+  await step(['capability'], 3);
+  await step(disconnect('openai'), 0);
+  await step(['connections'], 0);
+  // The approval of the first sign-in, sent again with its listener long gone.
+  const first = world.authorizations[0]!;
+  const replay = new URL(first.searchParams.get('redirect_uri')!);
+  replay.search = String(new URLSearchParams({ state: first.searchParams.get('state')! }));
+  const replayed = await fetch(replay).catch(() => undefined);
+  expect(replayed).toBeUndefined();
+
+  // Provider calls and issuer token requests per command.
+  expect(calls).toEqual([
+    ['connect --provider chatgpt', 0, 1],
+    ['connect --provider openai --key-stdin', 0, 0],
+    ['connections', 0, 0],
+    ['models --provider chatgpt', 1, 0],
+    ['models --provider openai', 1, 0],
+    ['capability --share', 0, 0],
+    ['capability', 0, 0],
+    ['refresh --provider chatgpt', 0, 1],
+    ['capability', 0, 0],
+    ['models --provider chatgpt', 1, 0],
+    ['disconnect --provider chatgpt', 0, 0],
+    ['models --provider chatgpt', 0, 0],
+    ['capability', 0, 0],
+    ['disconnect --provider openai', 0, 0],
+    ['connections', 0, 0],
+  ]);
+  const written = [
+    ...worker.transcript,
+    ...worker.argumentLists,
+    ...Object.values(snapshot(dirname(worker.home))),
+  ].join('\n');
+  const secrets = [...secretsOf(world), API_KEY];
+  expect(secrets.filter((secret) => written.includes(secret))).toEqual([]);
+});
+
+test('two installations hold their own accounts and keys', async () => {
+  const server = await createServer();
+  const alpha = await installation(server);
+  const bravo = await installation(server);
+  expect(await alpha.code(connectOpenai, { key: API_KEY })).toBe(0);
+  expect(await bravo.code(connectOpenai, { key: OTHER_API_KEY })).toBe(0);
+  expect(await alpha.code(connectChatgpt)).toBe(0);
+
+  expect(await bravo.states()).toBe('chatgpt: not_connected\nopenai: connected\n');
+  expect(await bravo.code(models('openai'))).toBe(0);
+  expect(await alpha.code(models('openai'))).toBe(0);
+  expect(server.world.providerCalls).toEqual([OTHER_API_KEY, API_KEY]);
+});
+
+test('a second command is refused while a sign-in waits, and a killed sign-in binds nothing', async () => {
+  const server = await createServer();
+  const worker = await installation(server);
+  let page: string | undefined;
+  server.browser.open = async (path) => {
+    page = path;
+  };
+  const waiting = worker.start(connectChatgpt);
+  await waitUntil(() => page !== undefined);
+  const callback = server.world.approve(page!);
+
+  const second = await worker.run(connectOpenai, { key: API_KEY });
+  expect(second.code).toBe(3);
+  expect(second.errors).toContain('is held by running process');
+  waiting.child.kill('SIGKILL');
+  await waiting.finished;
+
+  expect(await fetch(callback).catch(() => undefined)).toBeUndefined();
+  expect(await worker.states()).toBe('chatgpt: not_connected\nopenai: not_connected\n');
+  expect(await worker.code(connectOpenai, { key: API_KEY })).toBe(0);
+  expect(Object.keys(snapshot(worker.home))).not.toContain('sign-in-redirect.html');
+  expect(server.world.issuer.requestsTo('/oauth/token')).toEqual([]);
+});
+
+describe('a process killed after each durable write', () => {
+  type Scenario = {
+    readonly name: string;
+    readonly provider: 'chatgpt' | 'openai';
+    readonly command: readonly string[];
+    readonly connected: boolean;
+  };
+
+  const scenarios: Scenario[] = [
+    { name: 'connect chatgpt', provider: 'chatgpt', command: connectChatgpt, connected: false },
+    { name: 'connect openai', provider: 'openai', command: connectOpenai, connected: false },
+    { name: 'replace a key', provider: 'openai', command: connectOpenai, connected: true },
+    {
+      name: 'refresh',
+      provider: 'chatgpt',
+      command: ['refresh', '--provider', 'chatgpt'],
+      connected: true,
+    },
+    {
+      name: 'disconnect chatgpt',
+      provider: 'chatgpt',
+      command: disconnect('chatgpt'),
+      connected: true,
+    },
+    {
+      name: 'disconnect openai',
+      provider: 'openai',
+      command: disconnect('openai'),
+      connected: true,
+    },
+  ];
+
+  test.each(scenarios)(
+    '$name leaves a state the next command can finish or remove',
+    async ({ provider, command, connected }) => {
+      const server = await createServer();
+      const connect = provider === 'chatgpt' ? connectChatgpt : connectOpenai;
+      const keyFor = (argumentList: readonly string[], key: string) =>
+        argumentList === connectOpenai ? { key } : {};
+      const seen: string[] = [];
+      for (let write = 1; ; write += 1) {
+        for (const recovery of ['connect', 'disconnect'] as const) {
+          const worker = await installation(server);
+          if (connected) expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
+          const interrupted = await worker.run(command, {
+            ...keyFor(command, OTHER_API_KEY),
+            dieAfter: write,
+          });
+          if (!interrupted.killed) {
+            // Fewer writes than this: every one of them has been covered.
+            expect(interrupted.code).toBe(0);
+            expect(write).toBeGreaterThan(1);
+            expect(seen).not.toContain(undefined);
+            return;
+          }
+          const report = await worker.run(['connections']);
+          expect(report.code).toBe(0);
+          const state = new RegExp(`^${provider}: (\\w+)$`, 'm').exec(report.output)?.[1];
+          expect(['not_connected', 'connected', 'reauthorize_required']).toContain(state!);
+          seen.push(state!);
+
+          if (recovery === 'connect') {
+            expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
+            expect(await worker.code(models(provider))).toBe(0);
+          } else {
+            expect([0, 4, 5]).toContain(await worker.code(disconnect(provider)));
+            expect(await worker.states()).toContain(`${provider}: not_connected`);
+            expect(await worker.code(models(provider))).toBe(5);
+          }
+        }
+      }
+    },
+  );
+});
+
+test('the shipped command refuses a container before it reads or writes anything', async () => {
+  const root = freshDirectory('connect-shipped');
+  const home = join(root, 'home');
+  async function run(argumentList: readonly string[]) {
+    const child = spawnWithHangGuard([main, ...argumentList, '--home', home], {
+      cwd: root,
+      env: {
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: freshDirectory('connect-user'),
+        container: 'docker',
+      },
+      stdin: new Blob([`${API_KEY}\n`]),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const [code, errors] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+    return { code, errors };
+  }
+  const initialized = await run(['init']);
+  expect(initialized.code).toBe(0);
+  const before = snapshot(home);
+
+  for (const command of [connectOpenai, connectChatgpt, ['connections']]) {
+    const result = await run(command);
+    expect(result.code).toBe(9);
+    expect(result.errors).toContain('(reason: ineligible)');
+    expect(result.errors).not.toContain(API_KEY);
+  }
+  expect(snapshot(home)).toEqual(before);
+});
