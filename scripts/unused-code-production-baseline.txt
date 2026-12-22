@@ -2698,6 +2698,7 @@
 ["files","packages/bureau/src/testing/advancing-turn.test-support.ts","packages/bureau/src/testing/advancing-turn.test-support.ts"]
 ["files","packages/bureau/src/testing/agent-file-bureau.test-support.ts","packages/bureau/src/testing/agent-file-bureau.test-support.ts"]
 ["files","packages/bureau/src/testing/agent-file-fixtures.test-support.ts","packages/bureau/src/testing/agent-file-fixtures.test-support.ts"]
+["files","packages/bureau/src/testing/definition-editor-bureau.test-support.ts","packages/bureau/src/testing/definition-editor-bureau.test-support.ts"]
 ["files","packages/bureau/src/testing/asset-fixtures.test-support.ts","packages/bureau/src/testing/asset-fixtures.test-support.ts"]
 ["files","packages/bureau/src/testing/asset-storage-hold.test-support.ts","packages/bureau/src/testing/asset-storage-hold.test-support.ts"]
 ["files","packages/bureau/src/testing/construction-window.test-support.ts","packages/bureau/src/testing/construction-window.test-support.ts"]

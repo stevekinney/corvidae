@@ -78,6 +78,13 @@ export interface AgentFileWriterDependencies {
    * writer makes once the write has settled, whatever its outcome.
    */
   expectSave?(id: string, hash: string, savedBy: string | undefined): () => void;
+  /**
+   * COR-3421 — called once the catalog reflects a write, with the hash now on disk and who saved
+   * it, so the revision it made names its editor. Never rejects.
+   */
+  recordEditor?(id: string, hash: string, savedBy: string | undefined): Promise<void>;
+  /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
+  forgetEditor?(id: string): Promise<() => Promise<void>>;
 }
 
 /** Who is saving a write, for the version it produces. */
@@ -228,6 +235,20 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return new AgentFileError('agent-file-read-only', new SourceReadOnlyError(id, plugin).message);
   }
 
+  /**
+   * COR-3421 — runs `remove` with the file's editor already dropped, so a process that stops after
+   * it leaves none behind for the same content made again. A refused removal puts it back.
+   */
+  async function forgettingEditor(id: string, remove: () => Promise<unknown>): Promise<void> {
+    const restore = await dependencies.forgetEditor?.(id);
+    try {
+      await remove();
+    } catch (error) {
+      await restore?.();
+      throw error;
+    }
+  }
+
   /** The file's bytes, which must still hold `expectedHash`. */
   async function readExisting(id: string, expectedHash: string): Promise<Uint8Array> {
     const entry = await dependencies.read(id);
@@ -260,6 +281,10 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
     try {
+      // A file made again with the content of one that is gone is its maker's, not the last one's.
+      if (expectedHash === null && !cutoverWrite && (await dependencies.read(id)) === undefined) {
+        await dependencies.forgetEditor?.(id);
+      }
       const written = await throughSource(() =>
         source.write(id, bytes, {
           expectedHash,
@@ -268,6 +293,8 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       );
       confirmed?.();
       await dependencies.refresh();
+      // A rename cutover records its editor when it retires the source.
+      if (!cutoverWrite) await dependencies.recordEditor?.(id, written.hash, savedBy);
       return { id, hash: written.hash };
     } finally {
       endSave?.();
@@ -462,11 +489,13 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     },
 
     create(id, definition, saveOptions) {
+      // COR-3421: who saves is read at the call, not after the queue: the caller owns the options.
+      const savedBy = saveOptions?.savedBy;
       return exclusive(async () => {
         checkIdentifier(id);
         const bytes = serializeNewAgentFile(definition);
         await checkWritable(id, bytes);
-        return replace(id, bytes, null, saveOptions?.savedBy);
+        return replace(id, bytes, null, savedBy);
       });
     },
 
@@ -507,11 +536,12 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     },
 
     duplicate(id, saveOptions) {
+      const savedBy = saveOptions?.savedBy;
       return exclusive(async () => {
         const { name, bytes } = await duplicateBytes(id);
         checkIdentifier(name);
         await checkWritable(name, bytes);
-        return replace(name, bytes, null, saveOptions?.savedBy);
+        return replace(name, bytes, null, savedBy);
       });
     },
 
@@ -612,7 +642,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         await dependencies.assertWriteAllowed?.(id);
         const releaseAdmission = await dependencies.admitSourceWrite?.(id);
         try {
-          await throughSource(() => source.delete(id, { expectedHash }));
+          await forgettingEditor(id, () =>
+            throughSource(() => source.delete(id, { expectedHash })),
+          );
           await dependencies.refresh();
           return { id, hash: expectedHash };
         } finally {
@@ -676,7 +708,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     retireRenameSource(id, { expectedHash }) {
       return exclusive(async () => {
         checkIdentifier(id);
-        await throughSource(() => source.delete(id, { expectedHash }));
+        await forgettingEditor(id, () => throughSource(() => source.delete(id, { expectedHash })));
         await dependencies.refresh();
         return { id, hash: expectedHash };
       });

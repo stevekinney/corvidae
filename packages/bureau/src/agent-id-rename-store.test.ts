@@ -41,6 +41,17 @@ describe('the saved-agent identifier rename fence', () => {
     expect(await store.completed('old-id', 'new-id')).toEqual(cutover);
   });
 
+  it('does not name a renamer for a change with another edited target', async () => {
+    const storage = textValueStore(new MemoryStorage());
+    const store = createAgentIdRenameStore(storage);
+    const intent = { from: 'old-id', to: 'new-id', sourceHash: HASH };
+    const unedited = await store.reserve(intent, { by: 'person', principal: 'api-key:bob' });
+    expect(await store.renamer(unedited)).toEqual({ by: 'person', principal: 'api-key:bob' });
+    // A release that predates the record ends the journal and makes another, leaving the record.
+    const target = { hash: 'b'.repeat(64), inputHash: HASH, text: '', referenceDocuments: [] };
+    expect(await store.renamer({ ...unedited, target })).toBeUndefined();
+  });
+
   it('makes a rename lose when an already-admitted source write has not reached its CAS', async () => {
     const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
     const write = { agentName: 'old-id', scheduleId: 'source-write-1' };

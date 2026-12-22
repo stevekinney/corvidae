@@ -776,6 +776,7 @@ export type {
   CleanupAcknowledgement,
   OwnedResource,
 } from './bureau-types/facade';
+export type { DefinitionEditor, DefinitionReference } from './definition-editor';
 export type {
   BureauChildrenOptions,
   BureauEventType,

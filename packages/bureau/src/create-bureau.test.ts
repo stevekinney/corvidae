@@ -74,6 +74,7 @@ import {
   EngineDisposedError,
   KEYS,
   ScheduleHandle,
+  type WorkflowSummary,
   yieldToPortableEventLoop,
 } from '@lostgradient/weft';
 import {
@@ -9515,14 +9516,23 @@ describe('createBureau review queue (AB-20)', () => {
         durable: true,
       });
       const enginePrototype = Object.getPrototypeOf(probe.durable!.engine) as {
-        list: (filter: unknown) => Promise<{ items: { id: string }[]; total: number }>;
+        list: (filter: unknown) => Promise<{ items: WorkflowSummary[]; total: number }>;
         cancel: (runId: string) => Promise<void>;
         recoverAll: () => Promise<unknown[]>;
       };
       probe.durable!.engine[Symbol.dispose]?.();
 
       const listSpy = spyOn(enginePrototype, 'list').mockResolvedValue({
-        items: [{ id: 'scheduler-run-stuck-1' }],
+        items: [
+          {
+            id: 'scheduler-run-stuck-1',
+            type: 'agentRun',
+            status: 'suspended',
+            version: '1',
+            createdAt: 0,
+            updatedAt: 0,
+          } satisfies WorkflowSummary,
+        ],
         total: 1,
       });
       const cancelSpy = spyOn(enginePrototype, 'cancel').mockRejectedValue(
