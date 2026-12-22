@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3230",
+  "branch": "steve/cor-3230-mixed-version-events",
+  "checkedAt": "556a1e288be6a19a1bd6e26bfd6604b2a28c88b6",
+  "briefVersion": "ff2040d0c7fa",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "verify-installed.ts: 0.3.0 and candidate producers into both readers under Node and Bun; 0.3.0 refuses revision 2, 3, '2' and no version without throwing. Estimates are omitted by the producer recipe in the test and README, not by the schema: 0.3.0 accepts a bare estimate and the package exports no downgrade"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "mixed-version-events.json counted by hand: tenant-a 4 and tenant-b 2 in four delivery orders with every batch twice; 0.3.0 reader 3 and 1. Distinct executions need distinct stream identifiers, since the call key holds no execution"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "installedClosure and probes: tarball and registry installs outside the repository, no link or private workspace, type check with skipLibCheck false, event schema imports only zod, Node and bun --no-install"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "rollback module: revision 2 batch held, receiver replaced by 0.3.0, all 7 refused and reported unsupported; caller events, batch bytes and ledger unchanged; batch accepted unchanged after roll forward"
+    }
+  ]
+}
