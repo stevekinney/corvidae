@@ -236,7 +236,7 @@
   color: var(--cinder-text-default);
   font-size: var(--cinder-text-base);
   font-weight: var(--cinder-font-semibold);
-  line-height: 1.25rem;
+  line-height: max(1.25rem, 1.4em);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -409,7 +409,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.25rem;
+  line-height: max(1.25rem, 1.4em);
   margin-block: -0.125rem;
 }
 
