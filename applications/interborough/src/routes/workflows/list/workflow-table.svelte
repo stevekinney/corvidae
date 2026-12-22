@@ -72,8 +72,8 @@
      * server's dry-run/confirmation-token bulk flow is Phase 8, not this
      * track's. `undefined` hides the selection column entirely.
      */
-    selectedIds?: Set<string>;
-    onSelectionChange?: (next: Set<string>) => void;
+    selectedIds?: Set<string> | undefined;
+    onSelectionChange?: ((next: Set<string>) => void) | undefined;
     /** Ids that arrived live since the page was last fetched, for a brief highlight (plan §10.5: "new rows highlight briefly"). */
     recentlyChangedIds?: ReadonlySet<string>;
     /** How a row's persisted revision compares to its type's active revision (COR-15). Omitted: no comparison badge is shown. */

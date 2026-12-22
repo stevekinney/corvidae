@@ -228,6 +228,7 @@ test.describe('each route says what kind of page it is, and every page has one d
       await resizeAndSettle(page, { ...DESKTOP, width });
       const listWidth = await runsList.evaluate((element) => element.getBoundingClientRect().width);
       const scrollbar = await outlet.evaluate((element) => {
+        if (!(element instanceof HTMLElement)) throw new Error('Expected an HTML outlet.');
         const style = getComputedStyle(element);
         return (
           element.offsetWidth -
