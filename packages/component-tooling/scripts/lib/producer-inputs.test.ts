@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,8 +31,8 @@ test('cached discovery rejects symlink ancestors and observes absent paths', asy
   expect(file.exists).toBe(true);
   const missing = await lookup('nested/missing/child');
   expect(missing.exists).toBe(false);
-  await expect(lookup('link/file')).rejects.toThrow();
-  await expect(lookup('../outside')).rejects.toThrow();
+  expect(await throwingRejectionOf(lookup('link/file'))).toThrow('symlink');
+  expect(await throwingRejectionOf(lookup('../outside'))).toThrow('Invalid discovery path');
   for (const invalid of [
     'nested/../file',
     'nested/./file',
@@ -41,9 +42,11 @@ test('cached discovery rejects symlink ancestors and observes absent paths', asy
     '/nested/file',
     'C:outside',
   ]) {
-    await expect(lookup(invalid)).rejects.toThrow();
+    expect(await throwingRejectionOf(lookup(invalid))).toThrow('Invalid discovery path');
   }
-  await expect(lookup('nested/file/child')).rejects.toThrow();
+  expect(await throwingRejectionOf(lookup('nested/file/child'))).toThrow(
+    'Invalid discovery parent',
+  );
 });
 
 test('discovery paths cannot escape through a symlink or traversal', async () => {
@@ -51,8 +54,8 @@ test('discovery paths cannot escape through a symlink or traversal', async () =>
   directories.push(root);
   symlinkSync(scratch, join(root, 'outside'));
   const { lookup } = createDiscoveryResolver(root);
-  await expect(lookup('../outside')).rejects.toThrow();
-  await expect(lookup('outside')).rejects.toThrow();
+  expect(await throwingRejectionOf(lookup('../outside'))).toThrow('Invalid discovery path');
+  expect(await throwingRejectionOf(lookup('outside'))).toThrow('symlink');
 });
 
 test('concurrent discovery observes the same directory until the next validation', async () => {
