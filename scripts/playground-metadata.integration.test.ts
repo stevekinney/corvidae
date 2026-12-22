@@ -156,14 +156,24 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     expect(readFileSync(join(root, 'runs'), 'utf8')).toBe('run\n');
 
     // A failed dependency must stop even a previously prepared app before its dev command runs.
-    writeFileSync(join(terminal, 'generate.ts'), "throw Error('expected metadata failure');");
+    // Nested Turbo may close its log stream before forwarding the failing process's stderr.
+    // Record both commands in the fixture so even a dev process that immediately exits is visible.
+    writeFileSync(
+      join(terminal, 'generate.ts'),
+      "import { appendFileSync } from 'node:fs'; appendFileSync('../../runs', 'expected metadata failure\\n'); throw Error('expected metadata failure');",
+    );
+    writeFileSync(
+      join(playground, 'scripts/verify-manifest.ts'),
+      "import { appendFileSync } from 'node:fs'; appendFileSync('../../runs', 'dev started\\n');\n" +
+        verifyMetadata,
+    );
     const failed = await runWithHangGuard(
       ['../../node_modules/.bin/turbo', 'run', 'dev', '--filter=@lostgradient/playground'],
       { cwd: playground, env: environment, outputIsProgress: true },
     );
     expect(failed.exitCode).not.toBe(0);
     const log = failed.stdout.toString() + failed.stderr.toString();
-    expect(log).toContain('expected metadata failure');
+    expect(readFileSync(join(root, 'runs'), 'utf8'), log).toBe('run\nexpected metadata failure\n');
     expect(log).not.toContain('metadata ready');
   } finally {
     rmSync(root, { recursive: true, force: true });
