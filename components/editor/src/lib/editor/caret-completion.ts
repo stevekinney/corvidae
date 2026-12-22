@@ -15,7 +15,7 @@ import type { EditorView } from 'prosemirror-view';
 import { createLazyProsePlugin } from './milkdown-plugin-runtime.js';
 import { REFERENCE_NODE_NAME } from './reference-plugin.js';
 import { isStorableReference, type ResolvedReferenceSchemes } from './reference-schemes.js';
-import type { CaretContext, CaretReplacement } from './types.js';
+import type { CaretContext, CaretReplacement } from './selection-types.ts';
 
 /** What stands for a reference chip in `CaretContext.textBeforeCaret`: one character. */
 const REFERENCE_PLACEHOLDER = '\uFFFC';

@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 
+import type { Runner } from './chef/process-runner.ts';
+import { verifyReleaseCheck } from './chef/release-check.ts';
+
 const job = z.object({
   needs: z.union([z.string(), z.array(z.string())]).optional(),
   outputs: z.record(z.string(), z.string()).optional(),
@@ -8,6 +11,7 @@ const job = z.object({
   steps: z.array(
     z.object({
       id: z.string().optional(),
+      'continue-on-error': z.unknown().optional(),
       if: z.string().optional(),
       run: z.string().optional(),
       uses: z.string().optional(),
@@ -157,4 +161,69 @@ test('installs Bun unconditionally, since a package declares its own smoke runti
   const setupBun = jobs.verify.steps.find((step) => step.uses?.startsWith('oven-sh/setup-bun@'));
   expect(setupBun).toBeDefined();
   expect(setupBun?.if).toBeUndefined();
+});
+
+test('the publish job requires release evidence for its own commit before npm can run', () => {
+  const steps = jobs.publish.steps;
+  const publish = steps.findIndex((step) => step.run?.includes('npm publish '));
+  expect(publish).toBeGreaterThan(2);
+  expect(steps[publish - 3]?.run).toBe(
+    'bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"',
+  );
+  expect(steps[publish - 3]?.if).toBeUndefined();
+  expect(steps[publish - 3]?.['continue-on-error']).toBeUndefined();
+  expect(steps[publish]?.if).toBeUndefined();
+});
+
+const source = 'a'.repeat(40);
+const success = {
+  id: 24,
+  path: '.github/workflows/release-check.yml',
+  head_sha: source,
+  event: 'workflow_dispatch',
+  status: 'completed',
+  conclusion: 'success',
+};
+
+function github(runs: unknown[], current: unknown = success): Runner {
+  return (command) => {
+    const path = command[2];
+    const listing =
+      path ===
+      `repos/owner/project/actions/workflows/release-check.yml/runs?head_sha=${source}&event=workflow_dispatch&per_page=1`;
+    if (!listing && path !== 'repos/owner/project/actions/runs/24')
+      throw new Error('Unexpected request');
+    return {
+      code: 0,
+      stderr: '',
+      stdout: JSON.stringify(listing ? { workflow_runs: runs } : current),
+    };
+  };
+}
+
+test('only a successful release check on the publication SHA permits publishing', () => {
+  expect(verifyReleaseCheck('owner/project', source, github([success]))).toContain(source);
+  expect(() => verifyReleaseCheck('owner/project', source, github([]))).toThrow('No release check');
+  expect(() =>
+    verifyReleaseCheck('owner/project', source, () => ({ code: 1, stdout: '', stderr: '' })),
+  ).toThrow('Could not read');
+});
+
+test.each([
+  { head_sha: 'b'.repeat(40) },
+  { path: '.github/workflows/main.yml' },
+  { event: 'push' },
+  { status: 'queued', conclusion: null },
+  { status: 'in_progress', conclusion: null },
+  { conclusion: 'cancelled' },
+  { conclusion: 'failure' },
+  { conclusion: 'skipped' },
+])('refuses conflicting evidence even with an older success or stale listing %j', (change) => {
+  const invalid = { ...success, ...change };
+  expect(() => verifyReleaseCheck('owner/project', source, github([invalid, success]))).toThrow(
+    'Release check',
+  );
+  expect(() => verifyReleaseCheck('owner/project', source, github([success], invalid))).toThrow(
+    'Release check',
+  );
 });
