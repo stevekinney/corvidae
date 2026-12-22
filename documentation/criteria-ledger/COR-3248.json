@@ -1,7 +1,7 @@
 {
   "issue": "COR-3248",
   "branch": "steve/cor-3248-shared-registry-adoption",
-  "checkedAt": "a244cfb5821de861d589f0fde81c59f0cd00963c",
+  "checkedAt": "5c2e42ab9683f3f35dbf68ecfe50b667e7a71ec7",
   "briefVersion": "f234af5f2672",
   "status": "BLOCKED",
   "criteria": [
