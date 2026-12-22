@@ -195,6 +195,26 @@ describe('workflows-create', () => {
     expect(await editor()).toEqual({ by: 'agent-run', runId: expect.any(String) });
   });
 
+  it('records the run whose tool updated it, in place of the run that created it', async () => {
+    const harness = await start();
+    const editor = () => harness.bureau.editorOf({ kind: 'workflow', id: 'digest' });
+    const created = await harness.callTool('bureau__workflows-create', {
+      name: 'Digest',
+      trigger: TRIGGER,
+      steps: STEPS,
+    });
+    expect(await editor()).toEqual({ by: 'agent-run', runId: created.runId });
+
+    const updated = await harness.callTool('bureau__workflows-update', {
+      id: 'digest',
+      expectedHash: hashOf(harness, 'digest'),
+      trigger: { kind: 'schedule', spec: '2h' },
+      steps: STEPS,
+    });
+    expect(updated.runId).not.toBe(created.runId);
+    expect(await editor()).toEqual({ by: 'agent-run', runId: updated.runId });
+  });
+
   it('writes a file owned by the calling agent, active as the call returns, and derives the identifier', async () => {
     const harness = await start();
 

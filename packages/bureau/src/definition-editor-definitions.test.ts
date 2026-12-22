@@ -551,6 +551,23 @@ describe('each write path of a workflow', () => {
     expect(await editorOf(world, 'none')).toEqual(UNKNOWN);
   });
 
+  it('answers for a pinned version: unknown for one nobody saved, the saver for a saved one', async () => {
+    const world = await start();
+    const version = () => world.bureau.workflows!.list()[0]!.version!;
+    const pinned = (workflowVersion: string) =>
+      world.editorOf({ kind: 'workflow', id: 'digest', workflowVersion });
+    // Put there by hand: it registers as a version, and no write of Bureau's made it.
+    world.workflowSource.set('digest', JSON.stringify(workflowDefinition('digest', 'By hand')));
+    await world.bureau.workflows!.refresh();
+    const byHand = version();
+    expect(await pinned(byHand)).toEqual(UNKNOWN);
+
+    await update(world, 'By Alice', ALICE);
+    expect(version()).not.toBe(byHand);
+    expect(await pinned(version())).toEqual(person(ALICE));
+    expect(await pinned(byHand)).toEqual(UNKNOWN);
+  });
+
   it('names whoever updated it, and keeps them through pause, resume and no change', async () => {
     const world = await start();
     await create(world, ALICE);
