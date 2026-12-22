@@ -101,15 +101,19 @@ function buildTokenIndex(documents: TokenDocument[]): {
   return { tokens, rawRefs, rootTokenPaths, groups };
 }
 
-/** Resolves group inheritance, whole-token aliases, and property-level aliases. */
-export function resolveDocuments(documents: TokenDocument[]): Record<string, DesignToken> {
+/** Resolve the private index once. Validation only reads it and needs no detached output copy. */
+export function resolvedTokenIndex(documents: TokenDocument[]): ReadonlyMap<string, DesignToken> {
   const { tokens, rawRefs, rootTokenPaths, groups } = buildTokenIndex(documents);
   const completed = new Set<string>();
-  const resolved: Record<string, DesignToken> = Object.create(null);
   for (const path of tokens.keys())
-    resolved[path] = clone(
-      resolveToken(path, tokens, rawRefs, rootTokenPaths, new Set(), groups, completed),
-    );
+    resolveToken(path, tokens, rawRefs, rootTokenPaths, new Set(), groups, completed);
+  return tokens;
+}
+
+/** Resolves group inheritance, whole-token aliases, and property-level aliases. */
+export function resolveDocuments(documents: TokenDocument[]): Record<string, DesignToken> {
+  const resolved: Record<string, DesignToken> = Object.create(null);
+  for (const [path, token] of resolvedTokenIndex(documents)) resolved[path] = clone(token);
   return resolved;
 }
 
