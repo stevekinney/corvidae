@@ -716,7 +716,7 @@ describe('Table fit stacks into cards', () => {
       /\.cinder-table__stack-sort-hit \{[^}]*padding-block: var\(--cinder-space-1\);/,
     );
     expect(css).toMatch(
-      /\.cinder-table__stack-sort-hit\s+\.cinder-select\.select-variant-ghost:is\(\s*\.select-size-small,\s*\.select-size-medium,\s*\.select-size-large\s*\)\s*\{[^}]*min-block-size: 2\.25rem;[^}]*max-block-size: 2\.25rem;/,
+      /\.cinder-table__stack-sort-hit\s+\.cinder-select:is\(\s*\.select-size-small,\s*\.select-size-medium,\s*\.select-size-large\s*\)\s*\{[^}]*min-block-size: 2\.25rem;[^}]*max-block-size: 2\.25rem;/,
     );
   });
 

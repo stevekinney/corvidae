@@ -55,6 +55,22 @@ test('Everything and Show > Chat keep the chosen state while the theme changes',
   await chooseState(frame, 'Transcript: a reply that is streaming');
   const streaming = frame.locator('[data-example="chat/transcript-streaming"] .cinder-chat');
   await expect(streaming).toContainText('Looking up order 4398');
+  const spinner = streaming.locator('.cinder-tool-call-rail__marker .cinder-spinner').first();
+  await expect(spinner).toBeVisible();
+  expect(
+    await spinner.evaluate((node) => {
+      const arc = node.querySelector('svg')!;
+      const original = arc.style.cssText;
+      try {
+        arc.style.animation = 'none';
+        arc.style.transform = 'rotate(45deg)';
+        const marker = node.parentElement!;
+        return marker.scrollWidth - marker.clientWidth;
+      } finally {
+        arc.style.cssText = original;
+      }
+    }),
+  ).toBeLessThanOrEqual(1);
   const color = await streaming.evaluate((element) => getComputedStyle(element).color);
   await selectContext(page, { colorMode: 'dark', motion: 'reduced' });
   await expect(streaming).toContainText('Looking up order 4398');

@@ -481,7 +481,7 @@
     text-align: inherit;
     border-radius: var(--cinder-radius-sm);
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     /* position: relative is required so z-index applies when :focus-visible fires */
     position: relative;
   }
