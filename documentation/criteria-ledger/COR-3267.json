@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3267",
+  "branch": "steve/cor-3267-worker-connect",
+  "checkedAt": "806b809ee46801df6f5767a94481e8413ce4b2ba",
+  "briefVersion": "f0d310aca5c2",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "needs-decision",
+      "evidence": "The only ProviderCapability declaration and installationEnvironment are in applications/interborough/src/host; no code classifies a containerized or remote Worker profile."
+    },
+    {
+      "id": "AC2",
+      "status": "needs-decision",
+      "evidence": "Admission needs a host selection and failure record; the shared implementation of both is applications/interborough/src/host/host-eligibility.ts."
+    },
+    {
+      "id": "AC3",
+      "status": "needs-decision",
+      "evidence": "Not started; depends on the storage and eligibility design above."
+    }
+  ]
+}
