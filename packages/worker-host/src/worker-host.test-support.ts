@@ -138,6 +138,8 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
     grantExpiresAt: GRANT_END,
     /** The owner approves as soon as an attempt starts. */
     autoConfirm: true,
+    /** Whether the host's adapter can authenticate as the owner, which `revoke` needs. */
+    ownerAuthenticated: true,
   };
   const pairings: WorkerPairingStore = {
     load: async (key) => {
@@ -204,8 +206,9 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
     sent.push(command);
     const { credential, replacement } = proof;
     let authority: WorkerPairingAuthority;
-    if (command.kind === 'revoke') authority = ownerAuthority(command.installationId);
-    else {
+    if (command.kind === 'revoke' && state.ownerAuthenticated) {
+      authority = ownerAuthority(command.installationId);
+    } else {
       if (!credential || (command.kind !== 'start' && !proves(credential))) return { ok: false };
       authority = machineAuthority(command, credential, replacement);
     }

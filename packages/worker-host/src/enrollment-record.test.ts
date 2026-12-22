@@ -118,6 +118,15 @@ describe('the version 1 enrollment record', () => {
     });
   });
 
+  test('bounds the depth it reads, so a cyclic answer cannot overflow', () => {
+    const cyclic: { self?: unknown } = {};
+    cyclic.self = cyclic;
+    expect(() => ownData(cyclic)).not.toThrow();
+    const loop: unknown[] = [];
+    loop.push(loop);
+    expect(() => ownData(loop)).not.toThrow();
+  });
+
   test('reads own data properties only', () => {
     const inherited = Object.create({ secret: 'inherited' }) as object;
     const accessor = Object.defineProperty({}, 'value', {

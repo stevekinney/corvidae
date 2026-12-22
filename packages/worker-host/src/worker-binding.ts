@@ -94,6 +94,7 @@ export function createWorkerBinding(
 ) {
   const config = readConfiguration(configuration);
   const { controller, now } = ports;
+  const createCredential = ports.createCredential.bind(ports);
   const randomId = ports.randomId ?? (() => crypto.randomUUID());
   const store = createEnrollmentStore(ports.storage, ports.secrets);
   let live: ReturnType<typeof createSessionAuthority> | undefined;
@@ -121,7 +122,7 @@ export function createWorkerBinding(
   }
 
   async function newCredential(): Promise<WorkerCredential> {
-    const made = await port('secret_unavailable', () => ports.createCredential());
+    const made = await port('secret_unavailable', () => createCredential());
     const parsed = credentialSchema.safeParse(ownData(made));
     if (!parsed.success) throw new Refusal('secret_unavailable');
     return parsed.data;
@@ -648,7 +649,7 @@ export function createWorkerBinding(
         throw new Refusal('conflict');
       }
       if (now() >= judgement.grantExpiresAt) throw new Refusal('expired');
-      live?.close(closedAuthority('changed', 'session_superseded'));
+      live?.close(closedAuthority('changed', 'generation_changed'));
       live = createSessionAuthority({
         store,
         controller,

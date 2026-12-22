@@ -14,7 +14,7 @@ import {
 import { closedAuthority as closed } from './worker-session.ts';
 
 const open = { ok: true } as const;
-const unreachable = closed('unavailable', 'controller_unreachable');
+const unreachable = closed('offline', 'heartbeat_stale');
 
 async function session(window = 10_000_000_000) {
   const installation = createInstallation();
@@ -32,7 +32,7 @@ describe('a session', () => {
     installation.time.now = GRANT_END - 1;
     expect(admitted.currentAuthority()).toEqual(open);
     installation.time.now = GRANT_END;
-    expect(admitted.currentAuthority()).toEqual(closed('revoked', 'grant_expired'));
+    expect(admitted.currentAuthority()).toEqual(closed('revoked', 'grant_revoked'));
   });
 
   test('does not admit an expired grant', async () => {
@@ -46,7 +46,7 @@ describe('a session', () => {
     installation.time.now = START + 59_999;
     expect(admitted.currentAuthority()).toEqual(open);
     installation.time.now = START + 60_000;
-    expect(admitted.currentAuthority()).toEqual(closed('unavailable', 'revalidation_stale'));
+    expect(admitted.currentAuthority()).toEqual(closed('offline', 'heartbeat_stale'));
     expect(await admitted.revalidate()).toEqual(open);
   });
 
@@ -56,7 +56,7 @@ describe('a session', () => {
     await host.enroll(approving());
     const admitted = await admit(host);
     installation.time.now = START + 60_000;
-    expect(admitted.currentAuthority()).toEqual(closed('unavailable', 'revalidation_stale'));
+    expect(admitted.currentAuthority()).toEqual(closed('offline', 'heartbeat_stale'));
   });
 
   test('measures the window from when the controller was asked', async () => {
@@ -66,7 +66,7 @@ describe('a session', () => {
     await held.entered;
     installation.time.now = START + 60_000;
     held.release();
-    expect(await checking).toEqual(closed('unavailable', 'revalidation_stale'));
+    expect(await checking).toEqual(closed('offline', 'heartbeat_stale'));
   });
 
   test.each(['observe', 'read', 'get'] as const)(
@@ -97,7 +97,7 @@ describe('a session', () => {
   test('follows a shortened grant', async () => {
     const { installation, admitted } = await session();
     installation.control.state.grantExpiresAt = START;
-    expect(await admitted.revalidate()).toEqual(closed('revoked', 'grant_expired'));
+    expect(await admitted.revalidate()).toEqual(closed('revoked', 'grant_revoked'));
   });
 
   test('stays closed after a newer generation, even if the controller answers the old one', async () => {
@@ -114,7 +114,7 @@ describe('a session', () => {
     const { installation, admitted } = await session();
     const record = controlRecord(installation);
     record.record = { ...record.record, ownerId: OTHER_OWNER };
-    expect(await admitted.revalidate()).toEqual(closed('changed', 'principal_changed'));
+    expect(await admitted.revalidate()).toEqual(closed('revoked', 'grant_principal_mismatch'));
   });
 
   test('closes when another process removes the binding', async () => {
@@ -130,7 +130,7 @@ describe('a session', () => {
     await held.entered;
     await admit(installation.host());
     held.release();
-    expect(await checking).toEqual(closed('changed', 'session_superseded'));
+    expect(await checking).toEqual(closed('changed', 'generation_changed'));
   });
 
   test('an older answer does not replace a newer one', async () => {
@@ -140,9 +140,9 @@ describe('a session', () => {
     await held.entered;
     // The held answer is the old, longer grant. The newer one says it has ended.
     installation.control.state.grantExpiresAt = START;
-    expect(await admitted.revalidate()).toEqual(closed('revoked', 'grant_expired'));
+    expect(await admitted.revalidate()).toEqual(closed('revoked', 'grant_revoked'));
     held.release();
-    expect(await slow).toEqual(closed('revoked', 'grant_expired'));
+    expect(await slow).toEqual(closed('revoked', 'grant_revoked'));
   });
 
   test('an older answer that closes the session still closes it', async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 
 import { encodeEnrollmentRecord, ENROLLMENT_RECORD_VERSION } from './enrollment-record.ts';
 import { ENROLLMENT_STORAGE_KEY } from './enrollment-store.ts';
@@ -216,9 +216,13 @@ describe('what cannot replace a binding or open admission', () => {
     const stolen = await victim.record();
     const thief = createInstallation(victim.control);
     // The thief holds every public value of the attempt and none of its secret.
-    thief.base.put(ENROLLMENT_STORAGE_KEY, encodeEnrollmentRecord(stolen));
-    expect(await thief.host().enroll(approving())).not.toMatchObject({ ok: true });
-    expect(await thief.host().open()).toMatchObject({ ok: false });
+    await thief.base.put(ENROLLMENT_STORAGE_KEY, encodeEnrollmentRecord(stolen));
+    // The thief's host drops the attempt it has no secret for, and may not take its place.
+    expect(await thief.host().enroll(approving())).toEqual({
+      ok: false,
+      code: 'controller_refused',
+    });
+    expect(await thief.host().open()).toEqual({ ok: false, code: 'not_bound' });
     await victim.control.ownerConfirms(stolen.installationId);
     expect(await victim.host().enroll(approving())).toMatchObject({ ok: true });
     await expectOneCurrentSecret(victim);
@@ -249,7 +253,7 @@ describe('what cannot replace a binding or open admission', () => {
     expect(await operator.enroll(approving())).toMatchObject({ ok: true, generation: 2 });
     const bytes = await installation.text();
     held.release();
-    expect(await late).toMatchObject({ ok: false });
+    expect(await late).toEqual({ ok: false, code: 'conflict' });
     expect(await installation.text()).toBe(bytes);
     await expectOneCurrentSecret(installation);
   });
@@ -294,7 +298,7 @@ describe('replacing the controller or principal', () => {
     const session = await admit(installation.first);
     const record = installation.control.bindings.get(await installationIdOf(installation))!;
     record.record = { ...record.record, ownerId: OTHER_OWNER };
-    expect(await session.revalidate()).toEqual(closed('changed', 'principal_changed'));
+    expect(await session.revalidate()).toEqual(closed('revoked', 'grant_principal_mismatch'));
     expect(await installation.first.open()).toEqual({ ok: false, code: 'principal_changed' });
     expect(await bindingOf(installation)).toMatchObject({ principalId: OWNER });
 
@@ -330,17 +334,87 @@ describe('replacing the controller or principal', () => {
     expect(operator.asked.map(({ origin }) => origin)).toEqual([OTHER_ORIGIN]);
   });
 
-  test('a principal that changes after approval is refused', async () => {
+  function handToAnotherOwner(installation: Installation): void {
+    const [entry] = [...installation.control.bindings.values()];
+    entry!.record = { ...entry!.record, ownerId: OTHER_OWNER };
+    installation.control.state.ownerId = OTHER_OWNER;
+  }
+
+  test('a principal that changes during the claim is refused', async () => {
     const installation = createInstallation();
     const result = await installation.host().enroll({
       confirm: async () => {
-        const [entry] = [...installation.control.bindings.values()];
-        entry!.record = { ...entry!.record, ownerId: OTHER_OWNER };
+        handToAnotherOwner(installation);
         return true;
       },
     });
-    expect(result).not.toMatchObject({ ok: true });
-    expect(await stateOf(installation)).not.toBe('active');
+    expect(result).toEqual({ ok: false, code: 'principal_changed' });
+    expect(await stateOf(installation)).toBe('confirmed');
+  });
+
+  test('a principal that changes before a resumed claim is refused', async () => {
+    const installation = createInstallation();
+    installation.control.faults.plan({ kind: 'send', at: 2, mode: 'fail' });
+    await installation.host().enroll(approving());
+    installation.control.faults.plan(undefined);
+    handToAnotherOwner(installation);
+    const calls = installation.control.sent.length;
+    const operator = approving();
+    expect(await installation.host().enroll(operator)).toEqual({
+      ok: false,
+      code: 'principal_changed',
+    });
+    expect(operator.asked).toEqual([]);
+    expect(installation.control.sent).toHaveLength(calls);
+  });
+
+  test('a start the controller accepts but cannot show keeps the attempt', async () => {
+    const installation = createInstallation();
+    Object.assign(installation.control.controller, { observe: async () => undefined });
+    expect(await installation.host().enroll(approving())).toEqual({
+      ok: false,
+      code: 'controller_unavailable',
+    });
+    expect(await stateOf(installation)).toBe('pairing');
+  });
+
+  test('open refuses a generation this host did not reach', async () => {
+    const installation = await enrolled();
+    const [entry] = [...installation.control.bindings.values()];
+    entry!.record = { ...entry!.record, generation: 2 };
+    expect(await installation.first.open()).toEqual({ ok: false, code: 'stale_generation' });
+  });
+
+  test('a rotation of a revoked generation records the revocation', async () => {
+    const installation = await enrolled();
+    await installation.control.ownerRevokes(await installationIdOf(installation));
+    expect(await installation.first.rotate()).toEqual({ ok: false, code: 'revoked' });
+    expect(await stateOf(installation)).toBe('revoked');
+    expect(installation.secrets.entries.size).toBe(0);
+  });
+
+  async function expectNamedUntilDeleted(installation: Installation): Promise<void> {
+    installation.faults.plan(undefined);
+    expect(installation.secrets.entries.size).toBe(1);
+    expect(await discardOf(installation)).toEqual([...installation.secrets.entries.keys()]);
+    expect(await installation.host().status()).toMatchObject({ pendingSecretDeletions: 1 });
+    await installation.host().unpair();
+    expect(installation.secrets.entries.size).toBe(0);
+  }
+
+  test('a secret that cannot be deleted after a revocation stays named', async () => {
+    const installation = await enrolled();
+    await installation.control.ownerRevokes(await installationIdOf(installation));
+    installation.faults.plan({ kind: 'delete', at: 1, mode: 'fail' });
+    await installation.host().open();
+    await expectNamedUntilDeleted(installation);
+  });
+
+  test('a secret that cannot be deleted after a declined attempt stays named', async () => {
+    const installation = createInstallation();
+    installation.faults.plan({ kind: 'delete', at: 1, mode: 'fail' });
+    await installation.host().enroll(approving(false));
+    await expectNamedUntilDeleted(installation);
   });
 });
 
@@ -468,6 +542,41 @@ describe('concurrent operations', () => {
     expect(installation.secrets.entries.size).toBe(0);
   });
 
+  test('a late secret that is still named is not named twice', async () => {
+    const installation = createInstallation();
+    const held = barrier();
+    const { put } = installation.secrets.store;
+    let parked = false;
+    Object.assign(installation.secrets.store, {
+      put: async (reference: string, secret: string) => {
+        if (!parked) {
+          parked = true;
+          await held.pause();
+        }
+        await put(reference, secret);
+      },
+    });
+    const first = installation.host().enroll(approving());
+    await held.entered;
+    await installation.host().enroll(approving());
+    const bytes = await installation.text();
+    installation.faults.plan({ kind: 'delete', at: 1, mode: 'fail' });
+    held.release();
+    expect(await first).toEqual({ ok: false, code: 'conflict' });
+    expect(await installation.text()).toBe(bytes);
+    expect(await discardOf(installation)).toHaveLength(1);
+  });
+
+  test('an unpair by another process before the admission is read back refuses the open', async () => {
+    const installation = await enrolled();
+    const held = installation.faults.hold('write');
+    const opening = installation.first.open();
+    await held.entered;
+    await installation.host().unpair();
+    held.release();
+    expect(await opening).toEqual({ ok: false, code: 'conflict' });
+  });
+
   test('a secret written after its reference was discarded is deleted by its writer', async () => {
     const installation = createInstallation();
     const held = barrier();
@@ -521,9 +630,9 @@ describe('concurrent operations', () => {
     const installation = await enrolled();
     const older = await admit(installation.first);
     const newer = await admit(installation.first);
-    expect(older.currentAuthority()).toEqual(closed('changed', 'session_superseded'));
+    expect(older.currentAuthority()).toEqual(closed('changed', 'generation_changed'));
     const elsewhere = await admit(installation.installation.host());
-    expect(await newer.revalidate()).toEqual(closed('changed', 'session_superseded'));
+    expect(await newer.revalidate()).toEqual(closed('changed', 'generation_changed'));
     expect(await elsewhere.revalidate()).toEqual({ ok: true });
   });
 
@@ -668,6 +777,14 @@ describe('every failed step of a rotation', async () => {
   const rotate = (installation: Installation) => installation.host().rotate();
   const cases = await faultsOf(alreadyEnrolled, rotate);
 
+  test('covers each write, secret step and controller call', () => {
+    const steps = cases.map(([name]) => name);
+    for (const step of ['write 1', 'write 2', 'write 3', 'put 1', 'delete 1', 'send 1']) {
+      expect(steps).toContain(`${step} fail`);
+      expect(steps).toContain(`${step} lost`);
+    }
+  });
+
   test.each(cases)('%s keeps one usable key and a retry completes', async (_n, fault, control) => {
     const installation = await alreadyEnrolled();
     await interrupt(installation, fault, control, () => rotate(installation));
@@ -686,6 +803,14 @@ describe('every failed step of a rotation', async () => {
 describe('every failed step of an unpair', async () => {
   const unpair = (installation: Installation) => installation.host().unpair();
   const cases = await faultsOf(alreadyEnrolled, unpair);
+
+  test('covers each write, secret step and controller call', () => {
+    const steps = cases.map(([name]) => name);
+    for (const step of ['write 1', 'write 2', 'get 1', 'delete 1', 'send 1']) {
+      expect(steps).toContain(`${step} fail`);
+      expect(steps).toContain(`${step} lost`);
+    }
+  });
 
   test.each(cases)('%s admits nothing once recorded, and a retry completes', async (...row) => {
     const [, fault, control] = row;
@@ -752,6 +877,15 @@ describe('unpair', () => {
     const installation = await enrolled();
     Object.assign(installation.control.controller, { send: async () => ({ ok: false }) });
     expect(await installation.first.unpair()).toMatchObject({ remoteRevocation: 'unconfirmed' });
+  });
+
+  test('the contract refuses a revocation without owner authority', async () => {
+    const installation = await enrolled();
+    installation.control.state.ownerAuthenticated = false;
+    expect(await installation.first.unpair()).toMatchObject({ remoteRevocation: 'unconfirmed' });
+    const [entry] = [...installation.control.bindings.values()];
+    expect(entry!.record.state).toBe('active');
+    expect(installation.secrets.entries.size).toBe(0);
   });
 
   test('revokes the generation of a rotation the controller applied', async () => {
@@ -828,7 +962,10 @@ describe('stored state this host must not touch', () => {
 });
 
 describe('what leaves the host', () => {
-  test('no secret, adapter text or secret reference appears in results, status or storage', async () => {
+  test('no secret, adapter text or secret reference appears in results, logs, status or storage', async () => {
+    const logs = (['log', 'info', 'warn', 'error', 'debug', 'trace'] as const).map((method) =>
+      spyOn(console, method),
+    );
     const installation = createInstallation();
     const seen: unknown[] = [];
     const host = installation.host();
@@ -873,6 +1010,11 @@ describe('what leaves the host', () => {
     }
     // The markers were really in play.
     expect(published).toContain('secret_unavailable');
+    // The library writes no log or trace of its own.
+    for (const log of logs) {
+      expect(log).not.toHaveBeenCalled();
+      log.mockRestore();
+    }
   });
 
   test('status reports the binding without key handles', async () => {

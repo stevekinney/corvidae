@@ -42,7 +42,11 @@ export type WorkerController = Readonly<{
     query: WorkerDestination & Readonly<{ attemptId: string }>,
     credential: WorkerCredential,
   ): Promise<WorkerControllerView | undefined>;
-  /** Sends one pairing command. Only an own `ok: true` counts as accepted. */
+  /**
+   * Sends one pairing command. Only an own `ok: true` counts as accepted. The contract lets only
+   * the owner revoke, so the adapter authenticates a `revoke` as the owner or answers not ok, and
+   * the host then reports the revocation as unconfirmed.
+   */
   send(
     command: WorkerPairingCommand,
     proof: Readonly<{ credential?: WorkerCredential; replacement?: WorkerCredential }>,
@@ -129,21 +133,17 @@ export type WorkerBindingStatus =
 
 /**
  * The answer of a generation-bound authority check. It has the shape of the `currentAuthority`
- * callback an engine adapter receives (COR-3228): allowed, or an outcome with a stable reason.
+ * callback an engine adapter receives (COR-3228), and uses only that contract's outcomes and
+ * reasons: an expired or removed grant is `grant_revoked`, a superseded session is
+ * `generation_changed`, and a controller not heard from in time is `heartbeat_stale`.
  */
 export type WorkerHostAuthority =
   | Readonly<{ ok: true }>
   | Readonly<{
       ok: false;
-      outcome: 'revoked' | 'changed' | 'unavailable';
+      outcome: 'revoked' | 'changed' | 'offline';
       reason:
-        | 'grant_revoked'
-        | 'grant_expired'
-        | 'generation_changed'
-        | 'principal_changed'
-        | 'session_superseded'
-        | 'controller_unreachable'
-        | 'revalidation_stale';
+        'grant_revoked' | 'grant_principal_mismatch' | 'generation_changed' | 'heartbeat_stale';
     }>;
 
 /** One admitted session. It is bound to a generation and can only close. */

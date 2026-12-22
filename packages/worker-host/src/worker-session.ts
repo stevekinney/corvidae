@@ -11,7 +11,8 @@ export function closedAuthority(outcome: Closed['outcome'], reason: Closed['reas
   return { ok: false, outcome, reason };
 }
 
-const unreachable = closedAuthority('unavailable', 'controller_unreachable');
+/** The controller could not be asked, or has not answered within the window. */
+const notHeard = closedAuthority('offline', 'heartbeat_stale');
 
 type ActiveBinding = Extract<EnrollmentRecord['binding'], { state: 'active' }>;
 
@@ -23,7 +24,7 @@ function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | 
   const binding = loaded.record?.binding;
   if (binding?.state !== 'active') return closedAuthority('revoked', 'grant_revoked');
   if (binding.principalId !== admitted.binding.principalId) {
-    return closedAuthority('changed', 'principal_changed');
+    return closedAuthority('revoked', 'grant_principal_mismatch');
   }
   if (
     binding.attemptId !== admitted.binding.attemptId ||
@@ -32,7 +33,7 @@ function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | 
     return closedAuthority('changed', 'generation_changed');
   }
   if (loaded.record.session !== admitted.session) {
-    return closedAuthority('changed', 'session_superseded');
+    return closedAuthority('changed', 'generation_changed');
   }
   return undefined;
 }
@@ -40,7 +41,7 @@ function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | 
 const terminal = {
   revoked: closedAuthority('revoked', 'grant_revoked'),
   superseded: closedAuthority('changed', 'generation_changed'),
-  principal: closedAuthority('changed', 'principal_changed'),
+  principal: closedAuthority('revoked', 'grant_principal_mismatch'),
 };
 
 type Verdict = Readonly<{ closed: Closed }> | Readonly<{ grantExpiresAt: number }> | undefined;
@@ -71,11 +72,8 @@ export function createSessionAuthority(source: SessionSource) {
   function currentAuthority(): WorkerHostAuthority {
     if (closed) return closed;
     const time = now();
-    if (time >= grantExpiresAt) return closedAuthority('revoked', 'grant_expired');
-    if (!reachable) return unreachable;
-    if (time - validatedAt >= source.windowMilliseconds) {
-      return closedAuthority('unavailable', 'revalidation_stale');
-    }
+    if (time >= grantExpiresAt) return closedAuthority('revoked', 'grant_revoked');
+    if (!reachable || time - validatedAt >= source.windowMilliseconds) return notHeard;
     return open;
   }
 
