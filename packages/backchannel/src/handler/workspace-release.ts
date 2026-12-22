@@ -88,7 +88,28 @@ export function revalidateAfterBody(request: Request, revalidate: () => Promise<
       },
     }),
   );
-  return new Request(request, { body });
+  return new Request(request, { method: request.method, body });
+}
+
+/**
+ * Answer a request with `respond`, judging the caller again when the body has arrived and before the
+ * response is released. A request without `revalidate` has no authority to lose.
+ */
+export async function answerWithinWorkspace(
+  request: Request,
+  revalidate: (() => Promise<boolean>) | undefined,
+  respond: (received: Request) => Promise<Response>,
+): Promise<Response> {
+  if (revalidate === undefined) return respond(request);
+  let response: Response;
+  try {
+    response = await respond(revalidateAfterBody(request, revalidate));
+  } catch (error) {
+    // A reader that let the refused body's error through is answered as any other refusal.
+    if (await revalidate()) throw error;
+    response = new Response(null, { status: 403 });
+  }
+  return guardWorkspaceResponse(response, revalidate);
 }
 
 /** Check immediately before returning a response and before releasing each buffered body chunk. */

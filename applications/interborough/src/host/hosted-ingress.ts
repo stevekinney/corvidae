@@ -36,6 +36,9 @@ const ACCESS_EMAIL_HEADER = 'cf-access-authenticated-user-email';
  * address Access itself sends is checked against the verified token instead.
  */
 const REFUSED_IDENTITY_HEADERS = [
+  // A second credential: the Access token is the one hosted mode accepts.
+  'authorization',
+  'x-api-key',
   'cf-access-authenticated-user-id',
   'remote-email',
   'remote-user',
@@ -52,9 +55,21 @@ const REFUSED_IDENTITY_HEADERS = [
   'x-interborough-actor',
   'x-interborough-identity',
   'x-remote-user',
+  'x-user',
   'x-user-email',
   'x-user-id',
+  'x-webauth-user',
 ] as const;
+
+/** Every header Tailscale names a user with begins this way. */
+const REFUSED_IDENTITY_PREFIX = 'tailscale-user-';
+
+function claimsAnIdentity(headers: Headers): boolean {
+  return (
+    REFUSED_IDENTITY_HEADERS.some((name) => headers.has(name)) ||
+    [...headers.keys()].some((name) => name.startsWith(REFUSED_IDENTITY_PREFIX))
+  );
+}
 
 /** Scopes a member holds; the directory's owner decides them, as for shared browser sign-in. */
 export type HostedScopes = (membership: WorkspaceMembership) => Promise<readonly string[]>;
@@ -215,9 +230,7 @@ export function createHostedIngress(options: {
         request.headers.get('origin') !== settings.publicOrigin.origin
       )
         return refusal('Forbidden', 403);
-      return REFUSED_IDENTITY_HEADERS.some((name) => request.headers.has(name))
-        ? refusal('Forbidden', 403)
-        : undefined;
+      return claimsAnIdentity(request.headers) ? refusal('Forbidden', 403) : undefined;
     },
     authenticate,
     matches: () => true,

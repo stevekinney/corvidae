@@ -248,6 +248,14 @@ describe('the request a token arrives on', () => {
       'x-amzn-oidc-identity',
       'X-Goog-Authenticated-User-Email',
       'X-Interborough-Actor',
+      // A second credential.
+      'Authorization',
+      'X-API-Key',
+      'X-User',
+      'X-WebAuth-User',
+      'Tailscale-User-Login',
+      'Tailscale-User-Name',
+      'Tailscale-User-Profile-Pic',
     ]) {
       const answered = request('/api/v1/principal', assertion, { headers: { [name]: 'member' } });
       expect({ name, status: await statusOf(answered) }).toEqual({ name, status: 403 });

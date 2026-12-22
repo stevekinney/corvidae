@@ -53,11 +53,7 @@ import {
   DEFAULT_MAX_STREAM_DURATION_MS,
   handleSubscriptionRequest,
 } from './operation-handler-subscription.ts';
-import {
-  createWorkspaceRevalidation,
-  guardWorkspaceResponse,
-  revalidateAfterBody,
-} from './workspace-release.ts';
+import { answerWithinWorkspace, createWorkspaceRevalidation } from './workspace-release.ts';
 
 /**
  * Options for {@link createOperationHandler}.
@@ -303,31 +299,12 @@ export function createOperationHandler<Host>(
     const principal = authContextToPrincipal(authContext, options.scopeVocabulary);
     const revalidate = createWorkspaceRevalidation(authenticate, request, principal);
 
-    // Authority is judged again once the body has arrived, before the handler can act on it.
-    const received = revalidate === undefined ? request : revalidateAfterBody(request, revalidate);
     const mount = mounts.match(pathname);
-    let response: Response;
-    try {
-      response =
-        mount === undefined
-          ? await routeCatalog({
-              request: received,
-              pathname,
-              principal,
-              registry,
-              documents,
-              options,
-            })
-          : await mount.fetch(
-              received,
-              mountContext(registry, options.host, principal, received.signal),
-            );
-    } catch (error) {
-      // A reader that let the refused body's error through is answered as any other refusal.
-      if (revalidate === undefined || (await revalidate())) throw error;
-      response = new Response(null, { status: 403 });
-    }
-    return guardWorkspaceResponse(response, revalidate);
+    return answerWithinWorkspace(request, revalidate, (received) =>
+      mount === undefined
+        ? routeCatalog({ request: received, pathname, principal, registry, documents, options })
+        : mount.fetch(received, mountContext(registry, options.host, principal, received.signal)),
+    );
   };
 
   const handler = async (request: Request): Promise<Response> => {
