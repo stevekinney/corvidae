@@ -157,6 +157,9 @@
     "zod": "^4.6.6"
   },
   "catalogs": {
+    "operative-anthropic": {
+      "@anthropic-ai/sdk": "^1.24.0"
+    },
     "velveteen": {
       "@types/node": "26.6.6",
       "prettier": "3.10.1",
