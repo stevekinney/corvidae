@@ -17,14 +17,17 @@ import {
   ACCOUNTING_VERSION,
   type AccountingCommand,
   type AccountingDecision,
+  type AccountingEvidence,
   type AccountingInput,
   type AccountingReceipt,
   type AccountingReservation,
   type AccountingReservationState,
   type AccountingUnit,
+  evidenceSchema,
   inputAmountProblem,
   inputSchema,
   MAXIMUM_ACCOUNTING_AMOUNT,
+  shapeRefusal,
 } from './accounting-schemas.ts';
 
 export {
@@ -32,6 +35,7 @@ export {
   MAXIMUM_ACCOUNTING_AMOUNT,
   type AccountingCommand,
   type AccountingDecision,
+  type AccountingEvidence,
   type AccountingInput,
   type AccountingReceipt,
   type AccountingReservation,
@@ -41,12 +45,6 @@ export {
 
 /** How a released reservation treats measured usage that arrives after it. */
 export type AccountingPolicy = AccountingInput['policy'];
-/**
- * The caller's own verdict on the receipt or override a command carries. It is a separate argument
- * so nothing in a request can claim it.
- */
-export type AccountingEvidence = AccountingInput['evidence'];
-
 /** The evidence a command needs before it can be applied. */
 export type AccountingRequiredReceipt =
   'none' | 'override-authorization' | 'authority-receipt' | 'no-charge-receipt';
@@ -55,7 +53,8 @@ export type AccountingRequiredReceipt =
 export type AccountingRefusalReason =
   | 'invalid-input'
   | 'invalid-amount'
-  | 'amount-out-of-range'
+  /** Well formed, but past a size limit of this entry. */
+  | 'size-limit-exceeded'
   | 'unit-mismatch'
   | 'capacity'
   | 'override-not-authorized'
@@ -131,6 +130,7 @@ type Commit = Readonly<{
   decision: AccountingDecision;
 }>;
 type Verdict = Commit | AccountingRefusalReason;
+type Judged = AccountingInput & Readonly<{ evidence: AccountingEvidence }>;
 type Transition = Exclude<AccountingCommand, { action: 'reserve' }>;
 type Reserve = Extract<AccountingCommand, { action: 'reserve' }>;
 
@@ -209,22 +209,19 @@ function replay(input: AccountingInput, prior: AccountingReceipt): AccountingRes
 }
 
 /** Why a new reservation may not be made, apart from the limit. */
-function reserveRefusal(
-  input: AccountingInput,
-  command: Reserve,
-): AccountingRefusalReason | undefined {
+function reserveRefusal(input: Judged, command: Reserve): AccountingRefusalReason | undefined {
   if (input.reservation !== null) return 'identity-conflict';
   if (!sameContent(command.unit, input.unit)) return 'unit-mismatch';
   const unauthorized = command.override !== undefined && input.evidence !== 'verified-by-authority';
   return unauthorized ? 'override-not-authorized' : undefined;
 }
 
-function reserve(input: AccountingInput, command: Reserve): Verdict {
+function reserve(input: Judged, command: Reserve): Verdict {
   const reason = reserveRefusal(input, command);
   if (reason !== undefined) return reason;
   const hold = BigInt(command.amount);
   const after = BigInt(input.balance.held) + BigInt(input.balance.debited) + hold;
-  if (after > BigInt(MAXIMUM_ACCOUNTING_AMOUNT)) return 'amount-out-of-range';
+  if (after > BigInt(MAXIMUM_ACCOUNTING_AMOUNT)) return 'size-limit-exceeded';
   if (after > BigInt(input.limit) && command.override === undefined) return 'capacity';
   return {
     held: hold,
@@ -244,7 +241,7 @@ function reserve(input: AccountingInput, command: Reserve): Verdict {
       revision: 1,
       debit: '0',
       released: '0',
-      overrun: null,
+      reservationOverrun: null,
       late: false,
     },
   };
@@ -252,7 +249,7 @@ function reserve(input: AccountingInput, command: Reserve): Verdict {
 
 /** Why a transition does not apply to the reservation the caller supplied. */
 function transitionRefusal(
-  input: AccountingInput,
+  input: Judged,
   command: Transition,
   reservation: AccountingReservation,
 ): AccountingRefusalReason | undefined {
@@ -279,7 +276,7 @@ function outstanding(reservation: AccountingReservation): bigint {
 }
 
 function decisionFor(command: Transition, reservation: AccountingReservation): AccountingDecision {
-  const next = { revision: reservation.revision + 1, overrun: null, late: false };
+  const next = { revision: reservation.revision + 1, reservationOverrun: null, late: false };
   if (command.action === 'mark-uncertain') {
     return { ...next, state: 'uncertain', debit: '0', released: '0' };
   }
@@ -294,13 +291,14 @@ function decisionFor(command: Transition, reservation: AccountingReservation): A
     state: 'settled',
     debit: command.debit,
     released: (debit >= held ? 0n : held - debit).toString(),
-    // Measured against what was reserved, so usage after a release is judged the same way.
-    overrun: debit > reserved ? (debit - reserved).toString() : null,
+    // Measured against what was reserved, so usage after a release is judged the same way. It says
+    // nothing about the budget's limit, which the caller compares with the returned balance.
+    reservationOverrun: debit > reserved ? (debit - reserved).toString() : null,
     late: reservation.state === 'released',
   };
 }
 
-function transition(input: AccountingInput, command: Transition): Verdict {
+function transition(input: Judged, command: Transition): Verdict {
   const { reservation, balance } = input;
   if (reservation === null) return 'unknown-reservation';
   const reason = transitionRefusal(input, command, reservation);
@@ -311,7 +309,7 @@ function transition(input: AccountingInput, command: Transition): Verdict {
   const held = command.action === 'mark-uncertain' ? 0n : -hold;
   const debited = BigInt(decision.debit);
   const total = BigInt(balance.held) + held + BigInt(balance.debited) + debited;
-  if (total > BigInt(MAXIMUM_ACCOUNTING_AMOUNT)) return 'amount-out-of-range';
+  if (total > BigInt(MAXIMUM_ACCOUNTING_AMOUNT)) return 'size-limit-exceeded';
   return {
     held,
     debited,
@@ -342,7 +340,7 @@ function applied(input: AccountingInput, commit: Commit): AccountingResult {
   };
 }
 
-function decide(input: AccountingInput): AccountingResult {
+function decide(input: Judged): AccountingResult {
   const { command, reservation, priorReceipt } = input;
   // The budget's unit is checked first: a stored amount in another unit means nothing here.
   if (reservation !== null && !sameContent(reservation.unit, input.unit)) {
@@ -362,15 +360,25 @@ function decide(input: AccountingInput): AccountingResult {
  * `reservation` is the stored reservation the command names, found by its request or reservation
  * identifier, or `null`. `priorReceipt` is the receipt stored under the command's
  * (`requestId`, `transitionId`), or `null`; it is not the reservation's latest receipt. The
- * input is copied before it is read, so it may be untrusted, but `evidence`, `policy`, `limit`
- * and the stored values must come from the caller, never from the request.
+ * input is copied before it is read, so it may be untrusted, but `policy`, `limit` and the stored
+ * values must come from the caller, never from the request.
+ *
+ * `evidence` is the caller's verdict on the receipt or override the command carries.
+ * `verified-by-authority` must mean the receipt attests this reservation, this unit and this exact
+ * amount, not only that its reference is genuine: a host that authenticates the reference alone can
+ * accept a request's `debit: "0"`, which returns the hold and charges nothing.
  */
-export function applyReservationTransition(input: AccountingInput): AccountingResult {
+export function applyReservationTransition(
+  input: AccountingInput,
+  evidence: AccountingEvidence,
+): AccountingResult {
+  const verdict = evidenceSchema.safeParse(evidence);
   const copy = copyAccountingData(input);
-  const parsed = copy === undefined ? undefined : inputSchema.safeParse(copy.value);
-  if (parsed?.success !== true) return refused('invalid-input', 'none');
+  if (!verdict.success || copy === undefined) return refused('invalid-input', 'none');
+  const parsed = inputSchema.safeParse(copy.value);
+  if (!parsed.success) return refused(shapeRefusal(parsed.error), 'none');
   const problem = inputAmountProblem(parsed.data);
   return problem === undefined
-    ? decide(parsed.data)
+    ? decide({ ...parsed.data, evidence: verdict.data })
     : refused(problem, requiredReceipt(parsed.data.command));
 }

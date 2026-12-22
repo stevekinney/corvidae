@@ -126,6 +126,7 @@ function verdict(step: Step): AccountingEvidence {
   return verified ? 'verified-by-authority' : 'claimed-by-request';
 }
 
+/** The input of one step. The evidence verdict travels beside it. */
 function inputFor(vector: AccountingVector, ledger: Ledger, step: Step): AccountingInput {
   const reservationId = step.reservation ?? step.call;
   const transitionId = step.transition ?? 'reserve';
@@ -146,7 +147,6 @@ function inputFor(vector: AccountingVector, ledger: Ledger, step: Step): Account
     reservation: ledger.reservations.get(step.call) ?? ledger.reservations.get(owner) ?? null,
     priorReceipt: ledger.receipts.get(JSON.stringify([step.call, transitionId])) ?? null,
     command,
-    evidence: verdict(step),
   };
 }
 
@@ -211,7 +211,7 @@ export function replayAccountingVector(vector: AccountingVector): AccountingStep
     receipts: new Map(),
   };
   return vector.steps.map(({ do: step }) => {
-    const result = applyReservationTransition(inputFor(vector, ledger, step));
+    const result = applyReservationTransition(inputFor(vector, ledger, step), verdict(step));
     commit(ledger, result);
     const observed =
       vector.source === 'budget-transition-vectors-v1'

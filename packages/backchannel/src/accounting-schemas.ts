@@ -14,6 +14,7 @@ export const MAXIMUM_ACCOUNTING_AMOUNT = '9'.repeat(38);
 const MAXIMUM_TEXT = 1024;
 const MAXIMUM_BINDINGS = 16;
 const CANONICAL_AMOUNT = /^(?:0|[1-9][0-9]*)$/;
+const PAST_LIMIT = 'past-limit';
 
 const identifier = z.string().min(1).max(MAXIMUM_TEXT);
 // An amount is any string here. `amountProblem` judges it, so a bad one has its own reason.
@@ -44,7 +45,7 @@ const commandSchema = z.discriminatedUnion('action', [
     unit: unitSchema,
     binding: z
       .record(identifier, identifier)
-      .refine((value) => Object.keys(value).length <= MAXIMUM_BINDINGS)
+      .refine((value) => Object.keys(value).length <= MAXIMUM_BINDINGS, { message: PAST_LIMIT })
       .optional(),
     override: z
       .strictObject({ actor: identifier, reason: identifier, evidenceRef: identifier })
@@ -88,7 +89,7 @@ const decisionSchema = z.strictObject({
   revision: z.int().positive(),
   debit: amount,
   released: amount,
-  overrun: amount.nullable(),
+  reservationOverrun: amount.nullable(),
   late: z.boolean(),
 });
 
@@ -106,8 +107,10 @@ export const inputSchema = z.strictObject({
   reservation: reservationSchema.nullable(),
   priorReceipt: receiptSchema.nullable(),
   command: commandSchema,
-  evidence: z.enum(['verified-by-authority', 'claimed-by-request']),
 });
+
+// Not part of the input object, so no spread of a request body can set it.
+export const evidenceSchema = z.enum(['verified-by-authority', 'claimed-by-request']);
 
 /** The unit an amount counts. Two units are the same only when every field matches. */
 export type AccountingUnit = z.infer<typeof unitSchema>;
@@ -117,17 +120,36 @@ export type AccountingReservationState = z.infer<typeof stateSchema>;
 export type AccountingCommand = z.infer<typeof commandSchema>;
 /** One reservation as the host stores it. */
 export type AccountingReservation = z.infer<typeof reservationSchema>;
-/** What one applied transition decided. */
+/**
+ * What one applied transition decided. `reservationOverrun` is how far the charge passes this
+ * reservation's own amount, or `null`. It is not about the budget's limit: a charge can take the
+ * totals past the limit with no overrun, so compare the returned balance with the limit.
+ */
 export type AccountingDecision = z.infer<typeof decisionSchema>;
 /** The record the host stores under a transition identity and hands back on a repeat. */
 export type AccountingReceipt = z.infer<typeof receiptSchema>;
 /** Everything one decision reads. The function reads nothing else. */
 export type AccountingInput = z.infer<typeof inputSchema>;
+/**
+ * The caller's own verdict on the receipt or override a command carries. `verified-by-authority`
+ * says the caller checked that the receipt attests this reservation, this unit and this exact
+ * amount. It is a separate argument so nothing in a request can claim it.
+ */
+export type AccountingEvidence = z.infer<typeof evidenceSchema>;
+
+/** A size limit is its own answer, so a caller can tell an oversized value from a malformed one. */
+export function shapeRefusal(error: z.ZodError): 'invalid-input' | 'size-limit-exceeded' {
+  const onlySize = error.issues.every(
+    (issue) =>
+      issue.code === 'too_big' || (issue.code === 'custom' && issue.message === PAST_LIMIT),
+  );
+  return onlySize ? 'size-limit-exceeded' : 'invalid-input';
+}
 
 /** Why one amount string cannot be used, checked before any of it reaches `BigInt`. */
-function amountProblem(value: string): 'invalid-amount' | 'amount-out-of-range' | undefined {
+function amountProblem(value: string): 'invalid-amount' | 'size-limit-exceeded' | undefined {
   // Length first, so an enormous string costs neither a pattern match nor a conversion.
-  if (value.length > MAXIMUM_ACCOUNTING_AMOUNT.length) return 'amount-out-of-range';
+  if (value.length > MAXIMUM_ACCOUNTING_AMOUNT.length) return 'size-limit-exceeded';
   return CANONICAL_AMOUNT.test(value) ? undefined : 'invalid-amount';
 }
 
@@ -139,15 +161,15 @@ function commandAmounts(command: AccountingCommand): string[] {
 /** A stored receipt is echoed to the caller on a repeat, so its amounts are judged too. */
 function receiptAmounts(receipt: AccountingReceipt | null): string[] {
   if (receipt === null) return [];
-  const { debit, released, overrun } = receipt.decision;
-  const decided = overrun === null ? [debit, released] : [debit, released, overrun];
+  const { debit, released, reservationOverrun } = receipt.decision;
+  const decided = [debit, released, ...(reservationOverrun === null ? [] : [reservationOverrun])];
   return [...decided, ...commandAmounts(receipt.command)];
 }
 
 /** The first problem among the amounts the input states, including the balance's total. */
 export function inputAmountProblem(
   input: AccountingInput,
-): 'invalid-amount' | 'amount-out-of-range' | undefined {
+): 'invalid-amount' | 'size-limit-exceeded' | undefined {
   const { balance, reservation } = input;
   const stored = reservation === null ? [] : [reservation.amount, reservation.debit];
   const values = [
@@ -163,5 +185,5 @@ export function inputAmountProblem(
     if (problem !== undefined) return problem;
   }
   const total = BigInt(balance.held) + BigInt(balance.debited);
-  return total > BigInt(MAXIMUM_ACCOUNTING_AMOUNT) ? 'amount-out-of-range' : undefined;
+  return total > BigInt(MAXIMUM_ACCOUNTING_AMOUNT) ? 'size-limit-exceeded' : undefined;
 }

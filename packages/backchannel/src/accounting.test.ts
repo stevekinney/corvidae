@@ -64,9 +64,13 @@ function input(overrides: Partial<AccountingInput> = {}): AccountingInput {
     reservation: held,
     priorReceipt: null,
     command: settleCommand,
-    evidence: 'verified-by-authority',
     ...overrides,
   };
+}
+
+/** One call, with the caller's verdict passed beside the input. */
+function decide(value: AccountingInput, evidence: AccountingEvidence = 'verified-by-authority') {
+  return applyReservationTransition(value, evidence);
 }
 
 /** The receipt an applied result asks the host to store. */
@@ -75,8 +79,8 @@ function receiptOf(result: AccountingResult): AccountingReceipt {
   return result.receipt;
 }
 
-function reasonOf(value: unknown): string {
-  const result = applyReservationTransition(value as AccountingInput);
+function reasonOf(value: unknown, evidence?: AccountingEvidence): string {
+  const result = decide(value as AccountingInput, evidence);
   return result.outcome === 'refused' ? result.reason : result.outcome;
 }
 
@@ -112,9 +116,7 @@ describe('public vectors', () => {
 
 describe('result', () => {
   test('an overrun states signed changes and survives serialization', () => {
-    const result = applyReservationTransition(
-      input({ command: { ...settleCommand, debit: '130' } }),
-    );
+    const result = decide(input({ command: { ...settleCommand, debit: '130' } }));
     expect(result).toEqual({
       version: 1,
       outcome: 'applied',
@@ -125,7 +127,7 @@ describe('result', () => {
         revision: 2,
         debit: '130',
         released: '0',
-        overrun: '70',
+        reservationOverrun: '70',
         late: false,
       },
       balance: { held: '0', debited: '130' },
@@ -138,7 +140,7 @@ describe('result', () => {
           revision: 2,
           debit: '130',
           released: '0',
-          overrun: '70',
+          reservationOverrun: '70',
           late: false,
         },
       },
@@ -148,7 +150,7 @@ describe('result', () => {
 
   test('every amount stays exact past the safe integer range', () => {
     const amount = MAXIMUM_ACCOUNTING_AMOUNT;
-    const result = applyReservationTransition(
+    const result = decide(
       input({
         limit: amount,
         balance: { held: '0', debited: '0' },
@@ -169,14 +171,12 @@ describe('result', () => {
     ['no-charge-receipt', releaseCommand],
   ] as const)('names %s as the receipt the decision needed', (required, command) => {
     const reservation = command.action === 'reserve' ? null : held;
-    expect(applyReservationTransition(input({ command, reservation })).requiredReceipt).toBe(
-      required,
-    );
+    expect(decide(input({ command, reservation })).requiredReceipt).toBe(required);
   });
 });
 
 describe('replay', () => {
-  const receipt = receiptOf(applyReservationTransition(input()));
+  const receipt = receiptOf(decide(input()));
   const settled: AccountingReservation = { ...held, state: 'settled', revision: 2, debit: '50' };
   const after = {
     reservation: settled,
@@ -185,7 +185,7 @@ describe('replay', () => {
   };
 
   test('returns the original decision with no change, before the revision is judged', () => {
-    const result = applyReservationTransition(input(after));
+    const result = decide(input(after));
     expect(result).toEqual({
       version: 1,
       outcome: 'replayed',
@@ -197,7 +197,7 @@ describe('replay', () => {
   });
 
   test('does not depend on the caller classifying the evidence again', () => {
-    expect(reasonOf(input({ ...after, evidence: 'claimed-by-request' }))).toBe('replayed');
+    expect(reasonOf(input(after), 'claimed-by-request')).toBe('replayed');
   });
 
   test.each([
@@ -215,11 +215,53 @@ describe('replay', () => {
       balance: { held: '0', debited: '0' },
       command: reserveCommand,
     });
-    const priorReceipt = receiptOf(applyReservationTransition(first));
+    const priorReceipt = receiptOf(decide(first));
     const reordered = { ...reserveCommand, binding: { model: 'model', run: 'run-a' } };
     expect(reasonOf({ ...first, priorReceipt, command: reordered })).toBe('replayed');
     const changed = { ...reserveCommand, binding: { model: 'model', run: 'run-b' } };
     expect(reasonOf({ ...first, priorReceipt, command: changed })).toBe('identity-conflict');
+  });
+
+  const override = { actor: 'approver', reason: 'launch', evidenceRef: 'approval' };
+  const { binding: _binding, ...bare } = reserveCommand;
+
+  test.each([
+    ['adds an override', reserveCommand, { ...reserveCommand, override }],
+    ['drops an override', { ...reserveCommand, override }, reserveCommand],
+    ['adds a binding', bare, reserveCommand],
+    ['drops a binding', reserveCommand, bare],
+    ['adds an empty binding', bare, { ...bare, binding: {} }],
+  ])('a repeat that %s conflicts', (_name, original, repeated) => {
+    const first = input({
+      reservation: null,
+      balance: { held: '0', debited: '0' },
+      command: original,
+    });
+    const priorReceipt = receiptOf(decide(first));
+    expect(reasonOf({ ...first, priorReceipt, command: repeated })).toBe('identity-conflict');
+  });
+
+  test.each(['override', 'binding'])(
+    'an undefined %s is the same as an absent one, in the call and in a repeat',
+    (field) => {
+      const spelled = { ...bare, [field]: undefined };
+      const first = input({
+        reservation: null,
+        balance: { held: '0', debited: '0' },
+        command: spelled,
+      });
+      const priorReceipt = receiptOf(decide(first));
+      expect(Object.keys(priorReceipt.command)).not.toContain(field);
+      expect(reasonOf({ ...first, priorReceipt, command: bare })).toBe('replayed');
+      expect(reasonOf({ ...first, priorReceipt })).toBe('replayed');
+    },
+  );
+
+  test('an undefined required field is still missing', () => {
+    expect(reasonOf({ ...input(), policy: undefined })).toBe('invalid-input');
+    expect(reasonOf({ ...input(), reservation: undefined })).toBe('invalid-input');
+    const command = { ...settleCommand, debit: undefined };
+    expect(reasonOf({ ...input(), command })).toBe('invalid-input');
   });
 
   test.each([
@@ -236,21 +278,19 @@ describe('refusals', () => {
     ['unknown-reservation', { command: { ...settleCommand, reservationId: 'another' } }],
     ['unknown-reservation', { command: { ...settleCommand, requestId: 'another' } }],
     ['stale-revision', { command: { ...settleCommand, expectedRevision: 2 } }],
-    ['unverified-evidence', { evidence: 'claimed-by-request' }],
-    ['unverified-evidence', { evidence: 'claimed-by-request', command: releaseCommand }],
     ['inconsistent-state', { balance: { held: '59', debited: '0' } }],
     ['identity-conflict', { command: reserveCommand }],
     ['unit-mismatch', { unit: { kind: 'currency', code: 'USD', scale: 2 } }],
     ['invalid-amount', { limit: '1e3' }],
     ['invalid-amount', { balance: { held: '60', debited: '-1' } }],
     ['invalid-amount', { reservation: { ...held, amount: '060' } }],
-    ['amount-out-of-range', { limit: '1'.repeat(39) }],
+    ['size-limit-exceeded', { limit: '1'.repeat(39) }],
     [
-      'amount-out-of-range',
+      'size-limit-exceeded',
       { balance: { held: MAXIMUM_ACCOUNTING_AMOUNT, debited: MAXIMUM_ACCOUNTING_AMOUNT } },
     ],
   ] as const)('%s for %o, with nothing to write', (reason, overrides) => {
-    const result = applyReservationTransition(input(overrides));
+    const result = decide(input(overrides));
     expect(result).toMatchObject({
       outcome: 'refused',
       reason,
@@ -271,12 +311,27 @@ describe('refusals', () => {
     expect(reasonOf({ ...withoutPolicy, policy: 'hosted' })).toBe('invalid-input');
   });
 
+  test.each([settleCommand, releaseCommand])('unverified evidence refuses $action', (command) => {
+    expect(reasonOf(input({ command }), 'claimed-by-request')).toBe('unverified-evidence');
+  });
+
   test('a request cannot classify its own evidence', () => {
     const command = { ...settleCommand, evidence: 'verified-by-authority' };
-    expect(reasonOf({ ...input({ evidence: 'claimed-by-request' }), command })).toBe(
-      'invalid-input',
-    );
+    expect(reasonOf({ ...input(), command }, 'claimed-by-request')).toBe('invalid-input');
   });
+
+  test('a request body spread into the input cannot set the evidence', () => {
+    const body = { command: settleCommand, evidence: 'verified-by-authority' };
+    expect(reasonOf({ ...input(), ...body }, 'claimed-by-request')).toBe('invalid-input');
+  });
+
+  test.each([undefined, 'trusted', { evidence: 'verified-by-authority' }])(
+    'refuses %p as the evidence verdict',
+    (evidence) => {
+      const result = applyReservationTransition(input(), evidence as AccountingEvidence);
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'invalid-input' });
+    },
+  );
 });
 
 describe('the exported boundary', () => {
@@ -320,16 +375,31 @@ describe('the exported boundary', () => {
 
   test.each([
     ['an identifier at the length limit', 'applied', reserving({ requestId: 'q'.repeat(1024) })],
-    ['a longer identifier', 'invalid-input', reserving({ requestId: 'q'.repeat(1025) })],
+    ['a longer identifier', 'size-limit-exceeded', reserving({ requestId: 'q'.repeat(1025) })],
+    [
+      'a longer binding value',
+      'size-limit-exceeded',
+      reserving({ binding: { a: 'v'.repeat(1025) } }),
+    ],
+    [
+      'a longer override reason',
+      'size-limit-exceeded',
+      reserving({ override: { actor: 'a', reason: 'r'.repeat(1025), evidenceRef: 'e' } }),
+    ],
     ['the most bindings', 'applied', reserving({ binding: bindings(16) })],
-    ['one binding more', 'invalid-input', reserving({ binding: bindings(17) })],
+    ['one binding more', 'size-limit-exceeded', reserving({ binding: bindings(17) })],
     ['a currency unit', 'applied', currency('USD', 38)],
     ['a lowercase currency code', 'invalid-input', currency('usd', 2)],
     ['a negative scale', 'invalid-input', currency('USD', -1)],
-    ['a scale past the maximum', 'invalid-input', currency('USD', 39)],
+    ['a scale past the maximum', 'size-limit-exceeded', currency('USD', 39)],
+    [
+      'a long identifier in a malformed command',
+      'invalid-input',
+      reserving({ requestId: 'q'.repeat(1025), transitionId: 1 }),
+    ],
     [
       'a revision that could not be incremented exactly',
-      'invalid-input',
+      'size-limit-exceeded',
       {
         reservation: { ...held, revision: Number.MAX_SAFE_INTEGER },
         command: { ...settleCommand, expectedRevision: Number.MAX_SAFE_INTEGER },
@@ -339,10 +409,10 @@ describe('the exported boundary', () => {
     expect(reasonOf(input(overrides))).toBe(outcome);
   });
 
-  test.each(['debit', 'released', 'overrun'])(
+  test.each(['debit', 'released', 'reservationOverrun'])(
     'refuses a stored receipt whose %s is no amount, rather than echoing it',
     (field) => {
-      const priorReceipt = receiptOf(applyReservationTransition(input()));
+      const priorReceipt = receiptOf(decide(input()));
       const decision = { ...priorReceipt.decision, [field]: '-1' };
       expect(reasonOf(input({ priorReceipt: { ...priorReceipt, decision } }))).toBe(
         'invalid-amount',
@@ -351,7 +421,7 @@ describe('the exported boundary', () => {
   );
 
   test('refuses a stored receipt whose command amount is no amount', () => {
-    const priorReceipt = receiptOf(applyReservationTransition(input()));
+    const priorReceipt = receiptOf(decide(input()));
     const command = { ...settleCommand, debit: '1e3' };
     expect(reasonOf(input({ priorReceipt: { ...priorReceipt, command } }))).toBe('invalid-amount');
   });
@@ -362,7 +432,7 @@ describe('the exported boundary', () => {
 
   test('refuses a stated total past the maximum, even from a release that would lower it', () => {
     const balance = { held: MAXIMUM_ACCOUNTING_AMOUNT, debited: '1' };
-    expect(reasonOf(input({ balance, command: releaseCommand }))).toBe('amount-out-of-range');
+    expect(reasonOf(input({ balance, command: releaseCommand }))).toBe('size-limit-exceeded');
   });
 
   test('never runs a getter', () => {
@@ -386,7 +456,7 @@ describe('the exported boundary', () => {
 
   test('changes no argument and hands back none of the caller objects', () => {
     const argument = freeze(structuredClone(input()));
-    const result = applyReservationTransition(argument);
+    const result = decide(argument);
     if (result.outcome !== 'applied') throw new Error('Expected applied.');
     expect(result.receipt.command).not.toBe(argument.command);
     expect(result.reservation.unit).not.toBe(argument.reservation!.unit);
@@ -401,6 +471,15 @@ const modelStates = {
 } as const;
 
 type ModelReservation = { state: string; amount: bigint; debit: bigint; revision: number };
+
+/** Everything one call should report beside the balance. */
+type Modeled = {
+  outcome: 'applied' | 'replayed' | 'refused';
+  change: { held: string; debited: string };
+  reason?: string;
+  late?: boolean;
+  reservationOverrun?: string | null;
+};
 
 /** A small linear congruential generator, so a failing sequence repeats exactly. */
 function generator(seed: number) {
@@ -418,6 +497,7 @@ function sequence(policy: AccountingPolicy, seed: number, steps: number) {
   const reservations = new Map<string, AccountingReservation>();
   const receipts = new Map<string, AccountingReceipt>();
   const commands: AccountingCommand[] = [];
+  const originals = new Map<string, Modeled>();
   let balance = { held: '0', debited: '0' };
   const seen = new Set<string>();
   for (let step = 0; step < steps; step++) {
@@ -427,7 +507,7 @@ function sequence(policy: AccountingPolicy, seed: number, steps: number) {
     const amount = String(random(50));
     const repeat = commands.length > 0 && random(5) === 0;
     const verified = random(4) !== 0;
-    const expectedRevision = (current?.revision ?? 1) - (random(6) === 0 ? 1 : 0);
+    const expectedRevision = Math.max((current?.revision ?? 1) - (random(6) === 0 ? 1 : 0), 1);
     const base = { reservationId: id, requestId: id, transitionId: `t${step}` };
     const fresh: AccountingCommand =
       action === 'reserve'
@@ -436,7 +516,7 @@ function sequence(policy: AccountingPolicy, seed: number, steps: number) {
           ? {
               ...base,
               action,
-              expectedRevision: Math.max(expectedRevision, 1),
+              expectedRevision,
               debit: amount,
               unit: tokens,
               authorityReceiptRef: 'receipt',
@@ -446,25 +526,40 @@ function sequence(policy: AccountingPolicy, seed: number, steps: number) {
             : { ...base, action, expectedRevision, reconciliationRef: 'pending' };
     const command = repeat ? commands[random(commands.length)]! : fresh;
     const key = JSON.stringify([command.requestId, command.transitionId]);
-    const result = applyReservationTransition({
-      policy,
-      limit: '400',
-      unit: tokens,
-      balance,
-      reservation: reservations.get(command.requestId) ?? null,
-      priorReceipt: receipts.get(key) ?? null,
-      command,
-      evidence: verified ? 'verified-by-authority' : 'claimed-by-request',
-    });
+    const result = applyReservationTransition(
+      {
+        policy,
+        limit: '400',
+        unit: tokens,
+        balance,
+        reservation: reservations.get(command.requestId) ?? null,
+        priorReceipt: receipts.get(key) ?? null,
+        command,
+      },
+      verified ? 'verified-by-authority' : 'claimed-by-request',
+    );
+    const original = originals.get(key);
+    const expected: Modeled = original
+      ? { ...original, outcome: 'replayed', change: { held: '0', debited: '0' } }
+      : apply(model, policy, command, verified);
+    if (expected.outcome === 'applied') originals.set(key, expected);
     if (result.outcome === 'applied') {
       commands.push(command);
       reservations.set(command.requestId, result.reservation);
       receipts.set(key, result.receipt);
       balance = { ...result.balance };
-      if (result.decision.late) seen.add('late');
     }
-    const expected = apply(model, policy, command, verified, receipts.has(key) && repeat);
-    seen.add(expected);
+    seen.add(expected.outcome);
+    if (expected.reason) seen.add(expected.reason);
+    if (expected.late) seen.add('late');
+    if (expected.reservationOverrun) seen.add('overrun');
+    const observed: Modeled = { outcome: result.outcome, change: { ...result.change } };
+    if (result.outcome === 'refused') observed.reason = result.reason;
+    else {
+      observed.late = result.decision.late;
+      observed.reservationOverrun = result.decision.reservationOverrun;
+    }
+    expect({ step, ...observed }).toEqual({ step, ...expected });
     const totals = [...model.values()].reduce(
       (sum, entry) => ({
         held: sum.held + (['reserved', 'uncertain'].includes(entry.state) ? entry.amount : 0n),
@@ -472,9 +567,8 @@ function sequence(policy: AccountingPolicy, seed: number, steps: number) {
       }),
       { held: 0n, debited: 0n },
     );
-    expect({ step, outcome: result.outcome, balance }).toEqual({
+    expect({ step, balance }).toEqual({
       step,
-      outcome: expected,
       balance: { held: String(totals.held), debited: String(totals.debited) },
     });
     expect(totals.held).toBeGreaterThanOrEqual(0n);
@@ -488,37 +582,50 @@ function apply(
   policy: AccountingPolicy,
   command: AccountingCommand,
   verified: boolean,
-  repeated: boolean,
-): 'applied' | 'replayed' | 'refused' {
-  if (repeated) return 'replayed';
+): Modeled {
+  const none = { held: '0', debited: '0' };
+  const refuse = (reason: string): Modeled => ({ outcome: 'refused', reason, change: none });
   const current = model.get(command.requestId);
   if (command.action === 'reserve') {
+    if (current) return refuse('identity-conflict');
     let allocated = BigInt(command.amount);
     for (const entry of model.values()) {
       allocated += entry.debit;
       if (entry.state === 'reserved' || entry.state === 'uncertain') allocated += entry.amount;
     }
-    if (current || allocated > 400n) return 'refused';
+    if (allocated > 400n) return refuse('capacity');
     model.set(command.requestId, {
       state: 'reserved',
       amount: BigInt(command.amount),
       debit: 0n,
       revision: 1,
     });
-    return 'applied';
+    const change = { held: command.amount, debited: '0' };
+    return { outcome: 'applied', change, late: false, reservationOverrun: null };
   }
-  if (!current || command.expectedRevision !== current.revision) return 'refused';
+  if (!current) return refuse('unknown-reservation');
+  if (command.expectedRevision !== current.revision) return refuse('stale-revision');
   const late =
     policy === 'late-settlement' && command.action === 'settle' && current.state === 'released';
   const states: readonly string[] = modelStates[command.action];
-  if (!late && !states.includes(current.state)) return 'refused';
-  if (command.action !== 'mark-uncertain' && !verified) return 'refused';
+  if (!late && !states.includes(current.state)) return refuse('invalid-state');
+  if (command.action !== 'mark-uncertain' && !verified) return refuse('unverified-evidence');
+  const hold = current.state === 'released' ? 0n : current.amount;
+  const debit = command.action === 'settle' ? BigInt(command.debit) : 0n;
   current.revision += 1;
   current.state = { 'mark-uncertain': 'uncertain', settle: 'settled', release: 'released' }[
     command.action
   ];
-  if (command.action === 'settle') current.debit = BigInt(command.debit);
-  return 'applied';
+  current.debit = debit;
+  return {
+    outcome: 'applied',
+    change: {
+      held: String(command.action === 'mark-uncertain' ? 0n : -hold),
+      debited: String(debit),
+    },
+    late,
+    reservationOverrun: debit > current.amount ? String(debit - current.amount) : null,
+  };
 }
 
 describe('generated sequences', () => {
@@ -533,7 +640,21 @@ describe('generated sequences', () => {
         for (const entry of model.values()) states.add(entry.state);
       }
       const late = policy === 'late-settlement' ? ['late'] : [];
-      expect([...outcomes].toSorted()).toEqual(['applied', ...late, 'refused', 'replayed']);
+      expect([...outcomes].toSorted()).toEqual(
+        [
+          'applied',
+          'capacity',
+          'identity-conflict',
+          'invalid-state',
+          ...late,
+          'overrun',
+          'refused',
+          'replayed',
+          'stale-revision',
+          'unknown-reservation',
+          'unverified-evidence',
+        ].toSorted(),
+      );
       expect([...states].toSorted()).toEqual(['released', 'reserved', 'settled', 'uncertain']);
     },
   );

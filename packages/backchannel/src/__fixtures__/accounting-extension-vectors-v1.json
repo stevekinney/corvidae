@@ -15,7 +15,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "100", "debited": "0" },
             "balance": { "held": "100", "debited": "0" }
@@ -35,7 +35,7 @@
             "revision": 2,
             "debit": "0",
             "released": "100",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "-100", "debited": "0" },
             "balance": { "held": "0", "debited": "0" }
@@ -56,7 +56,7 @@
             "revision": 3,
             "debit": "10",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": true,
             "change": { "held": "0", "debited": "10" },
             "balance": { "held": "0", "debited": "10" }
@@ -77,7 +77,7 @@
             "revision": 3,
             "debit": "10",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": true,
             "change": { "held": "0", "debited": "0" },
             "balance": { "held": "0", "debited": "10" }
@@ -131,7 +131,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "60", "debited": "0" },
             "balance": { "held": "60", "debited": "0" }
@@ -151,7 +151,7 @@
             "revision": 2,
             "debit": "0",
             "released": "60",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "-60", "debited": "0" },
             "balance": { "held": "0", "debited": "0" }
@@ -172,7 +172,7 @@
             "revision": 3,
             "debit": "130",
             "released": "0",
-            "overrun": "70",
+            "reservationOverrun": "70",
             "late": true,
             "change": { "held": "0", "debited": "130" },
             "balance": { "held": "0", "debited": "130" }
@@ -181,7 +181,7 @@
       ]
     },
     {
-      "id": "late-settlement-takes-only-verified-measured-usage",
+      "id": "late-usage-can-pass-the-budget-limit-without-an-overrun",
       "policy": "late-settlement",
       "unit": { "kind": "tokens" },
       "limit": "100",
@@ -194,7 +194,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "100", "debited": "0" },
             "balance": { "held": "100", "debited": "0" }
@@ -214,7 +214,84 @@
             "revision": 2,
             "debit": "0",
             "released": "100",
-            "overrun": null,
+            "reservationOverrun": null,
+            "late": false,
+            "change": { "held": "-100", "debited": "0" },
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "100" },
+          "expect": {
+            "outcome": "applied",
+            "state": "reserved",
+            "revision": 1,
+            "debit": "0",
+            "released": "0",
+            "reservationOverrun": null,
+            "late": false,
+            "change": { "held": "100", "debited": "0" },
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "late-usage",
+            "expectedRevision": 2,
+            "debit": "10",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "applied",
+            "state": "settled",
+            "revision": 3,
+            "debit": "10",
+            "released": "0",
+            "reservationOverrun": null,
+            "late": true,
+            "change": { "held": "0", "debited": "10" },
+            "balance": { "held": "100", "debited": "10" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "late-settlement-takes-only-verified-measured-usage",
+      "policy": "late-settlement",
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "applied",
+            "state": "reserved",
+            "revision": 1,
+            "debit": "0",
+            "released": "0",
+            "reservationOverrun": null,
+            "late": false,
+            "change": { "held": "100", "debited": "0" },
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "applied",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "-100", "debited": "0" },
             "balance": { "held": "0", "debited": "0" }
@@ -312,7 +389,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "60", "debited": "0" },
             "balance": { "held": "60", "debited": "0" }
@@ -333,7 +410,7 @@
             "revision": 2,
             "debit": "130",
             "released": "0",
-            "overrun": "70",
+            "reservationOverrun": "70",
             "late": false,
             "change": { "held": "-60", "debited": "130" },
             "balance": { "held": "0", "debited": "130" }
@@ -355,7 +432,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "60", "debited": "0" },
             "balance": { "held": "60", "debited": "0" }
@@ -450,7 +527,7 @@
           },
           "expect": {
             "outcome": "refused",
-            "reason": "amount-out-of-range",
+            "reason": "size-limit-exceeded",
             "change": { "held": "0", "debited": "0" },
             "balance": { "held": "60", "debited": "0" }
           }
@@ -507,7 +584,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "99999999999999999999999999999999999999", "debited": "0" },
             "balance": { "held": "99999999999999999999999999999999999999", "debited": "0" }
@@ -517,7 +594,7 @@
           "do": { "action": "reserve", "call": "b", "amount": "1" },
           "expect": {
             "outcome": "refused",
-            "reason": "amount-out-of-range",
+            "reason": "size-limit-exceeded",
             "change": { "held": "0", "debited": "0" },
             "balance": { "held": "99999999999999999999999999999999999999", "debited": "0" }
           }
@@ -538,7 +615,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "1", "debited": "0" },
             "balance": { "held": "1", "debited": "0" }
@@ -556,7 +633,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "99999999999999999999999999999999999998", "debited": "0" },
             "balance": { "held": "99999999999999999999999999999999999999", "debited": "0" }
@@ -573,7 +650,7 @@
           },
           "expect": {
             "outcome": "refused",
-            "reason": "amount-out-of-range",
+            "reason": "size-limit-exceeded",
             "change": { "held": "0", "debited": "0" },
             "balance": { "held": "99999999999999999999999999999999999999", "debited": "0" }
           }
@@ -594,7 +671,7 @@
             "revision": 1,
             "debit": "0",
             "released": "0",
-            "overrun": null,
+            "reservationOverrun": null,
             "late": false,
             "change": { "held": "250000", "debited": "0" },
             "balance": { "held": "250000", "debited": "0" }

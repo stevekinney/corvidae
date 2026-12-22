@@ -1,8 +1,8 @@
 /**
  * Copies a caller's accounting input into plain data before anything reads it: own enumerable data
  * properties only. An inherited value, an accessor, a symbol key, a `__proto__` key, an array, a
- * class instance, an explicit `undefined` or deep nesting, a cycle included, refuses the whole
- * input. No accounting value holds an array.
+ * class instance or deep nesting, a cycle included, refuses the whole input. A property set to
+ * `undefined` is treated as absent. No accounting value holds an array.
  *
  * @module accounting-copy
  */
@@ -11,11 +11,15 @@ const MAXIMUM_DEPTH = 6;
 
 type Copied = Readonly<{ value: unknown }> | undefined;
 
+/** An own property set to `undefined` is left out of the copy, exactly as if it were absent. */
+const ABSENT = { value: undefined } as const;
+
 function copyProperty(owner: object, key: string | symbol, depth: number): Copied {
   if (typeof key !== 'string' || key === '__proto__') return undefined;
   const descriptor = Object.getOwnPropertyDescriptor(owner, key);
-  // An accessor's descriptor has no `value`, so it is refused as `undefined` without being run.
-  return descriptor?.enumerable ? copyAccountingData(descriptor.value, depth) : undefined;
+  // An accessor's descriptor has no `value`. It is refused without being run.
+  if (!descriptor?.enumerable || !('value' in descriptor)) return undefined;
+  return descriptor.value === undefined ? ABSENT : copyAccountingData(descriptor.value, depth);
 }
 
 function copyObject(value: object, depth: number): Copied {
@@ -27,7 +31,7 @@ function copyObject(value: object, depth: number): Copied {
   for (const key of keys) {
     const item = copyProperty(value, key, depth + 1);
     if (item === undefined) return undefined;
-    entries.push([key as string, item.value]);
+    if (item !== ABSENT) entries.push([key as string, item.value]);
   }
   return { value: Object.fromEntries(entries) };
 }
