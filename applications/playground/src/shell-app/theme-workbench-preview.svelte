@@ -218,7 +218,7 @@
     <div class="preview__field preview__field--wide">
       <Combobox
         id="theme-builder-preview-show"
-        label="Show"
+        aria-label="Show"
         presentation="picker"
         size="sm"
         placeholder="Everything"
@@ -231,6 +231,10 @@
         onValueChange={(next) => workbench.selectScene(next)}
       />
     </div>
+    <!-- On phones the same action sits beside Full preview under the scene. -->
+    {#if layout !== 'mobile' || !mounted}
+      <div class="preview__find">{@render findToggle()}</div>
+    {/if}
     <div class="preview__context" role="group" aria-label="Preview context">
       <SegmentedControl
         id="theme-builder-color-mode"
@@ -260,15 +264,6 @@
         />
       </div>
     </div>
-    <!--
-      Its own item in the bar, so it wraps to a row of its own rather than squeeze Motion. On a
-      phone it sits beside Full preview, under the strip it picks from. The server renders both
-      places, as it does the size bar, and the stylesheet shows the one for the width, so nothing
-      moves once the script knows the layout.
-    -->
-    {#if layout !== 'mobile' || !mounted}
-      <div class="preview__find">{@render findToggle()}</div>
-    {/if}
   </div>
   {#snippet findToggle()}
     <Button
@@ -395,6 +390,27 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  @media (min-width: 768px) and (max-width: 1199.98px) and (max-height: 680px) {
+    .preview__bar {
+      padding: 12px;
+    }
+    .preview__field--wide {
+      flex: 1 1 8rem;
+      max-width: 100%;
+    }
+    .preview__context {
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .preview__context .preview__field {
+      flex: 1 1 8rem;
+      min-width: 0;
+    }
+    .preview__stage .preview__frame {
+      min-height: 8rem;
+    }
   }
   .preview__notes {
     display: grid;

@@ -225,6 +225,42 @@ async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boole
   return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
 }
 
+for (const width of [768, 800]) {
+  test(`a short ${width}px window shows the selected color, its controls and a live preview together`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 450 });
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached();
+    await waitForPreviewApplied(page);
+
+    const value = page.locator('#theme-builder-color-accent-solid-text');
+    const apply = page.getByRole('button', { name: 'Apply', exact: true });
+    const scope = page.getByLabel('Apply to', { exact: true });
+    const scene = await previewFrame(page);
+    const project = scene.getByRole('heading', { name: 'Workspace overview' });
+    await expect(project).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-token-path="accent.solid"]')).toBeInViewport({ ratio: 1 });
+    await expect(value).toBeInViewport({ ratio: 1 });
+    await expect(scope).toBeInViewport({ ratio: 1 });
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    expect(await valueFieldClear(page)).toBe(true);
+    const save = (await page.getByTestId('save-state').boundingBox())!;
+    const menu = (await page.getByTestId('theme-name').boundingBox())!;
+    expect(save.y).toBeLessThan(menu.y + menu.height);
+
+    await scope.selectOption('color-mode');
+    const color = 'oklch(0.45 0.2 20)';
+    await value.fill(color);
+    await expect(apply).toBeEnabled();
+    await apply.click();
+    await waitForPreviewApplied(page);
+    await expect(
+      page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
+    ).toHaveText('oklch(45% 0.2 20)');
+  });
+}
+
 for (const size of [
   { width: 1280, height: 800 },
   { width: 1512, height: 806 },

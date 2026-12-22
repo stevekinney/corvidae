@@ -342,7 +342,7 @@
     <SearchField
       id="theme-builder-token-filter"
       aria-label="Search tokens"
-      placeholder="Search by name or property"
+      placeholder="Search tokens"
       size="sm"
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
@@ -522,6 +522,11 @@
     line-height: var(--cinder-leading-relaxed);
   }
   @media (min-width: 768px) {
+    /* Give the list a scrollable row even when enlarged controls fill the column. */
+    .tokens {
+      grid-template-rows: auto minmax(7rem, 1fr);
+      overflow: auto;
+    }
     .tokens__start {
       display: none;
     }
@@ -533,10 +538,10 @@
     gap: 6px;
   }
   .tokens__count {
-    margin-inline-start: auto;
+    flex: 1 1 min-content;
+    text-align: end;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
-    white-space: nowrap;
   }
   .tokens__none {
     margin: 0;

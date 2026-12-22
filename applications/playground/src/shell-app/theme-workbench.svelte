@@ -3,9 +3,8 @@
    * The theme builder workbench. One app bar, any draft notices, then the work itself, arranged
    * so a person can pick a token, change it, and see the effect without scrolling:
    *
-   * - 1200px and wider: three full-height columns, each scrolling on its own: the token list,
-   *   the preview, and the editor for the selected token.
-   * - 768px through 1199px: the token list beside a column holding the preview above the editor.
+   * - Wide and short landscape windows: three columns that scroll independently.
+   * - Taller tablets: the token list beside the preview and editor, stacked.
    * - Below 768px: the page scrolls. The preview is a strip pinned to the top (it can expand),
    *   the token list follows, and choosing a token opens its editor in a sheet from the bottom.
    *
@@ -83,8 +82,7 @@
   <ThemeWorkbenchToolbar {workbench} {controller} {layout} />
   <!-- What the page is for and the order to work in, for someone who has never seen it. -->
   <p class="lede" data-testid="theme-builder-lede">
-    Every Cinder component is drawn from tokens: named colors, type and spacing. Pick one, change
-    it, and watch the preview. Export gives you a CSS file.
+    Edit color, type and spacing tokens. Preview your changes, then export your theme as CSS.
   </p>
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
@@ -245,7 +243,7 @@
     }
     .stack {
       display: grid;
-      grid-template-rows: minmax(18rem, 48%) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 48%) minmax(0, 1fr);
     }
     .column--editor {
       /*
@@ -257,9 +255,11 @@
       border-block-start: 1px solid var(--cinder-border);
     }
   }
-  @media (min-width: 1200px) {
+  /* On a short tablet, stacking would leave only a heading or a sliver of the scene.
+     Keep the same three scroll areas as a desktop, with narrower side columns. */
+  @media (min-width: 1200px), (min-width: 768px) and (max-height: 680px) {
     .body {
-      grid-template-columns: 300px minmax(0, 1fr) 380px;
+      grid-template-columns: min(28%, 300px) minmax(0, 1fr) min(34%, 380px);
     }
     .stack {
       display: contents;

@@ -367,6 +367,17 @@
   .app-bar__more {
     display: none;
   }
+  @media (min-width: 768px) and (max-width: 959.98px) {
+    .app-bar {
+      padding-inline: 12px;
+      gap: 8px;
+    }
+    /* Reserve the width of the save state before deciding to wrap the toolbar. */
+    .app-bar__status {
+      flex-basis: 5rem;
+      min-width: 5rem;
+    }
+  }
   /*
    * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,
    * Export and More on the end. The page's title is read to screen readers and the lede below
