@@ -317,7 +317,7 @@ test('the preview stays at reading size and variant rows keep space between cont
   const preview = page.getByTestId('theme-preview-frame');
   expect(
     await preview.evaluate(
-      (element) => element.getBoundingClientRect().width / element.offsetWidth,
+      (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
     ),
   ).toBeCloseTo(1);
   for (const width of [320, 375, 1280]) {
