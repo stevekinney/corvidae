@@ -2852,10 +2852,15 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     );
   }
 
+  /** Starts whose instance has no id, so no record, until the engine answers. */
+  const startsUnderAKey = new Set<Promise<void>>();
+
   async function recordContributors(runId: string, ancestors = 0): Promise<void> {
     const contributors = options.contributors;
     if (contributors === undefined || ancestors > 64) return;
     try {
+      // The instance's own step may ask before its start has recorded who started it.
+      await Promise.all(startsUnderAKey);
       const state = await engine.get(runId);
       // Only a workflow of Bureau's: another run's record is written where it starts.
       if (state === null || !(await isWorkflowType(state.type))) return;
@@ -2902,6 +2907,8 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
   ): ReturnType<typeof engine.start> {
     const contributors = options.contributors;
     if (contributors === undefined) return engine.start(type, trigger, startOptions);
+    const key = startOptions?.idempotencyKey;
+    if (key !== undefined) return startUnderKey(type, trigger, startOptions, key, starter);
     const runId = options.runtime.identifiers.next('workflow-run');
     await contributors.beginPending(runId, await starter());
     let handle: Awaited<ReturnType<typeof engine.start>>;
@@ -2914,6 +2921,36 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     // An idempotency key answers the instance it started first, which keeps its own record.
     if (handle.id !== runId) await contributors.forget(runId);
     else await recordContributors(runId);
+    return handle;
+  }
+
+  /**
+   * COR-3422 — {@link startRecorded} for a start under an idempotency key, which the engine gives
+   * its own id: `starter` is recorded once the engine answers, and only on an instance this start
+   * may have created. One an earlier start created keeps the record it has, or has none.
+   */
+  async function startUnderKey(
+    type: string,
+    trigger: unknown,
+    startOptions: Parameters<typeof engine.start>[2],
+    key: string,
+    starter: () => Promise<Contribution>,
+  ): ReturnType<typeof engine.start> {
+    const people = await starter();
+    const recorded = Promise.withResolvers<void>();
+    startsUnderAKey.add(recorded.promise);
+    let handle: Awaited<ReturnType<typeof engine.start>>;
+    let created = false;
+    try {
+      const earlier = await engine.getByIdempotencyKey(key);
+      handle = await engine.start(type, trigger, startOptions);
+      created = earlier === null;
+      if (created) await options.contributors?.beginPending(handle.id, people);
+    } finally {
+      startsUnderAKey.delete(recorded.promise);
+      recorded.resolve();
+    }
+    if (created) await recordContributors(handle.id);
     return handle;
   }
 
