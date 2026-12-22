@@ -271,6 +271,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/mcp',
   '@lostgradient/node-host',
   '@lostgradient/process-lease',
+  '@lostgradient/personal-worker',
   '@lostgradient/codex-app-server',
   '@lostgradient/storage',
   '@lostgradient/storage-bun-sqlite',

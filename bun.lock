@@ -131,6 +131,24 @@
         "typescript": "catalog:",
       },
     },
+    "applications/personal-worker": {
+      "name": "@lostgradient/personal-worker",
+      "version": "0.0.0",
+      "bin": {
+        "corvidae-worker": "src/main.ts",
+      },
+      "dependencies": {
+        "@lostgradient/process-lease": "workspace:*",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "applications/playground": {
       "name": "@lostgradient/playground",
       "dependencies": {
@@ -7176,6 +7194,8 @@
     "@lostgradient/permission-matrix": ["@lostgradient/permission-matrix@workspace:components/permission-matrix"],
 
     "@lostgradient/person-card": ["@lostgradient/person-card@workspace:components/person-card"],
+
+    "@lostgradient/personal-worker": ["@lostgradient/personal-worker@workspace:applications/personal-worker"],
 
     "@lostgradient/phone-input": ["@lostgradient/phone-input@workspace:components/phone-input"],
 

@@ -1,0 +1,28 @@
+{
+  "name": "@lostgradient/personal-worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The personal Worker command: an isolated installation home, its status, and an exclusive instance guard.",
+  "type": "module",
+  "bin": {
+    "corvidae-worker": "src/main.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src",
+    "typecheck": "tsc --noEmit",
+    "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts'",
+    "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
+  },
+  "dependencies": {
+    "@lostgradient/process-lease": "workspace:*"
+  },
+  "devDependencies": {
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}
