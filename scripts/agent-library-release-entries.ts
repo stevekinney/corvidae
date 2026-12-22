@@ -90,7 +90,14 @@ export const releaseEntries = {
   'backchannel-svelte': backchannelSvelte.exports,
   'backchannel-mcp': backchannelMcp.exports,
   mcp: mcp.exports,
-  'model-connections': modelConnections.exports,
+  // The `./testing` and `./credential-store/testing` entries stay in the workspace for now: an entry
+  // is easy to add later and breaking to remove.
+  'model-connections': {
+    '.': modelConnections.exports['.'],
+    './chatgpt-account': modelConnections.exports['./chatgpt-account'],
+    './credential-store': modelConnections.exports['./credential-store'],
+    './sign-in-store': modelConnections.exports['./sign-in-store'],
+  },
   // The settings packages publish every manifest entry. Their `./ui` entries are Svelte components
   // with hand-written declarations, so the condition objects stay as they are.
   'api-key-settings': apiKeySettings.exports,

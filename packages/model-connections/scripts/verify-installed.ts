@@ -11,9 +11,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 import { catalog } from '../../../package.json';
+import { addWithBun, compileConsumer } from '../../../scripts/agent-library-consumer.ts';
 import { withWorker } from '../../../testing/workerd/src/index.ts';
-
-const typescriptCompiler = Bun.resolveSync('typescript/bin/tsc', import.meta.dir);
 
 // Runs unchanged under Node, Bun and workerd: it imports the root entry and nothing else.
 const connectionFixtures = `
@@ -82,11 +81,24 @@ import {
   createBungalowRecordStore,
   createSealedCredentialStore,
   CredentialStoreError,
+  type SealedRecordStore,
 } from '@lostgradient/model-connections/credential-store';
-import {
-  createFakeRecordStore,
-  runCredentialStoreConformance,
-} from '@lostgradient/model-connections/credential-store/testing';
+
+function memoryRecords(writable: boolean): SealedRecordStore {
+  const records = new Map<string, { text: string; revision: string }>();
+  return {
+    writable,
+    versioned: true,
+    read: async (name) => records.get(name),
+    write: async (name, text, expected) => {
+      const current = records.get(name);
+      if ((current?.revision ?? null) !== expected) return { ok: false, reason: 'conflict' };
+      const revision = String(Number(expected ?? 0) + 1);
+      records.set(name, { text, revision });
+      return { ok: true, revision };
+    },
+  };
+}
 
 async function refusal(work: () => unknown): Promise<string> {
   try {
@@ -99,21 +111,24 @@ async function refusal(work: () => unknown): Promise<string> {
 }
 
 export async function runCredentialFixtures(): Promise<string[]> {
-  const subject = createFakeRecordStore('versioned');
-  const report = await runCredentialStoreConformance(subject);
-  // Both refusals happen before anything is sealed or opened, so no key is ever used.
-  const keys = { current: { keyId: 'unused', cryptoKey: undefined as never } };
-  const readOnly = createSealedCredentialStore({
-    records: createFakeRecordStore('read-only').records,
-    keys,
-    workspaceId: 'workspace-1',
-  });
+  const cryptoKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+    'encrypt',
+    'decrypt',
+  ]);
+  const keys = { current: { keyId: 'candidate', cryptoKey } };
+  const open = (writable: boolean) =>
+    createSealedCredentialStore({
+      records: memoryRecords(writable),
+      keys,
+      workspaceId: 'workspace-1',
+    });
+  const key = 'outbound-credentials:user-1:workspace-1:provider:one';
+  const credentials = open(true);
+  await credentials.write(key, { kind: 'throwaway' }, undefined);
   return [
-    'conformance failures: ' + JSON.stringify(report.failed),
-    await refusal(() => readOnly.read('outbound-credentials:user-1:workspace-2:provider:one')),
-    await refusal(() =>
-      readOnly.write('outbound-credentials:user-1:workspace-1:provider:one', {}, undefined),
-    ),
+    'allowed: ' + JSON.stringify((await credentials.read(key))?.value),
+    await refusal(() => credentials.read('outbound-credentials:user-1:workspace-2:provider:one')),
+    await refusal(() => open(false).write(key, {}, undefined)),
     await refusal(() => createBungalowRecordStore(undefined as never)),
   ];
 }
@@ -123,15 +138,13 @@ const main = `
 import * as root from '@lostgradient/model-connections';
 import * as account from '@lostgradient/model-connections/chatgpt-account';
 import * as store from '@lostgradient/model-connections/credential-store';
-import * as storeTesting from '@lostgradient/model-connections/credential-store/testing';
 import * as signIn from '@lostgradient/model-connections/sign-in-store';
-import * as testing from '@lostgradient/model-connections/testing';
 import { runConnectionFixtures } from './connection-fixtures.js';
 import { runCredentialFixtures } from './credential-fixtures.js';
 
 console.log(
   JSON.stringify({
-    entries: [root, account, store, storeTesting, signIn, testing].map(
+    entries: [root, account, store, signIn].map(
       (entry) => Object.keys(entry).length > 0,
     ),
     connections: await runConnectionFixtures(),
@@ -179,10 +192,19 @@ try {
 }
 `;
 
+// Listing the root's namespace keeps every export in the bundle, so workerd loads every module the
+// entry has, not only the ones the fixtures call.
 const worker = `
+import * as root from '@lostgradient/model-connections';
 import { runConnectionFixtures } from './connection-fixtures.js';
 
-export default { fetch: async () => Response.json(await runConnectionFixtures()) };
+export default {
+  fetch: async () =>
+    Response.json({
+      exports: Object.keys(root).sort(),
+      connections: await runConnectionFixtures(),
+    }),
+};
 `;
 
 const expectedConnections = [
@@ -195,25 +217,48 @@ const expectedConnections = [
 ];
 
 const expected = {
-  entries: [true, true, true, true, true, true],
+  entries: [true, true, true, true],
   connections: expectedConnections,
   credentials: [
-    'conformance failures: []',
+    'allowed: {"kind":"throwaway"}',
     'refused:workspace-mismatch',
     'refused:read-only',
     'This adapter needs an open home from the optional @lostgradient/bungalow package. Install it and pass the home it opens.',
   ],
 };
 
-// Names that would tie the portable entry to one host. Comments are stripped before the search.
-const hostGlobals = /\b(?:Bun|window|document|localStorage|sessionStorage|navigator)\s*[.[]/u;
+/**
+ * Fails when the modules name a global a Worker lacks. TypeScript checks them with the language and
+ * the Web Worker globals alone, so `Buffer`, `process`, `require`, `Bun`, `window` and their like are
+ * names it cannot find, wherever they are used and however they are spelled.
+ */
+function assertNoHostGlobals(files: string[]): void {
+  const program = ts.createProgram(files, {
+    allowJs: true,
+    checkJs: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: [],
+    lib: ['lib.es2023.d.ts', 'lib.webworker.d.ts'],
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+  });
+  for (const file of files) {
+    for (const diagnostic of program.getSemanticDiagnostics(program.getSourceFile(file))) {
+      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n');
+      if (message.startsWith('Cannot find name')) {
+        throw new Error(`The portable entry uses a host global in ${file}: ${message}`);
+      }
+    }
+  }
+}
 
 /**
  * Walks the modules an installed entry loads and fails unless every one is a relative file of the
- * package: no Bun, Node or filesystem module, no dependency and no browser or Bun global.
+ * package: no Bun, Node or filesystem module, no dependency and no Node, Bun or page global.
  */
 export async function assertPortableModuleGraph(entry: string): Promise<string[]> {
-  const transpiler = new Bun.Transpiler({ loader: 'js' });
   const seen = new Set<string>();
   const queue = [resolve(entry)];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
@@ -226,9 +271,8 @@ export async function assertPortableModuleGraph(entry: string): Promise<string[]
       }
       queue.push(join(dirname(file), fileName));
     }
-    const used = hostGlobals.exec(transpiler.transformSync(source));
-    if (used) throw new Error(`The portable entry uses "${used[0]}" in ${file}`);
   }
+  assertNoHostGlobals([...seen]);
   return [...seen];
 }
 
@@ -242,28 +286,6 @@ async function writeFixtures(consumer: string): Promise<void> {
   for (const [name, source] of Object.entries(files)) {
     await Bun.write(join(consumer, name), source);
   }
-}
-
-/** Type-checks and emits the given files against the installed declarations, skipping none. */
-async function compile(consumer: string, include: string[]): Promise<void> {
-  await Bun.write(
-    join(consumer, 'tsconfig.json'),
-    JSON.stringify({
-      compilerOptions: {
-        strict: true,
-        skipLibCheck: false,
-        module: 'nodenext',
-        moduleResolution: 'nodenext',
-        target: 'es2022',
-        lib: ['es2023', 'dom'],
-        types: ['node'],
-        outDir: 'out',
-        rootDir: '.',
-      },
-      include,
-    }),
-  );
-  await $`node ${typescriptCompiler} -p tsconfig.json`.cwd(consumer);
 }
 
 /** Runs the Bungalow fixture without Bungalow and requires the failure to name the package. */
@@ -292,7 +314,7 @@ async function exerciseRuntime(
   await assertBungalowAbsent(consumer, run('bungalow'));
   if (integration.length === 0) return;
   await install(integration);
-  await compile(consumer, ['bungalow.ts']);
+  await compileConsumer(consumer, ['bungalow.ts']);
   deepStrictEqual(JSON.parse(await $`${run('bungalow')}`.cwd(consumer).text()), {
     written: true,
     stored: { kind: 'throwaway' },
@@ -311,7 +333,7 @@ export async function verifyInstalledModelConnections(
   // Node: the npm-installed consumer compiles the fixtures and runs what the compiler emitted.
   await npmInstall([nodeTypes]);
   await writeFixtures(consumer);
-  await compile(consumer, ['main.ts']);
+  await compileConsumer(consumer, ['main.ts']);
   // The Bungalow fixture cannot type-check without Bungalow; its JavaScript is emitted regardless.
   await Bun.write(
     join(consumer, 'out/bungalow.js'),
@@ -319,9 +341,9 @@ export async function verifyInstalledModelConnections(
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     }).outputText,
   );
-  await assertPortableModuleGraph(
-    join(consumer, 'node_modules/@lostgradient/model-connections/dist/index.js'),
-  );
+  const rootEntry = join(consumer, 'node_modules/@lostgradient/model-connections/dist/index.js');
+  await assertPortableModuleGraph(rootEntry);
+  const rootExports = Object.keys((await import(rootEntry)) as object).sort();
 
   // workerd, with no compatibility flag, so no Node builtin is there to lean on.
   await Bun.write(join(consumer, 'worker.ts'), worker);
@@ -340,7 +362,7 @@ export async function verifyInstalledModelConnections(
         },
         async ({ dispatchFetch }) => (await dispatchFetch('https://example.test/')).json(),
       ),
-      expectedConnections,
+      { exports: rootExports, connections: expectedConnections },
     );
   } finally {
     process.chdir(workingDirectory);
@@ -352,33 +374,14 @@ export async function verifyInstalledModelConnections(
   const bunConsumer = await mkdtemp(join(tmpdir(), 'corvidae-model-connections-bun-'));
   try {
     await Bun.write(join(bunConsumer, 'package.json'), '{"private":true,"type":"module"}');
-    const bunAdd = (packages: readonly string[]) =>
-      $`bun add --no-cache --ignore-scripts ${[...packages]}`.cwd(bunConsumer).quiet();
-    await bunAdd([tarball, nodeTypes]);
+    await addWithBun(bunConsumer, [tarball, nodeTypes]);
     await writeFixtures(bunConsumer);
-    await compile(bunConsumer, ['main.ts']);
-    // Bungalow names Hoard at a version no registry has, and Bun asks the registry for it even
-    // with the Hoard archive beside it, unless the consumer overrides it with that archive.
-    const bunAddIntegration = async (packages: readonly string[]) => {
-      const manifestPath = join(bunConsumer, 'package.json');
-      const manifest = (await Bun.file(manifestPath).json()) as Record<string, unknown>;
-      const overrides = await Promise.all(
-        packages.map(async (file) => {
-          const packed = await $`tar -xOzf ${file} package/package.json`.quiet().json();
-          return [(packed as { name: string }).name, 'file:' + file] as const;
-        }),
-      );
-      await Bun.write(
-        manifestPath,
-        JSON.stringify({ ...manifest, overrides: Object.fromEntries(overrides) }),
-      );
-      await bunAdd(packages);
-    };
+    await compileConsumer(bunConsumer, ['main.ts']);
     await exerciseRuntime(
       bunConsumer,
       (file) => ['bun', `${file}.ts`],
       integration,
-      bunAddIntegration,
+      (packages) => addWithBun(bunConsumer, packages),
     );
   } finally {
     await rm(bunConsumer, { recursive: true, force: true });

@@ -6,6 +6,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
+import { verifyInstalledCredentials } from '../packages/credentials/scripts/verify-installed.ts';
 import { verifyInstalledModelConnections } from '../packages/model-connections/scripts/verify-installed.ts';
 import { verifyInstalledAnthropic } from '../packages/operative-anthropic/scripts/verify-installed.ts';
 import { verifyInstalledOperative } from '../packages/operative/scripts/verify-installed.ts';
@@ -14,7 +15,9 @@ import { withWorker } from '../testing/workerd/src/index.ts';
 import {
   candidateReceiptSchema,
   checkCandidateArchive,
+  expectedArchiveOf,
   integrityOf,
+  packFromCommit,
   readSourceSha,
 } from './agent-library-candidate.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
@@ -61,9 +64,9 @@ const library = z
   .parse(positionals[0]);
 const tarballs = positionals.slice(1).map((file) => resolve(file));
 
-// A local candidate (COR-3240): `--pack <version>` packs it from a clean tree into `--outdir` and,
-// once it has passed every check, writes its receipt beside it. `--receipt` checks an archive against
-// a receipt written earlier.
+// A local candidate (COR-3240): `--pack <version>` packs it from the commit of a clean tree into
+// `--outdir` and, once it has passed every check, writes its receipt beside it. `--receipt` checks an
+// archive against a receipt written earlier.
 if (
   (values.pack !== undefined || values.receipt !== undefined) &&
   library !== 'model-connections'
@@ -92,7 +95,12 @@ if (values.pack !== undefined) {
   // command's to remove: `--outdir` may hold other files.
   await rm(receiptFile, { force: true });
   await rm(tarball, { force: true });
-  await $`bun ${join(import.meta.dir, 'pack-agent-library-release.ts')} --package ${library} --version ${values.pack} --outdir ${candidateDirectory}`.quiet();
+  await packFromCommit({
+    sourceSha,
+    library,
+    version: values.pack,
+    destination: candidateDirectory,
+  });
   tarballs.push(tarball);
   receipt = {
     name: libraryManifests[library].name,
@@ -105,15 +113,21 @@ if (values.pack !== undefined) {
 if (tarballs.length < 1 || tarballs.length > 4) {
   throw new Error('Pass the package tarball and optionally its unpublished dependency tarballs');
 }
-const [candidate] = tarballs;
-if (library === 'model-connections' && candidate !== undefined) {
-  await checkCandidateArchive({
-    tarball: candidate,
-    name: libraryManifests[library].name,
-    exportKeys: Object.keys(releaseEntries[library]),
-    receipt,
-    sourceSha,
-  });
+// Every archive these consumers install is scanned before it is installed.
+if (library === 'model-connections' || library === 'credentials') {
+  for (const [index, tarball] of tarballs.entries()) {
+    await checkCandidateArchive(
+      index === 0
+        ? {
+            tarball,
+            name: libraryManifests[library].name,
+            exportKeys: Object.keys(releaseEntries[library]),
+            receipt,
+            sourceSha,
+          }
+        : { tarball, ...(await expectedArchiveOf(tarball)) },
+    );
+  }
 }
 
 // Protokit published `@lostgradient/mcp` up to 0.2.6 before Corvidae took the package over. The
@@ -1817,6 +1831,7 @@ try {
     await Bun.write(verificationFile, tests.join('\n'));
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
+    if (library === 'credentials') await verifyInstalledCredentials(consumer, tarballs);
     // The provider scenarios run after the entry-point check, each as its own module under Node and
     // then Bun, so the installed tarball is the one exercised.
     const providerScenarios =
@@ -1846,10 +1861,7 @@ try {
   await rm(consumer, { recursive: true, force: true });
 }
 if (receipt !== undefined) {
-  if ((await readSourceSha()) !== receipt.sourceSha) {
-    throw new Error('Stale archive: the tree moved while the candidate was being verified');
-  }
-  // Written last, so no receipt on disk ever names a commit the command refused.
+  // Written last, so a run that fails or is interrupted leaves no receipt.
   if (values.pack !== undefined) {
     await Bun.write(receiptFile, JSON.stringify(receipt, undefined, 2) + '\n');
   }
