@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3235",
+  "branch": "steve/cor-3235-connection-sharing",
+  "checkedAt": "285c0a908416c1797a1c67a10aca24ea85aef66d",
+  "briefVersion": "40aa27ae4043",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "needs-decision",
+      "evidence": "Connection routes and dispatch are covered by connection-access.test.ts, connection-host-wiring.test.ts and the new workspace-conformance case; catalog rows still disclose that a ChatGPT sign-in exists."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "connection-access.test.ts use at dispatch, host-eligibility.test.ts COR-3235 block, chatgpt-plan.test.ts a call for a member."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Zero counts for denied cells, caller re-checked before writes and answers, canary scan in connection-access.test.ts."
+    }
+  ]
+}
