@@ -158,7 +158,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   ): Promise<import('@lostgradient/weft').ScheduleSummary | undefined> {
     definition = structuredClone(definition);
     // The caller's own options are read once, here, before the first await (COR-2545).
-    const actor = scheduleOptions?.actor;
+    const actor = actorNow(scheduleOptions?.actor);
     // COR-3421: a run whose tool creates the schedule is its editor, else whoever asked.
     const createdByRun = scheduleOptions?.createdByRun;
     const editor = editorOfActor(
@@ -347,7 +347,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const workflowInput: unknown = structuredClone(definition.workflowInput ?? null);
     const owner = ownerFromPrincipal(definition.principal, toBadRequest);
     // Who asks is read with the definition, before the first await (COR-2545).
-    const actor = options?.actor;
+    const actor = actorNow(options?.actor);
     const editor = editorOfActor(actor?.principal);
     if (!runtime.durable) return undefined;
     if (workspace !== undefined) {
@@ -602,6 +602,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleId: string,
     guard?: ScheduleRevisionGuard,
   ): Promise<true | undefined> {
+    guard = guardNow(guard);
     const durable = runtime.durable;
     if (!durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -641,6 +642,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleId: string,
     guard?: ScheduleRevisionGuard,
   ): Promise<true | undefined> {
+    guard = guardNow(guard);
     const durable = runtime.durable;
     if (!durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -1005,6 +1007,18 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     }
   }
 
+  /**
+   * COR-3421 — who asks, copied: an entry point reads it before its first await, so its audit entry
+   * and its editor name the same caller, whatever the caller does with its object afterwards.
+   */
+  function actorNow(actor: ScheduleActor | undefined): ScheduleActor | undefined {
+    return actor === undefined ? undefined : pendingActorOf(actor);
+  }
+
+  function guardNow(guard: ScheduleRevisionGuard | undefined): ScheduleRevisionGuard | undefined {
+    return guard?.actor === undefined ? guard : { ...guard, actor: pendingActorOf(guard.actor) };
+  }
+
   /** The actor as the pending record keeps it, with no key an absent panel would leave as `undefined`. */
   function pendingActorOf(actor: ScheduleActor): { principal: string; panelUri?: string } {
     return {
@@ -1100,7 +1114,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     // given, not as it is after the first await.
     update = structuredClone(update);
     // Who asks is read with it, before the first await, for the audit entry written after the commit.
-    const actor = guard?.actor;
+    const actor = actorNow(guard?.actor);
     const editor = editorOfActor(actor?.principal);
     if (update.overlap !== undefined && update.overlap !== 'skip' && update.overlap !== 'allow') {
       throw new BureauError(
