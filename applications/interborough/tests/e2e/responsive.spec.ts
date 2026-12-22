@@ -990,7 +990,7 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
   test(`${pattern} keeps revision and updated readable at doubled text`, async ({ page }) => {
     await settle(page, pattern, 1280);
     const table = page.locator('table.weft-workflows-table');
-    await expect(table.locator('tbody time').first()).toBeVisible();
+    await expect(table.locator('tbody .weft-workflows-table__time').first()).toBeVisible();
     await page.evaluate(() => {
       const elements = [...document.querySelectorAll('body *')];
       const sizes = elements.map((item) => Number.parseFloat(getComputedStyle(item).fontSize));
@@ -1003,6 +1003,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       const revision = headers.find((header) => header.textContent?.trim() === 'Revision');
       const updated = headers.find((header) => header.textContent?.trim() === 'Updated');
       if (!revision || !updated) throw new Error('Workflow headers are missing');
+      const rows = [...element.querySelectorAll('tbody tr')];
+      const times = [...element.querySelectorAll('tbody .weft-workflows-table__time')];
       const textBox = (node: Element) => {
         const range = document.createRange();
         range.selectNodeContents(node);
@@ -1010,25 +1012,37 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       };
       return {
         separation: textBox(updated).left - textBox(revision).right,
-        headersFit: headers.every((header) => {
-          const text = textBox(header);
-          const bounds = header.getBoundingClientRect();
-          return text.left >= bounds.left && text.right <= bounds.right;
-        }),
-        statusesFit: [...element.querySelectorAll('tbody tr')].every((row) => {
-          const cell = row.querySelector('[data-cinder-stack="status"]');
-          if (!cell) return false;
-          const text = textBox(cell);
-          const bounds = cell.getBoundingClientRect();
-          return text.left >= bounds.left && text.right <= bounds.right;
-        }),
-        timesFit: [...element.querySelectorAll('tbody time')].every((time) => {
-          const cell = time.closest('td');
-          if (!cell) return false;
-          const text = textBox(time);
-          const bounds = cell.getBoundingClientRect();
-          return text.left >= bounds.left && text.right <= bounds.right;
-        }),
+        headersFit: headers
+          .filter((header) => header.textContent?.trim())
+          .every((header) => {
+            const text = textBox(header);
+            const bounds = header.getBoundingClientRect();
+            return text.left >= bounds.left && text.right <= bounds.right;
+          }),
+        statusesFit:
+          rows.length > 0 &&
+          rows.every((row) => {
+            const cell = row.querySelector('[data-cinder-stack="status"]');
+            if (!cell) return false;
+            const text = textBox(cell);
+            const bounds = cell.getBoundingClientRect();
+            return text.left >= bounds.left && text.right <= bounds.right;
+          }),
+        timesFit:
+          times.length === rows.length &&
+          times.length > 0 &&
+          times.every((time) => {
+            const cell = time.closest('td');
+            const visibleText = [...time.childNodes].find(
+              (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+            );
+            if (!cell || !visibleText) return false;
+            const range = document.createRange();
+            range.selectNodeContents(visibleText);
+            const text = range.getBoundingClientRect();
+            const bounds = cell.getBoundingClientRect();
+            return text.left >= bounds.left && text.right <= bounds.right;
+          }),
       };
     });
     expect(result.separation).toBeGreaterThan(0);
