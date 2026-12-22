@@ -226,9 +226,8 @@ export const RUN_LOGS_COPY = {
   listLabel: 'Log lines',
   truncated: 'Cut short',
   truncatedTitle: 'The message was longer than the log keeps, so the end of it is missing.',
-  emptyTitle: 'Nothing was logged',
-  emptyDescription:
-    'This run has not logged anything. Lines are kept with the run for a limited time, so an old run may have lost them.',
+  emptyTitle: 'No log lines available',
+  emptyDescription: 'The run may have logged nothing, or its log lines may have expired.',
   dropped: (count: number): string =>
     count === 1
       ? '1 older line was removed to stay within the limit.'
