@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, symlink } from 'node:fs/promises';
+import { cp, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /**
@@ -30,8 +30,9 @@ export function isTestArtifact(path: string): boolean {
  * Give the isolated build only the packages it bundles. An isolated installation places them
  * in the vendored workspaces, while a hoisted installation can place them at the repository root.
  * Search in staging order, with the root last so it cannot shadow a workspace's installation.
+ * Copy the bundle inputs so Bun's source comments resolve inside the staging directory.
  */
-export async function linkBundledDependencies(
+export async function copyBundledDependencies(
   scratch: string,
   roots: readonly string[],
   dependencies: readonly string[],
@@ -39,8 +40,8 @@ export async function linkBundledDependencies(
   for (const name of dependencies) {
     const installed = roots.map((root) => join(root, 'node_modules', name)).find(existsSync);
     if (!installed) throw new Error(`Missing bundled dependency: ${name}`);
-    const link = join(scratch, 'node_modules', name);
-    await mkdir(dirname(link), { recursive: true });
-    await symlink(installed, link, 'dir');
+    const destination = join(scratch, 'node_modules', name);
+    await mkdir(dirname(destination), { recursive: true });
+    await cp(installed, destination, { recursive: true, dereference: true });
   }
 }

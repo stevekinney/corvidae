@@ -17,9 +17,9 @@ import { emitDeclarationsForPackages } from '../packages/component-tooling/scrip
 import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
+  copyBundledDependencies,
   isExampleDirectory,
   isTestArtifact,
-  linkBundledDependencies,
 } from './cinder-release-files.ts';
 import {
   assertPackagePath,
@@ -509,7 +509,7 @@ try {
   // the stage resolves the build's third-party imports through the workspace's `node_modules`.
   const sourceRoot = isCinder ? stage : workspaceRoot;
   if (isCinder) {
-    await linkBundledDependencies(
+    await copyBundledDependencies(
       scratch,
       [
         workspaceRoot,

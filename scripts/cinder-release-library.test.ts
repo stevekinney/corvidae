@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import tokensManifest from '../components/tokens/package.json';
 import {
   rejectionOf,
   throwingRejectionOf,
 } from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
+  copyBundledDependencies,
   isExampleDirectory,
   isTestArtifact,
-  linkBundledDependencies,
 } from './cinder-release-files.ts';
 import {
   editorEntries,
@@ -33,7 +34,6 @@ import {
   workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
-import tokensManifest from '../components/tokens/package.json';
 
 const scratches: string[] = [];
 
@@ -62,15 +62,19 @@ test('the bundled package resolves locally first and falls back to the hoisted i
     ['other', 'hoisted'],
   ] as const) {
     const scratch = await stage({});
-    await linkBundledDependencies(scratch, [join(root, workspace), root], ['@icons/core']);
+    await copyBundledDependencies(scratch, [join(root, workspace), root], ['@icons/core']);
     expect(await Bun.file(join(scratch, 'node_modules/@icons/core/index.js')).text()).toBe(
       `export default "${expected}";`,
     );
+    // Bun records the real source path in emitted module comments. Resolving outside
+    // the release directory would leak the build checkout into the tarball.
+    const staged = join('node_modules', '@icons', 'core', 'index.js');
+    expect(await realpath(join(scratch, staged))).toBe(join(await realpath(scratch), staged));
     expect(await Bun.file(join(scratch, 'node_modules/unrelated/index.js')).exists()).toBe(false);
   }
   const empty = await stage({});
   expect(
-    await throwingRejectionOf(linkBundledDependencies(empty, [empty], ['@icons/core'])),
+    await throwingRejectionOf(copyBundledDependencies(empty, [empty], ['@icons/core'])),
   ).toThrow('@icons/core');
 });
 
