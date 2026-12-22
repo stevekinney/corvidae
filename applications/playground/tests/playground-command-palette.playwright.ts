@@ -672,7 +672,7 @@ test('component search stays in place through open, typing and close with classi
   const page = await browser.newPage({ baseURL });
   await observePage(page);
   for (const width of [375, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/');
     await expect(trigger(page)).toHaveAttribute('data-component-search-listening', '');
     const layout = () =>
