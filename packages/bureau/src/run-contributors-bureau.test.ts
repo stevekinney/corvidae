@@ -2,13 +2,20 @@
  * COR-3422 — who `bureau.contributorsOf` says shaped a run, for each way a run starts, and what it
  * says when a definition is edited between being read and the run being recorded.
  */
-import { definePlugin, type PluginTriggerContext } from '@lostgradient/interborough-plugin';
-import { type BackendDescriptor, createAgent, type GenerateContext } from '@lostgradient/operative';
-import { createTool } from 'armorer';
-import { waitUntil } from '@lostgradient/testing/wait-until';
-import { withBackendDescriptors } from '@lostgradient/operative';
-import { defineTrigger } from '@lostgradient/interborough-plugin';
+import {
+  definePlugin,
+  defineTrigger,
+  type PluginTriggerContext,
+} from '@lostgradient/interborough-plugin';
+import {
+  type BackendDescriptor,
+  createAgent,
+  type GenerateContext,
+  withBackendDescriptors,
+} from '@lostgradient/operative';
 import { MemoryStorage } from '@lostgradient/storage';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createTool } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
@@ -133,6 +140,44 @@ async function ran(world: EditorWorld, agentName: string, principal?: string) {
   return { id: task.id, task, answer: await world.bureau.contributorsOf(task.id) };
 }
 
+async function answerOf(world: EditorWorld, agentName: string, principal?: string) {
+  const { answer } = await ran(world, agentName, principal);
+  return answer;
+}
+
+/** `writer`, which calls a tool, then fails; a continuation of that turn finishes it. */
+function failingWriter() {
+  return createAgent({
+    name: 'writer',
+    tools: {
+      noop: createTool({
+        name: 'noop',
+        description: 'Does nothing',
+        input: z.object({}),
+        execute: async () => 'ok',
+      }),
+    },
+    generate: async (context) => {
+      if (context.conversation.current.ids.at(-1)?.endsWith(':continuation')) {
+        return { content: 'and on.', toolCalls: [] };
+      }
+      const last = context.conversation.getMessages().at(-1);
+      if (last?.toolResult !== undefined) throw new Error('the model failed');
+      return { content: '', toolCalls: [{ name: 'noop', arguments: {} }] };
+    },
+  });
+}
+
+/** Starts a turn of `writer` for `ALICE` that fails after its tool call. */
+async function failedTurn(world: EditorWorld) {
+  const failed = await world.bureau.tasks.start('writer', 'go', { principal: ALICE });
+  await waitUntil(async () => {
+    const session = await world.bureau.contexts.get(failed.contextId);
+    return session?.metadata['lastRunStatus'] === 'error';
+  });
+  return failed;
+}
+
 /** The runs of `agentName` the engine holds, once there is one. */
 async function engineRun(world: EditorWorld, type: string) {
   const engine = world.bureau.durableEngine()!;
@@ -156,25 +201,25 @@ async function answerOnceRecorded(world: EditorWorld, runId: string) {
 describe('a chat run', () => {
   it('names who started it, and nobody for the deployment’s own agent', async () => {
     const world = await start();
-    expect((await ran(world, 'writer', ALICE)).answer).toEqual(known(ALICE));
-    expect((await ran(world, 'writer')).answer).toEqual(known());
+    expect(await answerOf(world, 'writer', ALICE)).toEqual(known(ALICE));
+    expect(await answerOf(world, 'writer')).toEqual(known());
   });
 
   it('names the editor of the agent beside who started it', async () => {
     const world = await start();
     await overrideAgent(world, 'writer', BOB);
-    expect((await ran(world, 'writer', ALICE)).answer).toEqual(known(ALICE, BOB));
+    expect(await answerOf(world, 'writer', ALICE)).toEqual(known(ALICE, BOB));
     await world.bureau.agents.create('researcher', agentDefinition(), { savedBy: CAROL });
-    expect((await ran(world, 'researcher', ALICE)).answer).toEqual(known(ALICE, CAROL));
+    expect(await answerOf(world, 'researcher', ALICE)).toEqual(known(ALICE, CAROL));
   });
 
   it('is not fully known when nobody can name an editor', async () => {
     const world = await start();
     await overrideAgent(world, 'writer', 'anonymous:local');
-    expect((await ran(world, 'writer', ALICE)).answer).toEqual(UNKNOWN);
+    expect(await answerOf(world, 'writer', ALICE)).toEqual(UNKNOWN);
     world.agentSource.set('byhand', `---\nmodel: ${KNOWN_MODEL}\n---\nHi.\n`);
     await world.bureau.agents.refresh();
-    expect((await ran(world, 'byhand', ALICE)).answer).toEqual(UNKNOWN);
+    expect(await answerOf(world, 'byhand', ALICE)).toEqual(UNKNOWN);
   });
 
   it('names whoever saved each version that has the pinned overrides', async () => {
@@ -182,7 +227,7 @@ describe('a chat run', () => {
     await overrideAgent(world, 'writer', BOB, 'One.');
     await overrideAgent(world, 'writer', CAROL, 'Two.');
     await overrideAgent(world, 'writer', DAVE, 'One.');
-    expect((await ran(world, 'writer', ALICE)).answer).toEqual(known(ALICE, BOB, DAVE));
+    expect(await answerOf(world, 'writer', ALICE)).toEqual(known(ALICE, BOB, DAVE));
   });
 
   it.each([
@@ -217,37 +262,9 @@ describe('a chat run', () => {
   });
 
   it('that resumes a failed turn holds that turn’s people too', async () => {
-    const world = await start({
-      overrides: {
-        agents: {
-          writer: createAgent({
-            name: 'writer',
-            tools: {
-              noop: createTool({
-                name: 'noop',
-                description: 'Does nothing',
-                input: z.object({}),
-                execute: async () => 'ok',
-              }),
-            },
-            generate: async (context) => {
-              const messages = context.conversation.getMessages();
-              if (context.conversation.current.ids.at(-1)?.endsWith(':continuation')) {
-                return { content: 'and on.', toolCalls: [] };
-              }
-              if (messages.at(-1)?.toolResult !== undefined) throw new Error('the model failed');
-              return { content: '', toolCalls: [{ name: 'noop', arguments: {} }] };
-            },
-          }),
-        },
-      },
-    });
+    const world = await start({ overrides: { agents: { writer: failingWriter() } } });
     await overrideAgent(world, 'writer', BOB);
-    const failed = await world.bureau.tasks.start('writer', 'go', { principal: ALICE });
-    await waitUntil(async () => {
-      const session = await world.bureau.contexts.get(failed.contextId);
-      return session?.metadata['lastRunStatus'] === 'error';
-    });
+    const failed = await failedTurn(world);
     // Only the failed turn ran on what Bob saved: the continuation holds him through that turn.
     await overrideAgent(world, 'writer', CAROL);
     const resumed = await world.bureau.contexts.resumeTurn(failed.contextId, {
@@ -260,6 +277,27 @@ describe('a chat run', () => {
       return session?.metadata['lastRunStatus'] === 'completed';
     });
     expect(await world.bureau.contributorsOf(resumed.runId)).toEqual(known(ALICE, BOB, CAROL));
+  });
+});
+
+describe('the continuation of a decided review', () => {
+  it('holds the people of the run it answers', async () => {
+    const world = await start({ overrides: { agents: { writer: failingWriter() } } });
+    await overrideAgent(world, 'writer', BOB);
+    const first = await failedTurn(world);
+    await overrideAgent(world, 'writer', CAROL);
+    // The command id a review continuation starts under, over a conversation that ends in a
+    // tool result as a decided approval's does.
+    const next = await world.bureau.tasks.start(
+      'writer',
+      { continue: true },
+      {
+        contextId: first.contextId,
+        principal: ALICE,
+        commandId: `review-continuation:${first.contextId}:${first.id}`,
+      },
+    );
+    expect(await world.bureau.contributorsOf(next.id)).toEqual(known(ALICE, BOB, CAROL));
   });
 });
 
@@ -376,7 +414,7 @@ describe('a workflow instance', () => {
     const startRun = engine.start.bind(engine);
     let edited = false;
     // Between the engine pinning the revision and the run being recorded, the file is saved again.
-    engine.start = (async (...parameters: Parameters<typeof startRun>) => {
+    engine.start = async (...parameters: Parameters<typeof startRun>) => {
       const handle = await startRun(...parameters);
       if (!edited) {
         edited = true;
@@ -391,7 +429,7 @@ describe('a workflow instance', () => {
         );
       }
       return handle;
-    }) as typeof engine.start;
+    };
     const { runId } = await world.bureau.workflows!.start('digest', { owner: ALICE });
     expect(edited).toBe(true);
     expect(await answerOnceRecorded(world, runId)).toEqual(known(ALICE, BOB));
@@ -646,9 +684,9 @@ describe('an editor that is a run', () => {
     const world = await start();
     const author = await ran(world, 'writer', CAROL);
     await overrideAgent(world, 'helper', `agent-run:${author.id}`);
-    expect((await ran(world, 'helper', ALICE)).answer).toEqual(known(ALICE, CAROL));
+    expect(await answerOf(world, 'helper', ALICE)).toEqual(known(ALICE, CAROL));
     await overrideAgent(world, 'helper', 'agent-run:gone', 'again');
-    expect((await ran(world, 'helper', ALICE)).answer).toEqual(UNKNOWN);
+    expect(await answerOf(world, 'helper', ALICE)).toEqual(UNKNOWN);
   });
 });
 

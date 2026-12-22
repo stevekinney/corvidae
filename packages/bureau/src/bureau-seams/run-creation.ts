@@ -39,6 +39,7 @@ import {
 import { describeDefinitionDrift } from '../agent-definition-pin';
 import { combineContributions } from '../run-contributors';
 import { definitionUseOf } from '../run-definition-contributors';
+import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
 import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
@@ -802,6 +803,42 @@ export function createRunCreation<D extends AgentDefinitions>(
     return { agentName, sessionAgent: resolution.run, triedRun };
   }
 
+  /**
+   * COR-3422 — records who shaped run `runId`: who started it, the editors of the definition it
+   * was resolved from, and everyone on the run it takes up, which is the stopped turn a resume
+   * continues or the run whose decided approvals a review continuation answers.
+   */
+  async function recordRunContributors(
+    runId: string,
+    sessionId: string,
+    agentName: string,
+    sessionAgent: SessionAgentRun,
+    takenUp: {
+      readonly startedBy: string | undefined;
+      readonly continuesRunId: string | undefined;
+      readonly commandId: string | undefined;
+    },
+  ): Promise<void> {
+    const commandId =
+      typeof takenUp.commandId === 'string' ? takenUp.commandId.trim() : takenUp.commandId;
+    await core.runContributors.begin(
+      runId,
+      combineContributions(
+        await core.runContributors.starterContribution(takenUp.startedBy, runId),
+        await core.agentContributors(definitionUseOf(agentName, sessionAgent), runId),
+      ),
+      takenUp.continuesRunId ?? continuedRunOf(commandId, sessionId),
+    );
+  }
+
+  /**
+   * COR-3422 — the record goes with a run that never was. A reserved id is retried under the same
+   * name, and its retry adds to the record instead.
+   */
+  async function forgetRunContributors(runId: string, reservation: unknown): Promise<void> {
+    if (reservation === undefined) await core.runContributors.forget(runId);
+  }
+
   async function createRunFromRequest(
     request: CreateRunRequest & SessionTaskFields,
   ): Promise<CreatedRunSummary> {
@@ -815,8 +852,11 @@ export function createRunCreation<D extends AgentDefinitions>(
     const owner = ownerFromPrincipal(request.principal, toBadRequest);
     core.assertRunAdmissionOpen('run');
     // COR-3422 — who started it and what it takes up, read before the first await.
-    const startedBy = request.principal;
-    const { continuesRunId } = request;
+    const takenUp = {
+      startedBy: request.principal,
+      continuesRunId: request.continuesRunId,
+      commandId: request.runCreationRequestId,
+    };
 
     requireLedgerForRequest(request);
     assertReservedStartCapability(
@@ -1077,14 +1117,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       // COR-3422 — who shaped this run, recorded before anything of it can act: who started it,
       // and the editors of the definition it was resolved from. It is recorded before the session
       // names the run, so no storage is awaited between the run's promotion and its start.
-      await core.runContributors.begin(
-        runId,
-        combineContributions(
-          await core.runContributors.starterContribution(startedBy, runId),
-          await core.agentContributors(definitionUseOf(agentName, sessionAgent), runId),
-        ),
-        continuesRunId,
-      );
+      await recordRunContributors(runId, sessionId, agentName, sessionAgent, takenUp);
       const sessionMetadata = () => ({
         lastRunId: runId,
         ordinaryRunId: ordinaryRunProvenance(taskOrigin, agentName, runId),
@@ -2002,9 +2035,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       // never-registered path's full cleanup.
       if (!registeredForRecovery) {
         runAttribution.delete(runId);
-        // COR-3422: the record goes with the run that never was. A reserved id is retried under
-        // the same name, and its retry adds to the record instead.
-        if (request.reservation === undefined) await core.runContributors.forget(runId);
+        await forgetRunContributors(runId, request.reservation);
       }
       // COR-424: no acknowledged run resulted, so the claim is released and a
       // retry starts afresh. That includes a run registered here whose

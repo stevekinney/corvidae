@@ -38,7 +38,7 @@ import type { DiagnosticSink } from './bureau-types/options';
 const RUN_CONTRIBUTORS_KEY_PREFIX = 'bureau-run-contributors:v1:';
 
 /** The most people a run records. One more reads as not fully known, never as a shorter list. */
-export const MAXIMUM_RUN_CONTRIBUTORS = 64;
+const MAXIMUM_RUN_CONTRIBUTORS = 64;
 
 /** The most runs that may have started one another above a run. */
 const MAXIMUM_ANCESTORS = 64;
@@ -396,7 +396,7 @@ export function createRunContributorStore(
           );
         });
       };
-      const work = recording(runId, record).then(() => {
+      const work: Promise<void> = recording(runId, record).finally(() => {
         if (beginning.get(runId) === work) beginning.delete(runId);
       });
       beginning.set(runId, work);

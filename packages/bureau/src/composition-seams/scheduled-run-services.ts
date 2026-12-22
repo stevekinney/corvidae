@@ -126,6 +126,28 @@ export interface ScheduledRunServicesPeers {
 }
 
 /**
+ * COR-3422 — what a launched fire was resolved from. The engine tells the revision only as the
+ * fire is launched, never to its recovery, which therefore records nothing.
+ */
+function firedDefinitions(
+  info: WorkflowServicesResolverInfo,
+  agentName: string,
+  agent: SessionAgentRun | undefined,
+): Pick<ScheduledFireServicesNotice, 'definitions'> {
+  const scheduleRevision = info.schedule?.revision;
+  if (info.schedule === undefined || scheduleRevision === undefined) return {};
+  return {
+    definitions: {
+      scheduleId: info.schedule.id,
+      scheduleRevision,
+      manual: info.schedule.manual === true,
+      input: info.input,
+      agent: definitionUseOf(agentName, agent),
+    },
+  };
+}
+
+/**
  * Builds the scheduled run services of one composition. Synchronous, and registers nothing.
  */
 export function createScheduledRunServices(
@@ -977,25 +999,13 @@ export function createScheduledRunServices(
     humanInputServices.current = services;
     // Scheduled fires have no interactive ActiveRun surface. The recovery hook
     // monitors them without attaching live event forwarding.
-    // COR-3422: the revision is told only as the fire is launched, never to its recovery.
-    const scheduleRevision = info.schedule?.revision;
     await reportScheduledServices(
       {
         runId,
         sessionId,
         agentName,
         requestContext,
-        ...(info.schedule === undefined || scheduleRevision === undefined
-          ? {}
-          : {
-              definitions: {
-                scheduleId: info.schedule.id,
-                scheduleRevision,
-                manual: info.schedule.manual === true,
-                input: info.input,
-                agent: definitionUseOf(agentName, fireAgent),
-              },
-            }),
+        ...firedDefinitions(info, agentName, fireAgent),
       },
       services,
     );

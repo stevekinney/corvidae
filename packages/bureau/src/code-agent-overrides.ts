@@ -485,7 +485,8 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
       if (!isCodeAgent(id)) return undefined;
       // The oldest versions are the ones removed, so the version a run was resolved from, the
       // newest then, is among these.
-      const matching = (await store.list(id)).filter((record) => record.hash === hash);
+      const listed = await store.list(id);
+      const matching = listed.filter((record) => record.hash === hash);
       if (matching.length === 0) {
         // The host's own code and its plugins', when the overrides are none and no save made them:
         // which only a history with nothing removed can say.

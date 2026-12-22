@@ -7,7 +7,6 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   createRunContributorStore,
-  MAXIMUM_RUN_CONTRIBUTORS,
   type RunContributors,
   type RunContributorStore,
 } from './run-contributors.ts';
@@ -114,9 +113,9 @@ describe('the stored form', () => {
 describe('what a run records', () => {
   it('keeps at most 64 people, and names none past them', async () => {
     const { store } = open();
-    const people = Array.from({ length: MAXIMUM_RUN_CONTRIBUTORS }, (_, i) => `p${i}`);
+    const people = Array.from({ length: 64 }, (_, i) => `p${i}`);
     await store.begin('full', people);
-    expect((await answer(store, 'full')).known).toBe(true);
+    expect(await answer(store, 'full')).toMatchObject({ known: true });
     await store.begin('child', ['one-more'], 'full');
     expect(await answer(store, 'child')).toEqual(UNKNOWN);
     await store.extend('full', ['one-more']);
