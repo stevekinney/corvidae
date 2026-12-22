@@ -19,17 +19,19 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-test('cached discovery rejects symlink ancestors and observes absent paths', () => {
+test('cached discovery rejects symlink ancestors and observes absent paths', async () => {
   const root = mkdtempSync(join(scratch, 'resolver-'));
   directories.push(root);
   mkdirSync(join(root, 'nested'));
   writeFileSync(join(root, 'nested/file'), 'content');
   symlinkSync(join(root, 'nested'), join(root, 'link'));
   const { lookup } = createDiscoveryResolver(root);
-  expect(lookup('nested/file').exists).toBe(true);
-  expect(lookup('nested/missing/child').exists).toBe(false);
-  expect(() => lookup('link/file')).toThrow();
-  expect(() => lookup('../outside')).toThrow();
+  const file = await lookup('nested/file');
+  expect(file.exists).toBe(true);
+  const missing = await lookup('nested/missing/child');
+  expect(missing.exists).toBe(false);
+  await expect(lookup('link/file')).rejects.toThrow();
+  await expect(lookup('../outside')).rejects.toThrow();
   for (const invalid of [
     'nested/../file',
     'nested/./file',
@@ -39,18 +41,37 @@ test('cached discovery rejects symlink ancestors and observes absent paths', () 
     '/nested/file',
     'C:outside',
   ]) {
-    expect(() => lookup(invalid)).toThrow();
+    await expect(lookup(invalid)).rejects.toThrow();
   }
-  expect(() => lookup('nested/file/child')).toThrow();
+  await expect(lookup('nested/file/child')).rejects.toThrow();
 });
 
-test('discovery paths cannot escape through a symlink or traversal', () => {
+test('discovery paths cannot escape through a symlink or traversal', async () => {
   const root = mkdtempSync(join(scratch, 'boundary-'));
   directories.push(root);
   symlinkSync(scratch, join(root, 'outside'));
   const { lookup } = createDiscoveryResolver(root);
-  expect(() => lookup('../outside')).toThrow();
-  expect(() => lookup('outside')).toThrow();
+  await expect(lookup('../outside')).rejects.toThrow();
+  await expect(lookup('outside')).rejects.toThrow();
+});
+
+test('concurrent discovery observes the same directory until the next validation', async () => {
+  const root = mkdtempSync(join(scratch, 'directory-snapshot-'));
+  directories.push(root);
+  mkdirSync(join(root, 'src'));
+  writeFileSync(join(root, 'src/first'), '');
+  const resolver = createDiscoveryResolver(root);
+  const [first, second] = await Promise.all([
+    resolver.lookup('src/first'),
+    resolver.lookup('src/second'),
+  ]);
+  expect(first.exists).toBe(true);
+  expect(second.exists).toBe(false);
+  writeFileSync(join(root, 'src/third'), '');
+  const current = await resolver.lookup('src/third');
+  expect(current.exists).toBe(false);
+  const next = await createDiscoveryResolver(root).lookup('src/third');
+  expect(next.exists).toBe(true);
 });
 
 test('discovery detects recursive membership and optional path changes', async () => {

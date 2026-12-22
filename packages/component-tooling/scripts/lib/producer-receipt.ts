@@ -131,9 +131,9 @@ export async function collectionProofFast(
           names.has(entry.path)
         )
           throw new Error('Invalid producer file evidence');
-        const resolved = resolver.lookup(entry.path);
-        if (!resolved.exists) throw new Error('Producer file is missing');
         names.add(entry.path);
+        const resolved = await resolver.lookup(entry.path);
+        if (!resolved.exists) throw new Error('Producer file is missing');
         const bytes = await Bun.file(resolved.path).bytes();
         if (Bun.SHA256.hash(bytes, 'hex') !== entry.hash) throw new Error('Producer file changed');
       }
