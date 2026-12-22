@@ -497,26 +497,12 @@ const tokenVersionSource = `export const VERSION = ${tokenVersionLiteral};\n`;
 /**
  * Cinder vendors the sources of the tokens, foundation and family workspaces beside its own, and the
  * build resolves their third-party imports from here. Core no longer lists a package only a vendored
- * workspace imports (`@lucide/svelte`), so each workspace's installed packages are staged in one
- * `node_modules`, the first workspace listed winning a name. Bundled dependencies are copied so
- * Bun's chunk source paths stay within the scratch tree; external dependencies can remain linked.
+ * workspace imports (`@lucide/svelte`), so each workspace's installed packages are linked into one
+ * `node_modules`, the first workspace listed winning a name.
  */
-const bundledDependencies = new Set(['@lucide/svelte']);
 async function linkVendoredNodeModules(scratchRoot: string, workspaces: string[]): Promise<void> {
   const target = join(scratchRoot, 'node_modules');
   await mkdir(target);
-  async function stageDependency(
-    packageName: string,
-    source: string,
-    destination: string,
-  ): Promise<void> {
-    if (existsSync(destination)) return;
-    if (bundledDependencies.has(packageName)) {
-      await cp(source, destination, { recursive: true, dereference: true });
-    } else {
-      await symlink(source, destination);
-    }
-  }
   for (const workspace of workspaces) {
     const installed = join(workspace, 'node_modules');
     if (!existsSync(installed)) continue;
@@ -525,15 +511,13 @@ async function linkVendoredNodeModules(scratchRoot: string, workspaces: string[]
       if (entry.name.startsWith('@')) {
         await mkdir(join(target, entry.name), { recursive: true });
         for (const scoped of readdirSync(join(installed, entry.name))) {
-          await stageDependency(
-            `${entry.name}/${scoped}`,
-            join(installed, entry.name, scoped),
-            join(target, entry.name, scoped),
-          );
+          const link = join(target, entry.name, scoped);
+          if (!existsSync(link)) await symlink(join(installed, entry.name, scoped), link);
         }
         continue;
       }
-      await stageDependency(entry.name, join(installed, entry.name), join(target, entry.name));
+      const link = join(target, entry.name);
+      if (!existsSync(link)) await symlink(join(installed, entry.name), link);
     }
   }
 }
@@ -666,7 +650,7 @@ try {
       target: 'node',
       format: 'esm',
       external: [...dependencies.keys(), 'svelte'].filter(
-        (dependency) => !bundledDependencies.has(dependency),
+        (dependency) => dependency !== '@lucide/svelte',
       ),
       plugins: [serverSources, sveltePlugin({ generate: 'server', development: false })],
     });

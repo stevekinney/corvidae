@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import tokensManifest from '../components/tokens/package.json';
 import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import { isExampleDirectory, isTestArtifact } from './cinder-release-files.ts';
 import {
@@ -27,6 +26,7 @@ import {
   workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
+import tokensManifest from '../components/tokens/package.json';
 
 const scratches: string[] = [];
 
