@@ -11,6 +11,7 @@ export type ProducerSnapshot = {
   directories: Map<string, string[]>;
   optionalPaths: Map<string, boolean>;
   roots: Map<string, string[]>;
+  manifests: Map<string, unknown>;
 };
 export const createProducerSnapshot = (): ProducerSnapshot => ({
   files: new Map(),
@@ -19,7 +20,14 @@ export const createProducerSnapshot = (): ProducerSnapshot => ({
   directories: new Map(),
   optionalPaths: new Map(),
   roots: new Map(),
+  manifests: new Map(),
 });
+
+function readSnapshotManifest(path: string, snapshot: ProducerSnapshot): unknown {
+  if (!snapshot.manifests.has(path))
+    snapshot.manifests.set(path, JSON.parse(readFileSync(path, 'utf8')));
+  return snapshot.manifests.get(path);
+}
 
 /** Return portable, deterministic observations for a completed producer snapshot. */
 export function producerDiscovery(root: string, snapshot: ProducerSnapshot) {
@@ -142,28 +150,28 @@ export async function producerDiscoveryFresh(
       scanned.set(name, found);
       return found;
     };
-    const matches = await Promise.all(
-      discovery.directories.map(async ({ path: name, members }) => {
-        const { exists, entry } = resolver.lookup(name);
-        let found: string[] = [];
-        if (exists) {
-          if (name.endsWith('/.metadata')) {
-            found = [...resolver.list(name).values()].map((child) => {
-              if (child.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
-              if (child.name.includes('\\')) throw new Error('Invalid discovery entry');
-              return `${name}/${child.name}`;
-            });
-          } else if (!entry?.isDirectory()) {
-            found = [name];
-          } else {
-            found = scan(name);
-          }
+    for (const { path: name, members } of discovery.directories) {
+      if (!Array.isArray(members)) return false;
+      const { exists, entry } = resolver.lookup(name);
+      let found: string[] = [];
+      if (exists) {
+        if (name.endsWith('/.metadata')) {
+          found = [...resolver.list(name).values()].map((child) => {
+            if (child.isSymbolicLink()) throw new Error('Discovery directory contains a symlink');
+            if (child.name.includes('\\')) throw new Error('Invalid discovery entry');
+            return `${name}/${child.name}`;
+          });
+        } else if (!entry?.isDirectory()) {
+          found = [name];
+        } else {
+          found = scan(name);
         }
-        const actual = found.toSorted();
-        return JSON.stringify(actual) === JSON.stringify(members);
-      }),
-    );
-    return matches.every(Boolean);
+      }
+      const actual = found.toSorted();
+      if (actual.length !== members.length || actual.some((path, index) => path !== members[index]))
+        return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -224,7 +232,7 @@ function componentDependencies(
   const visit = (directory: string) => {
     const manifest = join(directory, 'package.json');
     if (!existing([manifest], snapshot).length) return;
-    const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as {
+    const parsed = readSnapshotManifest(manifest, snapshot) as {
       dependencies?: Record<string, string>;
     };
     for (const [name, version] of Object.entries(parsed.dependencies ?? {})) {
@@ -288,7 +296,9 @@ export function componentProducerInputs(
   tokens = join(root, 'components/tokens'),
   snapshot = createProducerSnapshot(),
 ): string[] {
-  const familyRoots = core ? familyPackageRoots(packageRoot) : [];
+  const familyRoots = core
+    ? familyPackageRoots(packageRoot, undefined, (path) => readSnapshotManifest(path, snapshot))
+    : [];
   const exampleRoots = core ? cinderExampleRoots(packageRoot) : [];
   if (core) {
     snapshot.roots.set('core', [packageRoot]);

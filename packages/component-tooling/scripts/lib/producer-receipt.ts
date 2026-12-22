@@ -142,11 +142,15 @@ export async function collectionProofFast(
         if (Bun.SHA256.hash(bytes, 'hex') !== entry.hash) throw new Error('Producer file changed');
       }
     });
-    const [membership] = await Promise.all([
+    const [membership, reads] = await Promise.all([
       producerDiscoveryFresh(root, proof.discovery, roots, resolver),
-      Promise.all(readers),
+      Promise.allSettled(readers),
     ]);
-    return membership && text === readFileSync(path, 'utf8');
+    return (
+      membership &&
+      reads.every((result) => result.status === 'fulfilled') &&
+      text === readFileSync(path, 'utf8')
+    );
   } catch {
     return false;
   }
