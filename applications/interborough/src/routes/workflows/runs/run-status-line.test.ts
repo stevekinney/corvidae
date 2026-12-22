@@ -18,8 +18,8 @@ describe('phrasesWithStep (56g)', () => {
   const going = { failed: false, over: false, waitingForSignal: false };
 
   test('a run going on adds its step after the other parts', () => {
-    expect(phrasesWithStep(['12 s so far'], 'step 2 of 4', going)).toEqual([
-      '12 s so far',
+    expect(phrasesWithStep(['12\u00a0s so far'], 'step 2 of 4', going)).toEqual([
+      '12\u00a0s so far',
       'step 2 of 4',
     ]);
   });
@@ -55,7 +55,7 @@ describe('startedAgoPhrases (row 54l)', () => {
   } as const;
 
   test('an instance going on says how long ago it started, then the step', () => {
-    expect(startedAgoPhrases(running)).toEqual(['Started 40 s ago', 'step 2 of 4']);
+    expect(startedAgoPhrases(running)).toEqual(['Started 40\u00a0s ago', 'step 2 of 4']);
   });
 
   test('a run with no step, one that ended, failed or waits for a signal keeps its own line', () => {
@@ -76,7 +76,7 @@ describe('runStatusLine', () => {
       task: taskFixture({ status: 'working' }),
     });
 
-    expect(line).toEqual({ word: 'Running', phrases: ['12 s so far'], signals: [] });
+    expect(line).toEqual({ word: 'Running', phrases: ['12\u00a0s so far'], signals: [] });
   });
 
   test('a run that has ended says nothing more than its word', () => {
@@ -203,7 +203,7 @@ describe('runStatusLine', () => {
 
     expect(line).toEqual({
       word: 'Running, checking the result',
-      phrases: ['attempt 2 of 5', 'Agent took 1 min 12 s'],
+      phrases: ['attempt 2 of 5', 'Agent took 1\u00a0min 12\u00a0s'],
       signals: [],
     });
   });
@@ -227,6 +227,6 @@ describe('runStatusLine', () => {
       attempt: { number: 1, of: 3, checking: false },
     });
 
-    expect(line).toEqual({ word: 'Running', phrases: ['8 s so far'], signals: [] });
+    expect(line).toEqual({ word: 'Running', phrases: ['8\u00a0s so far'], signals: [] });
   });
 });

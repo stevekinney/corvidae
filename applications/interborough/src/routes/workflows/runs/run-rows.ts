@@ -955,15 +955,19 @@ export function dueWords(at: number, now: number, zone: string): string {
 /** How long a run took or has run, in the words of line two: "8 s", "3 min 12 s", "1 h 4 min". */
 export function durationWords(milliseconds: number): string {
   const seconds = Math.max(0, Math.round(milliseconds / 1000));
-  if (seconds < 60) return `${String(seconds)} s`;
+  if (seconds < 60) return `${String(seconds)}\u00a0s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) {
     const rest = seconds % 60;
-    return rest === 0 ? `${String(minutes)} min` : `${String(minutes)} min ${String(rest)} s`;
+    return rest === 0
+      ? `${String(minutes)}\u00a0min`
+      : `${String(minutes)}\u00a0min ${String(rest)}\u00a0s`;
   }
   const hours = Math.floor(minutes / 60);
   const restMinutes = minutes % 60;
-  return restMinutes === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(restMinutes)} min`;
+  return restMinutes === 0
+    ? `${String(hours)}\u00a0h`
+    : `${String(hours)}\u00a0h ${String(restMinutes)}\u00a0min`;
 }
 
 /** How long a run has waited on a person: seconds under a minute, then minutes, hours and days. */

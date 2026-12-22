@@ -78,7 +78,8 @@ export function formatBytes(bytes: number): string {
   }
 
   const precision = value >= 10 ? 0 : 1;
-  return `${value.toFixed(precision)} ${BYTE_UNITS[unitIndex]}`;
+  const separator = BYTE_UNITS[unitIndex] === 'GB' ? '\u00a0' : ' ';
+  return `${value.toFixed(precision)}${separator}${BYTE_UNITS[unitIndex]}`;
 }
 
 /**

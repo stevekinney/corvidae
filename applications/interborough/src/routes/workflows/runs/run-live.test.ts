@@ -74,7 +74,7 @@ describe('a run that is still going', () => {
     );
 
     await view.findByRole('heading', { level: 1, name: 'echo' });
-    await waitFor(() => expect(headerText(view)).toMatch(/\d+ s so far/));
+    await waitFor(() => expect(headerText(view)).toMatch(/\d+\u00a0s so far/));
     expect(view.queryByRole('link', { name: 'Run again' })).toBeNull();
     expect(await view.findByRole('heading', { level: 2, name: 'What happened' })).not.toBeNull();
     // To the second, as the offsets after it are (06b: "Started 10:45:50 AM").
@@ -155,7 +155,7 @@ describe('a goal attempt checking its result', () => {
     await waitFor(() => expect(headerText(view)).toContain('Running, checking the result'));
     expect(headerText(view)).toMatch(/attempt 1 of \d+/);
     // A clause joined to the status line by a comma starts in lower case (`reasonClause`).
-    expect(headerText(view)).toContain('agent took 1 min 12 s');
+    expect(headerText(view)).toContain('agent took 1\u00a0min 12\u00a0s');
     expect(headerText(view).match(/took/g)).toHaveLength(1);
     expect(view.queryByRole('link', { name: 'Run again' })).toBeNull();
   });

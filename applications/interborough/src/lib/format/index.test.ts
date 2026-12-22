@@ -54,6 +54,7 @@ describe('formatBytes', () => {
 
   test('formats kilobytes with one decimal', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(1.6 * 1024 ** 3)).toBe('1.6\u00a0GB');
   });
 });
 

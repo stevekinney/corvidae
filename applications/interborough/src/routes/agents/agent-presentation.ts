@@ -186,5 +186,5 @@ export function copiedFromNotice(
  */
 export function referenceSizeText(bytes: number | undefined): string | undefined {
   if (bytes === undefined) return undefined;
-  return formatBytes(bytes).replace('.0 ', ' ');
+  return formatBytes(bytes).replace(/\.0(?=\s)/u, '');
 }

@@ -95,7 +95,7 @@ describe('the run page header', () => {
     const line = view.container.querySelector('time');
     expect(line?.textContent).toBe(dayStamp(startedAt));
     expect(line?.getAttribute('datetime')).toBe(new Date(startedAt).toISOString());
-    expect(view.container.textContent).toContain('ran 1 min 12 s');
+    expect(view.container.textContent).toContain('ran 1\u00a0min 12\u00a0s');
     expect(view.container.textContent).not.toContain('took');
   });
 

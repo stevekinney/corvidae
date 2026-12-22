@@ -68,7 +68,7 @@ describe('auditNoMatches', () => {
       auditNoMatches(draft({ actor: 'you', action: 'approved', period: '30d' })).description,
     ).toBe('Nothing approved by you was recorded in the last 30 days. Try a longer period.');
     expect(auditNoMatches(draft({ actor: 'interborough' })).description).toBe(
-      'Nothing by Interborough was recorded in the last 7 days. Try a longer period.',
+      'Nothing by Interborough was recorded in the last 7\u00a0days. Try a longer period.',
     );
   });
 

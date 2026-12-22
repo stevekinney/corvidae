@@ -357,7 +357,7 @@ describe('Needs attention', () => {
     const rows = [...card.querySelectorAll('li')];
     expect(rows[0]?.textContent).toContain('No model provider connected');
     expect(rows[0]?.textContent).toContain('The Anthropic key was removed at');
-    expect(rows[1]?.textContent).toContain('Storage is over its warning level, 1.6 GB');
+    expect(rows[1]?.textContent).toContain('Storage is over its warning level, 1.6\u00a0GB');
     expect(rows[2]?.textContent).toContain('Daily summary missed 4 runs since Oct 30');
     expect(card.textContent).toContain('Connect a provider');
     expect(card.textContent).toContain('View storage');
@@ -609,7 +609,7 @@ describe('the counts', () => {
       label.textContent?.trim(),
     );
     for (const label of labels) expect(label).not.toMatch(/[()]/);
-    expect(labels).toContain('Missed runs in 7 days');
+    expect(labels).toContain('Missed runs in 7\u00a0days');
     const missed = row.querySelector('[data-count="missed"]');
     expect(missed?.querySelector('.cinder-statistic__value')?.textContent?.trim()).toBe('4');
     expect(missed?.hasAttribute('data-cinder-attention')).toBe(true);
@@ -694,7 +694,7 @@ describe('the metric cards', () => {
       'Time to finish',
     ]);
     // The firing alert carries the size, since the feed reported none.
-    await waitFor(() => expect(cards.textContent).toContain('1.6 GB'));
+    await waitFor(() => expect(cards.textContent).toContain('1.6\u00a0GB'));
     expect(cards.textContent).toContain('Charts fill in as Interborough runs.');
     expect(cards.querySelector('.cinder-sparkbar')).toBeNull();
   });

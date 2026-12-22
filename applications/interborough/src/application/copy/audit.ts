@@ -154,7 +154,7 @@ export const AUDIT_COPY = {
     },
     wasRecorded: {
       today: 'was recorded today.',
-      '7d': 'was recorded in the last 7 days.',
+      '7d': 'was recorded in the last 7\u00a0days.',
       '30d': 'was recorded in the last 30 days.',
       '90d': 'was recorded in the last 90 days.',
       all: 'has been recorded.',

@@ -115,7 +115,7 @@ describe('attentionRows', () => {
   test('lists the sample world’s three problems as the board does, storage first and the provider last', () => {
     const rows = attentionRows(SAMPLE_ATTENTION, context);
     expect(rows.map((row) => [row.title, row.detail, row.action.label])).toEqual([
-      ['Storage is over its warning level', '1.6 GB used', 'Review storage'],
+      ['Storage is over its warning level', '1.6\u00a0GB used', 'Review storage'],
       [
         'Daily summary missed 4 runs since Oct 30',
         'Schedule, Assistant, Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)',
