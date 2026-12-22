@@ -33,9 +33,6 @@
   } from '../../editor/component-runtime.ts';
 
   import './prosemirror.css';
-  // A reference chip is Cinder's display Chip markup. The barrel import below keeps Chip's
-  // stylesheet only when a bundler keeps the Chip export, so the editor names the stylesheet.
-  import '../../../../../chip/src/components/chip/chip.css';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Textarea } from '@lostgradient/cinder';
   import EditorSkeleton from './editor-skeleton.svelte';
