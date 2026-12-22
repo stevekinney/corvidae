@@ -13,10 +13,10 @@ test('an unknown address explains itself, links home and searches the components
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
   await expect(page.getByText('Nothing lives at this address.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Go to the component library' })).toHaveAttribute(
-    'href',
-    '/',
-  );
+  const home = page.getByRole('link', { name: 'Go to the component library' });
+  await expect(home).toHaveAttribute('href', '/');
+  // A document navigation: a client-side one paints the home page before its stylesheet.
+  await expect(home).toHaveAttribute('data-velveteen-reload');
 
   const search = page.getByRole('search').getByRole('searchbox', { name: 'Search the components' });
   await search.fill('modal');

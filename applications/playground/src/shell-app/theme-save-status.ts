@@ -11,9 +11,18 @@ export type SaveIndicator = {
   actions: readonly StorageAction[];
 };
 
-export function saveIndicator(draft: ThemeDraft, failure: StorageFailure | null): SaveIndicator {
+/**
+ * `committing` is true while an edit, undo or redo is still being checked: the draft does not hold
+ * it yet, so a clean draft is not the whole of what was asked for, and a reload would lose it.
+ */
+export function saveIndicator(
+  draft: ThemeDraft,
+  failure: StorageFailure | null,
+  committing = false,
+): SaveIndicator {
   if (failure !== null) {
     return { label: 'Unsaved locally', notice: failure.message, actions: failure.actions };
   }
-  return { label: isDirty(draft) ? 'Unsaved locally' : 'Saved locally', notice: null, actions: [] };
+  const unsaved = committing || isDirty(draft);
+  return { label: unsaved ? 'Unsaved locally' : 'Saved locally', notice: null, actions: [] };
 }

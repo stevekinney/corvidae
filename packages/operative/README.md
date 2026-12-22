@@ -1717,6 +1717,16 @@ usage?.prompt; // input tokens for the whole batch
 
 ### Multi-Agent Patterns
 
+Peer calls are opt-in through `@lostgradient/operative/a2a`. Import `createPeerCallTool`, its peer error classes, and the `PeerCallJournal` contracts from that entry point. The core `@lostgradient/operative` entry does not load the A2A integration.
+
+Weft owns the optional `@a2a-js/sdk` peer dependency used by this integration. Install its supported SDK version when opting into peer calls.
+
+```sh
+bun add @a2a-js/sdk@1.3.0
+```
+
+[Bureau's peer-call examples](https://github.com/stevekinney/corvidae/blob/main/packages/bureau/README.md) show how to compose the client and a durable call journal. Local subagents and the other patterns below continue to use the core entry point.
+
 For the whole lifecycle across packages—addressing, observation, signals, budgets, cancellation, recovery, and what is unsupported—read [Multi-agent lifecycle and communication](../../documentation/multi-agent-lifecycle.md). Communication is supervisor-mediated only (COR-807): a parent can address its own children, and nothing here lets a child address a sibling, an unrelated run, or a global mailbox. To pass information between siblings, the parent observes one and signals the other.
 
 `createSupervisor` and `createAgentDiscoveryTool` moved to the `bureau` package (AB-22)—they now operate directly on a `BureauAgentCatalog`/`AgentDescriptor` rather than the older registry types, which no longer exist in this package. See `bureau`'s README for both. `createHandoffTool` stays here; it now takes a `RunnableAgent` (from `createAgent` or `createLazyAgent`) directly instead of a registry adapter.

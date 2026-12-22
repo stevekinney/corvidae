@@ -9,13 +9,13 @@ import type {
 } from '@lostgradient/weft/a2a';
 import { describe, expect, it } from 'bun:test';
 
-import { createChildRunRegistry, isMutableChildRunRegistry } from './child-run';
 import {
   createPeerCallTool,
   PeerAuthRequiredError,
   PeerInputRequiredError,
   PeerTaskError,
-} from './create-peer-call-tool';
+} from '@lostgradient/operative/a2a';
+import { createChildRunRegistry, isMutableChildRunRegistry } from './child-run';
 import type { CombinedOperativeEventMap } from './events';
 
 const CARD: A2APeerCard = {

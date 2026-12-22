@@ -38,7 +38,7 @@
       <Button type="submit" variant="secondary" label="Search" />
     </div>
   </form>
-  <p><Link href="/">Go to the component library</Link></p>
+  <p><Link href="/" data-velveteen-reload>Go to the component library</Link></p>
 </main>
 
 <style>

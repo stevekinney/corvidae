@@ -154,10 +154,10 @@ import type { SkillCatalogChange } from '@lostgradient/bureau/skills';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import {
   type GenerateFunction,
-  type PeerCallJournal,
   type RuntimeServices,
   type Validator,
 } from '@lostgradient/operative';
+import { type PeerCallJournal } from '@lostgradient/operative/a2a';
 import { DEMO_AGENT_NAMES } from '@lostgradient/plugin-demo';
 import { type Storage } from '@lostgradient/storage';
 import {
