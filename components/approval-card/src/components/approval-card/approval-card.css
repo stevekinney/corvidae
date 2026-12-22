@@ -1462,6 +1462,7 @@
     /* @runtime-state */
     --cinder-code-block-padding: var(--_cinder-approval-card-command-padding);
     /* The recessed fill alone is close to the card surface in both themes. */
+    /* @runtime-state */
     --cinder-code-block-edge: var(--cinder-border-strong);
 
     min-inline-size: 0;
