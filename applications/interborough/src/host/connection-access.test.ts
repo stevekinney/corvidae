@@ -380,6 +380,17 @@ describe('caller by operation', () => {
     expect(JSON.stringify(await stored(home))).toBe(before);
   });
 
+  test('refuses a member who may no longer use the workspace, before any effect', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    const admin = home.directory.get('admin')!;
+    home.directory.set('admin', { ...admin, capabilities: ['workspace:manage'] });
+    expect(await served.call('admin', 'DELETE', `/host/connections/${home.key}`)).toMatchObject({
+      status: 403,
+    });
+    expect(served.effects.providerDisconnects).toBe(0);
+  });
+
   test('over the shared key: every member sees it, an administrator manages it', async () => {
     const home = await workspace();
     const served = serve(home);
@@ -591,10 +602,13 @@ describe('use at dispatch', () => {
     });
   });
 
-  test('refuses a disconnect by a membership that changed, and writes nothing', async () => {
+  test.each([
+    ['membership', { membershipRevision: 'r2' }],
+    ['person behind the same owner', { actorId: 'another' }],
+  ])('refuses a disconnect when the %s changed, and writes nothing', async (_name, change) => {
     const home = await sharedWith();
     const alice = home.directory.get('alice')!;
-    home.directory.set('alice', { ...alice, membershipRevision: 'r2' });
+    home.directory.set('alice', { ...alice, ...change });
     home.fault.writes = 0;
     expect(await rejectionOf(home.access.end(alice, home.plan))).toMatchObject({
       code: 'identity-changed',

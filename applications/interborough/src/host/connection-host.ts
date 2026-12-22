@@ -18,11 +18,7 @@ import {
 } from '@lostgradient/bureau';
 import type { ChatgptPlan, ChatgptPlanOptions } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
-import {
-  administers,
-  ConnectionRefusedError,
-  createConnectionAccess,
-} from './connection-access.ts';
+import { ConnectionRefusedError, createConnectionAccess } from './connection-access.ts';
 import { connectionOperations, type ConnectionOperationsHost } from './connection-operations.ts';
 import { createPlanSignIns, guardPlanRoutes } from './connection-routes.ts';
 import type { HomeCredentials } from './home-credentials.ts';
@@ -171,7 +167,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
       };
       /**
        * Every grant ends before the credential goes, and `actor` is judged by the same write. A
-       * record this host cannot read is left as it is and holds up no removal by an administrator.
+       * record this host cannot read is left as it is and holds up no removal: the gate lets only
+       * an administrator, or the one person of a home, reach this over such a record.
        */
       const disconnectPlan = (actor: WorkspaceMembership | undefined) =>
         inTurn(async () => {
@@ -181,9 +178,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
             try {
               await access.end(actor, planId);
             } catch (error) {
-              const unreadable =
-                error instanceof ConnectionRefusedError && error.code === 'unreadable';
-              if (!unreadable || (shared && !(actor !== undefined && administers(actor))))
+              if (!(error instanceof ConnectionRefusedError && error.code === 'unreadable'))
                 throw error;
             }
           }

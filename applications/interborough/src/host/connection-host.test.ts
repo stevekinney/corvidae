@@ -3,6 +3,7 @@
  * what a sharing record it cannot read holds up. The real gate over the real sealed store, with a
  * plan whose status and sign-out the test controls.
  */
+import type { Principal } from '@lostgradient/backchannel';
 import type { WorkspaceMembership } from '@lostgradient/bureau';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
@@ -123,6 +124,34 @@ async function host(shared = true) {
     ).json() as Promise<{ signedIn: boolean }>;
   return { connections, store, sharingKey, record, effects, signingOut, remove, read };
 }
+
+const caller = (actorId: string) =>
+  ({
+    method: 'api-key',
+    workspace: members.find((member) => member.actorId === actorId),
+  }) as unknown as Principal;
+
+const rows = {
+  providers: [{ name: 'chatgpt' }],
+  models: [{ provider: 'chatgpt', model: 'gpt-5' }],
+};
+
+describe('what is withheld from a caller', () => {
+  test('is nothing on a home with one person', async () => {
+    const home = await host(false);
+    expect(await home.connections.hiddenModels(caller('bob'))).toBeUndefined();
+    const request = new Request('http://127.0.0.1/host/providers');
+    const authority = { authenticate: () => Promise.reject(new Error('unasked')) };
+    expect(await home.connections.providersSeenBy(request, rows, authority)).toBe(rows);
+  });
+
+  test('is the plan when the sharing record cannot be read', async () => {
+    const home = await host();
+    await home.store.write(home.sharingKey, { version: 2 }, undefined);
+    const hides = await home.connections.hiddenModels(caller('admin'));
+    expect(hides?.({ provider: 'chatgpt' })).toBe(true);
+  });
+});
 
 describe('the plan’s status', () => {
   test('reads no account for a caller who does not hold the plan', async () => {

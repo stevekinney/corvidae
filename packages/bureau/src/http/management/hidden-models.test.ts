@@ -238,6 +238,20 @@ describe('a handler that withholds rows from its caller', () => {
     expect(settings.values['decisions.model']).toBeUndefined();
   });
 
+  test('leaves a model the catalog does not serve to the write that resolves it', async () => {
+    // A Codex model is no catalog row, so withholding rows says nothing about it.
+    const definition = {
+      name: 'Coder',
+      model: 'codex/anything',
+      instructions: 'One.',
+      codex: { workingDirectory: '/tmp' },
+    };
+    const params = { id: 'coder', definition };
+    const withheld = await (await serving(true)).call('bureau.agents.definitions.create', params);
+    const read = await (await serving(false)).call('bureau.agents.definitions.create', params);
+    expect(withheld).toEqual(read);
+  });
+
   test('lets a definition keep the withheld model its file already names', async () => {
     const { bureau, call } = await serving(true);
     const open = createBureauHandler(bureau, { unauthenticatedAccess: 'allow' });
