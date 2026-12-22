@@ -69,6 +69,12 @@ test('every task of a workspace that reaches Cinder waits for Cinder metadata', 
         expect(effective(workspace.name, task)).not.toContain('^metadata');
         continue;
       }
+      if (workspace.name === '@lostgradient/playground' && task === 'dev') {
+        // The isolated launch test exercises the actual preparation script and its full closure.
+        expect(effective(workspace.name, task)).toContain('prepare:metadata');
+        expect(scripts['prepare:metadata']).toBeDefined();
+        continue;
+      }
       // A task with no Turbo definition is never run by Turbo; the paths that run it directly call
       // `ensureCinderGenerated()` (`ensure-cinder-generated.integration.test.ts` and the recovery test).
       if (

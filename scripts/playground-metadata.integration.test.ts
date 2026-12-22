@@ -35,6 +35,12 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     // Exercise the actual task edge. The MCP server imports each package's generated
     // manifest, so even a typecheck run by itself must prepare those dependencies.
     const { tasks } = await Bun.file(resolve(import.meta.dirname, '../turbo.json')).json();
+    const { scripts } = await Bun.file(
+      resolve(import.meta.dirname, '../applications/playground/package.json'),
+    ).json();
+    const launcher = 'testing/testing/src/browser/playground-metadata.ts';
+    mkdirSync(join(root, 'testing/testing/src/browser'), { recursive: true });
+    symlinkSync(resolve(import.meta.dirname, '..', launcher), join(root, launcher));
     const typecheck = tasks['@lostgradient/playground#typecheck'] ?? tasks.typecheck;
     writeFileSync(
       join(root, 'turbo.json'),
@@ -43,6 +49,9 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
           transit: tasks.transit,
           types: tasks.types,
           '@lostgradient/playground#typecheck': typecheck,
+          '@lostgradient/playground#dev': tasks['@lostgradient/playground#dev'],
+          '@lostgradient/playground#prepare:metadata':
+            tasks['@lostgradient/playground#prepare:metadata'],
           metadata: {
             dependsOn: ['^metadata'],
             inputs: ['package.json', 'generate.ts'],
@@ -62,7 +71,11 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       join(playground, 'package.json'),
       JSON.stringify({
         name: '@lostgradient/playground',
-        scripts: { typecheck: 'bun scripts/verify-manifest.ts' },
+        scripts: {
+          typecheck: 'bun scripts/verify-manifest.ts',
+          dev: 'bun scripts/verify-manifest.ts',
+          'prepare:metadata': scripts['prepare:metadata'],
+        },
         dependencies: { '@lostgradient/terminal': 'workspace:*' },
       }),
     );
@@ -98,6 +111,7 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     };
     expect(existsSync(manifest)).toBe(false);
     for (const command of [
+      '../../node_modules/.bin/turbo run dev --filter=@lostgradient/playground',
       '../../node_modules/.bin/turbo run typecheck --filter=@lostgradient/playground',
       ...commands,
     ]) {
@@ -140,6 +154,17 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     expect(benchmark.exitCode, benchmark.stderr.toString()).toBe(0);
     expect(existsSync(manifest)).toBe(true);
     expect(readFileSync(join(root, 'runs'), 'utf8')).toBe('run\n');
+
+    // A failed dependency must stop even a previously prepared app before its dev command runs.
+    writeFileSync(join(terminal, 'generate.ts'), "throw Error('expected metadata failure');");
+    const failed = await runWithHangGuard(
+      ['../../node_modules/.bin/turbo', 'run', 'dev', '--filter=@lostgradient/playground'],
+      { cwd: playground, env: environment, outputIsProgress: true },
+    );
+    expect(failed.exitCode).not.toBe(0);
+    const log = failed.stdout.toString() + failed.stderr.toString();
+    expect(log).toContain('expected metadata failure');
+    expect(log).not.toContain('metadata ready');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -368,3 +368,5 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
     if (safeToRelease) await lease.release();
   }
 }
+
+if (import.meta.main) await ensureCinderGenerated();

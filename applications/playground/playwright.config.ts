@@ -1,4 +1,3 @@
-import { PLAYGROUND_METADATA_COMMAND } from '@lostgradient/testing/browser/playground-metadata';
 import { defineConfig, devices } from '@playwright/test';
 
 import { browserTestEnvironment } from './scripts/environment-configuration.ts';
@@ -24,7 +23,7 @@ const staticPort = Number(environment.browserStaticPort ?? 54232);
 const devOrigin = `http://127.0.0.1:${devPort}`;
 const staticOrigin = `http://127.0.0.1:${staticPort}`;
 const includeStatic = environment.browserStatic;
-const prepareMetadata = PLAYGROUND_METADATA_COMMAND.join(' ');
+const prepareMetadata = 'bun run prepare:metadata';
 
 export default defineConfig({
   testDir: './tests',
