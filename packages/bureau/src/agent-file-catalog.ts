@@ -692,7 +692,11 @@ export interface AgentFileCatalog extends AgentFileWriter {
    */
   editorOf(id: string, revision?: number, hash?: string): Promise<DefinitionEditor>;
   /** COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`. */
-  recordRenamer(id: string, hash: string, renamer: string | undefined): Promise<void>;
+  recordRenamer(
+    id: string,
+    hash: string,
+    renamer: StoredDefinitionEditor | undefined,
+  ): Promise<void>;
   /** Every file in the directory that is an agent file, ready or invalid, by identifier. */
   list(): readonly AgentListing[];
   /**
@@ -2027,11 +2031,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }
   }
 
-  async function forgetEditor(id: string): Promise<void> {
+  /** Removes the editor of `id`'s current revision, and answers how to put it back. */
+  async function forgetEditor(id: string): Promise<() => Promise<void>> {
     const record = await revisions.read(id);
-    if (record !== undefined) {
-      await editors.forget(definitionEditorKey('agent', id, record.revision));
-    }
+    if (record === undefined) return async () => {};
+    const key = definitionEditorKey('agent', id, record.revision);
+    const editor = await editors.read(key, record.hash);
+    await editors.forget(key);
+    return () => editors.record(key, record.hash, editor);
   }
 
   async function forgetRemoved(earlier: Promise<void>, id: string): Promise<void> {
@@ -2177,7 +2184,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     async recordRenamer(id, hash, renamer) {
       // The last scan may still hide the new identifier, from before the cutover.
       await refresh();
-      await recordEditor(id, hash, editorOfActor(renamer));
+      await recordEditor(id, hash, renamer);
     },
 
     async publishRenameTarget(from, to, renameOptions) {

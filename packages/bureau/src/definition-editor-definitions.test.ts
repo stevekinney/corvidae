@@ -1,17 +1,20 @@
 /**
  * COR-3421 — who last edited a hook, an agent and a workflow, one row for each write path.
  */
+import { definePlugin } from '@lostgradient/interborough-plugin';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { workflow } from '@lostgradient/weft';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
 
 import { definitionEditorKey } from './definition-editor.ts';
 import { HOOK_KEY_PREFIX } from './hooks/hook-store.ts';
 import { agentFileDirectory } from './sources/agent-file-directory.ts';
-import { layeredAgentSource } from './sources/layered-source.ts';
+import { layeredAgentSource, layeredWorkflowSource } from './sources/layered-source.ts';
 import { pluginLayer } from './sources/plugin-layer.ts';
 import { createMemoryDefinitionSource } from './testing/memory-definition-source.test-support.ts';
 import {
@@ -198,12 +201,32 @@ describe('what a caller can read', () => {
       };
     };
     const recorded = await make();
+    // Somebody other than the owner edits, and no read says who.
+    const [scheduleId, hookId] = [recorded.schedule!.id, recorded.hook!.id];
+    const bob = { actor: { principal: BOB } };
+    await bureau.schedules.update(scheduleId, { spec: '2h' }, bob);
+    await bureau.hooks!.update(hookId, { events: ['run.error'], principal: BOB });
+    const read = [
+      await bureau.schedules.get(scheduleId),
+      await bureau.schedules.list(),
+      await bureau.hooks!.get(hookId),
+      await bureau.hooks!.list(),
+    ];
+    expect(await world.editorOf({ kind: 'schedule', id: scheduleId })).toEqual(person(BOB));
+    expect(await world.editorOf({ kind: 'hook', id: hookId })).toEqual(person(BOB));
+    expect(JSON.stringify(read)).not.toContain(BOB);
+    const edited = { schedule: read[0], hook: read[2] };
     world.stopRecording();
     const unrecorded = await make();
-    expect(await world.editorOf({ kind: 'hook', id: recorded.hook!.id })).toEqual(person(ALICE));
+    await bureau.schedules.update(unrecorded.schedule!.id, { spec: '2h' }, bob);
+    await bureau.hooks!.update(unrecorded.hook!.id, { events: ['run.error'], principal: BOB });
+    const plain = {
+      schedule: await bureau.schedules.get(unrecorded.schedule!.id),
+      hook: await bureau.hooks!.get(unrecorded.hook!.id),
+    };
     expect(await world.editorOf({ kind: 'hook', id: unrecorded.hook!.id })).toEqual(UNKNOWN);
-    expect(shape(recorded.schedule)).toBe(shape(unrecorded.schedule));
-    expect(shape(recorded.hook)).toBe(shape(unrecorded.hook));
+    expect(shape(edited.schedule)).toBe(shape(plain.schedule));
+    expect(shape(edited.hook)).toBe(shape(plain.hook));
     const audit = await bureau.internals.auditTrail?.query({});
     expect(JSON.stringify(audit ?? [])).not.toContain('"by":');
   });
@@ -582,5 +605,85 @@ describe('each write path of a workflow', () => {
     );
     const winner = world.workflowSource.text('digest')!.includes(`By ${ALICE}`) ? ALICE : BOB;
     expect(await editorOf(world)).toEqual(person(winner));
+  });
+});
+
+/** A plugin that contributes one code workflow, `kit:sync`. */
+const kit = {
+  descriptor: definePlugin({
+    name: 'kit',
+    version: '1.0.0',
+    description: 'Contributes a code workflow.',
+    setup: () => ({
+      workflows: [
+        {
+          ...workflow({ name: 'sync' }).execute(async function* () {
+            yield* [];
+            return 'done';
+          }),
+          title: 'Sync',
+          inputSchema: z.unknown(),
+        },
+      ],
+    }),
+  }),
+  source: 'package' as const,
+  location: '@example/kit',
+};
+
+describe('workflows nobody saved', () => {
+  it('reads a plugin’s code workflow and workflow file as the deployment’s', async () => {
+    const owner = createMemoryDefinitionSource('workflow', {});
+    const plugin = createMemoryDefinitionSource('workflow', {});
+    plugin.set('triager', JSON.stringify(workflowDefinition('linear:triager')));
+    const source = layeredWorkflowSource([owner.source, pluginLayer(plugin.source, 'linear')]);
+    const world = await start({
+      workflowSource: { ...owner, source },
+      overrides: { plugins: [kit] },
+    });
+    expect(await world.editorOf({ kind: 'workflow', id: 'kit:sync' })).toEqual(DEPLOYMENT);
+    const triager = await world.bureau.workflows!.get('linear:triager');
+    expect(triager?.state).toBe('ready');
+    expect(await world.editorOf({ kind: 'workflow', id: 'linear:triager' })).toEqual(DEPLOYMENT);
+  });
+
+  it('names whoever scheduled a code workflow', async () => {
+    const world = await start({ overrides: { plugins: [kit] } });
+    const schedule = await world.bureau.schedules.createWorkflow(
+      { workflowType: 'kit:sync', spec: '1h', workflowInput: {} },
+      { actor: { principal: ALICE } },
+    );
+    expect(await world.editorOf({ kind: 'schedule', id: schedule!.id })).toEqual(person(ALICE));
+  });
+});
+
+describe('a definition made again', () => {
+  it('names whoever made a hook and a schedule again', async () => {
+    const world = await start();
+    const { bureau } = world;
+    const schedule = { agentName: 'writer', input: 'x', spec: '1h' };
+    const first = await bureau.schedules.create(schedule, { actor: { principal: ALICE } });
+    const hook = await bureau.hooks!.create({ ...hookInput, principal: ALICE });
+    await bureau.schedules.cancel(first!.id);
+    await bureau.hooks!.delete(hook.id);
+    const again = await bureau.schedules.create(schedule, { actor: { principal: BOB } });
+    const hookAgain = await bureau.hooks!.create({ ...hookInput, principal: BOB });
+    expect(await world.editorOf({ kind: 'schedule', id: again!.id })).toEqual(person(BOB));
+    expect(await world.editorOf({ kind: 'hook', id: hookAgain.id })).toEqual(person(BOB));
+  });
+
+  it('names whoever made a workflow’s earlier content again after deleting it', async () => {
+    const world = await start();
+    const workflows = world.bureau.workflows!;
+    const hash = async () => (await workflows.get('digest'))!.hash!;
+    const definition = workflowDefinition('digest');
+    await workflows.create('digest', definition, { actor: ALICE });
+    await workflows.update('digest', workflowDefinition('digest', 'Something else'), {
+      expectedHash: await hash(),
+      actor: ALICE,
+    });
+    await workflows.delete('digest', { expectedHash: await hash() });
+    await workflows.create('digest', definition, { actor: BOB });
+    expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(person(BOB));
   });
 });

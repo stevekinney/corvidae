@@ -152,6 +152,10 @@ export function workflowScheduleMatches(
   if (!isDeepStrictEqual(trigger, scheduleTrigger(scheduleId, want.input))) return false;
   const wanted = normalizeScheduleSpec(toScheduleSpec(want.spec));
   return (
+    // What the file cannot ask for, so only another hand could have set it.
+    state['jitterMs'] === undefined &&
+    state['pinnedRevision'] === undefined &&
+    state['revisionPolicy'] === 'active-at-fire' &&
     state['overlap'] === want.overlap &&
     state['backfill'] === want.backfill &&
     (wanted.kind === 'cron'

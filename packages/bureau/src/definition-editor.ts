@@ -95,9 +95,9 @@ export function definitionDigest(value: unknown): string {
   return sha256HexSync(canonicalJson(value));
 }
 
-/** The key of `id`'s editor, or of one revision of it. */
+/** The key of `id`'s editor, or of one revision of it; `rename` holds who asked to rename `id`. */
 export function definitionEditorKey(
-  kind: 'agent' | 'override' | 'workflow' | 'schedule' | 'hook',
+  kind: 'agent' | 'override' | 'workflow' | 'schedule' | 'hook' | 'rename',
   id: string,
   revision?: number,
 ): string {

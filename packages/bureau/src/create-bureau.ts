@@ -253,7 +253,13 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
-import { createBureauDefinitionEditors, UNKNOWN_EDITOR } from './definition-editor';
+import {
+  createBureauDefinitionEditors,
+  definitionDigest,
+  definitionEditorKey,
+  editorOfActor,
+  UNKNOWN_EDITOR,
+} from './definition-editor';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -5245,6 +5251,15 @@ async function constructBureau<const D extends AgentDefinitions>(
         referenceDocuments,
       });
     }
+    // COR-3421: who asked, kept beside the journal so a resumed change can name them. The journal
+    // keeps its stored form, which an older release advances by comparing its text. It is written
+    // only ahead of a new journal, so whoever resumes one does not take it over.
+    const renameIntent = { from, to, sourceHash: expectedHash };
+    if ((await agentIdRenames.get(from)) === undefined) {
+      const key = definitionEditorKey('rename', from);
+      await definitionEditors.forget(key);
+      await definitionEditors.record(key, definitionDigest(renameIntent), editorOfActor(actor));
+    }
     return await createAgentIdRenameExecutor(agentIdRenames, {
       capture: async (id, hash) => {
         const source = await fileAgents?.files.read(id);
@@ -5354,17 +5369,21 @@ async function constructBureau<const D extends AgentDefinitions>(
         // present source still goes through the writer's hash fence.
         // COR-3421: the renamer is the editor of the agent under its new identifier, stamped here
         // so that a resumed change names the one the journal holds.
+        const { sourceHash } = record;
         await fileAgents?.files.recordRenamer(
           record.to,
-          record.target?.hash ?? record.sourceHash,
-          typeof record.renamer === 'string' ? record.renamer : undefined,
+          record.target?.hash ?? sourceHash,
+          await definitionEditors.read(
+            definitionEditorKey('rename', record.from),
+            definitionDigest({ from: record.from, to: record.to, sourceHash }),
+          ),
         );
         if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
           expectedHash: record.sourceHash,
         });
       },
-    }).rename(from, to, expectedHash, target, actor);
+    }).rename(from, to, expectedHash, target);
   };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of

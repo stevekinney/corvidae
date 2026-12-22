@@ -5,6 +5,7 @@
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it } from 'bun:test';
 
+import { definitionDigest } from './definition-editor.ts';
 import {
   agentDefinition,
   ALICE,
@@ -31,6 +32,18 @@ async function start() {
     failing = undefined;
     throw new Error(`the ${operation} failed`);
   };
+  const workflows = createMemoryDefinitionSource('workflow', {});
+  let failingDependents = false;
+  const workflowSource: typeof workflows.source = {
+    ...workflows.source,
+    write: async (...parameters) => {
+      if (failingDependents) {
+        failingDependents = false;
+        throw new Error('the dependent write failed');
+      }
+      return workflows.source.write(...parameters);
+    },
+  };
   const source: typeof agentSource.source = {
     ...agentSource.source,
     write: async (...parameters) => {
@@ -44,6 +57,7 @@ async function start() {
   };
   const world = await openEditorWorld({
     agentSource: { ...agentSource, source },
+    workflowSource: { ...workflows, source: workflowSource },
     overrides: { savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true } },
   });
   worlds.push(world);
@@ -51,10 +65,13 @@ async function start() {
   const expectedHash = (await world.bureau.agents.detail('researcher'))!.definitionHash!;
   return {
     world,
+    expectedHash,
     failNext: (operation: 'write' | 'delete') => (failing = operation),
-    rename: (actor?: string) =>
+    failNextDependent: () => (failingDependents = true),
+    rename: (actor?: string, definition?: ReturnType<typeof agentDefinition>) =>
       world.bureau.agents.rename('researcher', 'scholar', {
         expectedHash,
+        ...(definition === undefined ? {} : { definition }),
         ...(actor === undefined ? {} : { actor }),
       }),
     editorOf: () => world.editorOf({ kind: 'agent', id: 'scholar' }),
@@ -80,12 +97,63 @@ describe('renaming a saved agent', () => {
       const { world, failNext, rename, editorOf } = await start();
       failNext(operation);
       expect(await rejectionOf(rename(BOB))).toBeInstanceOf(Error);
+      // An older release advances a journal by comparing its text, so it keeps these fields only.
       const journal = await world.storage.get('bureau-agent-id-rename:v1:researcher');
-      expect(JSON.parse(new TextDecoder().decode(journal!))).toMatchObject({ renamer: BOB });
+      expect(Object.keys(JSON.parse(new TextDecoder().decode(journal!)) as object)).toEqual([
+        'from',
+        'to',
+        'sourceHash',
+        'phase',
+      ]);
       await rename();
       expect(await editorOf()).toEqual(person(BOB));
     },
   );
+
+  it('names the renamer of a change that stopped while rewriting what refers to it', async () => {
+    const { world, failNextDependent, rename, editorOf } = await start();
+    const definition = workflowDefinition('digest', 'Write it', 'researcher');
+    await world.bureau.workflows!.create('digest', definition, { actor: ALICE });
+    failNextDependent();
+    expect(await rejectionOf(rename(BOB))).toBeInstanceOf(Error);
+    await rename();
+    expect(await editorOf()).toEqual(person(BOB));
+    expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(person(ALICE));
+  });
+
+  it('makes the renamer the editor of an agent renamed with edits', async () => {
+    const { rename, editorOf } = await start();
+    await rename(BOB, { ...agentDefinition(), instructions: 'Read carefully.' });
+    expect(await editorOf()).toEqual(person(BOB));
+  });
+
+  it('names nobody when the stored renamer cannot be read', async () => {
+    const { world, failNext, rename, editorOf } = await start();
+    failNext('write');
+    expect(await rejectionOf(rename(BOB))).toBeInstanceOf(Error);
+    const key = 'bureau-definition-editor:v1:rename:researcher';
+    await world.storage.put(key, new TextEncoder().encode('{"version":2}'));
+    await rename();
+    expect(await editorOf()).toEqual(UNKNOWN);
+  });
+
+  it.each([
+    ['nobody in particular', 'anonymous:local', UNKNOWN],
+    ['somebody else', ALICE, person(ALICE)],
+  ])('drops a renamer left behind when %s starts the change', async (_name, actor, editor) => {
+    const { world, rename, editorOf, expectedHash } = await start();
+    // What a refused change, or a stop before its journal, leaves behind.
+    const intent = { from: 'researcher', to: 'scholar', sourceHash: expectedHash };
+    const left = JSON.stringify({
+      version: 1,
+      digest: definitionDigest(intent),
+      editor: { by: 'person', principal: BOB },
+    });
+    const key = 'bureau-definition-editor:v1:rename:researcher';
+    await world.storage.put(key, new TextEncoder().encode(left));
+    await rename(actor);
+    expect(await editorOf()).toEqual(editor);
+  });
 
   it('keeps the first renamer when somebody else asks for the same change again', async () => {
     const { failNext, rename, editorOf } = await start();

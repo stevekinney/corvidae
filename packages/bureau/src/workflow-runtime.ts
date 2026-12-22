@@ -3235,13 +3235,14 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
             guard,
             undefined,
             async () => {
-              const result = await catalog.delete(id, guard);
-              await workflowEditors
-                .forget(id)
-                .catch((error: unknown) =>
-                  options.diagnose(`Could not forget who saved "${id}".`, error),
-                );
-              return result;
+              // COR-3421: dropped first, so a stop after the delete leaves none behind.
+              const restore = await workflowEditors.forget(id);
+              try {
+                return await catalog.delete(id, guard);
+              } catch (error) {
+                await restore();
+                throw error;
+              }
             },
             undefined,
             id,

@@ -84,7 +84,7 @@ export interface AgentFileWriterDependencies {
    */
   recordEditor?(id: string, hash: string, savedBy: string | undefined): Promise<void>;
   /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
-  forgetEditor?(id: string): Promise<void>;
+  forgetEditor?(id: string): Promise<() => Promise<void>>;
 }
 
 /** Who is saving a write, for the version it produces. */
@@ -233,6 +233,20 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
   /** The refusal of a write to an agent a plugin's read-only layer holds (COR-1873). */
   function readOnly(id: string, plugin: string): AgentFileError {
     return new AgentFileError('agent-file-read-only', new SourceReadOnlyError(id, plugin).message);
+  }
+
+  /**
+   * COR-3421 — runs `remove` with the file's editor already dropped, so a process that stops after
+   * it leaves none behind for the same content made again. A refused removal puts it back.
+   */
+  async function forgettingEditor(id: string, remove: () => Promise<unknown>): Promise<void> {
+    const restore = await dependencies.forgetEditor?.(id);
+    try {
+      await remove();
+    } catch (error) {
+      await restore?.();
+      throw error;
+    }
   }
 
   /** The file's bytes, which must still hold `expectedHash`. */
@@ -625,8 +639,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         await dependencies.assertWriteAllowed?.(id);
         const releaseAdmission = await dependencies.admitSourceWrite?.(id);
         try {
-          await throughSource(() => source.delete(id, { expectedHash }));
-          await dependencies.forgetEditor?.(id);
+          await forgettingEditor(id, () =>
+            throughSource(() => source.delete(id, { expectedHash })),
+          );
           await dependencies.refresh();
           return { id, hash: expectedHash };
         } finally {
@@ -690,8 +705,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     retireRenameSource(id, { expectedHash }) {
       return exclusive(async () => {
         checkIdentifier(id);
-        await throughSource(() => source.delete(id, { expectedHash }));
-        await dependencies.forgetEditor?.(id);
+        await forgettingEditor(id, () => throughSource(() => source.delete(id, { expectedHash })));
         await dependencies.refresh();
         return { id, hash: expectedHash };
       });

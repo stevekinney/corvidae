@@ -4,7 +4,6 @@
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { describe, expect, it } from 'bun:test';
 
-import { createAgentIdRenameStore } from './agent-id-rename-store.ts';
 import {
   canonicalJson,
   createDefinitionEditorStore,
@@ -95,34 +94,5 @@ describe('the editor record', () => {
     }
     expect(editorOfActor('api-key:a')).toEqual({ by: 'person', principal: 'api-key:a' });
     expect(editorOfActor('agent-run:r')).toEqual({ by: 'agent-run', runId: 'r' });
-  });
-});
-
-describe('the rename record', () => {
-  const request = { from: 'a', to: 'b', sourceHash: DIGEST };
-  const base = `"from":"a","to":"b","sourceHash":"${DIGEST}","phase":"prepared"`;
-  const open = () => {
-    const kv = textValueStore(new MemoryStorage());
-    return { kv, store: createAgentIdRenameStore(kv) };
-  };
-  const key = 'bureau-agent-id-rename:v1:a';
-
-  it('adds the renamer after the fields it had', async () => {
-    const { kv, store } = open();
-    await store.reserve({ ...request, renamer: 'api-key:alice' });
-    expect(await kv.get(key)).toBe(`{${base},"renamer":"api-key:alice"}`);
-  });
-
-  it.each([
-    ['written before renamers', `{${base}}`],
-    ['with a renamer that is not text', `{${base},"renamer":{"v":2}}`],
-  ])('reads and advances one %s', async (_name, text) => {
-    const { kv, store } = open();
-    await kv.set(key, text);
-    await kv.set('bureau-agent-id-rename:v1:b', text);
-    const record = await store.get('a');
-    expect(record).toBeDefined();
-    await store.advance(record!, 'target-validated');
-    expect(await kv.get(key)).toBe(text.replace('prepared', 'target-validated'));
   });
 });

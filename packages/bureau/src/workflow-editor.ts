@@ -33,8 +33,11 @@ export interface WorkflowEditors {
     digest: string | undefined,
     workflowVersion?: string,
   ): Promise<StoredDefinitionEditor | undefined>;
-  /** Drops the editor of the newest saved version: the file it described is gone. */
-  forget(id: string): Promise<void>;
+  /**
+   * Drops the editor of the newest saved version, whose file is going or gone, and answers how to
+   * put it back.
+   */
+  forget(id: string): Promise<() => Promise<void>>;
   /** Records the editor of the newest saved version, when that is the version `digest` names. */
   record(id: string, digest: string, editor: StoredDefinitionEditor | undefined): Promise<void>;
 }
@@ -58,7 +61,11 @@ export function createWorkflowEditors(
     },
     async forget(id) {
       const latest = await ledger.latest(id);
-      if (latest !== undefined) await editors.forget(keyOf(id, latest.ordinal));
+      if (latest === undefined) return async () => {};
+      const key = keyOf(id, latest.ordinal);
+      const editor = await editors.read(key, latest.contentDigest);
+      await editors.forget(key);
+      return () => editors.record(key, latest.contentDigest, editor);
     },
     async record(id, digest, editor) {
       const latest = await ledger.latest(id);
