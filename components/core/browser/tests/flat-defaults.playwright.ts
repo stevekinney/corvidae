@@ -135,12 +135,14 @@ test.describe('flat Collapsible touch reach', () => {
  * rule does, so the comparison would hold under the leaking rules too.
  */
 test.describe('nested Collapsible isolation', () => {
-  type Part = 'trigger' | 'chevron' | 'panel-inner';
+  type Part = 'trigger' | 'chevron' | 'glyph' | 'panel-inner';
   type Page = import('@playwright/test').Page;
 
   const PART_SELECTOR: Record<Part, string> = {
     trigger: ':scope > .cinder-collapsible__trigger',
     chevron: ':scope > .cinder-collapsible__trigger > .cinder-collapsible__chevron',
+    // The chevron's path is what turns (COR-3337); the icon's own box stays put.
+    glyph: ':scope > .cinder-collapsible__trigger > .cinder-collapsible__chevron > path',
     'panel-inner': ':scope > .cinder-collapsible__panel > .cinder-collapsible__panel-inner',
   };
 
@@ -183,13 +185,13 @@ test.describe('nested Collapsible isolation', () => {
     }
   }
 
-  for (const [testId, referenceId, property] of [
-    ['collapsible-nested-closed', 'collapsible-reference-flat-closed', 'transform'],
-    ['collapsible-nested-disabled-outer', 'collapsible-reference-flat-closed', 'color'],
-    ['collapsible-nested-start', 'collapsible-reference-flat-start-closed', 'transform'],
+  for (const [testId, referenceId, part, property] of [
+    ['collapsible-nested-closed', 'collapsible-reference-flat-closed', 'glyph', 'transform'],
+    ['collapsible-nested-disabled-outer', 'collapsible-reference-flat-closed', 'chevron', 'color'],
+    ['collapsible-nested-start', 'collapsible-reference-flat-start-closed', 'glyph', 'transform'],
   ] as const) {
     test(`${testId}: chevron ${property}, at rest`, async ({ page }) => {
-      await expectMatchingStyles(page, testId, referenceId, 'chevron', [property]);
+      await expectMatchingStyles(page, testId, referenceId, part, [property]);
     });
   }
 
@@ -222,7 +224,7 @@ test.describe('nested Collapsible isolation', () => {
 
   test('collapsible-nested-closed: chevron transform, after opening', async ({ page }) => {
     const expected = await read(
-      reference(page, 'collapsible-reference-flat-open', 'chevron'),
+      reference(page, 'collapsible-reference-flat-open', 'glyph'),
       'transform',
     );
     await nested(page, 'collapsible-nested-closed', 'trigger').click();
@@ -230,7 +232,7 @@ test.describe('nested Collapsible isolation', () => {
       'aria-expanded',
       'true',
     );
-    await expect(nested(page, 'collapsible-nested-closed', 'chevron')).toHaveCSS(
+    await expect(nested(page, 'collapsible-nested-closed', 'glyph')).toHaveCSS(
       'transform',
       expected,
     );
