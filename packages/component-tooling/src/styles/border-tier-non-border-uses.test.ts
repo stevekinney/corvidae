@@ -193,6 +193,10 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/calendar/src/components/calendar/calendar.css': [
     { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
   ],
+  'components/chat/src/lib/components/chat/chat.css': [
+    // CodeBlock draws this token as its one-pixel inset edge on its pseudo-element.
+    { declaration: '--cinder-code-block-edge: var(--cinder-border-strong);', category: 'hairline' },
+  ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],

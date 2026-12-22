@@ -614,31 +614,40 @@ for (const width of [375, 1280]) {
     // The last turn can still settle after Stop disappears. Establish the reading position
     // across a layout before opening the command. The disclosure itself is pressed just once.
     await expect
-      .poll(() =>
-        completedCommand.evaluate(async (node, gap) => {
-          const timeline = node.closest<HTMLElement>('.chat-timeline')!;
-          const room = () =>
-            timeline.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom;
-          timeline.scrollBy({ top: gap - room(), behavior: 'instant' });
-          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-          return Math.round(room());
-        }, targetGap),
-      )
+      .poll(async () => {
+        const before = await readBoxes(page, { timeline: transcript, command: completedCommand });
+        const gap =
+          before.timeline.y + before.timeline.height - before.command.y - before.command.height;
+        await transcript.evaluate(
+          (node, shift) => node.scrollBy({ top: shift, behavior: 'instant' }),
+          targetGap - gap,
+        );
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        const after = await readBoxes(page, { timeline: transcript, command: completedCommand });
+        return Math.round(
+          after.timeline.y + after.timeline.height - after.command.y - after.command.height,
+        );
+      })
       .toBe(targetGap);
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
+    const outputPanel = page.locator('.cinder-code-block').filter({ has: commandOutput });
+    const endPadding = await transcript.evaluate((node) =>
+      parseFloat(getComputedStyle(node).scrollPaddingBottom),
+    );
     await expect
-      .poll(() =>
-        commandOutput.evaluate((node) => {
-          const timeline = node.closest<HTMLElement>('.chat-timeline')!;
-          const panel = node.closest('.cinder-code-block')!;
-          return (
-            panel.getBoundingClientRect().bottom <=
-            timeline.getBoundingClientRect().bottom -
-              parseFloat(getComputedStyle(timeline).scrollPaddingBottom)
-          );
-        }),
-      )
+      .poll(async () => {
+        const { timeline, panel } = await readBoxes(page, {
+          timeline: transcript,
+          panel: outputPanel,
+        });
+        return panel.y + panel.height <= timeline.y + timeline.height - endPadding;
+      })
       .toBe(true);
     const edge = await commandOutput.evaluate(
       (node) => getComputedStyle(node.closest('.cinder-code-block')!, '::after').boxShadow,
