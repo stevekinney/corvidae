@@ -239,6 +239,8 @@ describe('an editor', () => {
     expect(await store.editorContribution([{ by: 'deployment' }, person('bob')], 'run')).toEqual([
       'bob',
     ]);
+    // The run being recorded may already have a record, which its own edit never stands on.
+    await store.begin('run', ['carol']);
     for (const editors of [
       undefined,
       [{ by: 'unknown' } as const],

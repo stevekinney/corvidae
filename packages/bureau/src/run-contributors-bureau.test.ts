@@ -19,6 +19,7 @@ import { createTool } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
+import { reviewContinuationCommandId } from './http/review-continuation.ts';
 import { createBureauHandler, createMemoryAssetStorage } from './index.ts';
 import type { RunContributors } from './run-contributors.ts';
 import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
@@ -294,7 +295,7 @@ describe('the continuation of a decided review', () => {
       {
         contextId: first.contextId,
         principal: ALICE,
-        commandId: `review-continuation:${first.contextId}:${first.id}`,
+        commandId: reviewContinuationCommandId(first.contextId, first.id),
       },
     );
     expect(await world.bureau.contributorsOf(next.id)).toEqual(known(ALICE, BOB, CAROL));
