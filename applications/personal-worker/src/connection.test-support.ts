@@ -31,7 +31,7 @@ export const quotaExhausted: ProviderAnswer = () =>
 export const unauthorized: ProviderAnswer = () => json(401, { error: { code: 'unauthorized' } });
 
 /** The address the redirect page at `path` sends a browser to. */
-export function authorizationUrlIn(path: string): URL {
+function authorizationUrlIn(path: string): URL {
   const address = /url=([^"]*)"/.exec(readFileSync(path, 'utf8'))![1]!;
   return new URL(
     address.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&'),

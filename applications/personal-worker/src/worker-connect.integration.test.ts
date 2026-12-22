@@ -6,8 +6,9 @@
 import { dirname, join } from 'node:path';
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import {
   createProviderWorld,
@@ -23,10 +24,17 @@ const API_KEY = 'sk-synthetic-KEY-ALPHA-0000000000';
 const OTHER_API_KEY = 'sk-synthetic-KEY-BRAVO-1111111111';
 const servers: { stop: (force?: boolean) => unknown }[] = [];
 
-afterEach(() => {
-  for (const server of servers.splice(0)) server.stop(true);
-  removeFreshDirectories();
-});
+// The scenarios start processes, so they run at module scope, where no per-test timeout applies.
+function scenario(body: () => Promise<void>): Promise<unknown> {
+  return outcomeOf(async () => {
+    try {
+      await body();
+    } finally {
+      for (const server of servers.splice(0)) server.stop(true);
+      removeFreshDirectories();
+    }
+  });
+}
 
 type Run = { code: number; output: string; errors: string; killed: boolean };
 
@@ -123,7 +131,7 @@ const connectOpenai = ['connect', '--provider', 'openai', '--key-stdin'];
 const disconnect = (provider: string) => ['disconnect', '--provider', provider];
 const models = (provider: string) => ['models', '--provider', provider];
 
-test('connect, restart, renewal, quota, replay and disconnect, with the calls each made', async () => {
+const lifecycle = await scenario(async () => {
   const server = await createServer();
   const worker = await installation(server);
   const { world } = server;
@@ -192,7 +200,10 @@ test('connect, restart, renewal, quota, replay and disconnect, with the calls ea
   expect(secrets.filter((secret) => written.includes(secret))).toEqual([]);
 });
 
-test('two installations hold their own accounts and keys', async () => {
+test('connect, restart, renewal, quota, replay and disconnect, with the calls each made', () =>
+  rethrow(lifecycle));
+
+const twoInstallations = await scenario(async () => {
   const server = await createServer();
   const alpha = await installation(server);
   const bravo = await installation(server);
@@ -206,7 +217,9 @@ test('two installations hold their own accounts and keys', async () => {
   expect(server.world.providerCalls).toEqual([OTHER_API_KEY, API_KEY]);
 });
 
-test('a second command is refused while a sign-in waits, and a killed sign-in binds nothing', async () => {
+test('two installations hold their own accounts and keys', () => rethrow(twoInstallations));
+
+const killedSignIn = await scenario(async () => {
   const server = await createServer();
   const worker = await installation(server);
   let page: string | undefined;
@@ -230,7 +243,10 @@ test('a second command is refused while a sign-in waits, and a killed sign-in bi
   expect(server.world.issuer.requestsTo('/oauth/token')).toEqual([]);
 });
 
-describe('a process killed after each durable write', () => {
+test('a second command is refused while a sign-in waits, and a killed sign-in binds nothing', () =>
+  rethrow(killedSignIn));
+
+{
   type Scenario = {
     readonly name: string;
     readonly provider: 'chatgpt' | 'openai';
@@ -262,49 +278,63 @@ describe('a process killed after each durable write', () => {
     },
   ];
 
-  const cases = scenarios.flatMap((scenario) =>
-    (['connect', 'disconnect'] as const).map((recovery) => ({ ...scenario, recovery })),
+  const cases = scenarios.flatMap((each) =>
+    (['connect', 'disconnect'] as const).map((recovery) => ({ ...each, recovery })),
   );
 
-  test.each(cases)(
-    '$name leaves a state that $recovery finishes or removes',
-    async ({ provider, command, connected, recovery }) => {
-      const server = await createServer();
-      const connect = provider === 'chatgpt' ? connectChatgpt : connectOpenai;
-      const keyFor = (argumentList: readonly string[], key: string) =>
-        argumentList === connectOpenai ? { key } : {};
-      for (let write = 1; ; write += 1) {
-        const worker = await installation(server);
-        if (connected) expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
-        const interrupted = await worker.run(command, {
-          ...keyFor(command, OTHER_API_KEY),
-          dieAfter: write,
-        });
-        if (!interrupted.killed) {
-          // Fewer writes than this: every one of them has been covered.
-          expect(interrupted.code).toBe(0);
-          expect(write).toBeGreaterThan(1);
-          return;
-        }
-        const report = await worker.run(['connections']);
-        expect(report.code).toBe(0);
-        const state = new RegExp(`^${provider}: (\\w+)$`, 'm').exec(report.output)?.[1];
-        expect(['not_connected', 'connected', 'reauthorize_required']).toContain(state!);
-
-        if (recovery === 'connect') {
-          expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
-          expect(await worker.code(models(provider))).toBe(0);
-        } else {
-          expect([0, 4, 5]).toContain(await worker.code(disconnect(provider)));
-          expect(await worker.states()).toContain(`${provider}: not_connected`);
-          expect(await worker.code(models(provider))).toBe(5);
-        }
+  async function killedAfterEachWrite({
+    provider,
+    command,
+    connected,
+    recovery,
+  }: (typeof cases)[number]): Promise<void> {
+    const server = await createServer();
+    const connect = provider === 'chatgpt' ? connectChatgpt : connectOpenai;
+    const keyFor = (argumentList: readonly string[], key: string) =>
+      argumentList === connectOpenai ? { key } : {};
+    for (let write = 1; ; write += 1) {
+      const worker = await installation(server);
+      if (connected) expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
+      const interrupted = await worker.run(command, {
+        ...keyFor(command, OTHER_API_KEY),
+        dieAfter: write,
+      });
+      if (!interrupted.killed) {
+        // Fewer writes than this: every one of them has been covered.
+        expect(interrupted.code).toBe(0);
+        expect(write).toBeGreaterThan(1);
+        return;
       }
-    },
-  );
-});
+      const report = await worker.run(['connections']);
+      expect(report.code).toBe(0);
+      const state = new RegExp(`^${provider}: (\\w+)$`, 'm').exec(report.output)?.[1];
+      expect(['not_connected', 'connected', 'reauthorize_required']).toContain(state!);
 
-test('the shipped command refuses a container before it reads or writes anything', async () => {
+      if (recovery === 'connect') {
+        expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
+        expect(await worker.code(models(provider))).toBe(0);
+      } else {
+        expect([0, 4, 5]).toContain(await worker.code(disconnect(provider)));
+        expect(await worker.states()).toContain(`${provider}: not_connected`);
+        expect(await worker.code(models(provider))).toBe(5);
+      }
+    }
+  }
+
+  const outcomes: { name: string; recovery: string; outcome: unknown }[] = [];
+  for (const each of cases) {
+    const outcome = await scenario(() => killedAfterEachWrite(each));
+    outcomes.push({ name: each.name, recovery: each.recovery, outcome });
+  }
+
+  describe('a process killed after each durable write', () => {
+    test.each(outcomes)('$name leaves a state that $recovery finishes or removes', ({ outcome }) =>
+      rethrow(outcome),
+    );
+  });
+}
+
+const shippedRefusal = await scenario(async () => {
   const root = freshDirectory('connect-shipped');
   const home = join(root, 'home');
   async function run(argumentList: readonly string[]) {
@@ -334,3 +364,6 @@ test('the shipped command refuses a container before it reads or writes anything
   }
   expect(snapshot(home)).toEqual(before);
 });
+
+test('the shipped command refuses a container before it reads or writes anything', () =>
+  rethrow(shippedRefusal));
