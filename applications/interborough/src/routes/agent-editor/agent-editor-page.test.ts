@@ -1117,6 +1117,7 @@ describe('a file the Bureau cannot use', () => {
 
     const problem = await findByTestId('agent-problem');
     expect(problem.textContent).toContain('unknown-model');
+    expect(container.textContent).toContain(AGENT_EDITOR_COPY.invalid.unknownModel);
     expect(container.textContent).not.toContain('The model "gpt-9" is not in the catalog.');
     expect(container.textContent).not.toContain('not offered');
     expect(container.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('invalid');

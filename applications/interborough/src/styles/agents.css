@@ -116,6 +116,11 @@
   align-items: center;
 }
 
+.cinder-stacked-list-item[data-state='invalid'] .cinder-stacked-list-item__title {
+  display: block;
+  overflow: visible;
+}
+
 /* An identifier is the longest unbroken thing on these pages, whether it is a name, an id, a model,
  * a tool, a skill, or a file hash: it breaks where it has to rather than pushing the page wider
  * than the outlet. One rule covers them all. A Cinder badge never wraps by default, so a chip says

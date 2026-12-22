@@ -526,6 +526,12 @@
     </section>
   {/if}
 
+  {#if !editor.codex}
+    <div class="weft-agent-form__a2a">
+      <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
+      <p class="weft-agent-form__note">{copy.a2aDescription}</p>
+    </div>
+  {/if}
   <FormActions sticky class="weft-agent-form__footer">
     {#snippet summary()}
       <p class="weft-agent-form__status" role="status" data-testid="agent-save-status">
@@ -540,12 +546,6 @@
           {copy.edit.saved(savedRevision)}
         {/if}
       </p>
-    {/snippet}
-    {#snippet start()}
-      {#if !editor.codex}<div class="weft-agent-form__a2a">
-          <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
-          <p class="weft-agent-form__note">{copy.a2aDescription}</p>
-        </div>{/if}
     {/snippet}
     {#snippet end()}
       <Button type="button" variant="ghost" onclick={onCancel} label={copy.cancelAction} />
@@ -668,6 +668,13 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-1) var(--cinder-space-3);
     align-items: center;
+  }
+
+  @media (max-width: 40rem) {
+    .weft-agent-form__a2a {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   /* On a short screen the bar ends the form instead of covering its fields with the shell chrome. */

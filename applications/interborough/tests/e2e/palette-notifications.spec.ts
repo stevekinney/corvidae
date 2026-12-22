@@ -417,6 +417,20 @@ test.describe('the bell keeps what is read in the Bureau', () => {
     await expect(page).toHaveURL(/\/hooks$/);
   });
 
+  for (const width of [320, 640]) {
+    test(`notification links stay reachable on a short ${width}px screen`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 256 });
+      await page.goto('/agents');
+      await bell(page, /^Notifications/).click();
+      const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
+      for (const link of await links.getByRole('link').all()) {
+        await link.focus();
+        await expect(link).toBeFocused();
+        await expect(link).toBeInViewport();
+      }
+    });
+  }
+
   test('a Bureau that cannot be read is not reported as having nothing', async ({
     page,
     pageErrors,

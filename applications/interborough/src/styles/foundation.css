@@ -57,11 +57,16 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* The room at the end is a spacer after the page (below), not bottom padding: a docked action bar
      on any page then sticks flush to the bottom of what the outlet shows, with no strip of the page
      under it (Cinder's DockedActionBar). */
   padding: var(--cinder-space-4) var(--weft-outlet-gutter) 0;
   scroll-padding-block-end: var(--cinder-toast-reserve-padding);
+}
+
+.weft-shell-outlet:has(.weft-agent-form__footer) {
+  scroll-padding-block-end: max(var(--cinder-toast-reserve-padding), 6rem);
 }
 
 /* The outlet's end: room under the page, and more while a toast that stays until it is acted on
@@ -540,7 +545,7 @@
   padding: 0;
   inline-size: 420px;
   max-inline-size: calc(100vw - var(--cinder-space-8));
-  overflow: hidden;
+  overflow: auto;
 }
 
 /* The header is 44px: the title with the unread count after it, and Mark all read at the end. */

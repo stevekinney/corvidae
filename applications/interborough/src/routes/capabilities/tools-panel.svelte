@@ -221,6 +221,8 @@
               selected={row.selected}
               selectedState="current"
               onclick={row.open}
+              aria-label={`View ${toolHeading(tool)}`}
+              aria-describedby={`tool-summary-${tool.name}`}
               data-tool-row={tool.name}
               data-lost={tool.lost === undefined ? undefined : ''}
             >
@@ -239,8 +241,10 @@
               {/snippet}
               {#snippet description()}
                 <span class="ib-capabilities__row-line">
-                  <span class="ib-capabilities__row-summary" data-testid="tool-row-summary"
-                    >{toolSummary(tool)}</span
+                  <span
+                    id={`tool-summary-${tool.name}`}
+                    class="ib-capabilities__row-summary"
+                    data-testid="tool-row-summary">{toolSummary(tool)}</span
                   >
                   <!-- The page's own set, in its order, on one line that wraps on a narrow pane. The
                        chips are neutral, so Dangerous is not red (row 31g). -->

@@ -96,6 +96,22 @@ test.describe('a workflow built from cards', () => {
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
     await expectTabOpen(root, BUILDER.builderTab);
+    const remove = root.getByRole('button', { name: BUILDER.remove(step(1)) });
+    const later = root.getByRole('button', { name: BUILDER.moveLater(step(1)) });
+    const removeBox = await remove.boundingBox();
+    const laterBox = await later.boundingBox();
+    expect(removeBox).not.toBeNull();
+    expect(laterBox).not.toBeNull();
+    expect(removeBox!.x - (laterBox!.x + laterBox!.width)).toBeGreaterThanOrEqual(8);
+    const colors = await Promise.all(
+      [remove, later].map((button) =>
+        button.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.color, style.backgroundColor];
+        }),
+      ),
+    );
+    expect(colors[0]).not.toEqual(colors[1]);
     await expect(root.getByRole('radio', { name: BUILDER.triggers.manual })).toHaveAttribute(
       'aria-checked',
       'true',

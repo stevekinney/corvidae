@@ -169,6 +169,9 @@ describe('the Tools tab', () => {
     expect(part('read-file', 'tool-row-asks')).toBe('Asks: Never');
     expect(part('read-file', 'tool-row-source')).toBe('From an MCP server');
     expect(part('read-file', 'tool-row-summary')).toBe('Reads one file');
+    const readFile = getByRole('button', { name: 'View Read file' });
+    expect(readFile.getAttribute('aria-describedby')).toBe('tool-summary-read-file');
+    expect(container.querySelector('#tool-summary-read-file')?.textContent).toBe('Reads one file');
     // A tool that declares no tier is not classified, which is never read as read-only.
     expect(part('run-shell', 'tool-row-risk')).toBe('Not classified');
     expect(part('run-shell', 'tool-row-summary')).toBe('Runs a shell command.');

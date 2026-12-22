@@ -498,6 +498,8 @@ export const AGENT_EDITOR_COPY = {
   invalid: {
     title: 'This agent’s file is invalid',
     description: 'Interborough cannot run it until the file is fixed. Edit the file, then reload.',
+    unknownModel:
+      'The model in this file is not available. Choose a model from the catalog in the file, then reload.',
     action: 'Reload from disk',
     fileLabel: 'File',
   },

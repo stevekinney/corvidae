@@ -933,7 +933,11 @@
   {:else if invalidAgent !== undefined}
     <Alert variant="danger">
       <p class="weft-agent-editor__alert-title">{copy.invalid.title}</p>
-      <p class="weft-agent-editor__alert-body">{copy.invalid.description}</p>
+      <p class="weft-agent-editor__alert-body">
+        {invalidAgent.problem?.code === 'unknown-model'
+          ? copy.invalid.unknownModel
+          : copy.invalid.description}
+      </p>
       {#if invalidAgent.problem !== null}
         <p class="weft-agent-editor__alert-body" data-testid="agent-problem">
           <code>{invalidAgent.problem.code}</code>

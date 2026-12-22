@@ -396,9 +396,10 @@
         {#snippet rowActions()}
           {@render context.moveButtons?.()}
           <Button
-            variant="secondary"
+            variant="ghost-danger"
             size="sm"
             iconOnly
+            class="weft-step-list__remove"
             aria-label={copy.remove(row.where)}
             onclick={() => remove(row)}
           >
@@ -443,6 +444,10 @@
     padding-inline-start: var(--cinder-space-3);
     border-inline-start: 1px solid var(--cinder-border-muted);
     min-width: 0;
+  }
+
+  :global(.weft-step-list__remove) {
+    margin-inline-start: var(--cinder-space-1);
   }
 
   .weft-step-list__slot-head {

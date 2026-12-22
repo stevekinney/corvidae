@@ -38,6 +38,14 @@
   overflow: hidden;
 }
 
+@media (max-height: 480px) {
+  .ib-capabilities__frame {
+    block-size: auto;
+    min-block-size: 28rem;
+    overflow: visible;
+  }
+}
+
 /* On a phone the list is the page: it starts at the tabs' rule with the filter on the page's own
  * left edge, with no second gutter or side hairline from the list pane (the frame's `flushList`). */
 @media (width < 640px) {
