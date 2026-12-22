@@ -561,4 +561,17 @@ test('shows a whole prefix when it fits and drops a long prefix before the value
   });
   await expect.poll(() => statusTrigger(bar).then((state) => state.prefixShown)).toBe(false);
   expect(await statusTrigger(bar)).toMatchObject({ valueShown: true, valueClipped: false });
+
+  // The invisible line still contributes its intrinsic width. It must not
+  // push the trigger outside the bar at large text sizes.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
+  expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
+  expect(await statusTrigger(bar)).toMatchObject({
+    prefixShown: false,
+    valueShown: true,
+    valueClipped: false,
+  });
 });

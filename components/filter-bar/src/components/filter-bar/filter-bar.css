@@ -177,8 +177,11 @@
   .cinder-filter-bar[data-cinder-layout='narrow']
     .cinder-filter-bar__row
     > .cinder-form-field.cinder-filter-bar__segments-select {
-    flex: 1 1 auto;
-    min-inline-size: min-content;
+    /* Wrap Filter first. Bound the select itself when even a hidden
+     * translated prefix would be wider than the entire row. */
+    flex: 1 0 min-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   /* The folded select's prefix ("Status:") gives way before its value. The prefix, value and the
