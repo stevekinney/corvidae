@@ -291,7 +291,9 @@ describe('an agent assigned a catalog model', () => {
       (input: RequestInfo | URL, init?: RequestInit) => {
         const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
         // Compared, never printed: a failure must not show the value.
-        keyMatches.push(headers.get('x-api-key') === FIXTURE_KEY);
+        keyMatches.push(
+          headers.get('authorization') === `Bearer ${FIXTURE_KEY}` && !headers.has('x-api-key'),
+        );
         return Promise.resolve(
           new Response(
             JSON.stringify({

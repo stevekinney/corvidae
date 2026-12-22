@@ -72,6 +72,30 @@ test('NativeSelect submits the new option through its labelled platform control'
 });
 
 describe('Select listbox presentation: trigger', () => {
+  test('warns only after empty options finish loading', async () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const view = renderListbox({ options: [], loading: true, value: 'assistant' });
+      expect(warnSpy).not.toHaveBeenCalled();
+      await view.rerender({ options: [], loading: false, value: 'assistant' });
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0]?.[0])).toStartWith('[cinder/Select] options is empty');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('does not warn when loading finishes with a matching option', async () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const view = renderListbox({ options: [], loading: true, value: 'assistant' });
+      expect(warnSpy).not.toHaveBeenCalled();
+      await view.rerender({ options: agents, loading: false, value: 'assistant' });
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
   test('an explicitly offered empty value shows its label and can be selected', async () => {
     const changes: string[] = [];
     const { container } = renderListbox({

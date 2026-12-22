@@ -47,6 +47,9 @@ async function exercisePackedConsumers() {
       '-C',
       extracted,
     ]);
+    expect(await Bun.file(join(extracted, 'package/README.md')).text()).toBe(
+      await Bun.file(join(repository, 'components/core/README.public.md')).text(),
+    );
     const dist = join(extracted, 'package/dist');
     let compiledFiles = 0;
     for await (const path of new Bun.Glob('**/*.js').scan({ cwd: dist })) {

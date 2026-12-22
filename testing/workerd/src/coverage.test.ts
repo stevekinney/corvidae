@@ -5,6 +5,7 @@ import {
   coverageFileName,
   createCallTable,
   lcovOf,
+  lineHitsOf,
   mergeLineHits,
   type LineHits,
 } from './coverage.ts';
@@ -88,4 +89,26 @@ test('leaves out dependencies, runner modules and modules that are not files', (
   ]);
   const lcov = lcovOf(hits, workingDirectory, ['/repository/workspace/in-isolate']);
   expect(lcov).toBe('TN:\nSF:src/own.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n');
+});
+
+test('omits unnamed sources while preserving mapping deltas for the following named source', () => {
+  const bundle = 'xy';
+  const hits = lineHitsOf(
+    bundle,
+    {
+      sources: ['unused.ts', null, 'src/named.ts'],
+      // The unnamed segment advances source and original line; the named segment advances both again.
+      mappings: 'ACCA,CCCA',
+    },
+    [
+      {
+        scriptId: 'bundle',
+        url: 'bundle.js',
+        functions: [
+          { functionName: '', ranges: [{ startOffset: 0, endOffset: bundle.length, count: 7 }] },
+        ],
+      },
+    ],
+  );
+  expect(hits).toEqual(new Map([['src/named.ts', new Map([[3, 7]])]]));
 });

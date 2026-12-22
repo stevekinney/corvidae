@@ -181,8 +181,8 @@ describe('Anthropic provider behind a proxy', () => {
       await generate(makeContext(twoStepConversation()));
 
       expect(proxy.requests).toHaveLength(1);
-      expect(proxy.requests[0]?.headers['x-api-key']).toBe(PLACEHOLDER_TOKEN);
-      expect(proxy.requests[0]?.headers['authorization']).toBeUndefined();
+      expect(proxy.requests[0]?.headers['x-api-key']).toBeUndefined();
+      expect(proxy.requests[0]?.headers['authorization']).toBe(`Bearer ${PLACEHOLDER_TOKEN}`);
     } finally {
       proxy.stop();
     }

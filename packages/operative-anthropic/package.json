@@ -17,12 +17,20 @@
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "catalog:",
     "@lostgradient/operative": "workspace:*",
     "armorer": "workspace:*",
     "conversationalist": "workspace:*"
   },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@anthropic-ai/sdk": "catalog:operative-anthropic",
     "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/lifecycle": "workspace:*",
     "@lostgradient/testing": "workspace:*",

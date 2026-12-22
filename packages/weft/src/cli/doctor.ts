@@ -5,8 +5,8 @@ export async function executeDoctor(options: {
   database: string;
   json: boolean;
 }): Promise<CommandOutput> {
-  const { collectDiagnostics } = await import('../index.ts');
-  const { formatDiagnosticReport } = await import('../index.ts');
+  const { collectDiagnostics } = await import('../diagnostics/doctor.ts');
+  const { formatDiagnosticReport } = await import('../diagnostics/format.ts');
   const { BunSQLiteStorage } = await import('@lostgradient/storage-bun-sqlite');
 
   const storage = new BunSQLiteStorage(options.database);
