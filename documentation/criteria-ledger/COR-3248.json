@@ -1,24 +1,24 @@
 {
   "issue": "COR-3248",
   "branch": "steve/cor-3248-shared-registry-adoption",
-  "checkedAt": "35f9ef695a4cf5f156b406cfed4834529da5dbfe",
+  "checkedAt": "a244cfb5821de861d589f0fde81c59f0cd00963c",
   "briefVersion": "f234af5f2672",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "pre-upgrade-home.integration.test.ts: two starts of plan+key, key-only, empty, unopenable and remote homes seeded without host records; interrupted registry writes then restart; record-write barriers in packages/model-connections sign-in-store.test.ts and connection-registry.test.ts"
+      "evidence": "pre-upgrade-home.integration.test.ts: three starts of plan+key, a saved plan selection, key-only, empty, unopenable and remote homes; home-credentials.test.ts interrupts every write and removal before and after"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "chatgpt-plan.test.ts overlapping host operations (COR-3248 AC2), secret scans over sealed records"
+      "evidence": "chatgpt-plan.test.ts overlapping host operations (COR-3248 AC2), including sign-out over a late renewal and a late list"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "chatgpt-plan.test.ts usage-limit, terminal renewal and policy cases with apiKeyRequests empty; integration plan refusal, remote sign-in 403, key-only restarts"
+      "evidence": "chatgpt-plan.test.ts usage-limit, terminal renewal, policy and refused-before-sent cases with zero key requests; chatgpt-routes.test.ts; stop-line.test.ts; integration refusal and remote 403"
     }
   ]
 }
