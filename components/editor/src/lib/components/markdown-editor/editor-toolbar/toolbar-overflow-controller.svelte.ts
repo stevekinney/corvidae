@@ -2,7 +2,8 @@ import { on } from 'svelte/events';
 
 import { computeToolbarOverflow, resolveFocusPinnedOverflow } from './toolbar-overflow.ts';
 
-export type FlexGroupId = 'leading' | 'text-formatting' | 'links' | 'lists' | 'block-operations';
+export type FlexGroupId =
+  'leading' | 'text-formatting' | 'text-formatting-more' | 'links' | 'lists' | 'block-operations';
 
 type ToolbarElements = {
   leading: HTMLDivElement | null;
@@ -15,6 +16,7 @@ type ToolbarElements = {
 const flexGroupOrder: readonly FlexGroupId[] = [
   'leading',
   'text-formatting',
+  'text-formatting-more',
   'links',
   'lists',
   'block-operations',
@@ -38,10 +40,34 @@ function flexGroupIdFromTarget(
   target: EventTarget | null,
 ): FlexGroupId | null {
   if (!(target instanceof HTMLElement)) return null;
-  const chunk = target.closest<HTMLElement>('[data-toolbar-flex-group-id]');
+  const chunk = target.closest<HTMLElement>(
+    '[data-toolbar-flex-group-id], [data-toolbar-flex-part]',
+  );
   if (chunk?.dataset['toolbarInstanceId'] !== toolbarInstanceId) return null;
-  const value = chunk.dataset['toolbarFlexGroupId'];
+  const value = chunk.dataset['toolbarFlexPart'] ?? chunk.dataset['toolbarFlexGroupId'];
   return isFlexGroupId(value) ? value : null;
+}
+
+/**
+ * The widths of the two parts of a group that splits, read while both are in it. The calculation
+ * charges the toolbar's gap after every part, and the parts are only the group's own gap apart, so
+ * the second width makes up the difference: together they cost exactly what the whole group does.
+ */
+function measureSplitGroup(
+  chunk: HTMLElement,
+  part: HTMLElement,
+  toolbarGap: number,
+): { first: number; more: number } {
+  const group = part.parentElement!;
+  const groupGap = Number.parseFloat(getComputedStyle(group).columnGap || '0') || 0;
+  let extent = 0;
+  for (const control of part.querySelectorAll('button')) {
+    extent += control.getBoundingClientRect().width + groupGap;
+  }
+  return {
+    first: chunk.getBoundingClientRect().width - extent,
+    more: extent - toolbarGap,
+  };
 }
 
 /** Owns toolbar measurement, overflow, and focus placement state. */
@@ -53,6 +79,7 @@ export class ToolbarOverflowController {
   private groupWidths = $state<Record<FlexGroupId, number>>({
     leading: 0,
     'text-formatting': 0,
+    'text-formatting-more': 0,
     links: 0,
     lists: 0,
     'block-operations': 0,
@@ -166,8 +193,18 @@ export class ToolbarOverflowController {
     const measureGroups = () => {
       const next = { ...this.groupWidths };
       let changed = false;
+      const { 'text-formatting': chunk, 'text-formatting-more': part } = elements().groups;
+      // The first reading happens before anything overflows, so both parts are in the group.
+      if (next['text-formatting'] === 0 && chunk && part && chunk.contains(part)) {
+        const { first, more } = measureSplitGroup(chunk, part, this.gap);
+        if (first > 0 && more > 0) {
+          next['text-formatting'] = first;
+          next['text-formatting-more'] = more;
+          changed = true;
+        }
+      }
       for (const id of flexGroupOrder) {
-        if (next[id] !== 0) continue;
+        if (id === 'text-formatting' || id === 'text-formatting-more' || next[id] !== 0) continue;
         const element = elements().groups[id];
         const width = element?.getBoundingClientRect().width ?? 0;
         if (width > 0) {

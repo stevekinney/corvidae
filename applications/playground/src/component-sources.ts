@@ -73,6 +73,7 @@ export const EDITOR_COMPONENT_NAMES: readonly string[] = [
   'diff-review-comments',
   'diff-viewer',
   'markdown-editor',
+  'markdown-field',
   'review-editor',
 ];
 

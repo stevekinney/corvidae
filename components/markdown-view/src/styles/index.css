@@ -1,3 +1,2 @@
 /* The stylesheets of `@lostgradient/markdown-view`, in Cinder's cascade order. */
-@import '../components/markdown-field/markdown-field.css';
 @import '../components/markdown/markdown.css';
