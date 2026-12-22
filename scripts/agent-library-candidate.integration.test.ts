@@ -225,7 +225,8 @@ function editManifest(root: string, edit: (manifest: Record<string, unknown>) =>
 
 const append = (file: string, text: string) => (root: string) =>
   appendFileSync(join(root, file), text);
-const secretComment = `// ${['sk', 'planted'.repeat(4)].join('-')}\n`;
+const secretValue = ['sk', 'planted'.repeat(4)].join('-');
+const secretComment = `// ${secretValue}\n`;
 const absentType = "export type * from './absent.js';\n";
 
 const credentialsRefusals = [
@@ -303,6 +304,23 @@ const refused = [
   },
 ];
 const refusedResults = [];
+// Without a receipt the archive is installed, and the root's installed modules are walked.
+refusedResults.push({
+  failure: 'a portable module that uses a Node global',
+  message: "Cannot find name 'Buffer'",
+  result: await run(
+    [
+      ...verifier,
+      'model-connections',
+      await tampered(
+        archive,
+        'host-global',
+        append('dist/discovery.js', "export const planted = () => Buffer.from('a');\n"),
+      ),
+    ],
+    clone,
+  ),
+});
 for (const { failure, message, tarball } of refused) {
   const result = await run(
     [...verifier, 'model-connections', tarball, '--receipt', receiptPath],
@@ -435,6 +453,8 @@ for (const { failure, message, result } of [...credentialsRefusals, ...refusedRe
   test(`verification refuses ${failure}`, () => {
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain(message);
+    // A matched value never reaches the output.
+    expect(result.stdout + result.stderr).not.toContain(secretValue);
   });
 }
 

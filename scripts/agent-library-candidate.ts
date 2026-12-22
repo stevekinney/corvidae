@@ -210,7 +210,7 @@ const packedManifestSchema = z.looseObject({
 });
 
 /** The package name an archive's manifest gives. */
-export async function packedNameOf(tarball: string): Promise<string> {
+async function packedNameOf(tarball: string): Promise<string> {
   const manifest: unknown = await $`tar -xOzf ${tarball} package/package.json`.quiet().json();
   return z.looseObject({ name: z.string() }).parse(manifest).name;
 }

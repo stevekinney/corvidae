@@ -18,7 +18,7 @@ const planted: Record<string, string> = {
   'an npm token': `npm_${filler.slice(0, 36)}`,
   'a Slack token': ['xoxb', '1234567890', filler.slice(0, 24)].join('-'),
   'a Slack webhook': `https://hooks.slack.com/services/${filler.slice(0, 44)}`,
-  'a generic API key': `const apiKey = '${'q9Zr4Lm2Xv7Bn5Kd8Pw3'}';`,
+  'a generic API key': ['const apiKey = ', ['q9Zr4Lm2Xv', '7Bn5Kd8Pw3'].join(''), ';'].join("'"),
 };
 
 describe('the secret shapes an archive is scanned for (COR-3240)', () => {

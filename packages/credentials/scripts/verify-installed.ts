@@ -79,7 +79,8 @@ export async function verifyInstalledCredentials(
     await addWithBun(bunConsumer, [...tarballs, nodeTypes]);
     await Bun.write(join(bunConsumer, 'outbound.ts'), fixture);
     await compileConsumer(bunConsumer, ['outbound.ts']);
-    deepStrictEqual(await $`bun outbound.ts`.cwd(bunConsumer).json(), expected);
+    const source = 'outbound.ts';
+    deepStrictEqual(await $`bun ${source}`.cwd(bunConsumer).json(), expected);
   } finally {
     await rm(bunConsumer, { recursive: true, force: true });
   }
