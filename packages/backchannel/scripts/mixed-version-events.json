@@ -195,6 +195,17 @@
           "usage.inputTokens",
           "usage.outputTokens",
           "usage.reasoningTokens"
+        ],
+        "model-event-3": [
+          "billing",
+          "charge",
+          "connection",
+          "evidence",
+          "purpose",
+          "quota",
+          "senderClaim",
+          "usage.cachedInputTokens",
+          "usage.reasoningTokens"
         ]
       }
     },

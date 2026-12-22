@@ -6,7 +6,7 @@
  * The pack and the runs are the behavior under test, so they happen once at module scope, off
  * Bun's per-test clock; the tests assert on the results.
  */
-import { $ } from 'bun';
+import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,14 +19,35 @@ const version = '0.0.0-local.0';
 const work = await realpath(await mkdtemp(join(tmpdir(), 'mixed-version-consumer-')));
 afterAll(() => rm(work, { recursive: true, force: true }));
 
-// The published Credentials of the prior reader's release, so that npm can resolve it.
-await $`bun scripts/pack-agent-library-release.ts --package backchannel --version ${version} --credentials-version ${PRIOR_READER.version} --outdir ${work}`
-  .cwd(repository)
-  .quiet();
+async function succeed(command: string[], cwd: string): Promise<void> {
+  const child = spawnWithHangGuard(command, { cwd, stdout: 'pipe', stderr: 'pipe' });
+  const [, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (exitCode !== 0) throw new Error(`${command.join(' ')} exited ${exitCode}\n${stderr}`);
+}
+
+await succeed(
+  [
+    'bun',
+    'scripts/pack-agent-library-release.ts',
+    '--package',
+    'backchannel',
+    '--version',
+    version,
+    // The published Credentials of the prior reader's release, so that npm can resolve it.
+    '--credentials-version',
+    PRIOR_READER.version,
+    '--outdir',
+    work,
+  ],
+  repository,
+);
 await Bun.write(join(work, 'package.json'), '{"private":true,"type":"module"}');
-await $`npm install --ignore-scripts --no-audit --no-fund ${join(work, `lostgradient-backchannel-${version}.tgz`)}`
-  .cwd(work)
-  .quiet();
+const tarball = join(work, `lostgradient-backchannel-${version}.tgz`);
+await succeed(['npm', 'install', '--ignore-scripts', '--no-audit', '--no-fund', tarball], work);
 const report = await verifyInstalledBackchannel(work);
 
 // A dispatch is one model call; the fixture's description counts them by hand.

@@ -446,7 +446,8 @@ async function installedClosure(consumer: string): Promise<string[]> {
       () => true,
       () => false,
     );
-    if (linked || !(await realpath(installed)).startsWith(root + sep)) {
+    const real = await realpath(installed);
+    if (linked || !real.startsWith(root + sep)) {
       throw new Error(`${path} is a link or leaves the consumer`);
     }
     names.push(name);
@@ -590,7 +591,7 @@ async function runMixedVersions(
     unsupported: Record<string, string[]>;
   };
   const expected = fixture.expected.rollback as { unsupported: Record<string, string[]> };
-  // The fixture states the unsupported fields of a reported and an estimated dispatch only.
+  // The fixture states the unsupported fields of a reported, an estimated and a charged dispatch.
   rollback.unsupported = Object.fromEntries(
     Object.entries(rollback.unsupported).filter(([eventId]) =>
       Object.hasOwn(expected.unsupported, eventId),
