@@ -1,7 +1,7 @@
 /**
  * The top bar's words (COR-2438). The search field's label clips for its ellipsis, and under the
  * Button's `line-height: 1` its 13px line box cut the descender of the "g" in "Search everything".
- * It takes the breadcrumb trail's own 20px line instead, so the title's words and the search field's
+ * It takes the breadcrumb trail's default 20px line, so the title's words and the search field's
  * words are line boxes of one height on one centre line. The browser specification
  * `tests/e2e/topbar-alignment.spec.ts` measures the result; this keeps the rule from coming back.
  */
@@ -35,6 +35,9 @@ describe('the top bar', () => {
     const breadcrumbs = await read(
       '../../../../components/breadcrumbs/src/components/breadcrumbs/breadcrumbs.css',
     );
-    expect(ruleOf(breadcrumbs, '.cinder-breadcrumbs__list')).toContain('line-height: 1.25rem;');
+    // The 20px minimum aligns the default scale. Enlarged text can grow beyond it.
+    expect(ruleOf(breadcrumbs, '.cinder-breadcrumbs__list')).toContain(
+      'line-height: max(1.25rem, 1.25em);',
+    );
   });
 });
