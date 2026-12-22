@@ -398,7 +398,7 @@ for (const width of WIDTHS) {
         await openRun(page, `/runs/${encodeURIComponent(world.runs.done)}`, width, now);
 
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Look up order 4472');
-        await expect(page.locator('[data-run-header]')).toContainText(/12 s so far/);
+        await expect(page.locator('[data-run-header]')).toContainText(/12\u00a0s so far/);
         await expect(page.locator('[data-run-header] [data-status-word]')).toHaveAttribute(
           'data-status-word',
           'Running',
