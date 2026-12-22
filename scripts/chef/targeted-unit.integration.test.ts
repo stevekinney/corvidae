@@ -105,7 +105,15 @@ const workspaceLane = await runLane({
   paths: ['src/a.test.ts'],
   config: './bunfig.ui.toml',
 });
-const plainWorkspaceLane = await runLane({ workspace: 'packages/armorer', paths: ['x.test.ts'] });
+const plainWorkspaceLane = await runLane({
+  workspace: 'packages/component-tooling',
+  paths: ['x.test.ts'],
+});
+const serverLanes = await Promise.all(
+  ['packages/bureau', 'packages/armorer'].map((workspace) =>
+    runLane({ workspace, paths: ['src/'] }),
+  ),
+);
 const bureauSdkLane = await runLane({
   workspace: 'packages/bureau-sdk',
   paths: ['scripts/generate.test.ts'],
@@ -264,12 +272,22 @@ describe('targeted-unit.sh', () => {
 
   test('a workspace without isolation or config gets the deadline, conditions and paths only', () => {
     const [call] = testCalls(plainWorkspaceLane.calls);
-    expect(call?.directory).toBe(join(repositoryRoot, 'packages', 'armorer'));
+    expect(call?.directory).toBe(join(repositoryRoot, 'packages', 'component-tooling'));
     expectDeadline(call!);
     expect(call?.argumentsList).not.toContain('--isolate');
     expect(call?.argumentsList.some((argument) => argument.startsWith('--config='))).toBe(false);
     expect(call?.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
     expect(call?.argumentsList.at(-1)).toBe('./x.test.ts');
+  });
+
+  test('server tests resolve server-only exports under their declared conditions', () => {
+    for (const lane of serverLanes) {
+      expect(lane.exitCode).toBe(0);
+      const [call] = testCalls(lane.calls) as [Call];
+      expectDeadline(call);
+      expect(call.argumentsList).not.toContain('--conditions');
+      expect(call.argumentsList.at(-1)).toBe('./src/');
+    }
   });
 
   test('the Bureau SDK lane runs without browser conditions, as its own test script does', () => {
