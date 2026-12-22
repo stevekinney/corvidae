@@ -88,6 +88,93 @@ describe('document merging', () => {
   });
 });
 
+describe('external $extends lookup', () => {
+  test('does not copy an unused lookup tree when authored groups have no $extends', () => {
+    let reads = 0;
+    const lookup: TokenDocument = {
+      get unrelated() {
+        reads++;
+        return { $extends: '{missing}' };
+      },
+    };
+    const authored: TokenDocument = {
+      family: { $type: 'number', item: { $value: 1 } },
+    };
+    expect(mergeAndExpandExtends([authored], [lookup])).toEqual(mergeDocuments([authored]));
+    expect(reads).toBe(0);
+  });
+
+  test('retains origin collection even when no external lookup tree is needed', () => {
+    let reads = 0;
+    const lookup: TokenDocument = {
+      get unrelated() {
+        reads++;
+        return { $extends: '{missing}' };
+      },
+    };
+    const authored: TokenDocument = { family: { $type: 'number', item: { $value: 1 } } };
+    const sources = new Map<object, string>([
+      [authored, 'authored.tokens.json'],
+      [lookup, 'lookup.tokens.json'],
+    ]);
+    expect(mergeAndExpandExtends([authored], [lookup], sources)).toEqual(
+      mergeDocuments([authored]),
+    );
+    // The existing source-origin walk still visits the lookup document once.
+    expect(reads).toBe(1);
+  });
+
+  test('resolves nested forward references with type and ancestor deprecation intact', () => {
+    const authored: TokenDocument = { holder: { nested: { $extends: '{outer.base}' } } };
+    const lookup: TokenDocument = {
+      outer: { $deprecated: 'use replacement', base: { $type: 'number', item: { $value: 1 } } },
+    };
+    expect(mergeAndExpandExtends([authored], [authored, lookup])).toEqual({
+      holder: {
+        nested: {
+          $extends: '{outer.base}',
+          $type: 'number',
+          $deprecated: 'use replacement',
+          item: { $value: 1 },
+        },
+      },
+    });
+  });
+
+  test('authored groups shadow external lookup groups', () => {
+    const authored: TokenDocument = {
+      base: { $type: 'number', item: { $value: 1 } },
+      holder: { nested: { $extends: '{base}' } },
+    };
+    const lookup: TokenDocument = { base: { $type: 'string', item: { $value: 'external' } } };
+    expect(mergeAndExpandExtends([authored], [lookup])['holder']).toEqual({
+      nested: { $extends: '{base}', $type: 'number', item: { $value: 1 } },
+    });
+  });
+
+  test.each([
+    ['invalid', 'reference must use curly-brace or JSON Pointer syntax'],
+    ['{base}', 'circular $extends reference'],
+  ])('keeps lookup-owned diagnostics for %s', (reference, reason) => {
+    const authored: TokenDocument = { holder: { $extends: '{base}' } };
+    const lookup: TokenDocument = { base: { $extends: reference } };
+    const sources = new Map<object, string>([
+      [authored, 'authored.tokens.json'],
+      [lookup, 'lookup.tokens.json'],
+    ]);
+    let failure: unknown;
+    try {
+      mergeAndExpandExtends([authored], [authored, lookup], sources);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(TokenValidationError);
+    if (!(failure instanceof TokenValidationError)) throw failure;
+    expect(failure.sourceOwned).toBe(true);
+    expect(failure.issues).toEqual([{ path: 'lookup.tokens.json.base.$extends', reason }]);
+  });
+});
+
 describe('$extends', () => {
   test('merges a nested group the extended group also declares', () => {
     const merged = mergeAndExpandExtends(

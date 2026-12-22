@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { type ExportTarget } from './cinder-release-library.ts';
 
 const repository = join(import.meta.dir, '..');
 const fixtureVersion = '0.0.0';
@@ -85,3 +86,30 @@ for (const name of ['chat', 'editor'] as const) {
     expect(Object.keys(manifest.peerDependencies ?? {})).not.toContain('@lostgradient/foundation');
   });
 }
+
+test('the Editor tarball exposes the focused composer API in each published condition', () => {
+  const files = packed.editor;
+  const manifest = JSON.parse(files.get('package.json') ?? '{}') as {
+    exports: Record<string, ExportTarget>;
+  };
+  const composer = manifest.exports['./composer'];
+  expect(composer).toEqual({
+    types: './.types/src/lib/editor/composer.d.ts',
+    browser: './lib/lib/editor/composer.js',
+    svelte: './lib/lib/editor/composer.js',
+    default: './dist/lib/editor/composer.js',
+  });
+  if (typeof composer !== 'object' || composer === null) throw new Error('Missing composer export');
+  for (const target of Object.values(composer)) {
+    expect(files.has(target.slice(2)), target).toBe(true);
+  }
+  const library = files.get('lib/lib/editor/composer.js') ?? '';
+  expect(library).toContain('./rich-composer.js');
+  expect(library).toContain('../components/markdown-editor/editor-toolbar/link-popover.svelte');
+  expect(library).toContain('../components/markdown-editor/prosemirror.css');
+  expect(files.has('lib/lib/components/markdown-editor/prosemirror.css')).toBe(true);
+  expect(library).not.toContain('/markdown-editor/index.');
+  expect(files.get('.types/src/lib/editor/composer.d.ts')).toContain('createRichComposer');
+  expect(files.get('.types/src/lib/editor/composer.d.ts')).toContain('LinkPopover');
+  expect(files.get('src/lib/editor/composer.ts')).toContain('createRichComposer');
+});

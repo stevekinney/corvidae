@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { EditorReference, ReferenceSchemes } from './types.ts';
+import type { EditorReference, ReferenceSchemes } from './selection-types.ts';
 
 /**
  * Schemes that name a web resource or an executable payload. A link with one of these is always

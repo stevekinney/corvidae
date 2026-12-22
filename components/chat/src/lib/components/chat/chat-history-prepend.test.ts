@@ -177,8 +177,8 @@ async function settleRenderedRows(container: HTMLElement, expectedRows: number):
  * Chat obtains goes through the timeline's `querySelector`/`querySelectorAll`,
  * so wrapping those (node-level, like the scrollHeight/clientHeight stubs)
  * lets the model stamp a live `getBoundingClientRect` onto each row at the
- * moment the component retrieves it — including rows freshly created by the
- * `{#key}` block mid-flush. A prototype patch proved unreliable on the CI
+ * moment the component retrieves it—including older rows inserted mid-flush.
+ * A prototype patch proved unreliable on the CI
  * runner (rects read as zeros there, sending the restore down the
  * scrollHeight-delta fallback) even though node-level stubs held.
  */
@@ -307,6 +307,7 @@ describe('history prepend at scrollTop=0 (#1237)', () => {
       props: { id: 'prepend-anchor-chat', conversation, adapter },
     });
     await settleRenderedRows(container, 20);
+    const originalMessages = [...container.querySelectorAll('.chat-message')];
     const timeline = container.querySelector<HTMLElement>('.chat-timeline')!;
     const layout = installLayoutModel(timeline, {
       idleTriggerHeight: 50,
@@ -337,6 +338,13 @@ describe('history prepend at scrollTop=0 (#1237)', () => {
       conversation = prependMessages(conversation, prepended);
       layout.relayout(conversation.ids);
       await rerender({ id: 'prepend-anchor-chat', conversation, adapter });
+
+      // Existing messages keep their elements and any focused controls while the older page
+      // is inserted. Recreating the transcript repeats every message's mount-time work.
+      const currentMessages = [...container.querySelectorAll('.chat-message')];
+      for (const [index, message] of originalMessages.entries()) {
+        expect(currentMessages[index + 2] === message).toBe(true);
+      }
 
       // The restore must land with the SAME flush that committed the prepend
       // — no animation-frame wait — so after rerender's tick the correction

@@ -1054,7 +1054,6 @@
   const timelineResetIdentity = $derived(
     `${conversationId}:${isVirtualized ? 'virtualized' : 'full'}`,
   );
-  const staticRowsResetIdentity = $derived(messages[0]?.id ?? '');
 
   function describeToolCallSafely(
     call: import('../conversation-model.ts').ToolCall,
@@ -3375,11 +3374,9 @@
             {/each}
           </div>
         {:else}
-          {#key staticRowsResetIdentity}
-            {#each renderRows as renderRow (chatRenderRowKey(renderRow))}
-              {@render renderChatRow(renderRow)}
-            {/each}
-          {/key}
+          {#each renderRows as renderRow (chatRenderRowKey(renderRow))}
+            {@render renderChatRow(renderRow)}
+          {/each}
         {/if}
 
         <!-- Per-participant typing indicator: above the bottom sentinel.
