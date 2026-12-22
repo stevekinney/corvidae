@@ -205,9 +205,9 @@
         </div>
       {/if}
       {#each visibleSections as section, position (section.name)}
-        {@const headerId = `${baseId}-group-${position}`}
-        {@const listId = `${baseId}-list-${position}`}
-        {@const open_ = expanded(section.name, position)}
+        {const headerId = $derived(`${baseId}-group-${position}`)}
+        {const listId = $derived(`${baseId}-list-${position}`)}
+        {const open_ = $derived(expanded(section.name, position))}
         <div class="cinder-tool-picker__group" role="group" aria-labelledby={headerId}>
           {#if longList && !searching}
             <h3
@@ -243,8 +243,8 @@
           {#if open_}
             <ul class="cinder-tool-picker__rows" id={listId} role="list">
               {#each section.items as item (item.value)}
-                {@const selectable = isSelectable(item)}
-                {@const rowId = `${baseId}-item-${itemIndex.get(item.value) ?? 0}`}
+                {const selectable = $derived(isSelectable(item))}
+                {const rowId = $derived(`${baseId}-item-${itemIndex.get(item.value) ?? 0}`)}
                 <li
                   class="cinder-tool-picker__row"
                   data-cinder-selected={selectable && chosen.has(item.value) ? '' : undefined}

@@ -606,7 +606,7 @@
         >
           <div class="cinder-jse-section__body">
             {#each objectValue[keyword] as branch, branchIndex (compositionBranchKeys[keyword][branchIndex])}
-              {@const branchKey = compositionBranchKeys[keyword][branchIndex]}
+              {const branchKey = $derived(compositionBranchKeys[keyword][branchIndex])}
               <PropertyEditor
                 idPrefix={`${idPrefix}-${keyword}-${branchIndex}`}
                 path={`${path}/${keyword}/${branchIndex}`}

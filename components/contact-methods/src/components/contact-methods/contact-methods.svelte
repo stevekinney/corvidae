@@ -58,7 +58,7 @@
   >
     <ul class="cinder-contact-methods__list">
       {#each renderableItems as item (item.id)}
-        {@const Icon = item.icon}
+        {const Icon = $derived(item.icon)}
         <li class="cinder-contact-methods__item">
           <!-- A tile is drawn only for a real icon, so data that cannot carry a component, such as
                JSON, still renders its text. -->

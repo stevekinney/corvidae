@@ -19,7 +19,7 @@
   anchorResolver={() => anchor?.querySelector('button') ?? null}
 >
   {#snippet children()}
-    {@const guidance = useGuidance()}
+    {const guidance = useGuidance()}
     <!-- The surface claims its guidance once it has mounted, so the guidance is on screen at rest;
          the button claims it again for a reader who has not dismissed it yet. -->
     <!-- The anchor wraps the button's whole box (inline-flex), so the panel sits its offset below the

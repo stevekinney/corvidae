@@ -20,7 +20,7 @@
 
 <ToastRegion {position}>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <div class="example-preview-row">
       {#each positions as nextPosition}
         <Button

@@ -1112,9 +1112,9 @@
 {#snippet virtualizedRows()}
   <div class="cinder-tree__virtual-spacer" style={virtualizedSpacerStyle()}>
     {#each virtualRows as row (row.item.id)}
-      {@const virtualItem = row.virtualItem}
-      {@const item = row.item}
-      {@const itemSelectionState = selectionStateForId(item.id)}
+      {const virtualItem = $derived(row.virtualItem)}
+      {const item = $derived(row.item)}
+      {const itemSelectionState = $derived(selectionStateForId(item.id))}
       <div
         {@attach virtualizer.measureElement}
         id={virtualItemElementId(item)}

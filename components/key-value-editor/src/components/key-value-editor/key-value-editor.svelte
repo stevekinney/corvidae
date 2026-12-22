@@ -113,7 +113,7 @@
   </div>
   <div class="cinder-key-value-editor__rows" role="list">
     {#each shownRows as row, index (row.id)}
-      {@const pending = row.id === pendingId}
+      {const pending = $derived(row.id === pendingId)}
       <div
         class="cinder-key-value-editor__row"
         role="listitem"

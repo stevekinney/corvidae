@@ -55,8 +55,12 @@
 
 <CommandPalette bind:open label="Grouped command palette" {triggerRef}>
   {#snippet items({ query })}
-    {@const filteredRecentItems = recentItems.filter((item) => matchesQuery(item.label, query))}
-    {@const filteredActions = actions.filter((action) => matchesQuery(action.label, query))}
+    {const filteredRecentItems = $derived(
+      recentItems.filter((item) => matchesQuery(item.label, query)),
+    )}
+    {const filteredActions = $derived(
+      actions.filter((action) => matchesQuery(action.label, query)),
+    )}
 
     {#if filteredRecentItems.length > 0}
       <li role="presentation" class="cinder-command-group">

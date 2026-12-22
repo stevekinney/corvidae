@@ -439,7 +439,7 @@
           {...listEmpty ? { empty: listEmpty } : {}}
         >
           {#snippet children(item)}
-            {@const rowKey = key(item)}
+            {const rowKey = $derived(key(item))}
             <li
               class="cinder-list-detail__row"
               data-cinder-list-detail-key={rowKey}
@@ -465,7 +465,7 @@
 {/snippet}
 
 {#snippet listToggle()}
-  {@const label = collapsed ? expandListLabel : collapseListLabel}
+  {const label = $derived(collapsed ? expandListLabel : collapseListLabel)}
   <Tooltip text={label} placement="right" describe={false}>
     <Button
       variant="ghost"

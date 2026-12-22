@@ -385,7 +385,7 @@
       {#if status}
         {@render statusIcon(status.tone)}
         {#if status.line !== undefined}
-          {@const problemLine = status.line}
+          {const problemLine = $derived(status.line)}
           <button
             type="button"
             class="cinder-json-editor__status-action"
