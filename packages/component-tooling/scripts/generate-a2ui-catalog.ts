@@ -20,13 +20,13 @@
  */
 
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import addFormats from 'ajv-formats';
 import Ajv, { type ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { Manifest } from './generate-manifest.ts';
-import { manifestMetadataPath, metadataRoot } from './lib/metadata-files.ts';
+import { metadataRoot } from './lib/metadata-files.ts';
 import { prettier } from './lib/node-prettier.ts';
 import { assertPrettierResolvesToRoot } from './lib/prettier-resolution.ts';
 import { readJsonFile } from './lib/read-json-file.ts';
@@ -224,8 +224,6 @@ export async function readCatalogAllowlist(path = ALLOWLIST_PATH): Promise<strin
 }
 /** Absolute path of the directory holding the vendored A2UI schemas. */
 export const VENDORED_DIRECTORY = join(import.meta.dir, 'a2ui');
-
-const MANIFEST_PATH = manifestMetadataPath(PACKAGE_ROOT);
 
 // ---------------------------------------------------------------------------
 // Property mapping
@@ -593,15 +591,17 @@ export function createA2uiMessageValidator(
 // ---------------------------------------------------------------------------
 
 /** Read the allowlist, manifest, and schemas from disk into {@link CatalogInputs}. */
-export async function readCatalogInputs(): Promise<CatalogInputs> {
+export async function readCatalogInputs(
+  directory = metadataRoot(PACKAGE_ROOT),
+): Promise<CatalogInputs> {
   const allowlist = await readCatalogAllowlist();
-  const manifest = await readJsonFile<Manifest>(MANIFEST_PATH);
+  const manifest = await readJsonFile<Manifest>(join(directory, 'components.json'));
   const components: Record<string, CatalogComponentInfo> = {};
   const schemas: Record<string, CinderSchema | undefined> = {};
   for (const component of manifest.components) {
     components[component.id] = { name: component.name, purpose: component.purpose };
     if (allowlist.includes(component.id)) {
-      const schemaPath = join(PACKAGE_ROOT, component.artifacts.schema);
+      const schemaPath = join(directory, relative('.metadata', component.artifacts.schema));
       schemas[component.id] = existsSync(schemaPath)
         ? await readJsonFile<CinderSchema>(schemaPath)
         : undefined;
@@ -618,8 +618,8 @@ async function formatJson(content: string, filepath: string): Promise<string> {
 }
 
 /** Build and validate the catalog from `.metadata/components.json` and the schemas it lists. */
-export async function buildValidA2uiCatalog(): Promise<A2uiCatalog> {
-  const catalog = buildA2uiCatalog(await readCatalogInputs());
+export async function buildValidA2uiCatalog(directory?: string): Promise<A2uiCatalog> {
+  const catalog = buildA2uiCatalog(await readCatalogInputs(directory));
   assertValidA2uiCatalog(catalog, await readVendoredSchemas());
   return catalog;
 }
@@ -633,8 +633,13 @@ export async function renderA2uiCatalog(): Promise<string> {
 }
 
 /** Write `.metadata/a2ui-catalog.json`, unformatted, as the `metadata` task's other outputs are. */
-export async function writeA2uiCatalogMetadata(): Promise<void> {
-  await Bun.write(CATALOG_PATH, `${JSON.stringify(await buildValidA2uiCatalog(), null, 2)}\n`);
+export async function writeA2uiCatalogMetadata(
+  directory = metadataRoot(PACKAGE_ROOT),
+): Promise<void> {
+  await Bun.write(
+    join(directory, 'a2ui-catalog.json'),
+    `${JSON.stringify(await buildValidA2uiCatalog(directory), null, 2)}\n`,
+  );
 }
 
 type Provenance = { files: Record<string, { sha256: string; sourcePath?: string }> };

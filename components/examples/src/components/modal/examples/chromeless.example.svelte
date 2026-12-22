@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Chromeless (full-bleed) modal';
   export const description =
-    'chrome="none" suppresses the header, title, border, max-width, and body padding while keeping the focus trap, scroll lock, escape handling, and exit-transition lifecycle unchanged. aria-label supplies the accessible name since no visible title renders. The content brings its own surface; the close control is still drawn, as a raised chip in the corner that reads over any content, so a chromeless dialog always has a visible way out.';
+    'chrome="none" suppresses the header, title, border, max-width, and body padding while keeping the focus trap, scroll lock, escape handling, and exit-transition lifecycle unchanged. aria-label supplies the accessible name since no visible title renders. The content brings its own surface; this dialog keeps the close control as a raised chip in the corner.';
 </script>
 
 <script lang="ts">

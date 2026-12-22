@@ -20,7 +20,12 @@ import { dirname, join, relative } from 'node:path';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { Manifest } from './generate-manifest.ts';
-import { exampleFileIds, syncExampleCode } from './lib/component-example-code.ts';
+import {
+  exampleFileIds,
+  readExecutableExamples,
+  syncExampleCode,
+} from './lib/component-example-code.ts';
+import { cinderExampleRoots, familyPackageRoots } from './lib/component-families.ts';
 import { declaredComponents, readComponentMeta } from './lib/component-meta.ts';
 import {
   componentPackage,
@@ -62,6 +67,17 @@ export type ComponentLocation = {
   directory: string;
   id: string;
 };
+
+/** Compare a generated artifact with the current executable sources, including its presence. */
+export function validateGeneratedExamples(
+  actual: unknown,
+  expected: unknown,
+  path: string,
+): string[] {
+  return JSON.stringify(actual) === JSON.stringify(expected)
+    ? []
+    : [`${path}: generated examples differ from executable scenarios`];
+}
 
 function formatSchemaErrors(errors: ErrorObject[] | null | undefined): string {
   return (errors ?? [])
@@ -262,7 +278,9 @@ export function validateExamplePairing(
  */
 function validateExampleCoverage(): string[] {
   const issues: string[] = [];
-  const components = declaredComponents(PACKAGE_ROOT);
+  const components = active.isCinder
+    ? familyPackageRoots(PACKAGE_ROOT).flatMap(declaredComponents)
+    : declaredComponents(PACKAGE_ROOT);
   const rootsByPart = new Map<string, string>();
   const composeOnly = new Set<string>();
   for (const component of components) {
@@ -280,7 +298,9 @@ function validateExampleCoverage(): string[] {
   for (const component of components) {
     const files = fileIds.get(component.id) ?? [];
     const where = packageRelative(active, component.directory);
-    issues.push(...validateExamplePairing(where, component.directory, component.id, files));
+    if (active.publicImport !== '@lostgradient/cinder') {
+      issues.push(...validateExamplePairing(where, component.directory, component.id, files));
+    }
     if (files.length > 0) continue;
     if (!composeOnly.has(component.id)) {
       issues.push(
@@ -310,6 +330,57 @@ export async function checkCommittedExamples(packageRoot?: string): Promise<stri
   const manifestById = new Map(manifest.components.map((component) => [component.id, component]));
   const issues: string[] = [];
   const discoveredArtifacts = new Set<string>();
+
+  if (active.isCinder) {
+    const components = familyPackageRoots(PACKAGE_ROOT).flatMap(declaredComponents);
+    const declared = new Set(components.map((component) => component.id));
+    for (const root of cinderExampleRoots(PACKAGE_ROOT)) {
+      if (!existsSync(root)) continue;
+      for (const entry of await readdir(root, { withFileTypes: true })) {
+        if (
+          entry.isDirectory() &&
+          !declared.has(entry.name) &&
+          existsSync(join(root, entry.name, 'examples'))
+        ) {
+          issues.push(`${entry.name}: scenarios have no owning component`);
+        }
+      }
+    }
+    for (const component of components) {
+      const location = { directory: component.directory, id: component.id };
+      try {
+        const target = componentMetadataPath(PACKAGE_ROOT, component.id, 'examples');
+        const artifact = readExecutableExamples(
+          component.directory,
+          component.id,
+          PUBLIC_ROOT_IMPORT,
+          relative(dirname(target), SCHEMA_PATH).split('\\').join('/'),
+        );
+        const actual = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8')) : undefined;
+        issues.push(...validateGeneratedExamples(actual, artifact, artifactPath(location)));
+        if (artifact === undefined && manifestById.get(component.id)?.hasExamples) {
+          issues.push(
+            `components.json ${component.id}: advertises examples without executable scenarios`,
+          );
+        }
+        if (artifact === undefined) continue;
+        const path = artifactPath(location);
+        issues.push(
+          ...validateExampleArtifactValue(
+            artifact,
+            location,
+            component.id,
+            path,
+            validator,
+            manifestById.get(component.id),
+          ),
+        );
+        discoveredArtifacts.add(path);
+      } catch (error) {
+        issues.push(`${component.id}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
 
   for (const location of locations) {
     const result = await validateLocation(location, validator, manifestById);

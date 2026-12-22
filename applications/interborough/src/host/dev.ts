@@ -29,7 +29,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { seedSampleWorld } from '~/fixtures/sample-world-seed.ts';
-import { ensureCinderGenerated } from '../../../../components/core/scripts/ensure-cinder-generated.ts';
+import { ensureTokensGenerated } from '../../../../components/core/scripts/ensure-cinder-generated.ts';
 import {
   buildBrowserApplication,
   startWithBrowserBuild,
@@ -75,9 +75,9 @@ const REBUILD_DELAY_MILLISECONDS = 100;
 
 const buildOptions = { outdir: buildDirectory, inputsFile: BUILD_INPUTS_FILE };
 
-// Both the browser and the host's panels consume Cinder's generated files.
+// Both the browser and the host's panels consume Cinder's generated token artifacts.
 const cinderStarted = performance.now();
-const cinderGenerated = await ensureCinderGenerated();
+const cinderGenerated = await ensureTokensGenerated();
 if (environment['INTERBOROUGH_STARTUP_PROFILE'] === '1') {
   console.info(
     `STARTUP ${JSON.stringify({ stage: 'cinder', milliseconds: performance.now() - cinderStarted, generated: cinderGenerated })}`,

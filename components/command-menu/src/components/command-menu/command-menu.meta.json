@@ -10,9 +10,16 @@
     "Building slash-command insertion flows where the host owns text replacement."
   ],
   "avoidWhen": [
-    { "reason": "Exposing a global app launcher — use command-palette instead." },
-    { "reason": "Selecting from a static form option list — use combobox instead." }
+    {
+      "reason": "Exposing a global app launcher — use command-palette instead."
+    },
+    {
+      "reason": "Selecting from a static form option list — use combobox instead."
+    }
   ],
   "related": ["command-palette", "command-item", "popover", "combobox"],
-  "compound": { "parts": ["command-item"] }
+  "compound": {
+    "parts": ["command-item"]
+  },
+  "exampleOrder": ["open-menu", "slash-in-textarea", "slash-in-contenteditable"]
 }

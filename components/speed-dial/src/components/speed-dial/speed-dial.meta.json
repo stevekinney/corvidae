@@ -16,5 +16,8 @@
     }
   ],
   "related": ["floating-action", "toolbar", "popover"],
-  "compound": { "parts": ["speed-dial-action"] }
+  "compound": {
+    "parts": ["speed-dial-action"]
+  },
+  "exampleOrder": ["open-actions", "basic", "directions"]
 }

@@ -79,12 +79,13 @@
 
   $effect(() => {
     const current = loaded;
+    const isEverything = selection.kind === 'everything';
     let live = true;
     void (async () => {
       await current;
       // After the examples' own blocks have drawn from the same loads.
       await tick();
-      if (live) onShown?.();
+      if (live && !isEverything) onShown?.();
     })();
     return () => {
       live = false;
@@ -92,10 +93,16 @@
   });
 </script>
 
-{#snippet chat()}
+{#snippet chat(phase: 'picker' | 'composer' | 'conversation')}
   <ChatPreview examples={chatStates}>
     {#snippet children(scenario)}
-      <Example id={`chat/${scenario}`} prefix={`preview-chat-${scenario}`} />
+      {#if phase !== 'picker'}
+        <Example
+          id={`chat/${scenario}`}
+          prefix={`preview-chat-${scenario}`}
+          loading={phase === 'composer'}
+        />
+      {/if}
     {/snippet}
   </ChatPreview>
 {/snippet}
@@ -106,11 +113,11 @@
   {:then}
     {#if selection.kind === 'everything'}
       <h1 class="sr-only">Everything</h1>
-      <Everything {chat} />
+      <Everything {chat} {onShown} />
     {:else}
       <h1 class="scene-title">{selection.title}</h1>
       {#if selection.id === 'component:chat'}
-        {@render chat()}
+        {@render chat('conversation')}
       {:else if selection.kind === 'component'}
         {#if matrix !== null}
           <Matrix

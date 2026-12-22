@@ -3,6 +3,7 @@ import type { BuildArtifact } from 'bun';
 import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
 
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
+import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 import { repositoryRelativePath } from './playground-paths.ts';
 
 export const FIXTURE_BUNDLE_PUBLIC_PATH = '/fixture-bundle/';
@@ -17,6 +18,7 @@ export const PLAYGROUND_IMPORT_OPTIMIZATION = ['@lostgradient/cinder'];
 
 export const SHARED_BUILD_OPTIONS = {
   plugins: [
+    generatedFilesPlugin(liveGeneratedFiles),
     createSveltePlugin({
       css: 'injected',
       development: readEnvironmentConfiguration().nodeEnv !== 'production',

@@ -7,7 +7,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 
 import { componentSources, exampleDirectory, type ComponentSource } from './component-sources.ts';
 /**
@@ -41,10 +41,9 @@ export type DiscoveredComponent = {
  *  - directories whose `<name>/<name>.svelte` file does not exist.
  *
  * This is the single source of truth shared by {@link discoverComponents}
- * (which derives kebab names) and the playground analyzer's `analyzeAll`
- * (which reads the files). Returned paths are deduplicated but unsorted.
+ * (which derives kebab names) and prepared-manifest loading. Returned paths are deduplicated but unsorted.
  */
-export async function discoverComponentFilePaths(root: string): Promise<string[]> {
+async function discoverComponentFilePaths(root: string): Promise<string[]> {
   const filePaths = new Set<string>();
 
   for await (const dir of new Bun.Glob('*/').scan({ cwd: root, onlyFiles: false })) {
@@ -123,7 +122,7 @@ export function assertUniqueComponentSlugs(components: readonly DiscoveredCompon
 
 /**
  * Every component of one source, found in each root the source keeps components in: for Cinder,
- * core's own root and the root of every family dependency its manifest lists a component from.
+ * core's own root and the root of every current family dependency.
  */
 async function discoverSourceDefinitions(source: ComponentSource): Promise<DiscoveredComponent[]> {
   const filePathsByRoot = await Promise.all(
@@ -141,6 +140,36 @@ async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
 
   assertUniqueComponentSlugs(definitions);
   return definitions.toSorted((left, right) => left.name.localeCompare(right.name));
+}
+
+function hasStructuralChange(
+  paths: ReadonlySet<string>,
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+  roots: readonly string[],
+): boolean {
+  return [...paths].some(
+    (path) =>
+      path.endsWith('.meta.json') ||
+      path.endsWith('/package.json') ||
+      (path.endsWith('.svelte') &&
+        (!index.has(path) || !existsSync(path)) &&
+        roots.some((root) => {
+          const parts = relative(root, path).split(sep);
+          return parts.length === 2 && parts[0] !== '..' && basename(path) === `${parts[0]}.svelte`;
+        })),
+  );
+}
+
+/** Scan a candidate inventory without invalidating the published one until refresh succeeds. */
+export async function refreshedComponentDefinitions(
+  current: DiscoveredComponent[],
+  change: { paths: ReadonlySet<string>; unknown: boolean },
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+): Promise<DiscoveredComponent[]> {
+  const roots = componentSources().flatMap((source) => source.componentRoots());
+  return change.unknown || hasStructuralChange(change.paths, index, roots)
+    ? scanComponentDefinitions()
+    : current;
 }
 
 /** Return every component together with the package that owns it. */
@@ -204,7 +233,13 @@ export async function discoverComponents(): Promise<string[]> {
 export async function discoverExamples(componentName: string): Promise<string[]> {
   const definition = await discoverComponentDefinition(componentName);
   if (definition === undefined) return [];
-  const directory = exampleDirectory(definition.source, componentName);
+  return discoverExamplesForDefinition(definition);
+}
+
+export async function discoverExamplesForDefinition(
+  definition: DiscoveredComponent,
+): Promise<string[]> {
+  const directory = exampleDirectory(definition.source, definition.name);
   if (!existsSync(directory)) return [];
   const scenarios: string[] = [];
 

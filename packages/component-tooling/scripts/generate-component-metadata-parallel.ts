@@ -1,7 +1,7 @@
 /** Isolated schema generators for a component package's metadata task. */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import type { DiscoveredComponent } from './lib/component-meta.ts';
 
@@ -9,6 +9,40 @@ const resultSchema = z.object({
   name: z.string(),
   schema: z.record(z.string(), z.unknown()),
   variables: z.array(z.string()),
+  facts: z
+    .object({
+      bindings: z.array(
+        z.object({
+          name: z.string(),
+          localName: z.string().optional(),
+          bindable: z.boolean(),
+          defaultProvenance: z.enum([
+            'absent',
+            'static',
+            'raw-expression',
+            'contextual',
+            'bindable-empty',
+          ]),
+          defaultValue: z.unknown().optional(),
+          defaultExpression: z.string().optional(),
+        }),
+      ),
+      dependencies: z.array(
+        z
+          .string()
+          .refine(
+            (path) =>
+              path.length > 0 &&
+              !isAbsolute(path) &&
+              !path.split('/').includes('..') &&
+              !path.includes('\\'),
+          ),
+      ),
+      rawPlayground: z.record(z.string(), z.unknown()),
+      playground: z.record(z.string(), z.unknown()),
+      unsupportedProps: z.array(z.record(z.string(), z.unknown())),
+    })
+    .nullable(),
 });
 export type ComponentMetadataResult = z.infer<typeof resultSchema>;
 

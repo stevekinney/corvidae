@@ -24,8 +24,7 @@ const DOCUMENTED_COMPONENT = 'button';
 const COMPOSE_ONLY_FIXTURE_COMPONENT = Array.from(COMPOSE_ONLY_COMPONENTS)[0]!;
 
 /*
- * Component manifests come from a ts-morph analysis cached for the life of the process. Analyze
- * every component here, untimed, through the same route the manifest tests exercise.
+ * Warm prepared component manifests through the route the manifest tests exercise.
  */
 const manifestWarmup = await handleRequest(req('/api/manifest'));
 if (!manifestWarmup.ok) {

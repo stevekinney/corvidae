@@ -11,7 +11,9 @@
     "Showing an identifier in a phrasing-content title snippet. Use titleText for its name unless an ARIA label is supplied."
   ],
   "avoidWhen": [
-    { "reason": "Announcing a transient or urgent status — use alert or banner instead." },
+    {
+      "reason": "Announcing a transient or urgent status — use alert or banner instead."
+    },
     {
       "reason": "Communicating a page-wide system message — use banner so it reads as a landmark region."
     },
@@ -19,5 +21,6 @@
       "reason": "Wrapping a form control or an inline choice, such as a segmented-control — place it in the page flow with a plain label instead."
     }
   ],
-  "related": ["alert", "banner"]
+  "related": ["alert", "banner"],
+  "exampleOrder": ["basic", "variants", "neutral-with-action", "title-snippet"]
 }

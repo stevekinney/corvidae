@@ -3,9 +3,31 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
 import { CINDER_COMPONENT_SOURCE, DOCUMENTATION_CINDER_COMPONENTS } from './component-sources.ts';
-import { buildPlaygroundStylesheet } from './documentation-styles.ts';
+import {
+  buildPlaygroundStylesheet,
+  resetPlaygroundStylesheetBuilds,
+  stagePlaygroundStylesheets,
+} from './documentation-styles.ts';
+import { REPOSITORY_ROOT } from './playground-paths.ts';
 
 describe('documentation stylesheet', () => {
+  test('publishes shared styles from candidate token bytes only after staging succeeds', async () => {
+    const path = join(REPOSITORY_ROOT, 'components/tokens/src/styles/tokens-base.css');
+    const publish = await stagePlaygroundStylesheets(
+      new Map([[path, ':root { --cinder-probe: candidate; }']]),
+    );
+    try {
+      publish();
+      expect(await buildPlaygroundStylesheet('documentation')).toContain(
+        '--cinder-probe:candidate',
+      );
+      for (const name of ['theme-builder', 'theme-preview'] as const) {
+        expect(await buildPlaygroundStylesheet(name)).toContain('--cinder-probe:candidate');
+      }
+    } finally {
+      resetPlaygroundStylesheetBuilds();
+    }
+  });
   test('bundles the shared documentation primitives into one stylesheet', async () => {
     const stylesheet = await buildPlaygroundStylesheet('documentation');
 
@@ -46,6 +68,21 @@ describe('documentation stylesheet', () => {
       expect(stylesheet).not.toContain(':-moz-any(');
     }
   });
+});
+
+test('keeps the whole catalog in the preview and the editor controls in the builder', async () => {
+  const stylesheet = await buildPlaygroundStylesheet('theme-builder');
+  expect(stylesheet).toContain('.cinder-chip');
+  expect(stylesheet).toContain('.cinder-color-picker');
+  expect(stylesheet).not.toContain('@import');
+  // Combobox can render Skeleton, which itself composes Table. Carousel is preview-only.
+  expect(stylesheet).toContain('.cinder-skeleton');
+  expect(stylesheet).not.toContain('.cinder-carousel__viewport');
+
+  const preview = await buildPlaygroundStylesheet('theme-preview');
+  expect(preview).toContain('.cinder-carousel__viewport');
+  expect(preview).toContain('.cinder-color-picker');
+  expect(preview).not.toContain('@import');
 });
 
 describe('landing stylesheet', () => {

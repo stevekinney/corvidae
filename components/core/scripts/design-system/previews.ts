@@ -3,6 +3,7 @@
  * four of its playground examples, featured first.
  */
 
+import { readExecutableExamples } from '@lostgradient/component-tooling/scripts/lib/component-example-code.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -63,7 +64,15 @@ export function planPreview(
   const metadataPath = join(componentsDirectory, id, `${id}.examples.json`);
   const metadata: ExampleMetadata[] = existsSync(metadataPath)
     ? (JSON.parse(readFileSync(metadataPath, 'utf8')) as { examples: ExampleMetadata[] }).examples
-    : [];
+    : existsSync(join(componentsDirectory, id, `${id}.meta.json`))
+      ? (readExecutableExamples(
+          join(componentsDirectory, id),
+          id,
+          '@lostgradient/cinder',
+          'schema',
+          examplesDirectory,
+        )?.examples ?? [])
+      : [];
   const examples = orderExamples(files, metadata);
   return examples.length > 0 ? { id, examplesDirectory, examples } : undefined;
 }

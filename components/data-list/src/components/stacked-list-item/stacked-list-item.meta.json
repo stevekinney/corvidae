@@ -10,8 +10,27 @@
     "Listing runs, goals, schedules or agents with a status word, bold title and time on line one and muted meta on line two."
   ],
   "avoidWhen": [
-    { "reason": "Comparing tabular data across columns — use table instead." },
-    { "reason": "Rendering cards in a responsive grid — use grid-list instead." }
+    {
+      "reason": "Comparing tabular data across columns — use table instead."
+    },
+    {
+      "reason": "Rendering cards in a responsive grid — use grid-list instead."
+    }
   ],
-  "related": ["grid-list-item", "table-row", "avatar"]
+  "related": ["grid-list-item", "table-row", "avatar"],
+  "exampleOrder": [
+    "as-link",
+    "band-group-row",
+    "basic",
+    "chat-list",
+    "failed-row",
+    "glyph-tile",
+    "group-row",
+    "long-values",
+    "selected-row",
+    "status-first",
+    "trailing-actions",
+    "with-description-and-icon",
+    "narrow-pane"
+  ]
 }

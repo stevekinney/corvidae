@@ -21,5 +21,6 @@
     "notes": [
       "Denied inline gates render content inert before hydration, then disable controls, remove them from sequential focus, and wire the reason through aria-describedby."
     ]
-  }
+  },
+  "exampleOrder": ["basic", "section", "page"]
 }

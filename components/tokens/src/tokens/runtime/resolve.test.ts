@@ -67,6 +67,18 @@ describe('JSON Pointer reading', () => {
 });
 
 describe('document merging', () => {
+  test('copies nested token values and keeps reserved names as ordinary data', () => {
+    const value = JSON.parse('{"__proto__":{"layers":[{"offset":2}]},"constructor":"example"}');
+    const source = { custom: { $value: value } };
+    const copy = mergeAndExpandExtends([source], [source]);
+    const nested = (copy['custom'] as { $value: typeof value }).$value;
+    expect(Object.getPrototypeOf(nested)).toBeNull();
+    expect(Object.hasOwn(nested, '__proto__')).toBe(true);
+    expect(nested['constructor']).toBe('example');
+    nested['__proto__'].layers[0].offset = 3;
+    expect(value['__proto__'].layers[0].offset).toBe(2);
+  });
+
   test('an override that does not restate $deprecated keeps the base token deprecated', () => {
     const merged = mergeDocuments([
       { size: { $type: 'number', $value: 1, $deprecated: 'use scale' } },

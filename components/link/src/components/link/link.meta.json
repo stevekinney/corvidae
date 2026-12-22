@@ -10,9 +10,16 @@
     "Linking to the rest of a section with a more label that can include inline elements such as code."
   ],
   "avoidWhen": [
-    { "reason": "Navigating between pages in a sidebar or nav bar — use NavigationItem." },
-    { "reason": "Leave touchTarget off for links that can wrap in prose." },
-    { "reason": "Use Button variant=\"link\" for an action." }
+    {
+      "reason": "Navigating between pages in a sidebar or nav bar — use NavigationItem."
+    },
+    {
+      "reason": "Leave touchTarget off for links that can wrap in prose."
+    },
+    {
+      "reason": "Use Button variant=\"link\" for an action."
+    }
   ],
-  "related": ["navigation-item", "button", "breadcrumbs"]
+  "related": ["navigation-item", "button", "breadcrumbs"],
+  "exampleOrder": ["basic", "touch-target", "more-inline-label"]
 }

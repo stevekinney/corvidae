@@ -172,7 +172,6 @@
         "@shikijs/themes": "catalog:",
         "culori": "catalog:",
         "svelte": "catalog:",
-        "ts-morph": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -184,7 +183,6 @@
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "@types/culori": "catalog:",
-        "@types/estree": "catalog:",
         "happy-dom": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
@@ -5389,6 +5387,7 @@
         "@testing-library/jest-dom": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
+        "@types/estree": "catalog:",
         "happy-dom": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",

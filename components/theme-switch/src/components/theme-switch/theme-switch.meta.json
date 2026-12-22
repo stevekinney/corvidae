@@ -9,10 +9,13 @@
     "Placing the theme choice in a header, a user menu, or a settings page as one compact control."
   ],
   "avoidWhen": [
-    { "reason": "Flipping a single setting on or off — use toggle instead." },
+    {
+      "reason": "Flipping a single setting on or off — use toggle instead."
+    },
     {
       "reason": "Picking one option from a longer list of labeled choices — use segmented-control instead."
     }
   ],
-  "related": ["toggle", "segmented-control"]
+  "related": ["toggle", "segmented-control"],
+  "exampleOrder": ["basic", "disabled", "all-values"]
 }

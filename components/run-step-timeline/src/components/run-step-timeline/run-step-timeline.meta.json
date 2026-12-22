@@ -15,10 +15,26 @@
     {
       "reason": "Showing a flat timestamp-first event log without structured step state — use timeline instead."
     },
-    { "reason": "Showing an activity stream — use feed instead." },
+    {
+      "reason": "Showing an activity stream — use feed instead."
+    },
     {
       "reason": "Showing a dense operational log without structured step state, such as raw CI or job output — use feed's log arm instead."
     }
   ],
-  "related": ["timeline", "feed", "steps"]
+  "related": ["timeline", "feed", "steps"],
+  "exampleOrder": [
+    "basic",
+    "branch-group",
+    "failed-run",
+    "rewound-speculation",
+    "saga-compensation",
+    "workflow-run",
+    "narrative",
+    "run-finished",
+    "run-waiting",
+    "run-canceled",
+    "run-tool-call-outcomes",
+    "run-long-rail"
+  ]
 }

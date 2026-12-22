@@ -8,7 +8,11 @@ import { createContext } from 'svelte';
 
 import { optionalContext } from './optional-context.ts';
 
-const [getCollapsibleNestingContextStrict, setCollapsibleNestingContextRaw] = createContext<true>();
+const [
+  getCollapsibleNestingContextStrict,
+  setCollapsibleNestingContextRaw,
+  hasCollapsibleNestingContext,
+] = createContext<true>();
 
 /** Mark every descendant Collapsible as nested. */
 export function setCollapsibleNestingContext(): void {
@@ -18,4 +22,5 @@ export function setCollapsibleNestingContext(): void {
 /** Whether a Collapsible ancestor exists. */
 export const getCollapsibleNestingContext: () => true | undefined = optionalContext(
   getCollapsibleNestingContextStrict,
+  hasCollapsibleNestingContext,
 );

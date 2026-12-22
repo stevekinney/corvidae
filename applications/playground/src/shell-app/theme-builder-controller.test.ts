@@ -148,6 +148,77 @@ describe('a record from a newer version', () => {
 });
 
 describe('committing', () => {
+  test('a superseded in-flight commit preserves newer input and does not change history', async () => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let holding = false;
+    const workbench = new ThemeWorkbenchState();
+    const controller = new ThemeBuilderController({
+      workbench,
+      persistence: null,
+      evaluator: {
+        async evaluate(source, revision, context) {
+          if (holding && source.overrides.shared['radius']) {
+            started.resolve();
+            await release.promise;
+          }
+          return evaluator.evaluate(source, revision, context);
+        },
+      },
+    });
+    await controller.start();
+    const inputKey = 'radius.medium@source';
+    controller.setInputBuffer(inputKey, { text: '9px', error: null });
+    holding = true;
+    const committing = controller.commit({
+      ...setRadius(9),
+      inputKey,
+      isCurrent: () => controller.draft?.inputBuffer[inputKey]?.text === '9px',
+    });
+    await started.promise;
+    controller.setInputBuffer(inputKey, { text: '10px', error: null });
+    release.resolve();
+    expect(await committing).toMatchObject({ ok: false });
+    expect(controller.draft!.inputBuffer[inputKey]?.text).toBe('10px');
+    expect(controller.draft!.envelope.overrides.shared).toEqual({});
+    expect(controller.history!.entries).toHaveLength(0);
+  });
+
+  test('an earlier autosave cannot report a pending Apply as saved', async () => {
+    const store = memoryThemeStore();
+    const { workbench, persistence } = tab(store);
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const controller = new ThemeBuilderController({
+      workbench,
+      persistence,
+      evaluator: {
+        async evaluate(source, revision, context) {
+          if (source.overrides.shared['radius']) {
+            started.resolve();
+            await release.promise;
+          }
+          return evaluator.evaluate(source, revision, context);
+        },
+      },
+    });
+    await controller.start();
+    const inputKey = 'radius.medium@source';
+    controller.setInputBuffer(inputKey, { text: '9px', error: null });
+    const apply = controller.commit({ ...setRadius(9), inputKey });
+    await started.promise;
+    await controller.flush();
+    const during = workbench.saveStatus;
+    release.resolve();
+    expect(await apply).toEqual({ ok: true, changed: true });
+    await controller.flush();
+    expect(during).toBe('unsaved');
+    expect(workbench.saveStatus).toBe('saved');
+    const restored = tab(store);
+    await restored.controller.start();
+    expect(restored.workbench.properties[0]?.value).toBe('9px');
+  });
+
   test('one edit is one history transaction, one revision, and one preview map', async () => {
     const { controller, workbench } = tab(memoryThemeStore());
     await controller.start();

@@ -129,13 +129,13 @@
       {/snippet}
       {#if row.path === STARTING_PATH}
         <p class="editor__start" data-testid="start-here">
-          Start here: this is your brand color, on primary buttons, checked boxes and selected tabs.
+          Your brand color appears on primary buttons, checked boxes and selected tabs.
         </p>
       {/if}
       <!-- What the token is for comes first, then its path, which is how the list names it. The
            CSS property and type are for someone wiring the theme into code: they are in the
            editor's Advanced section, last, so the value editor starts higher (UX audit B4). -->
-      {#if row.description !== ''}
+      {#if row.path !== STARTING_PATH && row.description !== ''}
         <p class="muted">{row.description}</p>
       {/if}
       <!-- The phone's half-height sheet has room for the value only without the path, which its
@@ -271,6 +271,19 @@
   code {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
+  }
+  @media (min-width: 768px) and (max-width: 1199.98px) and (max-height: 680px) {
+    .editor {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px;
+    }
+    .editor__header {
+      gap: 4px;
+    }
+    .editor__facts > div {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
   }
   .editor__family {
     display: grid;

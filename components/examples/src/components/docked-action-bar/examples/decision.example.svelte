@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'A decision bar';
   export const description =
-    'Deny and Approve keep their compact width and end at the trailing edge, Approve last. The bar is a flush strip with a top border, docked to the bottom of the screen; below 32rem of bar width the pair takes its own row under the consequence line.';
+    'Deny and Approve keep their compact width and end at the trailing edge, Approve last. The bar is a flush strip with a top border, docked to the bottom of the screen; below 40rem of bar width the pair takes its own row under the consequence line.';
 </script>
 
 <script lang="ts">

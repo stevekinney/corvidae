@@ -33,6 +33,7 @@ import {
   type DtcgColor,
 } from './theme-color-model.ts';
 import ThemeColorSummary from './theme-color-summary.svelte';
+import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { createEnvelope } from './theme-envelope.ts';
 import { dependentsOf } from './theme-token-dependents.ts';
 import { overrideValue } from './theme-token-edit.ts';
@@ -103,12 +104,18 @@ async function until(done: () => boolean): Promise<void> {
 }
 
 /** Mount a token's editor; `advanced` opens its Advanced section, closed by default. */
-async function open(path: string, { advanced = false }: { advanced?: boolean } = {}) {
+async function open(
+  path: string,
+  {
+    advanced = false,
+    themeEvaluator = evaluator,
+  }: { advanced?: boolean; themeEvaluator?: ThemeEvaluator } = {},
+) {
   const workbench = new ThemeWorkbenchState();
   workbench.advancedOpen = advanced;
   const controller = new ThemeBuilderController({
     workbench,
-    evaluator,
+    evaluator: themeEvaluator,
     persistence: null,
   });
   await controller.start();
@@ -246,6 +253,41 @@ describe('the color editor', () => {
     expect(controller.history!.entries).toHaveLength(0);
     expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toBeUndefined();
     expect(byId<HTMLInputElement>(`${ACCENT}-text`)!.value).toBe('oklch(0.5 0.2 30)');
+  });
+
+  test('a newer palette can be applied while the previous fit is still evaluating', async () => {
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let hold = false;
+    let waiting = false;
+    const delayed: ThemeEvaluator = {
+      async evaluate(...arguments_) {
+        if (hold && !waiting) {
+          waiting = true;
+          await blocked;
+        }
+        return evaluator.evaluate(...arguments_);
+      },
+    };
+    const { controller } = await open('accent.solid', { themeEvaluator: delayed });
+    try {
+      await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
+      hold = true;
+      button('Apply')!.click();
+      await until(() => waiting);
+      await type(`${ACCENT}-text`, 'oklch(0.5 0.2 30)');
+      expect(button('Apply')!.disabled).toBe(false);
+      button('Apply')!.click();
+      release();
+      await until(() => controller.history!.entries.length === 1);
+      const typed = { colorSpace: 'oklch', components: [0.5, 0.2, 30] };
+      expect(lightOverride(controller, 'accent.solid')).toEqual(typed);
+      expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toEqual(typed);
+    } finally {
+      release();
+    }
   });
 
   // The fit measured a translucent main color as opaque and then kept it translucent: a

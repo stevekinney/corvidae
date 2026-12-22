@@ -12,6 +12,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { CORE_ROOT, examplesPackageRoot } from './component-families.ts';
+import { readComponentMeta } from './component-meta.ts';
+import { requireExampleMetadata } from './example-metadata.ts';
 import { stripExampleHarness } from './strip-example-harness.ts';
 
 /** A `<script>` element that carries the `module` attribute, with the blank lines after it. */
@@ -26,13 +28,46 @@ export function exampleCodeFromSource(source: string, scenarioKey: string): stri
  * The directory holding a component's example files: its own `examples/` folder, else, for a Cinder
  * component, the examples workspace's `src/components/<component>/examples/`.
  */
-function exampleDirectory(componentDirectory: string, componentId: string): string {
+export function exampleDirectory(componentDirectory: string, componentId: string): string {
   const own = join(componentDirectory, 'examples');
   if (existsSync(own)) return own;
   const workspace = examplesPackageRoot(CORE_ROOT);
   if (workspace === undefined) return own;
   const shared = join(workspace, 'src', 'components', componentId, 'examples');
   return existsSync(shared) ? shared : own;
+}
+
+/** Read each executable scenario once and build the public examples document. */
+export function readExecutableExamples(
+  componentDirectory: string,
+  componentId: string,
+  publicImport: string,
+  schema: string,
+  directory = exampleDirectory(componentDirectory, componentId),
+) {
+  const ids = existsSync(directory)
+    ? readdirSync(directory)
+        .filter((name) => name.endsWith('.example.svelte'))
+        .map((name) => name.slice(0, -'.example.svelte'.length))
+        .toSorted()
+    : [];
+  const result = readComponentMeta(componentDirectory, componentId);
+  if (!result.ok) throw new Error(result.error.reason);
+  const order = result.metadata.exampleOrder ?? ids;
+  if (order.length !== ids.length || order.some((id) => !ids.includes(id))) {
+    throw new Error(`${componentId}: exampleOrder must list every scenario exactly once`);
+  }
+  if (ids.length === 0) return undefined;
+  return {
+    $schema: schema,
+    component: componentId,
+    import: publicImport,
+    examples: order.map((id) => {
+      const source = readFileSync(join(directory, `${id}.example.svelte`), 'utf8');
+      const metadata = requireExampleMetadata(source, `${componentId}/${id}`);
+      return { id, ...metadata, code: exampleCodeFromSource(source, `${componentId}/${id}`) };
+    }),
+  };
 }
 
 /** The ids of a component's example files, sorted. */

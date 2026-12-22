@@ -14,7 +14,10 @@
     {
       "reason": "Switching between sibling sections at the same level — use navigation-bar or tabs."
     },
-    { "reason": "Showing an ordered task progression — use steps instead." }
+    {
+      "reason": "Showing an ordered task progression — use steps instead."
+    }
   ],
-  "related": ["navigation-bar", "side-navigation", "steps"]
+  "related": ["navigation-bar", "side-navigation", "steps"],
+  "exampleOrder": ["basic", "custom-separator", "stacked-identifiers", "phone-and-popover"]
 }

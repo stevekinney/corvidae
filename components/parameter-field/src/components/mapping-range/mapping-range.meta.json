@@ -11,5 +11,6 @@
     }
   ],
   "related": ["input", "slider", "parameter-field"],
-  "rationale": "MappingRange keeps the two endpoints in source order even when the values descend or coincide."
+  "rationale": "MappingRange keeps the two endpoints in source order even when the values descend or coincide.",
+  "exampleOrder": ["forward", "reversed", "flat"]
 }

@@ -6,6 +6,7 @@ import {
   previewFrame,
   selectToken,
   trackConsoleProblems,
+  waitForPreviewApplied,
   waitForScene,
 } from './support/theme-builder.ts';
 
@@ -33,7 +34,12 @@ async function framePropertyOf(page: Page, property: string): Promise<string> {
 }
 
 async function apply(page: Page): Promise<void> {
+  const draft = page.getByTestId('draft-ready');
+  const before = Number(await draft.getAttribute('data-draft-revision'));
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(draft).toHaveAttribute('data-draft-revision', String(before + 1));
+  await waitForPreviewApplied(page);
+  await expect(page.getByTestId('live-preview')).toHaveCount(0);
 }
 
 test('opening each category shows its rows', async ({ page }) => {
@@ -49,6 +55,26 @@ test('opening each category shows its rows', async ({ page }) => {
         return count === `${rows} tokens`;
       })
       .toBe(true);
+  }
+});
+
+test('End and Home reveal and select tokens in distant groups', async ({ page }) => {
+  const rows = page.locator('[data-token-row-button]');
+  const first = rows.first();
+  const last = rows.last();
+  await expect(last).not.toBeInViewport();
+  await first.focus();
+  for (const [key, row] of [
+    ['End', last],
+    ['Home', first],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('selected-token-path')).toHaveText(
+      (await row.getAttribute('data-token-path'))!,
+    );
   }
 });
 

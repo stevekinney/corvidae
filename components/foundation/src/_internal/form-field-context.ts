@@ -33,7 +33,8 @@ export type FormFieldContext = {
   readonly disabled: boolean;
 };
 
-const [getFormFieldContextStrict, setFormFieldContextRaw] = createContext<FormFieldContext>();
+const [getFormFieldContextStrict, setFormFieldContextRaw, hasFormFieldContext] =
+  createContext<FormFieldContext>();
 
 export function setFormFieldContext(context: FormFieldContext): void {
   setFormFieldContextRaw(context);
@@ -43,10 +44,8 @@ export function setFormFieldContext(context: FormFieldContext): void {
  * Read the nearest enclosing `<FormField>` context, or `undefined` when no
  * `<FormField>` ancestor exists. Controls rely on the `undefined` contract to
  * fall back to their standalone behavior.
- *
- * Svelte 5's `createContext` getter throws when no provider exists;
- * `optionalContext` converts that throw to `undefined` so the consumer
- * contract is preserved.
  */
-export const getFormFieldContext: () => FormFieldContext | undefined =
-  optionalContext(getFormFieldContextStrict);
+export const getFormFieldContext: () => FormFieldContext | undefined = optionalContext(
+  getFormFieldContextStrict,
+  hasFormFieldContext,
+);

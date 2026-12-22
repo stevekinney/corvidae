@@ -237,6 +237,37 @@ describe('the semantic resolver validator, run without the schema gate', () => {
   });
 });
 
+describe('ordered type projection', () => {
+  test('inherits token and root types through partial groups without reading later overrides', () => {
+    const base = {
+      group: {
+        $type: 'number',
+        $root: { $type: 'fontFamily', $value: 'label' },
+        size: { $value: 1 },
+      },
+    };
+    const middle = { group: { size: { $value: 2 } } };
+    const edit = { group: { $root: { $value: 'changed' }, size: { $value: 3 } } };
+    const later = { group: { $type: 'duration' } };
+    expect(validateTokenDocumentSchema(edit, 'edit.json', [base, middle, edit, later])).toEqual({
+      group: {
+        $root: { $type: 'fontFamily', $value: 'changed' },
+        size: { $type: 'number', $value: 3 },
+      },
+    });
+    expect(edit.group.$root).toEqual({ $value: 'changed' });
+  });
+
+  test('a token replacing a group cuts off the earlier members and their types', () => {
+    const base = { label: { child: { $type: 'number', $value: 1 } } };
+    const replacement = { label: { $type: 'number', $value: 2 } };
+    const edit = { label: { $type: 'fontFamily', child: { $value: 'new' } } };
+    expect(validateTokenDocumentSchema(edit, 'edit.json', [base, replacement, edit])).toEqual({
+      label: { $type: 'fontFamily', child: { $type: 'fontFamily', $value: 'new' } },
+    });
+  });
+});
+
 describe('the schema gate over a failing lookup', () => {
   test('lets a failure that is not a validation error through unchanged', () => {
     const failure = new Error('source lookup failed');
@@ -244,12 +275,15 @@ describe('the schema gate over a failing lookup', () => {
     sources.get = () => {
       throw failure;
     };
-    let thrown: unknown;
-    try {
-      validateTokenDocumentSchema({ a: { $type: 'number', $value: 1 } }, 'doc.json', [], sources);
-    } catch (error) {
-      thrown = error;
+    const document = { a: { $type: 'number', $value: 1 } };
+    for (const context of [[], [document]]) {
+      let thrown: unknown;
+      try {
+        validateTokenDocumentSchema(document, 'doc.json', context, sources);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBe(failure);
     }
-    expect(thrown).toBe(failure);
   });
 });

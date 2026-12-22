@@ -207,3 +207,85 @@ bun scripts/verify-cinder-release.ts cinder "$1"
 Compare unpacked paths, export targets, declaration signatures, normalized metadata and asset hashes by subpath. Account explicitly for removed authoring files, changed implementation source and the reviewed field corrections. Resolve each advertised artifact inside the tarball. No missing import, stale path, private record or unexplained difference passes.
 
 Close each batch with its revision, measured result, parity diff and checks. Keep evidence for unchanged inputs only. If the approved differences, work counts or speed criteria fail, isolate the first differing producer on the same base and keep the prior reader until corrected. Revert a landed producer and dependent consumer together if they can no longer read the same artifacts. Finish with one integrated comparison on the final revision. Do not introduce an extra CI job, timing threshold in a test, permanent comparison pipeline or compatibility layer.
+
+## Measured results
+
+The Interborough builds now prepare tokens alone. Both document graphs load with zero family or catalog writes. Cold family generation starts 235 populated partitions and skips 187 empty slots. Core joins the family outputs, including the JSON editor enhancement, without reanalyzing the component or reading its CSS again. Restoring all 213 cached tasks recovered 2,154 files and required no generator on the next direct check.
+
+The comparisons below use pushed checkpoints on disposable Linux runners with Bun 1.4.4, Node 24.22.1 and `CI=true`. Five paired builds or launches include five repeated controls. Noise is the median absolute difference between those controls. Wins count pairs in which the candidate used less time or memory. Timings are in milliseconds. The build control was `ce5660a84b`. Candidates were `656ef7c398` for Interborough, `83e0f8147a` for generation and recovery, `fe4c660c32` for prepared startup and `e79d0875c6` for clean startup. Both clean launch paths ran 216 uncached tasks.
+
+| Measurement            | Base      | Candidate | Change     | Change (%) | Noise    | Wins |
+| ---------------------- | --------- | --------- | ---------- | ---------- | -------- | ---- |
+| Direct Interborough    | 106250.54 | 49745.08  | -56505.47  | -53.18     | 3239.17  | 5/5  |
+| Turbo Interborough     | 238353.95 | 57151.50  | -181202.45 | -76.02     | 6308.90  | 5/5  |
+| Direct generation      | 62575.42  | 49736.17  | -12839.25  | -20.52     | 1179.32  | 5/5  |
+| Fresh verification     | 120.59    | 336.62    | 216.03     | 179.14     | 5.05     | 0/5  |
+| Cold family tasks      | 165976.61 | 193423.39 | 27446.78   | 16.54      | 10307.40 | 0/5  |
+| Turbo restore          | 1787.47   | 1468.13   | -319.34    | -17.87     | 628.02   | 4/5  |
+| Verify restored files  | 93.96     | 294.39    | 200.42     | 213.30     | 8.26     | 0/5  |
+| Prepared playground    | 57027.10  | 37913.30  | -19113.80  | -33.52     | 1176.37  | 5/5  |
+| Clean playground       | 242693.05 | 270292.04 | 27598.99   | 11.37      | 9324.68  | 0/5  |
+| Prepared first request | 756.36    | 746.32    | -10.04     | -1.33      | 47.19    | 4/5  |
+| Clean first request    | 933.60    | 926.61    | -7.00      | -0.75      | 180.65   | 2/5  |
+
+### Editor feedback
+
+The browser timed 20 edits per case from the file write until the new value appeared, including reload, request, response and rendering. The control was `ba8f6e66e5`, the candidate `656ef7c398`. Noise for these measurements is the difference between the two ten-edit control batches. Each p95 is one nearest-rank value over all 20 edits, so there is no paired win count for it. The times include the browser reload and are still measured in seconds even after the improvement.
+
+| Measurement          | Base     | Candidate | Change    | Change (%) | Noise    | Wins  |
+| -------------------- | -------- | --------- | --------- | ---------- | -------- | ----- |
+| Example title median | 36914.90 | 28741.96  | -8172.94  | -22.14     | 931.10   | 20/20 |
+| Example title p95    | 41692.70 | 32374.20  | -9318.50  | -22.35     | 2988.05  | n/a   |
+| Example body median  | 36639.69 | 30107.94  | -6531.75  | -17.83     | 394.67   | 19/20 |
+| Example body p95     | 39229.95 | 33441.32  | -5788.63  | -14.76     | 1234.62  | n/a   |
+| Button prop median   | 36926.33 | 19366.13  | -17560.20 | -47.55     | 51.22    | 20/20 |
+| Button prop p95      | 39128.54 | 20355.88  | -18772.66 | -47.98     | 10235.64 | n/a   |
+| Shared type median   | 36787.97 | 21567.73  | -15220.25 | -41.37     | 2514.05  | 20/20 |
+| Shared type p95      | 41268.07 | 22578.63  | -18689.44 | -45.29     | 13266.33 | n/a   |
+
+An example edit performed zero component analyses. A Button type edit reanalyzed the seven affected components once each. Atomic replacements, overlapping saves and a malformed edit followed by repair kept the same server alive. The malformed edit surfaced an error and preserved the last usable preview.
+
+### Theme builder responsiveness
+
+The theme builder measures a separate interaction from editing a component file. Chromium starts the clock at input, clicks Apply and waits for the new preview to paint. After each sample, it verifies that the draft advances one revision, palette fitting finishes, and the committed row and applied preview agree. Adjacent colors can fit to the same accessible solid. Waiting for a second visible color change after Apply would miss a correct commit.
+
+On `958810ede8`, both editing cases used three warmups and 20 measured edits each. The p95 is the nineteenth sorted sample. Cold-start observation runs from before the first script through draft, preview and checks readiness. The existing limits remain unchanged.
+
+| Browser measurement                        | Result   | Limit  |
+| ------------------------------------------ | -------- | ------ |
+| Radius input to paint, p95                 | 155.8 ms | 200 ms |
+| Accent input to paint, p95                 | 158.1 ms | 200 ms |
+| Longest ordinary cold-start task           | 98 ms    | 200 ms |
+| Longest cold-start task at 4× CPU slowdown | 524 ms   | 600 ms |
+
+The same development build passed delayed-stylesheet probes at 375, 800 and 1280 pixels. Each width covered a direct load, navigation before hydration and navigation after hydration. All 539 sampled visible frames were styled. A direct load held first contentful paint until the stylesheet arrived. Client navigation kept the originating page visible until the new route was ready.
+
+### Peak memory and tradeoffs
+
+Peak resident memory is in MiB. The direct Interborough build and fresh checks used more memory than their control noise. Both playground launches used about half as much.
+
+| Measurement           | Base    | Candidate | Change   | Change (%) | Noise  | Wins |
+| --------------------- | ------- | --------- | -------- | ---------- | ------ | ---- |
+| Direct Interborough   | 1442.63 | 1497.80   | 55.17    | 3.82       | 27.57  | 1/5  |
+| Turbo Interborough    | 1496.10 | 1457.88   | -38.22   | -2.55      | 17.70  | 3/5  |
+| Direct generation     | 437.86  | 481.77    | 43.90    | 10.03      | 66.64  | 0/5  |
+| Fresh verification    | 40.89   | 103.40    | 62.51    | 152.89     | 0.18   | 0/5  |
+| Cold family tasks     | 378.67  | 360.47    | -18.20   | -4.81      | 43.42  | 4/5  |
+| Turbo restore         | 212.46  | 211.46    | -1.00    | -0.47      | 6.33   | 2/5  |
+| Verify restored files | 89.61   | 103.72    | 14.11    | 15.74      | 1.90   | 0/5  |
+| Prepared playground   | 3393.53 | 1727.36   | -1666.17 | -49.10     | 81.49  | 5/5  |
+| Clean playground      | 3284.92 | 1736.24   | -1548.68 | -47.15     | 103.22 | 5/5  |
+
+Cold per-family generation missed its target in all five pairs, and the clean playground launch also slowed. Direct freshness verifies the contents and inventory of both inputs and outputs. A later probe at `8226ce4dbb` took 235.57 and 232.71 ms on two fresh checks, with zero writes. Those two probes are separate from the five-pair results. Removing the DOM type library changed nine public projections. The accepted tradeoff keeps the type library, isolated workers and content checks. These slower paths remain measured misses.
+
+### Output comparison
+
+At the measured inventory, 237 executable example sets supplied all 892 scenarios with identical normalized code. The review reconciled 106 differing fields across 101 scenarios and preserved 83 non-lexical orders. The public examples changed in 92 fields across 87 scenarios, including two additional description corrections. No non-example public metadata changed. The five pilot components and the full set of 260 public and 12 private components kept separate schema and playground views. The declaration audit retained 21 public schema prop types, 56 more present in declaration output and two supporting types.
+
+The package comparison removed 711 copies of authored scenario files and retained 1,298 export targets. The installed consumer resolves the JSON editor enhancement. A second pack in an unrelated checkout produced the same tarball digest after removing machine paths from generated module comments. Private component facts and recovery records stay outside the tarball.
+
+### Forwarded props in the playground
+
+A public wrapper can bind some props itself and pass the remaining ones to a single local component. When the wrapper spreads that rest object directly onto its only child, the analyzer uses the child's bindings for forwarded defaults. The wrapper's public type determines which props are eligible. The wrapper owns binding permissions, and an explicit attribute after the spread overrides that input. The child is a dependency, so editing it invalidates the wrapper. Multiple children, indirect expressions and multiple spreads do not establish an unambiguous source for defaults.
+
+The Select split moved most of its bindings to SelectControl. This rule retained all 32 original Select controls in declaration order. The comparison across 272 components also exposed two existing omissions. ReviewEditor now describes 17 props instead of three, including its required `id` and its `mode`, `placeholder` and `snapshotMode` defaults. JsonSchemaEditor now describes 15 instead of one, including its required `id` and its `readonly` and `variant` defaults. Both keep their original bindable props. These corrections affect playground metadata only. All 272 generated JSON schemas matched the pre-split comparison.

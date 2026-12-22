@@ -59,6 +59,22 @@ function mount(overflow: 'scroll' | 'select' | undefined, value = 'webhook') {
 }
 
 describe('SegmentedControl overflow="select"', () => {
+  test('keeps the compact toolbar size when the picker replaces the strip', async () => {
+    const view = render(Fixture, {
+      props: {
+        id: 'then',
+        label: 'Then',
+        value: 'notify',
+        options,
+        density: 'toolbar',
+        rest: { overflow: 'select' },
+      },
+    });
+    layout(view.container, 560, 320).measure();
+    const picker = await screen.findByRole('combobox', { name: 'Then' });
+    expect(picker.classList.contains('select-size-small')).toBe(true);
+  });
+
   test('stays the strip while the segments fit', async () => {
     const view = mount('select');
     layout(view.container, 320, 400).measure();

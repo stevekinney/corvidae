@@ -11,7 +11,8 @@ export type GridListContext = {
   markSelected: () => () => void;
 };
 
-const [getGridListContextStrict, setGridListContext] = createContext<GridListContext>();
+const [getGridListContextStrict, setGridListContext, hasGridListContext] =
+  createContext<GridListContext>();
 
 export { setGridListContext };
 
@@ -19,5 +20,7 @@ export { setGridListContext };
  * Read the nearest enclosing `<GridList>` context, or `undefined` for an item rendered outside
  * one. The item then simply does not report its selection.
  */
-export const getGridListContext: () => GridListContext | undefined =
-  optionalContext(getGridListContextStrict);
+export const getGridListContext: () => GridListContext | undefined = optionalContext(
+  getGridListContextStrict,
+  hasGridListContext,
+);
