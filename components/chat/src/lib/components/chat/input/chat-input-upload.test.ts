@@ -618,7 +618,7 @@ describe('the failure line under the strip', () => {
     expect(lineText(target)).toBe(several);
     const notice = () => target.querySelector('[data-chat-attachment-failure]')?.textContent;
     const hint = 'Select a failed file to see why.';
-    expect(notice()).toContain(hint);
+    expect(notice()).toContain(`${several} ${hint}`);
     expect(lineActions(target).map((action) => action.text)).toEqual(['Remove failed', 'Retry 2']);
     // Activating a failed chip makes the line speak of that file alone, and again goes back.
     const chips = [...target.querySelectorAll<HTMLElement>('.chat-attachment-preview')];
