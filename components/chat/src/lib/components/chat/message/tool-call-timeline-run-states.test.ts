@@ -551,7 +551,7 @@ describe('R7: a failed step', () => {
 
   test('the count is never shrunk; the description and tool name yield space', async () => {
     const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
-    expect(source).toMatch(/\.chat-tool-call-summary-count\s*\{\s*flex:\s*0 0 auto;/su);
+    expect(source).toMatch(/\.chat-tool-call-summary-count\s*\{[^}]*flex:\s*0 0 auto;/su);
     expect(source).toMatch(
       /data-has-repeated-summary='true'\]\s+\.chat-tool-call-summary\s*\{\s*display:\s*grid;/su,
     );

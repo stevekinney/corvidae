@@ -30,8 +30,12 @@
     <FormField id={displayNameId} label="Display name">
       <Input id={displayNameId} bind:value={displayName} placeholder="Jane Smith" />
     </FormField>
-    <FormField id={accountEmailId} label="Email address">
-      <Input id={accountEmailId} bind:value={email} type="email" placeholder="jane@example.com" />
+    <FormField
+      id={accountEmailId}
+      label="Email address"
+      description="Use an address like jane@example.com."
+    >
+      <Input id={accountEmailId} bind:value={email} type="email" />
     </FormField>
   </FormSection>
 

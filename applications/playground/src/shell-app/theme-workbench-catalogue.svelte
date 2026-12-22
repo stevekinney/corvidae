@@ -339,10 +339,15 @@
         {/each}
       </SegmentedControl>
     {/if}
+    <label
+      id="theme-builder-token-filter-label"
+      class="tokens__search-label"
+      for="theme-builder-token-filter">Search tokens</label
+    >
     <SearchField
       id="theme-builder-token-filter"
-      aria-label="Search tokens"
-      placeholder="Search tokens"
+      aria-labelledby="theme-builder-token-filter-label"
+      placeholder="Search by name or property"
       size="sm"
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
@@ -508,6 +513,11 @@
   .tokens__controls > :global(*) {
     min-width: 0;
   }
+  .tokens__search-label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+  }
   .tokens__start {
     display: flex;
     flex-wrap: wrap;
@@ -635,8 +645,9 @@
     font-weight: var(--cinder-font-semibold);
   }
   .row:focus-visible {
+    /* Like a tab at the end of a strip, a row can sit flush with the scrolling edge. */
     outline: var(--cinder-ring-width) solid transparent;
-    outline-offset: calc(-1 * var(--cinder-ring-width));
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   /* The name keeps the room it needs; the value takes the rest of the row, not a fixed share. */
@@ -730,7 +741,6 @@
   @media (forced-colors: active) {
     .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: -2px;
     }
     .row[aria-current='true'] {
       border-inline-start-color: Highlight;

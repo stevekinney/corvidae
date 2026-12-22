@@ -256,6 +256,13 @@
     flex-direction: column;
   }
 
+  /* The compact panel starts at the Close button's inset. Give its title the
+     same height, without the regular Popover's extra space below the text. */
+  .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] .cinder-popover__sheet-title {
+    min-block-size: var(--_cinder-popover-close-size);
+    padding-block-end: 0;
+  }
+
   .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] .cinder-combobox__content {
     flex: 0 1 auto;
     max-block-size: none;

@@ -311,6 +311,18 @@
     border-block-start: none;
   }
 
+  /* Let the empty message occupy the results area, keeping the search and footer in place. */
+  .cinder-command-palette[data-cinder-sheet='docked']
+    .cinder-command-palette__listbox:has(+ .cinder-command-palette__empty) {
+    flex: none;
+    padding-block: 0;
+  }
+
+  .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__empty {
+    flex: 1;
+    overflow-y: auto;
+  }
+
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-group__label {
     padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-1);
   }

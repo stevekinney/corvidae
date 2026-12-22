@@ -720,10 +720,80 @@ for (const width of [375, 1280]) {
     }
     const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
     await expect(completedCommand).toContainText('3.0s');
-    const commandOutput = transcript.getByText('Fixture command output', { exact: true });
+    await expect(stop).toBeHidden();
+    const outputText = 'Fixture command output';
+    const commandOutput = transcript.getByText(outputText, { exact: true });
     await expect(commandOutput).toBeHidden();
+    const targetGap = width === 375 ? 42 : 32;
+    // The last turn can still settle after Stop disappears. Establish the reading position
+    // across a layout before opening the command. The disclosure itself is pressed just once.
+    await expect
+      .poll(async () => {
+        const before = await readBoxes(page, { timeline: transcript, command: completedCommand });
+        const gap =
+          before.timeline.y + before.timeline.height - before.command.y - before.command.height;
+        await transcript.evaluate(
+          (node, shift) => node.scrollBy({ top: shift, behavior: 'instant' }),
+          targetGap - gap,
+        );
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        const after = await readBoxes(page, { timeline: transcript, command: completedCommand });
+        return Math.round(
+          after.timeline.y + after.timeline.height - after.command.y - after.command.height,
+        );
+      })
+      .toBe(targetGap);
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
+    const outputPanel = transcript.locator('.cinder-code-block').filter({ hasText: outputText });
+    const endPadding = await transcript.evaluate((node) =>
+      parseFloat(getComputedStyle(node).scrollPaddingBottom),
+    );
+    await expect
+      .poll(async () => {
+        const { timeline, panel } = await readBoxes(page, {
+          timeline: transcript,
+          panel: outputPanel,
+        });
+        return panel.y + panel.height <= timeline.y + timeline.height - endPadding;
+      })
+      .toBe(true);
+    const edge = await commandOutput.evaluate(
+      (node) => getComputedStyle(node.closest('.cinder-code-block')!, '::after').boxShadow,
+    );
+    expect(edge).not.toContain('rgba(0, 0, 0, 0)');
+    expect(edge).not.toBe('none');
+    if (width === 1280) {
+      const selected = page.locator(
+        '.cinder-chat-conversation-list__rows [data-chat]:has([aria-current])',
+      );
+      await expect(selected).toHaveCount(1);
+      const alignment = await selected.evaluate((row) => {
+        const header = row
+          .closest('.cinder-data-list-group')!
+          .querySelector('.cinder-data-list-group__header')!;
+        const edge = (node: Element) => {
+          const box = node.getBoundingClientRect();
+          const rule = getComputedStyle(node, '::after');
+          return [box.left + parseFloat(rule.left), box.right - parseFloat(rule.right)];
+        };
+        const box = row.getBoundingClientRect();
+        return {
+          row: [box.left, box.right],
+          separator: row.nextElementSibling ? edge(row) : null,
+          header: edge(header),
+          background: getComputedStyle(row).backgroundColor,
+        };
+      });
+      expect(alignment.row).toEqual(alignment.header);
+      if (alignment.separator) expect(alignment.separator).toEqual(alignment.row);
+      expect(alignment.background).not.toBe('rgba(0, 0, 0, 0)');
+    }
     const startupRecovery = transcript.getByText(
       'Check the command and working folder, then ask Codex to try again.',
       { exact: true },
@@ -766,6 +836,20 @@ for (const width of [375, 1280]) {
       source: SOURCE,
       ready: () => restTranscriptAtLatest(page),
     });
+    // Revisit the completed command in history: opening it must not move the reader.
+    await completedCommand.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await completedCommand.click();
+    await expect(commandOutput).toBeHidden();
+    const historyPosition = await transcript.evaluate((node) => node.scrollTop);
+    await completedCommand.click();
+    await expect(commandOutput).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await transcript.evaluate((node) => node.scrollTop)).toBe(historyPosition);
 
     await expect(stop).toBeHidden();
     await send('hold');

@@ -3045,19 +3045,13 @@
     "components/markdown-view": {
       "name": "@lostgradient/markdown-view",
       "dependencies": {
-        "@lostgradient/button": "workspace:*",
         "@lostgradient/code-block": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
-        "@lostgradient/segmented-control": "workspace:*",
-        "@lostgradient/textarea": "workspace:*",
-        "@lostgradient/toolbar": "workspace:*",
-        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/form-field": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",

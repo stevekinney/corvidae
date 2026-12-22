@@ -1,0 +1,69 @@
+{
+  "issue": "COR-3170_COR-3210",
+  "branch": "HEAD",
+  "checkedAt": "ae6482f2dc7438ea95cb0f79bbe11e1f47828100",
+  "briefVersion": "8e1301742d6a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3170 AC1",
+      "status": "met-on-branch",
+      "evidence": "markdown-field.test.ts renders h2/strong/em/a/ul with no literal syntax"
+    },
+    {
+      "id": "COR-3170 AC2",
+      "status": "met-on-branch",
+      "evidence": "test: no Write/Preview radios; no Segment import"
+    },
+    {
+      "id": "COR-3170 AC3",
+      "status": "met-on-branch",
+      "evidence": "round-trip, edit-to-value and value-to-render tests"
+    },
+    {
+      "id": "COR-3170 AC4",
+      "status": "met-on-branch",
+      "evidence": "native hidden input; unit rows, server-render test and browser/tests/markdown-field.playwright.ts (31 pass) on a Sprite at ae6482f2dc; required blocks an empty field"
+    },
+    {
+      "id": "COR-3170 AC5",
+      "status": "met-on-branch",
+      "evidence": "unit and browser toggle tests, including toolbarVisible false; quiet face in both states; the toggle box ends on the field end edge in ltr and rtl at 390 and 320 with no sideways scroll, on a Sprite at ae6482f2dc"
+    },
+    {
+      "id": "COR-3170 AC6",
+      "status": "met-on-branch",
+      "evidence": "tests: textbox, aria-multiline, aria-labelledby, description/error, FormField harness, label click; the editor host is a second Tab stop with the same name, documented"
+    },
+    {
+      "id": "COR-3170 AC7",
+      "status": "met-on-branch",
+      "evidence": "tests: bold, italic and list from the toolbar and from shortcuts; link is MarkdownEditor's own and not re-tested here"
+    },
+    {
+      "id": "COR-3170 AC8",
+      "status": "met-on-branch",
+      "evidence": "README, a11y.md, three examples with real descriptions"
+    },
+    {
+      "id": "COR-3170 AC9",
+      "status": "met-on-branch",
+      "evidence": "wraps MarkdownEditor; moved to @lostgradient/editor per owner decision 2026-12-21"
+    },
+    {
+      "id": "COR-3170 AC10",
+      "status": "met-on-branch",
+      "evidence": "focused checks and the field browser spec at ae6482f2dc; editor and markdown-view package tests at 9da9fb9035; 146/146 editor browser tests at f6604ed64f, not rerun after the later styling and rows changes; pull request CI is read by the coordinator"
+    },
+    {
+      "id": "COR-3210 AC1",
+      "status": "met-on-main",
+      "evidence": "coordinator Sprite run on 4cd20acf87: 549/549 including all three cases"
+    },
+    {
+      "id": "COR-3210 AC2",
+      "status": "met-on-main",
+      "evidence": "test:production on a Sprite at f6604ed64f: 549/549, exit 0"
+    }
+  ]
+}

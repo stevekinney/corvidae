@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   chooseCategory,
   chromeSnapshot,
@@ -101,6 +102,22 @@ test.describe('enlarged text', () => {
     const box = (await frame.boundingBox())!;
     // Whole pixels: layout leaves a fraction of a pixel at the edge.
     expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(900);
+  });
+
+  test('the collapsed Motion picker keeps the page within the screen and restores its choices', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 320, height: 900 });
+    const enlarged = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const motion = page.getByRole('combobox', { name: 'Motion', exact: true });
+    await expect(motion).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await enlarged.evaluate((style) => {
+      document.head.removeChild(style);
+    });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await expect(page.getByRole('radiogroup', { name: 'Motion', exact: true })).toBeVisible();
+    await expect(motion).toHaveCount(0);
   });
 
   test('1280px at 200% text: the theme name in the app bar is not cut through its letters', async ({
@@ -384,6 +401,19 @@ test.describe('responsive layout', () => {
     expect(overlaps).toBe(0);
   });
 
+  test('phone preview controls and actions share the token list gutter', async ({ page }) => {
+    await openBuilder(page, { width: 375, height: 667 });
+    const left = await Promise.all(
+      [
+        page.locator('#theme-builder-preview-show'),
+        page.locator('#theme-builder-color-mode'),
+        page.getByRole('button', { name: 'Find a token', exact: true }),
+        page.getByRole('radiogroup', { name: 'Token categories' }),
+      ].map(async (item) => (await item.boundingBox())!.x),
+    );
+    expect(Math.max(...left) - Math.min(...left)).toBeLessThanOrEqual(1);
+  });
+
   for (const width of [1280, 1024]) {
     test(`${width}px: the preview controls share the Show picker's row or start theirs at its edge`, async ({
       page,
@@ -391,9 +421,26 @@ test.describe('responsive layout', () => {
       await openBuilder(page, { width, height: 900 });
       const show = (await page.locator('#theme-builder-preview-show').boundingBox())!;
       const context = (await page.getByRole('group', { name: 'Preview context' }).boundingBox())!;
+      const color = (await page.locator('#theme-builder-color-mode').boundingBox())!;
+      const motion = (await page.locator('#theme-builder-motion').boundingBox())!;
+      if (motion.y < color.y + color.height) {
+        expect(Math.abs(color.y - motion.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(color.height - motion.height)).toBeLessThanOrEqual(1);
+      } else expect(Math.abs(motion.x - color.x)).toBeLessThanOrEqual(1);
       const wrapped = context.y >= show.y + show.height;
       if (wrapped) expect(Math.abs(context.x - show.x)).toBeLessThanOrEqual(1);
-      else expect(context.x).toBeGreaterThan(show.x + show.width);
+      else {
+        expect(context.x).toBeGreaterThan(show.x + show.width);
+        const labels = await page
+          .getByTestId('preview-pane')
+          .evaluate((pane) =>
+            [
+              ...pane.querySelectorAll('.cinder-combobox__label, .cinder-segmented-control-label'),
+            ].map((label) => label.getBoundingClientRect().top),
+          );
+        expect(labels).toHaveLength(3);
+        expect(Math.max(...labels) - Math.min(...labels)).toBeLessThanOrEqual(1);
+      }
     });
   }
 
@@ -518,7 +565,9 @@ test.describe('responsive layout', () => {
         .getByRole('radiogroup', { name: 'Color mode', exact: true })
         .getByRole('radio', { name: 'Dark', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#theme-builder-motion')).toHaveValue('reduced');
+    await expect(
+      page.locator('#theme-builder-motion').getByRole('radio', { name: 'Reduced', exact: true }),
+    ).toBeChecked();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore - 4);
   });
 

@@ -4386,6 +4386,18 @@ test.describe('chat conversation list — accessibility', () => {
 test.describe('chat harness — history prepend stress (#1237)', () => {
   const STRESS = '[data-testid="chat-private-history-prepend-stress"]';
 
+  test('history controls and both counters fit within the phone fixture', async ({ page }) => {
+    await resizeAndSettle(page, { width: 375, height: 640 });
+    await page.goto(fixtureRoute('chat', { fixtureName: 'private-history-prepend-stress' }));
+    const counter = page.getByTestId('stress-message-count');
+    await expect(counter).toBeVisible();
+    const overhang = await counter.evaluate((element) => {
+      const row = element.parentElement!;
+      return row.scrollWidth - row.clientWidth;
+    });
+    expect(overhang).toBeLessThanOrEqual(0);
+  });
+
   test('adapter prepend never presents an uncompensated anchor to the compositor', async ({
     browser,
   }) => {

@@ -84,7 +84,7 @@
             disabled
             aria-label={`Theme: ${workbench.themeName}`}
           >
-            <span class="app-bar__theme-name" data-testid="theme-name">{workbench.themeName}</span>
+            <span class="theme-name" data-testid="theme-name">{workbench.themeName}</span>
           </Dropdown.Trigger>
         </Dropdown>
       </div>
@@ -283,15 +283,17 @@
     align-items: center;
     min-width: 0;
   }
-  .app-bar__theme-name {
+  /* The disabled and live triggers share this rule. Let the font size the line so tall glyphs
+     fit at large text sizes. Remove just the outer leading to keep a one-line label one em tall. */
+  .app-bar :global(.theme-name) {
     display: inline-block;
     min-width: 0;
     max-width: 16rem;
     white-space: normal;
     overflow-wrap: break-word;
     text-align: start;
-    line-height: 1.25;
-    margin-block: -0.125em;
+    line-height: normal;
+    margin-block: calc((1em - 1lh) / 2);
     vertical-align: bottom;
   }
   /*
@@ -404,6 +406,7 @@
     }
     .app-bar__end {
       flex: 0 1 auto;
+      margin-inline-start: auto;
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 4px;
@@ -440,6 +443,10 @@
     .app-bar__more {
       display: block;
     }
+    .app-bar :global([data-testid='open-export']),
+    .app-bar :global([data-testid='open-checks']) {
+      padding-inline: 8px;
+    }
     /*
      * The issue count hangs off the Checks button's corner rather than widening it: inline, it
      * pushed Export and More to a second row at 375px whenever the checks found anything.
@@ -452,7 +459,7 @@
        toward the start, and the count sits in the top-end corner, over the button's edge and the
        bar's padding, clear of the label and of Export. */
     .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
-      padding-inline: 0.25em 1.6em;
+      padding-inline: 0 1.6em;
     }
     .app-bar :global([data-testid='open-checks'] .app-bar__count) {
       position: absolute;
@@ -474,6 +481,12 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  /* At double text size, keep More on the same row as Checks and Export. */
+  @media (max-width: 359.98px) {
+    .app-bar {
+      padding-inline: 8px;
     }
   }
 </style>

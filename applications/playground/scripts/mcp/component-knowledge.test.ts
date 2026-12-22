@@ -218,7 +218,7 @@ describe('the knowledge assets the build writes', () => {
       );
       const token = (name: string) => tokens.find((candidate) => candidate.name === name)!;
       // Every field component: the ones that paint a disabled fill, and the ones that take it from
-      // the shared `_input-frame.css` (MarkdownField's own stylesheet never names the token).
+      // the shared `_input-frame.css`.
       expect(token('--cinder-control-background-disabled').readBy).toEqual(
         expect.arrayContaining([
           'input',
@@ -229,7 +229,6 @@ describe('the knowledge assets the build writes', () => {
           'tag-input',
           'pin-input',
           'date-range-field',
-          'markdown-field',
         ]),
       );
       expect(token('--cinder-control-background-disabled').readBy).toEqual(
@@ -255,8 +254,6 @@ describe('the knowledge assets the build writes', () => {
         );
       const textarea = await read('@lostgradient/cinder', 'textarea');
       expect(textarea.tokensRead).toContain('--cinder-control-background-disabled');
-      const markdownField = await read('@lostgradient/cinder', 'markdown-field');
-      expect(markdownField.tokensRead).toContain('--cinder-control-background-disabled');
       for (const name of textarea.tokensRead) {
         expect(token(name).readBy).toContain('textarea');
       }

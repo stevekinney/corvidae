@@ -382,6 +382,7 @@
       discardDraft();
     }
   }
+  const applyDisabled = $derived(!dirty || textError !== null || drawingText === text);
 </script>
 
 {#if mode === 'css-only' || shown === null}
@@ -562,6 +563,7 @@
               {envelope}
               {context}
               color={shown}
+              bind:dependentsOpen={workbench.colorDependentsOpen}
               onFollow={(path) => workbench.followToken(path, row.path)}
             />
           {/if}
@@ -573,11 +575,23 @@
          Advanced is in view: placed before it, the row scrolled away from a phone's picker. -->
     <!-- Discarding what was typed and going back to Cinder's value were one "Reset field"
          (UX audit A3): each is now its own action, and the reset names its reach. -->
+    {#if applyDisabled}
+      <p class="note" id={`${idBase}-apply-reason`}>
+        {drawingText === text
+          ? 'Wait for the palette to finish drawing.'
+          : linked
+            ? 'Detach this color to edit it.'
+            : textError !== null
+              ? 'Enter a valid color to enable Apply.'
+              : 'Change the color to enable Apply.'}
+      </p>
+    {/if}
     <div class="actions" bind:offsetHeight={actionsHeight}>
       <Button
         label="Apply"
         variant="primary"
-        disabled={!dirty || textError !== null || drawingText === text}
+        disabled={applyDisabled}
+        aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
         onclick={(event) => {
           const button = event.currentTarget;
           void apply().then(() => keepFocusAfterApply(button, event));

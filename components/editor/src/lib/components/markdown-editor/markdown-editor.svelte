@@ -46,6 +46,7 @@
     createMarkdownEditorPreview,
     planPreviewFill,
   } from './markdown-editor-preview.svelte.ts';
+  import { getDocumentEditListener } from './document-edit-context.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
   import { resolveLinkPopoverAnchor } from './link-popover-anchor.ts';
   import { highlightMarkdownSource } from './source-highlighting.ts';
@@ -543,6 +544,8 @@
     redoCommand(editorContext);
   }
 
+  const documentEditListener = getDocumentEditListener();
+
   // Create the editor attachment
   const editorAttachment = createEditorAttachment({
     // Initialize Milkdown with canonical markdown for consistent parsing/serialization (DEP-35).
@@ -551,6 +554,7 @@
     getAriaLabel: () => accessibleEditorLabel,
     debounceMs: DEFAULT_DEBOUNCE_MS,
     getPlugins: () => plugins,
+    ...(documentEditListener === undefined ? {} : { ondocumentedit: documentEditListener }),
     getReferenceSchemes: () => referenceSchemes,
     // Read through the prop on every call, so a host can replace either callback.
     oncaretcontextchange: (context) => onCaretContextChange?.(context),
@@ -976,10 +980,15 @@
     display: flex;
     flex-direction: column;
     min-height: var(--editor-min-height);
+    overflow: hidden;
+  }
+
+  /* A host that frames the editor as its own control (MarkdownField) draws the edge, the fill and
+     the focus ring itself. `:where()` keeps the specificity of a standalone editor's rules. */
+  .markdown-editor-wrapper:where(:not(.cinder-_input-frame)) {
     /* Single outer border for the whole editor card */
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
-    overflow: hidden;
     /* Card root carries the SINGLE background. Per the surface nesting rule
        (see tokens-base.css), every region inside (toolbar wrapper, editor
        body) inherits — they must not redeclare `background:`. */
@@ -1259,7 +1268,7 @@
   /* Focus indicator — move to the wrapper since it now owns the outer border.
      Rich text editors already show a blinking cursor for focus,
      so a prominent ring around the entire container is redundant. */
-  .markdown-editor-wrapper:focus-within {
+  .markdown-editor-wrapper:where(:not(.cinder-_input-frame)):focus-within {
     border-color: var(--cinder-accent-solid);
   }
 

@@ -7,6 +7,8 @@
    */
   import { tick } from 'svelte';
 
+  import { chatStates } from '../example-loaders.ts';
+  import ChatPreview from './chat-preview.svelte';
   import Example from './theme-preview-example.svelte';
   import Everything, { EVERYTHING_EXAMPLES } from './theme-preview-everything.svelte';
   import {
@@ -53,6 +55,7 @@
     if (selection.kind === 'everything') return Object.values(EVERYTHING_EXAMPLES).flat();
     if (selection.kind === 'component') {
       const { name, scenarios } = selection.component;
+      if (name === 'chat') return EVERYTHING_EXAMPLES.chat;
       return scenarios.map((scenario) => `${name}/${scenario}`);
     }
     if (selection.id === 'foundations/specimens') return [];
@@ -90,16 +93,26 @@
   });
 </script>
 
+{#snippet chat()}
+  <ChatPreview examples={chatStates}>
+    {#snippet children(scenario)}
+      <Example id={`chat/${scenario}`} prefix={`preview-chat-${scenario}`} />
+    {/snippet}
+  </ChatPreview>
+{/snippet}
+
 <main class="stage" data-scene={selection.id} data-category={category}>
   {#await loaded}
     <p class="stage__loading" role="status">Loading the examples</p>
   {:then}
     {#if selection.kind === 'everything'}
       <h1 class="sr-only">Everything</h1>
-      <Everything {onShown} />
+      <Everything {chat} {onShown} />
     {:else}
       <h1 class="scene-title">{selection.title}</h1>
-      {#if selection.kind === 'component'}
+      {#if selection.id === 'component:chat'}
+        {@render chat()}
+      {:else if selection.kind === 'component'}
         {#if matrix !== null}
           <Matrix
             name={selection.component.name}

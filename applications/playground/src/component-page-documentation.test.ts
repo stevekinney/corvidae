@@ -299,7 +299,9 @@ describe('component-page single-scroll layout', () => {
     // Specifically in the sidebar, which renders on the landing page too — so
     // the theme toggle stays reachable there.
     expect(container.querySelector('nav.dx-nav .dx-nav__footer')).not.toBeNull();
-    expect(toolbar?.querySelector('[data-tooltip="View source on GitHub"]')).not.toBeNull();
+    expect(
+      toolbar?.querySelector('[data-tooltip="View source on GitHub (opens in a new tab)"]'),
+    ).not.toBeNull();
     expect(toolbar?.querySelector('[data-tooltip="Preview theme: switch to dark"]')).not.toBeNull();
     expect(toolbar?.querySelectorAll('button[aria-label^="Preview theme: switch to"]').length).toBe(
       1,

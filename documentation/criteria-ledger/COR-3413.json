@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3413",
+  "branch": "steve/chat-loupe-0935",
+  "checkedAt": "1789b060d68b72acd0d75a6665127d14e2992408",
+  "briefVersion": "cb86894457db",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3413 AC1",
+      "status": "met-on-branch",
+      "evidence": "On Linux Chromium, `bun run test:browser tests/e2e/chat-tool-call-turn.spec.ts` in Interborough passed 15 cases, including disclosure at 375 and 1280 pixels, history position and independent scrolling of wide and tall output. At both widths the first line clears the fade by more than 58 CSS pixels. The Chat pinned-resize and tool-row browser suites passed 29 cases."
+    },
+    {
+      "id": "COR-3413 AC2",
+      "status": "met-on-branch",
+      "evidence": "The real direct Codex route in light and dark shows a continuous command panel edge. On desktop the day rule, selected background and row rule now share both endpoints (previous insets of 8 and 14 pixels). The route regression checks the current link and alignment. Focused Chat and Interborough workspace tests passed 45 and 17 cases respectively."
+    },
+    {
+      "id": "COR-3413 AC3",
+      "status": "met-on-branch",
+      "evidence": "Loupe 0.18.0 at 6ec09c640a9fed4823c1ba71ef15b44182f74fc0 checked the same disclosure placement on c64ab6239599a2822d388dd1d7e1f66f6f0455a4 and the tested revision. UI-299, UI-300 and UI-301 failed then passed in each desktop theme. UI-300 and UI-301 failed then passed on both phone captures. The hidden phone list was inapplicable. All four matched probe exit codes changed from 1 to 0."
+    }
+  ]
+}

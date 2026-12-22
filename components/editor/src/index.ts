@@ -23,6 +23,8 @@ export * from './lib/components/diff-viewer/index.ts';
 export { default as DiffViewer } from './lib/components/diff-viewer/index.ts';
 export * from './lib/components/markdown-editor/index.ts';
 export { default as MarkdownEditor } from './lib/components/markdown-editor/index.ts';
+export * from './lib/components/markdown-field/index.ts';
+export { default as MarkdownField } from './lib/components/markdown-field/index.ts';
 export * from './lib/components/review-editor/index.ts';
 export { default as ReviewEditor } from './lib/components/review-editor/index.ts';
 export * from './lib/diff-review-state/index.ts';
