@@ -38,6 +38,7 @@ const known = (...people: string[]): RunContributors => ({
 /** Storage that runs an action just before the first write of a key that holds `fragment`. */
 class BarrierStorage extends MemoryStorage {
   #barrier: { fragment: string; action: () => Promise<unknown> } | undefined;
+  #readBarrier: { fragment: string; action: () => Promise<unknown> } | undefined;
   /** How many barriers were reached: a test whose edit never ran proves nothing. */
   reached = 0;
 
@@ -51,6 +52,21 @@ class BarrierStorage extends MemoryStorage {
     this.#barrier = undefined;
     this.reached += 1;
     await barrier.action();
+  }
+
+  /** As {@link beforeWriteOf}, before a read. */
+  beforeReadOf(fragment: string, action: () => Promise<unknown>): void {
+    this.#readBarrier = { fragment, action };
+  }
+
+  override async get(...parameters: Parameters<MemoryStorage['get']>) {
+    const barrier = this.#readBarrier;
+    if (barrier !== undefined && parameters[0].startsWith(barrier.fragment)) {
+      this.#readBarrier = undefined;
+      this.reached += 1;
+      await barrier.action();
+    }
+    return super.get(...parameters);
   }
 
   override async put(...parameters: Parameters<MemoryStorage['put']>) {
@@ -180,14 +196,17 @@ describe('a chat run', () => {
       await world.bureau.agents.create(name, agentDefinition('Original.\n'), { savedBy: BOB });
     }
     // Between the definition being resolved and its editor being read, somebody else edits it.
-    storage.beforeWriteOf('bureau-task', async () => {
+    // The first storage operation of a start that follows the resolution, for each kind.
+    const edit = async () => {
       if (name === 'writer') return overrideAgent(world, name, CAROL);
       const detail = await world.bureau.agents.detail(name);
       await world.bureau.agents.update(name, agentDefinition('Changed.\n'), {
         expectedHash: detail!.definitionHash!,
         savedBy: CAROL,
       });
-    });
+    };
+    if (name === 'writer') storage.beforeReadOf('bureau-agent-override-version:', edit);
+    else storage.beforeWriteOf('bureau-agent-run:', edit);
     const { answer, task } = await ran(world, name, ALICE);
     expect(storage.reached).toBe(1);
     // What the run was asked over is the revision whose editor the record names.
@@ -760,6 +779,18 @@ describe('a record that lasts', () => {
     const world = await start({ storage });
     expect(await world.bureau.contributorsOf(id)).toEqual(known(ALICE));
     await world.bureau.contexts.delete(task.contextId);
+    expect(await world.storage.get(`${RECORDS}${id}`)).toBeNull();
+  });
+
+  it('goes when its task expires', async () => {
+    const world = await start({ overrides: { retention: { tasks: { olderThan: 0 } } } });
+    const { id } = await ran(world, 'writer', ALICE);
+    expect(await world.bureau.contributorsOf(id)).toEqual(known(ALICE));
+    await waitUntil(async () => {
+      // A task keeps its run while its creation receipt is held, a day by default.
+      await world.bureau.maintain(Date.now() + 172_800_000);
+      return (await world.bureau.tasks.get(id)) === undefined;
+    });
     expect(await world.storage.get(`${RECORDS}${id}`)).toBeNull();
   });
 
