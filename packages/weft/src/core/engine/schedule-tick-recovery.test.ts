@@ -67,12 +67,7 @@ describe('a process that dies after a tick committed and before it resolved the 
       await drainEngine();
 
       expect(asked.map((info) => info.workflowId)).toEqual([runId]);
-      // A launch carries the revision of the schedule it fired from.
-      expect(asked[0]?.schedule).toEqual({
-        id: SCHEDULE_ID,
-        revision: (await stateOf(shared)).revision,
-        occurrence: nextFireAt!,
-      });
+      expect(asked[0]?.schedule).toEqual({ id: SCHEDULE_ID, occurrence: nextFireAt! });
       expect(await listRunningWorkflowIds(recovered)).toEqual([runId]);
       const after = await stateOf(shared);
       expect(after.currentWorkflowId).toBe(runId);

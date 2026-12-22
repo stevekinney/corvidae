@@ -69,12 +69,12 @@ export function combineContributions(...parts: readonly Contribution[]): Contrib
 }
 
 /** A run that started this one, directly or through others, and the generation it was read at. */
-export interface AncestorLink {
+interface AncestorLink {
   readonly runId: string;
   readonly generation: number;
 }
 
-export type StoredRunContributors =
+type StoredRunContributors =
   | {
       readonly state: 'complete';
       readonly people: readonly string[];
@@ -86,7 +86,7 @@ export type StoredRunContributors =
   | { readonly state: 'removed'; readonly generation: number };
 
 /** The stored text of a record: its keys in one order, so equal records have equal text. */
-export function encodeRunContributors(record: StoredRunContributors): string {
+function encodeRunContributors(record: StoredRunContributors): string {
   const { generation } = record;
   if (record.state === 'unknown' || record.state === 'removed') {
     return JSON.stringify({ version: 1, state: record.state, generation });
@@ -147,7 +147,7 @@ function parseAncestors(value: unknown): readonly AncestorLink[] | undefined {
 }
 
 /** A stored record, or `undefined` when `text` is not one this release reads. */
-export function parseRunContributors(text: string): StoredRunContributors | undefined {
+function parseRunContributors(text: string): StoredRunContributors | undefined {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -195,8 +195,15 @@ export interface RunContributorStore {
    * Records `people` for run `runId`, and everyone recorded on `parentRunId` as it is now. A run
    * already recorded keeps its people and gains these. Never rejects: a run never fails to start
    * because this write failed, and it then reads as not fully known.
+   *
+   * A launch that may not wait passes the people as they are still being read and does not await:
+   * every read of this record, and of a run started from it, waits for the write.
    */
-  begin(runId: string, people: Contribution, parentRunId?: string): Promise<void>;
+  begin(
+    runId: string,
+    people: Contribution | Promise<Contribution>,
+    parentRunId?: string,
+  ): Promise<void>;
   /** Records who started goal `goalRunId`, as its record is made. Never rejects. */
   beginGoal(goalRunId: string, people: Contribution): Promise<void>;
   /** The people recorded for goal `goalRunId`, or `undefined` when they are not known. */
@@ -301,7 +308,11 @@ export function createRunContributorStore(
     return { known: true, people: record.people };
   }
 
+  /** The records this process is still making, so no read finds one half way. */
+  const beginning = new Map<string, Promise<void>>();
+
   async function contributorsOf(runId: string): Promise<RunContributors> {
+    await beginning.get(runId);
     try {
       return await resolve(runId);
     } catch (error) {
@@ -317,9 +328,12 @@ export function createRunContributorStore(
 
   /** The people of `parentRunId` as they are now, and the links that notice they were added to. */
   async function inherited(
+    runId: string,
     parentRunId: string | undefined,
   ): Promise<{ readonly people: Contribution; readonly ancestors: readonly AncestorLink[] }> {
     if (parentRunId === undefined) return { people: [], ancestors: [] };
+    if (parentRunId === runId) return { people: undefined, ancestors: [] };
+    await beginning.get(parentRunId);
     // Read before the people, so an addition between the two is noticed rather than missed.
     const record = await read(keyOf(parentRunId));
     if (record?.state !== 'complete') return { people: undefined, ancestors: [] };
@@ -355,12 +369,14 @@ export function createRunContributorStore(
 
   return {
     contributorsOf,
-    async begin(runId, people, parentRunId) {
+    begin(runId, people, parentRunId) {
       // Read before the first await: the caller owns it.
-      const own = people === undefined ? undefined : [...people];
-      await recording(runId, async () => {
-        const from = await inherited(parentRunId);
-        const combined = combineContributions(own, from.people);
+      const own = people === undefined || people instanceof Promise ? people : [...people];
+      const earlier = beginning.get(runId);
+      const record = async (): Promise<void> => {
+        const [mine] = await Promise.all([own, earlier]);
+        const from = await inherited(runId, parentRunId);
+        const combined = combineContributions(mine, from.people);
         await write(runId, (current) => {
           if (current === null) return recordOf(combined, 0, from.ancestors);
           if (current === undefined || current.state === 'unknown') return undefined;
@@ -379,7 +395,12 @@ export function createRunContributorStore(
             current.state === 'complete' ? current.ancestors : [],
           );
         });
+      };
+      const work = recording(runId, record).then(() => {
+        if (beginning.get(runId) === work) beginning.delete(runId);
       });
+      beginning.set(runId, work);
+      return work;
     },
     async beginGoal(goalRunId, people) {
       const record = recordOf(combineContributions(people), 0);
@@ -416,7 +437,7 @@ export function createRunContributorStore(
         const before = await read(keyOf(runId));
         if (before?.state !== 'pending' && !(before === null && createIfAbsent)) return;
         const own = await people();
-        const from = await inherited(parentRunId);
+        const from = await inherited(runId, parentRunId);
         const found = combineContributions(own, from.people);
         await write(runId, (current) => {
           if (current === null) {
@@ -433,6 +454,7 @@ export function createRunContributorStore(
     },
     async extend(runId, people) {
       const added = people === undefined ? undefined : [...people];
+      await beginning.get(runId);
       await write(runId, (current) => {
         if (current?.state !== 'complete') return undefined;
         const union = combineContributions(current.people, added);
@@ -441,6 +463,7 @@ export function createRunContributorStore(
       });
     },
     async forget(runId) {
+      await beginning.get(runId);
       await recording(runId, () =>
         write(runId, (current) => {
           if (current === null) return undefined;

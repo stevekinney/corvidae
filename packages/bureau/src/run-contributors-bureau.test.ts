@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { createBureauHandler, createMemoryAssetStorage } from './index.ts';
+import type { RunContributors } from './run-contributors.ts';
 import { KNOWN_MODEL } from './testing/agent-file-fixtures.test-support.ts';
 import {
   agentDefinition,
@@ -27,8 +28,11 @@ import { createVendorCatalog } from './testing/vendor-catalog.test-support.ts';
 const CAROL = 'api-key:carol';
 const DAVE = 'api-key:dave';
 const RECORDS = 'bureau-run-contributors:v1:';
-const UNKNOWN = { known: false };
-const known = (...people: string[]) => ({ known: true, people: people.toSorted() });
+const UNKNOWN = { known: false } satisfies RunContributors;
+const known = (...people: string[]): RunContributors => ({
+  known: true,
+  people: people.toSorted(),
+});
 
 /** Storage that runs an action just before the first write of a key that holds `fragment`. */
 class BarrierStorage extends MemoryStorage {

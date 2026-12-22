@@ -435,30 +435,35 @@ export function createCatalogDispatcher({
 
   /**
    * COR-3422 — records who shaped run `runId`. Every run dispatched here was started by another
-   * run or a goal, so one whose origin does not say which has people who are not all known. Never
-   * rejects: the record reads as not fully known when it could not be written.
+   * run or a goal, so one whose origin does not say which has people who are not all known.
+   *
+   * Nothing waits for it: an await here would leave a launched run open to a cancellation that
+   * finds no workflow to cancel. The store has every read of the record wait for the write, and
+   * a record that could not be written reads as not fully known.
    */
-  async function recordContributors(
+  function recordContributors(
     runId: string,
     use: AgentDefinitionUse,
     origin: StoredTaskOrigin | undefined,
-  ): Promise<void> {
+  ): void {
     if (contributors === undefined) return;
     const parentRunId = taskOriginParentOf(origin) ?? undefined;
     if (parentRunId === undefined) {
-      await contributors.store.begin(runId, undefined);
+      void contributors.store.begin(runId, undefined);
       return;
     }
-    const agent = await contributors.ofAgent(use, runId);
     // A goal is not a run: its starter is kept under its own id, and copied here.
     if (origin !== undefined && isTaskOrigin(origin) && origin.kind === 'goal') {
-      await contributors.store.begin(
+      void contributors.store.begin(
         runId,
-        combineContributions(agent, await contributors.store.goalContribution(parentRunId)),
+        Promise.all([
+          contributors.ofAgent(use, runId),
+          contributors.store.goalContribution(parentRunId),
+        ]).then((parts) => combineContributions(...parts)),
       );
       return;
     }
-    await contributors.store.begin(runId, agent, parentRunId);
+    void contributors.store.begin(runId, contributors.ofAgent(use, runId), parentRunId);
   }
 
   /**
@@ -1132,7 +1137,7 @@ export function createCatalogDispatcher({
       );
       // COR-3422 — who shaped this run, before it can act. Only the execution that goes on to start
       // the workflow records it, from the definition the run is pinned to: a continued claim's own.
-      await recordContributors(runId, contributorUse, storedTaskOrigin);
+      recordContributors(runId, contributorUse, storedTaskOrigin);
       const activeRun = createActiveRun(
         resolvedOptions,
         {
@@ -1452,7 +1457,7 @@ export function createCatalogDispatcher({
       settleDirectFileReference(
         createDeferredAgentRun(
           async () => {
-            await recordContributors(start.childRunId, use, start.taskOrigin);
+            recordContributors(start.childRunId, use, start.taskOrigin);
             return resolveInvariantComposedAgent(
               start.agentName,
               start.input,

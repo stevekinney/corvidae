@@ -1074,6 +1074,17 @@ export function createRunCreation<D extends AgentDefinitions>(
         await core.fileAgents?.recordBoundRun(sessionAgent.agentBinding, runId);
         heldAgentReference = core.fileAgents !== undefined;
       }
+      // COR-3422 — who shaped this run, recorded before anything of it can act: who started it,
+      // and the editors of the definition it was resolved from. It is recorded before the session
+      // names the run, so no storage is awaited between the run's promotion and its start.
+      await core.runContributors.begin(
+        runId,
+        combineContributions(
+          await core.runContributors.starterContribution(startedBy, runId),
+          await core.agentContributors(definitionUseOf(agentName, sessionAgent), runId),
+        ),
+        continuesRunId,
+      );
       const sessionMetadata = () => ({
         lastRunId: runId,
         ordinaryRunId: ordinaryRunProvenance(taskOrigin, agentName, runId),
@@ -1400,16 +1411,6 @@ export function createRunCreation<D extends AgentDefinitions>(
             : { reservationFence: request.reservation.fence }),
         });
         await core.tasks.recordAdmission(taskAdmission());
-        // COR-3422 — who shaped this run, recorded before anything of it can act: who started it,
-        // and the editors of the definition it was resolved from.
-        await core.runContributors.begin(
-          runId,
-          combineContributions(
-            await core.runContributors.starterContribution(startedBy, runId),
-            await core.agentContributors(definitionUseOf(agentName, sessionAgent), runId),
-          ),
-          continuesRunId,
-        );
         await request.assertTaskAdmissionLive?.(runId);
         // COR-1476 — inside the block below, so a gate that cannot be built
         // (its session read fails) ends the promoted run like any other start

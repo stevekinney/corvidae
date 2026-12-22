@@ -8,12 +8,13 @@ import { describe, expect, it } from 'bun:test';
 import {
   createRunContributorStore,
   MAXIMUM_RUN_CONTRIBUTORS,
+  type RunContributors,
   type RunContributorStore,
 } from './run-contributors.ts';
 
 const PREFIX = 'bureau-run-contributors:v1:';
-const UNKNOWN = { known: false };
-const known = (...people: string[]) => ({ known: true, people });
+const UNKNOWN = { known: false } satisfies RunContributors;
+const known = (...people: string[]): RunContributors => ({ known: true, people });
 const person = (principal: string) => ({ by: 'person', principal }) as const;
 
 function open() {
