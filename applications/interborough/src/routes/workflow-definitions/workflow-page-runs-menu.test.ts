@@ -143,7 +143,7 @@ describe('the Runs tab', () => {
     expect(failed.textContent).toContain(
       `${TASK_COPY.list.kinds.schedule}${TASK_COPY.list.separator}`,
     );
-    expect(failed.textContent).toContain('3 s');
+    expect(failed.textContent).toContain('3\u00a0s');
     // It opens the run under this workflow.
     expect(failed.querySelector('a')?.getAttribute('href')).toBe('/workflows/digest/runs/failed-1');
 
