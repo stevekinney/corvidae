@@ -1208,14 +1208,26 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     // The list's renewal finds the expiry and tells nobody.
     await h.plan.refresh();
     await h.plan.idle();
-    const reloads = h.replaced.length;
+    // A reload that has not taken the rows yet when later polls ask.
+    let reloads = 0;
+    const taking = Promise.withResolvers<void>();
+    h.plan.attach(async () => {
+      reloads += 1;
+      await taking.promise;
+      await h.manager.reload();
+    });
 
     await Promise.all([h.plan.status(), h.plan.status()]);
+    await h.plan.status();
+    const whileTaking = reloads;
+    // Released before the assertion, so a failure never leaves the teardown waiting on it.
+    taking.resolve();
+    expect(whileTaking).toBe(1);
     await h.plan.idle();
     await h.plan.status();
     await h.plan.idle();
 
-    expect(h.replaced.length - reloads).toBe(1);
+    expect(reloads).toBe(1);
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
   });
 
