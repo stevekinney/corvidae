@@ -4,6 +4,7 @@
  * nobody else.
  */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { hashDefinitionBytes } from './sources/definition-source.ts';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { DefinitionReference } from './definition-editor.ts';
@@ -393,6 +394,40 @@ describe('a write the source refused because a peer published the same bytes', (
     expect(await rejectionOf(refused)).toBeInstanceOf(Error);
     await workflows.refresh();
     expect(await records(world)).toEqual([]);
+    expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(UNKNOWN);
+  });
+
+  it('names nobody for an update that found the file already saying it', async () => {
+    const memory = createMemoryDefinitionSource('workflow', {});
+    let observe: (() => Promise<void>) | undefined;
+    const source: typeof memory.source = {
+      ...memory.source,
+      load: async () => {
+        const seen = observe;
+        observe = undefined;
+        // The Bureau notices the peer’s file in the middle of this caller’s update.
+        await seen?.();
+        return memory.source.load();
+      },
+    };
+    const world = await start({ workflowSource: { ...memory, source } });
+    const workflows = world.bureau.workflows!;
+    const changed = workflowDefinition('digest', 'Changed');
+    const save = async (definition: typeof changed) => {
+      const expectedHash = (await workflows.get('digest'))!.hash!;
+      await workflows.update('digest', definition, { expectedHash, actor: ALICE });
+    };
+    await workflows.create('digest', changed, { actor: ALICE });
+    const text = world.workflowSource.text('digest')!;
+    await save(workflowDefinition('digest'));
+    // A peer writes the same bytes the next update would, and the Bureau has not looked yet.
+    world.workflowSource.set('digest', text);
+    const expectedHash = hashDefinitionBytes(new TextEncoder().encode(text));
+    observe = () => workflows.refresh();
+    await workflows.update('digest', changed, { expectedHash, actor: BOB });
+    expect(observe).toBeUndefined();
+    expect(world.workflowSource.text('digest')).toBe(text);
+    await workflows.refresh();
     expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(UNKNOWN);
   });
 
