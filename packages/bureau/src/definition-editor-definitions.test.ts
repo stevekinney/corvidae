@@ -198,6 +198,59 @@ describe('what a caller can read', () => {
   });
 });
 
+describe('definitions with no readable editor record', () => {
+  const PREFIX = 'bureau-definition-editor:v1:';
+
+  it.each([
+    ['written before editors were recorded', undefined],
+    ['with a truncated record', '{"version":1,"digest":'],
+    ['with a newer release’s record', '{"version":2,"digest":"d","editor":{"by":"team"}}'],
+  ])('loads and reads unknown, %s', async (_name, replacement) => {
+    const first = await start();
+    const { bureau } = first;
+    // Every one of these stores a `savedBy` or an `actor` naming alice beside it.
+    await bureau.agents.create('researcher', agentDefinition(), { savedBy: ALICE });
+    await bureau.agents.overrides.save(
+      'writer',
+      { instructions: 'Be bold.' },
+      { expectedHash: (await bureau.agents.overrides.get('writer'))!.hash, savedBy: ALICE },
+    );
+    await bureau.workflows!.create('digest', workflowDefinition('digest'), { actor: ALICE });
+    const hook = await bureau.hooks!.create({ ...hookInput, principal: ALICE });
+    const schedule = await bureau.schedules.create(
+      { agentName: 'writer', input: 'x', spec: '1h' },
+      { actor: { principal: ALICE } },
+    );
+    const references = [
+      { kind: 'agent', id: 'researcher' },
+      { kind: 'agent', id: 'writer' },
+      { kind: 'workflow', id: 'digest' },
+      { kind: 'hook', id: hook.id },
+      { kind: 'schedule', id: schedule!.id },
+    ] as const;
+    const keys: string[] = [];
+    for await (const [key] of first.storage.scan(PREFIX)) keys.push(key);
+    expect(keys).toHaveLength(references.length);
+    for (const key of keys) {
+      if (replacement === undefined) await first.storage.delete(key);
+      else await first.storage.put(key, new TextEncoder().encode(replacement));
+    }
+
+    const again = await start({
+      storage: first.storage,
+      agentSource: first.agentSource,
+      workflowSource: first.workflowSource,
+    });
+    expect(await again.bureau.agents.detail('researcher')).toMatchObject({ state: 'ready' });
+    expect(await again.bureau.workflows!.get('digest')).toMatchObject({ state: 'ready' });
+    expect(await again.bureau.hooks!.get(hook.id)).toMatchObject({ enabled: true });
+    expect(await again.bureau.schedules.get(schedule!.id)).toMatchObject({ status: 'active' });
+    for (const reference of references) {
+      expect([reference.id, await again.editorOf(reference)]).toEqual([reference.id, UNKNOWN]);
+    }
+  });
+});
+
 describe('each write path of a file agent', () => {
   const editorOf = (world: EditorWorld, id = 'researcher') => world.editorOf({ kind: 'agent', id });
   const hashOf = async (world: EditorWorld, id = 'researcher') =>
