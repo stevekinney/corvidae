@@ -1,3 +1,11 @@
+<script module lang="ts">
+  // Module evaluation and hydration otherwise share one long task. The server-rendered
+  // workbench is already visible, so let the browser handle input between the two.
+  if (typeof window !== 'undefined') {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import './theme-builder.css';
