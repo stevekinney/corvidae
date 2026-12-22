@@ -2,7 +2,7 @@
 
 Dropdown select for choosing a single option from a predefined list: the platform `<select>` by default, or a drawn listbox (`presentation="listbox"`) when the options need descriptions, group headings, a check on the current one or a footer.
 
-Import `NativeSelect` from `@lostgradient/cinder/select` when the field always uses the platform picker. It shares Select’s native field, validation and value binding, and lets bundlers omit the custom listbox and its overlays.
+Import `NativeSelect` from `@lostgradient/cinder` when the field always uses the platform picker. It shares Select’s native field, validation and value binding, and lets bundlers omit the custom listbox and its overlays.
 
 Option group headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
