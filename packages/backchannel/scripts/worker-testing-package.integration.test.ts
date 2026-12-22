@@ -61,7 +61,7 @@ await cp(zod, join(consumer, 'node_modules/zod'), { recursive: true, dereference
 
 // The consumer's own implementation, which names only the two public entries.
 const adapter = await Bun.file(
-  join(import.meta.dir, 'worker-testing-adapter.test-support.ts'),
+  join(import.meta.dir, '../src/worker-testing-adapter.test-support.ts'),
 ).text();
 await Bun.write(
   join(consumer, 'adapter.mjs'),
