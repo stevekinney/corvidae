@@ -34,12 +34,13 @@ type RowShape = {
 async function rowShapes(page: Page): Promise<{ headerTextEdge: number; rows: RowShape[] }> {
   return page.locator('.cinder-list-detail').evaluate((root) => {
     const round = (value: number): number => Math.round(value * 100) / 100;
-    const pane = root.querySelector('.cinder-list-detail__rows');
+    const pane = root.querySelector<HTMLElement>('.cinder-list-detail__rows');
     const header = root.querySelector('.cinder-list-detail__header');
     if (pane === null || header === null) throw new Error('Missing list pane or header');
-    // The list's client edges exclude any scrollbar gutter on either side.
-    const paneLeft = pane.getBoundingClientRect().left + pane.clientLeft;
-    const paneRight = paneLeft + pane.clientWidth;
+    // Only the gutter is integral. Preserve the pane's fractional width on narrow screens.
+    const bounds = pane.getBoundingClientRect();
+    const paneLeft = bounds.left + pane.clientLeft;
+    const paneRight = bounds.right - (pane.offsetWidth - pane.clientWidth - pane.clientLeft);
     const rowOf = (item: Element | null): Element | null =>
       item?.querySelector('.cinder-selectable-row') ?? null;
     const groupHeaderOf = (group: Element | null): Element | null =>
