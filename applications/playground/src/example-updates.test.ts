@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
 import { expect, spyOn, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
@@ -112,11 +113,13 @@ test('publishes browser and SSR replacements and keeps the last good versions af
         pathToFileURL(rendererFile).href
       )) as typeof import('svelte/server');
       expect(renderer.render(module.default).body).toContain('After');
-      await expect(
-        updates.stage([
-          { key: 'example/basic', path: sourcePath, source: '<script>let =</script>' },
-        ]),
-      ).rejects.toThrow();
+      expect(
+        await throwingRejectionOf(
+          updates.stage([
+            { key: 'example/basic', path: sourcePath, source: '<script>let =</script>' },
+          ]),
+        ),
+      ).toThrow();
       expect(updates.versions()['example/basic']).toBe(first);
       expect(await updates.asset(`/_assets/live-examples/${first}.js`)?.text()).toContain('After');
       const filesBefore = await readdir(directory);
@@ -127,11 +130,13 @@ test('publishes browser and SSR replacements and keeps the last good versions af
         throw new Error('Interrupted write');
       });
       try {
-        await expect(
-          updates.stage([
-            { key: 'example/basic', path: sourcePath, source: source.replace('Before', 'Later') },
-          ]),
-        ).rejects.toThrow('Interrupted write');
+        expect(
+          await throwingRejectionOf(
+            updates.stage([
+              { key: 'example/basic', path: sourcePath, source: source.replace('Before', 'Later') },
+            ]),
+          ),
+        ).toThrow('Interrupted write');
       } finally {
         write.mockRestore();
       }
