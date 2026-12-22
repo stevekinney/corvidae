@@ -28,7 +28,7 @@ export type EvaluationRequest = {
   context: ThemeContextId;
 };
 
-export type SearchRequest = { id: number; search: SearchInput };
+type SearchRequest = { id: number; search: SearchInput };
 export type WorkerRequest = EvaluationRequest | SearchRequest;
 
 export type EvaluationResponse =
