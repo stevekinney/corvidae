@@ -6044,6 +6044,20 @@
         "@a2a-js/sdk",
       ],
     },
+    "packages/worker-host": {
+      "name": "@lostgradient/worker-host",
+      "dependencies": {
+        "@lostgradient/backchannel": "workspace:*",
+        "@lostgradient/storage": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "plugins/anthropic": {
       "name": "@lostgradient/plugin-anthropic",
       "dependencies": {
@@ -7383,6 +7397,8 @@
     "@lostgradient/weft-cloudflare-testing": ["@lostgradient/weft-cloudflare-testing@workspace:testing/weft-cloudflare"],
 
     "@lostgradient/weft-postgres-testing": ["@lostgradient/weft-postgres-testing@workspace:testing/weft-postgres"],
+
+    "@lostgradient/worker-host": ["@lostgradient/worker-host@workspace:packages/worker-host"],
 
     "@lostgradient/workerd-testing": ["@lostgradient/workerd-testing@workspace:testing/workerd"],
 

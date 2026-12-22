@@ -88,6 +88,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | `@lostgradient/typescript` | None | None |
 | `@lostgradient/backchannel` | None | `@lostgradient/storage`, `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/backchannel-armorer` | `@lostgradient/backchannel`, `armorer` | `@lostgradient/typescript` |
+| `@lostgradient/worker-host` | `@lostgradient/backchannel`, `@lostgradient/storage` | `@lostgradient/typescript` |
 | `@lostgradient/backchannel-svelte` | `@lostgradient/backchannel` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/model-connection-picker` | `@lostgradient/cinder`, `@lostgradient/model-connections` | `@lostgradient/component-tooling`, `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/mcp` | `@lostgradient/storage`, `@lostgradient/storage-postgres` | `@lostgradient/testing`, `@lostgradient/typescript` |

@@ -1,0 +1,27 @@
+{
+  "name": "@lostgradient/worker-host",
+  "private": true,
+  "description": "The host side of one personal Worker installation: enroll with one control plane, keep the binding across restarts and fence replaced sessions. Storage, secrets, the controller and the clock are injected.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src",
+    "typecheck": "tsc -b tsconfig.json",
+    "test": "bun ../../scripts/bun-test-junit.ts"
+  },
+  "dependencies": {
+    "@lostgradient/backchannel": "workspace:*",
+    "@lostgradient/storage": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@lostgradient/typescript": "workspace:*",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": false
+}
