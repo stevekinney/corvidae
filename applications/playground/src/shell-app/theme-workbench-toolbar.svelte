@@ -85,7 +85,6 @@
           >
             <span class="app-bar__theme-name" data-testid="theme-name">{workbench.themeName}</span>
           </Dropdown.Trigger>
-          <Dropdown.Menu></Dropdown.Menu>
         </Dropdown>
       </div>
     {/if}
