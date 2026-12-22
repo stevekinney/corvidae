@@ -120,7 +120,10 @@ async function workspace(options: { shared?: boolean; workspaceId?: string } = {
 }
 
 /** The routes over one workspace, counting what reaches the plan and the providers. */
-function serve(home: Awaited<ReturnType<typeof workspace>>) {
+function serve(
+  home: Awaited<ReturnType<typeof workspace>>,
+  guards: { refuse?: () => Response; refuseWrites?: () => Response } = {},
+) {
   const effects = { signIns: 0, signOuts: 0, providerDisconnects: 0 };
   const session: {
     after: (() => void) | undefined;
@@ -149,8 +152,8 @@ function serve(home: Awaited<ReturnType<typeof workspace>>) {
     disconnectProvider: async () => {
       effects.providerDisconnects += 1;
     },
-    refuse,
-    refuseWrites: refuse,
+    refuse: guards.refuse ?? refuse,
+    refuseWrites: guards.refuseWrites ?? refuse,
   };
   const settings = {
     '/host/chatgpt': {
@@ -590,24 +593,55 @@ describe('the record', () => {
       });
   });
 
-  test('a session that changes during a grant or a read discards it', async () => {
+  test('a session that changes during a grant writes nothing', async () => {
     const home = await workspace();
     home.fault.writes = 0;
     expect(await rejectionOf(make(home, 'bob', null, async () => false))).toMatchObject({
       code: 'identity-changed',
     });
     expect(home.fault.writes).toBe(0);
+  });
 
+  test.each([
+    ['workspace', { workspaceId: 'workspace-2' }],
+    ['actor', { actorId: 'another' }],
+    ['owner', { owner: 'team:carol' }],
+    ['membership', { membershipRevision: 'r2' }],
+  ])('a read whose %s changes before the answer is discarded', async (_name, change) => {
+    const home = await workspace();
     const served = serve(home);
-    const at = `/host/connections/${home.plan}`;
-    // Every identification after the request's first answers another revision.
+    // Every identification after the request's first answers the change.
     served.session.after = () => {
       served.session.after = undefined;
-      home.directory.set('alice', { ...home.directory.get('alice')!, membershipRevision: 'r2' });
+      home.directory.set('alice', { ...home.directory.get('alice')!, ...change });
     };
-    const read = await served.call('alice', 'GET', at);
+    // The list still answers the shared key after any of them, so only the re-check refuses it.
+    const read = await served.call('alice', 'GET', '/host/connections');
     expect(read.status).toBe(403);
-    expect(read.text).not.toContain(home.plan);
+    expect(read.text).not.toContain(home.key);
+  });
+
+  test('a request the host’s guards refuse reaches nothing', async () => {
+    const home = await workspace();
+    const refused = () => new Response('refused', { status: 418 });
+    const served = serve(home, { refuse: refused, refuseWrites: refused });
+    const at = `/host/connections/${home.plan}`;
+    home.fault.writes = 0;
+    for (const [method, path] of [
+      ['GET', '/host/connections'],
+      ['GET', at],
+      ['DELETE', at],
+      ['POST', `${at}/authorize`],
+      ['GET', `${at}/grants`],
+      ['POST', `${at}/grants`],
+      ['DELETE', `${at}/grants/team%3Abob`],
+      ['POST', '/host/chatgpt/sign-in'],
+    ] as const)
+      expect(await served.call('alice', method, path), `${method} ${path}`).toMatchObject({
+        status: 418,
+      });
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    expect(home.fault.writes).toBe(0);
   });
 
   test.each([

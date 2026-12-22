@@ -1767,13 +1767,29 @@ describe('a call for a member (COR-3235)', () => {
 
   test('a member refused from the start is told so, and nothing is sent', async () => {
     const permit = { allowed: false };
-    const h = await createHarness({ policy: {}, mayUse: async () => permit.allowed });
+    const reads = { account: 0 };
+    const h = await createHarness({
+      policy: {},
+      mayUse: async () => permit.allowed,
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === CHATGPT_ACCOUNT_KEY) reads.account += 1;
+          return inner.read(key);
+        },
+      }),
+    });
     await h.signInThroughBrowser();
+    await h.plan.idle();
+    const generate = h.generate();
+    const before = { account: reads.account, replaced: h.replaced.length };
 
-    const error = await h.failure(h.generate()(context()));
+    const error = await h.failure(generate(context()));
+    await h.plan.idle();
 
     expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'permission' });
     expect(h.client.calls).toEqual([]);
+    expect({ account: reads.account, replaced: h.replaced.length }).toEqual(before);
     expect(await h.signedIn()).toBe(true);
     permit.allowed = true;
     await h.generate()(context());

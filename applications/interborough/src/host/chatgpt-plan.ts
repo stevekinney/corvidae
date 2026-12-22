@@ -929,6 +929,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return await run(connection);
     } catch (error) {
       if (!(error instanceof OpenAIConnectionError)) throw error;
+      // The member may not use the plan: the account is not read again and no catalog change is
+      // queued, as the failures below would.
+      if (bound.notPermitted()) throw eligibilityError('permission');
       // The person's own cancellation is theirs, not the plan's: nothing was recorded.
       if (error.reason === 'cancelled') {
         context.signal?.throwIfAborted();
