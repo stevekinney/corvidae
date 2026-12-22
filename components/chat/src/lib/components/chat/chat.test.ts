@@ -1848,16 +1848,48 @@ describe('Chat — SSR safety', () => {
     expect(threwMessage).toBeUndefined();
   });
 
-  test('virtualization is gated behind mount state for SSR/client parity', async () => {
-    const { resolve } = await import('node:path');
-    const source = await Bun.file(resolve(import.meta.dir, 'container', 'chat.svelte')).text();
-
-    expect(source).toContain('let hasMounted = $state(false);');
-    expect(source).not.toContain('onMount(() => {');
-    expect(source).toContain('hasMounted = true;');
-    expect(source).toContain(
-      'const isVirtualized = $derived(virtualized && hasMounted && messages.length > 0);',
-    );
+  test('virtualization renders a bounded initial window and preserves scrolling', async () => {
+    let conversation = createConversation({ id: 'initial-window' });
+    for (let index = 0; index < 80; index += 1) {
+      conversation = appendMessage(
+        conversation,
+        index % 2 === 0 ? 'user' : 'assistant',
+        `Message ${index}`,
+      );
+    }
+    const originalConversation = structuredClone(conversation);
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    // mount returns before post-mount effects: the first DOM must already be bounded.
+    const instance = mount(Chat, {
+      target,
+      props: {
+        id: 'initial-window',
+        conversation,
+        virtualized: true,
+        virtualizationEstimatedRowHeight: 20,
+        virtualizationInitialHeight: 100,
+        virtualizationOverscan: 0,
+      },
+    });
+    try {
+      const timeline = target.querySelector<HTMLElement>('.chat-timeline')!;
+      expect(timeline.hasAttribute('data-cinder-virtualized')).toBe(true);
+      expect(target.querySelectorAll('.chat-virtual-row')).toHaveLength(5);
+      expect(target.textContent).toContain('Message 0');
+      expect(target.textContent).not.toContain('Message 79');
+      await waitFor(() => expect(target.textContent).toContain('Message 79'));
+      // Eighty messages and their date separator occupy 81 estimated rows.
+      expect(timeline.scrollTop).toBe(1520);
+      timeline.scrollTop = 0;
+      await fireEvent.scroll(timeline);
+      await waitFor(() => expect(target.textContent).toContain('Message 0'));
+      expect(target.querySelectorAll('.chat-virtual-row')).toHaveLength(5);
+      expect(conversation).toEqual(originalConversation);
+    } finally {
+      await unmount(instance);
+      target.remove();
+    }
   });
 });
 
