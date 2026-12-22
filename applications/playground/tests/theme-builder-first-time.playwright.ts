@@ -393,6 +393,17 @@ test('the preview stays at reading size and variant rows keep space between cont
       const banner = page.locator('[data-example="banner/basic"] .cinder-banner');
       for (const size of ['100%', '200%']) {
         await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+        if (size === '200%') {
+          for (const component of ['chip', 'badge', 'button']) {
+            const variants = actions.locator(
+              `[data-example="${component}/variants"] .example-preview-row`,
+            );
+            const edges = await variants.evaluate((element) =>
+              [...element.children].map((node) => Math.round(node.getBoundingClientRect().left)),
+            );
+            expect(new Set(edges).size, `${component} at ${width}px and ${size}`).toBe(1);
+          }
+        }
         const signup = page.getByRole('button', { name: 'Sign up', exact: true });
         const archive = actions.getByRole('button', { name: 'Archive', exact: true });
         const pager = page.locator('.cinder-pagination__step').last();

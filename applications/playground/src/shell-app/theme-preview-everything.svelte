@@ -358,8 +358,17 @@
       display: none;
     }
   }
-  /* Keep the last variant with its peers on phones. In very narrow frames
-     or with enlarged text, let the examples wrap to the space they have. */
+  /* When pairs no longer fit, compare variants down the column. Matching
+     row heights align chips and badges when both columns fit side by side. */
+  @container variant-flow (width < 13rem) {
+    .everything__flow :global(.example .example-preview-row) {
+      display: grid;
+      grid-auto-rows: minmax(var(--cinder-control-height-xs), auto);
+      align-items: center;
+      justify-items: start;
+    }
+  }
+  /* Keep the last variant with its peers on phones. */
   @container variant-flow (13rem <= width < 23rem) {
     .everything__flow :global(.example .example-preview-row) {
       display: grid;
