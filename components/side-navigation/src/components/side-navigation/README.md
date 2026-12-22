@@ -32,7 +32,7 @@ The leaves are also named exports of `@lostgradient/cinder`.
 </script>
 
 <SideNavigation ariaLabel="Workspace">
-  {#snippet brand()}Corvidae{/snippet}
+  {#snippet brand()}Atlas{/snippet}
   {#snippet primaryAction()}
     <button type="button" aria-keyshortcuts="N">
       New chat

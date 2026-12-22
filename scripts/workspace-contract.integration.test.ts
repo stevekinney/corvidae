@@ -37,7 +37,14 @@ const cinderFamilies = Object.keys(
       !['foundation', 'tokens'].includes(name) &&
       existsSync(join(root, 'components', name, 'src/components')),
   );
-const componentLibraries = ['core', 'chat', 'editor', 'terminal', ...cinderFamilies];
+const componentLibraries = [
+  'core',
+  'chat',
+  'editor',
+  'terminal',
+  'model-connection-picker',
+  ...cinderFamilies,
+];
 
 /**
  * A Cinder family with no fast-lane test file, which therefore has no `test` script: `bun test`
@@ -192,6 +199,7 @@ const libraries = [
   'workerd',
   'terminal',
   'ventriloquist',
+  'model-connection-picker',
   ...cinderFamilies,
 ];
 
@@ -242,6 +250,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/evaluation',
   '@lostgradient/lifecycle',
   '@lostgradient/model-connections',
+  '@lostgradient/model-connection-picker',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',
   '@lostgradient/bureau-sdk',

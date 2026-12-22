@@ -38,6 +38,10 @@ if (name === 'markdown') {
   assert.equal(markdown.parse('# Hello').success, true);
   const rendered = await renderMarkdownAsync('# Hello');
   assert.match(rendered.html, /<h1[^>]*>Hello<\/h1>/);
+  const inlineMath = await renderMarkdownAsync('Inline $x^2$ math');
+  assert.match(inlineMath.html, /class="katex"/);
+  const displayMath = await renderMarkdownAsync('$$\nx^2\n$$');
+  assert.match(displayMath.html, /class="katex-display"/);
   const renderer = new URL('./render-async.js', import.meta.resolve(asyncSpecifier));
   assert.match(readFileSync(renderer, 'utf8'), /render-worker\.js/);
   assert.ok(readFileSync(new URL('./render-worker.js', renderer)).length > 0);

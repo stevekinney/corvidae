@@ -13,6 +13,7 @@ import credentials from '../packages/credentials/package.json';
 import cryptography from '../packages/cryptography/package.json';
 import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
+import operativeAnthropic from '../packages/operative-anthropic/package.json';
 import operativeOpenai from '../packages/operative-openai/package.json';
 import operativeOpenrouter from '../packages/operative-openrouter/package.json';
 import operative from '../packages/operative/package.json';
@@ -40,6 +41,7 @@ export const libraryManifests = {
   hoard,
   mcp,
   operative,
+  'operative-anthropic': operativeAnthropic,
   'operative-openai': operativeOpenai,
   'operative-openrouter': operativeOpenrouter,
   storage,
@@ -63,6 +65,7 @@ export const releaseEntries = {
   'chatgpt-sign-in': chatgptSignIn.exports,
   'codex-app-server': codexAppServer.exports,
   operative: operative.exports,
+  'operative-anthropic': operativeAnthropic.exports,
   'operative-openai': operativeOpenai.exports,
   'operative-openrouter': operativeOpenrouter.exports,
   'workerd-testing': workerdTesting.exports,
@@ -75,6 +78,7 @@ export const releaseEntries = {
     './generator': backchannel.exports['./generator'],
     './internals': backchannel.exports['./internals'],
     './semantic-events': backchannel.exports['./semantic-events'],
+    './worker-contracts': backchannel.exports['./worker-contracts'],
   },
   // `./provider` is a Svelte component with a hand-written declaration, so the manifest's
   // condition object stays as it is.

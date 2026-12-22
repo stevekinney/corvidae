@@ -191,6 +191,7 @@ export type AnthropicThinkingConfig =
       display?: 'summarized' | 'omitted' | null;
     }
   | { type: 'disabled' }
+  | { type: 'between_tools' }
   | {
       type: 'adaptive';
       /** `'omitted'` redacts thinking content but keeps a signature for multi-turn continuity. */
@@ -240,7 +241,7 @@ export interface AnthropicProviderOptions extends BaseProviderOptions {
    * Requests Anthropic's extended-thinking mode, mirroring the native
    * `thinking` request field shape directly — see
    * {@link AnthropicThinkingConfig} for the full union (`enabled`, `disabled`,
-   * and `adaptive`).
+   * `between_tools`, and `adaptive`).
    *
    * This is deliberately a second, provider-native escape hatch rather than
    * a provider-neutral abstraction: `effort` is already operative's one

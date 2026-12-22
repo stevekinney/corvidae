@@ -1,11 +1,14 @@
 /** A route is committed only after its stylesheets can be applied. Existing document links are reused. */
 export async function ensureStylesheets(urls: string[], signal: AbortSignal) {
+  const links = new Map(
+    [
+      ...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
+    ].map((link) => [link.href, link] as const),
+  );
+  const absolute = urls.map((href) => new URL(href, location.href).href);
   await Promise.all(
-    urls.map(async (href) => {
-      const url = new URL(href, location.href).href;
-      const existing = [
-        ...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-      ].find((link) => link.href === url);
+    absolute.map(async (url, index) => {
+      const existing = links.get(url);
       if (existing?.sheet) return;
       const link = existing ?? document.createElement("link");
       await new Promise<void>((resolve, reject) => {
@@ -21,7 +24,7 @@ export async function ensureStylesheets(urls: string[], signal: AbortSignal) {
         const error = () => {
           cleanup();
           link.remove();
-          reject(new Error(`Stylesheet failed: ${href}`));
+          reject(new Error(`Stylesheet failed: ${urls[index]}`));
         };
         const abort = () => {
           cleanup();
@@ -38,7 +41,14 @@ export async function ensureStylesheets(urls: string[], signal: AbortSignal) {
         if (!existing) {
           link.rel = "stylesheet";
           link.href = url;
-          document.head.append(link);
+          // A child may introduce a shared sheet ahead of an already loaded layout.
+          const next = absolute
+            .slice(index + 1)
+            .map((href) => links.get(href))
+            .find(Boolean);
+          if (next) next.before(link);
+          else document.head.append(link);
+          links.set(url, link);
         }
       });
     }),

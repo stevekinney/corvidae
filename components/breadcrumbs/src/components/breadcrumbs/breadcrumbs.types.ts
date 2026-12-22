@@ -32,11 +32,18 @@ export type BreadcrumbsProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * Viewport width below which the trail collapses to its phone form: a back link labelled with
    * the parent ("Runs") followed by the current page, which truncates first. A trail with a
    * single entry shows just that entry. A simple CSS length such as `'640px'`, or `false` to
-   * always show the whole trail. Default `'640px'`. The form is chosen in CSS, so it is already on
+   * always show the whole trail. Defaults to `'640px'`, or `false` in wrap mode. The form is
+   * chosen in CSS, so it is already on
    * the first paint: the server HTML holds both forms and a viewport query exposes one at a time.
    * A length other than the default brings its rules in a small inline `<style>`.
    */
   collapseBelow?: string | false;
+  /**
+   * Set `'wrap'` to let the trail and its labels flow onto more lines. Wrap mode disables
+   * automatic folding and defaults to showing the whole trail on phones. Explicit
+   * `maxVisible` and `collapseBelow` settings still apply. Defaults to `'truncate'`.
+   */
+  overflow?: 'truncate' | 'wrap';
   /** Arrange the phone back link and current page on one line or stack them. Default `'inline'`. */
   phoneLayout?: 'inline' | 'stacked';
   /**
@@ -91,6 +98,12 @@ export interface BreadcrumbsSchemaProps {
    * @default "640px"
    */
   collapseBelow?: string | false;
+  /**
+   * Wrap the trail and its labels across lines, with no automatic folding or phone collapse.
+   * Explicit `maxVisible` and `collapseBelow` settings still apply.
+   * @default "truncate"
+   */
+  overflow?: 'truncate' | 'wrap';
   /**
    * Arrange the phone back link and current page on one line or stack them.
    * @default "inline"
