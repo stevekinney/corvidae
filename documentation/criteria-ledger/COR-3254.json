@@ -1,7 +1,7 @@
 {
   "issue": "COR-3254",
   "branch": "steve/cor-3254-personal-worker",
-  "checkedAt": "7fc1350f4ef93c61dd91bd5a579c29be8163477c",
+  "checkedAt": "71396fa4b3726539c7ab37c9612ac183aadca00a",
   "briefVersion": "b463da5cd6b9",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "installation.test.ts (two homes, concurrent init, malformed and newer data unchanged), instance-guard.test.ts (live holder refused, release and reclaim keep a replaced lock), command-line.integration.test.ts (second process refused, killed holder reads stale)."
+      "evidence": "installation.test.ts (two homes, concurrent init, malformed and newer data unchanged), instance-guard.test.ts (live holder refused, release and reclaim keep a replaced lock), command-line.integration.test.ts (second process refused, killed holder reads stale, a live holder keeps its guard across a host time-zone change, invalid installations refused through the executable)."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "command-line.test.ts (exact status JSON per state, not-installed exit 1, usage errors exit 64 repeating no value), command-line.integration.test.ts (no prompt, no secret markers)."
+      "evidence": "command-line.test.ts (exact status JSON per state, not-installed exit 1, usage errors exit 64 naming only a flag), command-line.integration.test.ts (no prompt, no secret markers)."
     }
   ]
 }
