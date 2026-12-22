@@ -383,3 +383,63 @@ test("declared global styles load once before local styles only on consuming rou
     await rm(project, { recursive: true, force: true });
   }
 });
+
+test("deferred CSS follows the dynamic module and leaves common styles eager", async () => {
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  const project = await mkdtemp(join(parent, "lazy-styles-"));
+  try {
+    const { routesDirectory } = await writeProductionFixture(project);
+    await Bun.write(
+      join(routesDirectory, "+page.svelte"),
+      '<script>import "./base.css";</script><button onclick={() => import("./panel.svelte")}>Open</button>',
+    );
+    await Bun.write(
+      join(routesDirectory, "base.css"),
+      ".always-visible { color: red }",
+    );
+    await Bun.write(
+      join(routesDirectory, "panel.css"),
+      '.lazy-panel { background: url("../assets/background.svg") }',
+    );
+    await Bun.write(
+      join(routesDirectory, "panel.svelte"),
+      '<script>import "./base.css"; import "./panel.css";</script><div class="lazy-panel">Panel</div><style>.lazy-panel { padding: 23px }</style>',
+    );
+    const { manifest, directory } = await buildProduction({
+      projectDirectory: project,
+      routesDirectory,
+      outputDirectory: join(project, "output"),
+      basePath: "/app",
+      deferStylesheets: true,
+    });
+    const read = (url: string) =>
+      readFile(
+        join(directory, manifest.assets.find((a) => a.url === url)!.file),
+        "utf8",
+      );
+    const initial = (
+      await Promise.all(manifest.routes["/"].stylesheets.map(read))
+    ).join("");
+    expect(initial).toContain(".always-visible");
+    expect(initial).not.toContain(".lazy-panel");
+    const deferred = manifest.assets.filter((a) =>
+      a.url.startsWith("/app/_assets/deferred/"),
+    );
+    expect(deferred).toHaveLength(1);
+    const scripts = await Promise.all(
+      manifest.assets
+        .filter((a) => a.url.endsWith(".js"))
+        .map((a) => read(a.url)),
+    );
+    expect(scripts.some((script) => script.includes(deferred[0]!.url))).toBe(
+      true,
+    );
+    const css = await read(deferred[0]!.url);
+    expect(css).toContain("23px");
+    expect(css).toContain("data:image/svg+xml");
+    expect(css).not.toContain(".always-visible");
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});

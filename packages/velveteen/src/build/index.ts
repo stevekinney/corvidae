@@ -45,6 +45,8 @@ export async function buildProduction(options: {
   mode?: "development" | "production";
   /** Global CSS inputs to load as a single group before all route-local styles in production. */
   sharedStylesheets?: readonly string[];
+  /** Load styles exclusive to dynamic imports before their modules resolve in production. */
+  deferStylesheets?: boolean;
   /** Trusted application build plugins, applied only to browser inputs. */
   browserPlugins?: readonly Bun.BunPlugin[];
   /** Trusted application plugins for server inputs. */
@@ -124,6 +126,7 @@ export async function buildProduction(options: {
       basePath,
       transportModule,
       sharedStylesheets: options.sharedStylesheets,
+      deferStylesheets: options.deferStylesheets,
       browserPlugins: options.browserPlugins,
       serverPlugins: options.serverPlugins,
       optimizeImports: options.optimizeImports,
