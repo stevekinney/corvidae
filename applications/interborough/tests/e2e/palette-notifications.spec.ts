@@ -13,7 +13,7 @@ import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '~/src/applicatio
 import { createAgentFile, readCatalog, removeAgent } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
-import { E2E_BASE_URL, E2E_FLEET_WORKER_ID } from './e2e-constants.ts';
+import { E2E_BASE_URL, E2E_FLEET_WORKER_ID, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { expectReviewsSettled } from './review-support.ts';
 import { bureauCall } from './task-support.ts';
@@ -233,6 +233,34 @@ test.describe('⌘K over every kind of record', () => {
     });
   }
 });
+
+for (const { width, resize } of [
+  { width: 320, resize: true },
+  { width: 640, resize: false },
+]) {
+  test(`showcase notification links remain reachable at ${width}px${resize ? ' after resize' : ''}`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, resize ? { width: 1280, height: 900 } : { width, height: 256 });
+    await page.goto(`${E2E_SHOWCASE_URL}/`);
+    await bell(page, /^Notifications/).click();
+    await expect(page.locator('.weft-notification-panel__item').first()).toBeVisible();
+    if (resize) await resizeAndSettle(page, { width, height: 256 });
+    const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
+    await expect(links.getByRole('link')).toHaveCount(2);
+    const focusableCount = await page
+      .locator('a[href], button, input, select, textarea, [tabindex]')
+      .count();
+    for (const link of await links.getByRole('link').all()) {
+      for (let index = 0; index <= focusableCount; index += 1) {
+        if (await link.evaluate((element) => element === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
 
 test.describe('the ? map', () => {
   test('lists the shell’s keys, and the keys of the page that is open', async ({

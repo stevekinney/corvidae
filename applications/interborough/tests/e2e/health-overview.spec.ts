@@ -120,7 +120,18 @@ test.describe('the sample world', () => {
       source: SOURCE,
       ready: showAdvanced,
     });
-    await page.getByTestId('needs-attention').getByRole('link', { name: 'View storage' }).click();
+    const storageRow = page
+      .getByTestId('needs-attention')
+      .locator('li')
+      .filter({ hasText: 'Storage is over its warning level, 1.6 GB' });
+    await expect(storageRow).toHaveCount(1);
+    const more = storageRow.getByRole('button', { name: 'More actions' });
+    if (await more.isVisible()) {
+      await more.click();
+      await page.getByRole('menu').getByRole('menuitem', { name: 'View storage' }).click();
+    } else {
+      await storageRow.getByRole('link', { name: 'View storage' }).click();
+    }
     await expect(page).toHaveURL(/\/health\/storage/);
     const storageReady = async (currentPage: Page) => {
       await currentPage.locator('main.weft-shell-outlet').evaluate((outlet) => {
