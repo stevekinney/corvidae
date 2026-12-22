@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import { createEnrollmentStore, port, Refusal } from './enrollment-store.ts';
 import {
@@ -33,27 +34,28 @@ describe('the enrollment store', () => {
     const { store } = fixture();
     const empty = await store.load();
     const first = await store.write(empty, { ...contents });
-    await expect(store.write(empty, { ...contents })).rejects.toEqual(new Refusal('conflict'));
+    expect(await rejectionOf(store.write(empty, { ...contents }))).toEqual(new Refusal('conflict'));
     const second = await store.write(first, { ...contents });
     expect(second.record.revision).toBe(2);
     expect(store.unchanged(first, second)).toBe(false);
-    await expect(store.write(first, { ...contents })).rejects.toEqual(new Refusal('conflict'));
+    expect(await rejectionOf(store.write(first, { ...contents }))).toEqual(new Refusal('conflict'));
   });
 
   test('replaces whatever a port throws with a closed code', async () => {
     const failure = port('controller_unavailable', async () => {
       throw new Error(ADAPTER_MARKER);
     });
-    await expect(failure).rejects.toEqual(new Refusal('controller_unavailable'));
-    await failure.catch((error: Error) => {
-      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(ADAPTER_MARKER);
-    });
+    const error = (await rejectionOf(failure)) as Error;
+    expect(error).toEqual(new Refusal('controller_unavailable'));
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(ADAPTER_MARKER);
   });
 
   test('refuses a secret that is not text', async () => {
     const { secrets, store } = fixture();
     secrets.entries.set(reference(1), 5 as unknown as string);
-    await expect(store.readSecret(reference(1))).rejects.toEqual(new Refusal('secret_unavailable'));
+    expect(await rejectionOf(store.readSecret(reference(1)))).toEqual(
+      new Refusal('secret_unavailable'),
+    );
   });
 
   test('a sweep forgets only the secrets it deleted', async () => {

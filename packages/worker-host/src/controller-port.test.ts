@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+
 import { judgeActive, observeAttempt, sendCommand } from './controller-port.ts';
 import { Refusal } from './enrollment-store.ts';
 import type { WorkerController, WorkerControllerView } from './types.ts';
@@ -50,7 +52,7 @@ describe('controller answers', () => {
     ['an inherited answer', Object.create(view)],
     ['a principal that is not an identifier', { ...view, principalId: 'sk-not-a-principal' }],
   ])('refuses an answer about %s', async (_name, answer) => {
-    await expect(observe(answer)).rejects.toEqual(new Refusal('controller_refused'));
+    expect(await rejectionOf(observe(answer))).toEqual(new Refusal('controller_refused'));
   });
 
   test('counts only an own ok: true as accepted', async () => {

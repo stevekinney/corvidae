@@ -780,16 +780,14 @@ describe('concurrent operations', () => {
   });
 });
 
-/** Fails one step of an operation, then retries with new processes until it completes. */
-async function retryUntil(
-  installation: Installation,
-  attempt: () => Promise<{ ok: boolean }>,
-): Promise<void> {
-  for (let retry = 0; retry < 3; retry += 1) {
-    const result = await attempt();
-    if (result.ok) return;
-  }
-  throw new Error(`no retry completed: ${await installation.text()}`);
+/**
+ * Retries a faulted operation from new processes. The first retry may only clear up what the fault
+ * left behind; the second must complete.
+ */
+async function expectRetryCompletes(attempt: () => Promise<{ ok: boolean }>): Promise<void> {
+  const first = await attempt();
+  const settled = first.ok ? first : await attempt();
+  expect(settled).toMatchObject({ ok: true });
 }
 
 /** Every step a clean run of the operation takes, each failing before and after its effect. */
@@ -861,7 +859,7 @@ describe('every failed step of an enrollment', async () => {
     } else {
       expect(installation.secrets.entries.size).toBe(0);
     }
-    await retryUntil(installation, async () => {
+    await expectRetryCompletes(async () => {
       const result = await enroll(installation);
       return { ok: result.ok || result.code === 'already_bound' };
     });
@@ -893,7 +891,7 @@ describe('every failed step of a rotation', async () => {
     const installation = await alreadyEnrolled();
     await interrupt(installation, fault, control, () => rotate(installation));
     // Whatever failed, the binding this host holds still revalidates or a retry finishes it.
-    await retryUntil(installation, async () => {
+    await expectRetryCompletes(async () => {
       const { generation } = await installation.record();
       return generation > 1 ? { ok: true } : rotate(installation);
     });
@@ -924,7 +922,7 @@ describe('every failed step of an unpair', async () => {
     if (binding.state !== 'active') {
       expect(await installation.host().open()).toMatchObject({ ok: false });
     }
-    await retryUntil(installation, () => unpair(installation));
+    await expectRetryCompletes(() => unpair(installation));
     await unpair(installation);
     expect(await bindingOf(installation)).toEqual({ state: 'unpaired' });
     expect(await discardOf(installation)).toEqual([]);
