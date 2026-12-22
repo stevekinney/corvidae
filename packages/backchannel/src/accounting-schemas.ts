@@ -32,11 +32,11 @@ export const unitSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-export const stateSchema = z.enum(['reserved', 'uncertain', 'settled', 'released']);
+const stateSchema = z.enum(['reserved', 'uncertain', 'settled', 'released']);
 
 const identity = { reservationId: identifier, requestId: identifier, transitionId: identifier };
 
-export const commandSchema = z.discriminatedUnion('action', [
+const commandSchema = z.discriminatedUnion('action', [
   z.strictObject({
     ...identity,
     action: z.literal('reserve'),
@@ -72,7 +72,7 @@ export const commandSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
-export const reservationSchema = z.strictObject({
+const reservationSchema = z.strictObject({
   version: z.literal(ACCOUNTING_VERSION),
   reservationId: identifier,
   requestId: identifier,
@@ -83,7 +83,7 @@ export const reservationSchema = z.strictObject({
   debit: amount,
 });
 
-export const decisionSchema = z.strictObject({
+const decisionSchema = z.strictObject({
   state: stateSchema,
   revision: z.int().positive(),
   debit: amount,
@@ -92,7 +92,7 @@ export const decisionSchema = z.strictObject({
   late: z.boolean(),
 });
 
-export const receiptSchema = z.strictObject({
+const receiptSchema = z.strictObject({
   version: z.literal(ACCOUNTING_VERSION),
   command: commandSchema,
   decision: decisionSchema,
@@ -136,6 +136,14 @@ function commandAmounts(command: AccountingCommand): string[] {
   return command.action === 'settle' ? [command.debit] : [];
 }
 
+/** A stored receipt is echoed to the caller on a repeat, so its amounts are judged too. */
+function receiptAmounts(receipt: AccountingReceipt | null): string[] {
+  if (receipt === null) return [];
+  const { debit, released, overrun } = receipt.decision;
+  const decided = overrun === null ? [debit, released] : [debit, released, overrun];
+  return [...decided, ...commandAmounts(receipt.command)];
+}
+
 /** The first problem among the amounts the input states, including the balance's total. */
 export function inputAmountProblem(
   input: AccountingInput,
@@ -148,6 +156,7 @@ export function inputAmountProblem(
     balance.debited,
     ...stored,
     ...commandAmounts(input.command),
+    ...receiptAmounts(input.priorReceipt),
   ];
   for (const value of values) {
     const problem = amountProblem(value);

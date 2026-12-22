@@ -1047,11 +1047,19 @@ try {
     await $`bun ${workerVerificationFile}`.cwd(consumer);
 
     const accountingSpecifier = packageName + '/accounting';
-    const accountingImports = new Bun.Transpiler({ loader: 'js' }).scanImports(
-      await Bun.file(join(consumer, 'node_modules', packageName, 'dist/accounting.js')).text(),
-    );
-    if (accountingImports.some(({ path }) => !path.startsWith('./accounting-'))) {
-      throw new Error('The installed accounting entry must depend only on its own siblings');
+    // Every module the accounting entry reaches, directly or not.
+    const accountingModules = new Set(['./accounting.js']);
+    const accountingPackages = new Set<string>();
+    for (const module of accountingModules) {
+      const file = join(consumer, 'node_modules', packageName, 'dist', module);
+      const transpiler = new Bun.Transpiler({ loader: 'js' });
+      for (const { path } of transpiler.scanImports(await Bun.file(file).text())) {
+        (path.startsWith('./') ? accountingModules : accountingPackages).add(path);
+      }
+    }
+    const reached = [...accountingModules, ...accountingPackages].toSorted().join(' ');
+    if (reached !== './accounting-copy.js ./accounting-schemas.js ./accounting.js zod') {
+      throw new Error(`The installed accounting entry reaches: ${reached}`);
     }
     const accountingVerificationFile = join(consumer, 'verify-accounting.mjs');
     await Bun.write(

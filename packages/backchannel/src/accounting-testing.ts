@@ -77,8 +77,9 @@ export type AccountingStepResult = Readonly<Record<string, unknown>>;
 
 function load(
   source: AccountingVector['source'],
-  document: { vectors: readonly object[] },
+  document: { version: number; vectors: readonly object[] },
 ): AccountingVector[] {
+  z.literal(1).parse(document.version);
   return document.vectors.map((entry) => ({
     ...vectorSchema.parse({ policy: 'terminal-release', ...entry }),
     source,
@@ -179,7 +180,8 @@ function budgetVectorResult(step: Step, result: AccountingResult) {
     const admission = result.reason === 'capacity' || result.reason === 'override-not-authorized';
     return {
       outcome: admission ? 'refused' : 'rejected',
-      reason: BUDGET_VECTOR_REASONS.get(result.reason),
+      // A reason the budget vectors have no word for keeps its own, so it cannot match by accident.
+      reason: BUDGET_VECTOR_REASONS.get(result.reason) ?? result.reason,
     };
   }
   const { state, revision, debit, released } = result.decision;

@@ -99,7 +99,7 @@ describe('public vectors', () => {
   test.each(accountingVectors.map((vector) => [vector.id, vector] as const))(
     '%s',
     (_id, vector) => {
-      expect(replayAccountingVector(vector)).toEqual(expectedAccountingSteps(vector));
+      expect(replayAccountingVector(vector)).toStrictEqual(expectedAccountingSteps(vector));
     },
   );
 
@@ -290,6 +290,70 @@ describe('the exported boundary', () => {
     const prototype = Object.assign(Object.create({ debit }), rest) as AccountingCommand;
     expect(reasonOf(input({ command: prototype }))).toBe('invalid-input');
     expect(reasonOf(Object.create(input()) as object)).toBe('invalid-input');
+  });
+
+  test.each([
+    ['a non-enumerable property', Object.defineProperty(input(), 'policy', { enumerable: false })],
+    ['a symbol key', { ...input(), [Symbol('extra')]: 1 }],
+    ['a function', { ...input(), command: () => settleCommand }],
+  ])('refuses %s', (_name, value) => {
+    expect(reasonOf(value)).toBe('invalid-input');
+  });
+
+  test('refuses a cyclic input without throwing', () => {
+    const cyclic: Record<string, unknown> = { ...input() };
+    cyclic['balance'] = cyclic;
+    expect(reasonOf(cyclic)).toBe('invalid-input');
+  });
+
+  const reserving = (command: Record<string, unknown>) => ({
+    reservation: null,
+    balance: { held: '0', debited: '0' },
+    command: { ...reserveCommand, ...command } as AccountingCommand,
+  });
+  const bindings = (count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, index) => [`key-${index}`, 'value']));
+  const currency = (code: string, scale: number) => {
+    const unit = { kind: 'currency', code, scale } as const;
+    return { ...reserving({ unit }), unit };
+  };
+
+  test.each([
+    ['an identifier at the length limit', 'applied', reserving({ requestId: 'q'.repeat(1024) })],
+    ['a longer identifier', 'invalid-input', reserving({ requestId: 'q'.repeat(1025) })],
+    ['the most bindings', 'applied', reserving({ binding: bindings(16) })],
+    ['one binding more', 'invalid-input', reserving({ binding: bindings(17) })],
+    ['a currency unit', 'applied', currency('USD', 38)],
+    ['a lowercase currency code', 'invalid-input', currency('usd', 2)],
+    ['a negative scale', 'invalid-input', currency('USD', -1)],
+    ['a scale past the maximum', 'invalid-input', currency('USD', 39)],
+    [
+      'a revision that could not be incremented exactly',
+      'invalid-input',
+      {
+        reservation: { ...held, revision: Number.MAX_SAFE_INTEGER },
+        command: { ...settleCommand, expectedRevision: Number.MAX_SAFE_INTEGER },
+      },
+    ],
+  ])('judges %s as %s', (_name, outcome, overrides) => {
+    expect(reasonOf(input(overrides))).toBe(outcome);
+  });
+
+  test.each(['debit', 'released', 'overrun'])(
+    'refuses a stored receipt whose %s is no amount, rather than echoing it',
+    (field) => {
+      const priorReceipt = receiptOf(applyReservationTransition(input()));
+      const decision = { ...priorReceipt.decision, [field]: '-1' };
+      expect(reasonOf(input({ priorReceipt: { ...priorReceipt, decision } }))).toBe(
+        'invalid-amount',
+      );
+    },
+  );
+
+  test('refuses a stored receipt whose command amount is no amount', () => {
+    const priorReceipt = receiptOf(applyReservationTransition(input()));
+    const command = { ...settleCommand, debit: '1e3' };
+    expect(reasonOf(input({ priorReceipt: { ...priorReceipt, command } }))).toBe('invalid-amount');
   });
 
   test('refuses an object with its own prototype', () => {
