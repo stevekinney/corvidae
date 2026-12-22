@@ -148,6 +148,7 @@
     },
     "metadata": {
       "dependsOn": ["^transit", "^metadata"],
+      "passThroughEnv": ["CINDER_PREPARED_HANDOFF"],
       "outputs": [
         ".cache/metadata-receipt.json",
         ".metadata/**",
@@ -1887,7 +1888,21 @@
     "@lostgradient/playground#dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["^metadata"]
+      "dependsOn": ["prepare:metadata"]
+    },
+    "@lostgradient/playground#prepare:metadata": {
+      "cache": false,
+      "passThroughEnv": [
+        "TURBO_API",
+        "TURBO_CACHE",
+        "TURBO_CACHE_DIR",
+        "TURBO_FORCE",
+        "TURBO_REMOTE_CACHE_READ_ONLY",
+        "TURBO_REMOTE_ONLY",
+        "TURBO_TEAM",
+        "TURBO_TEAMID",
+        "TURBO_TOKEN"
+      ]
     },
     "@lostgradient/playground#typecheck": {
       "outputs": [],

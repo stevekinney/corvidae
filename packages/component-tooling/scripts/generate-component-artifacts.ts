@@ -542,6 +542,16 @@ async function main(): Promise<void> {
     );
     return runFixMode(pkg, names[0]);
   }
+  // This flag is scoped to the playground's just-completed batch. A receipt still has to
+  // prove every input and output; ordinary metadata invocations always regenerate.
+  if (!pkg.isCinder && pkg.publicImport === '@lostgradient/cinder') {
+    const { environmentConfiguration } = await import('./environment-configuration.ts');
+    if (
+      environmentConfiguration().cinderPreparedHandoff === '1' &&
+      staleFamilyRoots(repositoryRoot(pkg.root), [pkg.root]).length === 0
+    )
+      return;
+  }
   return runMetadataMode(pkg, args.includes('--families'), args.includes('--stale-families'));
 }
 

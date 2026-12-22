@@ -60,6 +60,21 @@ export type ComponentChange = {
   unknown: boolean;
 };
 
+/** Share file reads within one observation; callers validate each projection independently. */
+export function createPreparedFactsReader() {
+  const files = new Map<string, Promise<unknown>>();
+  return (path: string): Promise<unknown> => {
+    let pending = files.get(path);
+    if (!pending) {
+      pending = Bun.file(path).json();
+      files.set(path, pending);
+    }
+    return pending;
+  };
+}
+
+type PreparedFactsReader = ReturnType<typeof createPreparedFactsReader>;
+
 /** JSON imports widen scalar values; preserve keys, kinds and array structure conservatively. */
 export function jsonTypeSurface(value: unknown): string {
   function shapeOf(entry: unknown): unknown {
@@ -111,19 +126,22 @@ export function affectedVariableOwners(
 export async function componentDependencyIndex(
   definitions: readonly DiscoveredComponent[],
   repositoryRoot: string,
+  read = createPreparedFactsReader(),
 ): Promise<Map<string, Set<string>>> {
   const files = new Map<string, Promise<z.infer<typeof dependenciesSchema>>>();
   const index = new Map<string, Set<string>>();
-  for (const definition of definitions) {
-    const path = join(ownerDirectory(definition.filePath), '.metadata', 'component-facts.json');
-    let pending = files.get(path);
-    if (!pending) {
-      pending = Bun.file(path)
-        .json()
-        .then((value: unknown) => dependenciesSchema.parse(value));
-      files.set(path, pending);
-    }
-    const facts = await pending;
+  const observations = await Promise.all(
+    definitions.map(async (definition) => {
+      const path = join(ownerDirectory(definition.filePath), '.metadata', 'component-facts.json');
+      let pending = files.get(path);
+      if (!pending) {
+        pending = read(path).then((value) => dependenciesSchema.parse(value));
+        files.set(path, pending);
+      }
+      return { definition, path, facts: await pending };
+    }),
+  );
+  for (const { definition, path, facts } of observations) {
     const dependencies = Object.hasOwn(facts, definition.name)
       ? facts[definition.name]?.dependencies
       : undefined;
@@ -221,6 +239,7 @@ function ownerDirectory(filePath: string): string {
 /** Read each owning package once, and reject missing or malformed prepared records. */
 export async function readPreparedComponentFacts(
   definitions: readonly DiscoveredComponent[],
+  read: PreparedFactsReader = createPreparedFactsReader(),
 ): Promise<ComponentManifest[]> {
   const files = new Map<string, Promise<z.infer<typeof factsSchema>>>();
   return Promise.all(
@@ -228,9 +247,7 @@ export async function readPreparedComponentFacts(
       const path = join(ownerDirectory(definition.filePath), '.metadata', 'component-facts.json');
       let pending = files.get(path);
       if (pending === undefined) {
-        pending = Bun.file(path)
-          .json()
-          .then((value: unknown) => factsSchema.parse(value));
+        pending = read(path).then((value) => factsSchema.parse(value));
         files.set(path, pending);
       }
       const facts = await pending;
