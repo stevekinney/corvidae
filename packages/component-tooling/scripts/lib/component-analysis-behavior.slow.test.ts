@@ -260,6 +260,53 @@ describe('analyzeComponent — imported prop type aliases', () => {
     );
   });
 
+  it('keeps source metadata identical when a workspace emits declarations', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'cinder-analyze-declarations-'));
+    const packageDirectory = join(directory, 'node_modules', '@lostgradient', 'foundation');
+    const source = `export type FixtureClaim = { id: string } &
+  ({ kind: 'anchored'; anchor: string } | { kind: 'modal'; anchor?: never });
+`;
+    try {
+      await Bun.write(
+        join(packageDirectory, 'package.json'),
+        JSON.stringify({
+          name: '@lostgradient/foundation',
+          type: 'module',
+          exports: {
+            './_internal/claims.ts': {
+              types: './.types/src/claims.d.ts',
+              svelte: './src/claims.ts',
+              default: './src/claims.ts',
+            },
+          },
+        }),
+      );
+      await Bun.write(join(packageDirectory, 'src/claims.ts'), source);
+      const component = join(directory, 'claim-list.svelte');
+      await Bun.write(
+        component,
+        `<script lang="ts" module>
+  import type { FixtureClaim } from '@lostgradient/foundation/_internal/claims.ts';
+  export type ClaimListProps = { claims?: FixtureClaim[] };
+</script>
+<script lang="ts">
+  let { claims = [] }: ClaimListProps = $props();
+</script>
+<p>{claims.length}</p>`,
+      );
+      resetProject();
+      const withoutDeclarations = await analyzeComponent(component);
+      expect(JSON.stringify(withoutDeclarations.props)).toContain('/src/claims');
+      await Bun.write(join(packageDirectory, '.types/src/claims.d.ts'), source);
+      resetProject();
+      const withDeclarations = await analyzeComponent(component);
+      expect(withDeclarations).toEqual(withoutDeclarations);
+    } finally {
+      resetProject();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('falls back to resolved type information for package-imported literal unions', async () => {
     const manifest = await analyzeComponent(componentPath('phone-input'));
     const country = manifest.props.find((p) => p.name === 'country');

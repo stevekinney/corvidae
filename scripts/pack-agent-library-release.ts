@@ -580,9 +580,16 @@ if (library === 'velveteen') {
     if (library === 'backchannel') {
       const fixtures = 'src/__fixtures__';
       await mkdir(join(stage, fixtures), { recursive: true });
-      for (const name of ['semantic-events-v1.json', 'semantic-event-outcomes-v1.json']) {
+      for (const name of [
+        'semantic-events-v1.json',
+        'semantic-event-outcomes-v1.json',
+        'worker-pairing-v1.json',
+      ]) {
         await copyFile(join(workspace, fixtures, name), join(stage, fixtures, name));
       }
+      await mkdir(join(stage, 'documentation'), { recursive: true });
+      const workerDocumentation = 'documentation/worker-contracts.md';
+      await copyFile(join(workspace, workerDocumentation), join(stage, workerDocumentation));
     }
     const readme = await Bun.file(join(workspace, 'README.md')).text();
     await Bun.write(

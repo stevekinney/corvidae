@@ -17,8 +17,8 @@ export async function executeVersionCheck(options: {
     };
   }
 
-  const { runVersionCheck } = await import('../index.ts');
-  const { formatVersionCheckReport } = await import('../index.ts');
+  const { runVersionCheck } = await import('../diagnostics/version-check.ts');
+  const { formatVersionCheckReport } = await import('../diagnostics/format.ts');
   const { BunSQLiteStorage } = await import('@lostgradient/storage-bun-sqlite');
 
   const storage = new BunSQLiteStorage(options.database);
