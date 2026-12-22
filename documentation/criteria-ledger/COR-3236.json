@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3236",
+  "branch": "steve/cor-3236-worker-conformance",
+  "checkedAt": "f3849b434a83d3234c3f8ac701368bbb1aa61cb9",
+  "briefVersion": "86fe469292fe",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "workerConformanceScenarios names each final state, effect count and refusal; worker-testing.test.ts passes 94 tests, including simultaneous-claims and the planted-secret checks."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "accepts-old-generation and executes-after-revocation fail their named steps; the conforming adapter passes in both orders, twice, with one subject per scenario."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-testing-package.integration.test.ts passes 5 tests: the packed tarball and zod alone, outside any node_modules, on Node and Bun, with an absent-package control."
+    }
+  ]
+}
