@@ -4,7 +4,6 @@
  */
 import {
   closeSync,
-  fchmodSync,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -65,8 +64,6 @@ export function createSecretStore(home: string): WorkerSecretStore {
       const descriptor = openSync(staged, 'wx', 0o600);
       try {
         try {
-          // The mode given to `open` is narrowed by the umask, so set it exactly.
-          fchmodSync(descriptor, 0o600);
           writeFileSync(descriptor, secret);
           fsyncSync(descriptor);
         } finally {

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import {
   decodeEnrollmentRecord,
+  encodeEnrollmentRecord,
   ENROLLMENT_STORAGE_KEY,
   type EnrollmentRecord,
 } from '@lostgradient/worker-host';
@@ -560,6 +561,44 @@ describe('unpair', () => {
     const again = await world.run(['unpair']);
     expect(world.secrets()).toEqual([]);
     expect(again.code).toBe(4);
+  });
+
+  test('an unfinished removal blocks pairing without a prompt, and unpair finishes it', async () => {
+    const world = await paired();
+    world.answers.push('', '');
+    const stopped = await world.run(['unpair'], failingStorage('unpaired'));
+    expect(stopped.code).toBe(3);
+    expect(await world.bindingState()).toBe('unpairing');
+    world.prompts.length = 0;
+    const blocked = await world.run(['pair', '--origin', origin, '--scope', scopeId]);
+    expect(blocked.code).toBe(3);
+    expect(blocked.errors).toContain('Run unpair first');
+    expect(world.prompts).toEqual([]);
+    const finished = await world.run(['unpair']);
+    expect(finished.code).toBe(4);
+    expect(await world.bindingState()).toBe('unpaired');
+  });
+
+  test('a binding the host recorded as revoked is removed without asking for a code', async () => {
+    const world = await paired();
+    const record = (await world.record())!;
+    if (record.binding.state !== 'active') throw new Error(record.binding.state);
+    const { attemptId, principalId } = record.binding;
+    {
+      using storage = new BunSQLiteStorage(join(world.home, 'enrollment.sqlite'));
+      await storage.put(
+        ENROLLMENT_STORAGE_KEY,
+        encodeEnrollmentRecord({
+          ...record,
+          binding: { state: 'revoked', attemptId, principalId },
+        }),
+      );
+    }
+    const blocked = await world.run(['pair', '--origin', origin, '--scope', scopeId]);
+    expect(blocked.errors).toContain('Run unpair first');
+    const removed = await world.run(['unpair']);
+    expect(removed.code).toBe(0);
+    expect(world.prompts).toEqual([]);
   });
 
   test('then allows another controller', async () => {
