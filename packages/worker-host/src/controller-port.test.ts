@@ -73,6 +73,11 @@ describe('controller answers', () => {
     ],
     ['a revocation', { ...view, status: { ...view.status, state: 'revoked' } }, 'revoked'],
     ['no grant expiry', { status: view.status, principalId: OWNER }, 'unusable'],
+    [
+      'an unclaimed attempt',
+      { ...view, status: { ...view.status, state: 'confirmed' } },
+      'unusable',
+    ],
     ['another principal', { ...view, principalId: identifier(9) }, 'principal'],
   ] as const)('judges %s', (_name, answer, kind) => {
     const binding = { generation: 2, principalId: OWNER };

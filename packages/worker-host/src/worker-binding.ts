@@ -307,13 +307,14 @@ export function createWorkerBinding(
     return written as Loaded<'confirmed'>;
   }
 
-  /** Claims a confirmed attempt and returns the controller's answer afterwards. */
+  /**
+   * Claims a confirmed attempt and returns the controller's answer afterwards. The answer decides:
+   * a controller that already applied an earlier claim refuses this one and reports `active`.
+   */
   async function claimAttempt(
     loaded: Loaded<'confirmed'>,
-    view: WorkerControllerView,
     credential: WorkerCredential,
   ): Promise<WorkerControllerView> {
-    if (view.status.state === 'active') return view;
     const { binding } = loaded.record;
     const destination = destinationOf(loaded.record);
     await sendCommand(
@@ -340,7 +341,7 @@ export function createWorkerBinding(
     if (view.status.state === 'pending') throw new Refusal('awaiting_confirmation');
     if (view.principalId === undefined) throw new Refusal('controller_refused');
     const approved = await approve(attempt, view.principalId, confirm);
-    const claimed = await claimAttempt(approved, view, credential);
+    const claimed = await claimAttempt(approved, credential);
     const { previousGeneration, state: _state, ...binding } = approved.record.binding;
     if (claimed.status.state !== 'active') throw new Refusal('controller_refused');
     if (claimed.principalId !== binding.principalId) throw new Refusal('principal_changed');
@@ -462,18 +463,17 @@ export function createWorkerBinding(
       const credential = { keyId: binding.keyId, secret };
       const { loaded, replacement } = await stageReplacement(active);
       const destination = destinationOf(loaded.record);
+      // A controller that already applied an earlier send refuses this one; its answer decides.
+      await sendCommand(
+        controller,
+        { ...destination, version, kind: 'rotate', generation: loaded.record.generation },
+        { credential, replacement },
+      );
       if (!(await observeRotation(loaded, replacement))) {
-        await sendCommand(
-          controller,
-          { ...destination, version, kind: 'rotate', generation: loaded.record.generation },
-          { credential, replacement },
-        );
-        if (!(await observeRotation(loaded, replacement))) {
-          const view = await observeAttempt(controller, destination, binding.attemptId, credential);
-          if (view?.status.state !== 'revoked') throw new Refusal('controller_refused');
-          await recordRevocation(loaded);
-          throw new Refusal('revoked');
-        }
+        const view = await observeAttempt(controller, destination, binding.attemptId, credential);
+        if (view?.status.state !== 'revoked') throw new Refusal('controller_refused');
+        await recordRevocation(loaded);
+        throw new Refusal('revoked');
       }
       const promoted = await promoteRotation(loaded);
       return success(promoted.loaded, promoted.failed.length > 0 ? 'retained' : 'removed');

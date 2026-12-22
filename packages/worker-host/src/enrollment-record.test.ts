@@ -104,11 +104,22 @@ describe('the version 1 enrollment record', () => {
     expect(decodeEnrollmentRecord(bytes(text))).toEqual({ ok: false, code: 'invalid_record' });
   });
 
-  test('refuses bytes that are not UTF-8', () => {
-    expect(decodeEnrollmentRecord(new Uint8Array([0xff, 0xfe]))).toEqual({
-      ok: false,
-      code: 'invalid_record',
-    });
+  test('refuses bytes that are not UTF-8, even inside a string', () => {
+    const corrupted = bytes(active);
+    corrupted[active.indexOf('control.example')] = 0xff;
+    expect(decodeEnrollmentRecord(corrupted)).toEqual({ ok: false, code: 'invalid_record' });
+  });
+
+  test('never takes a field from a prototype', () => {
+    // oxlint-disable-next-line no-extend-native -- The test is a polluted prototype.
+    Object.defineProperty(Object.prototype, 'principalId', { configurable: true, value: id(6) });
+    try {
+      const missing = active.replace(`,${PRINCIPAL}`, '');
+      expect(missing).not.toContain('principalId');
+      expect(decodeEnrollmentRecord(bytes(missing))).toEqual({ ok: false, code: 'invalid_record' });
+    } finally {
+      delete (Object.prototype as { principalId?: unknown }).principalId;
+    }
   });
 
   test('reports a newer version apart from a broken record', () => {
@@ -134,6 +145,9 @@ describe('the version 1 enrollment record', () => {
       get: () => 'from a getter',
     });
     expect(Object.keys(ownData(inherited) as object)).toEqual([]);
+    const hidden = Object.defineProperty({}, 'value', { value: 'not enumerable' });
+    expect(Object.keys(ownData(hidden) as object)).toEqual([]);
+    expect((ownData(hidden) as { value?: unknown }).value).toBeUndefined();
     expect((ownData(accessor) as { value?: unknown }).value).toBeUndefined();
     const polluted = { ...base, discard: [], binding: Object.create({ state: 'unpaired' }) };
     expect(() => encodeEnrollmentRecord(polluted as EnrollmentRecord)).toThrow();

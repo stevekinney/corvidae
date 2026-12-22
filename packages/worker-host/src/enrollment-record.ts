@@ -104,13 +104,15 @@ const invalid = { ok: false, code: 'invalid_record' } as const;
 
 /**
  * Strictly reads stored bytes. Only the canonical encoding is accepted, so an unknown key, a
- * repeated key or a reordered field is refused. A newer version is reported as such.
+ * repeated key or a reordered field is refused, and every field of the result is an own property of
+ * the stored text, never one from a prototype. A newer version is reported as such.
  */
 export function decodeEnrollmentRecord(bytes: Uint8Array): DecodedEnrollmentRecord {
   let text: string;
   let value: unknown;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    // Zod validates a missing field against an inherited one, so it reads a null-prototype copy.
     value = ownData(JSON.parse(text));
   } catch {
     return invalid;

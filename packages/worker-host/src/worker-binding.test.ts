@@ -378,6 +378,110 @@ describe('replacing the controller or principal', () => {
     expect(await stateOf(installation)).toBe('pairing');
   });
 
+  /** An attempt the operator approved whose claim never reached the controller. */
+  async function confirmedOnly(): Promise<Installation> {
+    const installation = createInstallation();
+    installation.control.faults.plan({ kind: 'send', at: 2, mode: 'fail' });
+    await installation.host().enroll(approving());
+    installation.control.faults.plan(undefined);
+    expect(await stateOf(installation)).toBe('confirmed');
+    return installation;
+  }
+
+  test('an approved attempt the controller no longer has is dropped, not restarted', async () => {
+    const installation = await confirmedOnly();
+    installation.control.bindings.clear();
+    const calls = installation.control.sent.length;
+    expect(await installation.host().enroll(approving())).toEqual({
+      ok: false,
+      code: 'controller_refused',
+    });
+    expect(installation.control.sent).toHaveLength(calls);
+    expect(await stateOf(installation)).toBe('unpaired');
+  });
+
+  test('a claim the controller refuses never becomes an active binding', async () => {
+    const installation = await confirmedOnly();
+    Object.assign(installation.control.controller, { send: async () => ({ ok: false }) });
+    expect(await installation.host().enroll(approving())).toEqual({
+      ok: false,
+      code: 'controller_refused',
+    });
+    expect(await stateOf(installation)).toBe('confirmed');
+  });
+
+  test('an answer without a principal is never approved', async () => {
+    const installation = createInstallation();
+    const { observe } = installation.control.controller;
+    Object.assign(installation.control.controller, {
+      observe: async (...input: Parameters<typeof observe>) => {
+        const view = await observe(...input);
+        return view && { status: view.status };
+      },
+    });
+    const operator = approving();
+    expect(await installation.host().enroll(operator)).toEqual({
+      ok: false,
+      code: 'controller_refused',
+    });
+    expect(operator.asked).toEqual([]);
+  });
+
+  test('a rotation the controller refuses keeps the binding', async () => {
+    const installation = await enrolled();
+    Object.assign(installation.control.controller, { send: async () => ({ ok: false }) });
+    expect(await installation.first.rotate()).toEqual({ ok: false, code: 'controller_refused' });
+    expect(await stateOf(installation)).toBe('active');
+    expect(installation.secrets.entries.size).toBe(2);
+  });
+
+  test.each([
+    ['open', (installation: Installation) => installation.host().open()],
+    ['rotate', (installation: Installation) => installation.host().rotate()],
+  ])('%s reports a missing machine secret and asks the controller nothing', async (_n, run) => {
+    const installation = await enrolled();
+    installation.secrets.entries.clear();
+    installation.control.faults.plan(undefined);
+    expect(await run(installation)).toEqual({ ok: false, code: 'secret_unavailable' });
+    expect(installation.control.faults.counts.size).toBe(0);
+  });
+
+  test('a rotation reports an old secret it could not delete', async () => {
+    const installation = await enrolled();
+    installation.faults.plan({ kind: 'delete', at: 1, mode: 'fail' });
+    expect(await installation.first.rotate()).toEqual({
+      ok: true,
+      generation: 2,
+      secrets: 'retained',
+    });
+  });
+
+  test('a session closes when another process rotates the key', async () => {
+    const installation = await enrolled();
+    const session = await admit(installation.first);
+    await installation.host().rotate();
+    expect(await session.revalidate()).toEqual(closed('changed', 'generation_changed'));
+  });
+
+  test('a session closes when another process moves to another control plane', async () => {
+    const installation = await enrolled();
+    const session = await admit(installation.first);
+    await installation.host().unpair();
+    const elsewhere = createControlPlane(() => installation.time.now, OTHER_ORIGIN);
+    const moved = createWorkerBinding(
+      { origin: OTHER_ORIGIN, scopeId: SCOPE },
+      {
+        storage: installation.storage,
+        secrets: installation.secrets.store,
+        controller: elsewhere.controller,
+        createCredential: async () => ({ keyId: identifier(1), secret: SECRET_MARKER }),
+        now: () => installation.time.now,
+      },
+    );
+    expect(await moved.enroll(approving())).toMatchObject({ ok: true, generation: 1 });
+    expect(await session.revalidate()).toEqual(closed('changed', 'generation_changed'));
+  });
+
   test('open refuses a generation this host did not reach', async () => {
     const installation = await enrolled();
     const [entry] = [...installation.control.bindings.values()];
@@ -886,6 +990,29 @@ describe('unpair', () => {
     const [entry] = [...installation.control.bindings.values()];
     expect(entry!.record.state).toBe('active');
     expect(installation.secrets.entries.size).toBe(0);
+  });
+
+  test('confirms an accepted revocation even when the secret is already gone', async () => {
+    const installation = await enrolled();
+    installation.secrets.entries.clear();
+    expect(await installation.first.unpair()).toMatchObject({ remoteRevocation: 'confirmed' });
+  });
+
+  test('confirms an unanswered revocation of a rotated generation', async () => {
+    const installation = await enrolled();
+    installation.control.faults.plan({ kind: 'send', at: 1, mode: 'lost' });
+    await installation.first.rotate();
+    installation.control.faults.plan({ kind: 'send', at: 2, mode: 'lost' });
+    expect(await installation.first.unpair()).toMatchObject({ remoteRevocation: 'confirmed' });
+  });
+
+  test('reports an earlier secret that still cannot be deleted', async () => {
+    const installation = await enrolled();
+    installation.faults.plan({ kind: 'delete', at: 1, mode: 'fail' });
+    await installation.first.rotate();
+    // The sweep fails on the old secret; the current one is then deleted.
+    installation.faults.plan({ kind: 'delete', at: 1, mode: 'fail' });
+    expect(await installation.first.unpair()).toMatchObject({ secrets: 'retained' });
   });
 
   test('revokes the generation of a rotation the controller applied', async () => {

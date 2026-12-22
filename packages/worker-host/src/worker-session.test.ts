@@ -145,6 +145,17 @@ describe('a session', () => {
     expect(await slow).toEqual(closed('revoked', 'grant_revoked'));
   });
 
+  test('a closed session asks the controller nothing', async () => {
+    const { installation, admitted } = await session();
+    // Closed by the controller's answer, so the stored record still admits the binding.
+    const record = controlRecord(installation);
+    record.record = { ...record.record, generation: 2 };
+    expect(await admitted.revalidate()).toEqual(closed('changed', 'generation_changed'));
+    installation.control.faults.plan(undefined);
+    await admitted.revalidate();
+    expect(installation.control.faults.counts.size).toBe(0);
+  });
+
   test('an older answer that closes the session still closes it', async () => {
     const { installation, admitted } = await session();
     const record = controlRecord(installation);

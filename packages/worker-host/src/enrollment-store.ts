@@ -98,7 +98,7 @@ export function createEnrollmentStore(storage: Storage, secrets: WorkerSecretSto
    * secret written late by an interrupted writer is still named here.
    */
   async function sweep(loaded: LoadedEnrollment): Promise<LoadedEnrollment> {
-    if (!loaded.record || loaded.record.discard.length === 0) return loaded;
+    if (!loaded.record) return loaded;
     const failed = await deleteSecrets(loaded.record.discard);
     if (failed.length === loaded.record.discard.length) return loaded;
     return write(loaded, { ...loaded.record, discard: failed });

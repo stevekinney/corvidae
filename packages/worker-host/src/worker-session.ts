@@ -23,9 +23,7 @@ export type AdmittedRecord = EnrollmentRecord & { binding: ActiveBinding };
 function replaced(loaded: LoadedEnrollment, admitted: AdmittedRecord): Closed | undefined {
   const binding = loaded.record?.binding;
   if (binding?.state !== 'active') return closedAuthority('revoked', 'grant_revoked');
-  if (binding.principalId !== admitted.binding.principalId) {
-    return closedAuthority('revoked', 'grant_principal_mismatch');
-  }
+  // A new principal only ever arrives with a new attempt.
   if (
     binding.attemptId !== admitted.binding.attemptId ||
     loaded.record?.generation !== admitted.generation
