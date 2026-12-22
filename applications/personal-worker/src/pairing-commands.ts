@@ -30,7 +30,7 @@ import { InputFailure, type CredentialInput, type StartDeadline } from './creden
 import { CommandFailure, errorCode, exitCodes, type ExitCode } from './failure.ts';
 import { createSecretStore } from './secret-store.ts';
 
-export const enrollmentDatabaseName = 'enrollment.sqlite';
+const enrollmentDatabaseName = 'enrollment.sqlite';
 const defaultTimeoutSeconds = 120;
 const maximumTimeoutSeconds = 600;
 

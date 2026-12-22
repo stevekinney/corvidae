@@ -18,7 +18,7 @@ export class InputFailure extends Error {
   }
 }
 
-export type Deadline = { readonly signal: AbortSignal; readonly cancel: () => void };
+type Deadline = { readonly signal: AbortSignal; readonly cancel: () => void };
 export type StartDeadline = (milliseconds: number) => Deadline;
 
 export const startDeadline: StartDeadline = (milliseconds) => {
@@ -37,7 +37,7 @@ export type CredentialInput = {
 };
 
 /** What the terminal prompt needs of `process.stdin`. */
-export type TerminalStream = {
+type TerminalStream = {
   readonly isTTY?: boolean | undefined;
   setRawMode(raw: boolean): unknown;
   on(event: 'data', listener: (chunk: Buffer | string) => void): unknown;
@@ -49,7 +49,7 @@ export type TerminalStream = {
 };
 
 /** The process signals that must not leave the terminal with echo off. */
-export type SignalSource = {
+type SignalSource = {
   on(signal: NodeJS.Signals, listener: () => void): unknown;
   off(signal: NodeJS.Signals, listener: () => void): unknown;
 };

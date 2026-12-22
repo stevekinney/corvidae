@@ -19,7 +19,7 @@ import type { WorkerSecretStore } from '@lostgradient/worker-host';
 import { CommandFailure, errorCode } from './failure.ts';
 import { readPrivateFile } from './private-file.ts';
 
-export const secretsDirectoryName = 'secrets';
+const secretsDirectoryName = 'secrets';
 
 const referencePattern =
   /^worker-host\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;

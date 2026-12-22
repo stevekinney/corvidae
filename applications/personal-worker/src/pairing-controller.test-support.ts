@@ -24,7 +24,7 @@ export const scopeId = '10000000-0000-4000-8000-000000000001';
 export const ownerId = '10000000-0000-4000-8000-000000000002';
 
 /** A pause that a test releases. `entered` settles when a request reaches it. */
-export function barrier() {
+function barrier() {
   const entered = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
   return {
@@ -225,5 +225,3 @@ export function createPairingController(clock: () => number = Date.now) {
     },
   };
 }
-
-export type PairingController = ReturnType<typeof createPairingController>;
