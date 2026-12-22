@@ -1036,19 +1036,19 @@
     },
     {
       "id": "usage-without-a-reservation-is-still-charged",
-      "rule": "The hosted ledger charges measured usage for a call that never had a reservation, once, and flags it.",
+      "rule": "Skipping the reservation does not avoid the bill: the hosted ledger still takes the first measured count for that call and marks it as unplanned spend.",
       "operative": "Operative rejects a transition for a reservation it does not hold.",
       "vectors": []
     },
     {
       "id": "budgets-form-a-hierarchy",
-      "rule": "A hosted reservation holds at its own budget and at every ancestor budget that exists, in one transaction. Without a budget of its own it is refused.",
+      "rule": "Hosted limits nest. Admission needs a limit on the narrowest level, and any wider level with a limit of its own must have room too, or nothing is held anywhere.",
       "operative": "Operative has one authority and budget scope per ledger. A host composes any hierarchy.",
       "vectors": []
     },
     {
       "id": "budgets-are-counted-per-month",
-      "rule": "The hosted ledger counts each UTC calendar month apart. A reservation settles in the month it was made, and usage with no reservation counts in the month it arrives.",
+      "rule": "Hosted allowances start over with the UTC calendar month. A call reserved before midnight and settled after it spends the earlier month's allowance. Unplanned spend has no earlier month, so its arrival date decides.",
       "operative": "Operative keeps one allocation with no period.",
       "vectors": []
     },
