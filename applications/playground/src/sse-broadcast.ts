@@ -5,18 +5,13 @@ let liveReloadAdvertised = false;
 let refreshError: string | null = null;
 let liveRevision = 0;
 
-/** The revision advances only when a changed view has been published. */
-export function getLiveRevision(): number {
-  return liveRevision;
-}
-
 /** A superseded document keeps the revision it had before the new graph was published. */
 export function createDocumentRevision() {
   let retired: number | undefined;
   return {
-    read: () => retired ?? getLiveRevision(),
+    read: () => retired ?? liveRevision,
     retire: () => {
-      retired ??= getLiveRevision();
+      retired ??= liveRevision;
     },
   };
 }

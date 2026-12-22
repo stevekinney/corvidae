@@ -1,16 +1,11 @@
 import { expect, test } from 'bun:test';
-import {
-  createDocumentRevision,
-  getLiveRevision,
-  handleEventsRoute,
-  triggerReload,
-} from './sse-broadcast.ts';
+import { createDocumentRevision, handleEventsRoute, triggerReload } from './sse-broadcast.ts';
 
 const text = (value: unknown) =>
   value instanceof Uint8Array ? new TextDecoder().decode(value) : String(value);
 
 test('a late subscriber reloads if a publication happened after its document was rendered', async () => {
-  const before = getLiveRevision();
+  const before = createDocumentRevision().read();
   triggerReload();
   const response = handleEventsRoute(new URL(`https://example.test/events?revision=${before}`));
   const reader = response.body!.getReader();
@@ -26,7 +21,7 @@ test('a late subscriber reloads if a publication happened after its document was
 
 test('a current subscriber waits for the next publication', async () => {
   const response = handleEventsRoute(
-    new URL(`https://example.test/events?revision=${getLiveRevision()}`),
+    new URL(`https://example.test/events?revision=${createDocumentRevision().read()}`),
   );
   const reader = response.body!.getReader();
   try {

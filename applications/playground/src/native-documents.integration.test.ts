@@ -3,7 +3,7 @@ import type { DocumentServices } from './native-document-data.ts';
 import { createNativeDocuments } from './native-documents.ts';
 import {
   advertiseLiveReload,
-  getLiveRevision,
+  createDocumentRevision,
   handleEventsRoute,
   triggerReload,
 } from './sse-broadcast.ts';
@@ -29,7 +29,7 @@ test('a request using a superseded graph advertises its old revision', async () 
   });
   try {
     const selected = await documents.get();
-    const originalRevision = getLiveRevision();
+    const originalRevision = createDocumentRevision().read();
     const candidate = await documents.stage();
     await candidate.publish();
     triggerReload();
