@@ -2400,7 +2400,6 @@
         [data-cinder-stack='plain']
       ) {
       flex-wrap: wrap;
-      overflow-wrap: anywhere;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
@@ -3980,7 +3979,6 @@
         [data-cinder-stack='plain']
       ) {
       flex-wrap: wrap;
-      overflow-wrap: anywhere;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
         [data-cinder-stack-form='card'],

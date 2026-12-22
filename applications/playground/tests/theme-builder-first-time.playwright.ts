@@ -406,15 +406,21 @@ test('the preview stays at reading size and variant rows keep space between cont
         }
         const signup = page.getByRole('button', { name: 'Sign up', exact: true });
         const archive = actions.getByRole('button', { name: 'Archive', exact: true });
-        const pager = page.locator('.cinder-pagination__step').last();
-        for (const control of [signup, archive, pager]) {
+        const roster = page.locator('[data-example="data-table/roster"]');
+        const subject = roster.getByText('Mathematics', { exact: true });
+        const pager = roster.locator('.cinder-pagination__step').last();
+        for (const [name, control] of Object.entries({ signup, archive, subject, pager })) {
           await expect(control).toBeVisible();
           const fits = await control.evaluate((element) => {
             const bounds = element.getBoundingClientRect();
             const frame = element.closest('[data-example]')!.getBoundingClientRect();
-            return bounds.left >= frame.left - 1 && bounds.right <= frame.right + 1;
+            return (
+              bounds.left >= frame.left - 1 &&
+              bounds.right <= frame.right + 1 &&
+              element.scrollWidth <= element.clientWidth + 1
+            );
           });
-          expect(fits, `${control} at ${width}px and ${size}`).toBe(true);
+          expect(fits, `${name} at ${width}px and ${size}`).toBe(true);
         }
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),

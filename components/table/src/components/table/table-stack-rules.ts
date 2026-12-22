@@ -325,7 +325,7 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: [
       "& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack='end'], [data-cinder-stack='status'], [data-cinder-stack='plain'])",
     ],
-    declarations: 'flex-wrap: wrap; overflow-wrap: anywhere;',
+    declarations: 'flex-wrap: wrap;',
   },
   // Share a stable label width across rows. The percentage cap leaves room for the value when
   // text is enlarged, and a long value wraps without taking width away from its label.
