@@ -220,7 +220,6 @@ async function signIn(
     const expire = () => void account.cancel(begun.attemptId);
     deadline.signal.addEventListener('abort', expire, { once: true });
     try {
-      requirePermitted(ports, 'chatgpt');
       const page = writeRedirectPage(installation.home, begun.authorizationUrl);
       writeOutput(
         `Finish signing in in the browser. If none opens, open this file on this machine: ${page}\n`,
@@ -317,7 +316,6 @@ async function list(context: ConnectionCommandContext): Promise<number> {
   } finally {
     home?.close();
   }
-  requirePermitted(ports);
   if (parsed.json) {
     const report: ConnectionsReport = { version: 1, connections };
     writeOutput(`${JSON.stringify(report)}\n`);
@@ -423,7 +421,6 @@ async function refresh(context: ConnectionCommandContext): Promise<number> {
     try {
       await account.accessToken();
     } catch (error) {
-      requirePermitted(ports, provider);
       if (!(error instanceof ChatgptAccountError)) throw error;
       throw new ConnectionRefusal(provider, accountReason(error.reason));
     }
@@ -575,7 +572,6 @@ async function exportCapability(context: ConnectionCommandContext): Promise<numb
   } finally {
     home.close();
   }
-  requirePermitted(ports);
   writeOutput(`${JSON.stringify(summary)}\n`);
   return exitCodes.ok;
 }
