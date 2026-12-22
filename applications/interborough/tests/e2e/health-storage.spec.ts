@@ -993,7 +993,7 @@ test.describe('Health › Storage writes and states', () => {
     const dialog = page.getByRole('dialog', { name: 'Delete this key?' });
     await expect(dialog).toContainText(`${BANNER} and its`);
     await expect(dialog).toContainText(
-      /\d+ B value are removed from storage\. This can’t be undone\./,
+      /\d+\u00a0B value are removed from storage\. This can’t be undone\./,
     );
     await expect(dialog.getByRole('button', { name: 'Delete key' })).toBeVisible();
     await captureForDesignReview(page, {
@@ -1181,7 +1181,7 @@ test.describe('Health › Storage writes and states', () => {
       await expect(pane.getByText(`Value, text, ${size}`)).toBeVisible();
       await expect(pane.getByRole('radio')).toHaveCount(0);
       await expect(pane.getByTestId('storage-text-note')).toHaveText(
-        `Showing the first 64 KB. Copy value copies all ${size}. This value isn’t JSON, so there is no Fields or JSON switch.`,
+        `Showing the first 64\u00a0KB. Copy value copies all ${size}. This value isn’t JSON, so there is no Fields or JSON switch.`,
       );
       await expect(pane.getByRole('button', { name: 'Copy key' })).toBeVisible();
       await expect(pane.getByRole('button', { name: 'Copy value' })).toBeVisible();
@@ -1441,7 +1441,7 @@ test.describe('Health › Storage with the design’s own keys', () => {
     await expect(first).toHaveAttribute('aria-current', 'true');
     const pane = main.getByTestId('storage-key');
     await expect(pane.getByTestId('storage-key-summary')).toHaveText(
-      'Chat sessions, 1.2 KB, updated today, 10:44\u00a0AM',
+      'Chat sessions, 1.2\u00a0KB, updated today, 10:44\u00a0AM',
     );
     // 80k: Fields is the flat list of label and value the board draws.
     const value = pane.getByRole('group', { name: 'Value' });
