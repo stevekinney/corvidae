@@ -1,6 +1,7 @@
 /** Real two-member chat sharing: one host, one durable store, and two distinct trusted credentials. */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
+import { captureClock } from './capture-clock.ts';
 import { captureForDesignReviewWithPhone } from './design-review-capture.ts';
 import { E2E_CHAT_SHARING_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -12,12 +13,17 @@ const READER_KEY = 'chat-reader-browser-key';
 // Neither value is the browser credential subject or the trusted workspace actor ID.
 const READER_OWNER = 'chat-sharing:reader';
 
+/** One member's browser: in a capture it reads the time the sharing host's chats are held at. */
 async function member(browser: Browser, key: string): Promise<BrowserContext> {
-  return browser.newContext({
+  const clock = captureClock();
+  const context = await browser.newContext({
     baseURL: E2E_CHAT_SHARING_URL,
     extraHTTPHeaders: { 'x-api-key': key },
     reducedMotion: 'reduce',
+    timezoneId: clock?.timeZone,
   });
+  if (clock !== undefined) await context.clock.setFixedTime(clock.now);
+  return context;
 }
 
 async function share(owner: Page, decision: 'grant' | 'revoke'): Promise<void> {

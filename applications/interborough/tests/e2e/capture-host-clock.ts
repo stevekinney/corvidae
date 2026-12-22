@@ -47,7 +47,8 @@ export interface HeldDisplayClock extends RuntimeClock {
   /**
    * Moves the clock `milliseconds` forward, once, when `wait` milliseconds of real time have passed,
    * and holds it still there. An approval's expiry is judged on this clock, so a proof that waits for
-   * one to lapse has to move it (`regeneration-proof-agent.ts`).
+   * one to lapse has to move it (`regeneration-proof-agent.ts`), as has a scripted child that shows
+   * how long it ran (`codex-delegation-agent.ts`).
    */
   readonly moveAfter: (wait: number, milliseconds: number) => void;
 }

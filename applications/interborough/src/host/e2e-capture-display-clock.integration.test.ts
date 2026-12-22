@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
 import { captureDisplayClock } from '~/tests/e2e/capture-host-clock.ts';
 import {
+  CAPTURE_CHILD_MILLISECONDS,
   CODEX_DELEGATION_AGENT,
   codexDelegationAgent,
 } from '~/tests/e2e/codex-delegation-agent.ts';
@@ -28,14 +29,17 @@ import { startHost, type Host } from './host.ts';
 /** The lifetime Armorer gives an approval whose toolbox names none. */
 const DEFAULT_TIME_TO_LIVE = 5 * 60_000;
 
-/** Every instant is the sample "now", within the second that keeps one chat after another. */
-function expectHeld(instants: readonly [path: string, instant: number][]): void {
+/**
+ * Every instant is the sample "now", within the second that keeps one chat after another, or up to
+ * `moved` later for a chat whose agent moves the clock on.
+ */
+function expectHeld(instants: readonly [path: string, instant: number][], moved = 0): void {
   expect(instants.length).toBeGreaterThan(0);
   for (const [path, instant] of instants) {
     const from = path.endsWith('expiresAt')
       ? SAMPLE_NOW_MILLISECONDS + DEFAULT_TIME_TO_LIVE
       : SAMPLE_NOW_MILLISECONDS;
-    expect([path, instant >= from && instant < from + 1_000]).toEqual([path, true]);
+    expect([path, instant >= from && instant < from + moved + 1_000]).toEqual([path, true]);
   }
 }
 
@@ -56,7 +60,7 @@ test('a refund approval and a delegation to Codex show only the held time', asyn
           [CODEX_DELEGATION_AGENT]: codexDelegationAgent(
             () => started.bureau,
             root,
-            displayClock.now,
+            displayClock,
           ),
         },
       },
@@ -82,11 +86,13 @@ test('a refund approval and a delegation to Codex show only the held time', asyn
     const events = instantsOf(await turn, 'delegation event');
     // The card's own length is the child's recorded start to the stream's last word of it.
     expect(events.some(([path]) => path.endsWith('startedAt'))).toBe(true);
-    expectHeld([
-      ...asked,
-      ...events,
-      ...instantsOf(await chatReads(started, 'delegation'), 'delegation'),
-    ]);
+    const finished = instantsOf(await chatReads(started, 'delegation'), 'delegation');
+    expectHeld(asked);
+    expectHeld([...events, ...finished], CAPTURE_CHILD_MILLISECONDS);
+    // The step took what the child moved the clock by, so it shows that duration in every capture.
+    const timing = (end: string): number | undefined =>
+      finished.find(([path]) => path.endsWith(`toolTiming.${end}`))?.[1];
+    expect(timing('endedAt')! - timing('startedAt')!).toBe(CAPTURE_CHILD_MILLISECONDS);
   } finally {
     await host?.close();
     await rm(root, { recursive: true, force: true });

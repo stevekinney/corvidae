@@ -464,11 +464,7 @@ const host = await startHost({
       ...createModelAgents(),
       ...createRegenerationProofAgent(hostDisplayClock),
       ...createFailingAgents(),
-      [CODEX_DELEGATION_AGENT]: codexDelegationAgent(
-        () => host.bureau,
-        scratch,
-        hostDisplayClock?.now,
-      ),
+      [CODEX_DELEGATION_AGENT]: codexDelegationAgent(() => host.bureau, scratch, hostDisplayClock),
     },
     withBureauTools: {
       'workflow-revision': workflowRevisionAgent,
@@ -759,10 +755,12 @@ const secondaryResults = await Promise.allSettled([
         ['chat-owner-browser-key', 'chat-owner-browser-subject'],
         ['chat-reader-browser-key', 'chat-reader-browser-subject'],
       ]);
+      const displayClock = captureDisplayClock();
       let started: Host | undefined;
       try {
         started = await startHost({
           environment: { INTERBOROUGH_HOME: sharingHome },
+          ...(displayClock === undefined ? {} : { displayClock }),
           extraAgents: { agents: createTextEchoAgents() },
           port: E2E_CHAT_SHARING_PORT,
           buildDirectory,
