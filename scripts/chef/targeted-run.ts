@@ -10,9 +10,9 @@
 //                       suite for a Cinder change, as `tests/e2e/*.spec.ts`
 //   unit lanes          every lane of the plan (a workspace, its test files, its bunfig; the root,
 //                       workspace `.`, runs its `scripts/` files through `bun scripts/bun-test.ts`),
-//                       sent as the `unit_lanes` JSON list the workflow runs as a matrix. Files
-//                       become folders when they exceed the input limit; a plan that still does
-//                       not fit, or wants a whole suite, sets `requires_full_run` under the rule
+//                       sent as the `unit_lanes` JSON list the workflow runs as a matrix. A list
+//                       of exact paths that exceeds the input limit, or a plan that wants a
+//                       whole suite, sets `requires_full_run` under the rule
 //                       "plan exceeds one targeted dispatch" and dispatches `main.yml`: nothing is
 //                       dropped, and only a plan dispatched whole carries a `plan_digest`
 //   isolated lanes      each directly changed slow or integration test, one file through its
@@ -41,14 +41,11 @@
 // Repeat the same plan arguments with --decision <file> to dispatch.
 // Named required checks may instead use --required-check COR-<n>:<criterion> --head <full SHA>
 // with explicit lanes. Required full verification uses delivery-request.ts prepare.
-// A plan that sets `requires_full_run` (a one-way door, the whole Interborough suite, or every
-// fixture slug: none fits a targeted job's 30 minutes) dispatches `main.yml`, the sharded full run,
-// instead, and says so; this script is the one dispatcher of `main.yml` on a branch. Explicit
-// inputs always dispatch `targeted-checks.yml`. A newer dispatch on a ref cancels the older one.
-// With `--json` it prints
-// `{ ref, inputs, command, requiresFullRun }`; `requiresFullRun` is the plan's full-run flag
-// (one-way doors and whole-suite plans), computed the same way for explicit inputs. Exit codes: 0 dispatched (or printed), 2 invalid input,
-// with nothing dispatched; 1 a GitHub rate limit on the candidate preflight, with its retry time.
+// An automatic plan that requires the full run dispatches `main.yml`. Explicit inputs
+// dispatch `targeted-checks.yml` unless their unit paths exceed the input budget, in which
+// case the full workflow runs. A newer targeted dispatch on a ref cancels the older one.
+// With `--json`, `requiresFullRun` describes the plan. Read `command` for the actual workflow.
+// Exit codes are 0 for success, 2 for invalid input and 1 for a GitHub rate limit at preflight.
 
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -81,9 +78,11 @@ import {
 import {
   inputsFromPlan,
   OVERSIZE_RULE,
+  routeBrowserFixtures,
   type TargetedDependencies,
   type TargetedInputs,
   type UnitLane,
+  unitLaneOverflow,
   validateInputs,
 } from './targeted-inputs.ts';
 import {
@@ -376,7 +375,7 @@ function runTargeted(
     config: parsed.values['unit-config'] ?? '',
   };
   if (explicitLane.workspace !== '' || explicitLane.paths.length > 0 || explicitLane.config !== '')
-    explicit.unitLanes = [explicitLane];
+    explicit.unitLanes = routeBrowserFixtures([explicitLane]);
   const given =
     explicit.fixtureComponents.length +
       explicit.fixtureSpecs.length +
@@ -449,6 +448,14 @@ function runTargeted(
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const problems = validateInputs(inputs, dependencies);
   if (problems.length > 0) throw new UsageError(problems.join('\n'));
+  if (given) {
+    const overflow = unitLaneOverflow(inputs.unitLanes);
+    if (overflow !== undefined) {
+      requiresFullRun.push({ rule: OVERSIZE_RULE, path: overflow });
+      fullDispatch = true;
+      inputs = emptyInputs();
+    }
+  }
   // The digest names the diff with every status, deletions included, as landing reads it. Only a
   // plan dispatched whole carries one: an explicit selection names no plan, and a plan that does
   // not fit goes to the full run, so no targeted run ever covers a truncated plan.

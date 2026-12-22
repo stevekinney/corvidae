@@ -2,17 +2,37 @@ import { $ } from 'bun';
 import { appendFile, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { z } from 'zod';
 import { catalog } from '../package.json';
+import { verifyInstalledBackchannel } from '../packages/backchannel/scripts/verify-installed.ts';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
+import { verifyInstalledCredentials } from '../packages/credentials/scripts/verify-installed.ts';
+import { verifyInstalledModelConnections } from '../packages/model-connections/scripts/verify-installed.ts';
 import { verifyInstalledAnthropic } from '../packages/operative-anthropic/scripts/verify-installed.ts';
 import { verifyInstalledOperative } from '../packages/operative/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { withWorker } from '../testing/workerd/src/index.ts';
+import {
+  candidateReceiptSchema,
+  checkCandidateArchive,
+  expectedArchiveOf,
+  integrityOf,
+  packFromCommit,
+  readSourceSha,
+} from './agent-library-candidate.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
 
+const { values, positionals } = parseArgs({
+  args: process.argv.slice(2),
+  allowPositionals: true,
+  options: {
+    pack: { type: 'string' },
+    receipt: { type: 'string' },
+    outdir: { type: 'string' },
+  },
+});
 const library = z
   .enum([
     'api-key-settings',
@@ -30,6 +50,7 @@ const library = z
     'cryptography',
     'hoard',
     'mcp',
+    'model-connections',
     'operative',
     'operative-anthropic',
     'operative-openai',
@@ -41,10 +62,73 @@ const library = z
     'velveteen',
     'workerd-testing',
   ])
-  .parse(process.argv[2]);
-const tarballs = process.argv.slice(3).map((file) => resolve(file));
+  .parse(positionals[0]);
+const tarballs = positionals.slice(1).map((file) => resolve(file));
+
+// A local candidate (COR-3240): `--pack <version>` packs it from the commit of a clean tree into
+// `--outdir` and, once it has passed every check, writes its receipt beside it. `--receipt` checks an
+// archive against a receipt written earlier.
+if (
+  (values.pack !== undefined || values.receipt !== undefined) &&
+  library !== 'model-connections'
+) {
+  throw new Error('--pack and --receipt are only wired for model-connections');
+}
+if (values.outdir !== undefined && values.pack === undefined) {
+  throw new Error('--outdir only names where --pack writes');
+}
+let receipt =
+  values.receipt === undefined
+    ? undefined
+    : candidateReceiptSchema.parse(await Bun.file(resolve(values.receipt)).json());
+let sourceSha = receipt === undefined ? undefined : await readSourceSha();
+const candidateDirectory = resolve(
+  values.outdir ?? join(import.meta.dir, '../tmp/model-connections-candidate'),
+);
+const receiptFile = join(candidateDirectory, 'candidate.json');
+if (values.pack !== undefined) {
+  if (tarballs.length > 0 || receipt !== undefined) {
+    throw new Error('--pack makes its own archive: pass no tarball and no --receipt');
+  }
+  sourceSha = await readSourceSha();
+  const tarball = join(candidateDirectory, `lostgradient-model-connections-${values.pack}.tgz`);
+  // An earlier run's files must not outlive a run that is refused. Only these two are this
+  // command's to remove: `--outdir` may hold other files.
+  await rm(receiptFile, { force: true });
+  await rm(tarball, { force: true });
+  await packFromCommit({
+    sourceSha,
+    library,
+    version: values.pack,
+    destination: candidateDirectory,
+  });
+  tarballs.push(tarball);
+  receipt = {
+    name: libraryManifests[library].name,
+    version: values.pack,
+    sourceSha,
+    integrity: await integrityOf(tarball),
+    published: false,
+  };
+}
 if (tarballs.length < 1 || tarballs.length > 4) {
   throw new Error('Pass the package tarball and optionally its unpublished dependency tarballs');
+}
+// Every archive these consumers install is scanned before it is installed.
+if (library === 'model-connections' || library === 'credentials') {
+  for (const [index, tarball] of tarballs.entries()) {
+    await checkCandidateArchive(
+      index === 0
+        ? {
+            tarball,
+            name: libraryManifests[library].name,
+            exportKeys: Object.keys(releaseEntries[library]),
+            receipt,
+            sourceSha,
+          }
+        : { tarball, ...(await expectedArchiveOf(tarball)) },
+    );
+  }
 }
 
 // Protokit published `@lostgradient/mcp` up to 0.2.6 before Corvidae took the package over. The
@@ -523,7 +607,10 @@ async function assertSingleInstalledCopy(root: string, name: string): Promise<vo
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
 try {
   await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
-  await $`npm install --ignore-scripts --no-audit --no-fund ${tarballs}`.cwd(consumer);
+  // Model connections installs its own archive first: the rest is its optional integration, which
+  // its check installs only after showing that the package works without it.
+  const installedFirst = library === 'model-connections' ? tarballs.slice(0, 1) : tarballs;
+  await $`npm install --ignore-scripts --no-audit --no-fund ${installedFirst}`.cwd(consumer);
   const packageName = libraryManifests[library].name;
   if (
     library === 'armorer' &&
@@ -544,7 +631,9 @@ try {
   ) {
     await assertSingleInstalledCopy(consumer, '@lostgradient/operative');
   }
-  if (library === 'bureau-sdk') {
+  if (library === 'model-connections') {
+    await verifyInstalledModelConnections(consumer, tarballs[0] ?? '', tarballs.slice(1));
+  } else if (library === 'bureau-sdk') {
     await assertSingleInstalledCopy(consumer, '@lostgradient/backchannel');
     await verifyInstalledBureauSdk(consumer);
   } else if (library === 'hoard') {
@@ -971,6 +1060,8 @@ try {
         throw new Error(browser.logs.map((log) => log.message).join('\n'));
       }
     }
+    // COR-3230: the released reader of revision 1 and this package, reading each other's events.
+    await verifyInstalledBackchannel(consumer);
   } else if (library === 'backchannel-svelte') {
     // Svelte components load only through a Svelte-aware bundler, so Node cannot import this
     // package by itself. The consumer bundles it as an application would, renders the provider on
@@ -1743,6 +1834,7 @@ try {
     await Bun.write(verificationFile, tests.join('\n'));
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
+    if (library === 'credentials') await verifyInstalledCredentials(consumer, tarballs);
     // The provider scenarios run after the entry-point check, each as its own module under Node and
     // then Bun, so the installed tarball is the one exercised.
     const providerScenarios =
@@ -1770,4 +1862,21 @@ try {
   if (library === 'armorer') await $`npm audit --omit=dev --audit-level=high`.cwd(consumer);
 } finally {
   await rm(consumer, { recursive: true, force: true });
+}
+if (receipt !== undefined) {
+  // Written last, so a run that fails or is interrupted leaves no receipt.
+  if (values.pack !== undefined) {
+    await Bun.write(receiptFile, JSON.stringify(receipt, undefined, 2) + '\n');
+  }
+  process.stdout.write(
+    [
+      'Local candidate, unpublished: nothing was published, tagged or uploaded.',
+      `package: ${receipt.name}`,
+      `version: ${receipt.version}`,
+      `source SHA: ${receipt.sourceSha}`,
+      `integrity: ${receipt.integrity}`,
+      `archive: ${tarballs[0]}`,
+      '',
+    ].join('\n'),
+  );
 }

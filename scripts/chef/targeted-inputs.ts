@@ -1,4 +1,5 @@
 import { parseComponentFilter } from '../../testing/testing/src/helpers/component-filter.ts';
+import { rootFixtureTest } from '../affected-tests-manifest.ts';
 import type { Runner } from './process-runner.ts';
 import type { EvidenceContext, EvidencePlan } from './verification-plan.ts';
 
@@ -16,7 +17,7 @@ const SAFE_PATH = /^[\w@./-]+$/;
 /** The workspace a path inside a workspace folder belongs to, from the root. */
 const OWNED_BY_WORKSPACE =
   /^((?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom))\//;
-/** The one workspace whose tests the root lane also runs (the root `test:self` lists them). */
+/** The root `test:self` also runs the groom workspace. */
 const ROOT_RUN_WORKSPACE = 'scripts/groom';
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
@@ -38,33 +39,33 @@ export interface UnitLane {
   config: string;
 }
 
-/**
- * The lanes with their paths named file by file when they fit one dispatch, else as the folders
- * holding them. `bun test` takes a path as a filter, so a folder runs every file in it; the
- * selection only ever grows. `undefined` when even folders do not fit: nothing is dropped, so the
- * caller must dispatch the full run instead.
- */
-export function fitUnitLanes(lanes: readonly UnitLane[]): UnitLane[] | undefined {
-  const fits = (candidate: readonly UnitLane[]) =>
-    JSON.stringify(candidate).length <= UNIT_PATH_BUDGET;
-  // A file at the workspace root stays named: an empty folder would match every test.
-  const within = (path: string, depth: number) => {
-    const parts = path.split('/');
-    return parts.length <= 1
-      ? path
-      : `${parts.slice(0, Math.min(depth, parts.length - 1)).join('/')}/`;
-  };
-  const folded = (depth: number): UnitLane[] =>
-    lanes.map((lane) => ({
-      ...lane,
-      paths: [...new Set(lane.paths.map((path) => within(path, depth)))].toSorted(),
-    }));
-  if (fits(lanes)) return lanes.map((lane) => ({ ...lane, paths: [...lane.paths] }));
-  for (const depth of [Number.MAX_SAFE_INTEGER, 2]) {
-    const candidate = folded(depth);
-    if (fits(candidate)) return candidate;
-  }
-  return undefined;
+/** The root test:browser-fixtures command owns these tests, including their compiler settings. */
+export function routeBrowserFixtures(lanes: UnitLane[]): UnitLane[] {
+  const fixturePaths: string[] = [];
+  const routed = lanes.flatMap((lane) => {
+    if (lane.workspace !== 'components/examples' || lane.config !== '') return [lane];
+    const paths = lane.paths.filter((path) => {
+      const relative = `${lane.workspace}/${path.replace(/^\.\//, '')}`;
+      if (!rootFixtureTest(relative)) return true;
+      fixturePaths.push(relative);
+      return false;
+    });
+    return paths.length === 0 && lane.paths.length > 0 ? [] : [{ ...lane, paths }];
+  });
+  if (fixturePaths.length === 0) return lanes;
+  const root = routed.find((lane) => lane.workspace === '.');
+  if (!root) return [{ workspace: '.', paths: fixturePaths, config: '' }, ...routed];
+  return routed.map((lane) =>
+    lane === root ? { ...root, paths: [...root.paths, ...fixturePaths] } : lane,
+  );
+}
+
+// A folder can mix Bun, isolated and Playwright tests. Only exact selections may
+// share a targeted dispatch. The full workflow runs each suite in its own environment.
+export function unitLaneOverflow(lanes: readonly UnitLane[]): string | undefined {
+  if (JSON.stringify(lanes).length <= UNIT_PATH_BUDGET) return undefined;
+  const files = lanes.reduce((sum, lane) => sum + lane.paths.length, 0);
+  return `${files} test files across ${lanes.length} unit ${lanes.length === 1 ? 'lane' : 'lanes'} exceed the dispatch input limit`;
 }
 
 export interface TargetedInputs {
@@ -139,17 +140,15 @@ export function inputsFromPlan(plan: EvidencePlan): {
       if (paths.length > 0) lanes.push({ workspace, config, paths });
     }
   }
-  const fitted = fitUnitLanes(lanes);
-  if (fitted === undefined)
-    undispatchable.push(
-      `${lanes.length} unit lanes, ${lanes.reduce((sum, lane) => sum + lane.paths.length, 0)} test files, over the dispatch input limit`,
-    );
+  const unitLanes = routeBrowserFixtures(lanes);
+  const overflow = unitLaneOverflow(unitLanes);
+  if (overflow !== undefined) undispatchable.push(overflow);
   return {
     inputs: {
       fixtureComponents: plan.fixture_slugs,
       fixtureSpecs: plan.fixture_specs,
       e2eSpecs: plan.e2e_specs,
-      unitLanes: fitted ?? [],
+      unitLanes: overflow === undefined ? unitLanes : [],
       // Keep one file in each hosted lane: an isolated receipt must name the exact direct edit.
       isolatedLanes: plan.isolated_tests.flatMap((lane) =>
         lane.paths.map((path) => ({
@@ -206,8 +205,9 @@ export function validateInputs(
         problems.push(`Unit path '${path}' does not exist in ${lane.workspace}.`);
       // The root lane runs `bun scripts/bun-test.ts` from the repository root, without the
       // workspace's conditions or bunfig, so a test of another workspace fails there.
-      const owner = root ? OWNED_BY_WORKSPACE.exec(path.replace(/^\.\//, ''))?.[1] : undefined;
-      if (owner !== undefined && owner !== ROOT_RUN_WORKSPACE)
+      const relative = path.replace(/^\.\//, '');
+      const owner = root ? OWNED_BY_WORKSPACE.exec(relative)?.[1] : undefined;
+      if (owner !== undefined && owner !== ROOT_RUN_WORKSPACE && !rootFixtureTest(relative))
         problems.push(
           `Unit path '${path}' belongs to the workspace '${owner}': dispatch it as a '${owner}' lane, not the root lane '.'.`,
         );

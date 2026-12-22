@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3240",
+  "branch": "steve/cor-3240-packed-connections",
+  "checkedAt": "08f6964c3bdeca6365d7f5c32db3e8ff4e5440cc",
+  "briefVersion": "1b8026ddd312",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "bun scripts/verify-agent-library-release.ts model-connections --pack 0.0.0-local.0 exit 0 at 08f6964c3b: Node and Bun consumers compile and run the allowed and denied fixtures with Bungalow absent; the root entry loads in workerd with no flags and lists the same exports; scripts/agent-library-candidate.integration.test.ts 27 pass"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "scripts/agent-library-candidate.integration.test.ts: secret and unresolved declaration planted in the credentials archive, secret in the Storage archive, removed export, stale and wrong version each refused by message; credentials fixture runs on Node and Bun; red at 00b600ad55 before the fix (4 fail); five checks removed in a throwaway clone failed their six tests"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "--pack builds from git archive of HEAD and printed version 0.0.0-local.0, source SHA 08f6964c3bdeca6365d7f5c32db3e8ff4e5440cc, sha512 integrity and 'unpublished'; tests cover an edited ignored declaration, a source edit during packing, SIGINT and a failed build"
+    }
+  ]
+}
