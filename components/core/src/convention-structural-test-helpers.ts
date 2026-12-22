@@ -7,9 +7,10 @@ import {
 } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import { requiredValue } from '@lostgradient/testing';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parse } from 'svelte/compiler';
 import {
+  delegatesClassMerging,
   findPropsDeclaration,
   findPropsObjectPattern,
   findRestElementName,
@@ -100,12 +101,6 @@ const NO_CLASS_MERGING_ALLOW_LIST = new Set<string>([
   // modal-region.svelte is a context provider that renders its children and
   // zero or more modal portals, so it has no stable class-bearing root.
   'modal-region',
-  // schema-form.svelte is a thin wrapper that only renders
-  // `{#key schema}<SchemaFormBody {...rest} />{/key}` so a schema change recreates
-  // the body's $state (issue #464). It has no class-bearing root element of its own —
-  // the consumer `class` flows through `{...rest}` to schema-form-body.svelte, whose
-  // `<form>` root merges it via `classNames('cinder-schema-form', customClassName)`.
-  'schema-form',
 ]);
 
 /**
@@ -244,7 +239,7 @@ function checkSourceRules(
 ): string[] {
   return [
     ...checkBindableArguments(source, file),
-    ...checkClassMerging(source, file, name),
+    ...checkClassMerging(source, file, name, propsDeclaration),
     ...checkOptionalSnippets(source, file),
     ...checkShapeB(source, file, ast, propsDeclaration),
   ];
@@ -263,10 +258,19 @@ function checkBindableArguments(source: string, file: string): string[] {
   return errors;
 }
 
-function checkClassMerging(source: string, file: string, name: string): string[] {
-  return !NO_CLASS_MERGING_ALLOW_LIST.has(name) && !source.includes('classNames(')
-    ? [`${file}: must use classNames() for class merging`]
-    : [];
+function checkClassMerging(
+  source: string,
+  file: string,
+  name: string,
+  propsDeclaration: unknown,
+): string[] {
+  if (NO_CLASS_MERGING_ALLOW_LIST.has(name) || source.includes('classNames(')) return [];
+  const restName = findRestElementName(findPropsObjectPattern(propsDeclaration));
+  const directory = dirname(componentFilePath(file));
+  const delegates = delegatesClassMerging(source, restName, (sibling) =>
+    readFileSync(join(directory, sibling), 'utf-8'),
+  );
+  return delegates ? [] : [`${file}: must use classNames() for class merging`];
 }
 
 function checkOptionalSnippets(source: string, file: string): string[] {
