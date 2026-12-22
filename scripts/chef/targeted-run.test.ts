@@ -143,6 +143,38 @@ describe('deriveInputs', () => {
 });
 
 describe('unit lanes', () => {
+  test('the root runs browser fixture tests while Examples keeps its component tests', () => {
+    const fixture = 'components/examples/browser/fixture-support/scripts/chat-stress-cases.test.ts';
+    const component = 'components/examples/src/card.test.ts';
+    const script = 'scripts/chef/targeted-run.test.ts';
+    const inputs = deriveInputs([fixture, component, script]);
+    expect(inputs.unitLanes).toEqual([
+      { workspace: '.', paths: [script, fixture], config: '' },
+      { workspace: 'components/examples', paths: ['src/card.test.ts'], config: '' },
+    ]);
+    const { dependencies } = fake(
+      [],
+      [fixture, component, script, 'components/examples/package.json'],
+    );
+    expect(validateInputs(inputs, dependencies)).toEqual([]);
+    const explicit = run(
+      [
+        '--dry-run',
+        '--json',
+        '--ref',
+        'b',
+        '--unit-workspace',
+        'components/examples',
+        '--unit-path',
+        './browser/fixture-support/scripts/chat-stress-cases.test.ts',
+      ],
+      dependencies,
+    );
+    expect(JSON.parse(explicit.output).inputs.unitLanes).toEqual([
+      { workspace: '.', paths: [fixture], config: '' },
+    ]);
+  });
+
   test('an Interborough UI test runs under bunfig.ui.toml, a host test under the default', () => {
     expect(
       deriveInputs(['applications/interborough/src/application/view-frame.test.ts']).unitLanes,
