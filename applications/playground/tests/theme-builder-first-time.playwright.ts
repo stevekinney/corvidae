@@ -352,5 +352,28 @@ test('the preview stays at reading size and variant rows keep space between cont
     const status = await actions.locator('[data-example="segmented-control/counts"]').boundingBox();
     const group = await actions.locator('[data-example="button-group/basic"]').boundingBox();
     expect(status!.y).toBeGreaterThanOrEqual(group!.y + group!.height);
+    if (width === 320) {
+      const banner = page.locator('[data-example="banner/basic"] .cinder-banner');
+      for (const size of ['100%', '200%']) {
+        await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+        const message = banner.locator('.cinder-banner__content');
+        const lines = await message.evaluate((element) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const time = /\d+:\d+\s+[AP]M/.exec(node.textContent ?? '');
+            if (!time) continue;
+            const range = new Range();
+            range.setStart(node, time.index);
+            range.setEnd(node, time.index + time[0].length);
+            return range.getClientRects().length;
+          }
+          throw new Error('The maintenance time is missing.');
+        });
+        expect(lines, `maintenance time at ${size}`).toBe(1);
+        expect(
+          await message.evaluate((element) => element.scrollWidth - element.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
   }
 });
