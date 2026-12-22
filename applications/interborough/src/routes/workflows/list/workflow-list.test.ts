@@ -105,6 +105,25 @@ describe('WorkflowList', () => {
     expect(await findByText('No workflow runs match')).not.toBeNull();
   });
 
+  test('separates the scoped snapshot sentence from its workflow link', async () => {
+    fetchScript.routeJsonRpcMethod('weft.workflows.list', {
+      items: [],
+      total: 0,
+      offset: 0,
+      limit: 50,
+    });
+    const { findByRole } = render(WorkflowListHarness, {
+      props: {
+        client: realClient(),
+        principal: GRANTED_PRINCIPAL,
+        queryClient: newQueryClient(),
+        scopedType: 'order-processing',
+      },
+    });
+    const link = await findByRole('link', { name: 'Open the workflow' });
+    expect(link.parentElement?.textContent).toMatch(/start\.\s+Open the workflow/);
+  });
+
   test('normalizes pagination from the address like the former REST read', async () => {
     resetLocation('/health/runs?limit=1001&offset=1.5');
     fetchScript.routeJsonRpcMethod('weft.workflows.list', {

@@ -417,15 +417,23 @@ test.describe('the bell keeps what is read in the Bureau', () => {
     await expect(page).toHaveURL(/\/hooks$/);
   });
 
-  for (const width of [320, 640]) {
-    test(`notification links stay reachable on a short ${width}px screen`, async ({ page }) => {
-      await resizeAndSettle(
-        page,
-        width === 320 ? { width: 1280, height: 900 } : { width, height: 256 },
-      );
+  for (const { width, resize } of [
+    { width: 320, resize: false },
+    { width: 320, resize: true },
+    { width: 640, resize: false },
+    { width: 844, resize: false },
+    { width: 1280, resize: false },
+  ]) {
+    test(`populated notification links stay reachable at ${width}px${resize ? ' after resize' : ''}`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, resize ? { width: 1280, height: 900 } : { width, height: 256 });
       await page.goto('/agents');
       await bell(page, /^Notifications/).click();
-      if (width === 320) await resizeAndSettle(page, { width, height: 256 });
+      await expect(
+        page.locator('.weft-notification-panel__item').filter({ hasText: MARKER }),
+      ).toHaveCount(2);
+      if (resize) await resizeAndSettle(page, { width, height: 256 });
       const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
       await expect(links.getByRole('link')).toHaveCount(2);
       const focusableCount = await page

@@ -545,7 +545,24 @@
   padding: 0;
   inline-size: 420px;
   max-inline-size: calc(100vw - var(--cinder-space-8));
+  /* The anchored panel opens below the top bar. Leave that bar and its offset in the viewport,
+     including when an open desktop panel is resized to a short phone window. */
+  max-block-size: calc(100dvh - 4rem);
   overflow: auto;
+}
+
+.weft-notification-popover .weft-notification-panel {
+  display: flex;
+  flex-direction: column;
+  max-block-size: inherit;
+}
+
+.weft-notification-popover .weft-notification-panel__list {
+  min-block-size: 0;
+}
+
+.weft-notification-popover :is(.weft-notification-panel__bar, .weft-notification-panel__links) {
+  flex-shrink: 0;
 }
 
 /* The header is 44px: the title with the unread count after it, and Mark all read at the end. */
