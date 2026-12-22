@@ -52,9 +52,12 @@ const breaks: Readonly<Record<Defect, Failures>> = {
   'claim-by-any-machine': { 'simultaneous-claims': 'rival-claim-refused' },
   'registration-by-any-machine': { 'simultaneous-claims': 'loser-cannot-register' },
   'keeps-generation-on-replacement': {
+    'simultaneous-claims': 'refused-registration-takes-no-generation',
     'session-replacement': 'replacement-takes-new-generation',
     'lost-response': 'retried-registration-takes-new-generation',
     'exact-reconnection-identity': 'other-worker-cannot-resume',
+    'cross-principal-refusal': 'refused-registration-takes-no-generation',
+    redaction: 'refused-registration-takes-no-generation',
   },
   'accepts-replaced-heartbeat': { 'session-replacement': 'replaced-heartbeat-refused' },
   'ignores-heartbeat-generation': { 'session-replacement': 'old-generation-heartbeat-refused' },
@@ -79,8 +82,11 @@ const breaks: Readonly<Record<Defect, Failures>> = {
     'transient-disconnection': 'disconnected-worker-refused',
   },
   'resumes-without-echo': {
+    'simultaneous-claims': 'refused-registration-takes-no-generation',
     'lost-response': 'retried-registration-takes-new-generation',
     'exact-reconnection-identity': 'stale-resume-not-honored',
+    'cross-principal-refusal': 'refused-registration-takes-no-generation',
+    redaction: 'refused-registration-takes-no-generation',
   },
   'never-resumes': {
     'transient-disconnection': 'resume-keeps-generation',
@@ -100,10 +106,17 @@ const breaks: Readonly<Record<Defect, Failures>> = {
   'revocation-misses-later-dispatches': {
     'revocation-during-admission': 'revoked-dispatch-refused',
   },
+  'refused-registration-takes-generation': {
+    'simultaneous-claims': 'refused-registration-takes-no-generation',
+    redaction: 'refused-registration-takes-no-generation',
+  },
   'registers-after-revocation': {
     'revocation-during-admission': 'revoked-registration-refused',
   },
-  'heartbeats-after-revocation': { 'revocation-during-admission': 'revoked-heartbeat-refused' },
+  'heartbeats-after-revocation': {
+    'revocation-during-admission': 'revoked-heartbeat-refused',
+    'revocation-during-execution': 'running-revocation-heartbeat-refused',
+  },
   'status-ignores-revocation': {
     'revocation-during-admission': 'binding-revoked',
     'revocation-during-execution': 'binding-revoked',

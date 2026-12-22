@@ -21,6 +21,7 @@ import {
   check,
   checkRedacted,
   installations,
+  isDocumentedRefusal,
   markers,
   type WorkerConformanceCaller,
   type WorkerConformanceInstallation,
@@ -173,9 +174,31 @@ export function createSession(
     return found === undefined ? undefined : status(found);
   }
 
-  async function expectPhase(step: string, identity: Machine, phase: string): Promise<void> {
-    const found = await observe(step, identity);
+  async function expectPhase(
+    step: string,
+    identity: Machine,
+    phase: string,
+    caller: WorkerConformanceCaller = asMachine(identity),
+  ): Promise<void> {
+    const response = await call(step, () => subject.observePairing(caller));
+    const found = response === undefined ? undefined : status(response);
     check(step, found?.state === phase && found.generation === 1, found);
+  }
+
+  /** Runs pairing commands against each other and returns how each was answered. */
+  async function racePairing(
+    step: string,
+    contenders: readonly (readonly [WorkerPairingCommand, WorkerConformanceCaller])[],
+  ): Promise<WorkerConformancePairingResult[]> {
+    const { answers, arrivals } = await world.racePairing(
+      contenders.map(
+        ([command, caller]) =>
+          () =>
+            pair(step, command, caller),
+      ),
+    );
+    check('pairing-commit-barrier-reached', arrivals > 0);
+    return answers;
   }
 
   async function register(
@@ -228,23 +251,52 @@ export function createSession(
     check(step, response.outcome === 'accepted', response);
   }
 
+  /** `codes` names the rejections allowed. Omitted means any code the contract has. */
   async function beatRefused(
     step: string,
     registration: Readonly<{ registrationId: string; generation: number }>,
     sequence: number,
-    codes: readonly string[],
+    codes?: readonly string[],
     identity: Machine = machine,
   ): Promise<void> {
     const response = await heartbeat(step, registration, sequence, identity);
-    check(step, response.outcome === 'rejected' && codes.includes(response.code), response);
+    check(
+      step,
+      response.outcome === 'rejected' && (codes === undefined || codes.includes(response.code)),
+      response,
+    );
   }
+
+  async function registrationRefused(
+    step: string,
+    request: WorkerRegistrationRequest,
+    identity: Machine,
+  ): Promise<void> {
+    const response = await register(step, request, identity);
+    check(step, response.outcome === 'rejected', response);
+  }
+
+  /** Registers again, which must take the generation after `previous`: nothing took one between. */
+  async function nextRegistration(
+    step: string,
+    identity: Machine,
+    previous: Accepted,
+  ): Promise<Accepted> {
+    const next = await registered(step, identity);
+    check(step, next.generation === previous.generation + 1, next);
+    return next;
+  }
+
+  // Each dispatch is its own work, so a host that remembers attempts is not asked to repeat one.
+  let operations = 0;
 
   function requestOf(
     generation: number,
     overrides: Partial<WorkerActivityRequest> = {},
   ): WorkerActivityRequest {
+    operations += 1;
     return {
-      operationId: 'operation-1',
+      operationId: `operation-${operations}`,
       principal: first.ownerId,
       scope: first.scopeId,
       installationId: first.installationId,
@@ -257,7 +309,8 @@ export function createSession(
 
   /** Starts a dispatch without awaiting it. It settles with the answer or with what it threw. */
   function begin(request: WorkerActivityRequest) {
-    const attempt = { engineActivityId: 'activity-1', attemptNumber: 1 };
+    const attempt = { engineActivityId: `activity-${operations}`, attemptNumber: operations };
+    world.dispatching(request, attempt);
     return subject.dispatch(request, attempt).then(
       (result) => ({ result: result as DispatchOutcome, error: undefined }),
       (error: unknown) => ({ result: undefined, error }),
@@ -285,6 +338,7 @@ export function createSession(
     check(
       step,
       result?.dispatched === false &&
+        isDocumentedRefusal(result) &&
         (outcome === undefined || result.outcome === outcome) &&
         (reason === undefined || result.reason === reason),
       result ?? String(error),
@@ -322,6 +376,9 @@ export function createSession(
     heartbeat,
     beat,
     beatRefused,
+    racePairing,
+    registrationRefused,
+    nextRegistration,
     requestOf,
     begin,
     dispatch,

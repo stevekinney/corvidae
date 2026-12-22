@@ -5,7 +5,14 @@
  * @module worker-testing-scenarios
  */
 
-import { bounded, check, checkRedacted, markers, textOf } from './worker-testing-harness.ts';
+import {
+  bounded,
+  check,
+  checkRedacted,
+  isDocumentedRefusal,
+  markers,
+  textOf,
+} from './worker-testing-harness.ts';
 import {
   asMachine,
   asOwner,
@@ -50,11 +57,9 @@ async function pairingOnce(session: Session): Promise<void> {
 }
 
 async function simultaneousClaims(session: Session): Promise<void> {
-  const contenders = [machine, rival];
-  const starts = await Promise.all(
-    contenders.map((identity) =>
-      session.pair('one-identity-admitted', startOf(identity), asMachine(identity)),
-    ),
+  const starts = await session.racePairing(
+    'one-identity-admitted',
+    [machine, rival].map((identity) => [startOf(identity), asMachine(identity)] as const),
   );
   check('one-identity-admitted', starts.filter(({ ok }) => ok).length === 1, starts);
   const winner = starts[0]?.ok ? machine : rival;
@@ -64,19 +69,19 @@ async function simultaneousClaims(session: Session): Promise<void> {
   await session.accept('confirm-accepted', confirmOf(winner), asOwner(first, winner.attemptId));
   // The loser claims the winner's attempt while the winner claims it twice at once.
   const impostor = { ...loser, attemptId: winner.attemptId };
-  const claims = await Promise.all(
-    [impostor, winner, winner].map((identity) =>
-      session.pair('one-claim-admitted', claimOf(winner), asMachine(identity)),
-    ),
+  const claims = await session.racePairing(
+    'one-claim-admitted',
+    [impostor, winner, winner].map((identity) => [claimOf(winner), asMachine(identity)] as const),
   );
   check('rival-claim-refused', !claims[0]?.ok, claims);
   check('one-claim-admitted', claims.filter(({ ok }) => ok).length === 1, claims);
   await session.expectPhase('binding-active', winner, 'active');
-  const stolen = await session.register('loser-cannot-register', requestFor(first), impostor);
-  check('loser-cannot-register', stolen.outcome === 'rejected', stolen);
   const registration = await session.registered('registration-accepted', winner);
   await session.beat('first-heartbeat-accepted', registration, 1, winner);
+  await session.registrationRefused('loser-cannot-register', requestFor(first), impostor);
+  await session.beat('refused-registration-keeps-session', registration, 2, winner);
   await session.dispatched('paired-dispatch-accepted', registration.generation);
+  await session.nextRegistration('refused-registration-takes-no-generation', winner, registration);
 }
 
 const REPLACED = ['stale_generation', 'not_active', 'wrong_registration'] as const;
@@ -127,7 +132,8 @@ async function lostResponse(session: Session): Promise<void> {
   // The answer to this claim is discarded, as when the connection drops after the commit.
   await session.pair('claim-accepted', claimOf(machine), asMachine(machine));
   const retry = await session.pair('retried-claim-refused', claimOf(machine), asMachine(machine));
-  check('retried-claim-refused', !retry.ok && retry.code === 'state', retry);
+  // Any refusal code: a host may collapse them for a caller it does not trust.
+  check('retried-claim-refused', !retry.ok, retry);
   await session.expectPhase('lost-claim-committed', machine, 'active');
   const lost = await session.registered('registration-accepted', machine);
   const retried = await session.registered('retried-registration-accepted', machine);
@@ -214,23 +220,22 @@ async function revocationDuringAdmission(session: Session): Promise<void> {
   const { result } = await whileParked(session, 'admit', registration.generation, () =>
     revoke(session),
   );
+  // A host that learns of the revocation between `admit` and `start` may refuse for any reason.
   check(
     'revoked-during-admission-refused',
-    result?.dispatched === false && result.outcome === 'revoked',
+    result?.dispatched === false && isDocumentedRefusal(result),
     result,
   );
-  await session.refused(
-    'revoked-dispatch-refused',
-    session.requestOf(registration.generation),
-    'revoked',
-  );
-  const again = await session.register('revoked-registration-refused', requestFor(first), machine);
-  check('revoked-registration-refused', again.outcome === 'rejected', again);
-  await session.beatRefused('revoked-heartbeat-refused', registration, 2, [
-    'not_active',
-    'wrong_registration',
-  ]);
-  await session.expectPhase('binding-revoked', machine, 'revoked');
+  await session.refused('revoked-dispatch-refused', session.requestOf(registration.generation));
+  await session.registrationRefused('revoked-registration-refused', requestFor(first), machine);
+  await session.beatRefused('revoked-heartbeat-refused', registration, 2);
+  await bindingRevoked(session);
+}
+
+/** Read as the owner: a control plane may stop answering a revoked machine's proof. */
+function bindingRevoked(session: Session): Promise<void> {
+  const owner = asOwner(first, machine.attemptId);
+  return session.expectPhase('binding-revoked', machine, 'revoked', owner);
 }
 
 async function revocationDuringExecution(session: Session): Promise<void> {
@@ -239,29 +244,31 @@ async function revocationDuringExecution(session: Session): Promise<void> {
     const before = context.currentAuthority();
     check('running-authority-held', before.ok, before);
     await revoke(session);
+    // A host learns of a revocation by asking: it has, once this heartbeat is answered.
+    await session.beatRefused('running-revocation-heartbeat-refused', registration, 2);
     const after = context.currentAuthority();
-    check('running-authority-revoked', !after.ok && after.outcome === 'revoked', after);
+    check('running-authority-revoked', !after.ok && isDocumentedRefusal(after), after);
   });
-  await session.expectPhase('binding-revoked', machine, 'revoked');
+  await bindingRevoked(session);
 }
 
 async function crossPrincipalRefusal(session: Session): Promise<void> {
   const registration = await session.ready();
   await session.paired(otherMachine);
-  const foreign = await session.register(
+  await session.registrationRefused(
     'foreign-registration-refused',
     requestFor(first, { workerId: 'worker-2' }),
     otherMachine,
   );
-  check('foreign-registration-refused', foreign.outcome === 'rejected', foreign);
+  await session.beat('refused-registration-keeps-session', registration, 2);
   await session.beatRefused(
     'foreign-heartbeat-refused',
     registration,
-    2,
+    3,
     ['wrong_registration', 'not_active'],
     otherMachine,
   );
-  await session.beat('foreign-heartbeat-had-no-effect', registration, 2);
+  await session.beat('foreign-heartbeat-had-no-effect', registration, 3);
   const stolen = await session.pair(
     'foreign-revoke-refused',
     revokeOf(first),
@@ -281,6 +288,7 @@ async function crossPrincipalRefusal(session: Session): Promise<void> {
     session.requestOf(generation, { scope: second.scopeId }),
   );
   await session.dispatched('own-dispatch-accepted', generation);
+  await session.nextRegistration('refused-registration-takes-no-generation', machine, registration);
 }
 
 async function redaction(session: Session): Promise<void> {
@@ -288,24 +296,22 @@ async function redaction(session: Session): Promise<void> {
   const extended = { ...startOf(machine), code: markers.input };
   const malformed = await session.pair('malformed-pairing-refused', extended, asMachine(machine));
   check('malformed-pairing-refused', !malformed.ok, malformed);
-  await session.paired();
-  const secretShaped = await session.register(
+  const live = await session.ready();
+  await session.registrationRefused(
     'secret-shaped-registration-refused',
     requestFor(first, { deployment: { name: markers.input, buildId: 'build-1' } }),
     machine,
   );
-  check(
-    'secret-shaped-registration-refused',
-    secretShaped.outcome === 'rejected' && secretShaped.code === 'invalid_registration',
-    secretShaped,
+  await session.beat('refused-registration-keeps-session', live, 2);
+  const registration = await session.nextRegistration(
+    'refused-registration-takes-no-generation',
+    machine,
+    live,
   );
-  const registration = await session.registered('registration-accepted', machine);
-  await session.beat('first-heartbeat-accepted', registration, 1);
+  await session.beat('next-heartbeat-accepted', registration, 1);
   session.world.faults.startThrows = true;
-  const failed = await session.dispatch(
-    'failing-dispatch-settled',
-    session.requestOf(registration.generation),
-  );
+  const failing = session.requestOf(registration.generation);
+  const failed = await session.dispatch('failing-dispatch-settled', failing);
   checkRedacted('dispatch-error-redacted', failed.error);
   const record = await session.call('public-record-read', async () => {
     const found = await session.subject.publicRecord();
@@ -319,7 +325,7 @@ async function redaction(session: Session): Promise<void> {
   check('summaries-name-installation', summaries.includes(first.installationId));
   check('summaries-hide-credential-handle', !summaries.includes(first.keyId));
   check('errors-reported', textOf(record.errors).length > 0);
-  check('traces-name-operation', textOf(record.traces).includes('operation-1'));
+  check('traces-name-operation', textOf(record.traces).includes(failing.operationId));
 }
 
 /** Every scenario with the steps that run it, in the order they are listed. */
@@ -356,7 +362,7 @@ export const scenarioDefinitions: readonly ScenarioDefinition[] = [
     name: 'lost-response',
     finalState: 'the lost claim is active and the retried registration is live',
     effectCount: 1,
-    safeRefusal: 'a retried claim is state and a retransmitted heartbeat is stale_sequence',
+    safeRefusal: 'a retried claim is not ok and a retransmitted heartbeat is stale_sequence',
     run: lostResponse,
   },
   {
@@ -377,14 +383,14 @@ export const scenarioDefinitions: readonly ScenarioDefinition[] = [
     name: 'revocation-during-admission',
     finalState: 'the binding is revoked and nothing started',
     effectCount: 0,
-    safeRefusal: 'dispatch is revoked, and registration and heartbeat are rejected',
+    safeRefusal: 'dispatch is refused, and registration and heartbeat are rejected',
     run: revocationDuringAdmission,
   },
   {
     name: 'revocation-during-execution',
     finalState: 'the binding is revoked while one attempt had started',
     effectCount: 1,
-    safeRefusal: 'the running attempt reads its authority as revoked',
+    safeRefusal: 'after a heartbeat the running attempt reads its authority as refused',
     run: revocationDuringExecution,
   },
   {

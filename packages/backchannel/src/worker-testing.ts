@@ -74,23 +74,35 @@ async function runScenario(
   definition: (typeof scenarioDefinitions)[number],
   signal: AbortSignal | undefined,
 ): Promise<WorkerConformanceResult> {
-  const { name: scenario } = definition;
+  const { name: scenario, effectCount } = definition;
   const world = createWorld();
-  let subject: WorkerConformanceSubject | undefined;
+  // Kept apart from the awaited result, so a subject that arrives after an abort is still disposed.
+  let creation: Promise<WorkerConformanceSubject> | undefined;
+  let disposal: Promise<void> | undefined;
+  // Once per subject, and a `dispose` that throws or returns no promise becomes this promise.
+  const disposeOnce = (made: WorkerConformanceSubject): Promise<void> =>
+    (disposal ??= (async () => made.dispose())());
+  const startCreation = () => (creation = (async () => create(world.environment))());
+  // Counted again after each later call, which can start work that was refused.
+  const countEffects = (step: string) => {
+    const starts = world.starts();
+    check(step, starts === effectCount, starts);
+    check('started-work-matches-dispatch', world.startedOnlyDispatched());
+  };
   try {
-    const made = await bounded('subject-created', async () => create(world.environment), signal);
-    subject = made;
+    const made = await bounded('subject-created', startCreation, signal);
     await definition.run(createSession(made, world, signal));
-    const { starts } = world.effects;
-    check('effect-count', starts === definition.effectCount, starts);
+    countEffects('effect-count');
     const record = await bounded('public-record-read', () => made.publicRecord(), signal);
     checkRedacted('proof-redacted', record);
-    await bounded('subject-disposed', () => made.dispose(), signal);
+    countEffects('effect-count-after-record');
+    await bounded('subject-disposed', () => disposeOnce(made), signal);
+    countEffects('effect-count-after-disposal');
     return { scenario, passed: true };
   } catch (error) {
     world.releaseAll();
-    // The scenario has already failed, so a failing or hanging cleanup cannot add to it.
-    void subject?.dispose().catch(() => undefined);
+    // The scenario has already failed, so this is not awaited and its failure is not reported.
+    void creation?.then(disposeOnce).catch(() => undefined);
     if (error instanceof ConformanceFailure) {
       return { scenario, passed: false, step: error.step, detail: error.detail };
     }

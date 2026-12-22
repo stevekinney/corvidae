@@ -59,6 +59,7 @@ export type Defect =
   | 'executes-after-revocation'
   | 'revocation-misses-later-dispatches'
   | 'registers-after-revocation'
+  | 'refused-registration-takes-generation'
   | 'heartbeats-after-revocation'
   | 'status-ignores-revocation'
   | 'frozen-running-authority'
@@ -122,8 +123,10 @@ export function createMemorySubject(
         return found && { revision: String(found.revision), record: found.record };
       },
       commit: async ({ installationId }, expected, record) => {
-        const found = pairings.get(installationId);
         const unfenced = is(commandKind === 'start' ? 'unfenced-start' : 'unfenced-claim');
+        await environment.beforePairingCommit();
+        // Read after the wait, so a fenced commit sees what the other command wrote.
+        const found = pairings.get(installationId);
         if (!unfenced && (found && String(found.revision)) !== expected) return false;
         pairings.set(installationId, { revision: (found?.revision ?? 0) + 1, record });
         return true;
@@ -221,8 +224,12 @@ export function createMemorySubject(
 
   function rejected(
     code: Extract<WorkerRegistrationResponse, { outcome: 'rejected' }>['code'],
+    installationId: string,
   ): WorkerRegistrationResponse {
     refuse(`registration refused: ${code}`);
+    if (is('refused-registration-takes-generation')) {
+      highWater.set(installationId, (highWater.get(installationId) ?? 0) + 1);
+    }
     return { version: 1, kind: 'worker-registration-response', outcome: 'rejected', code };
   }
 
@@ -231,7 +238,7 @@ export function createMemorySubject(
     const parsed = parseWorkerRegistrationRequest(request);
     if (!parsed.ok && !is('accepts-secret-shaped-input')) {
       if (is('keeps-rejected-input')) errors.push(request);
-      return rejected('invalid_registration');
+      return rejected('invalid_registration', caller.authority.installationId);
     }
     const value = parsed.ok
       ? parsed.value
@@ -256,7 +263,7 @@ export function createMemorySubject(
       value.installationId === installationId &&
       (authorizeWorkerPairing(record, actor, record.generation) ||
         (is('registers-after-revocation') && record.state === 'revoked'));
-    if (!permitted) return rejected('binding_not_permitted');
+    if (!permitted) return rejected('binding_not_permitted', installationId);
     return accept(value, installationId, installation.scopeId);
   };
 

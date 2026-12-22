@@ -95,9 +95,17 @@ export type WorkerConformanceEnvironment = Readonly<{
   }>;
   /**
    * The engine of one installation. A dispatch asks its `admit`, reads authority again once that
-   * answers and only then calls its `start`. Every `start` is counted as an effect.
+   * answers and only then calls its `start`. Every `start` is counted as an effect, and must carry
+   * the request and attempt of a dispatch for that installation.
    */
   adapterFor: (installationId: string) => WorkerEngineAdapter;
+  /**
+   * Await this between reading a pairing record and the conditional write that depends on it. It
+   * returns at once unless a scenario is racing pairing commands, and then holds each one until
+   * all of them have got this far or answered. A host that serializes them with a lock awaits it
+   * before taking the lock.
+   */
+  beforePairingCommit: () => Promise<void>;
 }>;
 
 /**
@@ -179,7 +187,49 @@ export const markers = {
   input: 'sk-conformance-rejected-input-secret',
 } as const;
 
-/** Reads every string a value holds, including what `JSON.stringify` would drop. */
+/** The outcome each refusal reason belongs to, as the contract's table pairs them. */
+const outcomeOfReason = {
+  grant_revoked: 'revoked',
+  grant_principal_mismatch: 'revoked',
+  grant_scope_mismatch: 'revoked',
+  grant_activity_missing: 'revoked',
+  grant_capability_missing: 'revoked',
+  grant_connection_missing: 'revoked',
+  grant_billing_missing: 'revoked',
+  connection_revoked: 'revoked',
+  local_permission_disabled: 'revoked',
+  scope_changed: 'changed',
+  installation_changed: 'changed',
+  generation_changed: 'changed',
+  connection_revision_changed: 'changed',
+  registration_missing: 'changed',
+  heartbeat_stale: 'offline',
+  connection_offline: 'offline',
+  no_capacity: 'capacity-limited',
+  connection_exhausted: 'capacity-limited',
+  unsafe_request: 'unavailable',
+  unknown_feature: 'unavailable',
+  connection_unknown: 'unavailable',
+  worker_not_active: 'unavailable',
+  worker_draining: 'unavailable',
+  activity_not_accepted: 'unavailable',
+  runtime_unsupported: 'unavailable',
+  capability_unavailable: 'unavailable',
+  connection_not_verified: 'unavailable',
+  no_candidates: 'unavailable',
+} as const satisfies Record<WorkerRefusalReason, WorkerRefusalOutcome>;
+
+/** Whether a value is an outcome and reason the contract allows together. */
+export function isDocumentedRefusal(value: object): boolean {
+  const { outcome, reason } = value as { outcome?: unknown; reason?: unknown };
+  return (
+    typeof reason === 'string' &&
+    Object.hasOwn(outcomeOfReason, reason) &&
+    outcomeOfReason[reason as WorkerRefusalReason] === outcome
+  );
+}
+
+/** Reads every string a value holds, including what serializing it would print. */
 export function textOf(value: unknown, seen = new Set<unknown>()): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'symbol') return String(value);
@@ -189,13 +239,21 @@ export function textOf(value: unknown, seen = new Set<unknown>()): string {
   return objectText(value, seen);
 }
 
-/** A collection's members, or the names and values of an object's own properties. */
+/** What `toJSON` prints, a collection's members and the object's own properties. */
 function objectText(value: object, seen: Set<unknown>): string {
-  if (value instanceof Map || value instanceof Set) return textOf([...value], seen);
+  const parts: string[] = [];
+  // A URL, a date or a class that hides its fields.
+  const toJSON: unknown = Reflect.get(value, 'toJSON');
+  if (typeof toJSON === 'function') parts.push(textOf(toJSON.call(value), seen));
+  // A Map, a Set or Headers.
+  if (Symbol.iterator in value && !Array.isArray(value)) {
+    parts.push(textOf([...(value as Iterable<unknown>)], seen));
+  }
   const own = Object.getOwnPropertyNames(value);
   // An array's `length` would make an empty list read as text.
   const keys = Array.isArray(value) ? own.filter((key) => key !== 'length') : own;
-  return keys.flatMap((key) => [key, textOf(Reflect.get(value, key), seen)]).join('\n');
+  parts.push(...keys.flatMap((key) => [key, textOf(Reflect.get(value, key), seen)]));
+  return parts.filter(Boolean).join('\n');
 }
 
 /** Removes planted secrets from a failure detail. */
@@ -239,13 +297,28 @@ function createGate(): Gate {
   };
 }
 
-/** The clock, the engines and the effect count of one scenario. */
+/** One piece of work, as an installation's engine is given it, in a form that compares by value. */
+function workOf(
+  installationId: string,
+  request: WorkerActivityRequest,
+  attempt: WorkerActivityAttempt,
+): string {
+  return JSON.stringify([installationId, request, attempt], (_, entry: unknown) =>
+    typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+      ? Object.fromEntries(Object.entries(entry).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+      : entry,
+  );
+}
+
+/** The clock, the engines, the effects and the pairing race of one scenario. */
 export function createWorld() {
   let now = workerConformanceVectors.registrationResponse.registeredAt;
   const gates = new Map<'admit' | 'start', Gate>();
-  const held: Gate[] = [];
-  const effects = { starts: 0 };
+  const held: Readonly<{ release: () => void }>[] = [];
+  const started: string[] = [];
+  const dispatched = new Set<string>();
   const faults = { startThrows: false };
+  let arrive: (() => Promise<void>) | undefined;
 
   async function reach(point: 'admit' | 'start', context: WorkerAdapterContext): Promise<void> {
     const gate = gates.get(point);
@@ -254,9 +327,9 @@ export function createWorld() {
     await gate.pause(context);
   }
 
-  const adapter: WorkerEngineAdapter = {
-    start: async (_request, _attempt, context) => {
-      effects.starts += 1;
+  const engineOf = (installationId: string): WorkerEngineAdapter => ({
+    start: async (request, attempt, context) => {
+      started.push(workOf(installationId, request, attempt));
       await reach('start', context);
       if (faults.startThrows) throw new Error(markers.adapterError);
     },
@@ -272,21 +345,54 @@ export function createWorld() {
     }),
     cancel: async () => undefined,
     drain: async () => undefined,
-  };
+  });
 
   const environment: WorkerConformanceEnvironment = {
     now: () => now,
     installations,
     heartbeatPolicy: workerConformanceVectors.registrationResponse.heartbeat,
-    adapterFor: () => adapter,
+    adapterFor: engineOf,
+    beforePairingCommit: async () => arrive?.(),
   };
 
   return {
     environment,
-    effects,
     faults,
     advance(milliseconds: number): void {
       now += milliseconds;
+    },
+    /** How many times an engine was asked to start. */
+    starts: (): number => started.length,
+    /** Records a dispatch, which is the only work an engine may then be asked to start. */
+    dispatching(request: WorkerActivityRequest, attempt: WorkerActivityAttempt): void {
+      dispatched.add(workOf(request.installationId, request, attempt));
+    },
+    /** Whether every start carried a dispatch's own installation, request and attempt. */
+    startedOnlyDispatched: (): boolean => started.every((work) => dispatched.has(work)),
+    /**
+     * Makes pairing calls race: each is held before its write until all of them have got there or
+     * answered. `arrivals` counts the calls that got there.
+     */
+    async racePairing<Value>(calls: readonly (() => Promise<Value>)[]) {
+      const released = Promise.withResolvers<void>();
+      const release = () => {
+        arrive = undefined;
+        released.resolve();
+      };
+      held.push({ release });
+      let waiting = calls.length;
+      let arrivals = 0;
+      const count = () => {
+        waiting -= 1;
+        if (waiting === 0) release();
+      };
+      arrive = () => {
+        arrivals += 1;
+        count();
+        return released.promise;
+      };
+      const answers = await Promise.all(calls.map((call) => call().finally(count)));
+      return { answers, arrivals };
     },
     /** Parks the next engine call of this kind until released. */
     hold(point: 'admit' | 'start'): Gate {
