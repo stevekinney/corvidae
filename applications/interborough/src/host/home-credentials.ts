@@ -101,15 +101,19 @@ function olderRecordRemover(bungalow: HomeCredentialsOptions['bungalow']) {
   return async (name: string): Promise<void> => {
     const file = await bungalow.deploymentSecrets.read(name);
     if (file !== undefined && file !== '') await bungalow.deploymentSecrets.write(name, '');
-    for (let attempt = 1; (await secrets.read(name)) !== undefined; attempt += 1) {
-      if ((await secrets.read(name)) === '') return;
+    let failure: unknown;
+    for (let attempt = 0; attempt <= REMOVAL_ATTEMPTS; attempt += 1) {
+      const published = await secrets.read(name);
+      if (published === undefined || published === '') return;
+      if (attempt === REMOVAL_ATTEMPTS) break;
       try {
         await secrets.write(name, '');
       } catch (error) {
         // The configuration moved under the publication: read it again.
-        if (attempt >= REMOVAL_ATTEMPTS) throw error;
+        failure = error;
       }
     }
+    throw failure ?? new Error('An older sign-in record is still published.');
   };
 }
 
