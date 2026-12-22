@@ -5,11 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
-import {
-  checkRootRegistries,
-  ROOT_REGISTRIES_COMMAND,
-  writeRootRegistries,
-} from './generate-root-registries.ts';
+import { planRootRegistries, ROOT_REGISTRIES_COMMAND } from './generate-root-registries.ts';
 
 import { familyPackageRoots } from './lib/component-families.ts';
 
@@ -103,7 +99,8 @@ afterAll(() => {
 
 describe('root registries', () => {
   test('the checked-in src/index.ts and src/styles/components.css are current', async () => {
-    expect(await checkRootRegistries(packageRoot)).toEqual([]);
+    const { issues } = await planRootRegistries(packageRoot);
+    expect(issues).toEqual([]);
   });
 
   test('two components added in parallel each change the registries only by regeneration', async () => {
@@ -113,21 +110,19 @@ describe('root registries', () => {
     addComponent(beta, 'zz-drift-beta', 'ZzDriftBeta');
 
     // A component directory the registries do not list yet is drift that `--check` reports.
-    for (const root of [alpha, beta]) {
-      const issues = await checkRootRegistries(root, families);
-      expect(issues.map((issue) => issue.file).toSorted()).toEqual(
-        [INDEX, COMPONENTS_CSS].toSorted(),
-      );
-      expect(issues[0]?.reason).toContain(ROOT_REGISTRIES_COMMAND);
-    }
-
     for (const [root, name, pascal] of [
       [alpha, 'drift-alpha', 'DriftAlpha'],
       [beta, 'zz-drift-beta', 'ZzDriftBeta'],
     ] as const) {
-      const written = await writeRootRegistries(root, families);
+      const { issues, write } = await planRootRegistries(root, families);
+      expect(issues.map((issue) => issue.file).toSorted()).toEqual(
+        [INDEX, COMPONENTS_CSS].toSorted(),
+      );
+      expect(issues[0]?.reason).toContain(ROOT_REGISTRIES_COMMAND);
+      const written = write();
       expect(written.toSorted()).toEqual([INDEX, COMPONENTS_CSS].toSorted());
-      expect(await checkRootRegistries(root, families)).toEqual([]);
+      const fresh = await planRootRegistries(root, families);
+      expect(fresh.issues).toEqual([]);
       expect(addedLines(baseIndex, read(root, INDEX))).toEqual([
         `export { default as ${pascal} } from './components/${name}/index.ts';`,
         `export type { ${pascal}Props } from './components/${name}/index.ts';`,
@@ -157,11 +152,11 @@ describe('root registries', () => {
       css.replace(tooltip, '').replace(first, tooltip + first),
     );
 
-    const issues = await checkRootRegistries(root, families);
+    const { issues, write } = await planRootRegistries(root, families);
     expect(issues.map((issue) => issue.file).toSorted()).toEqual(
       [INDEX, COMPONENTS_CSS].toSorted(),
     );
-    await writeRootRegistries(root, families);
+    write();
     expect(read(root, INDEX)).toBe(index);
     expect(read(root, COMPONENTS_CSS)).toBe(css);
   });
@@ -174,7 +169,7 @@ describe('root registries', () => {
       join(root, CSS_ORDER),
       JSON.stringify(order.filter((path) => path !== '../components/unplaced/unplaced.css')),
     );
-    expect(await throwingRejectionOf(checkRootRegistries(root, families))).toThrow(
+    expect(await throwingRejectionOf(planRootRegistries(root, families))).toThrow(
       'does not place ../components/unplaced/unplaced.css',
     );
   });

@@ -5,7 +5,9 @@
 </script>
 
 <script lang="ts">
-  import { Activity, ClipboardCheck, House } from '@lucide/svelte';
+  import Activity from '@lucide/svelte/icons/activity';
+  import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+  import House from '@lucide/svelte/icons/house';
   import { Sidebar, SideNavigation } from '@lostgradient/cinder';
 </script>
 
