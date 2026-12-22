@@ -63,6 +63,34 @@ export function createWorkspaceRevalidation(
   };
 }
 
+/**
+ * A request whose body ends only while `revalidate` still holds. A body arrives as slowly as its
+ * sender likes, so a caller admitted on the headers can lose its authority before the last byte.
+ * Whoever reads the body gets an error at its end in place of a whole body, and so has nothing to
+ * act on. Nothing is buffered, so each reader's own size limit applies as before. A request with no
+ * body is returned as it is: nothing waits between its admission and its handler.
+ *
+ * @example
+ * ```ts
+ * import { revalidateAfterBody } from '@lostgradient/backchannel';
+ *
+ * const request = new Request('http://localhost/write', { method: 'POST', body: 'value' });
+ * const judged = revalidateAfterBody(request, async () => false);
+ * console.log(await judged.text().catch(() => 'refused')); // refused
+ * ```
+ */
+export function revalidateAfterBody(request: Request, revalidate: () => Promise<boolean>): Request {
+  if (request.body === null) return request;
+  const body = request.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      async flush() {
+        if (!(await revalidate())) throw new Error('Workspace membership required');
+      },
+    }),
+  );
+  return new Request(request, { body });
+}
+
 /** Check immediately before returning a response and before releasing each buffered body chunk. */
 export async function guardWorkspaceResponse(
   response: Response,
