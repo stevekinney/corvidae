@@ -93,6 +93,12 @@
   const collapsedLayout = $derived(
     phoneViewport.current && flow.phase !== 'back' && flow.phase !== 'unconfirmed',
   );
+  let detailsOpen = $state(false);
+  $effect(() => {
+    if (labels.length === 0 || flow.phase === 'back' || flow.phase === 'unconfirmed') {
+      detailsOpen = false;
+    }
+  });
 
   let notice: HTMLDivElement | undefined = $state();
   let noticeHeight = $state(0);
@@ -189,7 +195,7 @@
       </Banner>
     {:else if collapsedLayout}
       <div class="weft-settings-restart__disclosure" data-testid="settings-restart-summary">
-        <details>
+        <details bind:open={detailsOpen}>
           <summary>{copy.title(labels.length)}</summary>
           <p>{@render message()}</p>
         </details>

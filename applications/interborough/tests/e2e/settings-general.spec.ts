@@ -108,6 +108,38 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
   }
 });
 
+test('the restart details keep their choice across widths and reset after the changes clear', async ({
+  page,
+}) => {
+  await openGeneral(page);
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  const banner = page.getByTestId('settings-restart-summary');
+  const details = banner.locator('details');
+  const summary = details.locator('summary');
+  await expect(details).not.toHaveAttribute('open');
+  await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await expect(banner).toContainText('1 change waits for a restart');
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  await expect(details).toHaveAttribute('open', '');
+  await summary.click();
+  await expect(details).not.toHaveAttribute('open');
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  await expect(details).not.toHaveAttribute('open');
+  await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+  await banner.getByRole('button', { name: 'Revert 1 change' }).click();
+  await expect(banner).toHaveCount(0);
+  const toast = page.locator('.cinder-toast', {
+    hasText: 'Reverted 1 change. Nothing needs a restart.',
+  });
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(banner).toBeVisible();
+  await expect(details).not.toHaveAttribute('open');
+});
+
 test('the phone notice does not cover the Embedder description when Advanced opens', async ({
   page,
 }) => {
