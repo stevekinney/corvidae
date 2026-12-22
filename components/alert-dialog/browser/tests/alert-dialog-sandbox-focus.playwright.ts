@@ -34,6 +34,9 @@ for (const framed of [true, false]) {
       // Not `toBeHidden`: the dialog is still modal while it fades, and returns focus once closed.
       await expect(target.locator('dialog[open]')).toHaveCount(0);
       await expect(trigger).toBeFocused();
+      // Chromium delivers the native `close` event with the next frame, and the dialog returns
+      // focus again there, which would take it back from the next trigger.
+      await target.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     }
     await expect(target.getByTestId('alert-last-action')).toHaveText('kept');
     expect(diagnostics).toEqual([]);
