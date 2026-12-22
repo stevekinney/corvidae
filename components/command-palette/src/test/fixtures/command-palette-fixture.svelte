@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { CommandPaletteProps } from '../../components/command-palette/command-palette.types.ts';
+
   export type CommandPaletteFixtureItem = {
     value: string;
     label: string;
@@ -12,7 +14,10 @@
     filters?: boolean;
     onClosed?: () => void;
     onSelected?: (value: string) => void;
-  };
+  } & Pick<
+    CommandPaletteProps,
+    'status' | 'listLabel' | 'closeButtonVisible' | 'escapeHint' | 'onShiftEnter'
+  >;
 </script>
 
 <script lang="ts">
@@ -31,6 +36,7 @@
     filters = false,
     onClosed,
     onSelected,
+    ...paletteProps
   }: CommandPaletteFixtureProps = $props();
 
   let open = $state(untrack(() => initialOpen));
@@ -94,6 +100,7 @@
   bind:query
   label="Fixture palette"
   {triggerRef}
+  {...paletteProps}
   {...onClosed !== undefined ? { onClose: onClosed } : {}}
 >
   {#snippet items({ query: snippetQuery })}

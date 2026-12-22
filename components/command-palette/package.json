@@ -35,6 +35,8 @@
     "@lostgradient/command-menu": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/kbd": "workspace:*",
+    "@lostgradient/spinner": "workspace:*",
+    "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {
