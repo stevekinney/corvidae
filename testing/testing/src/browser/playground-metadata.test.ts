@@ -45,8 +45,9 @@ test('plan only when the checkout has no local catalog or cache entries to resto
     expect(mayNeedColdCatalog(root, environment)).toBe(true);
     writeFileSync(join(cache, 'entry'), '');
     expect(mayNeedColdCatalog(root, environment)).toBe(false);
-    mkdirSync(join(owner, '.metadata'));
-    writeFileSync(join(owner, '.metadata/components.json'), '{}');
+    const catalog = join(owner, '.metadata');
+    mkdirSync(catalog);
+    writeFileSync(join(catalog, 'components.json'), '{}');
     expect(mayNeedColdCatalog(root, {})).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
