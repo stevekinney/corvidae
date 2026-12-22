@@ -904,8 +904,7 @@ async function seedOwnedSampleWorld(
     clockStandsStill: options.realNow !== undefined,
     home,
     runtime: storyRuntime,
-    displayClock:
-      options.realNow === undefined ? undefined : storyDisplayClock(storyRuntime, options.realNow),
+    displayClock: options.realNow === undefined ? undefined : storyDisplayClock(storyRuntime),
     generateWorkflowId: sampleIdentifiers.generateWorkflowId,
     director: { scene: {} },
     onStep: (name) => {

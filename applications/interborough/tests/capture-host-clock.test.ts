@@ -75,7 +75,7 @@ describe('the Chat host in a capture (COR-3319)', () => {
     let real = 0;
     const seed = createThawableClock(() => real);
     const runtime = createOffsetRuntime(1_000_000, { realNow: seed.now });
-    const display = storyDisplayClock(runtime, seed.now);
+    const display = storyDisplayClock(runtime);
     expect(display.now()).toBe(1_000_000);
     runtime.setTime(2_000_000);
     runtime.advance(400);
@@ -85,6 +85,28 @@ describe('the Chat host in a capture (COR-3319)', () => {
     real += 60_000;
     expect(runtime.clock.now()).toBe(2_060_400);
     expect(display.now()).toBe(2_000_400);
+  });
+
+  test('the sample world’s display clock reads one instant while real time passes between two reads', () => {
+    // A real clock that moves 1 ms on every read, so a reading taken from two of them is off by one.
+    let reads = 0;
+    const seed = createThawableClock(() => 1_000_000 + reads++);
+    const runtime = createOffsetRuntime(0, { realNow: seed.now });
+    const display = storyDisplayClock(runtime);
+    runtime.setTime(SAMPLE_NOW_MILLISECONDS);
+    seed.thaw();
+    const threeReads = () => [display.now(), Date.parse(display.nowISO()), display.now()];
+    const at = (instant: number) => [instant, instant, instant];
+
+    expect(threeReads()).toEqual(at(SAMPLE_NOW_MILLISECONDS));
+    runtime.advance(400);
+    expect(threeReads()).toEqual(at(SAMPLE_NOW_MILLISECONDS + 400));
+    runtime.setTime(SAMPLE_NOW_MILLISECONDS + 60_000);
+    expect(threeReads()).toEqual(at(SAMPLE_NOW_MILLISECONDS + 60_000));
+    runtime.hold(SAMPLE_NOW_MILLISECONDS + 120_000);
+    expect(threeReads()).toEqual(at(SAMPLE_NOW_MILLISECONDS + 120_000));
+    runtime.resume();
+    expect(threeReads()).toEqual(at(SAMPLE_NOW_MILLISECONDS + 120_000));
   });
 
   test('the Codex host folder is as long as the temporary one it replaces', async () => {
