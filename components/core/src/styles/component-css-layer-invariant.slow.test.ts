@@ -120,8 +120,9 @@ function describeShape(source: string, file: string): string {
 }
 
 async function isWrapped(file: string): Promise<boolean> {
-  const source = await Bun.file(join(repoRoot, file)).text();
-  return isSingleComponentLayer(parse(source, { from: file }));
+  const path = join(repoRoot, file);
+  const source = await Bun.file(path).text();
+  return isSingleComponentLayer(parse(source, { from: path }));
 }
 
 describe('component CSS @layer invariant', () => {
