@@ -253,13 +253,7 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
-import {
-  createBureauDefinitionEditors,
-  definitionDigest,
-  definitionEditorKey,
-  editorOfActor,
-  UNKNOWN_EDITOR,
-} from './definition-editor';
+import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,

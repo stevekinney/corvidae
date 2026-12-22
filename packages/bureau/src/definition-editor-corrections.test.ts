@@ -38,7 +38,7 @@ const hookInput = {
   events: ['run.settled'],
 };
 const renaming = {
-  overrides: { savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true } },
+  overrides: { savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true as const } },
 };
 const journalKey = 'bureau-agent-id-rename:v1:researcher';
 const renamerKey = `${EDITOR_KEYS}rename:researcher`;
@@ -185,7 +185,8 @@ const entryPoints: Record<string, (world: EditorWorld) => Promise<Attributed>> =
     return {
       run: () =>
         byPrincipal(async (options) => {
-          id = (await bureau.hooks!.create(Object.assign(options, hookInput))).id;
+          const created = await bureau.hooks!.create(Object.assign(options, hookInput));
+          id = created.id;
         }),
       reference: () => ({ kind: 'hook', id }),
     };
@@ -258,7 +259,8 @@ const entryPoints: Record<string, (world: EditorWorld) => Promise<Attributed>> =
     return {
       run: () =>
         bySaver(async (options) => {
-          id = (await world.bureau.agents.duplicate('linear:triager', options)).id;
+          const copy = await world.bureau.agents.duplicate('linear:triager', options);
+          id = copy.id;
         }),
       reference: () => ({ kind: 'agent', id }),
     };
