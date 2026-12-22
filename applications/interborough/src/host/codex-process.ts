@@ -8,14 +8,19 @@ import { join } from 'node:path';
 
 const INSTALL_PACKAGE = `@openai/codex@${PINNED_CODEX_VERSION}`;
 
+const INSTALL_TIMEOUT_MILLISECONDS = 120_000;
+
 /** Probes a specific binary without invoking any Codex work. */
-export async function executableVersion(executable: string): Promise<string | undefined> {
+export async function executableVersion(
+  executable: string,
+  timeoutMilliseconds = 3000,
+): Promise<string | undefined> {
   try {
     const process = Bun.spawn([executable, '--version'], {
       stdout: 'pipe',
       stderr: 'ignore',
       stdin: 'ignore',
-      timeout: 3000,
+      timeout: timeoutMilliseconds,
     });
     const [output, code] = await Promise.all([new Response(process.stdout).text(), process.exited]);
     return code === 0 ? /^codex-cli\s+(\S+)\s*$/u.exec(output)?.[1] : undefined;
@@ -39,13 +44,16 @@ export async function installPinnedCodex(
         stdout: 'ignore',
         stderr: 'ignore',
         stdin: 'ignore',
-        timeout: 120_000,
+        timeout: INSTALL_TIMEOUT_MILLISECONDS,
       },
     );
+    // A binary's first launch can take longer than a routine probe allows (COR-3175).
     if (
       (await child.exited) !== 0 ||
-      (await executableVersion(join(staged, 'node_modules', '.bin', 'codex'))) !==
-        PINNED_CODEX_VERSION
+      (await executableVersion(
+        join(staged, 'node_modules', '.bin', 'codex'),
+        INSTALL_TIMEOUT_MILLISECONDS,
+      )) !== PINNED_CODEX_VERSION
     ) {
       throw new Error('The pinned Codex release could not be installed.');
     }
@@ -55,6 +63,7 @@ export async function installPinnedCodex(
   }
 }
 
+/** Start an app-server client with the selected executable and credential. */
 export function startCodexClient(
   configuration: CodexAppServerOptions,
 ): Promise<CodexAppServerClient> {

@@ -1,6 +1,6 @@
 # Worker contracts
 
-`@lostgradient/backchannel/worker-contracts` defines version 1 of the data a Worker host and a control plane exchange to register, stay alive and be replaced. A Worker host is a Weft worker or an ordinary Temporal Activity host. The entry owns data shapes, pure decision functions, the in-process engine adapter interface and one function, `dispatchWorkerActivity`, that awaits only the adapter it is handed. Pairing, persistence, transport and hosted APIs belong to other work. It imports `zod` and its sibling files in this package, so a browser, a Worker runtime and either engine can import it without importing an engine, an application or a Node API.
+`@lostgradient/backchannel/worker-contracts` defines version 1 of the data a Worker host and a control plane exchange to register, stay alive and be replaced. A Worker host is a Weft worker or an ordinary Temporal Activity host. The entry provides data shapes, decision functions, a conditional-store interface for pairing, the in-process engine adapter interface and `dispatchWorkerActivity`, which awaits only the adapter it is handed. Hosts supply persistence, transport and APIs. It imports `zod` and sibling modules, so a browser, a Worker runtime and either engine can import it without importing an engine, an application or a Node API.
 
 This is a wire format. Every shape is closed, so a change that adds, renames or removes a field needs a new major version.
 
@@ -241,3 +241,21 @@ The control plane granted `model-access`, decided nothing about `cancellation` (
   "inFlight": 2
 }
 ```
+
+## Pairing, rotation and revocation
+
+Pairing messages carry the contract version, canonical control-plane origin, scope UUID and installation UUID. An attempt has its own UUID and expires five minutes after it starts, using the host's clock. The attempt UUID is a public handle. The host supplies the private confirmation exchange and verifies machine proof of possession separately. Bind those proofs to the exact attempt, owner, scope, installation and origin before producing `WorkerPairingAuthority`. Authority always comes from the host's current membership and authentication checks.
+
+| Command | From | To | Required authority |
+| --- | --- | --- | --- |
+| Start | No record, expired attempt, or revoked binding | Pending | Machine proof for a fresh attempt and the previous generation |
+| Confirm | Pending | Confirmed | Current owner and confirmation for the exact attempt |
+| Claim | Confirmed | Active | Initiating machine proof for that attempt |
+| Rotate | Active | Active at the next generation | Current machine plus proof for a fresh replacement key |
+| Revoke | Pending, confirmed, or active | Revoked | Current owner |
+
+Use UUIDs assigned by the host for scope, installation, owner and credential handles. Keep proof, confirmation codes and machine credential material in the authenticated exchange. The status schema can be shown to the authenticated caller and contains neither owner nor credential identity. A revoked binding preserves its high-water generation. New pairing needs a fresh credential and approval. The host must keep credential handles unique and must never reactivate a retired key.
+
+An adapter can use the Credentials service to verify the dedicated machine identity, then compare the verified key with the current binding and generation using `authorizeWorkerPairing`. On an authenticated management request, obtain current standing and the binding in a transaction, call `decideWorkerPairing`, and persist the decision and associated registration or credential change before committing. For stores using conditional writes, `applyWorkerPairing` passes the read revision and optional exclusive expiry to the commit callback. That callback rechecks current authority, revision and expiry atomically with the write. Use current primary reads. A package-level success is returned only after the callback confirms the write.
+
+The host should collapse refusals for untrusted callers to a generic status to prevent attempt enumeration. The portable layer uses `invalid` for invalid metadata, `denied` for mismatched authority, `expired` for deadline, `state` for incorrect phase, `generation` for a stale or exhausted generation, `conflict` for a failed conditional commit, and `unavailable` when the result of storage is unknown. After a lost response, the same machine can use `observeWorkerPairing` with freshly verified proof to read the committed phase. An active reply references the existing binding. It does not issue another credential. If the binding is pending or the proof cannot be recovered, follow the host's expiry and re-enrollment flow.

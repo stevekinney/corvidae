@@ -5,11 +5,12 @@ import { describe, expect, test } from 'bun:test';
 
 /**
  * Every relative link in the package README and in `documentation/` resolves to a file or
- * directory (COR-3055). Links with a scheme, and in-page anchors, are not checked. A fragment on a
+ * directory (COR-3055). Resolve public Weft source links against this checkout too. Other URLs and in-page anchors are ignored. A fragment on a
  * file link is not checked against the file's headings.
  */
 
 const packageDirectory = join(import.meta.dir, '..');
+const publicPackage = 'https://github.com/stevekinney/corvidae/blob/main/packages/weft/';
 
 function markdownFiles(): string[] {
   const documents = readdirSync(join(packageDirectory, 'documentation'), {
@@ -25,22 +26,26 @@ function markdownFiles(): string[] {
  * The relative target of every inline `](target)` link and every reference definition
  * (`[label]: target`) in a Markdown source, outside fenced code blocks.
  */
-function relativeTargets(markdown: string): string[] {
+function relativeTargets(markdown: string, directory: string): string[] {
   const source = markdown.replace(/^(```|~~~)[\s\S]*?^\1/gmu, '');
   const inline = [...source.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)];
   const definitions = [...source.matchAll(/^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gmu)];
   return [...inline, ...definitions]
     .map((match) => match[1] ?? '')
+    .map((target) => {
+      if (!target.startsWith(publicPackage)) return target;
+      return relative(directory, join(packageDirectory, target.slice(publicPackage.length)));
+    })
     .filter((target) => !/^([a-z][a-z0-9+.-]*:|#)/iu.test(target));
 }
 
 function relativeLinks(file: string): string[] {
-  return relativeTargets(readFileSync(file, 'utf8'));
+  return relativeTargets(readFileSync(file, 'utf8'), dirname(file));
 }
 
 /** The targets in a source that do not resolve against a directory. */
 function unresolved(directory: string, markdown: string): string[] {
-  return relativeTargets(markdown).filter((target) => {
+  return relativeTargets(markdown, directory).filter((target) => {
     const path = decodeURIComponent(target.split('#')[0] ?? '');
     return path !== '' && !existsSync(resolve(directory, path));
   });
@@ -70,6 +75,12 @@ describe('package documentation links', () => {
       './missing-inline.md',
       './no-such-file.md#anchor',
     ]);
+  });
+
+  test('checks public package links from the README and nested guides against the checkout', () => {
+    const source = `[existing](${publicPackage}README.md) and [missing](${publicPackage}documentation/absent.md#details)`;
+    expect(unresolved(packageDirectory, source)).toEqual(['documentation/absent.md#details']);
+    expect(unresolved(import.meta.dir, source)).toEqual(['../documentation/absent.md#details']);
   });
 
   test('resolves the reference-style definitions the documentation uses', () => {

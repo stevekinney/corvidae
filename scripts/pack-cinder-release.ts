@@ -16,13 +16,13 @@ import repositoryManifest from '../package.json';
 import { emitDeclarationsForPackages } from '../packages/component-tooling/scripts/emit-declarations.ts';
 import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
+import { isExampleDirectory, isTestArtifact } from './cinder-release-files.ts';
 import {
   assertPackagePath,
   editorEntries,
   emitLibrary,
   exportConditionTargets,
   importTargets,
-  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
@@ -490,8 +490,6 @@ if (isCinder) {
   entries.set('./decisions', './.metadata/decisions.json');
 }
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
-const testOnly =
-  /(?:^|\/)(?:__tests__|__fixtures__|[^/]+[-.]fixtures?(?:\.[^/]+)?|[^/]+\.(?:test|spec|test-support)\.[^/]+)$/;
 const tokenVersionFile = 'src/tokens/runtime/package-version.generated';
 const tokenVersionLiteral = JSON.stringify(version);
 const tokenVersionSource = `export const VERSION = ${tokenVersionLiteral};\n`;
@@ -542,7 +540,7 @@ try {
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
-      filter: (path) => !testOnly.test(path) && !isExampleDirectory(relative(workspaceRoot, path)),
+      filter: (path) => !isTestArtifact(path) && !isExampleDirectory(relative(workspaceRoot, path)),
     });
   }
   if (isCinder) {
@@ -553,7 +551,7 @@ try {
       const vendored = ['src', '.types'].flatMap((subdirectory) =>
         [...new Bun.Glob('**/*').scanSync({ cwd: join(directory, subdirectory), dot: true })]
           .map((member) => `${subdirectory}/${member}`)
-          .filter((path) => !testOnly.test(path) && statSync(join(directory, path)).isFile()),
+          .filter((path) => !isTestArtifact(path) && statSync(join(directory, path)).isFile()),
       );
       const collisions = vendoredCollisions(
         vendored,

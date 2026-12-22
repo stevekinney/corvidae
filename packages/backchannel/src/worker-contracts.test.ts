@@ -119,6 +119,7 @@ describe('round trips under one schema', () => {
       'worker-session-checks',
       'worker-eligibility-types',
       'worker-request-snapshot',
+      'worker-pairing',
     ];
     const transpiler = new Bun.Transpiler({ loader: 'ts' });
     const imports = new Set<string>();
@@ -132,6 +133,7 @@ describe('round trips under one schema', () => {
       './worker-eligibility-types.ts',
       './worker-eligibility.ts',
       './worker-engine-adapter.ts',
+      './worker-pairing.ts',
       './worker-request-snapshot.ts',
       './worker-session-checks.ts',
       'zod',

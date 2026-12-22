@@ -11,8 +11,10 @@ const schema = z.object({
   planNeedsAttention: z.boolean().optional(),
 });
 
+/** Validated Codex installation and credential status. */
 export type CodexSetup = z.infer<typeof schema>;
 
+/** Select the badge for an unavailable or incomplete installation. */
 export function codexSetupBadge(setup: CodexSetup | undefined): string | undefined {
   if (setup?.available === false) return 'Unavailable';
   if (
@@ -30,10 +32,12 @@ async function read(path: string, init?: RequestInit): Promise<CodexSetup> {
   return schema.parse(await response.json());
 }
 
+/** Read Codex setup status from the host. */
 export async function getCodexSetup(signal?: AbortSignal): Promise<CodexSetup> {
   return read('/host/codex', signal === undefined ? undefined : { signal });
 }
 
+/** Ask the host to install its pinned Codex release. */
 export async function installCodex(): Promise<CodexSetup> {
   return read('/host/codex/install', { method: 'POST' });
 }
@@ -44,8 +48,10 @@ const modelsSchema = z.object({
   models: z.array(z.object({ id: z.string(), displayName: z.string() })),
 });
 
+/** Validated model choices and billing mode reported by the host. */
 export type CodexModelChoices = z.infer<typeof modelsSchema>;
 
+/** Read available Codex model choices from the host. */
 export async function getCodexModelChoices(signal?: AbortSignal): Promise<CodexModelChoices> {
   const response = await fetch('/host/codex/models', signal === undefined ? undefined : { signal });
   if (!response.ok) throw new Error('Codex models could not be read.');

@@ -107,22 +107,33 @@ export type ScriptedGenerateStep =
  * comment.
  */
 export interface ScriptedGenerateExpectation {
+  /** Conversation passed to generation. */
   readonly conversation: Conversation;
+  /** Names of tools made available. */
   readonly tools: readonly string[];
+  /** Requested model, when supplied. */
   readonly model?: string | undefined;
+  /** Requested effort, when supplied. */
   readonly effort?: Effort | undefined;
+  /** Cancellation signal passed to generation. */
   readonly signal?: AbortSignal | undefined;
+  /** Ambient trace context captured at entry. */
   readonly traceContext?: unknown;
 }
 
 /** One recorded call: the raw context the generate call received, plus the ambient trace context captured at entry. */
 export interface ScriptedGenerateCall {
+  /** Generation context received by the double. */
   readonly context: GenerateContext;
+  /** Ambient trace context captured at entry. */
   readonly traceContext: unknown;
 }
 
+/** A scripted generation double with its observed calls and synchronization helpers. */
 export interface ScriptedGenerate extends GenerateFunction {
+  /** Calls received in order. */
   readonly calls: readonly ScriptedGenerateCall[];
+  /** Number of calls received. */
   readonly callCount: number;
   /**
    * Compares only the keys present on `expected` (via `Object.keys`, so a

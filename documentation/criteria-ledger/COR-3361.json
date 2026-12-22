@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3361",
+  "branch": "codex/cor-3361-operative-coverage",
+  "checkedAt": "ace38d3b32",
+  "briefVersion": "ef6b894df838",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The Operative documentation coverage check exited zero on the candidate."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The diff documents existing APIs and removes 151 stale allowlist entries without adding exemptions or changing executable code. Focused checks passed 4/4."
+    }
+  ]
+}

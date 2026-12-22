@@ -1,6 +1,6 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -39,21 +39,65 @@ async function failedGeneration() {
 }
 
 const failure = await failedGeneration();
-async function successfulGeneration() {
+async function successfulGeneration(names: string[]) {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-success-'));
   try {
     const components = [];
-    for (const name of ['alpha', 'beta']) {
+    for (const name of names) {
       const directory = join(root, name);
       await mkdir(directory, { recursive: true });
       await writeFile(
         join(directory, `${name}.types.ts`),
-        `export interface ${name === 'alpha' ? 'Alpha' : 'Beta'}Props { label: string }`,
+        `export interface ${name[0]!.toUpperCase() + name.slice(1)}Props { label: string }`,
       );
       components.push({ directory, name });
     }
     const modulePath = join(import.meta.dir, 'generate-component-metadata-parallel.ts');
-    const source = `import { generateComponentMetadataInWorkers } from ${JSON.stringify(modulePath)}; console.log(JSON.stringify(await generateComponentMetadataInWorkers(${JSON.stringify(components)})));`;
+    const source = `import { generateComponentMetadataInWorkers } from ${JSON.stringify(modulePath)};
+      import { readdirSync } from 'node:fs';
+      const spawn = Bun.spawn; const children = [];
+      Bun.spawn = (...args) => { const child = spawn(...args); children.push(child); return child; };
+      const before = readdirSync(${JSON.stringify(root)});
+      const results = await generateComponentMetadataInWorkers(${JSON.stringify(components)});
+      console.log(JSON.stringify({ results, count: children.length, settled: children.every(child => child.exitCode !== null || child.signalCode !== null), before, after: readdirSync(${JSON.stringify(root)}) }));`;
+    const child = spawnWithHangGuard([process.execPath, '-e', source], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, TMPDIR: root },
+    });
+    const [exit, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return { exit, stdout, stderr };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+const empty = await successfulGeneration([]);
+const singleton = await successfulGeneration(['alpha']);
+const success = await successfulGeneration(['alpha', 'beta']);
+const odd = await successfulGeneration(['alpha', 'beta', 'gamma']);
+
+async function siblingFailure() {
+  const root = await mkdtemp(join(tmpdir(), 'metadata-workers-sibling-'));
+  try {
+    await writeFile(join(root, 'broken.types.ts'), 'export const notProps = true;');
+    const components = [
+      { directory: root, name: 'broken' },
+      { directory: root, name: 'alpha' },
+    ];
+    const modulePath = join(import.meta.dir, 'generate-component-metadata-parallel.ts');
+    const source = `import { generateComponentMetadataInWorkers } from ${JSON.stringify(modulePath)};
+      import { existsSync } from 'node:fs'; import { dirname } from 'node:path';
+      const spawn = Bun.spawn; const children = []; const paths = []; let kills = 0;
+      Bun.spawn = (...args) => { paths.push(args[0][4]);
+        if (children.length === 1) args[0] = [process.execPath, '-e', 'await Bun.stdin.stream().getReader().read()'];
+        const child = spawn(...args); children.push(child);
+        return new Proxy(child, { get(target, key) { if (key === 'kill') return (...values) => { kills++; return target.kill(...values); }; const value = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value; } }); };
+      let error = ''; try { await generateComponentMetadataInWorkers(${JSON.stringify(components)}); } catch (caught) { error = String(caught); }
+      console.log(JSON.stringify({ error, count: children.length, kills, settled: children.every(child => child.exitCode !== null || child.signalCode !== null), cleaned: paths.every(path => !existsSync(dirname(path))) }));`;
     const child = spawnWithHangGuard([process.execPath, '-e', source], {
       stdout: 'pipe',
       stderr: 'pipe',
@@ -68,7 +112,7 @@ async function successfulGeneration() {
     await rm(root, { recursive: true, force: true });
   }
 }
-const success = await successfulGeneration();
+const sibling = await siblingFailure();
 /** Two real workers each return well over a megabyte, which a piped stdout lost in CI. */
 async function largeGeneration() {
   const root = await mkdtemp(join(tmpdir(), 'metadata-workers-large-'));
@@ -116,6 +160,7 @@ async function interruptedGeneration() {
     child = spawnWithHangGuard([process.execPath, '-e', source], {
       stdout: 'pipe',
       stderr: 'pipe',
+      env: { ...process.env, TMPDIR: root },
     });
     const reader = child.stdout.getReader();
     const first = await reader.read();
@@ -149,7 +194,7 @@ async function interruptedGeneration() {
       new Response(remaining.stdout).text(),
       new Response(remaining.stderr).text(),
     ]);
-    return { workers, exit, stderr, remainingExit, remainingText };
+    return { workers, exit, stderr, remainingExit, remainingText, files: await readdir(root) };
   } finally {
     if (child !== undefined && child.exitCode === null && child.signalCode === null) {
       child.kill('SIGTERM');
@@ -169,10 +214,37 @@ test('a failed worker reports its error and leaves previous metadata untouched',
 test('two real workers return the complete component set in order', () => {
   expect(success.exit).toBe(0);
   expect(success.stderr).toBe('');
-  expect((JSON.parse(success.stdout) as Array<{ name: string }>).map(({ name }) => name)).toEqual([
-    'alpha',
-    'beta',
-  ]);
+  const output = JSON.parse(success.stdout);
+  expect(output.count).toBe(2);
+  expect(output.settled).toBe(true);
+  expect(output.results.map(({ name }: { name: string }) => name)).toEqual(['alpha', 'beta']);
+});
+test('singleton and uneven batches return the complete set in order', () => {
+  for (const [result, names, count] of [
+    [empty, [], 0],
+    [singleton, ['alpha'], 1],
+    [odd, ['alpha', 'beta', 'gamma'], 2],
+  ] as const) {
+    expect(result.exit).toBe(0);
+    expect(result.stderr).toBe('');
+    const output = JSON.parse(result.stdout);
+    expect(output.count).toBe(count);
+    expect(output.settled).toBe(true);
+    expect(output.before).toEqual(output.after);
+    expect(output.results.map(({ name }: { name: string }) => name)).toEqual(names);
+  }
+});
+test('a worker failure cancels and drains its sibling before cleanup', () => {
+  expect(sibling.exit).toBe(0);
+  expect(sibling.stderr).toContain('broken.types.ts');
+  expect(sibling.stderr).toContain('BrokenProps');
+  expect(JSON.parse(sibling.stdout)).toEqual({
+    error: 'Error: Component metadata worker exited 1',
+    count: 2,
+    kills: 1,
+    settled: true,
+    cleaned: true,
+  });
 });
 test('two real workers return a multi-megabyte payload intact', () => {
   expect(large.stderr).toBe('');
@@ -186,4 +258,5 @@ test('interrupting the generator stops both owned workers', () => {
   expect(interruption.exit).not.toBe(0);
   expect(interruption.remainingText.trim()).toBe('');
   expect(interruption.remainingExit).not.toBe(0);
+  expect(interruption.files).toEqual(['alpha.types.ts']);
 });

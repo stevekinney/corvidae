@@ -4,14 +4,21 @@ import { type ConversationEnvironment, simpleTokenEstimator } from '../environme
 import { Conversation, type ConversationEvent } from '../history';
 import type { ConversationHistory, MessagePlugin, TokenEstimator } from '../types';
 
+/** Overrides for a deterministic test conversation environment. */
 export interface TestConversationEnvironmentOptions {
+  /** Identifiers returned before generated fallbacks. */
   identifiers?: readonly string[];
+  /** Fixed ISO time or a clock callback. */
   now?: string | (() => string);
+  /** Token estimator to use for test messages. */
   estimateTokens?: TokenEstimator;
+  /** Message plugins installed in the environment. */
   plugins?: readonly MessagePlugin[];
+  /** Prefix for generated fallback identifiers. */
   identifierPrefix?: string;
 }
 
+/** Create an environment with deterministic clock and identifier defaults. */
 export function createTestConversationEnvironment(
   options: TestConversationEnvironmentOptions = {},
 ): ConversationEnvironment {
@@ -31,8 +38,10 @@ export function createTestConversationEnvironment(
   };
 }
 
+/** Environment returned by the test factory. */
 export type TestConversationEnvironment = ReturnType<typeof createTestConversationEnvironment>;
 
+/** Create a conversation backed by a deterministic test environment. */
 export function createTestConversation(
   initial?: ConversationHistory,
   options: TestConversationEnvironmentOptions = {},
@@ -44,12 +53,16 @@ export function createTestConversation(
   );
 }
 
+/** Recorded conversation events and a way to clear or dispose the listeners. */
 export type ConversationRecorder = {
+  /** Events captured in delivery order. */
   events: ConversationEvent[];
+  /** Remove captured events without removing listeners. */
   clear: () => void;
   [key: symbol]: () => void;
 };
 
+/** Record change, push, and undo events until the recorder is disposed. */
 export function createConversationRecorder(conversation: Conversation): ConversationRecorder {
   const events: ConversationEvent[] = [];
   const changeHandler = (event: ConversationEvent) => {
@@ -79,6 +92,7 @@ export function createConversationRecorder(conversation: Conversation): Conversa
   };
 }
 
+/** Build an instruction context from the supplied test fields. */
 export function createTestInstructionContext(
   options: Partial<InstructionContext> = {},
 ): InstructionContext {

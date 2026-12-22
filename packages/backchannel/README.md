@@ -15,7 +15,7 @@ Declare `"@lostgradient/backchannel": "workspace:*"` in the consuming workspace'
 - `@lostgradient/backchannel/generator` generates a typed client for any operation catalog: `createOperationClientSources(snapshot, options)` returns the files as a map from file name to source, and the caller passes its own formatter. It may import `node:` modules; the other entries may not.
 - `@lostgradient/backchannel/internals` is the plumbing a host needs: the dispatch pipeline, the transport sessions and the route model. It is unstable. A name there may change or move without notice.
 - `@lostgradient/backchannel/semantic-events` defines the versioned semantic observation format and producer-scoped event keys. It can be imported independently of the operator catalog, Bureau, or Operative.
-- `@lostgradient/backchannel/worker-contracts` defines the versioned Worker registration, capability, heartbeat and session-record shapes that a Weft worker and a Temporal Activity host share, with strict parsers and the generation, sequence and freshness rules. It imports `zod` only. See [Worker contracts](documentation/worker-contracts.md).
+- `@lostgradient/backchannel/worker-contracts` defines the versioned Worker registration, capability, heartbeat and session-record shapes that a Weft worker and a Temporal Activity host share, with strict parsers and the generation, sequence and freshness rules. It imports `zod` only. See [Worker contracts](documentation/worker-contracts.md) and the [version 1 Worker pairing fixture](src/__fixtures__/worker-pairing-v1.json).
 - `@lostgradient/backchannel/testing` is test support shared with the packages that build on the layer.
 
 ## How It Works

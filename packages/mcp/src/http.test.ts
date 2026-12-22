@@ -519,6 +519,17 @@ describe('protected HTTP listener', () => {
       });
       expect(denied.status).toBe(403);
       expect(denied.headers.get('www-authenticate')).toBeNull();
+      for (const declared of ['1e0', '0x1', '+1', '-1', '1,1', '5.0', '']) {
+        const rejection = await handler(
+          new Request(endpoint, {
+            method: 'POST',
+            headers: { authorization: 'Bearer valid', 'content-length': declared },
+            body: 'hello',
+          }),
+        );
+        expect(rejection.status).toBe(413);
+        expect(await rejection.json()).toEqual({ error: 'payload_too_large' });
+      }
       const tooLarge = await fetch(endpoint, {
         method: 'POST',
         headers: { authorization: 'Bearer valid' },
@@ -536,6 +547,7 @@ describe('protected HTTP listener', () => {
         }),
       });
       expect(streamed.status).toBe(413);
+      expect(await streamed.json()).toEqual({ error: 'payload_too_large' });
       expect(calls).toBe(0);
       const success = await fetch(endpoint, { headers: { authorization: 'Bearer valid' } });
       expect(await success.text()).toBe('private');

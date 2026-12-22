@@ -21,11 +21,10 @@ import {
  * Version 1 of the portable Worker contract: the data a Worker host (a Weft worker or a Temporal
  * Activity host) and a control plane exchange to register, stay alive and be replaced.
  *
- * This entry owns data shapes, pure decision functions and the in-process engine adapter
- * interface. It performs no pairing, persistence or transport, and it imports nothing but `zod`
- * and its sibling files, so a browser, a Worker runtime and either engine can import it without
- * importing an engine, an application or a Node API. The one function that awaits anything,
- * `dispatchWorkerActivity`, only awaits the adapter it is handed.
+ * This entry provides data shapes and decisions for registration, heartbeat, pairing and Activity
+ * eligibility, and the in-process engine adapter interface. It imports `zod` and sibling files, so
+ * a browser, a Worker runtime and either engine can import it without importing an engine, an
+ * application or a Node API. `dispatchWorkerActivity` only awaits the adapter it is handed.
  *
  * @module worker-contracts
  */
@@ -184,3 +183,5 @@ export function planWorkerRegistration(
 export function supersedeWorkerSession(record: WorkerSessionRecord): WorkerSessionRecord {
   return { ...record, lifecycle: 'superseded' };
 }
+
+export * from './worker-pairing.ts';

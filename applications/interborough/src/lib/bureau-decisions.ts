@@ -16,6 +16,7 @@ type Options = { readonly signal?: AbortSignal; readonly fetch?: Fetcher };
  * fallback rule can ever use the row (it returns structured output).
  */
 export type DecisionModels = BureauOutput<'bureau.decisions.models'>;
+/** One model returned by the decision model listing. */
 export type DecisionModelRow = DecisionModels['rows'][number];
 
 /** The name a decision setting stores for a row: `<provider>/<model>`. */

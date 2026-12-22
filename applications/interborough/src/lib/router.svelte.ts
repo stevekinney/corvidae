@@ -228,6 +228,7 @@ class ApplicationRouter {
   }
 }
 
+/** Shared application navigation and leave-guard state. */
 export const router = new ApplicationRouter();
 
 /**

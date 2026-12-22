@@ -1,7 +1,7 @@
 import { $ } from 'bun';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import repositoryManifest from '../../../package.json';
@@ -37,14 +37,25 @@ const exports = Object.fromEntries<PublishedExport>(
   }),
 );
 const dependencyVersions = new Map(Object.entries(repositoryManifest.catalog));
+const bundledMathPlugins = ['remark-math', 'rehype-katex'] as const;
+// These imports remain external in the release and must resolve from the
+// Markdown workspace before we publish a package that depends on them.
+import.meta.resolve('katex');
+import.meta.resolve('hast-util-from-html-isomorphic');
+// remarkjs/remark-math, LICENSE: remark-math@6.0.0 commit
+// d5d0660b150810a535bbb07eac6cc96a4510aa24 and rehype-katex@7.0.1 commit
+// 88a9497e1ede93b958237c85edbf5651faeca7af contain this identical license.
+const sharedMathLicensePackages = new Set(['remark-math@6.0.0', 'rehype-katex@7.0.1']);
 const dependencies = Object.fromEntries(
-  Object.entries(sourceManifest.dependencies).map(([name, specifier]) => {
-    const dependencyVersion = dependencyVersions.get(name);
-    if (specifier !== 'catalog:' || !dependencyVersion) {
-      throw new Error(`Expected a catalog version for Markdown dependency ${name}`);
-    }
-    return [name, dependencyVersion];
-  }),
+  Object.entries(sourceManifest.dependencies)
+    .filter(([name]) => !bundledMathPlugins.some((plugin) => plugin === name))
+    .map(([name, specifier]) => {
+      const dependencyVersion = dependencyVersions.get(name);
+      if (specifier !== 'catalog:' || !dependencyVersion) {
+        throw new Error(`Expected a catalog version for Markdown dependency ${name}`);
+      }
+      return [name, dependencyVersion];
+    }),
 );
 
 const scratch = await mkdtemp(join(tmpdir(), 'corvidae-markdown-release-'));
@@ -72,6 +83,107 @@ try {
     }),
   );
   await $`${join(repositoryRoot, 'node_modules/.bin/tsc')} -p ${compilerConfiguration}`;
+
+  const mathPluginBuilds = await Promise.all(
+    bundledMathPlugins.map(async (plugin) => {
+      const result = await Bun.build({
+        entrypoints: [Bun.resolveSync(plugin, workspaceRoot)],
+        outdir: join(distribution, 'math-plugins'),
+        naming: `${plugin}.js`,
+        target: 'browser',
+        format: 'esm',
+        external: ['katex', 'hast-util-from-html-isomorphic'],
+        metafile: true,
+      });
+      if (!result.success) throw new AggregateError(result.logs, `Failed to bundle ${plugin}`);
+      return result;
+    }),
+  );
+  const workerBuild = await Bun.build({
+    entrypoints: [join(workspaceRoot, 'src', workerSource)],
+    outdir: join(distribution, 'rendering'),
+    target: 'browser',
+    conditions: ['worker'],
+    format: 'esm',
+    splitting: true,
+    external: ['katex'],
+    metafile: true,
+  });
+  if (!workerBuild.success) throw new AggregateError(workerBuild.logs, 'Failed to bundle worker');
+  const builds = [...mathPluginBuilds, workerBuild];
+  if (builds.some((result) => !result.metafile)) {
+    throw new Error('Expected math plugin build metadata');
+  }
+
+  const packageRoots = new Set<string>();
+  for (const build of builds) {
+    for (const input of Object.keys(build.metafile!.inputs)) {
+      if (resolve(repositoryRoot, input).startsWith(`${workspaceRoot}/src/`)) continue;
+      let directory = dirname(resolve(repositoryRoot, input));
+      while (!(await Bun.file(join(directory, 'package.json')).exists())) {
+        const parent = dirname(directory);
+        if (parent === directory) throw new Error(`No package manifest for bundled input ${input}`);
+        directory = parent;
+      }
+      packageRoots.add(await realpath(directory));
+    }
+  }
+  const notices: { name: string; version: string; content: string }[] = [];
+  for (const directory of packageRoots) {
+    const manifest = (await Bun.file(join(directory, 'package.json')).json()) as {
+      name: string;
+      version: string;
+    };
+    const files = (await readdir(directory))
+      .filter((name) => /^(licen[cs]e|copying|notice)(\..*)?$/i.test(name))
+      .toSorted();
+    const hasLicense = files.some((name) => /^(licen[cs]e|copying)(\..*)?$/i.test(name));
+    const sharedMathLicense = sharedMathLicensePackages.has(`${manifest.name}@${manifest.version}`);
+    if (!hasLicense && !sharedMathLicense) {
+      throw new Error(
+        `No license file for bundled dependency ${manifest.name}@${manifest.version}`,
+      );
+    }
+    const content = await Promise.all(
+      files.map(async (name) => `${name}\n${await Bun.file(join(directory, name)).text()}`),
+    );
+    if (!hasLicense && sharedMathLicense) {
+      content.unshift(
+        `LICENSE\n${await Bun.file(join(import.meta.dir, 'remark-math-license.txt')).text()}`,
+      );
+    }
+    notices.push({ name: manifest.name, version: manifest.version, content: content.join('\n\n') });
+  }
+  notices.sort((left, right) =>
+    `${left.name}@${left.version}`.localeCompare(`${right.name}@${right.version}`, 'en'),
+  );
+  await Bun.write(
+    join(distribution, 'THIRD-PARTY-NOTICES.txt'),
+    notices.map(({ name, version, content }) => `${name}@${version}\n\n${content}`).join('\n\n'),
+  );
+
+  for (const [path, replacements] of [
+    [
+      'rendering/render-parser.js',
+      bundledMathPlugins.map(
+        (plugin) => [`import('${plugin}')`, `import('../math-plugins/${plugin}.js')`] as const,
+      ),
+    ],
+    [
+      'templates/placeholder-source-scanner.js',
+      [["from 'remark-math'", "from '../math-plugins/remark-math.js'"]],
+    ],
+  ] as const) {
+    const file = Bun.file(join(distribution, path));
+    let source = await file.text();
+    for (const [original, replacement] of replacements) {
+      if (source.split(original).length !== 2) {
+        throw new Error(`Expected one ${original} in ${path}`);
+      }
+      source = source.replace(original, replacement);
+    }
+    await Bun.write(file, source);
+  }
 
   const renderer = Bun.file(join(distribution, 'rendering/render-async.js'));
   const rendererSource = await renderer.text();
