@@ -60,33 +60,12 @@ export function routeBrowserFixtures(lanes: UnitLane[]): UnitLane[] {
   );
 }
 
-/**
- * The lanes with their paths named file by file when they fit one dispatch, else as the folders
- * holding them. `bun test` takes a path as a filter, so a folder runs every file in it; the
- * selection only ever grows. `undefined` when even folders do not fit: nothing is dropped, so the
- * caller must dispatch the full run instead.
- */
-export function fitUnitLanes(lanes: readonly UnitLane[]): UnitLane[] | undefined {
-  const fits = (candidate: readonly UnitLane[]) =>
-    JSON.stringify(candidate).length <= UNIT_PATH_BUDGET;
-  // A file at the workspace root stays named: an empty folder would match every test.
-  const within = (path: string, depth: number) => {
-    const parts = path.split('/');
-    return parts.length <= 1
-      ? path
-      : `${parts.slice(0, Math.min(depth, parts.length - 1)).join('/')}/`;
-  };
-  const folded = (depth: number): UnitLane[] =>
-    lanes.map((lane) => ({
-      ...lane,
-      paths: [...new Set(lane.paths.map((path) => within(path, depth)))].toSorted(),
-    }));
-  if (fits(lanes)) return lanes.map((lane) => ({ ...lane, paths: [...lane.paths] }));
-  for (const depth of [Number.MAX_SAFE_INTEGER, 2]) {
-    const candidate = folded(depth);
-    if (fits(candidate)) return candidate;
-  }
-  return undefined;
+// A folder can mix Bun, isolated and Playwright tests. Only exact selections may
+// share a targeted dispatch. The full workflow runs each suite in its own environment.
+export function unitLaneOverflow(lanes: readonly UnitLane[]): string | undefined {
+  if (JSON.stringify(lanes).length <= UNIT_PATH_BUDGET) return undefined;
+  const files = lanes.reduce((sum, lane) => sum + lane.paths.length, 0);
+  return `${files} test files across ${lanes.length} unit ${lanes.length === 1 ? 'lane' : 'lanes'} exceed the dispatch input limit`;
 }
 
 export interface TargetedInputs {
@@ -161,17 +140,15 @@ export function inputsFromPlan(plan: EvidencePlan): {
       if (paths.length > 0) lanes.push({ workspace, config, paths });
     }
   }
-  const fitted = fitUnitLanes(routeBrowserFixtures(lanes));
-  if (fitted === undefined)
-    undispatchable.push(
-      `${lanes.length} unit lanes, ${lanes.reduce((sum, lane) => sum + lane.paths.length, 0)} test files, over the dispatch input limit`,
-    );
+  const unitLanes = routeBrowserFixtures(lanes);
+  const overflow = unitLaneOverflow(unitLanes);
+  if (overflow !== undefined) undispatchable.push(overflow);
   return {
     inputs: {
       fixtureComponents: plan.fixture_slugs,
       fixtureSpecs: plan.fixture_specs,
       e2eSpecs: plan.e2e_specs,
-      unitLanes: fitted ?? [],
+      unitLanes: overflow === undefined ? unitLanes : [],
       // Keep one file in each hosted lane: an isolated receipt must name the exact direct edit.
       isolatedLanes: plan.isolated_tests.flatMap((lane) =>
         lane.paths.map((path) => ({

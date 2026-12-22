@@ -9,7 +9,6 @@ import { MANIFEST_PATH, manifestSlugs } from './evidence-plan.ts';
 import { landingPlan } from './landing-plan.ts';
 import type { Runner } from './process-runner.ts';
 import {
-  fitUnitLanes,
   inputsFromPlan,
   OVERSIZE_RULE,
   validateInputs,
@@ -318,7 +317,12 @@ describe('unit lanes', () => {
     const lanes = [
       { workspace: 'packages/a', paths: ['src/b.test.ts', 'test/a.test.ts'], config: '' },
     ];
-    expect(fitUnitLanes(lanes)).toEqual(lanes);
+    const mapped = inputsFromPlan({
+      ...planOf([]),
+      unit_tests: lanes.map((lane) => ({ ...lane, full: false })),
+    });
+    expect(mapped.inputs.unitLanes).toEqual(lanes);
+    expect(mapped.undispatchable).toEqual([]);
   });
 
   test('oversized file lists never widen to a folder containing other kinds of tests', () => {
@@ -334,7 +338,7 @@ describe('unit lanes', () => {
     });
     expect(mapped.inputs.unitLanes).toEqual([]);
     expect(mapped.undispatchable).toEqual([
-      '1 unit lanes, 902 test files, over the dispatch input limit',
+      '902 test files across 1 unit lane exceed the dispatch input limit',
     ]);
     expect(selected).toEqual([...paths, 'root.test.ts', 'test/a.test.ts']);
   });
@@ -344,7 +348,14 @@ describe('unit lanes', () => {
       { length: 4000 },
       (_, index) => `src/area-${index}/deeper-${index}/file-${index}.test.ts`,
     );
-    expect(fitUnitLanes([{ workspace: 'packages/a', paths, config: '' }])).toBeUndefined();
+    const mapped = inputsFromPlan({
+      ...planOf([]),
+      unit_tests: [{ workspace: 'packages/a', paths, full: false }],
+    });
+    expect(mapped.inputs.unitLanes).toEqual([]);
+    expect(mapped.undispatchable).toEqual([
+      '4000 test files across 1 unit lane exceed the dispatch input limit',
+    ]);
   });
 });
 
@@ -481,7 +492,16 @@ describe('run', () => {
       const result = run(['--dry-run', '--json', ...selection], dependencies);
       const parsed = JSON.parse(result.output);
       expect(parsed.requiresFullRun).toBe(true);
-      expect(parsed.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+      expect(parsed.command).toEqual([
+        'gh',
+        'workflow',
+        'run',
+        'main.yml',
+        '--ref',
+        'chef/x',
+        '-f',
+        'heavy_suites=true',
+      ]);
       expect(parsed.inputs.unitLanes).toEqual([]);
       expect(run(['--dry-run', ...selection], dependencies).output).toContain(OVERSIZE_RULE);
     }

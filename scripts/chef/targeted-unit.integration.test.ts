@@ -240,7 +240,7 @@ const folderSelection = await runWithHangGuard(['bash', scriptPath], {
 });
 
 describe('targeted-unit.sh', () => {
-  test('folded folders run their tests without matching another workspace’s scripts', () => {
+  test('explicit folders run their tests without matching another workspace’s scripts', () => {
     expect(folderSelection.exitCode, String(folderSelection.stderr)).toBe(0);
     const report = readFileSync(join(selectionRoot, 'ci-replay-junit-raw.xml'), 'utf8');
     expect(report).toContain('scripts/root');

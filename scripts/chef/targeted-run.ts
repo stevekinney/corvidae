@@ -10,9 +10,9 @@
 //                       suite for a Cinder change, as `tests/e2e/*.spec.ts`
 //   unit lanes          every lane of the plan (a workspace, its test files, its bunfig; the root,
 //                       workspace `.`, runs its `scripts/` files through `bun scripts/bun-test.ts`),
-//                       sent as the `unit_lanes` JSON list the workflow runs as a matrix. Files
-//                       become folders when they exceed the input limit; a plan that still does
-//                       not fit, or wants a whole suite, sets `requires_full_run` under the rule
+//                       sent as the `unit_lanes` JSON list the workflow runs as a matrix. A list
+//                       of exact paths that exceeds the input limit, or a plan that wants a
+//                       whole suite, sets `requires_full_run` under the rule
 //                       "plan exceeds one targeted dispatch" and dispatches `main.yml`: nothing is
 //                       dropped, and only a plan dispatched whole carries a `plan_digest`
 //   isolated lanes      each directly changed slow or integration test, one file through its
@@ -85,6 +85,7 @@ import {
   type TargetedDependencies,
   type TargetedInputs,
   type UnitLane,
+  unitLaneOverflow,
   validateInputs,
 } from './targeted-inputs.ts';
 import {
@@ -450,6 +451,14 @@ function runTargeted(
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const problems = validateInputs(inputs, dependencies);
   if (problems.length > 0) throw new UsageError(problems.join('\n'));
+  if (given) {
+    const overflow = unitLaneOverflow(inputs.unitLanes);
+    if (overflow !== undefined) {
+      requiresFullRun.push({ rule: OVERSIZE_RULE, path: overflow });
+      fullDispatch = true;
+      inputs = emptyInputs();
+    }
+  }
   // The digest names the diff with every status, deletions included, as landing reads it. Only a
   // plan dispatched whole carries one: an explicit selection names no plan, and a plan that does
   // not fit goes to the full run, so no targeted run ever covers a truncated plan.
