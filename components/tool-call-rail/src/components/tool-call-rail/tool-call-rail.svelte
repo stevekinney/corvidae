@@ -392,6 +392,7 @@
       <div
         class="cinder-tool-call-rail__row"
         data-cinder-tool-call-row={call.id}
+        role="group"
         tabindex="0"
         {@attach trackRow(call.id)}
       >

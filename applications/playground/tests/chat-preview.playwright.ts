@@ -107,6 +107,10 @@ test('all discovered Chat states render individually at phone width', async ({ p
     return Math.abs(text.top + text.height / 2 - (icon.top + icon.height / 2));
   });
   expect(titleOffset).toBeLessThanOrEqual(1);
+  const searchLabel = sheet.locator('label[for="chat-state-search"]');
+  await expect(searchLabel).toBeVisible();
+  const title = sheet.locator('.cinder-popover__sheet-title');
+  expect((await title.boundingBox())?.x).toBe((await searchLabel.boundingBox())?.x);
   // The keyboard and pointer journeys above cover the picker. Keep this inventory in
   // the page so tracing does not take a DOM snapshot for every menu selection.
   const results = await page.evaluate(async (ids) => {
@@ -141,6 +145,31 @@ test('all discovered Chat states render individually at phone width', async ({ p
   }
 });
 
+test('Kitchen Sink controls keep their labels and keyboard targets at phone width', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto('/theme-builder/preview');
+  const settings = page.getByTestId('everything-settings');
+  const toggle = settings.getByRole('switch').first();
+  const label = settings.locator('label.cinder-toggle-field__label').first();
+  await expect(label).toHaveAttribute('for', (await toggle.getAttribute('id'))!);
+  const checked = await toggle.getAttribute('aria-checked');
+  await label.click();
+  await expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+
+  const thumb = settings.getByRole('slider').first();
+  const shadow = await thumb.evaluate((node) => getComputedStyle(node).boxShadow);
+  await thumb.hover();
+  await expect(thumb).not.toHaveCSS('box-shadow', shadow);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const prefixed = page.locator('.cinder-select__prefix:visible').first();
+  await expect(prefixed).toBeVisible();
+  const value = prefixed.locator('..').locator('.cinder-select__value');
+  await expect(value).toBeVisible();
+  expect(await value.evaluate((node) => node.clientWidth)).toBeGreaterThan(0);
+});
+
 test('enlarged Chat messages keep list items, step titles and suggested replies readable', async ({
   page,
 }) => {
@@ -160,6 +189,10 @@ test('enlarged Chat messages keep list items, step titles and suggested replies 
     ).toEqual([]);
   }
   await expectTextToFit('.message-content-preview ol li');
+  const timeline = chat.getByRole('log');
+  await expect
+    .poll(() => timeline.evaluate((node) => node.scrollHeight - node.clientHeight))
+    .toBeLessThanOrEqual(1);
   await chooseState(page, 'With reasoning and steps');
   await expectTextToFit('.chat-step-body');
   await expectTextToFit('.chat-reasoning-label');

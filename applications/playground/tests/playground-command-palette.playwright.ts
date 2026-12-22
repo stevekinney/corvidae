@@ -682,7 +682,14 @@ test.describe('classic scrollbars', () => {
       await trigger(page).click();
       await expect(searchInput(page)).toBeFocused();
       expect(await layout()).toEqual(initial);
+      if (width === 375) {
+        const sheet = await palette(page).boundingBox();
+        expect(sheet?.x).toBe(0);
+        expect(sheet?.width).toBe(width);
+      }
       await searchInput(page).fill('chat');
+      await expect(palette(page).locator('label')).toHaveText(TRIGGER_NAME);
+      await expect(palette(page).locator('label')).toBeVisible();
       await expect(palette(page).getByRole('option').first()).toBeVisible();
       expect(await layout()).toEqual(initial);
       await page.keyboard.press('Escape');

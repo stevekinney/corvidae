@@ -480,7 +480,8 @@
     width: calc(100% + 2 * var(--cinder-space-1));
     text-align: inherit;
     border-radius: var(--cinder-radius-sm);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     /* position: relative is required so z-index applies when :focus-visible fires */
     position: relative;
   }

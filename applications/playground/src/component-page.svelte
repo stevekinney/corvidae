@@ -2174,6 +2174,21 @@
   :global(html:has(.dx-shell)) {
     scrollbar-gutter: stable;
   }
+  /* A stable root gutter also clips the top layer. During scroll lock, reserve
+     that same space on the body so the sheet and its backdrop span the viewport.
+     Size the gutters from the reserved width in both states. */
+  :global(html:has(.dx-shell):has(dialog:modal)) {
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
+  }
+  :global(html:has(.dx-shell):has(dialog:modal) body) {
+    scrollbar-gutter: stable;
+    container-type: inline-size;
+  }
+  :global(html:has(dialog:modal)) .dx {
+    --dx-gutter: clamp(1.25rem, 4cqi, 3.5rem);
+  }
+
   /* Page surface: pure white in light mode, the system surface in dark. Set
      LOCALLY on the page root via `light-dark()` (which follows `color-scheme`,
      the same switch cinder tokens use) so the global --cinder-surface-canvas token — and

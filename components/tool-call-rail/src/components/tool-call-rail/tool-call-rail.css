@@ -604,14 +604,16 @@
       display: none;
     }
 
-    /* Timeline's rows are 1.625rem tall with the marker 0.375rem down, which is a one-line row. A
-       phone's rows are two lines whose first line is centred 1rem down, so the marker moves to
-       0.5625rem and the hairline between rows replaces the gap. */
+    /* A phone row has two equal tracks inside its block padding. Centre the
+       marker on the first track, keeping the connector on that same centre. */
     .cinder-tool-call-rail__list {
       /* @runtime-state */
       --cinder-timeline-row-gap: 0px;
       /* @runtime-state */
-      --cinder-timeline-row-marker-offset: 0.5625rem;
+      --cinder-timeline-row-marker-offset: calc(
+        var(--cinder-space-0-5) + (2.75rem - 2 * var(--cinder-space-0-5)) / 4 -
+          var(--_cinder-tool-call-rail-marker-size) / 2
+      );
     }
 
     .cinder-tool-call-rail .cinder-timeline-item {

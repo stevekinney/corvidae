@@ -459,7 +459,10 @@
     align-items: center;
     gap: var(--cinder-space-1);
     padding: var(--cinder-space-1) var(--cinder-space-2);
-    border-radius: var(--cinder-radius-sm);
+    border-radius: max(
+      0px,
+      calc(var(--cinder-radius-md) - var(--cinder-space-1) - var(--cinder-border-width))
+    );
     font-size: var(--cinder-text-sm);
   }
   .menu__item--active {
