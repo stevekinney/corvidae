@@ -282,6 +282,20 @@ export function createNativeDocuments(
   }
 
   function fetchAsset(request: Request, pathname: string) {
+    if (pathname === '/_assets/live-example-loader.js' && current?.documents.facadeOutputs) {
+      return new Response(
+        `export function loadExampleUpdate(version) {
+        if (!/^[a-f0-9]{32}$/.test(version)) throw new Error('Invalid example version');
+        return import('/_assets/live-examples/' + version + '.js');
+      }`,
+        {
+          headers: {
+            'content-type': 'text/javascript; charset=utf-8',
+            'cache-control': 'no-store',
+          },
+        },
+      );
+    }
     const update = current?.documents.updates.asset(pathname) ?? previous?.updates.asset(pathname);
     if (update) return update;
     const serve =

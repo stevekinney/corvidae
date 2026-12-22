@@ -95,29 +95,35 @@ export async function exampleLoaderPlugin(
     setup(build) {
       build.onLoad({ filter: /[/\\]example-loaders\.ts$/ }, () => ({
         loader: 'ts',
-        contents: `export const exampleLoaders = {
+        contents: `${development?.target === 'browser' ? 'import { loadExampleUpdate } from "/_assets/live-example-loader.js";' : ''}export const exampleLoaders = {
           ${entries
             .map(
               ({ kebabName, label, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {
               label: ${JSON.stringify(label)},
               component: () => import(${JSON.stringify(`./.example-component/${kebabName}.ts`)}),
-              scenarios: { ${scenarios.map(({ scenario, path }) => `${JSON.stringify(scenario)}: (version) => ${development ? `version === undefined ? import(${JSON.stringify(path)}) : import(exampleUpdateUrl(version))` : `import(${JSON.stringify(path)})`}`).join(',\n')} },
+              scenarios: { ${scenarios.map(({ scenario, path }) => `${JSON.stringify(scenario)}: ${development ? `(version) => version === undefined ? import(${JSON.stringify(path)}) : loadExampleUpdate(version)` : `() => import(${JSON.stringify(path)})`}`).join(',\n')} },
               ${development ? `facades: [${[...new Set(scenarios.flatMap(({ path }) => [...(development.examples.get(path)?.values() ?? [])].map((facade) => facade.path)))].map((path) => `() => import(${JSON.stringify(`cinder-facade:${path}`)})`).join(',')}],` : ''}
               matrix: ${matrix},
             }`,
             )
             .join(',\n')}
         };${
-          development
+          development?.target === 'server'
             ? `
-        function exampleUpdateUrl(version) {
+        function loadExampleUpdate(version) {
           if (!/^[a-f0-9]{32}$/.test(version)) throw new Error('Invalid example version');
-          return ${JSON.stringify(development.target === 'browser' ? '/_assets/live-examples/' : pathToFileURL(`${EXAMPLE_UPDATE_DIRECTORY}/`).href)} + version + '.js';
+          return import(${JSON.stringify(pathToFileURL(`${EXAMPLE_UPDATE_DIRECTORY}/`).href)} + version + '.js');
         }`
             : ''
         }`,
       }));
       if (development) {
+        if (development.target === 'browser') {
+          build.onResolve({ filter: /^\/_assets\/live-example-loader\.js$/ }, ({ path }) => ({
+            path,
+            external: true,
+          }));
+        }
         const byPath = new Map(
           [...development.facades.values()].map((facade) => [facade.path, facade]),
         );
