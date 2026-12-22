@@ -380,6 +380,35 @@ test.describe('the bell keeps what is read in the Bureau', () => {
   const rowOf = (page: Page) =>
     page.locator('.weft-notification-panel__item').filter({ hasText: TITLE }).first();
 
+  test('notification text keeps readable leading at double computed text size', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await page.goto('/agents');
+    await bell(page, /^Notifications/).click();
+    const row = rowOf(page);
+    await expect(row).toBeVisible();
+    const measurements = await row.evaluate((element) => {
+      const text = Array.from(
+        element.querySelectorAll<HTMLElement>(
+          '.weft-notification-panel__item-title, .weft-notification-panel__item-detail, .weft-notification-panel__item-time',
+        ),
+      );
+      const sizes = text.map((item) => getComputedStyle(item).fontSize);
+      text.forEach((item, index) => {
+        item.style.fontSize = `${parseFloat(sizes[index] ?? '0') * 2}px`;
+      });
+      return text.map((item) => {
+        const style = getComputedStyle(item);
+        return { fontSize: parseFloat(style.fontSize), lineHeight: parseFloat(style.lineHeight) };
+      });
+    });
+    expect(measurements.length).toBeGreaterThanOrEqual(2);
+    for (const { fontSize, lineHeight } of measurements) {
+      expect(lineHeight).toBeGreaterThanOrEqual(fontSize * 1.3);
+    }
+  });
+
   test('a mark-as-read the Bureau refuses leaves the notification unread, and says so', async ({
     page,
     pageErrors,

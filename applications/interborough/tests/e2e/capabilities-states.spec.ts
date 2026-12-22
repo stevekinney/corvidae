@@ -44,6 +44,34 @@ const signInCopy = copy.source.connect.authentication.signIn;
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 const REFUSED = 'net::ERR_CONNECTION_REFUSED';
 
+for (const textSize of ['normal', 'computed', 'root'] as const) {
+  test(`the last capability remains reachable on a phone at ${textSize} text size`, async ({
+    page,
+  }) => {
+    await open(page, 375, '/capabilities');
+    const last = page.locator('[data-tool-row]').filter({ hasText: 'Triage refunds' });
+    await expect(last).toBeVisible();
+    await page.evaluate((size) => {
+      if (size === 'root') document.documentElement.style.fontSize = '200%';
+      if (size === 'computed') {
+        const sizes = Array.from(
+          document.querySelectorAll<HTMLElement>('*'),
+          (element) => [element, getComputedStyle(element).fontSize] as const,
+        );
+        for (const [element, fontSize] of sizes)
+          element.style.fontSize = `${parseFloat(fontSize) * 2}px`;
+      }
+    }, textSize);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await last.click();
+    await expect(page.getByTestId('tool-detail')).toContainText('Triage refunds');
+    expect(
+      await page.locator('.ib-capabilities__frame').evaluate((element) => element.scrollTop),
+    ).toBe(0);
+  });
+}
+
 type Json = Record<string, unknown>;
 
 /** Answers a read of `glob` with what `change` makes of the host's own answer; other methods go through. */

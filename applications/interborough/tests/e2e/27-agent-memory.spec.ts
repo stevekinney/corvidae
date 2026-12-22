@@ -72,6 +72,35 @@ async function forgetFromDetails(page: Page, text: string) {
 }
 
 test.describe('the memory page /agents/:agent/memory', () => {
+  for (const textSize of ['normal', 'computed', 'root'] as const) {
+    test(`the last memory remains reachable on a phone at ${textSize} text size`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await page.goto(`${E2E_SHOWCASE_URL}/agents/tool-runner/memory`);
+      const last = rowOf(page, 'Never share customer emails').locator('.ib-memory__content');
+      await expect(last).toBeVisible();
+      await page.evaluate((size) => {
+        if (size === 'root') document.documentElement.style.fontSize = '200%';
+        if (size === 'computed') {
+          const sizes = Array.from(
+            document.querySelectorAll<HTMLElement>('*'),
+            (element) => [element, getComputedStyle(element).fontSize] as const,
+          );
+          for (const [element, fontSize] of sizes)
+            element.style.fontSize = `${parseFloat(fontSize) * 2}px`;
+        }
+      }, textSize);
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      await last.click();
+      await expect(detailOf(page)).toContainText('Never share customer emails');
+      expect(await page.locator('.ib-memory__frame').evaluate((element) => element.scrollTop)).toBe(
+        0,
+      );
+    });
+  }
+
   test('renders the five-row Memory loading state under the live header at desktop and phone (COR-2023 45y)', async ({
     page,
   }) => {

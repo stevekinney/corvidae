@@ -1011,6 +1011,13 @@
     overflow: hidden;
   }
 
+  /* Stacked ListDetail uses the page scroll, so its frame must grow with its rows. */
+  .ib-memory__frame:has(:global(.cinder-list-detail[data-cinder-layout='stacked'])) {
+    block-size: auto;
+    min-block-size: 28rem;
+    overflow: visible;
+  }
+
   /* The quarantined view's way back sits above its title, its chevron lined up with the title's start. */
   .ib-memory__back-row {
     display: flex;
