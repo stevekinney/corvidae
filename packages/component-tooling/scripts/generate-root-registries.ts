@@ -100,7 +100,7 @@ type Claim = { directory: string; sourceName: string; rootName: string; type: bo
 type RootRegistries = { index: string; componentsCss: string };
 
 /** One stale registry: the file relative to the package root and why. */
-export type RootRegistryIssue = { file: string; reason: string };
+type RootRegistryIssue = { file: string; reason: string };
 
 function pascalName(directory: string): string {
   return directory
