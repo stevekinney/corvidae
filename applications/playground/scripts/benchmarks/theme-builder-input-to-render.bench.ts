@@ -15,16 +15,14 @@
 // rows, the frame took the property) still throws: a measurement of a broken page is no
 // measurement.
 
+import { preparePlaygroundMetadata } from '@lostgradient/testing/browser/playground-metadata';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { resolve as resolvePath } from 'node:path';
 
-import { ensureCinderGenerated } from '../../../../components/core/scripts/ensure-cinder-generated.ts';
-
 const WARMUPS = 3;
 const SAMPLES = 20;
 const TARGET_MILLISECONDS = 200;
-const playgroundRoot = resolvePath(import.meta.dirname, '..', '..');
 
 function nearestRankP95(samples: readonly number[]): number {
   const sorted = samples.toSorted((left, right) => left - right);
@@ -53,8 +51,10 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startPlayground(): Promise<{ origin: string; stop: () => Promise<void> }> {
-  await ensureCinderGenerated();
+export async function startPlayground(
+  playgroundRoot: string,
+): Promise<{ origin: string; stop: () => Promise<void> }> {
+  await preparePlaygroundMetadata(resolvePath(playgroundRoot, '../..'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const server = Bun.spawn(['bun', 'src/playground-server.ts'], {
@@ -66,6 +66,11 @@ async function startPlayground(): Promise<{ origin: string; stop: () => Promise<
   // The server warms every documentation bundle before it answers /ready, which takes minutes on
   // a cold start.
   for (let attempt = 0; attempt < 720; attempt += 1) {
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error(
+        `The playground exited before /ready (${server.signalCode ?? server.exitCode}).`,
+      );
+    }
     const ready = await fetch(`${origin}/ready`).then(
       (response) => response.ok,
       () => false,
@@ -271,85 +276,87 @@ async function longestColdStartTask(
   return Math.max(0, ...longTasks);
 }
 
-const playground = await startPlayground();
-let browser: Browser | undefined;
-try {
-  browser = await chromium.launch();
-  for (const [name, slowdown, target] of [
-    ['unthrottled', 1, COLD_START_TARGETS_MILLISECONDS.unthrottled],
-    [
-      `${COLD_START_SLOWDOWN}x slowdown`,
-      COLD_START_SLOWDOWN,
-      COLD_START_TARGETS_MILLISECONDS.slowed,
-    ],
-  ] as const) {
-    const longest = await longestColdStartTask(browser, playground.origin, slowdown);
-    const verdict = longest <= target ? 'within' : 'over';
-    process.stdout.write(
-      `  longest main-thread task during cold start (${name}): ${longest.toFixed(0)}ms (${verdict} the ${target}ms target)\n`,
-    );
+if (import.meta.main) {
+  const playground = await startPlayground(resolvePath(import.meta.dirname, '..', '..'));
+  let browser: Browser | undefined;
+  try {
+    browser = await chromium.launch();
+    for (const [name, slowdown, target] of [
+      ['unthrottled', 1, COLD_START_TARGETS_MILLISECONDS.unthrottled],
+      [
+        `${COLD_START_SLOWDOWN}x slowdown`,
+        COLD_START_SLOWDOWN,
+        COLD_START_TARGETS_MILLISECONDS.slowed,
+      ],
+    ] as const) {
+      const longest = await longestColdStartTask(browser, playground.origin, slowdown);
+      const verdict = longest <= target ? 'within' : 'over';
+      process.stdout.write(
+        `  longest main-thread task during cold start (${name}): ${longest.toFixed(0)}ms (${verdict} the ${target}ms target)\n`,
+      );
+    }
+    const cases: [string, (page: Page) => Promise<number[]>][] = [
+      [
+        'open category',
+        (page) => {
+          const categories = ['Components', 'Foundations', 'Colors'] as const;
+          return collect((index) => openCategory(page, categories[index % categories.length]!));
+        },
+      ],
+      [
+        'filter radius',
+        async (page) => {
+          await openCategory(page, 'Foundations');
+          return collect(async () => {
+            const elapsed = await setFilter(page, 'radius', true);
+            await setFilter(page, '', false);
+            return elapsed;
+          });
+        },
+      ],
+      [
+        'switch light/dark',
+        (page) => collect((index) => switchColorMode(page, index % 2 === 0 ? 'dark' : 'light')),
+      ],
+      [
+        'commit radius edit',
+        async (page) => {
+          await selectToken(page, 'Foundations', 'radius.medium');
+          return collect((index) =>
+            commitEdit(page, {
+              field: '#theme-builder-foundation-radius-medium-amount',
+              text: `${2 + (index % 9)}`,
+              unit: 'px',
+              property: '--cinder-radius-md',
+              expected: `${2 + (index % 9)}px`,
+            }),
+          );
+        },
+      ],
+      [
+        'commit accent edit',
+        async (page) => {
+          await selectToken(page, 'Colors', 'accent.solid');
+          return collect((index) =>
+            commitEdit(page, {
+              field: '#theme-builder-color-accent-solid-text',
+              text: `oklch(${(0.4 + (index % 8) * 0.05).toFixed(2)} 0.1 250)`,
+              property: '--cinder-accent-solid',
+              expected: null,
+            }),
+          );
+        },
+      ],
+    ];
+    for (const [name, run] of cases) {
+      // A fresh page per case, as each Playwright test had one.
+      const page = await browser.newPage();
+      await openBuilder(page, playground.origin);
+      report(name, await run(page));
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    await playground.stop();
   }
-  const cases: [string, (page: Page) => Promise<number[]>][] = [
-    [
-      'open category',
-      (page) => {
-        const categories = ['Components', 'Foundations', 'Colors'] as const;
-        return collect((index) => openCategory(page, categories[index % categories.length]!));
-      },
-    ],
-    [
-      'filter radius',
-      async (page) => {
-        await openCategory(page, 'Foundations');
-        return collect(async () => {
-          const elapsed = await setFilter(page, 'radius', true);
-          await setFilter(page, '', false);
-          return elapsed;
-        });
-      },
-    ],
-    [
-      'switch light/dark',
-      (page) => collect((index) => switchColorMode(page, index % 2 === 0 ? 'dark' : 'light')),
-    ],
-    [
-      'commit radius edit',
-      async (page) => {
-        await selectToken(page, 'Foundations', 'radius.medium');
-        return collect((index) =>
-          commitEdit(page, {
-            field: '#theme-builder-foundation-radius-medium-amount',
-            text: `${2 + (index % 9)}`,
-            unit: 'px',
-            property: '--cinder-radius-md',
-            expected: `${2 + (index % 9)}px`,
-          }),
-        );
-      },
-    ],
-    [
-      'commit accent edit',
-      async (page) => {
-        await selectToken(page, 'Colors', 'accent.solid');
-        return collect((index) =>
-          commitEdit(page, {
-            field: '#theme-builder-color-accent-solid-text',
-            text: `oklch(${(0.4 + (index % 8) * 0.05).toFixed(2)} 0.1 250)`,
-            property: '--cinder-accent-solid',
-            expected: null,
-          }),
-        );
-      },
-    ],
-  ];
-  for (const [name, run] of cases) {
-    // A fresh page per case, as each Playwright test had one.
-    const page = await browser.newPage();
-    await openBuilder(page, playground.origin);
-    report(name, await run(page));
-    await page.close();
-  }
-} finally {
-  await browser?.close();
-  await playground.stop();
 }

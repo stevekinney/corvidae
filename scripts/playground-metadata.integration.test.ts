@@ -116,6 +116,29 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     rmSync(join(terminal, '.metadata'), { recursive: true });
     await preparePlaygroundMetadata(root, environment);
     expect(existsSync(manifest)).toBe(true);
+    // The standalone benchmark must also recover dependencies outside Cinder before
+    // starting the server. Exercise its real launcher without starting a browser.
+    rmSync(join(terminal, '.metadata'), { recursive: true });
+    writeFileSync(
+      join(playground, 'src/playground-server.ts'),
+      verifyMetadata +
+        "Bun.serve({ port: Number(process.env.PORT), fetch: () => new Response('ready') });\n",
+    );
+    const benchmark = await runWithHangGuard(
+      [
+        process.execPath,
+        '-e',
+        "const { startPlayground } = await import('./scripts/benchmarks/theme-builder-input-to-render.bench.ts'); const server = await startPlayground(process.argv[1]); await server.stop();",
+        playground,
+      ],
+      {
+        cwd: resolve(import.meta.dirname, '../applications/playground'),
+        env: environment,
+        outputIsProgress: true,
+      },
+    );
+    expect(benchmark.exitCode, benchmark.stderr.toString()).toBe(0);
+    expect(existsSync(manifest)).toBe(true);
     expect(readFileSync(join(root, 'runs'), 'utf8')).toBe('run\n');
   } finally {
     rmSync(root, { recursive: true, force: true });
