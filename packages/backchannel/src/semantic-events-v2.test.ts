@@ -561,6 +561,22 @@ describe('strictness at every level', () => {
     expect(accepts(cycle)).toBe(false);
   });
 
+  test('the schema alone takes only revision 2 and bounds each model field', () => {
+    for (const version of [1, 3, '2', undefined]) {
+      expect(accepts({ ...byokDirect, version })).toBe(false);
+    }
+    for (const field of ['provider', 'model']) {
+      for (const label of ['', 'x'.repeat(129), 1, undefined]) {
+        expect(accepts(observed(byokDirect, { [field]: label }))).toBe(false);
+      }
+    }
+    expect(accepts(observed(byokDirect, { outcome: 'denied' }))).toBe(false);
+    const reference = { scope: 'fixture-evidence', id: 'response-1' };
+    expect(accepts(observed(byokDirect, { evidence: [{ kind: 'raw-payload', reference }] }))).toBe(
+      false,
+    );
+  });
+
   test('tool, approval and artifact observations keep their version 1 rules', () => {
     const [tool, approval, artifact] = goldenEvents.slice(8);
     for (const [event, observations] of [
