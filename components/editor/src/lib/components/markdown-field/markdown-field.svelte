@@ -169,9 +169,11 @@
   $effect(() => {
     if (!container || !labelId) return;
     const root = container.getRootNode();
-    const id = labelId;
+    const labelElementId = labelId;
     const focusSurface = (event: Event) => {
-      const clickedLabel = event.composedPath().some((node) => (node as Element).id === id);
+      const clickedLabel = event
+        .composedPath()
+        .some((node) => (node as Element).id === labelElementId);
       if (clickedLabel && !disabledHere) editor?.focus();
     };
     root.addEventListener('click', focusSurface);
