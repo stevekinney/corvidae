@@ -106,7 +106,7 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
         });
         expect(covered).toBe(true);
       }
-      if (expanded && (await banner.locator('details').evaluate((details) => details.open))) {
+      if (expanded && (await banner.locator('details').getAttribute('open')) !== null) {
         await banner.locator('summary').click();
       }
     }
