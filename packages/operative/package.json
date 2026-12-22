@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./a2a": "./src/create-peer-call-tool.ts",
     "./human-wait-parks": "./src/human-wait-parks.ts",
     "./message-identifiers": "./src/message-identifiers.ts",
     "./testing": "./src/testing/index.ts",

@@ -1,8 +1,5 @@
-import type {
-  ChildApprovalRememberScope,
-  HumanInputSchema,
-  PeerCallJournalEntry,
-} from '@lostgradient/operative';
+import type { ChildApprovalRememberScope, HumanInputSchema } from '@lostgradient/operative';
+import type { PeerCallJournalEntry } from '@lostgradient/operative/a2a';
 import type { PendingToolApproval, SignedPendingToolApproval, ToolExecutionResult } from 'armorer';
 import type { ReviewDecisionRequest } from '../review-decision-record';
 import type { Principal } from '@lostgradient/backchannel';

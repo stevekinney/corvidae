@@ -4,7 +4,8 @@
  * process dies while the peer works; the restarted Bureau replays the tool call and follows the
  * peer task it already started, so the peer receives the message once.
  */
-import { createAgent, createPeerCallTool, stopWhen } from '@lostgradient/operative';
+import { createAgent, stopWhen } from '@lostgradient/operative';
+import { createPeerCallTool } from '@lostgradient/operative/a2a';
 import { createA2APeerClient } from '@lostgradient/weft/a2a';
 import { createTool, createToolbox } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';

@@ -3,7 +3,8 @@
 `@lostgradient/operative-codex` gives an Operative agent a tool that hands work to Codex. The agent names a task and one of the directories the host registered; Codex works there and the tool returns its final message and the files it changed. It runs on Node and Bun, and nothing Cloudflare Workers can reach imports it.
 
 ```ts
-import type { ChildApprovalGate, PeerCallJournal } from '@lostgradient/operative';
+import type { ChildApprovalGate } from '@lostgradient/operative';
+import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import { createCodexDelegationTool } from '@lostgradient/operative-codex';
 
 declare const bureau: { childApprovals: ChildApprovalGate; peerCalls: PeerCallJournal };
@@ -42,7 +43,8 @@ import type {
   ModelConnection,
   ProviderAdmission,
 } from '@lostgradient/model-connections';
-import type { ChildApprovalGate, PeerCallJournal } from '@lostgradient/operative';
+import type { ChildApprovalGate } from '@lostgradient/operative';
+import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import {
   createCodexBoundStarts,
   createCodexConnectionBinding,
