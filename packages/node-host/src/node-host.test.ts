@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
-import { request as httpRequest, type RequestOptions } from 'node:http';
+import { once } from 'node:events';
+import { IncomingMessage, request as httpRequest, type RequestOptions } from 'node:http';
 import { request } from 'node:https';
+import { Socket } from 'node:net';
 import { test } from 'node:test';
+
+import { WebSocket as WebSocketClient } from 'ws';
 
 import { hostContract } from './host-contract.ts';
 import { serve } from './index.ts';
+import { requestFromIncoming } from './request.ts';
 
 hostContract('Node host', serve);
 
@@ -360,3 +365,75 @@ void test('Node host keeps application TypeErrors as HTTP 500 and releases compl
     host.stop(true);
   }
 });
+
+void test('Node host rejects every Fetch-forbidden method before constructing request state', () => {
+  for (const method of [
+    'CONNECT',
+    'connect',
+    'Connect',
+    'TRACE',
+    'trace',
+    'Trace',
+    'TRACK',
+    'track',
+    'Track',
+  ]) {
+    const socket = new Socket();
+    const incoming = new IncomingMessage(socket);
+    incoming.method = method;
+    incoming.url = '/';
+    incoming.headers.host = 'localhost';
+    const abortedListeners = incoming.listenerCount('aborted');
+    const closeListeners = socket.listenerCount('close');
+    try {
+      assert.throws(() => requestFromIncoming(incoming, 'localhost', 80, false), TypeError);
+      assert.equal(incoming.listenerCount('aborted'), abortedListeners);
+      assert.equal(socket.listenerCount('close'), closeListeners);
+    } finally {
+      socket.destroy();
+    }
+  }
+});
+
+for (const asynchronous of [false, true]) {
+  void test(`Node host preserves an established upgrade after a ${asynchronous ? 'rejected' : 'thrown'} handler`, async () => {
+    let upgraded: Request | undefined;
+    const host = serve<undefined>({
+      port: 0,
+      fetch(request): Response | Promise<Response> | undefined {
+        if (request.headers.get('upgrade') !== 'websocket') return new Response('healthy');
+        assert.equal(host.upgrade(request, { data: undefined }), true);
+        upgraded = request;
+        const error = new Error('handler failed after upgrade');
+        if (asynchronous) return Promise.reject(error);
+        throw error;
+      },
+      websocket: {
+        message(socket, value) {
+          socket.send(typeof value === 'string' ? value : Buffer.from(value).toString());
+        },
+      },
+    });
+    await host.ready;
+    const socket = new WebSocketClient(host.url);
+    try {
+      await once(socket, 'open');
+      assert.ok(upgraded);
+      assert.equal(host.requestIP(upgraded), undefined);
+      assert.equal(host.upgrade(upgraded, { data: undefined }), false);
+      const received = Promise.race([
+        once(socket, 'message'),
+        once(socket, 'close').then(() => {
+          throw new Error('Established socket closed before replying');
+        }),
+      ]);
+      socket.send('still active');
+      const [value] = await received;
+      assert.equal(String(value), 'still active');
+      assert.deepEqual(await nativeResponse(host.url), { status: 200, body: 'healthy' });
+    } finally {
+      socket.terminate();
+      host.stop(true);
+    }
+  });
+}

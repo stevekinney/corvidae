@@ -24,6 +24,9 @@ export function requestFromIncoming(
   port: number,
   secure: boolean,
 ): Request {
+  const method = request.method ?? 'GET';
+  // The Fetch Standard forbids these methods, regardless of the runtime's Request behavior.
+  if (/^(?:CONNECT|TRACE|TRACK)$/i.test(method)) throw new TypeError('Forbidden request method');
   const url = requestUrl(request, hostname, port, secure);
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -33,10 +36,10 @@ export function requestFromIncoming(
   const controller = new AbortController();
   const init: RequestInit & { duplex?: 'half' } = {
     headers,
-    method: request.method ?? 'GET',
+    method,
     signal: controller.signal,
   };
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
+  if (method !== 'GET' && method !== 'HEAD') {
     init.body = Readable.toWeb(request) as unknown as ReadableStream;
     init.duplex = 'half';
   }

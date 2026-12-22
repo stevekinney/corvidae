@@ -334,7 +334,8 @@ export function serve<Data>(options: ServeOptions<Data>): NodeHost<Data> {
         await rejectUpgrade(socket, new Response('Internal server error', { status: 500 })).catch(
           () => socket.destroy(),
         );
-      } else socket.destroy();
+      }
+      // A successful upgrade transferred transport ownership to ws before the handler failed.
     } finally {
       requests.delete(request);
       pending.delete(request);
