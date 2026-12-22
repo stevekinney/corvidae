@@ -210,6 +210,15 @@ export function findUnmarkedChangingControls(
   source: string,
   external: ReadonlySet<string>,
 ): Unmarked[] {
+  // Every write chain starts at a mutation, a Weft call or an imported write. Check the
+  // whole source, including dialog callbacks and local functions, before parsing its markup.
+  if (
+    !source.includes('.mutate') &&
+    !WEFT_WRITES.test(source) &&
+    !identifiersOf(source).some((word) => external.has(word))
+  ) {
+    return [];
+  }
   const root = parse(source, { modern: true }) as unknown as {
     fragment: Node;
     instance: Node | null;
@@ -325,6 +334,19 @@ describe('changing controls', () => {
       expect(readFileSync(join(SOURCE_ROOT, path), 'utf8')).toContain('data-changes');
     }
   });
+
+  test.each(['send.mutateAsync(1)', "client.signal('x')", "cancelTask('x')"])(
+    'follows a write when %s is its only source',
+    (call) => {
+      const source = `<script>function go() { ${call}; }</script><button onclick={go}>Go</button>`;
+      const found = findUnmarkedChangingControls(
+        join(SOURCE_ROOT, 'application/x.svelte'),
+        source,
+        new Set(['cancelTask']),
+      );
+      expect(found.map(({ handler }) => handler)).toEqual(['onclick']);
+    },
+  );
 
   test('reads a handler through a function of the same file, and a component that owns the button', () => {
     const source = `<script lang="ts">
