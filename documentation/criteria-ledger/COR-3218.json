@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3218",
+  "branch": "steve/cor-3218-model-event-v2",
+  "checkedAt": "e8303ba1c270f6c3dcdab408d75b97b75eb55e25",
+  "briefVersion": "d47ae063b498",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "test 'old reader and dual reader matrix' in semantic-events-v2.test.ts; version 1 module, tests and fixtures unchanged from 7652064d5b"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "describes 'token counts' and 'amounts and quota'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "describe 'sender claims and receiver verification'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "describes 'strictness at every level', 'opaque references', 'token counts' and 'amounts and quota'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "backchannel typecheck exit 0; test 'neither published leaf imports a provider, runtime, database or application'"
+    }
+  ]
+}
