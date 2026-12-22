@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { BungalowEnvironment } from '@lostgradient/bungalow';
 
+import { accessTeamName } from './access-assertion.ts';
+
 /** The port the host listens on when `INTERBOROUGH_PORT` is not set. */
 export const DEFAULT_PORT = 7234;
 
@@ -70,6 +72,85 @@ export const PUBLIC_ORIGIN_VARIABLE = 'INTERBOROUGH_PUBLIC_ORIGIN';
  */
 export const RENAMED_PUBLIC_ORIGIN_VARIABLE = 'INTERBOROUGH_A2A_PUBLIC_ORIGIN';
 
+/** `1` turns hosted mode on (`--hosted`, COR-2273); unset, empty or `0` leaves it off. */
+export const HOSTED_VARIABLE = 'INTERBOROUGH_HOSTED';
+
+/**
+ * The HTTPS origin the whole host is served at in hosted mode (`--public-origin`). It is not
+ * {@link PUBLIC_ORIGIN_VARIABLE}, which admits only A2A, assets and triggers.
+ */
+export const HOSTED_ORIGIN_VARIABLE = 'INTERBOROUGH_HOSTED_ORIGIN';
+
+/** The Cloudflare Access team, as a name or `<name>.cloudflareaccess.com`. */
+export const ACCESS_TEAM_DOMAIN_VARIABLE = 'INTERBOROUGH_ACCESS_TEAM_DOMAIN';
+
+/** The application's Access audience (`AUD`) tag. */
+export const ACCESS_AUDIENCE_VARIABLE = 'INTERBOROUGH_ACCESS_AUDIENCE';
+
+/** The path of the operator's actor mapping file (`--access-actors`). */
+export const ACCESS_ACTORS_VARIABLE = 'INTERBOROUGH_ACCESS_ACTORS';
+
+/** `raw` as an `https` origin with nothing more, or `undefined` for anything else. */
+function httpsOrigin(raw: string): URL | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  return parsed.protocol === 'https:' &&
+    parsed.pathname === '/' &&
+    parsed.search === '' &&
+    parsed.hash === '' &&
+    parsed.username === '' &&
+    parsed.password === ''
+    ? new URL(parsed.origin)
+    : undefined;
+}
+
+/** What hosted mode needs before it may listen. */
+export type HostedSettings = {
+  readonly publicOrigin: URL;
+  /** The team name alone. */
+  readonly team: string;
+  readonly audience: string;
+  readonly actorsPath: string;
+};
+
+/**
+ * Hosted mode's settings, or `undefined` when it is off, in which case the other four variables
+ * are not read. A value of {@link HOSTED_VARIABLE} that is neither on nor off, and any missing or
+ * malformed setting of a host that is on, throws.
+ */
+export function resolveHostedSettings(
+  environment: BungalowEnvironment,
+): HostedSettings | undefined {
+  const mode = environment[HOSTED_VARIABLE];
+  if (mode === undefined || mode === '' || mode === '0') return undefined;
+  if (mode !== '1') throw new Error(`${HOSTED_VARIABLE} must be 1 or 0.`);
+  const required = (variable: string): string => {
+    const value = environment[variable];
+    if (value === undefined || value === '')
+      throw new Error(`Hosted mode needs ${variable} to be set.`);
+    return value;
+  };
+  const publicOrigin = httpsOrigin(required(HOSTED_ORIGIN_VARIABLE));
+  if (publicOrigin === undefined) {
+    // The value is not echoed: a URL can carry a credential.
+    throw new Error(
+      `${HOSTED_ORIGIN_VARIABLE} must be an https origin with no path, user name, or password, such as https://agents.example.com.`,
+    );
+  }
+  const audience = required(ACCESS_AUDIENCE_VARIABLE);
+  if (/\s/.test(audience)) throw new Error(`${ACCESS_AUDIENCE_VARIABLE} must hold no whitespace.`);
+  return {
+    publicOrigin,
+    team: accessTeamName(required(ACCESS_TEAM_DOMAIN_VARIABLE)),
+    audience,
+    actorsPath: required(ACCESS_ACTORS_VARIABLE),
+  };
+}
+
 /**
  * The public origin `INTERBOROUGH_PUBLIC_ORIGIN` names, or `undefined` when it is unset or empty.
  * It must be an `https` origin and nothing more (no path, query, fragment, or user name), because a
@@ -87,25 +168,12 @@ export function resolvePublicOrigin(environment: BungalowEnvironment): URL | und
   }
   const raw = environment[PUBLIC_ORIGIN_VARIABLE];
   if (raw === undefined || raw === '') return undefined;
-  let parsed: URL | undefined;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    parsed = undefined;
-  }
-  if (
-    parsed === undefined ||
-    parsed.protocol !== 'https:' ||
-    parsed.pathname !== '/' ||
-    parsed.search !== '' ||
-    parsed.hash !== '' ||
-    parsed.username !== '' ||
-    parsed.password !== ''
-  ) {
+  const origin = httpsOrigin(raw);
+  if (origin === undefined) {
     throw new Error(
       // The value is not echoed: unlike a port, a URL can carry a credential.
       `${PUBLIC_ORIGIN_VARIABLE} must be an https origin with no path, user name, or password, such as https://agents.example.com.`,
     );
   }
-  return new URL(parsed.origin);
+  return origin;
 }
