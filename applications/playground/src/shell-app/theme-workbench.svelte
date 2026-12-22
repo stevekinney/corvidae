@@ -219,15 +219,17 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* The body becomes the screen: every column scrolls on its own and the page does not. */
+  /* Each column scrolls independently. With enlarged text or notices, let the toolbar
+     scroll away before the pinned actions can crowd the fields out of the editor. */
   @media (min-width: 768px) {
     .workbench {
       height: 100dvh;
       min-height: 0;
-      /* Clip, not hide: a hidden box is still a scroll container that scrollIntoView can move. */
-      overflow: clip;
+      grid-template-rows: auto auto auto minmax(min(100dvh, 18rem), 1fr);
+      overflow: auto;
     }
     .body {
+      grid-row: 4;
       grid-template-columns: 280px minmax(0, 1fr);
     }
     .column--tokens {

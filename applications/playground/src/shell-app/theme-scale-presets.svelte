@@ -359,7 +359,7 @@
         <strong
           >{current.presetId === null ? 'Custom' : presetLabel(current.presetId, scale)} ×{current.factor}</strong
         >
-        writes to <strong>{scopeText}</strong>. Nothing changes until you apply.
+        writes to <strong>{scopeText}</strong>. Apply saves these changes to your theme.
       </p>
       {#if stale}
         <p class="stale" role="alert" data-testid={`proposal-${scale}-stale`}>

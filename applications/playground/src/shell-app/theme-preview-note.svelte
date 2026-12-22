@@ -22,7 +22,7 @@
   <p class="preview__stale" data-testid="proposal-preview-note" role="status">
     {short
       ? 'Previewing the proposal'
-      : `Previewing the proposal in ${workbench.context.colorMode} mode. Nothing changes until you apply.`}
+      : `Previewing the proposal in ${workbench.context.colorMode} mode. Apply saves these changes to your theme.`}
   </p>
 {:else if workbench.livePreview}
   <p class="preview__stale" data-testid="live-preview" role="status">
@@ -42,8 +42,8 @@
       {short
         ? 'Not shown in this view'
         : workbench.sceneId === EVERYTHING_PREVIEW_ID
-          ? 'This change does not show in Everything. Choose a component under Show to see it.'
-          : 'This change does not show here. Choose Everything or another component under Show.'}
+          ? 'This change does not show in Everything. Choose a component above the preview to see it.'
+          : 'This change does not show here. Choose Everything or another component above the preview.'}
     {/if}
   </p>
 {/if}

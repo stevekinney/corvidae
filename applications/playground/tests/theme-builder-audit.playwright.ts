@@ -225,6 +225,21 @@ async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boole
   return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
 }
 
+test('enlarged text leaves the focused value clear of the pinned actions in a short window', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 800, height: 450 });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const value = page.locator('#theme-builder-color-accent-solid-text');
+  await value.focus();
+  await expect(value).toBeFocused();
+  await expect.poll(() => valueFieldClear(page)).toBe(true);
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await value.press('Tab');
+  await expect(page.getByLabel('Apply to', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Apply to', { exact: true })).toBeInViewport({ ratio: 1 });
+});
+
 for (const width of [768, 800]) {
   test(`a short ${width}px window shows the selected color, its controls and a live preview together`, async ({
     page,
