@@ -590,6 +590,9 @@ async function billingChatEndedByARestart({ host, runtime }: SessionContext): Pr
     },
     runtime,
   });
+  // Saved as it is asked and again as it stops: a display clock dates a chat by its first save, so
+  // one save would say the chat began at 11:05 AM (COR-3319).
+  await store.save(record);
   runtime.setTime(SAMPLE_WORLD_TIMES.billingStopped);
   await store.save({
     ...record,

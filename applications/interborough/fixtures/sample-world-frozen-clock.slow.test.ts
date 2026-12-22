@@ -12,7 +12,7 @@ import { createThawableClock } from '../tests/e2e/capture-host-clock.ts';
 import { SAMPLE_NOW_MILLISECONDS } from './sample-now.ts';
 import { bureauCall } from './sample-world-host.ts';
 import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
-import { SAMPLE_WORLD_CHATS, seedSampleWorld } from './sample-world-seed.ts';
+import { SAMPLE_WORLD_CHATS, SAMPLE_WORLD_TIMES, seedSampleWorld } from './sample-world-seed.ts';
 
 /** The `emittedAtMs` of every fleet event the host replays, read up to the end of its replay. */
 async function replayedFleetTimes(url: URL): Promise<number[]> {
@@ -57,6 +57,7 @@ async function replayedFleetTimes(url: URL): Promise<number[]> {
 /** A chat as the chat list and Home read it: they order chats by `updatedAt`, the newest first. */
 interface ListedChat {
   readonly id: string;
+  readonly createdAt: string;
   readonly updatedAt: string;
 }
 
@@ -138,6 +139,12 @@ test('a frozen seed stamps a start before the missed runs it finds, and the same
   expect(new Set(chats.map(({ updatedAt }) => updatedAt)).size).toBe(chats.length);
   expect(chats.map(({ id }) => id).filter((id) => morning.includes(id))).toEqual(morning);
   expect(second.chats).toEqual(chats);
+  // The billing chat's details say it started when it was asked, a minute before it was stopped.
+  const minute = (time: string | number | undefined): string =>
+    new Date(time ?? Number.NaN).toISOString().slice(0, 16);
+  const billing = chats.find(({ id }) => id === SAMPLE_WORLD_THREADS.billing);
+  expect(minute(billing?.createdAt)).toBe(minute(SAMPLE_WORLD_TIMES.billingAsked));
+  expect(minute(billing?.updatedAt)).toBe(minute(SAMPLE_WORLD_TIMES.billingStopped));
   // What a chat shows is the same on both, the chat begun once real time ran again included.
   expect(shown.filter((line) => line.startsWith('after-the-seed')).length).toBeGreaterThan(3);
   expect(second.shown).toEqual(shown);
