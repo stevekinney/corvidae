@@ -1,24 +1,24 @@
 {
   "issue": "COR-3259",
   "branch": "steve/cor-3259-worker-pairing",
-  "checkedAt": "970c310272e129d400682a88e0823cccbad47b0f",
+  "checkedAt": "e9d7f0177e75755e77564f5166fe2c367a3a98b1",
   "briefVersion": "13be401f7a35",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "applications/personal-worker/src/worker-pair.integration.test.ts (pairs once across processes and removes; concurrent claim; code replayed or raced from two homes) and src/pairing-commands.test.ts (wrong origin, replaced generation). bun run test:slow and bun run test exit 0, macOS and Linux Sprite."
+      "evidence": "worker-pair.integration.test.ts (pairs once across processes, concurrent claim, replayed and raced code, hostile working directory) and pairing-commands.test.ts (wrong origin, replaced generation, unconfirmed revocation stays attributed). macOS and Linux Sprite."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "src/pairing-commands.test.ts (declined or timed-out confirmation, expired code, failed save, other controller refused until removed) and src/worker-pair.integration.test.ts (used and expired code then retry)."
+      "evidence": "pairing-commands.test.ts (confirmation refused or timed out, expired code, failed save, claim answered 404, other controller refused until unpair or --forget-unrevoked)."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "src/worker-pair.integration.test.ts marker-secret scan of argv, child environment, help, status JSON, ordinary and verbose output and files outside the secret store; typed code never echoed; offline unpair reports revocation not confirmed with exit 4; src/credential-input.test.ts."
+      "evidence": "worker-pair.integration.test.ts marker-secret scan, typed code never echoed including between prompts, TLS verified despite NODE_TLS_REJECT_UNAUTHORIZED=0; secret-store.test.ts removes half-written secrets; unconfirmed revocation exits 4."
     }
   ]
 }
