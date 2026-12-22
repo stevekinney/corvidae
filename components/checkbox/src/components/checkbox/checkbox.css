@@ -25,6 +25,25 @@
     --_cinder-checkbox-line: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
   }
 
+  /* Align the indicator with the text even when a taller label centres its contents.
+     A zero-width space gives the row the same first baseline as the label without
+     adding a visible mark or changing the hit target. Bare boxes keep their own size. */
+  .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row,
+  .cinder-checkbox-field > .cinder-form-field__label {
+    align-self: first baseline;
+  }
+
+  .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row {
+    block-size: var(--_cinder-checkbox-hit);
+  }
+
+  .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row::before {
+    content: '\200b';
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-normal);
+  }
+
   /* The label takes the rest of the line and wraps inside it. Without this a long label's
      max-content width does not fit beside the box, flex-wrap moves the whole label to a second
      line, and the box is left alone above it. The description and error keep their own full-width

@@ -128,3 +128,36 @@ test.describe('Checkbox first-line alignment, coarse pointer', () => {
     }
   });
 });
+
+for (const touch of [false, true]) {
+  test(`a centered label with extra height keeps its first text line aligned (${touch ? 'touch' : 'mouse'})`, async ({
+    browser,
+  }) => {
+    const page = await browser.newPage({ hasTouch: touch });
+    try {
+      await openAlignment(page);
+      const minimum = touch ? 44 : 28;
+      await page.addStyleTag({
+        content: `.cinder-checkbox-field label { display: flex; align-items: center; min-block-size: ${minimum}px; }`,
+      });
+      for (const id of ['single-line', 'long-label', 'task-long-label']) {
+        const { control, label } = field(page, id);
+        // Measure the glyphs. The label's top edge cannot tell us where centered text starts.
+        const firstLine = await label.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const text = Array.from(range.getClientRects()).find((rect) => rect.width > 0);
+          if (!text) throw new Error('No visible label text');
+          return text.top + text.height / 2;
+        });
+        const hit = await boxOf(page.locator(`[data-testid="${id}"] .cinder-checkbox-row`));
+        expect(hit.bottom - hit.top).toBeGreaterThanOrEqual(touch ? 44 : 24);
+        expect(Math.abs((await boxOf(control)).center - firstLine)).toBeLessThanOrEqual(
+          ALIGNMENT_TOLERANCE,
+        );
+      }
+    } finally {
+      await page.close();
+    }
+  });
+}
