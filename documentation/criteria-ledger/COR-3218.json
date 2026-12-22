@@ -1,7 +1,7 @@
 {
   "issue": "COR-3218",
   "branch": "steve/cor-3218-model-event-v2",
-  "checkedAt": "9e5ea19ebfe174e9457d3f4a40b97941ef66fc13",
+  "checkedAt": "5ef329533192cc9379f60f80d813a8d756929ae8",
   "briefVersion": "d47ae063b498",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "describes 'token counts' and 'amounts and quota'"
+      "evidence": "describes 'token counts', 'amounts and quota' and 'plan quota'"
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "describes 'strictness at every level', 'opaque references', 'token counts' and 'amounts and quota'"
+      "evidence": "describes 'strictness at every level', 'opaque references', 'released enumerations', 'plan quota' and 'amounts and quota'"
     },
     {
       "id": "AC5",
