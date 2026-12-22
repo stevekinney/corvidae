@@ -26,6 +26,31 @@ test('falls back before building when an example changes its import surface', as
   await updates.dispose();
 });
 
+test('falls back for authored namespace imports in the original or edited example', async () => {
+  const path = '/example.svelte';
+  const namespace = `<script>import * as Widget from './widget.svelte';</script><Widget.default />`;
+  const named = `<script>import Widget from './widget.svelte';</script><Widget />`;
+  const sources = new Map([[path, namespace]]);
+  const updates = createExampleUpdates({
+    directory: '/unused',
+    generationDirectory: '/unused',
+    sources,
+    facades: { browser: new Map([[path, new Map()]]), server: new Map([[path, new Map()]]) },
+  });
+  expect(
+    await updates.stage([
+      {
+        key: 'widget/basic',
+        path,
+        source: namespace.replace('<Widget.default />', '<Widget.default label="Changed" />'),
+      },
+    ]),
+  ).toBeUndefined();
+  sources.set(path, named);
+  expect(await updates.stage([{ key: 'widget/basic', path, source: namespace }])).toBeUndefined();
+  await updates.dispose();
+});
+
 test('publishes browser and SSR replacements and keeps the last good versions after failure', async () => {
   await mkdir(PLAYGROUND_TEMP_ROOT, { recursive: true });
   const root = await mkdtemp(join(PLAYGROUND_TEMP_ROOT, 'example-update-test-'));

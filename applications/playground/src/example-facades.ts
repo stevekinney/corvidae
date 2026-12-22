@@ -54,8 +54,11 @@ export function exampleImports(
       };
       if (clause.name) entry.defaultExport = true;
       const bindings = clause.namedBindings;
-      if (bindings && ts.isNamespaceImport(bindings)) entry.namespace = true;
-      else if (bindings && ts.isNamedImports(bindings))
+      // `export *` does not forward a default export, so an authored namespace
+      // import cannot safely share the facade. Compiler-owned runtime namespaces
+      // are added separately by the loader after this source check.
+      if (bindings && ts.isNamespaceImport(bindings)) return null;
+      if (bindings && ts.isNamedImports(bindings))
         for (const element of bindings.elements) {
           const name = element.propertyName ?? element.name;
           if (!ts.isIdentifier(name)) return null;

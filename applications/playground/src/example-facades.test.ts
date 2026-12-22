@@ -6,13 +6,11 @@ import {
   registerExampleFacade,
 } from './example-facades.ts';
 
-test('facades preserve named, default and namespace imports and reject unsupported imports', () => {
+test('facades preserve named and default imports and reject unsupported imports', () => {
   const imports = exampleImports(`<script lang="ts">
     import { mount as start, type Component } from 'svelte';
-    import * as runtime from 'svelte/internal/client';
   </script>`);
   expect(imports?.get('svelte')?.names).toEqual(new Set(['mount']));
-  expect(imports?.get('svelte/internal/client')?.namespace).toBe(true);
   const facades = new Map();
   const facade = registerExampleFacade(
     facades,
@@ -24,6 +22,15 @@ test('facades preserve named, default and namespace imports and reject unsupport
   expect(exampleFacadeSource(facade!)).toContain('export { mount } from "svelte";');
   expect(exampleImports(`<script>import './style.css';</script>`)).toBeNull();
   expect(exampleImports(`<script>const module = import('./module.js');</script>`)).toBeNull();
+  expect(
+    exampleImports(`<script>import * as Widget from './widget.svelte'; Widget.default;</script>`),
+  ).toBeNull();
+  expect(
+    exampleImports(`<script>import Widget, * as Widgets from './widget.svelte';</script>`),
+  ).toBeNull();
+  expect(
+    exampleImports(`<script lang="ts">import type * as Widget from './widget.svelte';</script>`),
+  ).not.toBeNull();
 });
 
 test('accepts a facade only when its graph dependency matches the example', () => {
@@ -66,6 +73,7 @@ test('omits an unused implicit runtime import while retaining other facades', ()
     namespace: true,
     defaultExport: false,
   };
+  expect(exampleFacadeSource(facade)).toContain('export * from "svelte/internal/flags/legacy";');
   const index = {
     target: 'browser' as const,
     examples: new Map([[example, new Map([[facade.specifier, facade]])]]),
