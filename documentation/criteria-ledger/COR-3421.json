@@ -1,19 +1,19 @@
 {
   "issue": "COR-3421",
   "branch": "steve/cor-3421-definition-editors",
-  "checkedAt": "d7172a8e5b9a2e82e9ff1599ca156331283a2b1e",
+  "checkedAt": "a98be27d77cb82537a74271f4ada1721698f412d",
   "briefVersion": "142969ca2916",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "met-on-branch",
-      "evidence": "Bureau.editorOf; packages/bureau/src/definition-editor-{definitions,schedules,rename,interleavings}.test.ts, automation-reassignment.test.ts, workflow-tools.test.ts; write-path table in the pull request"
+      "status": "needs-decision",
+      "evidence": "every other row tested; a schedule a plugin creates at startup reads unknown, and reading it as deployment needs a new stored editor kind"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "stop, concurrency and rename-stage tests in packages/bureau/src/definition-editor-*.test.ts"
+      "evidence": "definition-editor-corrections.test.ts (renames, late reads, refused identical write), rename, interleaving and schedule tests"
     },
     {
       "id": "AC3",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "definition-editor-definitions.test.ts 'definitions with no readable editor record'; definition-editor.test.ts golden vectors and malformed values"
+      "evidence": "definition-editor-definitions.test.ts 'definitions with no readable editor record'; definition-editor.test.ts; definition-editor-corrections.test.ts invalid UTF-8"
     },
     {
       "id": "AC6",
@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "definition-editor-definitions.test.ts 'what a caller can read'; http/wire-golden.test.ts unchanged and passing"
+      "evidence": "definition-editor-definitions.test.ts 'what a caller can read'; wire golden unchanged"
     }
   ]
 }
