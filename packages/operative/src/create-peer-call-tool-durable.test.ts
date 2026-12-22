@@ -16,8 +16,6 @@ import { createToolCall } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 
 import { sha256HexSync } from '@lostgradient/cryptography';
-import { waitUntil } from '@lostgradient/testing/wait-until';
-import { createChildRunRegistry } from './child-run';
 import {
   createPeerCallTool,
   PeerCallJournalError,
@@ -25,7 +23,9 @@ import {
   type PeerCallJournal,
   type PeerCallJournalEntry,
   type PeerCallJournalKey,
-} from './create-peer-call-tool';
+} from '@lostgradient/operative/a2a';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createChildRunRegistry } from './child-run';
 import type { CombinedOperativeEventMap } from './events';
 
 const CARD: A2APeerCard = {

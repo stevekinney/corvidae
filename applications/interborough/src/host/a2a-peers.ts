@@ -2,7 +2,7 @@
 
 import type { BureauOptions } from '@lostgradient/bureau';
 import { sha256HexSync } from '@lostgradient/cryptography';
-import { createPeerCallTool, type PeerCallJournal } from '@lostgradient/operative';
+import { createPeerCallTool, type PeerCallJournal } from '@lostgradient/operative/a2a';
 import { createA2APeerClient, type A2APeerUpdate, type EgressPolicy } from '@lostgradient/weft/a2a';
 import type { Tool } from 'armorer';
 import { createTool } from 'armorer';
