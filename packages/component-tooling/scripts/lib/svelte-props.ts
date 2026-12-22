@@ -184,12 +184,54 @@ function staticPropertyKeyName(key: Property['key']): string | undefined {
   return undefined;
 }
 
+type ForwardedProps = { source: string; overridden: Set<string> };
+
+// Only a direct spread on a single, locally imported child gives us an unambiguous
+// source for forwarded defaults. An explicit attribute after the spread wins.
+function forwardedProps(ast: AST.Root, rest: string): ForwardedProps | undefined {
+  const roots = ast.fragment.nodes.filter(
+    (node) => node.type !== 'Comment' && (node.type !== 'Text' || node.data.trim() !== ''),
+  );
+  const [child] = roots;
+  if (roots.length !== 1 || child?.type !== 'Component') return;
+  const spreads = child.attributes.filter((attribute) => attribute.type === 'SpreadAttribute');
+  const [spread] = spreads;
+  if (
+    spreads.length !== 1 ||
+    spread?.expression.type !== 'Identifier' ||
+    spread.expression.name !== rest
+  )
+    return;
+  for (const node of ast.instance?.content.body ?? []) {
+    if (node.type !== 'ImportDeclaration') continue;
+    if (
+      !node.specifiers.some(
+        (specifier) =>
+          specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === child.name,
+      )
+    )
+      continue;
+    const source = node.source.value;
+    if (typeof source !== 'string' || !/^\.\/[^/]+\.svelte$/.test(source)) return;
+    const overridden = new Set<string>();
+    for (const attribute of child.attributes.slice(child.attributes.indexOf(spread) + 1)) {
+      if (attribute.type === 'Attribute' || attribute.type === 'BindDirective')
+        overridden.add(attribute.name);
+    }
+    return { source, overridden };
+  }
+  return;
+}
+
 /**
  * Extracts prop entries from the ObjectPattern of a $props() destructuring.
- * Returns an empty array if the component does not use destructuring (e.g.
+ * Returns no bindings if the component does not use destructuring (e.g.
  * `const props: Props = $props()`).
  */
-export function extractPropsFromSvelteAst(source: string): RawPropEntry[] {
+export function extractPropsFromSvelteAst(source: string): {
+  bindings: RawPropEntry[];
+  forwarded?: ForwardedProps;
+} {
   const ast: AST.Root = parse(source, { filename: '__analyze__.svelte', modern: true });
   const instanceScript = ast.instance;
 
@@ -199,7 +241,7 @@ export function extractPropsFromSvelteAst(source: string): RawPropEntry[] {
   // A strict `=== null` check misses that case and falls through to
   // `instanceScript.content`, throwing a TypeError. Use a nullish check so both
   // `null` and `undefined` short-circuit to "no destructured props".
-  if (!instanceScript) return [];
+  if (!instanceScript) return { bindings: [] };
 
   const body = instanceScript.content.body;
 
@@ -221,14 +263,18 @@ export function extractPropsFromSvelteAst(source: string): RawPropEntry[] {
       const id: Pattern = declarator.id;
       if (id.type !== 'ObjectPattern') {
         // `const props: Type = $props()` — no destructuring, skip
-        return [];
+        return { bindings: [] };
       }
 
       const entries: RawPropEntry[] = [];
+      let forwarded: ForwardedProps | undefined;
 
       for (const property of id.properties) {
-        // RestElement → ...rest spread — skip
-        if (property.type === 'RestElement') continue;
+        if (property.type === 'RestElement') {
+          if (property.argument.type === 'Identifier')
+            forwarded = forwardedProps(ast, property.argument.name);
+          continue;
+        }
 
         // Computed properties (e.g. [Symbol.iterator]) — skip
         if (property.computed) continue;
@@ -269,9 +315,9 @@ export function extractPropsFromSvelteAst(source: string): RawPropEntry[] {
         }
       }
 
-      return entries;
+      return { bindings: entries, ...(forwarded && { forwarded }) };
     }
   }
 
-  return [];
+  return { bindings: [] };
 }

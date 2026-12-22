@@ -34,7 +34,19 @@ export async function analyzeComponent(
   const name = kebabName.replace(/(^|-)([a-z])/g, (_, _separator, char: string) =>
     char.toUpperCase(),
   );
-  const rawProps = extractPropsFromSvelteAst(source).filter(
+  const { bindings, forwarded } = extractPropsFromSvelteAst(source);
+  const childPath = forwarded && join(dirname(filePath), forwarded.source);
+  const direct = new Set(bindings.map((prop) => prop.name));
+  if (childPath && forwarded) {
+    const child = extractPropsFromSvelteAst(await Bun.file(childPath).text());
+    for (const prop of child.bindings) {
+      if (!direct.has(prop.name) && !forwarded.overridden.has(prop.name)) {
+        // A child's $bindable does not make the wrapper bindable.
+        bindings.push({ ...prop, bindable: false });
+      }
+    }
+  }
+  const candidates = bindings.filter(
     (prop) =>
       prop.name !== 'class' &&
       prop.name !== 'rest' &&
@@ -69,13 +81,18 @@ export async function analyzeComponent(
     );
   try {
     const typeInfo =
-      rawProps.length > 0
+      candidates.length > 0
         ? extractTypeInfo(
             synthetic,
             name,
-            rawProps.map((prop) => prop.name),
+            candidates.map((prop) => prop.name),
           )
         : new Map();
+    // Order forwarded controls by the public declaration and omit child-only inputs.
+    const byName = new Map(candidates.map((prop) => [prop.name, prop]));
+    const rawProps = forwarded
+      ? [...new Set([...typeInfo.keys(), ...direct])].flatMap((key) => byName.get(key) ?? [])
+      : candidates;
     const props = rawProps.map((prop): PropManifest => {
       const info = typeInfo.get(prop.name);
       return {
@@ -96,6 +113,7 @@ export async function analyzeComponent(
     const dependencies = [
       ...new Set([
         filePath,
+        ...(childPath ? [childPath] : []),
         ...(hasTypes ? [typesPath] : []),
         ...(hasIndex ? [indexPath] : []),
         ...sourceDependencies,

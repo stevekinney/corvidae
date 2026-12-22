@@ -213,3 +213,53 @@ test('does not project dynamic expressions as literal defaults', async () => {
     'defaultValue',
   );
 });
+
+test('a component that forwards its remaining props keeps the public controls and runtime defaults', async () => {
+  const component = 'components/select/src/components/select';
+  const { playground, facts } = await analyzeSharedComponent({
+    filePath: join(repositoryRoot, component, 'select.svelte'),
+    repositoryRoot,
+    importPath: '@lostgradient/cinder/select',
+  });
+  const props = new Map(playground.props.map((prop) => [prop.name, prop]));
+  expect(props.get('value')?.bindable).toBe(true);
+  expect(props.get('presentation')?.defaultValue).toBe('native');
+  expect(props.get('loading')?.defaultValue).toBe(false);
+  expect(props.get('labelVisible')?.defaultValue).toBe(true);
+  expect(props.get('options')?.optional).toBe(false);
+  expect(props.has('SelectListbox')).toBe(false);
+  expect(facts.dependencies).toContain(component + '/select-control.svelte');
+});
+
+test('a wrapper owns binding permissions and overrides even when the child destructures more props', async () => {
+  const file = join(directory, 'wrapper.svelte');
+  await writeFile(
+    file,
+    `<script>
+    import Inner from './inner.svelte';
+    let { size = 'small', ...remaining } = $props();
+  </script>
+  <Inner {...remaining} size={size} disabled={true} />`,
+  );
+  await writeFile(
+    join(directory, 'wrapper.types.ts'),
+    `export type WrapperProps = {
+    value?: string; size?: string; disabled?: boolean;
+  };`,
+  );
+  await writeFile(
+    join(directory, 'inner.svelte'),
+    `<script>let { value = $bindable('start'), size = 'large', disabled, internal } = $props();</script>`,
+  );
+  const { playground } = await analyzeSharedComponent({
+    filePath: file,
+    repositoryRoot,
+    importPath: '@example',
+  });
+  expect(
+    playground.props.map(({ name, defaultValue, bindable }) => [name, defaultValue, bindable]),
+  ).toEqual([
+    ['value', 'start', false],
+    ['size', 'small', false],
+  ]);
+});

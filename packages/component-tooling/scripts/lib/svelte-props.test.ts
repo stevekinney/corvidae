@@ -7,7 +7,7 @@ describe('Svelte prop bindings', () => {
       let { role: _role = 'toolbar', count = -1, label = \`Untitled\`,
         selected = $bindable([]), checked = $bindable(), ...rest } = $props();
     </script>`;
-    expect(extractPropsFromSvelteAst(source)).toEqual([
+    expect(extractPropsFromSvelteAst(source).bindings).toEqual([
       {
         name: 'role',
         defaultProvenance: 'static',
@@ -48,7 +48,7 @@ describe('Svelte prop bindings', () => {
 
   it('preserves object source for nonliteral values and omits unresolved expressions', () => {
     const source = `<script>let { simple = { x: 1 }, complex = { x: variable }, unresolved = variable } = $props();</script>`;
-    expect(extractPropsFromSvelteAst(source)).toEqual([
+    expect(extractPropsFromSvelteAst(source).bindings).toEqual([
       {
         name: 'simple',
         defaultProvenance: 'static',
@@ -76,14 +76,16 @@ describe('Svelte prop bindings', () => {
   });
 
   it('returns no bindings for markup and non-destructured props', () => {
-    expect(extractPropsFromSvelteAst('<p>Hello</p>')).toEqual([]);
-    expect(extractPropsFromSvelteAst('<script>let props = $props();</script>')).toEqual([]);
+    expect(extractPropsFromSvelteAst('<p>Hello</p>').bindings).toEqual([]);
+    expect(extractPropsFromSvelteAst('<script>let props = $props();</script>').bindings).toEqual(
+      [],
+    );
   });
 
   it('distinguishes missing, contextual and nonliteral bindable defaults', () => {
     const source = `<script>let { missing, dynamic = getValue(), list = $bindable([item]), fixed = $bindable(1) } = $props();</script>`;
     expect(
-      extractPropsFromSvelteAst(source).map(({ name, defaultProvenance }) => [
+      extractPropsFromSvelteAst(source).bindings.map(({ name, defaultProvenance }) => [
         name,
         defaultProvenance,
       ]),
