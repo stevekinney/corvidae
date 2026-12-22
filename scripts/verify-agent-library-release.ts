@@ -861,6 +861,58 @@ try {
     await $`node ${semanticVerificationFile}`.cwd(consumer);
     await $`bun ${semanticVerificationFile}`.cwd(consumer);
 
+    const revision2Specifier = packageName + '/semantic-events-v2';
+    const revision2Leaf = join(consumer, 'node_modules', packageName, 'dist/semantic-events-v2.js');
+    const revision2Imports = new Bun.Transpiler({ loader: 'js' }).scanImports(
+      await Bun.file(revision2Leaf).text(),
+    );
+    if (revision2Imports.some(({ path }) => path !== 'zod' && path !== './semantic-events.js')) {
+      throw new Error(
+        'The installed revision 2 schema must depend only on Zod and the revision 1 schema',
+      );
+    }
+    const revision2VerificationFile = join(consumer, 'verify-semantic-events-v2.mjs');
+    await Bun.write(
+      revision2VerificationFile,
+      `
+      import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+      import { readFile } from 'node:fs/promises';
+      import {
+        readSemanticEvent,
+        selectSemanticEventRevision,
+        SemanticEventV2Schema,
+      } from ${JSON.stringify(revision2Specifier)};
+
+      const packageDirectory = new URL('./node_modules/' + ${JSON.stringify(packageName)} + '/', import.meta.url);
+      const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+      async function readFixture(name) {
+        const path = 'src/__fixtures__/' + name + '.json';
+        ok(readme.includes('](' + path + ')'), 'Missing installed README fixture link to ' + path);
+        return JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+      }
+      const events = await readFixture('semantic-events-v2');
+      for (const event of events) {
+        deepStrictEqual(SemanticEventV2Schema.parse(event), event);
+        deepStrictEqual(readSemanticEvent(event), { ok: true, revision: 2, event });
+      }
+      for (const event of await readFixture('semantic-events-v1')) {
+        deepStrictEqual(readSemanticEvent(event), { ok: true, revision: 1, event });
+        strictEqual(SemanticEventV2Schema.safeParse(event).success, false);
+      }
+      const [first] = events;
+      strictEqual(readSemanticEvent({ ...first, version: 3 }).code, 'unsupported-revision');
+      strictEqual(SemanticEventV2Schema.safeParse({
+        ...first,
+        observation: { ...first.observation, content: 'excluded content' },
+      }).success, false);
+      strictEqual(selectSemanticEventRevision([1, 2]), 2);
+      strictEqual(selectSemanticEventRevision(undefined), 1);
+      console.log('Installed revision 2 semantic events verified against the packaged fixtures.');
+    `,
+    );
+    await $`node ${revision2VerificationFile}`.cwd(consumer);
+    await $`bun ${revision2VerificationFile}`.cwd(consumer);
+
     const workerSpecifier = packageName + '/worker-contracts';
     const workerVerificationFile = join(consumer, 'verify-worker-pairing.mjs');
     await Bun.write(
@@ -909,6 +961,7 @@ try {
       packageName,
       packageName + '/client',
       semanticSpecifier,
+      revision2Specifier,
       workerSpecifier,
     ]) {
       const browserEntry = join(consumer, 'browser.js');
