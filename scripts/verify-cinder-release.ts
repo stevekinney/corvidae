@@ -23,6 +23,43 @@ try {
   ) {
     throw new Error('The installed Cinder package is missing its changelog');
   }
+  if (name === 'cinder') {
+    // The workspace pins the oldest Svelte the peer range allows, so only this check sees what the
+    // newest one deprecates. A consumer that builds with strict warnings, as Velveteen does, cannot
+    // use a component that warns (COR-3433).
+    const cinder = join(scratch, 'node_modules/@lostgradient/cinder');
+    const { peerDependencies }: { peerDependencies: { svelte: string } } = await Bun.file(
+      join(cinder, 'package.json'),
+    ).json();
+    const oldest = join(scratch, 'oldest-svelte');
+    await Bun.write(join(oldest, 'package.json'), '{"private":true,"type":"module"}');
+    await $`npm install --ignore-scripts --no-audit --no-fund ${`svelte@${peerDependencies.svelte.replace('^', '')}`}`.cwd(
+      oldest,
+    );
+    const components = [...new Bun.Glob('lib/**/*.svelte').scanSync({ cwd: cinder })];
+    if (components.length === 0) throw new Error('The installed Cinder package has no components');
+    const warnings: string[] = [];
+    for (const directory of [oldest, scratch]) {
+      const { compile, VERSION }: typeof import('svelte/compiler') = await import(
+        Bun.resolveSync('svelte/compiler', directory)
+      );
+      for (const component of components) {
+        const filename = join(cinder, component);
+        const source = await Bun.file(filename).text();
+        for (const generate of ['client', 'server'] as const) {
+          for (const { code, start } of compile(source, { filename, generate }).warnings) {
+            warnings.push(`${component}:${start?.line} ${code} (Svelte ${VERSION}, ${generate})`);
+          }
+        }
+      }
+      console.log(`Compiled ${components.length} Cinder components with Svelte ${VERSION}`);
+    }
+    if (warnings.length > 0) {
+      throw new Error(
+        `Cinder's published components raise ${warnings.length} compiler warnings:\n${warnings.join('\n')}`,
+      );
+    }
+  }
   const consumer = join(scratch, 'verify.ts');
   await copyFile(join(import.meta.dir, 'cinder-release-consumer.ts'), consumer);
   await $`node ${consumer} ${name}`.cwd(scratch);

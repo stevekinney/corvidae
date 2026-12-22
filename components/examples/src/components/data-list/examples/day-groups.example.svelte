@@ -60,7 +60,7 @@
 >
   {#snippet children(run)}
     {#if run.status}
-      {@const word = run.status}
+      {const word = $derived(run.status)}
       <StackedListItem href={`#${run.id}`} tooltip={run.title}>
         {#snippet status()}<StatusDot {word} />{/snippet}
         {#snippet title()}{run.title}{/snippet}

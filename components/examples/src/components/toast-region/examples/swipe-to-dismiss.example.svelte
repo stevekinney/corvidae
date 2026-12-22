@@ -9,7 +9,7 @@
 
 <ToastRegion>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <Button
       label="Show swipe toast"
       onclick={() =>

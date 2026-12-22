@@ -151,7 +151,7 @@
     {#if settledEntries.length > 0}
       <ul class="cinder-file-upload__compact-list">
         {#each settledEntries as entry (entry.id)}
-          {@const errorId = entry.error ? `${generatedId}-${entry.id}-error` : undefined}
+          {const errorId = $derived(entry.error ? `${generatedId}-${entry.id}-error` : undefined)}
           <li class="cinder-file-upload__compact-row" aria-describedby={errorId}>
             <span class="cinder-file-upload__file-name cinder-_truncate" title={entry.file.name}
               >{entry.file.name}</span
@@ -212,8 +212,8 @@
 {:else}
   <ul bind:this={listElement} class="cinder-file-upload__list">
     {#each entries as entry, index (entry.id)}
-      {@const errorId = entry.error ? `${generatedId}-${index}-error` : undefined}
-      {@const FileTypeIcon = fileTypeIcon(entry.file.type)}
+      {const errorId = $derived(entry.error ? `${generatedId}-${index}-error` : undefined)}
+      {const FileTypeIcon = $derived(fileTypeIcon(entry.file.type))}
       <li class="cinder-file-upload__row" aria-describedby={errorId}>
         <div class="cinder-file-upload__row-main">
           <div class="cinder-file-upload__file-details">
@@ -285,7 +285,7 @@
         </div>
 
         {#if entry.status === 'uploading'}
-          {@const value = progressValue(entry.progress)}
+          {const value = $derived(progressValue(entry.progress))}
           <div
             class="cinder-file-upload__progress"
             role="progressbar"

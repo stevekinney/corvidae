@@ -468,7 +468,7 @@
       </svelte:element>
       <ul class="cinder-approval-card__file-list">
         {#each filesTouched as file (file)}
-          {@const path = splitFilePath(file)}
+          {const path = $derived(splitFilePath(file))}
           <li class="cinder-approval-card__file">
             <FileGlyph
               class="cinder-approval-card__file-icon"

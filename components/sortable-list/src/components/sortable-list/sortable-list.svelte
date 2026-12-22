@@ -124,8 +124,10 @@
   </li>
 
   {#each visualItems as rowItem, visualIndex (getKey(rowItem))}
-    {@const originalIndex = originalIndexByKey.get(getKey(rowItem)) ?? -1}
-    {@const rowItemLabel = getItemLabel(rowItem, originalIndex >= 0 ? originalIndex : visualIndex)}
+    {const originalIndex = $derived(originalIndexByKey.get(getKey(rowItem)) ?? -1)}
+    {const rowItemLabel = $derived(
+      getItemLabel(rowItem, originalIndex >= 0 ? originalIndex : visualIndex),
+    )}
     <SortableItem
       item={rowItem}
       itemKey={getKey(rowItem)}

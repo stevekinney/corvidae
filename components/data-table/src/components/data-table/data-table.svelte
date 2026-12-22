@@ -715,9 +715,9 @@
         </tr>
       {/if}
       {#each virtualRows as virtualRow (virtualRow.key)}
-        {@const rowId = resolveRowId(virtualRow.row, virtualRow.index)}
-        {@const group = startsGroup(virtualRow.index)}
-        {@const withMessage = rowHasMessage(virtualRow.row, virtualRow.index)}
+        {const rowId = $derived(resolveRowId(virtualRow.row, virtualRow.index))}
+        {const group = $derived(startsGroup(virtualRow.index))}
+        {const withMessage = $derived(rowHasMessage(virtualRow.row, virtualRow.index))}
         {#if group}
           <tr class="cinder-data-table__group-row">
             <th scope="colgroup" colspan={columnCount} class="cinder-data-table__group-cell">
@@ -760,8 +760,9 @@
             : {}}
         >
           {#if selectionEnabled}
-            {@const rowSelectionDisabled =
-              isRowSelectionDisabled?.(virtualRow.row, virtualRow.index) ?? false}
+            {const rowSelectionDisabled = $derived(
+              isRowSelectionDisabled?.(virtualRow.row, virtualRow.index) ?? false,
+            )}
             <td
               class="cinder-table__cell cinder-table__cell--selection"
               data-cinder-selection-disabled={rowSelectionDisabled || undefined}

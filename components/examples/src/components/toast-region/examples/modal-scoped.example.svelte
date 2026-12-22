@@ -21,7 +21,7 @@
 <Modal bind:open title="Modal-scoped toasts" {triggerRef}>
   <ToastRegion>
     {#snippet children()}
-      {@const toast = useToast()}
+      {const toast = useToast()}
       <p>
         Toasts dispatched here belong to this modal's region. When the modal closes, its region
         unmounts and any active toasts are torn down.
