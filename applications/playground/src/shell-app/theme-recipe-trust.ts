@@ -8,8 +8,8 @@
  *
  * An untrusted recipe is not deleted from the draft. The envelope keeps it, and the sources
  * handed to the runtime omit it, so it is inert: the token falls back to its typed `$value`,
- * and the disclosure lists the recipe as unverified metadata. Unchanged documents keep their
- * object identity, which the runtime's validation memo depends on.
+ * and the disclosure lists the recipe as unverified metadata. Nonempty documents keep their
+ * identity; each empty override source has one immutable document for the validation memo.
  */
 
 import {
@@ -134,6 +134,12 @@ function cleanedDocument(name: string, document: JsonObject, base: ThemeBase): C
   return cleaned;
 }
 
+// Fresh envelopes have new empty override objects. Their value never differs, so keep one
+// immutable runtime document per source path without merging identities across different paths.
+const emptyOverrideDocuments = new Map<string, JsonObject>(
+  Object.values(OVERRIDE_DOCUMENTS).map((path) => [path, Object.freeze({})]),
+);
+
 /** The documents a runtime evaluation may see: every untrusted recipe left out. */
 function trustedDocuments(
   documents: Record<string, JsonValue>,
@@ -144,6 +150,12 @@ function trustedDocuments(
   for (const [name, document] of Object.entries(documents)) {
     if (!isObject(document)) {
       out[name] = document;
+      continue;
+    }
+    const empty = emptyOverrideDocuments.get(name);
+    if (empty !== undefined && Object.keys(document).length === 0) {
+      if (document !== empty) changed = true;
+      out[name] = empty;
       continue;
     }
     const cleaned = cleanedDocument(name, document, base);
