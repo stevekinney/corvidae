@@ -10,13 +10,8 @@ import type { MilkdownPlugin } from '@milkdown/ctx';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
-import type {
-  ActiveBlockType,
-  ActiveMarks,
-  CaretContext,
-  EditorSelection,
-  ReferenceSchemes,
-} from '../../editor/index.ts';
+import type { ActiveBlockType, ActiveMarks } from '../../editor/commands-state.ts';
+import type { CaretContext, EditorSelection, ReferenceSchemes } from '../../editor/types.ts';
 
 /**
  * Editor display mode: the rich WYSIWYG editor, the raw Markdown source, or a
