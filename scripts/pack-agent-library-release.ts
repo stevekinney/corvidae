@@ -596,6 +596,7 @@ if (library === 'velveteen') {
       for (const name of [
         'semantic-events-v1.json',
         'semantic-event-outcomes-v1.json',
+        'semantic-events-v2.json',
         'worker-pairing-v1.json',
       ]) {
         await copyFile(join(workspace, fixtures, name), join(stage, fixtures, name));
