@@ -88,7 +88,7 @@ on:
         description: Published Operative OpenAI version for Operative OpenRouter.
         type: string
       source-sha:
-        description: Optional full green main SHA. Publication defaults to the last green main commit. Dry runs default to the dispatched ref.
+        description: Full green main SHA or "dispatch" to validate the current tip. Publication defaults to the last green main commit. Dry runs default to the dispatched ref.
         type: string
       publish:
         description: Publish the tested tarball from protected main.
@@ -137,7 +137,9 @@ jobs:
           if [[ "$PUBLISH" == true || -n "$REQUESTED" ]]; then
             test "$GITHUB_REF" = refs/heads/main
             test "$GITHUB_REF_PROTECTED" = true
-            source="$(bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA" --select "$REQUESTED")"
+            if [[ "$REQUESTED" != dispatch ]]; then
+              source="$(bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA" --select "$REQUESTED")"
+            fi
           fi
           echo "sha=$source" >> "$GITHUB_OUTPUT"
           echo "Package source $source. Workflow revision $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
@@ -438,6 +440,18 @@ jobs:
             *) bun scripts/verify-cinder-release.ts "$PACKAGE" "$tarball" ;;
           esac
 
+  release-check:
+    needs: source
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/release-check.yml
+    with:
+      reuse-existing: true
+      source-sha: ${{ needs.source.outputs.sha }}
+    secrets: inherit
+
   visual-nightly-release-evidence:
     needs: source
     with:
@@ -451,7 +465,7 @@ jobs:
 
   publish:
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
-    needs: [source, package, test-package, visual-nightly-release-evidence]
+    needs: [source, package, test-package, release-check, visual-nightly-release-evidence]
     runs-on: ubuntu-latest
     environment: cinder-npm-publish
     env:
@@ -476,8 +490,8 @@ jobs:
       # red while this run waits still stops it. `nightly.ts` needs no installed dependencies.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
           path: nightly-gate
+          ref: ${{ github.sha }}
           sparse-checkout: |
             package.json
             scripts
@@ -489,6 +503,7 @@ jobs:
       - name: Require the serial release check for the publication commit
         env:
           GH_TOKEN: ${{ github.token }}
+          INLINE_RELEASE_SHA: ${{ needs.release-check.outputs.checked-sha }}
         run: bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"
       - name: Recheck visual nightly release evidence
         env:

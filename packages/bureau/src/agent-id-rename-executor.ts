@@ -9,6 +9,7 @@
  */
 
 import type { AgentIdRenameRecord, AgentIdRenameStore } from './agent-id-rename-store';
+import type { StoredDefinitionEditor } from './definition-editor';
 
 export interface AgentIdRenameAdapter {
   /** Capture every dependent mutation and confirm the source hash before reserving the target. */
@@ -34,6 +35,7 @@ export interface AgentIdRenameExecutor {
     to: string,
     expectedHash: string,
     target?: AgentIdRenameRecord['target'],
+    renamer?: StoredDefinitionEditor,
   ): Promise<AgentIdRenameRecord>;
 }
 
@@ -42,7 +44,7 @@ export function createAgentIdRenameExecutor(
   adapter: AgentIdRenameAdapter,
 ): AgentIdRenameExecutor {
   return {
-    async rename(from, to, expectedHash, target) {
+    async rename(from, to, expectedHash, target, renamer) {
       const completed = await store.completed(from, to);
       if (completed !== undefined) {
         if (completed.sourceHash !== expectedHash)
@@ -68,12 +70,15 @@ export function createAgentIdRenameExecutor(
         JSON.stringify(active.target) === JSON.stringify(target) &&
         active.phase === 'cutover';
       if (!resumesSourceRetirement) await adapter.capture(from, expectedHash);
-      let record = await store.reserve({
-        from,
-        to,
-        sourceHash: expectedHash,
-        ...(target === undefined ? {} : { target }),
-      });
+      let record = await store.reserve(
+        {
+          from,
+          to,
+          sourceHash: expectedHash,
+          ...(target === undefined ? {} : { target }),
+        },
+        renamer,
+      );
       if (record.phase === 'prepared') {
         try {
           await adapter.validateTarget(record);

@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3421",
+  "branch": "steve/cor-3421-definition-editors",
+  "checkedAt": "26a9fc96a3d2ad24abb85b214fe71d7430812a0a",
+  "briefVersion": "142969ca2916",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "every write path tested, including a plugin's startup schedules as deployment (definition-editor-plugin-start.test.ts); limit: code holding the host start was handed, run while start is still pending, reads deployment too"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-corrections.test.ts (renames, late reads, refused identical write), definition-editor-audit-actor.test.ts, rename, interleaving and schedule tests"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-schedules.test.ts direct Weft and per-field digest tests; definition-editor-definitions.test.ts newer-release hook field test"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-definitions.test.ts 'a definition made again'; definition-editor-interleavings.test.ts 'content made again after a stop'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-definitions.test.ts 'definitions with no readable editor record'; definition-editor.test.ts golden vectors and unknown kind; definition-editor-corrections.test.ts invalid UTF-8"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/workspace-transports.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-definitions.test.ts 'what a caller can read'; wire golden unchanged"
+    }
+  ]
+}
