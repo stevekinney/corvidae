@@ -14,15 +14,7 @@
  * test, so they run once at module scope, off Bun's per-test clock; the tests assert on the results.
  */
 import { afterAll, expect, test } from 'bun:test';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { assertPortableModuleGraph } from '../packages/model-connections/scripts/verify-installed.ts';
@@ -188,16 +180,20 @@ await run(['git', 'init', '--quiet'], treeEnvironment);
 const head = await commit();
 
 const verifier = ['bun', 'scripts/verify-agent-library-release.ts'];
-const candidateDirectory = join(repositoryRoot, 'tmp/model-connections-candidate');
-afterAll(() => rmSync(candidateDirectory, { recursive: true, force: true }));
-const packCommand = [...verifier, 'model-connections', '--pack', version];
-const candidate = await run(packCommand, treeEnvironment);
+// Every run writes its own directory, so the test never touches the documented default.
+const packCommand = (directory: string) => [
+  ...verifier,
+  'model-connections',
+  '--pack',
+  version,
+  '--outdir',
+  directory,
+];
+const candidateDirectory = join(output, 'candidate');
+const candidate = await run(packCommand(candidateDirectory), treeEnvironment);
 const receiptPath = join(candidateDirectory, 'candidate.json');
 const receipt = candidateReceiptSchema.parse(JSON.parse(readFileSync(receiptPath, 'utf8')));
-const archive = join(output, 'candidate.tgz');
-const receiptCopy = join(output, 'candidate.json');
-copyFileSync(join(candidateDirectory, modelConnectionsTarball), archive);
-copyFileSync(receiptPath, receiptCopy);
+const archive = join(candidateDirectory, modelConnectionsTarball);
 
 const integration = await run(
   [
@@ -207,7 +203,7 @@ const integration = await run(
     join(output, `lostgradient-bungalow-${version}.tgz`),
     join(output, `lostgradient-hoard-${version}.tgz`),
     '--receipt',
-    receiptCopy,
+    receiptPath,
   ],
   treeEnvironment,
 );
@@ -261,7 +257,7 @@ for (const [failure, tarball, message] of [
   ],
 ] as const) {
   const result = await run(
-    [...verifier, 'model-connections', tarball, '--receipt', receiptCopy],
+    [...verifier, 'model-connections', tarball, '--receipt', receiptPath],
     treeEnvironment,
   );
   refused.push({ failure, message, result });
@@ -270,17 +266,24 @@ for (const [failure, tarball, message] of [
 // The tree moves past the commit the receipt names: first between runs, then during one.
 const laterHead = await commit();
 const movedSince = await run(
-  [...verifier, 'model-connections', archive, '--receipt', receiptCopy],
+  [...verifier, 'model-connections', archive, '--receipt', receiptPath],
   treeEnvironment,
 );
-rmSync(receiptPath);
-const moving = run(packCommand, treeEnvironment);
-await waitUntil(() => existsSync(receiptPath), { message: 'the second candidate receipt' });
+// The command has read the commit by the time its archive appears in a fresh directory, and it
+// still has two consumers to install before it reads it again.
+const movingDirectory = join(output, 'moving');
+const moving = run(packCommand(movingDirectory), treeEnvironment);
+await waitUntil(() => existsSync(join(movingDirectory, modelConnectionsTarball)), {
+  message: 'the second candidate archive',
+});
 await commit();
 const movedDuring = await moving;
+const movedReceiptWritten = existsSync(join(movingDirectory, 'candidate.json'));
 
 writeFileSync(join(tree, 'untracked.txt'), 'not committed\n');
-const dirty = await run(packCommand, treeEnvironment);
+const dirtyDirectory = join(output, 'dirty');
+const dirty = await run(packCommand(dirtyDirectory), treeEnvironment);
+const dirtyArchiveWritten = existsSync(dirtyDirectory);
 const misused = await run([...verifier, 'armorer', '--pack', version]);
 const packedAndGiven = await run([...verifier, 'model-connections', archive, '--pack', version]);
 
@@ -374,6 +377,7 @@ test('--pack refuses a tree that moved while the candidate was verified', () => 
     'Stale archive: the tree moved while the candidate was being verified',
   );
   expect(movedDuring.stdout).not.toContain('source SHA:');
+  expect(movedReceiptWritten).toBe(false);
 });
 
 test('--pack refuses a dirty tree and reports no commit', () => {
@@ -381,6 +385,7 @@ test('--pack refuses a dirty tree and reports no commit', () => {
   expect(dirty.stderr).toContain('The tree is dirty');
   expect(dirty.stderr).toContain('untracked.txt');
   expect(dirty.stdout).not.toContain('source SHA:');
+  expect(dirtyArchiveWritten).toBe(false);
 });
 
 test('--pack is refused for another library and beside an archive', () => {

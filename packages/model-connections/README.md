@@ -203,7 +203,7 @@ From the repository root, with a clean tree:
 bun scripts/verify-agent-library-release.ts model-connections --pack 0.0.0-local.0
 ```
 
-It packs the library with the release packer, checks the archive, installs it into a Node consumer and a Bun consumer outside the repository, loads the root entry in workerd, and then prints the version, the source SHA and the archive's sha512 integrity. The archive and its receipt, `candidate.json`, are written to `tmp/model-connections-candidate/`. It is a local artifact: nothing is published, tagged or uploaded. A tree with any change `git status` reports is refused, because no commit would describe the archive.
+It packs the library with the release packer, checks the archive, installs it into a Node consumer and a Bun consumer outside the repository, loads the root entry in workerd, and then prints the version, the source SHA and the archive's sha512 integrity. The archive is written to `tmp/model-connections-candidate/`, or the directory `--outdir` names, and its receipt, `candidate.json`, only once every check has passed. It is a local artifact: nothing is published, tagged or uploaded. A tree with any change `git status` reports is refused, because no commit would describe the archive.
 
 To check an archive again, against the receipt it was packed with, and optionally with the packed Bungalow and Hoard so the integration runs too:
 

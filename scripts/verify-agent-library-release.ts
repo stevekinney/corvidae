@@ -23,7 +23,11 @@ import { rootScriptEnvironment } from './environment-configuration.ts';
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
   allowPositionals: true,
-  options: { pack: { type: 'string' }, receipt: { type: 'string' } },
+  options: {
+    pack: { type: 'string' },
+    receipt: { type: 'string' },
+    outdir: { type: 'string' },
+  },
 });
 const library = z
   .enum([
@@ -57,28 +61,38 @@ const library = z
   .parse(positionals[0]);
 const tarballs = positionals.slice(1).map((file) => resolve(file));
 
-// A local candidate (COR-3240): `--pack <version>` packs it from a clean tree and writes its receipt
-// beside it, and `--receipt` checks an archive against a receipt written earlier.
+// A local candidate (COR-3240): `--pack <version>` packs it from a clean tree into `--outdir` and,
+// once it has passed every check, writes its receipt beside it. `--receipt` checks an archive against
+// a receipt written earlier.
 if (
   (values.pack !== undefined || values.receipt !== undefined) &&
   library !== 'model-connections'
 ) {
   throw new Error('--pack and --receipt are only wired for model-connections');
 }
+if (values.outdir !== undefined && values.pack === undefined) {
+  throw new Error('--outdir only names where --pack writes');
+}
 let receipt =
   values.receipt === undefined
     ? undefined
     : candidateReceiptSchema.parse(await Bun.file(resolve(values.receipt)).json());
 let sourceSha = receipt === undefined ? undefined : await readSourceSha();
-const candidateDirectory = join(import.meta.dir, '../tmp/model-connections-candidate');
+const candidateDirectory = resolve(
+  values.outdir ?? join(import.meta.dir, '../tmp/model-connections-candidate'),
+);
+const receiptFile = join(candidateDirectory, 'candidate.json');
 if (values.pack !== undefined) {
   if (tarballs.length > 0 || receipt !== undefined) {
     throw new Error('--pack makes its own archive: pass no tarball and no --receipt');
   }
   sourceSha = await readSourceSha();
-  await rm(candidateDirectory, { recursive: true, force: true });
-  await $`bun ${join(import.meta.dir, 'pack-agent-library-release.ts')} --package ${library} --version ${values.pack} --outdir ${candidateDirectory}`.quiet();
   const tarball = join(candidateDirectory, `lostgradient-model-connections-${values.pack}.tgz`);
+  // An earlier run's files must not outlive a run that is refused. Only these two are this
+  // command's to remove: `--outdir` may hold other files.
+  await rm(receiptFile, { force: true });
+  await rm(tarball, { force: true });
+  await $`bun ${join(import.meta.dir, 'pack-agent-library-release.ts')} --package ${library} --version ${values.pack} --outdir ${candidateDirectory}`.quiet();
   tarballs.push(tarball);
   receipt = {
     name: libraryManifests[library].name,
@@ -87,10 +101,6 @@ if (values.pack !== undefined) {
     integrity: await integrityOf(tarball),
     published: false,
   };
-  await Bun.write(
-    join(candidateDirectory, 'candidate.json'),
-    JSON.stringify(receipt, undefined, 2) + '\n',
-  );
 }
 if (tarballs.length < 1 || tarballs.length > 4) {
   throw new Error('Pass the package tarball and optionally its unpublished dependency tarballs');
@@ -1838,6 +1848,10 @@ try {
 if (receipt !== undefined) {
   if ((await readSourceSha()) !== receipt.sourceSha) {
     throw new Error('Stale archive: the tree moved while the candidate was being verified');
+  }
+  // Written last, so no receipt on disk ever names a commit the command refused.
+  if (values.pack !== undefined) {
+    await Bun.write(receiptFile, JSON.stringify(receipt, undefined, 2) + '\n');
   }
   process.stdout.write(
     [
