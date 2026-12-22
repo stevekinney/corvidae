@@ -299,6 +299,7 @@ describe('family-rules.json', () => {
     collect(manifest.exports);
     // A wildcard export names a component directory's files, which their families own.
     const named = targets.filter((target) => target.startsWith('src/') && !target.includes('*'));
+    expect(named).toContain('src/styles/chip-entry.css');
     expect(named).toContain('src/styles/token-utilities-entry.css');
     const derived = deriveFamilies(tree, rules, workspaceTrees, familyPackages);
     const core = new Set(derived.packages['core']?.modules);
