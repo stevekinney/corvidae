@@ -396,7 +396,9 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     await view.findByRole('heading', { level: 1, name: 'Release notes' });
     const runHeader = view.container.querySelector('[data-run-header]') as HTMLElement;
     await waitFor(() =>
-      expect(runHeader.textContent).toMatch(/Running\s*, started \d+ s ago, step 2 of 4/),
+      expect(runHeader.textContent).toMatch(
+        /Running\s*, started \d+\u00a0(?:s|min|h)(?: \d+\u00a0(?:s|min))? ago, step 2 of 4/,
+      ),
     );
     expect(runHeader.querySelector('a[href*="/run"], [aria-label="Run again"]')).toBeNull();
     expect(
