@@ -76,7 +76,7 @@ Individual options may also be disabled via the `disabled` field on a `SelectOpt
 
 ## Empty Options Guard
 
-When `options` is an empty array the component renders a `<select data-cinder-empty="true">` with no children and fires `console.warn('Select: options is empty')`. The `data-cinder-empty` attribute provides a hook for test assertions and CSS rules. A select with no options is functionally useless and should be treated as a developer error. The ARIA wiring (`aria-invalid`, `aria-describedby`) is still applied to the empty `<select>` so a consumer who combines an empty options array with an error message (e.g., a "loading failed" UI) gets correct ARIA.
+When `options` is an empty array the component renders a `<select data-cinder-empty="true">` with no children. When loading has ended, it also warns `[cinder/Select] options is empty — pass at least one option.` The `data-cinder-empty` attribute provides a hook for test assertions and CSS rules. A select with no options is functionally useless and should be treated as a developer error. The ARIA wiring (`aria-invalid`, `aria-describedby`) is still applied to the empty `<select>` so a consumer who combines an empty options array with an error message (e.g., a "loading failed" UI) gets correct ARIA.
 
 ## Focus Visibility
 

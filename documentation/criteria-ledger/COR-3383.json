@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3383",
+  "branch": "steve/iw-fixture-selection-0935",
+  "checkedAt": "4246f84eedd5bd9912fee336ed5906e623f1f6c6",
+  "briefVersion": "888527029bcf",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3383 AC1",
+      "status": "met-on-branch",
+      "evidence": "The original affected fast invocation at 4246f84eedd5bd9912fee336ed5906e623f1f6c6 recorded all 199 planned files, up from 196. test-output/junit/browser-fixtures.xml named verify-curated-build, visual-diff-workflow and visual-diff with 46 passing tests and 442 assertions. Both curated builds passed, their two XML files matched the upload and reconstructed the additional curated artifact test at its repository path."
+    },
+    {
+      "id": "COR-3383 AC2",
+      "status": "met-on-branch",
+      "evidence": "The selection regression failed on b144f0ea39 and the report admission regression failed on a657708abc. Both passed on 4246f84eed for fixture-only, mixed, full and isolated selection, including unrelated exclusions. The full fixture runner executed 276 tests in all 15 expected files including the top-level environment test, leaving the nested src test with Examples and the curated builds separate."
+    },
+    {
+      "id": "COR-3383 AC3",
+      "status": "met-on-branch",
+      "evidence": "Preflight and the affected runner, JUnit paths and CI evidence suites passed 116 tests on 4246f84eed. All four focused steps passed including root lint and types. Turbo already includes the fixture tree and both curated outputs. The pull request now collects those nested outputs in addition to the root report."
+    }
+  ]
+}

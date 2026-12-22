@@ -290,7 +290,7 @@ describe('Select', () => {
       expect(selectEl).not.toBeNull();
       expect(selectEl!.getAttribute('data-cinder-empty')).toBe('true');
       expect(warnSpy).toHaveBeenCalledWith(
-        '[cinder/Select] options is empty — pass at least one option, or ignore during async load.',
+        '[cinder/Select] options is empty — pass at least one option.',
       );
     } finally {
       warnSpy.mockRestore();

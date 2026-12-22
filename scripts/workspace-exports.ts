@@ -32,6 +32,17 @@ const metadataExports: Readonly<Record<string, string>> = {
   './*/constraints': './.metadata/*/constraints.json',
 };
 
+/**
+ * A source CSS asset or a component's named stylesheet. The public component subpath omits
+ * the extension, so require its own source entry before excluding it from TypeScript coverage.
+ */
+export function isSourceStylesheetExport(key: string, target: unknown): boolean {
+  if (typeof target !== 'string') return false;
+  if (key.endsWith('.css')) return /^\.\/src(?:\/[\w*-]+)+\.css$/.test(target);
+  const component = /^\.\/([a-z0-9]+(?:-[a-z0-9]+)*)\/styles$/.exec(key)?.[1];
+  return component !== undefined && target === `./src/styles/${component}-entry.css`;
+}
+
 /** Whether `key` and `target` are one of a component library's `.metadata/` exports. */
 export function isMetadataExport(key: string, target: unknown): boolean {
   return Object.hasOwn(metadataExports, key) && metadataExports[key] === target;
