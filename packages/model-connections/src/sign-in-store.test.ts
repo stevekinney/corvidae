@@ -471,9 +471,8 @@ describe('older records, read from every slot', () => {
     await rejectionOf(store.write(ACCOUNT_RECORD.clientId, ACCOUNT_RECORD, read?.revision));
     expect(texts.get(name)).not.toBe('');
 
-    await (
-      await storeOver(interrupted.records, source)
-    ).removeSupersededLegacy(ACCOUNT_RECORD.clientId);
+    const restarted = await storeOver(interrupted.records, source);
+    await restarted.removeSupersededLegacy(ACCOUNT_RECORD.clientId);
 
     expect(texts.get(name)).toBe('');
   });

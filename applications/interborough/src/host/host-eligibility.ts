@@ -365,7 +365,7 @@ type CallState = {
 };
 
 /** A passing cause: something could not be read, or the credential changed under the call. */
-export type Passing = 'unread' | 'changed';
+type Passing = 'unread' | 'changed';
 
 const newCall = (): CallState => ({ error: undefined, unread: false, refused: undefined });
 

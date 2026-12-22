@@ -20,8 +20,11 @@
 import { SecretProviderError } from '@lostgradient/bungalow';
 import { ChatgptAccountError, ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 
-import { ChatgptOlderRecordError,
-  ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
+import {
+  ChatgptOlderRecordError,
+  ChatgptUnavailableError,
+  type ChatgptPlan,
+} from './chatgpt-plan.ts';
 import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 
 /** The route that reports the plan and signs out of it. */

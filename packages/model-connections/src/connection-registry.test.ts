@@ -216,11 +216,13 @@ describe('the registry record', () => {
 
     await registry.remove(KEY);
 
-    expect((await registry.list()).map((entry) => entry.id)).toEqual([registry.idOf(PLAN)]);
+    const kept = await registry.list();
+    expect(kept.map((entry) => entry.id)).toEqual([registry.idOf(PLAN)]);
     const writes = fake.writeCalls();
     await registry.remove(KEY);
     expect(fake.writeCalls()).toBe(writes);
-    expect((await registry.ensure(KEY)).connection.id).toBe(registry.idOf(KEY));
+    const again = await registry.ensure(KEY);
+    expect(again.connection.id).toBe(registry.idOf(KEY));
   });
 
   for (const step of ['before', 'after'] as const) {
@@ -235,7 +237,8 @@ describe('the registry record', () => {
       await rejectionOf(registry.remove(KEY));
       await registry.remove(KEY);
 
-      expect((await registry.list()).map((entry) => entry.id)).toEqual([registry.idOf(PLAN)]);
+      const kept = await registry.list();
+      expect(kept.map((entry) => entry.id)).toEqual([registry.idOf(PLAN)]);
     });
   }
 
