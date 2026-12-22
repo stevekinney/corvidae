@@ -687,12 +687,13 @@ export type HostOptions = {
    */
   readonly runtime?: RuntimeServices;
   /**
-   * The clock of the times a person reads in a chat, passed through as `BureauOptions.displayClock`
-   * (COR-3319), and of the approvals the demo plugin signs. The design-review capture holds it still,
-   * so two boots of one revision show the same times, while {@link HostOptions.runtime} runs on in
-   * real time for every lease and timer. A toolbox in {@link HostOptions.extraAgents} that signs
-   * approvals must be built with its `now` as `approvalNow`. Omitted, as every host a person runs
-   * omits it, those times are read as they always were.
+   * The clock of the times a person reads in a chat, passed through as `BureauOptions.displayClock`,
+   * which names the messages that do not take it (COR-3319), and of the approvals the demo plugin
+   * signs. The design-review capture holds it still, so two boots of one revision show the same times
+   * on it, while {@link HostOptions.runtime} runs on in real time for every lease and timer. A toolbox
+   * in {@link HostOptions.extraAgents} that signs approvals must be built with its `now` as
+   * `approvalNow`. Omitted, as every host a person runs omits it, those times are read as they always
+   * were.
    */
   readonly displayClock?: RuntimeClock;
   /**

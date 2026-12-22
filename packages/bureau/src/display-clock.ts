@@ -4,7 +4,8 @@ import type { RuntimeClock, RuntimeServices } from '@lostgradient/lifecycle';
  * The clocks of a Bureau (COR-3319). `shownClock` is the one a stamp a chat shows, and whatever
  * compares one, reads: the host's display clock, or the runtime's without one. `approvalNow` is the
  * display clock for a toolbox to sign on, and `undefined` without one, so the toolbox keeps its own.
- * Everything else reads `runtime.clock`.
+ * Everything else reads `runtime.clock`. `BureauOptions.displayClock` names the messages a chat shows
+ * that are not stamped on `shownClock`.
  */
 export function bureauClocks(
   displayClock: RuntimeClock | undefined,

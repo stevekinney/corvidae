@@ -27,7 +27,8 @@ export interface RunClocks {
 
 /**
  * What a run's conversation is built with: the run's runtime, with its messages stamped on the
- * display clock when the run has one.
+ * display clock when the run has one. A parked durable run does not use it for the rows it appends as
+ * it continues (`durable/run-workflow-park.ts`), so those are stamped on the runtime's clock.
  */
 export function runConversationEnvironment(clocks: RunClocks): {
   readonly runtime: RuntimeServices;

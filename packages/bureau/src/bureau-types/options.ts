@@ -1129,6 +1129,10 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * else changes. It is for a host that makes screenshots, which holds it still so two boots show
    * the same times; no setting or environment variable reaches it (COR-3319).
    *
+   * Not every message takes it: the rows appended when a person answers an agent's question or a run
+   * wakes, a child run's settled result and a goal's follow-up turns are stamped on
+   * {@link BureauOptions.runtime}, and a scheduled fire's opening messages on the process's own clock.
+   *
    * A decision reads the same clock that stamped the time it compares. A chat's retention and an
    * approval's expiry compare times stamped here, so they read this clock. Leases, claims, timers,
    * backoffs, deadlines and the engine compare times stamped on {@link BureauOptions.runtime}, so
