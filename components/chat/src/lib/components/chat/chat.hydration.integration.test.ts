@@ -27,9 +27,10 @@ import {
   prepareSvelteServerSource,
   renderSvelteOnServer,
   setupHappyDom,
+  waitUntil,
 } from '@lostgradient/testing';
 import { tick } from 'svelte';
-import { createConversation } from './builders.ts';
+import { appendUserMessage, createConversation } from './builders.ts';
 import type { ConversationHistory } from './conversation-model.ts';
 
 setupHappyDom();
@@ -122,6 +123,50 @@ const [realClockHtml, fixedClockHtml, emptyHtml] = await Promise.all([
 ]);
 
 describe('Chat hydration', () => {
+  test('hydrates the same bounded nonempty window and preserves scrolling', async () => {
+    const environment = { now: () => '2026-06-01T12:00:00.000Z' };
+    let conversation = createConversation({ id: 'window-hydration' }, environment);
+    for (let index = 0; index < 80; index += 1) {
+      conversation = appendUserMessage(conversation, `Message ${index}`, undefined, environment);
+    }
+    const originalConversation = structuredClone(conversation);
+    const props = {
+      id: 'window-hydration',
+      conversation,
+      virtualized: true,
+      virtualizationEstimatedRowHeight: 20,
+      virtualizationInitialHeight: 100,
+      virtualizationOverscan: 0,
+    };
+    const html = await renderSvelteOnServer(sourcePath, props);
+    const server = document.createElement('div');
+    server.innerHTML = html;
+    expect(server.querySelectorAll('.chat-virtual-row')).toHaveLength(5);
+    expect(server.textContent).toContain('Message 0');
+    expect(server.textContent).not.toContain('Message 79');
+    const initialMarkup = server.querySelector('.chat-virtual-spacer')?.innerHTML;
+    expect(initialMarkup).toBeDefined();
+
+    const result = hydrateServerHtml(Chat, html, props);
+    try {
+      expect(result.warnings).toEqual([]);
+      expect(result.container.querySelector('.chat-virtual-spacer')?.innerHTML).toBe(initialMarkup);
+      const timeline = result.container.querySelector<HTMLElement>('.chat-timeline')!;
+      expect(timeline.hasAttribute('data-cinder-virtualized')).toBe(true);
+      await waitUntil(() => result.container.textContent.includes('Message 79'));
+      expect(result.container.querySelectorAll('.chat-virtual-row')).toHaveLength(5);
+      // Eighty messages and their date separator occupy 81 estimated rows.
+      expect(timeline.scrollTop).toBe(1520);
+      timeline.scrollTop = 0;
+      timeline.dispatchEvent(new Event('scroll'));
+      await waitUntil(() => result.container.textContent.includes('Message 0'));
+      expect(result.container.querySelectorAll('.chat-virtual-row')).toHaveLength(5);
+      expect(conversation).toEqual(originalConversation);
+    } finally {
+      await result.cleanup();
+    }
+  });
+
   // Uses the DEFAULT `now` environment hook rather than an injected clock, so
   // the shape issue #756 described (`createConversation({ id })` with nothing
   // else) is at least represented here.

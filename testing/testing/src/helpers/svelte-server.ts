@@ -8,7 +8,7 @@ const compileProgram = `
 import { sveltePlugin } from '@lostgradient/testing';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-const { sourcePaths, root, conditions } = await Bun.stdin.json();
+const { sourcePaths, root, conditions, compilerRoot } = await Bun.stdin.json();
 if (typeof document !== 'undefined' || typeof window !== 'undefined') {
   throw new Error('Server rendering must start without DOM globals');
 }
@@ -40,7 +40,7 @@ const result = await Bun.build({
   },
   target: 'bun',
   conditions,
-  plugins: [sveltePlugin({ generate: 'server' }), {
+  plugins: [sveltePlugin({ generate: 'server', rootDir: compilerRoot }), {
     name: 'preserve-source-dependency-ownership',
     setup(builder) {
       builder.onResolve({ filter: /^[^./]/ }, ({ path, importer, resolveDir }) => {
@@ -139,8 +139,12 @@ type SvelteServerOptions = {
   conditions?: readonly string[];
 };
 
-function serverSourceKey(sourcePath: string, conditions: readonly string[]): string {
-  return `${sourcePath}\u0000${JSON.stringify(conditions)}`;
+function serverSourceKey(
+  sourcePath: string,
+  conditions: readonly string[],
+  compilerRoot: string,
+): string {
+  return `${compilerRoot}\u0000${sourcePath}\u0000${JSON.stringify(conditions)}`;
 }
 
 function commonSourceDirectory(sourcePaths: readonly string[]): string {
@@ -160,9 +164,10 @@ function commonSourceDirectory(sourcePaths: readonly string[]): string {
 function compileMissingSources(
   sourcePaths: readonly string[],
   conditions: readonly string[],
+  compilerRoot: string,
 ): void {
   const missing = [...new Set(sourcePaths)].filter(
-    (sourcePath) => !serverSources.has(serverSourceKey(sourcePath, conditions)),
+    (sourcePath) => !serverSources.has(serverSourceKey(sourcePath, conditions, compilerRoot)),
   );
   if (missing.length === 0) return;
 
@@ -170,9 +175,10 @@ function compileMissingSources(
     sourcePaths: missing,
     root: commonSourceDirectory(missing),
     conditions,
+    compilerRoot,
   });
   for (const [index, sourcePath] of missing.entries()) {
-    const key = serverSourceKey(sourcePath, conditions);
+    const key = serverSourceKey(sourcePath, conditions, compilerRoot);
     const compilation = bundle
       .then((result) => {
         const code: unknown = Array.isArray(result) ? result[index] : undefined;
@@ -194,9 +200,14 @@ export async function prepareSvelteServerSources(
 ): Promise<void> {
   const paths = sourcePaths.map((sourcePath) => resolve(sourcePath));
   const conditions = [...(options.conditions ?? ['svelte'])];
-  compileMissingSources(paths, conditions);
+  // The children keep this package's dependency resolution, but CSS scopes must use the
+  // calling workspace's compilation root, just as its client preload does.
+  const compilerRoot = process.cwd();
+  compileMissingSources(paths, conditions, compilerRoot);
   await Promise.all(
-    paths.map((sourcePath) => serverSources.get(serverSourceKey(sourcePath, conditions))!),
+    paths.map((sourcePath) =>
+      serverSources.get(serverSourceKey(sourcePath, conditions, compilerRoot))!,
+    ),
   );
 }
 
@@ -216,8 +227,9 @@ async function runServerComponent(
 ): Promise<string> {
   const conditions = [...(options.conditions ?? ['svelte'])];
   const absolute = resolve(sourcePath);
-  compileMissingSources([absolute], conditions);
-  const code = await serverSources.get(serverSourceKey(absolute, conditions));
+  const compilerRoot = process.cwd();
+  compileMissingSources([absolute], conditions, compilerRoot);
+  const code = await serverSources.get(serverSourceKey(absolute, conditions, compilerRoot));
   if (code === undefined) throw new Error('Missing prepared server source: ' + sourcePath);
   const directory = await mkdtemp(join(packageRoot, 'node_modules/.svelte-ssr-'));
   try {
