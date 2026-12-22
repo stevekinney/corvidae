@@ -391,8 +391,30 @@ async function performRefreshChangedViews(
   }
   const stylesChanged = tokenChanged || [...change.paths].some((path) => path.endsWith('.css'));
   const publishStyles = stylesChanged ? await stagePlaygroundStylesheets(generated) : undefined;
+  const exampleOnly =
+    !change.unknown &&
+    change.paths.size > 0 &&
+    [...change.paths].every((path) => path.endsWith('.example.svelte')) &&
+    !structural &&
+    !matrixChanged;
+  const exampleChanges = [...affected.examples].flatMap(([name, scenarios]) => {
+    const definition = definitions.find((entry) => entry.name === name);
+    if (!definition) return [];
+    return [...scenarios].flatMap((scenario) => {
+      const key = `${name}/${scenario}`;
+      const source = nextExamples.sources.get(key);
+      return source === undefined
+        ? []
+        : [{ key, path: examplePath(definition.source, name, scenario), source }];
+    });
+  });
+  const stagedExamples =
+    exampleOnly && requiresDocumentBuild && exampleChanges.length === change.paths.size
+      ? await nativeDocuments.stageExamples(exampleChanges)
+      : undefined;
   const staged =
-    requiresDocumentBuild || matrixChanged
+    stagedExamples ??
+    (requiresDocumentBuild || matrixChanged
       ? await nativeDocuments.stage({
           definitions,
           schemas,
@@ -400,7 +422,7 @@ async function performRefreshChangedViews(
           generatedFiles: generated,
           ...(shippedThemeValues === undefined ? {} : { themeValues: shippedThemeValues }),
         })
-      : undefined;
+      : undefined);
   if (epoch !== viewEpoch || generation !== getRebuildGeneration() || hasPendingRebuild()) {
     await staged?.discard();
     return;
@@ -1016,7 +1038,7 @@ const documentServices = {
     fixtureBundle: handleFixtureBundleRoute,
     themeWorker: handleThemeBuilderBundleRoute,
   },
-} satisfies Omit<DocumentServices, 'loadLanding' | 'liveReload'>;
+} satisfies Omit<DocumentServices, 'loadLanding' | 'liveReload' | 'exampleVersions'>;
 const nativeDocuments = createNativeDocuments(documentServices);
 const staticDocuments = createNativeDocuments(documentServices, true);
 export const getStaticDocuments = staticDocuments.get;

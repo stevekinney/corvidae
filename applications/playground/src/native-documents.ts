@@ -9,11 +9,13 @@ import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { exampleFacadeOutputs, type DevelopmentFacades } from './example-facades.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
+import { createExampleUpdates } from './example-updates.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 import { documentHead, type DocumentServices } from './native-document-data.ts';
 import {
+  EXAMPLE_UPDATE_DIRECTORY,
   PLAYGROUND_ROOT,
   PLAYGROUND_TEMP_ROOT,
   repositoryRelativePath,
@@ -41,31 +43,10 @@ const template = `<!DOCTYPE html>
 </html>`;
 
 export function createNativeDocuments(
-  services: Omit<DocumentServices, 'loadLanding' | 'liveReload'>,
+  services: Omit<DocumentServices, 'loadLanding' | 'liveReload' | 'exampleVersions'>,
   prerendering = false,
 ) {
   const compileCache: CompileCache = new Map();
-  const platform: DocumentServices = {
-    ...services,
-    liveReload: () => !prerendering && isLiveReloadAdvertised(),
-    loadComponent: async (url, name) => {
-      const data = await services.loadComponent(url, name);
-      if (prerendering && data !== null) return { ...data, liveReload: false };
-      return data;
-    },
-    loadLanding: async (url) => {
-      const [components, readmeHtml] = await Promise.all([
-        discoverSidebarComponents(),
-        renderLandingReadmeHtml(),
-      ]);
-      return {
-        components,
-        readmeHtml,
-        head: documentHead(null, readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin),
-        liveReload: !prerendering && isLiveReloadAdvertised(),
-      };
-    },
-  };
 
   type StageOptions = NonNullable<Parameters<typeof exampleLoaderPlugin>[0]> & {
     generatedFiles?: ReadonlyMap<string, string>;
@@ -171,6 +152,44 @@ export function createNativeDocuments(
       ),
       mode,
     });
+    const exampleSources = new Map(
+      [...sources.browser].filter(
+        ([path, source]) => !inconsistentSources.has(path) && sources.server.get(path) === source,
+      ),
+    );
+    const updates = createExampleUpdates({
+      directory: EXAMPLE_UPDATE_DIRECTORY,
+      generationDirectory: generation.directory,
+      sources: exampleSources,
+      facades: facadeOutputs,
+    });
+    const platform: DocumentServices = {
+      ...services,
+      liveReload: () => !prerendering && isLiveReloadAdvertised(),
+      exampleVersions: updates.versions,
+      loadComponent: async (url, name) => {
+        const data = await services.loadComponent(url, name);
+        return data === null
+          ? null
+          : {
+              ...data,
+              exampleVersions: updates.versions(),
+              ...(prerendering ? { liveReload: false } : {}),
+            };
+      },
+      loadLanding: async (url) => {
+        const [components, readmeHtml] = await Promise.all([
+          discoverSidebarComponents(),
+          renderLandingReadmeHtml(),
+        ]);
+        return {
+          components,
+          readmeHtml,
+          head: documentHead(null, readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin),
+          liveReload: !prerendering && isLiveReloadAdvertised(),
+        };
+      },
+    };
     const hooks: ServerHooks = {
       handle({ event, resolve }) {
         const name = event.params['componentName'];
@@ -200,13 +219,10 @@ export function createNativeDocuments(
       assets: new Set(generation.manifest.assets.map(({ url }) => url)),
       metadataOnlyExamples,
       facadeOutputs,
-      exampleSources: new Map(
-        [...sources.browser].filter(
-          ([path, source]) => !inconsistentSources.has(path) && sources.server.get(path) === source,
-        ),
-      ),
+      exampleSources,
+      updates,
       async dispose() {
-        await application.dispose();
+        await Promise.all([application.dispose(), updates.dispose()]);
       },
     };
   }
@@ -232,6 +248,22 @@ export function createNativeDocuments(
     };
   }
 
+  async function stageExamples(changes: readonly { key: string; path: string; source: string }[]) {
+    const owner = current;
+    if (!owner || changes.some((change) => !owner.documents.metadataOnlyExamples.has(change.path)))
+      return undefined;
+    const staged = await owner.documents.updates.stage(changes);
+    if (!staged) return undefined;
+    return {
+      discard: staged.discard,
+      publish() {
+        if (current?.documents !== owner.documents) return staged.discard();
+        current.revision = getDocumentGeneration();
+        return staged.publish();
+      },
+    };
+  }
+
   async function get(): Promise<Documents> {
     const revision = getDocumentGeneration();
     if (current?.revision === revision) return current.documents;
@@ -250,6 +282,8 @@ export function createNativeDocuments(
   }
 
   function fetchAsset(request: Request, pathname: string) {
+    const update = current?.documents.updates.asset(pathname) ?? previous?.updates.asset(pathname);
+    if (update) return update;
     const serve =
       current?.documents.assetRoutes.get(pathname) ?? previous?.assetRoutes.get(pathname);
     return serve?.(request);
@@ -271,6 +305,7 @@ export function createNativeDocuments(
     fetchAsset,
     dispose,
     stage,
+    stageExamples,
     canUpdateExampleMetadata: (path: string, source: string) => {
       const documents = current?.documents;
       const previous = documents?.exampleSources.get(path);

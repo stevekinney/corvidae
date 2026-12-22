@@ -4,7 +4,12 @@
    * An example that fails to load or throws while rendering is replaced by one line naming it,
    * so one broken example never blanks the rest of the preview.
    */
-  import { loadExampleDescriptions, loadPreviewExample } from './theme-preview-examples.ts';
+  import { getContext } from 'svelte';
+  import {
+    loadExampleDescriptions,
+    loadPreviewExample,
+    PREVIEW_EXAMPLE_VERSIONS,
+  } from './theme-preview-examples.ts';
 
   type Props = {
     /** `<component>/<scenario>`. */
@@ -18,7 +23,10 @@
   };
   let { id, prefix, titled = false, loading }: Props = $props();
 
-  const example = $derived(loadPreviewExample(id));
+  const versions =
+    getContext<(() => Readonly<Record<string, string>>) | undefined>(PREVIEW_EXAMPLE_VERSIONS) ??
+    (() => ({}));
+  const example = $derived(loadPreviewExample(id, versions()[id]));
   const title = $derived(
     titled
       ? loadExampleDescriptions(id.split('/')[0]!).then(

@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 
 import { componentMatrix } from './component-matrix-axes.ts';
 
+import { pathToFileURL } from 'node:url';
 import { componentExportNameFor, examplePath } from './component-sources.ts';
 import {
   discoverComponentDefinitions,
@@ -15,7 +16,7 @@ import {
   type DevelopmentFacades,
   type ExampleFacade,
 } from './example-facades.ts';
-import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
+import { EXAMPLE_UPDATE_DIRECTORY, PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
 
 export async function exampleLoaderPlugin(
@@ -100,13 +101,21 @@ export async function exampleLoaderPlugin(
               ({ kebabName, label, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {
               label: ${JSON.stringify(label)},
               component: () => import(${JSON.stringify(`./.example-component/${kebabName}.ts`)}),
-              scenarios: { ${scenarios.map(({ scenario, path }) => `${JSON.stringify(scenario)}: () => import(${JSON.stringify(path)})`).join(',\n')} },
+              scenarios: { ${scenarios.map(({ scenario, path }) => `${JSON.stringify(scenario)}: (version) => ${development ? `version === undefined ? import(${JSON.stringify(path)}) : import(exampleUpdateUrl(version))` : `import(${JSON.stringify(path)})`}`).join(',\n')} },
               ${development ? `facades: [${[...new Set(scenarios.flatMap(({ path }) => [...(development.examples.get(path)?.values() ?? [])].map((facade) => facade.path)))].map((path) => `() => import(${JSON.stringify(`cinder-facade:${path}`)})`).join(',')}],` : ''}
               matrix: ${matrix},
             }`,
             )
             .join(',\n')}
-        };`,
+        };${
+          development
+            ? `
+        function exampleUpdateUrl(version) {
+          if (!/^[a-f0-9]{32}$/.test(version)) throw new Error('Invalid example version');
+          return ${JSON.stringify(development.target === 'browser' ? '/_assets/live-examples/' : pathToFileURL(`${EXAMPLE_UPDATE_DIRECTORY}/`).href)} + version + '.js';
+        }`
+            : ''
+        }`,
       }));
       if (development) {
         const byPath = new Map(

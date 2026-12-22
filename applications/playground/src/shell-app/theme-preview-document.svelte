@@ -5,7 +5,7 @@
    * the scenes the checks use, or every example of one component. An id that resolves to
    * nothing shows Everything rather than anything the lists do not name.
    */
-  import { tick } from 'svelte';
+  import { setContext, tick } from 'svelte';
 
   import ChatPreview from './chat-preview.svelte';
   import Example from './theme-preview-example.svelte';
@@ -15,6 +15,7 @@
     loadPreviewExample,
     loadExampleDescriptions,
     previewComponentMatrix,
+    PREVIEW_EXAMPLE_VERSIONS,
   } from './theme-preview-examples.ts';
   import Matrix from './theme-preview-matrix.svelte';
   import { previewSelectionOrEverything } from './theme-preview-selection.ts';
@@ -24,8 +25,10 @@
     sceneId: string;
     /** Called once the selection's examples have loaded and the page shows them all. */
     onShown?: (() => void) | undefined;
+    exampleVersions: Readonly<Record<string, string>>;
   };
-  let { sceneId, onShown }: Props = $props();
+  let { sceneId, onShown, exampleVersions }: Props = $props();
+  setContext(PREVIEW_EXAMPLE_VERSIONS, () => exampleVersions);
 
   const selection = $derived(previewSelectionOrEverything(sceneId));
   const category = $derived(
@@ -79,7 +82,7 @@
   // Settled, not all: an example that fails shows its own one-line problem in place.
   const loaded = $derived(
     Promise.allSettled([
-      ...exampleIds.map(loadPreviewExample),
+      ...exampleIds.map((id) => loadPreviewExample(id, exampleVersions[id])),
       chatStates,
       ...(selection.kind === 'component' && selection.component.name !== 'chat'
         ? [loadExampleDescriptions(selection.component.name)]

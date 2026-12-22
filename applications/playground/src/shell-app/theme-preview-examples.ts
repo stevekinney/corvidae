@@ -28,6 +28,8 @@ export type PreviewExampleComponent = {
   scenarios: readonly string[];
 };
 
+export const PREVIEW_EXAMPLE_VERSIONS = Symbol('preview example versions');
+
 type ExampleModule = { default: unknown };
 
 const exampleDescriptions = new Map<
@@ -72,7 +74,7 @@ export function loadExampleDescriptions(
 export function exampleLoaderIn(
   table: typeof exampleLoaders,
   id: string,
-): (() => Promise<unknown>) | undefined {
+): ((version?: string) => Promise<unknown>) | undefined {
   const [component, scenario, extra] = id.split('/');
   if (component === undefined || scenario === undefined || extra !== undefined) return undefined;
   if (!Object.hasOwn(table, component)) return undefined;
@@ -80,7 +82,7 @@ export function exampleLoaderIn(
   return Object.hasOwn(scenarios, scenario) ? scenarios[scenario] : undefined;
 }
 
-function scenarioLoader(id: string): (() => Promise<unknown>) | undefined {
+function scenarioLoader(id: string): ((version?: string) => Promise<unknown>) | undefined {
   return exampleLoaderIn(exampleLoaders, id);
 }
 
@@ -145,17 +147,18 @@ type LoadedPreviewExample = { component: PreviewExample };
 const loadingExamples = new Map<string, Promise<LoadedPreviewExample>>();
 
 /** Load one example. Rejects for an id the table does not hold. */
-export function loadPreviewExample(id: string): Promise<LoadedPreviewExample> {
-  const known = loadingExamples.get(id);
+export function loadPreviewExample(id: string, version?: string): Promise<LoadedPreviewExample> {
+  const key = `${id}/${version ?? ''}`;
+  const known = loadingExamples.get(key);
   if (known !== undefined) return known;
   const loading = (async () => {
     const load = scenarioLoader(id);
     if (load === undefined) throw new Error(`No example is registered for ${id}.`);
-    const module = (await load()) as ExampleModule;
+    const module = (await load(version)) as ExampleModule;
     return {
       component: module.default as PreviewExample,
     };
   })();
-  loadingExamples.set(id, loading);
+  loadingExamples.set(key, loading);
   return loading;
 }

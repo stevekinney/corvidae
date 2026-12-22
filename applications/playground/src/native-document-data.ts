@@ -24,6 +24,7 @@ export type ComponentDocumentData = {
   componentName: string;
   documentation: ComponentDocumentationPayload | null;
   examples: { scenario: string; title: string; description?: string; featured?: boolean }[];
+  exampleVersions?: Readonly<Record<string, string>>;
   /**
    * Set on a snapshot of a compound part that has no example of its own: the root whose examples
    * `examples` lists, so the page shows the part in use.
@@ -60,6 +61,7 @@ type PlaygroundEndpoints = {
 
 export type DocumentServices = {
   liveReload: () => boolean;
+  exampleVersions: () => Record<string, string>;
   endpoints: PlaygroundEndpoints;
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;

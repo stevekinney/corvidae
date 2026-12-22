@@ -8,7 +8,10 @@
   import { PUBLIC_THEME_PROPERTIES } from '../../../shell-app/theme-preview-properties.ts';
   import { ThemePreviewSceneState } from '../../../shell-app/theme-preview-scene-state.svelte.ts';
 
-  let { data }: { data: { liveReload: boolean } } = $props();
+  let {
+    data,
+  }: { data: { liveReload: boolean; exampleVersions: Readonly<Record<string, string>> } } =
+    $props();
   let refreshError = $state<string | null>(null);
   const liveReloadEvents = {
     reload: () => window.location.reload(),
@@ -68,7 +71,11 @@
   {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
   {#if scene !== undefined}
     {#key scene}
-      <ThemePreviewDocument sceneId={scene.id} onShown={scene.show} />
+      <ThemePreviewDocument
+        sceneId={scene.id}
+        onShown={scene.show}
+        exampleVersions={data.exampleVersions}
+      />
     {/key}
   {/if}
   {#if !revealed}

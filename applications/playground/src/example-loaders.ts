@@ -3,7 +3,7 @@ import type { ComponentMatrix } from './component-matrix-axes.ts';
 type ExampleModuleLoaders = {
   label: string;
   component: () => Promise<unknown>;
-  scenarios: Readonly<Record<string, () => Promise<unknown>>>;
+  scenarios: Readonly<Record<string, (version?: string) => Promise<unknown>>>;
   /** The variant-by-size grid its schema allows, worked out at build time; null for none. */
   matrix?: ComponentMatrix | null;
 };
