@@ -173,6 +173,65 @@ describe('renaming a saved agent', () => {
     expect(await editorOf()).toEqual(person(BOB));
   });
 
+  /**
+   * Holds the next read of the renamer, before or after storage answers it: `reached` settles when
+   * a caller is there, and `release` lets it go on.
+   */
+  function holdRenamerRead(world: EditorWorld, when: 'before' | 'after') {
+    const { storage } = world;
+    const get = storage.get.bind(storage);
+    const reached = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    let held = false;
+    storage.get = async (key) => {
+      if (held || key !== 'bureau-definition-editor:v1:rename:researcher') return get(key);
+      held = true;
+      const early = when === 'after' ? await get(key) : undefined;
+      reached.resolve();
+      await released.promise;
+      return when === 'after' ? early! : get(key);
+    };
+    return { reached: reached.promise, release: () => released.resolve() };
+  }
+
+  /** A change stopped with only the old file left to remove, so two retries both reach it. */
+  async function stoppedAtCutover() {
+    const started = await start();
+    started.failNext('delete');
+    expect(await rejectionOf(started.rename(BOB))).toBeInstanceOf(Error);
+    return started;
+  }
+
+  it('keeps the renamer when the other of two identical changes completes first', async () => {
+    const { world, rename, editorOf } = await stoppedAtCutover();
+    const { reached, release } = holdRenamerRead(world, 'before');
+    const late = rename(BOB);
+    await reached;
+    await rename(BOB);
+    release();
+    await late;
+    expect(await editorOf()).toEqual(person(BOB));
+  });
+
+  it.each([
+    ['other content', [agentDefinition('By alice.\n')]],
+    ['other content and back', [agentDefinition('By alice.\n'), agentDefinition()]],
+  ])('keeps a person who saved %s from a late renamer', async (_name, saves) => {
+    const { world, rename, editorOf } = await stoppedAtCutover();
+    const { reached, release } = holdRenamerRead(world, 'after');
+    const late = rename(BOB);
+    await reached;
+    await rename(BOB);
+    const { agents } = world.bureau;
+    for (const definition of saves) {
+      const expectedHash = (await agents.detail('scholar'))!.definitionHash!;
+      await agents.update('scholar', definition, { expectedHash, savedBy: ALICE });
+    }
+    release();
+    await late;
+    expect(await editorOf()).toEqual(person(ALICE));
+  });
+
   it('leaves no editor when the change stops before the editor is written', async () => {
     const { world, rename, editorOf } = await start();
     world.stopRecording();

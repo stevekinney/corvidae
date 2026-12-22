@@ -2017,6 +2017,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     id: string,
     hash: string,
     editor: StoredDefinitionEditor | undefined,
+    onlyRevision?: number,
   ): Promise<void> {
     await forgetting;
     try {
@@ -2024,6 +2025,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const record = await revisions.read(id);
       // A file another hand changed since, or whose revision was not recorded, is nobody's.
       if (entry?.hash !== hash || record?.hash !== (entry.identity ?? entry.hash)) return;
+      if (onlyRevision !== undefined && record.revision !== onlyRevision) return;
       const key = definitionEditorKey('agent', id, record.revision);
       await editors.record(key, record.hash, editor);
     } catch (error) {
@@ -2184,9 +2186,15 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     },
 
     async recordRenamer(id, hash, renamer) {
+      // No renamer is not a writer who is nobody: a call that completed the same change first
+      // removed it after recording it. The identifier was never used before, so it has no other
+      // editor to clear.
+      if (renamer === undefined) return;
       // The last scan may still hide the new identifier, from before the cutover.
       await refresh();
-      await recordEditor(id, hash, renamer);
+      // The publication is the identifier's first revision. A later one is another write's, even
+      // with the same content, and a late call must not take it.
+      await recordEditor(id, hash, renamer, 1);
     },
 
     async publishRenameTarget(from, to, renameOptions) {
