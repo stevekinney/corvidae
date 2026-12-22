@@ -422,6 +422,10 @@
     .app-bar__more {
       display: block;
     }
+    .app-bar :global([data-testid='open-export']),
+    .app-bar :global([data-testid='open-checks']) {
+      padding-inline: var(--cinder-space-2);
+    }
     /*
      * The issue count hangs off the Checks button's corner rather than widening it: inline, it
      * pushed Export and More to a second row at 375px whenever the checks found anything.
@@ -429,7 +433,6 @@
     .app-bar :global([data-testid='open-checks']) {
       position: relative;
       overflow: visible;
-      padding-inline: var(--cinder-space-2);
     }
     /* The bar has no width to spare at 375px, so the button keeps its width: the label moves
        toward the start, and the count sits in the top-end corner, over the button's edge and the
