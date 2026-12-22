@@ -10,7 +10,8 @@ import {
   principalFromApiKey,
 } from '@lostgradient/backchannel';
 import { createManualRuntimeServices, type RuntimeClock } from '@lostgradient/lifecycle';
-import { stopWhen, type Toolbox } from '@lostgradient/operative';
+import { createAgent, stopWhen, type Toolbox } from '@lostgradient/operative';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { WEFT_SCOPE_VOCABULARY } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
@@ -18,18 +19,21 @@ import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { EXPIRY_SWEEP_INTERVAL_MILLISECONDS } from './bureau-construction-support';
+import { ContextBusyError } from './bureau-errors';
 import type { PendingReview, PendingToolApprovalReview } from './bureau-types/reviews';
 import { bureauReviewsOperations } from './http/bureau-reviews-operations.ts';
 import { BUREAU_SCOPES } from './http/bureau-scopes.ts';
 import { buildBureauHandlerHost } from './http/create-bureau-handler.ts';
 import {
+  attachThreadRequest,
   type Harness,
   openHarness,
   runAgentInput,
   startRequest,
 } from './http/ag-ui-fixtures.test-support.ts';
 import { readAgUiStream } from './http/ag-ui-stream.test-support.ts';
-import { listHeldTasks } from './test';
+import { listHeldTasks, runTask } from './test';
+import { startFileBureau } from './testing/agent-file-bureau.test-support';
 import { DAY_MS, withLiveSettingsBureau } from './testing/live-settings-bureau.test-support.ts';
 
 const HELD = Date.parse('2026-11-02T16:46:00.000Z');
@@ -294,6 +298,67 @@ describe('the times a chat shows', () => {
     expect(await boot(FUTURE)).toEqual(past);
   });
 
+  it('are the display clock’s in a chat the Bureau starts itself', async () => {
+    await withWorld(
+      { origin: FUTURE, display: heldClock().clock, script: [say('Hello.')] },
+      async ({ harness: { bureau } }) => {
+        await runTask(bureau, 'assistant', 'hello', { contextId: 'thread-1' });
+        const chat = await bureau.contexts.get('thread-1');
+        const question = Object.values(chat!.conversationHistory.messages).find(
+          ({ role }) => role === 'user',
+        );
+        expect(Date.parse(question!.createdAt)).toBe(HELD);
+      },
+    );
+  });
+
+  it('are the display clock’s in an approval of an agent whose overrides rebuilt its toolbox', async () => {
+    const runtime = createManualRuntimeServices({ origin: FUTURE });
+    const lookup = createTool({
+      name: 'lookup',
+      version: '1.0.0',
+      description: 'Look up a card',
+      input: z.object({}),
+      execute: async () => 'found',
+    });
+    const file = await startFileBureau({
+      agents: {
+        clerk: createAgent({
+          name: 'clerk',
+          generate: async () => ({
+            content: '',
+            toolCalls: [{ id: 'call-1', name: 'lookup', arguments: {} }],
+          }),
+          // The host left out `approvalNow`, which signs on the process's own clock.
+          toolbox: createToolbox([lookup]) as unknown as Toolbox,
+          stopWhen: stopWhen.pendingApproval(),
+        }),
+      },
+      overrides: {
+        runtime,
+        displayClock: heldClock().clock,
+        agentApprovalSecret: 'display-clock-secret',
+      },
+    });
+    try {
+      const { overrides } = file.bureau.agents;
+      const before = await overrides.get('clerk');
+      await overrides.save(
+        'clerk',
+        { approvals: { lookup: 'always' } },
+        { expectedHash: before!.hash },
+      );
+      await runTask(file.bureau, 'clerk', 'look it up', { contextId: 'thread-1' });
+      const [review] = file.bureau.reviews.list();
+      if (review?.kind !== 'tool-approval') throw new Error('no approval');
+      expect(instantsOf(review.approval, 'approval')['approval.approvalBinding.issuedAt']).toEqual([
+        HELD,
+      ]);
+    } finally {
+      await file.dispose();
+    }
+  });
+
   it('are the runtime’s when the Bureau has no display clock', async () => {
     const found = await withWorld({ origin: PAST }, (world) => chatTimes(world));
     const origin = Date.parse(PAST);
@@ -338,6 +403,65 @@ describe('what compares a time a chat shows', () => {
             return recorded?.status === 'expired';
           },
           { message: 'the approval to be recorded expired' },
+        );
+      });
+    });
+
+    /**
+     * A chat whose approval only its stored session tells a second Bureau of, opened before the
+     * approval was asked: `body` sees it while it waits, and again once it expired on the display
+     * clock, with nothing swept. Real time is years to one side, so one of the two reads wrong on it.
+     */
+    async function onPeer(body: (peer: Harness, state: 'waiting' | 'expired') => Promise<void>) {
+      const display = heldClock();
+      await withWorld({ origin, display: display.clock }, async (world) => {
+        const peer = await world.harness.peer([say('Answered by the peer.')]);
+        try {
+          await askToCharge(world);
+          expect(peer.bureau.reviews.list()).toEqual([]);
+          await body(peer, 'waiting');
+          display.at(HELD + TIME_TO_LIVE);
+          await body(peer, 'expired');
+        } finally {
+          await peer.dispose();
+        }
+      });
+    }
+
+    it(`archives a chat once its approval expired by the display clock with real time ${name}`, async () => {
+      await onPeer(async (peer, state) => {
+        const archived = peer.bureau.contexts.archive('thread-1');
+        if (state === 'waiting') {
+          expect(await rejectionOf(archived)).toBeInstanceOf(ContextBusyError);
+        } else {
+          expect(await archived).toMatchObject({ changed: true });
+        }
+      });
+    });
+
+    it(`attaches to a chat until its approval expires by the display clock with real time ${name}`, async () => {
+      await onPeer(async (peer, state) => {
+        const [first] = await readAgUiStream(await peer.handler(attachThreadRequest('thread-1')));
+        expect(first?.event).toMatchObject(
+          state === 'waiting' ? { type: 'RUN_STARTED' } : { code: 'RUN_NOT_FOUND' },
+        );
+      });
+    });
+
+    it(`starts a chat's next turn once its approval expired by the display clock with real time ${name}`, async () => {
+      await onPeer(async (peer, state) => {
+        const [first] = await readAgUiStream(
+          await peer.handler(
+            startRequest(
+              runAgentInput({
+                runId: `client-${state}`,
+                messages: [{ id: `user-${state}`, role: 'user', content: 'and now?' }],
+              }),
+            ),
+          ),
+        );
+        expect(first?.event).toMatchObject(
+          state === 'waiting' ? { code: 'THREAD_BUSY' } : { type: 'RUN_STARTED' },
         );
       });
     });
@@ -525,6 +649,29 @@ describe('a review on a display clock', () => {
       );
     });
   }
+
+  it('is recorded as asked when this Bureau first read it from its chat, not when it was decided', async () => {
+    await withWorld({ origin: FUTURE, display: heldClock().clock }, async (world) => {
+      const peer = await world.harness.peer([]);
+      try {
+        const { review } = await askToCharge(world);
+        const readAt = world.runtime.clock.now();
+        expect((await peer.bureau.reviews.get(review.id))?.status).toBe('pending');
+        world.runtime.setTime(readAt + 30_000);
+        await peer.bureau.reviews.resolve({
+          id: review.id,
+          decision: 'deny',
+          principal: 'api-key:me',
+          decisionSurface: 'reviews',
+        });
+        const { recorded } = await keptTimes({ ...world, harness: peer }, review.id, review.runId);
+        expect(recorded?.review.requestedAt).toBe(readAt);
+        expect(recorded?.decidedAt).toBe(readAt + 30_000);
+      } finally {
+        await peer.dispose();
+      }
+    });
+  });
 
   it('keeps the time it was asked at once the display clock moves on', async () => {
     const display = heldClock();

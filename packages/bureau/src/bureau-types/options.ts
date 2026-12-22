@@ -1140,10 +1140,13 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * Bureau builds itself, for agent files and overridden agents, are given it.
    *
    * Every audit and event entry is stamped on the runtime's clock, and so is when the review in one
-   * was asked and decided, as in the resolved review kept beside it. The one display time an entry
-   * holds is the expiry an approval was signed with. A pending review is put on this clock only as
-   * `bureau.reviews` hands it out, and the end of a chat's run only as `bureau.tasks.list`
-   * answers for that chat, so neither changes the review's or the run's own record.
+   * was asked and decided, as in the resolved review kept beside it. An entry that holds an approval
+   * (`step.completed`, `run.completed`, `review.tool-approval.*`) holds it as its toolbox signed it,
+   * so the `issuedAt` and `expiresAt` of its binding are on this clock. A pending review is put on
+   * this clock only as `bureau.reviews` hands it out, and the end of a chat's run only as
+   * `bureau.tasks.list` answers for that chat, so neither changes the review's or the run's own
+   * record. A review's webhook is built from what `bureau.reviews` hands out, so the `requestedAt`
+   * it sends is on this clock too.
    */
   displayClock?: RuntimeClock;
   /**
