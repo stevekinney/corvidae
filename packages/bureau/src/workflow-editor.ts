@@ -23,9 +23,6 @@ export function workflowContentDigest(file: WorkflowFileContents): string {
   return revisionContentDigest(revisionContentOf(file));
 }
 
-/** A usable file, and the hash of its bytes. */
-export type EditedWorkflowFile = WorkflowFileContents & { readonly hash: string };
-
 export interface WorkflowEditors {
   /**
    * The editor of the current content, `digest`, or, with a `workflowVersion`, of the newest

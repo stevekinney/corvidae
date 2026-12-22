@@ -253,7 +253,7 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
-import { createDefinitionEditorStore, UNKNOWN_EDITOR } from './definition-editor';
+import { createBureauDefinitionEditors, UNKNOWN_EDITOR } from './definition-editor';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -1647,10 +1647,7 @@ async function constructBureau<const D extends AgentDefinitions>(
    */
   const expiredSteeringTransitions = new Map<string, readonly SteeringGateTransition[]>();
   // COR-3421 — who last edited each definition, for Bureau's own reads only.
-  const definitionEditors = createDefinitionEditorStore(
-    runtime.kv ?? textValueStore(new MemoryStorage()),
-    (message, cause) => diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
-  );
+  const definitionEditors = createBureauDefinitionEditors(runtime.kv, diagnose);
   const core: BureauCore<D> = {
     definitionEditors,
     terminalReviewReleases: composedPlugins.terminalReviewReleases,

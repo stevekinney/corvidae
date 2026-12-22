@@ -1,10 +1,12 @@
 /**
  * COR-3421 — who last edited a schedule, one row for each write path.
  */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { encode, KEYS } from '@lostgradient/weft';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { definitionEditorKey } from './definition-editor.ts';
-import { SCHEDULE_FIELD_DECIDES, scheduleDigest, storedScheduleState } from './schedule-editor.ts';
+import { storedScheduleState } from './schedule-editor.ts';
 import {
   ALICE,
   BOB,
@@ -193,9 +195,10 @@ describe('a stop between the schedule’s write and its editor’s', () => {
   it('keeps the editor of a schedule whose update was refused', async () => {
     const world = await start();
     const id = await create(world, ALICE);
-    await expect(
+    const refused = await rejectionOf(
       world.bureau.schedules.update(id, { spec: '2h' }, { expectedRevision: 99, ...by(BOB) }),
-    ).rejects.toThrow();
+    );
+    expect(refused).toBeInstanceOf(Error);
     expect(await editorOf(world, id)).toEqual(person(ALICE));
   });
 });
@@ -214,44 +217,51 @@ describe('two edits at once', () => {
   });
 });
 
-describe('the digest of a schedule', () => {
-  const state = {
-    workflowType: 'agentRun',
-    input: { agentName: 'writer', input: 'x' },
-    cronExpression: '0 * * * *',
-    intervalMs: 60_000,
-    timeZone: 'UTC',
-    overlap: 'skip',
-    backfill: false,
-    jitterMs: 0,
-    revisionPolicy: 'latest',
-    pinnedRevision: 'r1',
-    createdAt: 1,
-  };
-  const fields = Object.entries(SCHEDULE_FIELD_DECIDES);
+describe('a stored schedule changed by another hand', () => {
+  /** The answer for a schedule of Alice’s once `change` is written over its stored state. */
+  async function after(change: Record<string, unknown>) {
+    const world = await start();
+    const id = await create(world, ALICE);
+    const engine = world.bureau.durableEngine()!;
+    const state = await storedScheduleState(engine, id);
+    await engine.storage.put(KEYS.schedule(id), encode({ ...state, ...change }));
+    return editorOf(world, id);
+  }
 
-  it.each(fields.filter(([, decides]) => decides).map(([field]) => field))(
-    'changes with %s',
-    (field) => {
-      expect(scheduleDigest({ ...state, [field]: 'other' })).not.toBe(scheduleDigest(state));
-    },
-  );
-
-  it.each(fields.filter(([, decides]) => !decides).map(([field]) => field))(
-    'does not change with %s',
-    (field) => {
-      expect(scheduleDigest({ ...state, [field]: 'other' })).toBe(scheduleDigest(state));
-    },
-  );
-
-  it('counts a field Weft does not have yet', () => {
-    expect(scheduleDigest({ ...state, added: true })).not.toBe(scheduleDigest(state));
+  // Every field that decides what runs or when, and one Weft does not have yet.
+  it.each([
+    'workflowType',
+    'input',
+    'cronExpression',
+    'intervalMs',
+    'timeZone',
+    'overlap',
+    'backfill',
+    'jitterMs',
+    'revisionPolicy',
+    'pinnedRevision',
+    'createdAt',
+    'addedLater',
+  ])('reads unknown when %s differs', async (field) => {
+    expect(await after({ [field]: 'other' })).toEqual(UNKNOWN);
   });
 
-  it('ignores an agent schedule’s authority, and no other schedule’s', () => {
-    const held = { ...state.input, authorityHold: 'revoked', workspaceAuthority: {} };
-    expect(scheduleDigest({ ...state, input: held })).toBe(scheduleDigest(state));
-    const code = { ...state, workflowType: 'plugin:job' };
-    expect(scheduleDigest({ ...code, input: held })).not.toBe(scheduleDigest(code));
+  it.each([
+    'description',
+    'metadata',
+    'status',
+    'revision',
+    'updatedAt',
+    'lastFireAt',
+    'lastMissedFireAt',
+    'missedFireCount',
+    'skippedCount',
+    'lastSkippedAt',
+    'nextFireAt',
+    'skippedOccurrences',
+    'currentWorkflowId',
+    'queuedRuns',
+  ])('keeps the editor when %s differs', async (field) => {
+    expect(await after({ [field]: 'other' })).toEqual(person(ALICE));
   });
 });

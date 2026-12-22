@@ -1,6 +1,7 @@
 /**
  * COR-3421 — who last edited a hook, an agent and a workflow, one row for each write path.
  */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -18,6 +19,7 @@ import {
   ALICE,
   BOB,
   DEPLOYMENT,
+  EDITOR_KEYS,
   type EditorWorld,
   openEditorWorld,
   person,
@@ -60,17 +62,15 @@ describe('each write path of a hook', () => {
 
   it('reads unknown when nobody in particular created it', async () => {
     const world = await start();
-    expect(await editorOf(world, (await create(world)).id)).toEqual(UNKNOWN);
+    const { id } = await create(world);
+    expect(await editorOf(world, id)).toEqual(UNKNOWN);
     expect(await editorOf(world, 'none')).toEqual(UNKNOWN);
   });
 
   it('takes nothing a caller puts in the body for the editor', async () => {
     const world = await start();
-    const hook = await world.bureau.hooks!.create({
-      ...hookInput,
-      name: 'mine',
-      ...{ editor: person(BOB), savedBy: BOB },
-    });
+    const forged = { ...hookInput, name: 'mine', editor: person(BOB), savedBy: BOB };
+    const hook = await world.bureau.hooks!.create(forged);
     expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
   });
 
@@ -124,9 +124,19 @@ describe('each write path of a hook', () => {
     const elsewhere = 'https://elsewhere.example/';
     await put({ ...stored, url: elsewhere, action: { type: 'webhook', url: elsewhere } });
     expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
-    // A field this release does not know may decide what it does.
-    await put({ ...stored, addedLater: true });
-    expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
+    // Each field that decides what it does or when, and one this release does not know.
+    for (const changed of [
+      { events: ['run.error'] },
+      { scope: { kind: 'agent', id: 'writer' }, version: 2 },
+      { addedLater: true },
+    ]) {
+      await put({ ...stored, ...changed });
+      expect([changed, await editorOf(world, hook.id)]).toEqual([changed, UNKNOWN]);
+    }
+    for (const changed of [{ name: 'label' }, { enabled: false }, { updatedAt: 1 }]) {
+      await put({ ...stored, ...changed });
+      expect([changed, await editorOf(world, hook.id)]).toEqual([changed, person(ALICE)]);
+    }
   });
 
   it('leaves no editor when it stops between the hook’s write and the editor’s', async () => {
@@ -142,13 +152,14 @@ describe('each write path of a hook', () => {
   it('keeps the editor of a hook whose update was refused', async () => {
     const world = await start();
     const hook = await create(world, ALICE);
-    await expect(
+    const refused = await rejectionOf(
       world.bureau.hooks!.update(hook.id, {
         events: ['run.error'],
         expectedRevision: 99,
         principal: BOB,
       }),
-    ).rejects.toThrow();
+    );
+    expect(refused).toBeInstanceOf(Error);
     expect(await editorOf(world, hook.id)).toEqual(person(ALICE));
   });
 
@@ -199,8 +210,6 @@ describe('what a caller can read', () => {
 });
 
 describe('definitions with no readable editor record', () => {
-  const PREFIX = 'bureau-definition-editor:v1:';
-
   it.each([
     ['written before editors were recorded', undefined],
     ['with a truncated record', '{"version":1,"digest":'],
@@ -229,7 +238,7 @@ describe('definitions with no readable editor record', () => {
       { kind: 'schedule', id: schedule!.id },
     ] as const;
     const keys: string[] = [];
-    for await (const [key] of first.storage.scan(PREFIX)) keys.push(key);
+    for await (const [key] of first.storage.scan(EDITOR_KEYS)) keys.push(key);
     expect(keys).toHaveLength(references.length);
     for (const key of keys) {
       if (replacement === undefined) await first.storage.delete(key);
@@ -256,7 +265,7 @@ describe('each write path of a file agent', () => {
   const hashOf = async (world: EditorWorld, id = 'researcher') =>
     (await world.bureau.agents.detail(id))!.definitionHash!;
   const create = (world: EditorWorld, savedBy?: string, id = 'researcher') =>
-    world.bureau.agents.create(id, agentDefinition(), { ...(savedBy ? { savedBy } : {}) });
+    world.bureau.agents.create(id, agentDefinition(), { savedBy });
 
   it('names the caller who created it', async () => {
     const world = await start();
@@ -434,12 +443,14 @@ describe('each write path of a code agent', () => {
   const editorOf = (world: EditorWorld) => world.editorOf({ kind: 'agent', id: 'writer' });
   const current = async (world: EditorWorld) =>
     (await world.bureau.agents.overrides.get('writer'))!;
-  const save = async (world: EditorWorld, instructions: string, savedBy?: string) =>
-    world.bureau.agents.overrides.save(
+  const save = async (world: EditorWorld, instructions: string, savedBy?: string) => {
+    const { hash } = await current(world);
+    return world.bureau.agents.overrides.save(
       'writer',
       { instructions },
-      { expectedHash: (await current(world)).hash, ...(savedBy ? { savedBy } : {}) },
+      { expectedHash: hash, savedBy },
     );
+  };
 
   it('is the deployment’s until somebody changes it', async () => {
     const world = await start();
@@ -457,8 +468,9 @@ describe('each write path of a code agent', () => {
     const world = await start();
     const first = await save(world, 'One.', ALICE);
     await save(world, 'Two.', ALICE);
+    const { hash } = await current(world);
     await world.bureau.agents.overrides.restore('writer', first.version!, {
-      expectedHash: (await current(world)).hash,
+      expectedHash: hash,
       savedBy: BOB,
     });
     expect(await editorOf(world)).toEqual(person(BOB));

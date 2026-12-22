@@ -2,6 +2,7 @@
  * COR-3421 — a saved agent's identifier change: the renamer edits the agent, at whatever stage the
  * change stops and resumes, and what only refers to the agent keeps its editor.
  */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import {
@@ -78,7 +79,7 @@ describe('renaming a saved agent', () => {
     async (operation) => {
       const { world, failNext, rename, editorOf } = await start();
       failNext(operation);
-      await expect(rename(BOB)).rejects.toThrow();
+      expect(await rejectionOf(rename(BOB))).toBeInstanceOf(Error);
       const journal = await world.storage.get('bureau-agent-id-rename:v1:researcher');
       expect(JSON.parse(new TextDecoder().decode(journal!))).toMatchObject({ renamer: BOB });
       await rename();
@@ -89,7 +90,7 @@ describe('renaming a saved agent', () => {
   it('keeps the first renamer when somebody else asks for the same change again', async () => {
     const { failNext, rename, editorOf } = await start();
     failNext('delete');
-    await expect(rename(BOB)).rejects.toThrow();
+    expect(await rejectionOf(rename(BOB))).toBeInstanceOf(Error);
     await rename(ALICE);
     expect(await editorOf()).toEqual(person(BOB));
   });
@@ -104,8 +105,7 @@ describe('renaming a saved agent', () => {
   it('keeps the editor of everything it rewrote only for the new name', async () => {
     const { world, rename } = await start();
     const { bureau } = world;
-    const definition = workflowDefinition('digest');
-    definition.steps[0]!.input.agent = 'researcher';
+    const definition = workflowDefinition('digest', 'Write it', 'researcher');
     await bureau.workflows!.create('digest', definition, { actor: ALICE });
     const hook = await bureau.hooks!.create({
       action: { type: 'webhook', url: 'https://receiver.example/hook' },

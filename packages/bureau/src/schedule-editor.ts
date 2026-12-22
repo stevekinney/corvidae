@@ -21,7 +21,7 @@ import { AGENT_SCHEDULE_WORKFLOW_TYPE } from './workflow-schedule';
  * Whether each field of a stored schedule decides what it runs or when. A field added to Weft fails
  * the type-check until it is classified, and one this table does not know is counted.
  */
-export const SCHEDULE_FIELD_DECIDES = {
+const SCHEDULE_FIELD_DECIDES = {
   workflowType: true,
   input: true,
   cronExpression: true,
@@ -76,7 +76,7 @@ export function decidingScheduleInput(workflowType: unknown, input: unknown): un
   );
 }
 
-export function scheduleDigest(state: StoredScheduleState): string {
+function scheduleDigest(state: StoredScheduleState): string {
   const ignored: ReadonlySet<string> = new Set(
     Object.entries(SCHEDULE_FIELD_DECIDES)
       .filter(([, decides]) => !decides)

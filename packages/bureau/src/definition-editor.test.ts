@@ -11,22 +11,28 @@ import {
   definitionDigest,
   definitionEditorKey,
   editorOfActor,
-  encodeDefinitionEditor,
-  parseDefinitionEditor,
 } from './definition-editor.ts';
 
 const DIGEST = '0'.repeat(64);
 
+function openEditors() {
+  const kv = textValueStore(new MemoryStorage());
+  return { kv, store: createDefinitionEditorStore(kv, () => {}) };
+}
+
 describe('the editor record', () => {
-  it('has these stored forms', () => {
+  it('has these stored forms', async () => {
+    const { kv, store } = openEditors();
     expect(definitionEditorKey('hook', 'a:b/c')).toBe('bureau-definition-editor:v1:hook:a%3Ab%2Fc');
     expect(definitionEditorKey('agent', 'writer', 3)).toBe(
       'bureau-definition-editor:v1:agent:writer:3',
     );
-    expect(encodeDefinitionEditor(DIGEST, { by: 'person', principal: 'api-key:alice' })).toBe(
+    await store.record('person', DIGEST, { by: 'person', principal: 'api-key:alice' });
+    expect(await kv.get('person')).toBe(
       `{"version":1,"digest":"${DIGEST}","editor":{"by":"person","principal":"api-key:alice"}}`,
     );
-    expect(encodeDefinitionEditor(DIGEST, { by: 'agent-run', runId: 'run-1' })).toBe(
+    await store.record('run', DIGEST, { by: 'agent-run', runId: 'run-1' });
+    expect(await kv.get('run')).toBe(
       `{"version":1,"digest":"${DIGEST}","editor":{"by":"agent-run","runId":"run-1"}}`,
     );
   });
@@ -44,7 +50,6 @@ describe('the editor record', () => {
   const valid = { version: 1, digest: DIGEST, editor: { by: 'person', principal: 'api-key:a' } };
 
   it.each([
-    ['nothing', null],
     ['truncated text', JSON.stringify(valid).slice(0, 30)],
     ['not an object', '"api-key:a"'],
     ['an array', '[1]'],
@@ -56,14 +61,16 @@ describe('the editor record', () => {
     ['a person with no name', JSON.stringify({ ...valid, editor: { by: 'person' } })],
     ['an empty name', JSON.stringify({ ...valid, editor: { by: 'person', principal: '' } })],
     ['a run with no id', JSON.stringify({ ...valid, editor: { by: 'agent-run', runId: 1 } })],
-    ['an inherited editor', `{"version":1,"digest":"${DIGEST}","editor":{}}`],
-  ])('reads %s as no record', (_name, text) => {
-    expect(parseDefinitionEditor(text)).toBeUndefined();
+    ['no editor', `{"version":1,"digest":"${DIGEST}"}`],
+  ])('reads %s as no record', async (_name, text) => {
+    const { kv, store } = openEditors();
+    await kv.set('k', text);
+    expect(await store.read('k')).toBeUndefined();
   });
 
   it('answers only for the content it names', async () => {
-    const kv = textValueStore(new MemoryStorage());
-    const store = createDefinitionEditorStore(kv, () => {});
+    const { kv, store } = openEditors();
+    expect(await store.read('k')).toBeUndefined();
     await store.record('k', DIGEST, { by: 'agent-run', runId: 'run-1' });
     expect(await store.read('k', DIGEST)).toEqual({ by: 'agent-run', runId: 'run-1' });
     expect(await store.read('k', 'other')).toBeUndefined();

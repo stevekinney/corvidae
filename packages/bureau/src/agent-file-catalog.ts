@@ -2034,16 +2034,19 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }
   }
 
+  async function forgetRemoved(earlier: Promise<void>, id: string): Promise<void> {
+    await earlier;
+    try {
+      if ((await readFresh(id)) === undefined) await forgetEditor(id);
+    } catch (error) {
+      options.diagnose(`Could not forget who saved agent file "${id}".`, error);
+    }
+  }
+
   // A file removed by hand passes no writer.
   directoryWatcher.onChange((change) => {
     for (const id of change.removed) {
-      forgetting = forgetting.then(async () => {
-        try {
-          if ((await readFresh(id)) === undefined) await forgetEditor(id);
-        } catch (error) {
-          options.diagnose(`Could not forget who saved agent file "${id}".`, error);
-        }
-      });
+      forgetting = forgetRemoved(forgetting, id);
     }
   });
 

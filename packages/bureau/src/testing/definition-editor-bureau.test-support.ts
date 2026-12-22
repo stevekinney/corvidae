@@ -11,7 +11,7 @@ import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauOptions } from '../bureau-types/options.ts';
 import { createBureau } from '../create-bureau.ts';
 import { newEncryptionKey } from '../hooks/hooks.test-support.ts';
-import { DEFINITION_EDITOR_KEY_PREFIX, type DefinitionReference } from '../definition-editor.ts';
+import type { DefinitionReference } from '../definition-editor.ts';
 import { KNOWN_MODEL } from './agent-file-fixtures.test-support.ts';
 import { createMemoryDefinitionSource } from './memory-definition-source.test-support.ts';
 import { createVendorCatalog } from './vendor-catalog.test-support.ts';
@@ -28,11 +28,18 @@ export const agentDefinition = (instructions = 'Be careful.\n') => ({
   instructions,
 });
 
-export const workflowDefinition = (name: string, message = 'Write the digest') => ({
+export const workflowDefinition = (
+  name: string,
+  message = 'Write the digest',
+  agentName = 'writer',
+) => ({
   name,
   trigger: { kind: 'schedule' as const, spec: '1h' },
-  steps: [{ ...AGENT_STEP, input: { ...AGENT_STEP.input, message } }],
+  steps: [{ ...AGENT_STEP, input: { agent: agentName, message } }],
 });
+
+/** Where the editor records live: the stored form, spelled out. */
+export const EDITOR_KEYS = 'bureau-definition-editor:v1:';
 
 export interface EditorWorld {
   readonly bureau: Bureau<AgentDefinitions>;
@@ -64,7 +71,7 @@ export async function openEditorWorld(options: EditorWorldOptions = {}): Promise
       if (typeof value !== 'function') return value;
       if (property !== 'put') return value.bind(target);
       return async (key: string, bytes: Uint8Array) => {
-        if (stopped && key.startsWith(DEFINITION_EDITOR_KEY_PREFIX)) {
+        if (stopped && key.startsWith(EDITOR_KEYS)) {
           throw new Error('the process stopped');
         }
         await target.put(key, bytes);

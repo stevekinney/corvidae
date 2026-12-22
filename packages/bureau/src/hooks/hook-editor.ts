@@ -11,7 +11,7 @@ import type { HookRecord } from './hook-types';
  * Whether each field of a hook's record decides what it does or when. A field added to the record
  * fails the type-check until it is classified, and one this table does not know is counted.
  */
-export const HOOK_FIELD_DECIDES = {
+const HOOK_FIELD_DECIDES = {
   action: true,
   events: true,
   scope: true,

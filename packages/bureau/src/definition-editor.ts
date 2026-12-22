@@ -16,10 +16,11 @@
  */
 
 import { sha256HexSync } from '@lostgradient/cryptography';
-import type { TextValueStore } from '@lostgradient/storage';
+import { MemoryStorage, type TextValueStore, textValueStore } from '@lostgradient/storage';
+import type { DiagnosticSink } from './bureau-types/options';
 
 /** Where the records live. */
-export const DEFINITION_EDITOR_KEY_PREFIX = 'bureau-definition-editor:v1:';
+const DEFINITION_EDITOR_KEY_PREFIX = 'bureau-definition-editor:v1:';
 
 /** An editor Bureau stores: one a write can name. */
 export type StoredDefinitionEditor =
@@ -59,7 +60,8 @@ export type DefinitionReference =
     }
   | { readonly kind: 'hook'; readonly id: string; readonly revision?: number };
 
-const AGENT_RUN_PREFIX = 'agent-run:';
+/** How an actor string names the run whose tool made a write. */
+const AGENT_RUN_ACTOR = 'agent-run:';
 
 /**
  * The editor an actor string names, or `undefined` for one that is nobody in particular: no actor,
@@ -67,8 +69,8 @@ const AGENT_RUN_PREFIX = 'agent-run:';
  */
 export function editorOfActor(actor: string | undefined): StoredDefinitionEditor | undefined {
   if (actor === undefined || actor === '') return undefined;
-  if (actor.startsWith(AGENT_RUN_PREFIX)) {
-    const runId = actor.slice(AGENT_RUN_PREFIX.length);
+  if (actor.startsWith(AGENT_RUN_ACTOR)) {
+    const runId = actor.slice(AGENT_RUN_ACTOR.length);
     return runId === '' ? undefined : { by: 'agent-run', runId };
   }
   if (actor.startsWith('anonymous:') || actor.startsWith('system:')) return undefined;
@@ -103,7 +105,7 @@ export function definitionEditorKey(
   return revision === undefined ? key : `${key}:${String(revision)}`;
 }
 
-export function encodeDefinitionEditor(digest: string, editor: StoredDefinitionEditor): string {
+function encodeDefinitionEditor(digest: string, editor: StoredDefinitionEditor): string {
   return JSON.stringify({
     version: 1,
     digest,
@@ -121,7 +123,7 @@ function own(value: unknown, key: string): unknown {
 }
 
 /** A stored record, or `undefined` when `text` is not one this release reads. */
-export function parseDefinitionEditor(
+function parseDefinitionEditor(
   text: string | null,
 ): { readonly digest: string; readonly editor: StoredDefinitionEditor } | undefined {
   if (text === null) return undefined;
@@ -158,6 +160,16 @@ export interface DefinitionEditorStore {
   record(key: string, digest: string, editor: StoredDefinitionEditor | undefined): Promise<void>;
   /** Removes the record. Rejects when it cannot, so a caller can stop before it writes. */
   forget(key: string): Promise<void>;
+}
+
+/** A Bureau's editor records: in its key-value store, or for this process when it has none. */
+export function createBureauDefinitionEditors(
+  kv: TextValueStore | undefined,
+  diagnose: DiagnosticSink,
+): DefinitionEditorStore {
+  return createDefinitionEditorStore(kv ?? textValueStore(new MemoryStorage()), (message, cause) =>
+    diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
+  );
 }
 
 export function createDefinitionEditorStore(
