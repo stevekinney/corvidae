@@ -13,6 +13,7 @@ import credentials from '../packages/credentials/package.json';
 import cryptography from '../packages/cryptography/package.json';
 import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
+import modelConnections from '../packages/model-connections/package.json';
 import operativeAnthropic from '../packages/operative-anthropic/package.json';
 import operativeOpenai from '../packages/operative-openai/package.json';
 import operativeOpenrouter from '../packages/operative-openrouter/package.json';
@@ -40,6 +41,7 @@ export const libraryManifests = {
   cryptography,
   hoard,
   mcp,
+  'model-connections': modelConnections,
   operative,
   'operative-anthropic': operativeAnthropic,
   'operative-openai': operativeOpenai,
@@ -86,6 +88,7 @@ export const releaseEntries = {
   'backchannel-svelte': backchannelSvelte.exports,
   'backchannel-mcp': backchannelMcp.exports,
   mcp: mcp.exports,
+  'model-connections': modelConnections.exports,
   // The settings packages publish every manifest entry. Their `./ui` entries are Svelte components
   // with hand-written declarations, so the condition objects stay as they are.
   'api-key-settings': apiKeySettings.exports,

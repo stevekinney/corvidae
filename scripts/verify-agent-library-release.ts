@@ -30,6 +30,7 @@ const library = z
     'cryptography',
     'hoard',
     'mcp',
+    'model-connections',
     'operative',
     'operative-anthropic',
     'operative-openai',
