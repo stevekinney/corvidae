@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3421",
+  "branch": "steve/cor-3421-definition-editors",
+  "checkedAt": "d7172a8e5b9a2e82e9ff1599ca156331283a2b1e",
+  "briefVersion": "142969ca2916",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Bureau.editorOf; packages/bureau/src/definition-editor-{definitions,schedules,rename,interleavings}.test.ts, automation-reassignment.test.ts, workflow-tools.test.ts; write-path table in the pull request"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "stop, concurrency and rename-stage tests in packages/bureau/src/definition-editor-*.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-schedules.test.ts direct Weft and per-field digest tests; definition-editor-definitions.test.ts newer-release hook field test"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-definitions.test.ts 'a definition made again'; definition-editor-interleavings.test.ts 'content made again after a stop'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-definitions.test.ts 'definitions with no readable editor record'; definition-editor.test.ts golden vectors and malformed values"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/host/workspace-transports.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "definition-editor-definitions.test.ts 'what a caller can read'; http/wire-golden.test.ts unchanged and passing"
+    }
+  ]
+}
