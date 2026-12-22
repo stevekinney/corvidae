@@ -32,6 +32,9 @@ async function readings(
   await rpc('attention', 'bureau.health.attention');
   await rpc('connections', 'interborough.connections.list');
   await rpc('audit', 'bureau.audit.query', {});
+  // Less the records of the writes below, which each earlier reading left behind.
+  const trail = seen['audit'] as { result: { records: { resource?: string }[] } };
+  trail.result.records = trail.result.records.filter((entry) => entry.resource !== 'agent:listed');
   await rpc('events', 'bureau.events', {});
   // A write that names a plan model is judged as one that names a model nothing has.
   await rpc('create', 'bureau.agents.definitions.create', {
@@ -39,6 +42,23 @@ async function readings(
     definition: { name: 'Probe', model: 'chatgpt/gpt-5', instructions: 'Answer.' },
   });
   await rpc('delete', 'bureau.agents.definitions.delete', { id: 'probe' });
+  // A list entry is left out, not refused: what the saved agent then offers must not differ.
+  await rpc('listing', 'bureau.agents.definitions.create', {
+    id: 'listed',
+    definition: {
+      name: 'Listed',
+      model: 'anthropic/sonnet',
+      models: ['anthropic/sonnet', 'chatgpt/gpt-5'],
+      instructions: 'Answer.',
+    },
+  });
+  await rpc('listed models', 'bureau.agents.models', { agentName: 'listed' });
+  const written = seen['listing'] as { result?: { hash?: string } };
+  if (written.result !== undefined)
+    await rpc('unlist', 'bureau.agents.definitions.delete', {
+      id: 'listed',
+      expectedHash: written.result.hash,
+    });
   for (const [method, path] of [
     ['GET', '/host/providers'],
     ['GET', '/host/status'],

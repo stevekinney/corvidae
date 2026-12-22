@@ -219,7 +219,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
             member,
             startSignIn: (owner) => signIns.start(owner),
             withoutAccess: async (actor) => {
-              const status = await plan().status();
+              const status = await plan().attemptStatus();
               // A home the plan is not offered on says so to everyone, and holds no account.
               if (!status.available) return status;
               // The caller's own sign-in under way, and nothing of anyone else's.

@@ -49,10 +49,15 @@ async function host(shared = true) {
     ownerId: HOME,
     audience: 'deployment-1',
   });
-  const effects = { signOuts: 0 };
+  const effects = { signOuts: 0, accountReads: 0 };
   const signingOut: { hold: (() => Promise<void>) | undefined } = { hold: undefined };
   const plan = {
-    status: () => Promise.resolve({ available: true, pending: false, signedIn: true, models: [] }),
+    status: () => {
+      effects.accountReads += 1;
+      return Promise.resolve({ available: true, pending: false, signedIn: true, models: [] });
+    },
+    attemptStatus: () =>
+      Promise.resolve({ available: true, pending: false, signedIn: false, models: [] }),
     startSignIn: () => Promise.reject(new Error('unused')),
     signInPage: () => null,
     cancelSignIn: () => Promise.resolve(),
@@ -110,8 +115,23 @@ async function host(shared = true) {
     connectionId: 'sharing',
   });
   const record = async () => (await store.read(sharingKey))?.value;
-  return { connections, store, sharingKey, record, effects, signingOut, remove };
+  const read = async (actor: string) =>
+    (
+      await routes['/host/chatgpt']!['GET']!(
+        new Request('http://127.0.0.1/host/chatgpt', { headers: { 'x-actor': actor } }),
+      )
+    ).json() as Promise<{ signedIn: boolean }>;
+  return { connections, store, sharingKey, record, effects, signingOut, remove, read };
 }
+
+describe('the plan’s status', () => {
+  test('reads no account for a caller who does not hold the plan', async () => {
+    const home = await host();
+    await home.connections.planOptions.onSignedIn!('attempt-1', async () => true);
+    expect(await home.read('admin')).toMatchObject({ signedIn: false });
+    expect(home.effects.accountReads).toBe(0);
+  });
+});
 
 describe('the plan’s disconnect', () => {
   test('takes its turn before a sign-in that lands during it, which is then not recorded', async () => {

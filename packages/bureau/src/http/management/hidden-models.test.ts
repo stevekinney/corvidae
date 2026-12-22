@@ -80,29 +80,56 @@ describe('a handler that withholds rows from its caller', () => {
       const seen = JSON.stringify(answered.result);
       if (method === 'bureau.health.attention') {
         expect(seen).toContain('no-provider');
-        expect(JSON.stringify((await open.call(method, params)).result)).not.toContain(
-          'no-provider',
-        );
+        const unfiltered = await open.call(method, params);
+        expect(JSON.stringify(unfiltered.result)).not.toContain('no-provider');
         continue;
       }
       // The code agent's definition still lists what it can run, without the withheld row.
       expect(seen, method).not.toContain(`"provider":"anthropic"`);
       expect(seen, method).not.toContain(`anthropic/`);
-      expect(JSON.stringify((await open.call(method, params)).result), method).toContain(
-        'anthropic',
-      );
+      const unfiltered = await open.call(method, params);
+      expect(JSON.stringify(unfiltered.result), method).toContain('anthropic');
     }
   });
 
-  test('lists a withheld model the agent names as unavailable, with nothing about it', async () => {
-    const { call } = await serving(true);
-    const answered = await call('bureau.agents.models', { agentName: 'picker' });
-    expect(answered.result?.['models']).toContainEqual({
-      provider: 'anthropic',
-      model: OPUS_5_5.model,
-      displayName: OPUS_5_5.model,
-      unavailable: true,
-    });
+  test('lists a file’s own withheld model as unavailable, and leaves its list without it', async () => {
+    const { bureau, call } = await serving(true);
+    const open = createBureauHandler(bureau, { unauthenticatedAccess: 'allow' });
+    const created = await open(
+      new Request('http://127.0.0.1/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'bureau.agents.definitions.create',
+          params: {
+            id: 'named',
+            definition: {
+              name: 'Named',
+              model: `anthropic/${OPUS_5_5.model}`,
+              models: [
+                `anthropic/${OPUS_5_5.model}`,
+                `anthropic/${OPUS_5.model}`,
+                `openai/${openai.model}`,
+              ],
+              instructions: 'Answer.',
+            },
+          },
+        }),
+      }),
+    );
+    expect(await created.json()).not.toHaveProperty('error');
+    const answered = await call('bureau.agents.models', { agentName: 'named' });
+    expect(answered.error).toBeUndefined();
+    const models = answered.result!['models'] as { provider: string; model: string }[];
+    expect(models.filter(hidesAnthropic)).toEqual([
+      expect.objectContaining({ model: OPUS_5_5.model, unavailable: true }),
+    ]);
+    // A code agent's candidates are a list too.
+    const code = await call('bureau.agents.models', { agentName: 'picker' });
+    const candidates = code.result!['models'] as typeof models;
+    expect(candidates.filter(hidesAnthropic)).toEqual([]);
   });
 
   test('refuses a switch to one as it refuses a model the catalog lacks', async () => {
@@ -146,15 +173,13 @@ describe('a handler that withholds rows from its caller', () => {
         '',
       ),
     );
-    expect((await bureau.contexts.steering(contextId))?.model).toBeNull();
+    const steering = await bureau.contexts.steering(contextId);
+    expect(steering?.model).toBeNull();
   });
 
-  test('keeps a withheld attached model of a fixed agent unavailable', () => {
-    const fixed = createAgent({ name: 'fixed', generate, allowedCandidates: [OPUS_5] });
-    const answered = describeAgentModelsFor(hidesAnthropic, fixed, rows);
-    expect(answered.models).toEqual([
-      { provider: 'anthropic', model: OPUS_5.model, displayName: OPUS_5.model, unavailable: true },
-    ]);
+  test('leaves a code agent’s withheld candidate out', () => {
+    const one = createAgent({ name: 'one', generate, allowedCandidates: [OPUS_5] });
+    expect(describeAgentModelsFor(hidesAnthropic, one, rows).models).toEqual([]);
   });
 
   test('judges a write naming one as a write naming a model nothing has', async () => {
@@ -209,7 +234,8 @@ describe('a handler that withholds rows from its caller', () => {
       );
     }
     expect(bureau.agents.list().map((agent) => agent.id)).not.toContain('probe');
-    expect((await bureau.settings.get()).values['decisions.model']).toBeUndefined();
+    const settings = await bureau.settings.get();
+    expect(settings.values['decisions.model']).toBeUndefined();
   });
 
   test('lets a definition keep the withheld model its file already names', async () => {

@@ -147,28 +147,24 @@ function withheldChoice(row: { readonly provider: string; readonly model: string
   };
 }
 
-/** The rows `agent` names itself, which its answer keeps however little the caller may read. */
-function namedRows(
+/**
+ * The model `agent` itself runs on, read without the catalog where the agent states it: a file's
+ * `model` as written, so the answer is the same whether the catalog holds that row yet.
+ */
+function ownModel(
   agent: object,
   descriptors: readonly BackendDescriptor[],
-): readonly { readonly provider: string; readonly model: string }[] {
+): { readonly provider: string; readonly model: string } | null {
   const binding = readFileAgentBinding(agent);
-  if (binding !== undefined) {
-    const own = resolveModelDescriptor(binding.definition.model, descriptors);
-    const listed =
-      binding.definition.models === undefined
-        ? []
-        : allowedDescriptorsOfFileAgent(binding.definition.models, descriptors);
-    return [...(isDescriptor(own) ? [own] : []), ...listed];
-  }
-  const profile = readGenerationProfile(agent);
-  if (profile.mode === 'selectable') return profile.allowedCandidates ?? profile.descriptors;
-  return profile.descriptors;
+  if (binding === undefined) return describeAgentModels(agent, descriptors).default;
+  const [provider = '', ...model] = binding.definition.model.split('/');
+  return { provider, model: model.join('/') };
 }
 
 /**
  * {@link describeAgentModels} for a caller from whom `hides` withholds rows: the answer over the
- * rows they may read, with each withheld row the agent names itself listed as unavailable.
+ * rows they may read, with the agent's own model, when withheld, listed as unavailable. A withheld
+ * entry of the list it may be switched to is left out, as one the catalog lacks is.
  */
 export function describeAgentModelsFor(
   hides: HiddenModel,
@@ -185,18 +181,15 @@ export function describeAgentModelsFor(
   );
   // A code agent names the model its own generate attaches, which no catalog filter removes.
   const read = described.models.filter((choice) => !hides(choice));
-  const withheld = namedRows(agent, descriptors).filter(hides);
-  if (withheld.length === 0 && read.length === described.models.length) return described;
-  const own = describeAgentModels(agent, descriptors, policy, includeUnavailable).default;
+  const own = ownModel(agent, descriptors);
+  const withheld = own !== null && hides(own) ? withheldChoice(own) : undefined;
+  if (withheld === undefined && read.length === described.models.length) return described;
   return {
     ...described,
-    models: distinct([...read, ...withheld.map(withheldChoice)]),
+    models: withheld === undefined ? read : distinct([...read, withheld]),
     default:
-      own !== null && hides(own)
-        ? withheldChoice(own)
-        : described.default !== null && hides(described.default)
-          ? null
-          : described.default,
+      withheld ??
+      (described.default !== null && hides(described.default) ? null : described.default),
   };
 }
 

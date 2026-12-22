@@ -280,6 +280,11 @@ export type ChatgptPlan = {
    * What the host reports. Reads the saved account, never the network.
    */
   status(): Promise<ChatgptStatus>;
+  /**
+   * The status with nothing of an account: whether a sign-in is offered, and the sign-in under way.
+   * It reads no saved account and asks the plan nothing, so it answers a caller who may not.
+   */
+  attemptStatus(): Promise<ChatgptStatus>;
   /** Supplies a renewed bearer credential to another local host-owned runtime. */
   accessToken(): Promise<string>;
   /**
@@ -1057,6 +1062,25 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (granted.ok) return granted.handle.reveal() ?? '';
       if (granted.credentialError !== undefined) throw granted.credentialError;
       throw eligibilityError(granted.explanation);
+    },
+    async attemptStatus() {
+      if (!(await mayConnect()))
+        return {
+          available: false,
+          reason: 'deployment',
+          pending: false,
+          signedIn: false,
+          models: [],
+        };
+      const attempt =
+        pending === undefined ? lastAttempt : { id: pending.id, outcome: 'pending' as const };
+      return {
+        available: true,
+        pending: pending !== undefined,
+        signedIn: false,
+        ...(attempt === undefined ? {} : { attempt }),
+        models: [],
+      };
     },
     async status() {
       if (!(await mayConnect()))
