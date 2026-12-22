@@ -4,9 +4,13 @@ This package runs on Cloudflare Workers with `nodejs_compat`. Supply an Anthropi
 
 `@lostgradient/operative-anthropic` is the Anthropic model provider for [`@lostgradient/operative`](../operative/README.md). It holds the Messages API generate function and its streaming sibling, the batch client, the token counter, the stream normalizer, and the structural client types a test double or a proxy can satisfy. Operative's loop is provider-neutral; the shared model, effort, and catalog tables this package resolves against stay in Operative and reach it through `@lostgradient/operative/provider-kit`.
 
+## Installation
+
+Install `@lostgradient/operative-anthropic` alongside `@lostgradient/operative`. Install `@anthropic-ai/sdk` to use the default client in Node or Bun. A host that injects its own client can omit the SDK. Import the factories from the package root and the recording clients and response fixtures from `@lostgradient/operative-anthropic/testing`.
+
 ## Workspace usage
 
-Declare `"@lostgradient/operative-anthropic": "workspace:*"` in the consuming workspace's dependencies. The private package exports TypeScript source from `@lostgradient/operative-anthropic` and its test doubles from `@lostgradient/operative-anthropic/testing`; the consumer compiles it. It loads `@anthropic-ai/sdk` on the first call, so a host that never reaches this provider never loads the SDK.
+Declare `"@lostgradient/operative-anthropic": "workspace:*"` in the consuming workspace's dependencies. The workspace exports TypeScript source from `@lostgradient/operative-anthropic` and its test doubles from `@lostgradient/operative-anthropic/testing`; the consumer compiles it. It loads `@anthropic-ai/sdk` on the first call, so a host that never reaches this provider never loads the SDK.
 
 Its source imports Operative only through `@lostgradient/operative/provider-kit`. Its tests also use `@lostgradient/operative` and `@lostgradient/operative/provider-testing`.
 
@@ -79,7 +83,7 @@ const generate = createAnthropicProvider({
 });
 ```
 
-Each generate call issues one `POST` to `/v1/messages` (streaming uses the same path), authenticated with the `x-api-key` header. `test/proxy-contract.test.ts` runs both factories through a real SDK client against a local `Bun.serve` mock and asserts that exact `(method, path)` set over a multi-step run. Use it to build a proxy allowlist. The provider issues no token-counting, models-list, or beta/experimental endpoint call as part of a normal generate step.
+Each generate call issues one `POST` to `/v1/messages` (streaming uses the same path), authenticated by SDK 1.23 with `Authorization: Bearer <apiKey>`. A credential-injecting proxy must consume that header and supply its own upstream credential. `test/proxy-contract.test.ts` runs both factories through a real SDK client against a local `Bun.serve` mock and asserts that exact `(method, path)` set over a multi-step run. Use it to build a proxy allowlist. The provider issues no token-counting, models-list, or beta/experimental endpoint call as part of a normal generate step.
 
 ## Per-run request metadata
 

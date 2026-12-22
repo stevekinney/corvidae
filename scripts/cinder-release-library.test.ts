@@ -2,8 +2,15 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
-import { isExampleDirectory, isTestArtifact } from './cinder-release-files.ts';
+import {
+  rejectionOf,
+  throwingRejectionOf,
+} from '../testing/testing/src/helpers/promise-outcome.ts';
+import {
+  isExampleDirectory,
+  isTestArtifact,
+  linkBundledDependencies,
+} from './cinder-release-files.ts';
 import {
   editorEntries,
   emitLibrary,
@@ -43,6 +50,29 @@ async function stage(files: Record<string, string>): Promise<string> {
   }
   return root;
 }
+
+test('the bundled package resolves locally first and falls back to the hoisted install', async () => {
+  const root = await stage({
+    'node_modules/@icons/core/index.js': 'export default "hoisted";',
+    'node_modules/unrelated/index.js': 'export default "unused";',
+    'family/node_modules/@icons/core/index.js': 'export default "workspace";',
+  });
+  for (const [workspace, expected] of [
+    ['family', 'workspace'],
+    ['other', 'hoisted'],
+  ] as const) {
+    const scratch = await stage({});
+    await linkBundledDependencies(scratch, [join(root, workspace), root], ['@icons/core']);
+    expect(await Bun.file(join(scratch, 'node_modules/@icons/core/index.js')).text()).toBe(
+      `export default "${expected}";`,
+    );
+    expect(await Bun.file(join(scratch, 'node_modules/unrelated/index.js')).exists()).toBe(false);
+  }
+  const empty = await stage({});
+  expect(
+    await throwingRejectionOf(linkBundledDependencies(empty, [empty], ['@icons/core'])),
+  ).toThrow('@icons/core');
+});
 
 describe('the exports map of a packed release', () => {
   test('resolves a source module to the library for a bundler and to the server build for Node', () => {

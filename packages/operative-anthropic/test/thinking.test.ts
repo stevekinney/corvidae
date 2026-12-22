@@ -2,8 +2,8 @@
  * Explicit extended-thinking request parameter for Anthropic (AB-157).
  *
  * `thinking` mirrors Anthropic's native `ThinkingConfigParam` shape directly on
- * `AnthropicProviderOptions` — all three variants: `enabled`, `disabled`, and
- * `adaptive`, the last two of which carry an optional `display`. It is a
+ * `AnthropicProviderOptions`. The `enabled` and `adaptive` variants carry an
+ * optional `display`. The native configuration is a
  * second, provider-native escape hatch alongside the existing neutral `effort`
  * knob — the two lower to different wire fields (`thinking` vs.
  * `output_config.effort`) and neither overrides the other: when both are set,
@@ -150,6 +150,17 @@ describe('Anthropic explicit extended-thinking request', () => {
     await generate(makeContext());
 
     expect(client._calls[0]?.['thinking']).toEqual({ type: 'adaptive', display: 'omitted' });
+  });
+
+  it('passes between_tools through without adding a manual budget', async () => {
+    const client = createMockAnthropicClient([anthropicTextResponse]);
+    const generate = createAnthropicProvider({
+      model: 'claude-sonnet-5',
+      client,
+      thinking: { type: 'between_tools' },
+    });
+    await generate(makeContext());
+    expect(client._calls[0]?.['thinking']).toEqual({ type: 'between_tools' });
   });
 
   it('emits an enabled `display` field on the request body', async () => {

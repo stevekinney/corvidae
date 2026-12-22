@@ -1,6 +1,6 @@
 import { $, type BunPlugin } from 'bun';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { copyFile, cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -16,7 +16,11 @@ import repositoryManifest from '../package.json';
 import { emitDeclarationsForPackages } from '../packages/component-tooling/scripts/emit-declarations.ts';
 import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
-import { isExampleDirectory, isTestArtifact } from './cinder-release-files.ts';
+import {
+  isExampleDirectory,
+  isTestArtifact,
+  linkBundledDependencies,
+} from './cinder-release-files.ts';
 import {
   assertPackagePath,
   editorEntries,
@@ -494,33 +498,8 @@ const tokenVersionFile = 'src/tokens/runtime/package-version.generated';
 const tokenVersionLiteral = JSON.stringify(version);
 const tokenVersionSource = `export const VERSION = ${tokenVersionLiteral};\n`;
 
-/**
- * Cinder vendors the sources of the tokens, foundation and family workspaces beside its own, and the
- * build resolves their third-party imports from here. Core no longer lists a package only a vendored
- * workspace imports (`@lucide/svelte`), so each workspace's installed packages are linked into one
- * `node_modules`, the first workspace listed winning a name.
- */
-async function linkVendoredNodeModules(scratchRoot: string, workspaces: string[]): Promise<void> {
-  const target = join(scratchRoot, 'node_modules');
-  await mkdir(target);
-  for (const workspace of workspaces) {
-    const installed = join(workspace, 'node_modules');
-    if (!existsSync(installed)) continue;
-    for (const entry of readdirSync(installed, { withFileTypes: true })) {
-      if (entry.name.startsWith('.')) continue;
-      if (entry.name.startsWith('@')) {
-        await mkdir(join(target, entry.name), { recursive: true });
-        for (const scoped of readdirSync(join(installed, entry.name))) {
-          const link = join(target, entry.name, scoped);
-          if (!existsSync(link)) await symlink(join(installed, entry.name, scoped), link);
-        }
-        continue;
-      }
-      const link = join(target, entry.name);
-      if (!existsSync(link)) await symlink(join(installed, entry.name), link);
-    }
-  }
-}
+// These dependencies are bundled for Node. All other runtime packages remain external.
+const bundledDependencies = new Set(['@lucide/svelte']);
 
 const scratch = await mkdtemp(join(tmpdir(), `corvidae-${name}-release-`));
 try {
@@ -530,12 +509,17 @@ try {
   // the stage resolves the build's third-party imports through the workspace's `node_modules`.
   const sourceRoot = isCinder ? stage : workspaceRoot;
   if (isCinder) {
-    await linkVendoredNodeModules(scratch, [
-      workspaceRoot,
-      foundationWorkspace,
-      tokensWorkspace,
-      ...familyWorkspaces.map(({ directory }) => directory),
-    ]);
+    await linkBundledDependencies(
+      scratch,
+      [
+        workspaceRoot,
+        foundationWorkspace,
+        tokensWorkspace,
+        ...familyWorkspaces.map(({ directory }) => directory),
+        repositoryRoot,
+      ],
+      [...dependencies.keys()].filter((dependency) => bundledDependencies.has(dependency)),
+    );
   }
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
@@ -650,7 +634,7 @@ try {
       target: 'node',
       format: 'esm',
       external: [...dependencies.keys(), 'svelte'].filter(
-        (dependency) => dependency !== '@lucide/svelte',
+        (dependency) => !bundledDependencies.has(dependency),
       ),
       plugins: [serverSources, sveltePlugin({ generate: 'server', development: false })],
     });
