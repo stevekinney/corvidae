@@ -5,6 +5,7 @@ import { cinderThemeBase } from './theme-builder-base.ts';
 import type { ThemeEvaluation } from './theme-draft-evaluation.ts';
 import { createDraft } from './theme-draft.ts';
 import { createEnvelope } from './theme-envelope.ts';
+import { searchForeground } from './theme-remediation.ts';
 import {
   createRuntimeEvaluator,
   defaultThemeEvaluator,
@@ -15,6 +16,7 @@ import {
   type EvaluationRequest,
   type EvaluationResponse,
   type EvaluationWorker,
+  type WorkerRequest,
 } from './theme-worker-evaluator.ts';
 import { createEvaluationHandler } from './theme-worker-handler.ts';
 
@@ -34,10 +36,10 @@ class FakeWorker implements EvaluationWorker {
     FakeWorker.created.push(this);
   }
 
-  postMessage(request: EvaluationRequest): void {
+  postMessage(request: WorkerRequest): void {
     // Structured clone, as a real worker boundary does: nothing shared survives it.
     const delivered = structuredClone(request);
-    this.requests.push(request);
+    if (!('search' in request)) this.requests.push(request);
     this.#handle(delivered);
   }
 
@@ -69,6 +71,44 @@ function properties(evaluation: ThemeEvaluation) {
 }
 
 describe('createWorkerEvaluator', () => {
+  it('runs foreground searches with the same result as the local search', async () => {
+    FakeWorker.created = [];
+    const evaluator = createWorkerEvaluator(() => new FakeWorker());
+    const input = {
+      property: '--fg',
+      properties: { '--fg': 'oklch(0.5 0.1 250)' },
+      pairings: [],
+      findingPairingId: null,
+      theme: 'light' as const,
+      gamut: 'srgb' as const,
+    };
+    expect(await evaluator.searchForeground(input)).toEqual(searchForeground(input));
+    const evaluation = await evaluator.evaluate(envelope, 1, 'light/default');
+    expect(evaluation.ok).toBe(true);
+    expect(FakeWorker.created).toHaveLength(1);
+    evaluator.dispose();
+    expect(await throwingRejectionOf(evaluator.searchForeground(input))).toThrow('closed');
+  });
+
+  it('rejects a pending foreground search when its worker is disposed', async () => {
+    const worker = {
+      postMessage() {},
+      addEventListener() {},
+      terminate() {},
+    } satisfies EvaluationWorker;
+    const evaluator = createWorkerEvaluator(() => worker);
+    const pending = evaluator.searchForeground({
+      property: '--fg',
+      properties: {},
+      pairings: [],
+      findingPairingId: null,
+      theme: 'light',
+      gamut: 'srgb',
+    });
+    evaluator.dispose();
+    expect(await throwingRejectionOf(pending)).toThrow('closed');
+  });
+
   it('returns what the in-thread evaluator returns, tagged with its revision and context', async () => {
     FakeWorker.created = [];
     const evaluator = createWorkerEvaluator(() => new FakeWorker());
