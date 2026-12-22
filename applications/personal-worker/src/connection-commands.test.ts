@@ -574,6 +574,7 @@ describe('sign-in races', () => {
           for (const command of [
             ['disconnect', '--provider', 'openai'],
             models('openai'),
+            ['refresh', '--provider', 'chatgpt'],
             ['capability', '--share'],
             // A command that only reads takes no guard.
             ['connections'],
@@ -584,7 +585,7 @@ describe('sign-in races', () => {
       },
     });
 
-    expect(results).toEqual([3, 3, 3, 0]);
+    expect(results).toEqual([3, 3, 3, 3, 0]);
     expect(connected.code).toBe(0);
     expect(await worker.state('openai')).toBe('connected');
     expect(worker.world.providerCalls).toEqual([]);
@@ -592,7 +593,7 @@ describe('sign-in races', () => {
 });
 
 describe('disconnect', () => {
-  test('waits for a renewal in flight, then revokes the renewed credential', async () => {
+  test('is refused while a renewal is in flight, and afterwards revokes the renewed credential', async () => {
     const worker = await installation();
     await worker.run(connectChatgpt);
     const during: number[] = [];
