@@ -161,7 +161,7 @@ if (library === 'operative-openrouter') {
     versionSchema.parse(values['operative-openai-version']),
   );
 }
-// The testing helper lives under testing/ and emits its declarations to dist, not .types.
+// The testing helper lives under testing/ rather than packages/.
 const workspaceDirectory =
   library === 'workerd-testing' ? 'testing/workerd' : 'packages/' + library;
 const workspace = join(repository, workspaceDirectory);
@@ -470,7 +470,7 @@ if (library === 'velveteen') {
       }
       const declaration = (
         library === 'workerd-testing'
-          ? join(workspace, 'dist', relative(join(workspace, 'src'), source))
+          ? join(workspace, '.types', relative(join(workspace, 'src'), source))
           : join(repository, 'packages', owner ?? '', '.types', ...sourcePath)
       ).replace(/\.ts$/, '.d.ts');
       const runtime = ts.transpileModule(await Bun.file(source).text(), {
