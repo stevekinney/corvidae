@@ -75,11 +75,10 @@
   // pointing `aria-labelledby` at the label the frame (or the surrounding FormField) draws.
   const labelId = $derived(context?.labelId ?? (label ? `${field.id}-label` : undefined));
 
-  // The editor's own props accept no explicit `undefined`, so each one is passed only when it is set.
-  const optionalProps = $derived({
-    ...(placeholder === undefined ? {} : { placeholder }),
-    ...(describedBy === undefined ? {} : { 'aria-describedby': describedBy }),
-  });
+  // The editor's own props accept no explicit `undefined`, so this is passed only when it is set.
+  const optionalProps = $derived(
+    describedBy === undefined ? {} : { 'aria-describedby': describedBy },
+  );
 
   /** Puts `next` in the native control. */
   function submitAs(next: string): void {
@@ -227,6 +226,7 @@
       readonly={!editable}
       toolbarEnabled={toolbarVisible && editable}
       onReady={() => (ready = true)}
+      placeholder={placeholder ?? ''}
       {...optionalProps}
     />
     <FormValueInput

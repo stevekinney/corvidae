@@ -18,7 +18,9 @@
     duplicate = false,
     initialToolbarVisible = true,
     onValueChange,
+    placeholder,
   }: {
+    placeholder?: string;
     initialValue?: string;
     label?: string;
     description?: string;
@@ -63,6 +65,7 @@
     {readonly}
     {disabled}
     {...onValueChange ? { onValueChange } : {}}
+    {...placeholder ? { placeholder } : {}}
     bind:value
     bind:toolbarVisible
   />

@@ -146,6 +146,16 @@ describe('MarkdownField', () => {
     expect(field.container.querySelector('#field-label')?.textContent?.trim()).toBe('Notes');
   });
 
+  test('shows no placeholder unless one is given', async () => {
+    const placeholder = (field: { container: HTMLElement }) =>
+      field.container
+        .querySelector<HTMLElement>('.markdown-editor.surface')!
+        .style.getPropertyValue('--editor-placeholder');
+    expect(placeholder(await mount())).toBe("''");
+    cleanup();
+    expect(placeholder(await mount({ placeholder: 'What changed?' }))).toBe("'What changed?'");
+  });
+
   test('clicking the label focuses the surface', async () => {
     const field = await mount();
     const label = field.container.querySelector<HTMLElement>('#field-label');
