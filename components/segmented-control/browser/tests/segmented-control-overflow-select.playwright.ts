@@ -55,9 +55,9 @@ for (const direction of ['ltr', 'rtl'] as const) {
     };
     if (direction === 'ltr') {
       const clipped = await ring();
-      await container.evaluate((element: HTMLElement) => (element.style.overflowX = 'visible'));
+      await container.evaluate((element: HTMLElement) => (element.style.overflow = 'visible'));
       const unclipped = await ring();
-      await container.evaluate((element: HTMLElement) => (element.style.overflowX = ''));
+      await container.evaluate((element: HTMLElement) => (element.style.overflow = ''));
       expect(clipped.equals(unclipped)).toBe(true);
     }
 
