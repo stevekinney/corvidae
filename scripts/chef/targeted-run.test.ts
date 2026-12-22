@@ -146,15 +146,20 @@ describe('unit lanes', () => {
   test('the root runs browser fixture tests while Examples keeps its component tests', () => {
     const fixture = 'components/examples/browser/fixture-support/scripts/chat-stress-cases.test.ts';
     const component = 'components/examples/src/card.test.ts';
+    const inventory = 'components/examples/browser/fixture-support/src/capture-inventory.test.ts';
     const script = 'scripts/chef/targeted-run.test.ts';
-    const inputs = deriveInputs([fixture, component, script]);
+    const inputs = deriveInputs([fixture, component, inventory, script]);
     expect(inputs.unitLanes).toEqual([
       { workspace: '.', paths: [script, fixture], config: '' },
-      { workspace: 'components/examples', paths: ['src/card.test.ts'], config: '' },
+      {
+        workspace: 'components/examples',
+        paths: ['browser/fixture-support/src/capture-inventory.test.ts', 'src/card.test.ts'],
+        config: '',
+      },
     ]);
     const { dependencies } = fake(
       [],
-      [fixture, component, script, 'components/examples/package.json'],
+      [fixture, component, inventory, script, 'components/examples/package.json'],
     );
     expect(validateInputs(inputs, dependencies)).toEqual([]);
     const explicit = run(

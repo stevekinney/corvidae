@@ -1,4 +1,5 @@
 import { parseComponentFilter } from '../../testing/testing/src/helpers/component-filter.ts';
+import { rootFixtureTest } from '../affected-tests-manifest.ts';
 import type { Runner } from './process-runner.ts';
 import type { EvidenceContext, EvidencePlan } from './verification-plan.ts';
 
@@ -18,7 +19,6 @@ const OWNED_BY_WORKSPACE =
   /^((?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom))\//;
 /** The root `test:self` also runs the groom workspace. */
 const ROOT_RUN_WORKSPACE = 'scripts/groom';
-const browserFixtures = 'components/examples/browser/fixture-support/';
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
  * inputs at 65,535 characters together, and the e2e and fixture inputs of a Cinder change take about
@@ -46,7 +46,7 @@ export function routeBrowserFixtures(lanes: UnitLane[]): UnitLane[] {
     if (lane.workspace !== 'components/examples' || lane.config !== '') return [lane];
     const paths = lane.paths.filter((path) => {
       const relative = `${lane.workspace}/${path.replace(/^\.\//, '')}`;
-      if (!relative.startsWith(browserFixtures)) return true;
+      if (!rootFixtureTest(relative)) return true;
       fixturePaths.push(relative);
       return false;
     });
@@ -230,11 +230,7 @@ export function validateInputs(
       // workspace's conditions or bunfig, so a test of another workspace fails there.
       const relative = path.replace(/^\.\//, '');
       const owner = root ? OWNED_BY_WORKSPACE.exec(relative)?.[1] : undefined;
-      if (
-        owner !== undefined &&
-        owner !== ROOT_RUN_WORKSPACE &&
-        !relative.startsWith(browserFixtures)
-      )
+      if (owner !== undefined && owner !== ROOT_RUN_WORKSPACE && !rootFixtureTest(relative))
         problems.push(
           `Unit path '${path}' belongs to the workspace '${owner}': dispatch it as a '${owner}' lane, not the root lane '.'.`,
         );
