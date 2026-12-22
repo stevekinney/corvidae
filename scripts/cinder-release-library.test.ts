@@ -359,7 +359,14 @@ describe('releaseWorkspaceDirectories', () => {
 
 describe('the workspace specifiers a release vendors', () => {
   test('keeps the private token generator out of vendored release exports', () => {
-    const exports = vendoredSourceExports(tokensManifest.exports);
+    const workspace = {
+      ...tokensManifest.exports,
+      './tooling/generate-artifacts': './scripts/tokens/generate-artifacts.ts',
+      './tooling/generated-outputs': './scripts/tokens/generated-outputs.ts',
+      './tooling/load-corpus': './scripts/tokens/generate.ts',
+    };
+    const exports = vendoredSourceExports(workspace);
+    expect(exports['./runtime']).toBe(tokensManifest.exports['./runtime']);
     expect(exports['./tooling/generate-artifacts']).toBeUndefined();
     expect(exports['./tooling/generated-outputs']).toBeUndefined();
     expect(exports['./tooling/load-corpus']).toBeUndefined();

@@ -438,9 +438,22 @@ const declarationRestoration = await outcomeOf(async () => {
       }
       await rm(join(fixture, '.types'), { recursive: true });
     }
-    const restored = await run(directory, command, environment);
-    for (const name of ['terminal', 'workerd'])
-      expect(restored).toContain(`@lostgradient/${name}-testing:types: cache hit`);
+    // GitHub groups Turbo logs under a separate task heading. The run summary records
+    // a cache hit per task independently of how the terminal formats the log.
+    await run(directory, [...command, '--summarize'], environment);
+    const summaries = Array.from(
+      new Bun.Glob('.turbo/runs/*.json').scanSync({ cwd: directory, dot: true }),
+    );
+    expect(summaries).toHaveLength(1);
+    const report = (await Bun.file(join(directory, summaries[0]!)).json()) as {
+      tasks: { taskId: string; cache: { status: string } }[];
+    };
+    for (const name of ['terminal', 'workerd']) {
+      const task = report.tasks.find(
+        (entry) => entry.taskId === `@lostgradient/${name}-testing#types`,
+      );
+      expect(task?.cache.status, name).toBe('HIT');
+    }
     for (const [path, contents] of outputs) expect(await Bun.file(path).text()).toBe(contents);
   } finally {
     await rm(directory, { recursive: true, force: true });

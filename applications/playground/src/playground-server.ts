@@ -227,23 +227,11 @@ async function prepareTokenCandidate(tokenChanged: boolean, generation: number) 
   let registryOverride: unknown = liveRegistry === undefined ? undefined : JSON.parse(liveRegistry);
   const changedTokenOwners = new Set<string>();
   if (tokenChanged) {
-    const { buildAllGeneratedOutputs } = (await import(
-      Bun.resolveSync(
-        '@lostgradient/tokens/tooling/generate-artifacts',
-        CINDER_COMPONENT_SOURCE.packageRoot,
-      )
-    )) as { buildAllGeneratedOutputs: () => Promise<Map<string, string>> };
+    const { buildAllGeneratedOutputs } =
+      await import('../../../components/tokens/scripts/tokens/generate-artifacts.ts');
     generated = await buildAllGeneratedOutputs();
-    const { evaluateShippedTokenValues } = (await import(
-      Bun.resolveSync(
-        '@lostgradient/tokens/tooling/load-corpus',
-        CINDER_COMPONENT_SOURCE.packageRoot,
-      )
-    )) as {
-      evaluateShippedTokenValues: (
-        revision?: number | string,
-      ) => Promise<Record<string, Record<string, string>>>;
-    };
+    const { evaluateShippedTokenValues } =
+      await import('../../../components/tokens/scripts/tokens/generate.ts');
     shippedThemeValues = await evaluateShippedTokenValues(generation);
     const nextRegistry = generated.get(registryPath);
     if (nextRegistry === undefined) throw new Error('Token generator did not produce its registry');
