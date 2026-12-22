@@ -166,9 +166,9 @@
 
   $effect(() => {
     if (options.length === 0) {
-      devWarn(
-        '[cinder/Select] options is empty — pass at least one option, or ignore during async load.',
-      );
+      if (!loading) {
+        devWarn('[cinder/Select] options is empty — pass at least one option.');
+      }
     } else if (
       value !== undefined &&
       value !== '' &&

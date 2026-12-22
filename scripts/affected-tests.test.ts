@@ -852,6 +852,85 @@ describe('invocation plan and manifest', () => {
       files: ['scripts/fixtures/scripts/a.test.ts', 'scripts/tool.test.ts'],
     });
   });
+
+  test('fixture tests reach their root fast lane while Examples retains isolated ownership', () => {
+    const examples = workspace('@scope/examples', 'components/examples');
+    const fixture = 'components/examples/browser/fixture-support';
+    const fixtureScript = `${fixture}/scripts/check.test.ts`;
+    const fixtureSource = `${fixture}/src/inventory.test.ts`;
+    const fixtureTop = `${fixture}/environment.test.ts`;
+    const isolated = `${fixture}/scripts/check.integration.test.ts`;
+    const curated = `${fixture}/fixtures/curated-highlighter/artifacts.test.ts`;
+    const ordinary = 'components/examples/src/example.test.ts';
+    const rootTest = 'scripts/root.test.ts';
+    const rootIsolated = 'scripts/root.integration.test.ts';
+    const unrelated = `${fixture}/scripts/unrelated.test.ts`;
+    const files = {
+      ...baseFiles,
+      'components/examples/package.json': '{}',
+      [fixtureScript]: 'void 0;',
+      [fixtureSource]: 'void 0;',
+      [fixtureTop]: 'void 0;',
+      [isolated]: 'void 0;',
+      [curated]: 'void 0;',
+      [ordinary]: 'void 0;',
+      [rootTest]: 'void 0;',
+      [rootIsolated]: 'void 0;',
+      [unrelated]: 'void 0;',
+    };
+    const packageManifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    const fixtureCommand = packageManifest.scripts['test:browser-fixtures']!;
+    const fixtureArguments = fixtureCommand
+      .split('--report-name=browser-fixtures ')[1]!
+      .split(' && ')[0]!
+      .replaceAll("'", '')
+      .split(' ');
+    const run = (changed: string[]) => {
+      const selection = select(files, changed, [...everyWorkspace, examples]).selection;
+      const manifest = buildManifest(selection);
+      const rootFiles = manifest.workspaces['.']?.files ?? [];
+      const admitted = narrowBunTestArguments(fixtureArguments, rootFiles, root) ?? [];
+      const steps = planInvocations(selection, { isolated: true });
+      return { manifest, admitted, steps };
+    };
+    const only = run([fixtureScript, fixtureSource, fixtureTop]);
+    expect(only.steps.some((step) => step.tasks.includes('test:browser-fixtures'))).toBe(true);
+    expect(only.admitted).toContain(`./${fixtureScript}`);
+    expect(only.admitted).not.toContain(`./${fixtureSource}`);
+    const exampleFiles = only.manifest.workspaces['components/examples']!.files;
+    expect(
+      narrowBunTestArguments(['src'], exampleFiles, join(root, 'components/examples')),
+    ).toContain('./browser/fixture-support/src/inventory.test.ts');
+    expect(only.admitted).toContain(`./${fixtureTop}`);
+    expect(only.admitted).not.toContain(`./${unrelated}`);
+    expect(
+      run([fixtureSource]).steps.some((step) => step.tasks.includes('test:browser-fixtures')),
+    ).toBe(false);
+    expect(run([isolated]).steps.some((step) => step.tasks.includes('test:browser-fixtures'))).toBe(
+      false,
+    );
+    const mixed = run([fixtureScript, ordinary, rootTest, isolated, rootIsolated]);
+    expect(mixed.admitted).toContain(`./${fixtureScript}`);
+    expect(mixed.admitted).not.toContain(`./${isolated}`);
+    expect(mixed.manifest.workspaces['components/examples']?.files).toContain(
+      'src/example.test.ts',
+    );
+    expect(mixed.manifest.workspaces['components/examples']?.files).toContain(
+      'browser/fixture-support/scripts/check.integration.test.ts',
+    );
+    expect(mixed.steps.some((step) => step.tasks.includes('test:self'))).toBe(true);
+    expect(mixed.steps.some((step) => step.tasks.includes('test:self:slow'))).toBe(true);
+    expect(mixed.manifest.workspaces['.']?.files).toContain(rootIsolated);
+    expect(mixed.steps.some((step) => step.tasks.includes('test:slow'))).toBe(true);
+    const full = run(['package.json']);
+    expect(full.admitted).toContain(`./${fixtureScript}`);
+    expect(full.admitted).not.toContain(`./${fixtureSource}`);
+    expect(full.admitted).toContain(`./${fixtureTop}`);
+    expect(full.admitted).not.toContain(`./${curated}`);
+    expect(full.admitted).not.toContain(`./${isolated}`);
+  });
 });
 
 describe('narrowing `bun test` arguments', () => {
