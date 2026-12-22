@@ -126,21 +126,21 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
         : null;
     const change = previewChange(shownValues, values);
     let changedPlaces: number | null = null;
-    if (measurable && change === 'unchanged') {
+    if (!measurable) {
+      shownChanged = [];
+      marks.clear();
+      apply();
+    } else if (change === 'unchanged') {
       apply();
       changedPlaces = shownChangedPlaces;
       shownChanged = shownChanged.filter((element) => element.isConnected);
       marks.show(shownChanged, message.context.motion !== 'default');
-    } else if (measurable) {
+    } else {
       shownChanged = marks.show(
         measureChange(stage, apply, change),
         message.context.motion !== 'default',
       );
       changedPlaces = shownChanged.length;
-    } else {
-      shownChanged = [];
-      marks.clear();
-      apply();
     }
     shownValues = values;
     shownChangedPlaces = changedPlaces;
