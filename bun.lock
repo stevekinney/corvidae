@@ -138,7 +138,11 @@
         "corvidae-worker": "src/main.ts",
       },
       "dependencies": {
+        "@lostgradient/backchannel": "workspace:*",
         "@lostgradient/process-lease": "workspace:*",
+        "@lostgradient/storage": "workspace:*",
+        "@lostgradient/storage-bun-sqlite": "workspace:*",
+        "@lostgradient/worker-host": "workspace:*",
       },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",

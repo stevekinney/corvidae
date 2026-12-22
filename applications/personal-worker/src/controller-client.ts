@@ -1,0 +1,147 @@
+/**
+ * The Worker host's controller port over HTTP. The host binding decides what every answer means and
+ * reads it strictly; this adapter only carries it. Secrets and the one-use code travel in headers
+ * and bodies, never in a URL, and nothing the controller says is kept as text.
+ */
+import type { WorkerController, WorkerCredential } from '@lostgradient/worker-host';
+
+import type { StartDeadline } from './credential-input.ts';
+
+/** How a command reaches another service. */
+export type WorkerTransport = (request: Request) => Promise<Response>;
+
+/** The paths, under the controller's origin. */
+export const controllerPaths = {
+  generation: '/worker-pairing/v1/generation',
+  observe: '/worker-pairing/v1/observe',
+  command: '/worker-pairing/v1/command',
+} as const;
+
+export const keyIdentifierHeader = 'x-corvidae-key-id';
+export const ownerCodeHeader = 'x-corvidae-owner-code';
+
+/** Why a controller may refuse a command. Any other word is read as `refused`. */
+const refusalReasons = [
+  'code_expired',
+  'code_used',
+  'code_unknown',
+  'attempt_in_progress',
+  'refused',
+] as const;
+export type ControllerRefusal = (typeof refusalReasons)[number];
+
+const requestMilliseconds = 15_000;
+const maximumBytes = 64 * 1024;
+
+/** What the commands need to say and the port cannot carry. */
+export type ControllerReport = {
+  /** Why the last refused command was refused. */
+  refusal?: ControllerRefusal;
+  /** A `claim` was sent, and whether the controller said it accepted it. */
+  claim?: 'sent' | 'accepted' | 'refused';
+  /** When the attempt the controller last described stops, in epoch milliseconds. */
+  attemptExpiresAt?: number;
+};
+
+export type ControllerClientOptions = {
+  /** An exact origin the pairing contract accepts. */
+  readonly origin: string;
+  readonly transport: WorkerTransport;
+  readonly startDeadline: StartDeadline;
+  /** The owner's one-use code: sent with `start` and `revoke`, the commands an owner authorizes. */
+  readonly ownerCode?: string | undefined;
+};
+
+/** A response body as JSON, refusing one too large to be an answer of this protocol. */
+async function readAnswer(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text.length > maximumBytes) throw new Error('The answer is too large.');
+  return JSON.parse(text) as unknown;
+}
+
+function ownValue(value: unknown, key: string): unknown {
+  return value !== null && typeof value === 'object'
+    ? Object.getOwnPropertyDescriptor(value, key)?.value
+    : undefined;
+}
+
+export function createControllerClient(options: ControllerClientOptions): {
+  readonly controller: WorkerController;
+  readonly report: ControllerReport;
+} {
+  const { origin, transport, ownerCode } = options;
+  const report: ControllerReport = {};
+
+  /** One exchange. `undefined` is a 404; a redirect or any other failure throws. */
+  async function post(
+    path: string,
+    body: object,
+    headers: Record<string, string> = {},
+  ): Promise<unknown> {
+    const deadline = options.startDeadline(requestMilliseconds);
+    try {
+      const response = await transport(
+        new Request(`${origin}${path}`, {
+          method: 'POST',
+          // A redirect would send the body, and the code, somewhere the operator did not approve.
+          redirect: 'manual',
+          headers: { 'content-type': 'application/json', ...headers },
+          body: JSON.stringify(body),
+          signal: deadline.signal,
+        }),
+      );
+      if (response.status === 404) return undefined;
+      if (response.status !== 200) throw new Error(`The controller answered ${response.status}.`);
+      return await readAnswer(response);
+    } finally {
+      deadline.cancel();
+    }
+  }
+
+  const proofHeaders = (credential: WorkerCredential | undefined): Record<string, string> =>
+    credential === undefined
+      ? {}
+      : {
+          authorization: `Bearer ${credential.secret}`,
+          [keyIdentifierHeader]: credential.keyId,
+        };
+
+  const controller: WorkerController = {
+    async readGeneration(destination) {
+      // The binding checks the number.
+      return ownValue(await post(controllerPaths.generation, destination), 'generation') as number;
+    },
+    async observe(query, credential) {
+      const view = await post(controllerPaths.observe, query, proofHeaders(credential));
+      const expiresAt = ownValue(ownValue(view, 'status'), 'expiresAt');
+      if (typeof expiresAt === 'number' && Number.isSafeInteger(expiresAt))
+        report.attemptExpiresAt = expiresAt;
+      // The binding reads the view strictly.
+      return view as Awaited<ReturnType<WorkerController['observe']>>;
+    },
+    async send(command, proof) {
+      const owner = command.kind === 'start' || command.kind === 'revoke';
+      if (command.kind === 'claim') report.claim = 'sent';
+      const answer = await post(
+        controllerPaths.command,
+        {
+          command,
+          ...(proof.replacement === undefined ? {} : { replacement: proof.replacement }),
+        },
+        {
+          ...proofHeaders(proof.credential),
+          ...(owner && ownerCode !== undefined ? { [ownerCodeHeader]: ownerCode } : {}),
+        },
+      );
+      const ok = ownValue(answer, 'ok') === true;
+      if (command.kind === 'claim') report.claim = ok ? 'accepted' : 'refused';
+      if (!ok) {
+        const reason = ownValue(answer, 'reason');
+        report.refusal = refusalReasons.find((known) => known === reason) ?? 'refused';
+      }
+      return { ok };
+    },
+  };
+
+  return { controller, report };
+}

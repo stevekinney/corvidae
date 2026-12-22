@@ -5,7 +5,9 @@
 import { join } from 'node:path';
 
 import manifest from '../package.json' with { type: 'json' };
-import { parseArguments } from './arguments.ts';
+import { parseArguments, type ParsedArguments } from './arguments.ts';
+import type { WorkerTransport } from './controller-client.ts';
+import type { CredentialInput, StartDeadline } from './credential-input.ts';
 import { CommandFailure, errorCode, exitCodes } from './failure.ts';
 import {
   findDefaultHome,
@@ -19,9 +21,7 @@ import {
   type Installation,
 } from './installation.ts';
 import { acquireGuard, inspectGuard, type GuardOptions } from './instance-guard.ts';
-
-/** How a command reaches another service. No command in this version calls it. */
-type WorkerTransport = (request: Request) => Promise<Response>;
+import type { PairingPorts } from './pairing-commands.ts';
 
 /**
  * A command added to the foundation, such as login, connection setup, foreground start or
@@ -48,6 +48,11 @@ export type CommandLineDependencies = {
   readonly transport: WorkerTransport;
   readonly writeOutput: (text: string) => void;
   readonly writeError: (text: string) => void;
+  /** Where the one-use code and the confirmation come from. */
+  readonly input: CredentialInput;
+  readonly startDeadline: StartDeadline;
+  /** Stands in for the durable storage and the credential maker. For tests. */
+  readonly pairing?: Pick<PairingPorts, 'openStorage' | 'createCredential'>;
   readonly extensions?: readonly CommandExtension[];
   readonly guard?: GuardOptions & InitializeOptions;
 };
@@ -69,11 +74,14 @@ const builtInCommands = [
   { name: 'version', summary: 'Show the version.' },
   { name: 'init', summary: 'Create the installation, or report the one already there.' },
   { name: 'status', summary: 'Report the installation and whether its Worker is running.' },
+  { name: 'pair', summary: 'Pair with a controller, using a one-use code.' },
+  { name: 'pairing status', summary: 'Report the pairing, without contacting the controller.' },
+  { name: 'unpair', summary: 'Remove the pairing and its local credentials.' },
 ] as const;
 
 function helpText(extensions: readonly CommandExtension[]): string {
   const commands = [...builtInCommands, ...extensions]
-    .map(({ name, summary }) => `  ${name.padEnd(10)}${summary}`)
+    .map(({ name, summary }) => `  ${name.padEnd(16)}${summary}`)
     .join('\n');
   return `Usage: corvidae-worker <command> [flags]
 
@@ -81,13 +89,23 @@ Commands:
 ${commands}
 
 Flags:
-  --home <path>  Installation home. Otherwise CORVIDAE_WORKER_HOME, otherwise the one
-                 installation under ~/.corvidae/worker.
-  --json         Print status as JSON (status only).
-  -h, --help     Show this help.
-  --version      Show the version.
+  --home <path>      Installation home. Otherwise CORVIDAE_WORKER_HOME, otherwise the one
+                     installation under ~/.corvidae/worker.
+  --json             Print JSON (status, pairing status, unpair).
+  --origin <origin>  The controller's exact origin (pair).
+  --scope <id>       The scope to pair into (pair).
+  --code-stdin       Read the one-use code from standard input (pair, unpair).
+  --code-fd <n>      Read the one-use code from inherited descriptor n (pair, unpair).
+  --yes              Approve the printed pairing without asking (pair).
+  --timeout <secs>   How long to wait for the code or confirmation, default 120 (pair, unpair).
+  -h, --help         Show this help.
+  --version          Show the version.
 
-Exit codes: 0 ok, 1 not installed, 2 stale instance guard, 3 refused or failed, 64 usage error.
+A code is never taken as an argument. Without --code-stdin or --code-fd it is asked for at the
+terminal, without echo.
+
+Exit codes: 0 ok, 1 not installed, 2 stale instance guard, 3 refused or failed, 4 removed locally
+but revocation not confirmed, 64 usage error.
 `;
 }
 
@@ -130,10 +148,37 @@ async function reportStatus(
           ? `running (process ${guard.pid})`
           : `stale (process ${guard.pid} is gone)`;
     dependencies.writeOutput(
-      `Installation: ${installation.installationId}\nHome: ${installation.home}\nWorker: ${worker}\nEnrollment: not enrolled (enrollment is not available in this version)\n`,
+      `Installation: ${installation.installationId}\nHome: ${installation.home}\nWorker: ${worker}\nEnrollment: run corvidae-worker pairing status\n`,
     );
   }
   return guard.state === 'stale' ? exitCodes.stale : exitCodes.ok;
+}
+
+/** `pair` and `unpair` hold the instance guard, like any command that changes the installation. */
+async function runPairing(
+  command: 'pair' | 'pairing status' | 'unpair',
+  parsed: ParsedArguments,
+  selection: HomeSelection,
+  dependencies: CommandLineDependencies,
+): Promise<number> {
+  const { home } = installedAt(selection);
+  // Loaded only when needed, so `help` and `version` load none of it.
+  const { pair, reportPairing, unpair } = await import('./pairing-commands.ts');
+  const ports: PairingPorts = {
+    transport: dependencies.transport,
+    input: dependencies.input,
+    startDeadline: dependencies.startDeadline,
+    writeOutput: dependencies.writeOutput,
+    writeError: dependencies.writeError,
+    ...dependencies.pairing,
+  };
+  if (command === 'pairing status') return reportPairing(home, parsed, ports);
+  const guard = await acquireGuard(join(home, instanceGuardFileName), dependencies.guard);
+  try {
+    return await (command === 'pair' ? pair : unpair)(home, parsed, ports);
+  } finally {
+    await guard.release();
+  }
 }
 
 async function runExtension(
@@ -188,11 +233,20 @@ async function dispatch(
     return exitCodes.ok;
   }
   if (parsed.command === 'status') return reportStatus(selection, parsed.json, dependencies);
+  if (
+    parsed.command === 'pair' ||
+    parsed.command === 'pairing status' ||
+    parsed.command === 'unpair'
+  )
+    return runPairing(parsed.command, parsed, selection, dependencies);
   const extension = extensions.find(({ name }) => name === parsed.command)!;
   return runExtension(extension, selection, dependencies);
 }
 
-/** Runs the command and returns its exit code. It never prompts and never reads standard input. */
+/**
+ * Runs the command and returns its exit code. Only `pair` and `unpair` prompt or read standard
+ * input.
+ */
 export async function runCommandLine(
   argumentList: readonly string[],
   dependencies: CommandLineDependencies,

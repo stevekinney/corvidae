@@ -1,11 +1,35 @@
 import { CommandFailure, exitCodes } from './failure.ts';
 
+/** The flags that carry a value, with what the value is called in a refusal. */
+const valueFlags = {
+  '--home': 'a path',
+  '--origin': 'an origin',
+  '--scope': 'a scope identifier',
+  '--code-fd': 'a file descriptor number',
+  '--timeout': 'a number of seconds',
+} as const;
+type ValueFlag = keyof typeof valueFlags;
+
+/** The flags a command accepts besides `--home`, `--help` and `--version`. */
+const commandFlags = new Map<string, readonly string[]>([
+  ['status', ['--json']],
+  ['pair', ['--origin', '--scope', '--yes', '--code-stdin', '--code-fd', '--timeout']],
+  ['pairing status', ['--json']],
+  ['unpair', ['--json', '--code-stdin', '--code-fd', '--timeout']],
+]);
+
 export type ParsedArguments = {
   readonly command: string | undefined;
   readonly help: boolean;
   readonly version: boolean;
   readonly json: boolean;
   readonly home: string | undefined;
+  readonly origin: string | undefined;
+  readonly scope: string | undefined;
+  readonly yes: boolean;
+  readonly codeStdin: boolean;
+  readonly codeDescriptor: string | undefined;
+  readonly timeout: string | undefined;
 };
 
 function usage(message: string): CommandFailure {
@@ -21,6 +45,10 @@ function flagName(token: string): string {
   return /^(?:-[a-zA-Z]|--[a-z][a-z-]{0,30})$/.test(name) ? ` ${name}` : '';
 }
 
+function isValueFlag(name: string): name is ValueFlag {
+  return Object.hasOwn(valueFlags, name);
+}
+
 /**
  * Parses the arguments, refusing anything unrecognized. A positional argument is never repeated back,
  * because it may be a secret typed by mistake.
@@ -32,32 +60,63 @@ export function parseArguments(
   let command: string | undefined;
   let help = false;
   let version = false;
-  let json = false;
-  let home: string | undefined;
+  const switches = new Set<string>();
+  const values = new Map<ValueFlag, string>();
 
   for (let index = 0; index < argumentList.length; index += 1) {
     const token = argumentList[index]!;
+    const name = token.split('=', 1)[0]!;
     if (token === '--help' || token === '-h') help = true;
     else if (token === '--version') version = true;
-    else if (token === '--json') json = true;
-    else if (token === '--home' || token.startsWith('--home=')) {
-      if (home !== undefined) throw usage('--home was given twice.');
+    else if (token === '--json' || token === '--yes' || token === '--code-stdin')
+      switches.add(token);
+    else if (isValueFlag(name)) {
+      if (values.has(name)) throw usage(`${name} was given twice.`);
       let value: string | undefined;
-      if (token === '--home') {
+      if (token === name) {
         index += 1;
         value = argumentList[index];
         if (value?.startsWith('-')) value = undefined;
-      } else value = token.slice('--home='.length);
-      if (value === undefined || value === '') throw usage('--home needs a path.');
-      home = value;
+      } else value = token.slice(name.length + 1);
+      if (value === undefined || value === '') throw usage(`${name} needs ${valueFlags[name]}.`);
+      values.set(name, value);
+    } else if (name === '--code') {
+      throw usage(
+        'A pairing code is never taken from an argument, where other processes can read it. Use the prompt, --code-stdin or --code-fd, and get a new code.',
+      );
     } else if (token.startsWith('-')) throw usage(`Unknown flag${flagName(token)}.`);
     else if (command === undefined) {
-      if (!commands.has(token)) throw usage('Unknown command.');
-      command = token;
+      if (token === 'pairing' && argumentList[index + 1] === 'status') {
+        command = 'pairing status';
+        index += 1;
+      } else command = token;
+      if (!commands.has(command)) throw usage('Unknown command.');
     } else throw usage('Too many arguments.');
   }
 
   if (command === undefined && !help && !version) throw usage('A command is required.');
-  if (json && command !== 'status') throw usage('--json applies only to status.');
-  return { command, help, version, json, home };
+  const allowed = commandFlags.get(command ?? '') ?? [];
+  for (const flag of [...switches, ...values.keys()]) {
+    if (flag === '--home' || allowed.includes(flag) || help) continue;
+    throw usage(
+      flag === '--json'
+        ? '--json applies only to status, pairing status and unpair.'
+        : `${flag} does not apply to this command.`,
+    );
+  }
+  if (switches.has('--code-stdin') && values.has('--code-fd'))
+    throw usage('Use one of --code-stdin and --code-fd.');
+  return {
+    command,
+    help,
+    version,
+    json: switches.has('--json'),
+    home: values.get('--home'),
+    origin: values.get('--origin'),
+    scope: values.get('--scope'),
+    yes: switches.has('--yes'),
+    codeStdin: switches.has('--code-stdin'),
+    codeDescriptor: values.get('--code-fd'),
+    timeout: values.get('--timeout'),
+  };
 }

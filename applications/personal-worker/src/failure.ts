@@ -7,6 +7,11 @@ export const exitCodes = {
   stale: 2,
   /** The command refused or failed: an unsafe home, unreadable or unsupported data, a held guard. */
   failure: 3,
+  /**
+   * `unpair` removed the local binding, or `pairing status` reports that it did, and the controller
+   * never confirmed the revocation.
+   */
+  revocationUnconfirmed: 4,
   /** The arguments were wrong, or a value the command needs could not be chosen. */
   usage: 64,
 } as const;
