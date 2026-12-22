@@ -58,6 +58,26 @@ test('opening each category shows its rows', async ({ page }) => {
   }
 });
 
+test('End and Home reveal and select tokens in distant groups', async ({ page }) => {
+  const rows = page.locator('[data-token-row-button]');
+  const first = rows.first();
+  const last = rows.last();
+  await expect(last).not.toBeInViewport();
+  await first.focus();
+  for (const [key, row] of [
+    ['End', last],
+    ['Home', first],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('selected-token-path')).toHaveText(
+      (await row.getAttribute('data-token-path'))!,
+    );
+  }
+});
+
 test('filtering for radius narrows the catalogue and clearing the filter restores it', async ({
   page,
 }) => {

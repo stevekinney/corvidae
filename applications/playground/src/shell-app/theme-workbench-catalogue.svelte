@@ -432,7 +432,7 @@
         {/if}
         <section class="family" aria-labelledby={`token-family-${section.id}`}>
           <h3 id={`token-family-${section.id}`}>{section.label}</h3>
-          <ul>
+          <ul style:--row-count={section.rows.length}>
             {#each section.rows as entry (entry.row.path)}
               {@const row = entry.row}
               {@const value = draftOf(row)}
@@ -591,6 +591,10 @@
     font-weight: var(--cinder-font-semibold);
   }
   .family ul {
+    /* Skip offscreen groups while keeping every button in keyboard and search order.
+       Estimate two lines per row until the browser has measured this group. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--row-count) * 3.25rem);
     margin: 0;
     padding: 0;
     list-style: none;
