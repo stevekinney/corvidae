@@ -90,6 +90,16 @@ corvidae-worker disconnect --provider chatgpt
 
 `connections` reports `not_connected`, `connected` or `reauthorize_required` for each provider. The last covers a credential that expired or was revoked and a command that died half way: `connect` finishes it and `disconnect` removes it. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
 
+With `--json`, `connections`, `models` and `disconnect` print these:
+
+```json
+{ "version": 1, "connections": [{ "provider": "chatgpt", "state": "connected" }] }
+{ "version": 1, "provider": "openai", "billing": "api-key", "models": ["…"] }
+{ "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed" }
+```
+
+`billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. A failure prints no JSON: its exit code and `(reason: …)` say what happened.
+
 ### Where a model account is permitted
 
 Only on one person's own macOS or Linux machine. A machine with `/.dockerenv`, `/run/.containerenv`, a `container` variable or `KUBERNETES_SERVICE_HOST`, or where one of those files cannot be checked, is refused with exit 9 by everything but `disconnect`, which removes the credential and, since it sends nothing, reports revocation as unconfirmed. No flag overrides this. The limit: a remote virtual machine with none of these signs reads as a local machine, the same limit Interborough records for its own home.

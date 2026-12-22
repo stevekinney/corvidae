@@ -262,43 +262,42 @@ describe('a process killed after each durable write', () => {
     },
   ];
 
-  test.each(scenarios)(
-    '$name leaves a state the next command can finish or remove',
-    async ({ provider, command, connected }) => {
+  const cases = scenarios.flatMap((scenario) =>
+    (['connect', 'disconnect'] as const).map((recovery) => ({ ...scenario, recovery })),
+  );
+
+  test.each(cases)(
+    '$name leaves a state that $recovery finishes or removes',
+    async ({ provider, command, connected, recovery }) => {
       const server = await createServer();
       const connect = provider === 'chatgpt' ? connectChatgpt : connectOpenai;
       const keyFor = (argumentList: readonly string[], key: string) =>
         argumentList === connectOpenai ? { key } : {};
-      const seen: string[] = [];
       for (let write = 1; ; write += 1) {
-        for (const recovery of ['connect', 'disconnect'] as const) {
-          const worker = await installation(server);
-          if (connected) expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
-          const interrupted = await worker.run(command, {
-            ...keyFor(command, OTHER_API_KEY),
-            dieAfter: write,
-          });
-          if (!interrupted.killed) {
-            // Fewer writes than this: every one of them has been covered.
-            expect(interrupted.code).toBe(0);
-            expect(write).toBeGreaterThan(1);
-            expect(seen).not.toContain(undefined);
-            return;
-          }
-          const report = await worker.run(['connections']);
-          expect(report.code).toBe(0);
-          const state = new RegExp(`^${provider}: (\\w+)$`, 'm').exec(report.output)?.[1];
-          expect(['not_connected', 'connected', 'reauthorize_required']).toContain(state!);
-          seen.push(state!);
+        const worker = await installation(server);
+        if (connected) expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
+        const interrupted = await worker.run(command, {
+          ...keyFor(command, OTHER_API_KEY),
+          dieAfter: write,
+        });
+        if (!interrupted.killed) {
+          // Fewer writes than this: every one of them has been covered.
+          expect(interrupted.code).toBe(0);
+          expect(write).toBeGreaterThan(1);
+          return;
+        }
+        const report = await worker.run(['connections']);
+        expect(report.code).toBe(0);
+        const state = new RegExp(`^${provider}: (\\w+)$`, 'm').exec(report.output)?.[1];
+        expect(['not_connected', 'connected', 'reauthorize_required']).toContain(state!);
 
-          if (recovery === 'connect') {
-            expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
-            expect(await worker.code(models(provider))).toBe(0);
-          } else {
-            expect([0, 4, 5]).toContain(await worker.code(disconnect(provider)));
-            expect(await worker.states()).toContain(`${provider}: not_connected`);
-            expect(await worker.code(models(provider))).toBe(5);
-          }
+        if (recovery === 'connect') {
+          expect(await worker.code(connect, keyFor(connect, API_KEY))).toBe(0);
+          expect(await worker.code(models(provider))).toBe(0);
+        } else {
+          expect([0, 4, 5]).toContain(await worker.code(disconnect(provider)));
+          expect(await worker.states()).toContain(`${provider}: not_connected`);
+          expect(await worker.code(models(provider))).toBe(5);
         }
       }
     },

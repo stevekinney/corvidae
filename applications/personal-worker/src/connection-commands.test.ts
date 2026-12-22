@@ -125,9 +125,14 @@ describe('a permitted connection', () => {
 
     expect(await worker.states()).toEqual({ chatgpt: 'connected', openai: 'connected' });
     const planModels = await worker.run(models('chatgpt'));
-    const keyModels = await worker.run(models('openai'));
+    const keyModels = await worker.run([...models('openai'), '--json']);
     expect(planModels.output).toContain('plan-model');
-    expect(keyModels.output).toContain('key-model');
+    expect(JSON.parse(keyModels.output)).toEqual({
+      version: 1,
+      provider: 'openai',
+      billing: 'api-key',
+      models: ['key-model'],
+    });
     expect(worker.world.providerCalls).toHaveLength(2);
     expect(worker.world.providerCalls[0]).toStartWith('access-token-');
     expect(worker.world.providerCalls[1]).toBe(API_KEY);
@@ -570,6 +575,8 @@ describe('sign-in races', () => {
             ['disconnect', '--provider', 'openai'],
             models('openai'),
             ['capability', '--share'],
+            // A command that only reads takes no guard.
+            ['connections'],
           ])
             results.push(await worker.code(command));
           await fetch(worker.world.approve(page));
@@ -577,7 +584,7 @@ describe('sign-in races', () => {
       },
     });
 
-    expect(results).toEqual([3, 3, 3]);
+    expect(results).toEqual([3, 3, 3, 0]);
     expect(connected.code).toBe(0);
     expect(await worker.state('openai')).toBe('connected');
     expect(worker.world.providerCalls).toEqual([]);
@@ -585,6 +592,27 @@ describe('sign-in races', () => {
 });
 
 describe('disconnect', () => {
+  test('waits for a renewal in flight, then revokes the renewed credential', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const during: number[] = [];
+    worker.world.issuer.state.onToken = async () => {
+      during.push(await worker.code(['disconnect', '--provider', 'chatgpt']));
+      return undefined;
+    };
+
+    expect(await worker.code(['refresh', '--provider', 'chatgpt'])).toBe(0);
+    const renewed = worker.world.issuer.issuedTokens.filter((token) =>
+      token.startsWith('refresh-token-'),
+    );
+    expect(await worker.code(['disconnect', '--provider', 'chatgpt'])).toBe(0);
+
+    expect(during).toEqual([3]);
+    expect(renewed).toHaveLength(2);
+    expect(worker.world.issuer.revokedTokens).toEqual([renewed[1]!]);
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+
   test('revokes and removes a ChatGPT credential and only that one', async () => {
     const worker = await installation();
     await worker.run(connectChatgpt);
