@@ -572,7 +572,11 @@
       "transport": "HTTPS to OpenAI for ChatGPT sign-in and account models",
       "owner": "Interborough host",
       "reason": "The host sends authorized ChatGPT plan requests through its credential manager.",
-      "expressions": ["createChatgptPlan fetch(input, init)"]
+      "expressions": [
+        "createChatgptPlan fetch(input, init)",
+        "planFetch (options.planFetch ?? fetch)(input, init)",
+        "planFetch sha256:3397a0c44d93357c5186ba7d85b2a99b5e830e1f4a4514272dc8c72f51e1064f"
+      ]
     },
     {
       "path": "lib/host-clean-up.ts",
