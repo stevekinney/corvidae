@@ -610,6 +610,8 @@ describe('a home with a granted plan and an API key', () => {
     );
     const resolved: unknown[] = [];
     const captures: Capture[] = [];
+    const sealed: string[][] = [];
+    const emptied: boolean[] = [];
 
     for (const start of ['first', 'restart', 'second restart']) {
       const host = await startAt(world);
@@ -619,8 +621,18 @@ describe('a home with a granted plan and an API key', () => {
       const reply = await call(host, { provider: 'chatgpt', model: 'gpt-5' });
       expect(JSON.stringify(reply)).toContain('Hello from the plan');
       await closeHost(world, host);
+      sealed.push(await sealedNames(world.directory));
+      for (const storeKey of [STORE_KEYS.pointer, STORE_KEYS.account, 'eligibility-state'])
+        emptied.push(
+          (await readFile(join(world.directory, 'secrets', secretNameOf(storeKey)), 'utf8')) === '',
+        );
     }
 
+    // A home whose plan was already chosen writes the registry and the model list on its first
+    // open: no credential record, so every older record is as the older host left it.
+    expect(sealed[0]).toEqual([REGISTRY_NAME, sealedName('chatgpt-plan-catalog')].toSorted());
+    expect(sealed).toEqual(Array.from({ length: 3 }, () => sealed[0]));
+    expect(emptied).toEqual(Array.from({ length: 9 }, () => false));
     for (const seen of captures)
       expect(seen).toMatchObject({ signedIn: true, denied: '-', issuerRequests: 0, session: true });
     expect(resolved).toEqual(Array.from({ length: 3 }, () => resolved[0]));
@@ -854,7 +866,8 @@ describe('a home with an API key alone', () => {
     expect(await recordNames(world.directory)).toEqual([]);
     // The key keeps its own secret. The only record the host adds is the registry, whose bytes a
     // restart leaves alone: the same connections, none twice.
-    expect(registries).toEqual(Array.from({ length: 3 }, () => registries[0]));
+    expect(registries).toHaveLength(3);
+    expect(new Set(registries).size).toBe(1);
     expect(await sealedNames(world.directory)).toEqual([REGISTRY_NAME]);
     const connections = await registeredConnections(world.directory);
     // A home that never signed in holds no plan connection.

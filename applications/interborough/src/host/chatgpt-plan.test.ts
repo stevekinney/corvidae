@@ -26,7 +26,11 @@ import { credentialSecretName } from '@lostgradient/model-connections/credential
 import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
-import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  ChatgptOlderRecordError,
+  createChatgptPlan,
+} from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
 import { callBound } from './host-eligibility.test-support.ts';
@@ -270,9 +274,12 @@ async function createHarness(options: HarnessOptions = {}) {
   ]);
 
   /** Plays the browser: the callback of an authorization URL, delivered to its listener. */
-  async function browser(authorizationUrl: string): Promise<{ status: number; code: string }> {
+  async function browser(
+    authorizationUrl: string,
+    subject?: string,
+  ): Promise<{ status: number; code: string }> {
     const url = new URL(authorizationUrl);
-    const query = issuer.authorize(url);
+    const query = issuer.authorize(url, subject === undefined ? {} : { subject });
     const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
     const response = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
     return { status: response.status, code: query.get('code') ?? '' };
@@ -745,7 +752,7 @@ describe('overlapping host operations (COR-3248 AC2)', () => {
     });
     await h.signInThroughBrowser();
 
-    await rejectionOf(h.plan.signOut());
+    expect(await rejectionOf(h.plan.signOut())).toBeInstanceOf(ChatgptOlderRecordError);
 
     // The account is signed out all the same: the failure is that an older build could read it.
     expect(await h.signedIn()).toBe(false);
@@ -1161,6 +1168,20 @@ describe('the rows of the plan (AC6)', () => {
 });
 
 describe('a sign-in again (decision: one account per home)', () => {
+  test('signing in as another account is refused, and no list of its models is published', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    h.listed.models = [{ slug: 'gpt-6', display_name: 'GPT-6', visibility: 'list' }];
+
+    const { authorizationUrl } = await h.plan.startSignIn();
+    await h.browser(authorizationUrl, 'another-subject');
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(false);
+    expect((await h.plan.status()).models.map((model) => model.slug)).not.toContain('gpt-6');
+  });
+
   test('after a sign-out, signing in reuses the saved account and brings the rows back', async () => {
     const h = await createHarness();
     await h.signInThroughBrowser();

@@ -132,6 +132,16 @@ const SIGN_IN_AGAIN_REASONS: ReadonlySet<string> = new Set([
   'plan_not_granted',
 ]);
 
+/** A sign-out that took, but left a record an older build could still read. */
+export class ChatgptOlderRecordError extends Error {
+  constructor(cause: unknown) {
+    super('You are signed out, but an older copy of the sign-in remains. Sign out again.', {
+      cause,
+    });
+    this.name = 'ChatgptOlderRecordError';
+  }
+}
+
 /** A sign-in or a sign-out on a home that cannot hold the credential. */
 export class ChatgptUnavailableError extends Error {
   /** Why: a remote home is `deployment`, as every locked write reports. */
@@ -146,7 +156,7 @@ export class ChatgptUnavailableError extends Error {
 }
 
 /** What a run says when the plan could not be checked for a reason that passes. */
-const CHATGPT_RETRY_MESSAGE = 'Your ChatGPT plan could not be checked just now. Try again.';
+const CHATGPT_RETRY_MESSAGE = CHATGPT_RUN_FAILURE['try-again'];
 
 /**
  * A call the host's eligibility policy refused (COR-3221). The message says what to do and holds
@@ -1078,7 +1088,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       try {
         // An older build must not find the tokens of an account this one signed out: a removal
         // that fails is the sign-out's failure, and signing out again tries it again.
-        if (result.clearedLocally) await options.removeSupersededRecords?.();
+        if (result.clearedLocally)
+          await options.removeSupersededRecords?.().catch((error: unknown) => {
+            throw new ChatgptOlderRecordError(error);
+          });
       } finally {
         await loadSession();
         await queueChange();

@@ -3,6 +3,7 @@ export const CHATGPT_RUN_FAILURE = {
   'usage-limit': 'Your ChatGPT plan reached its usage limit',
   'not-eligible': 'This ChatGPT account can’t be used for agent runs',
   'sign-in-again': 'Your ChatGPT sign-in expired',
+  'try-again': 'Your ChatGPT plan could not be checked just now. Try again.',
 } as const;
 
 /** Recognized ChatGPT plan failures with dedicated presentation. */
@@ -24,10 +25,11 @@ export function chatgptRunFailure(reason: string | undefined): ChatgptRunFailure
   if (message === CHATGPT_RUN_FAILURE['usage-limit']) return 'usage-limit';
   if (message === CHATGPT_RUN_FAILURE['not-eligible']) return 'not-eligible';
   if (message === CHATGPT_RUN_FAILURE['sign-in-again']) return 'sign-in-again';
+  if (message === CHATGPT_RUN_FAILURE['try-again']) return 'try-again';
   return undefined;
 }
 
-/** Only the three known plan failures replace the host's general run error copy. */
+/** Only the known plan failures replace the host's general run error copy. */
 export function chatgptRunFailureTitle(reason: string): string {
   const planFailure = chatgptRunFailure(reason);
   return planFailure === undefined ? reason : CHATGPT_RUN_FAILURE[planFailure];

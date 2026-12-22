@@ -20,7 +20,8 @@
 import { SecretProviderError } from '@lostgradient/bungalow';
 import { ChatgptAccountError, ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 
-import { ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
+import { ChatgptOlderRecordError,
+  ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
 import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 
 /** The route that reports the plan and signs out of it. */
@@ -59,6 +60,13 @@ async function respond(
       return Response.json(
         { error: 'failed', code: error.reason, message: error.message },
         { status: error.retryable ? 503 : 500 },
+      );
+    }
+    // The sign-out itself took: only the removal of an older record is left to try again.
+    if (error instanceof ChatgptOlderRecordError) {
+      return Response.json(
+        { error: 'failed', code: 'older-record', message: error.message },
+        { status: 503 },
       );
     }
     if (error instanceof SecretProviderError) {

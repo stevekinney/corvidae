@@ -8,7 +8,12 @@ import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { describe, expect, test } from 'bun:test';
 
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
-import { CHATGPT_CONNECTION_ID, createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  ChatgptOlderRecordError,
+  createChatgptPlan,
+  type ChatgptPlan,
+} from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { homeCredentialsOver } from './home-credentials.test-support.ts';
 import { createCredentialEligibilityStore } from './host-eligibility.ts';
@@ -69,6 +74,30 @@ function handlerOf(
 }
 
 describe('the routes of the ChatGPT plan', () => {
+  test('say that a sign-out left an older record, and to sign out again', async () => {
+    const routes = chatgptRoutes(
+      scriptedPlan({
+        signOut: async () => {
+          throw new ChatgptOlderRecordError(new Error('/home/secrets/chatgpt-sign-in-0'));
+        },
+      }),
+      allow,
+    );
+
+    const answer = await handlerOf(
+      routes,
+      '/host/chatgpt',
+      'DELETE',
+    )(new Request('http://host/', { method: 'DELETE' }));
+
+    expect(answer.status).toBe(503);
+    expect(await answer.json()).toEqual({
+      error: 'failed',
+      code: 'older-record',
+      message: 'You are signed out, but an older copy of the sign-in remains. Sign out again.',
+    });
+  });
+
   test('answer the status, the authorization URL and the sign-out result', async () => {
     const plan = scriptedPlan();
     const routes = chatgptRoutes(plan, allow);
