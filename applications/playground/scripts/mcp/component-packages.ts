@@ -6,10 +6,10 @@
  */
 
 import chatManifest from '@lostgradient/chat/manifest';
-import decisionsLedger from '@lostgradient/cinder/decisions';
 import coreManifest from '@lostgradient/cinder/manifest';
 import editorManifest from '@lostgradient/editor/manifest';
 import terminalManifest from '@lostgradient/terminal/manifest';
+import decisionsLedger from '../../../../components/ui.decisions.json';
 
 import { ComponentKnowledge, type KnowledgeSource } from './component-knowledge.ts';
 import decisionComponents from './decision-components.json';
@@ -39,7 +39,7 @@ export function componentKnowledge(): ComponentKnowledge {
   return knowledge;
 }
 
-/** The ledger Cinder's `./decisions` export carries, and the components each decision concerns. */
+/** The authored ledger bundled with this Worker, and the components each decision concerns. */
 export const DECISIONS_LEDGER: unknown = decisionsLedger;
 export const DECISION_COMPONENTS: Readonly<Record<string, readonly string[]>> = decisionComponents;
 

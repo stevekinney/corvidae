@@ -138,7 +138,11 @@
         "corvidae-worker": "src/main.ts",
       },
       "dependencies": {
+        "@lostgradient/backchannel": "workspace:*",
         "@lostgradient/process-lease": "workspace:*",
+        "@lostgradient/storage": "workspace:*",
+        "@lostgradient/storage-bun-sqlite": "workspace:*",
+        "@lostgradient/worker-host": "workspace:*",
       },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
@@ -168,7 +172,6 @@
         "@shikijs/themes": "catalog:",
         "culori": "catalog:",
         "svelte": "catalog:",
-        "ts-morph": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -180,7 +183,6 @@
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "@types/culori": "catalog:",
-        "@types/estree": "catalog:",
         "happy-dom": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
@@ -3756,6 +3758,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -5385,6 +5388,7 @@
         "@testing-library/jest-dom": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
+        "@types/estree": "catalog:",
         "happy-dom": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",

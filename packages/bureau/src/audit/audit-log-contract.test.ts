@@ -35,6 +35,25 @@ function createStubBureau(): { bureau: Bureau; emit: (event: Event) => void } {
 
 const REQUEST = 'Please refund order 4471, it arrived damaged.';
 
+/** Exclude only complete, known identifiers. A random ID can contain the amount in cents. */
+function auditContent(value: unknown, identifiers: readonly (string | undefined)[]): string {
+  return JSON.stringify(value, (_key, field: unknown) =>
+    typeof field === 'string' && identifiers.includes(field) ? null : field,
+  );
+}
+
+it('distinguishes a refund amount from the same digits in generated audit IDs', () => {
+  const run = { id: 'run-1-44200a', contextId: 'session-1-4942008aaf3d' };
+  const detail = { sessionId: run.contextId, reviewId: `approval:${run.id}:call-4471` };
+  const identifiers = [run.id, run.contextId, detail.reviewId];
+  expect(auditContent({ resource: run.id, detail }, identifiers)).not.toContain('4200');
+  for (const cents of [4200, '4200']) {
+    expect(auditContent({ detail: { ...detail, arguments: { cents } } }, identifiers)).toContain(
+      '4200',
+    );
+  }
+});
+
 function refundToolbox(refunds: number[]): Toolbox {
   return createToolbox(
     [
@@ -162,7 +181,7 @@ describe('the audit log of a refund in a chat', () => {
       // text, the tool's arguments, its result, or the approval prompt.
       const everything = await bureau.audit.query({ limit: 100 });
       expect(everything.records.some((record) => /message/i.test(record.type))).toBe(false);
-      const text = JSON.stringify(everything);
+      const text = auditContent(everything, [run.id, run.contextId, review!.id]);
       for (const content of [REQUEST, '4200', 'Refund order 4471 for $42.00?', 'refunded']) {
         expect(text).not.toContain(content);
       }

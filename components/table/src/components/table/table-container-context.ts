@@ -9,7 +9,8 @@ import { createContext } from 'svelte';
 
 import { optionalContext } from '@lostgradient/foundation/_internal/optional-context.ts';
 
-const [getTableContainerProvidedStrict, setTableContainerProvidedRaw] = createContext<true>();
+const [getTableContainerProvidedStrict, setTableContainerProvidedRaw, hasTableContainerProvided] =
+  createContext<true>();
 
 /** Tell the Table inside that its size container is already rendered around it. */
 export function setTableContainerProvided(): void {
@@ -19,4 +20,5 @@ export function setTableContainerProvided(): void {
 /** Whether an ancestor renders this Table's size container. */
 export const getTableContainerProvided: () => true | undefined = optionalContext(
   getTableContainerProvidedStrict,
+  hasTableContainerProvided,
 );

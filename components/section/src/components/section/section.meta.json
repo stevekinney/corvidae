@@ -9,9 +9,14 @@
     "Pairing a heading with an action such as \"Add\" or \"See all\" above a list."
   ],
   "avoidWhen": [
-    { "reason": "The content needs its own raised surface or an edge — use card." },
-    { "reason": "Introducing a whole page with eyebrow label and tabs — use section-heading." }
+    {
+      "reason": "The content needs its own raised surface or an edge — use card."
+    },
+    {
+      "reason": "Introducing a whole page with eyebrow label and tabs — use section-heading."
+    }
   ],
   "related": ["grouped-list", "section-heading", "card"],
-  "rationale": "Nearest alternative: Card — Section draws no box; space separates it from the next section."
+  "rationale": "Nearest alternative: Card — Section draws no box; space separates it from the next section.",
+  "exampleOrder": ["basic", "tall", "display"]
 }

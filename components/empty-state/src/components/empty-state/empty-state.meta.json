@@ -13,8 +13,12 @@
     "A whole route or dialog body, with placement=\"page\"."
   ],
   "avoidWhen": [
-    { "reason": "Indicating that data is still loading — use skeleton or spinner instead." },
-    { "reason": "Reporting a transient error — use alert, banner, or toast-region." }
+    {
+      "reason": "Indicating that data is still loading — use skeleton or spinner instead."
+    },
+    {
+      "reason": "Reporting a transient error — use alert, banner, or toast-region."
+    }
   ],
   "related": ["skeleton", "spinner"],
   "rules": [
@@ -25,5 +29,6 @@
       "note": "kind=\"filtered\" with onClearFilters renders the Clear filters action first, so a filtered-out list is never blank. Without onClearFilters or an action it renders no action, and the description saying what will appear is the page's to pass.",
       "test": "components/empty-state/src/components/empty-state/empty-state.test.ts"
     }
-  ]
+  ],
+  "exampleOrder": ["basic", "with-icon", "kinds", "page", "full-page", "details"]
 }

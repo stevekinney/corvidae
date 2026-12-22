@@ -10,8 +10,13 @@
     "Keeping options anchored to the field inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
-    { "reason": "Selecting a single value from a short fixed list — use select instead." },
-    { "reason": "Moving items between available/selected panes — use transfer-list instead." }
+    {
+      "reason": "Selecting a single value from a short fixed list — use select instead."
+    },
+    {
+      "reason": "Moving items between available/selected panes — use transfer-list instead."
+    }
   ],
-  "related": ["select", "combobox", "checkbox-group", "transfer-list"]
+  "related": ["select", "combobox", "checkbox-group", "transfer-list"],
+  "exampleOrder": ["basic", "filterable", "filled", "grouped"]
 }

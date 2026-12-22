@@ -85,6 +85,7 @@ import type {
   createCatalogSettlementTracker,
 } from '../catalog-run-settlement';
 import type { createChatContentPurge } from '../chat-content-purge';
+import type { DefinitionEditorStore } from '../definition-editor';
 import type { createChatSpendLedger } from '../chat-spend-ledger';
 import type { createChildTopologyStore } from '../child-topology-store';
 import type { createDiagnosticDispatcher, subscribeEventFeed } from '../bureau-event-forwarders.ts';
@@ -586,6 +587,8 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly tryAgents: ReturnType<typeof createTryAgents>;
   /** The flow controller, if configured. */
   readonly flowController: FlowController | undefined;
+  /** Who last edited each definition (COR-3421). */
+  readonly definitionEditors: DefinitionEditorStore;
   /** The hook origins of schedules. */
   readonly scheduleHookOrigins: ReturnType<typeof createRunHookOrigins>['scheduleHookOrigins'];
   /** The run creation ledger, with a key-value store. */

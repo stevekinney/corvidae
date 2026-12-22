@@ -598,7 +598,7 @@
 {#snippet selectControl(facet: SelectFacet)}
   <!-- A facet holding a value other than its clearing row reads as set, the way a tinted chip does:
        its value in the accent, and the control marked applied. -->
-  {@const applied = resolveFacetValue(facet.key) !== ''}
+  {const applied = $derived(resolveFacetValue(facet.key) !== '')}
   <Select
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
@@ -617,7 +617,7 @@
 {/snippet}
 
 {#snippet toggleControl(facet: ToggleFacet)}
-  {@const pressed = appliedFilterFor(facet.key) !== undefined}
+  {const pressed = $derived(appliedFilterFor(facet.key) !== undefined)}
   <Chip
     mode="toggle"
     density="toolbar"
@@ -649,9 +649,9 @@
 {#snippet filterMenu(menuFacets: readonly FacetDefinition[], whole: boolean)}
   <Popover bind:open={() => menuOpen, setMenuOpen} label="Filter" placement="bottom-start">
     {#snippet trigger()}
-      {@const visibleMenuLabel = menuLabel?.trim() ? menuLabel : undefined}
+      {const visibleMenuLabel = $derived(menuLabel?.trim() ? menuLabel : undefined)}
       {#if whole || visibleMenuLabel !== undefined}
-        {@const label = visibleMenuLabel ?? 'Filter'}
+        {const label = $derived(visibleMenuLabel ?? 'Filter')}
         <Button
           type="button"
           variant="secondary"
@@ -689,7 +689,7 @@
       {#each menuItems(menuFacets, whole) as item (item.key)}
         <div class="cinder-filter-bar__menu-section">
           {#if !('type' in item)}
-            {@const summary = appliedValues(item).join(', ')}
+            {const summary = $derived(appliedValues(item).join(', '))}
             <div class="cinder-filter-bar__menu-heading">
               <div class="cinder-filter-bar__menu-row" data-cinder-static="">
                 <span class="cinder-filter-bar__menu-label">{item.label}</span>
@@ -710,13 +710,14 @@
               />
             </div>
           {:else}
-            {@const facet = item}
-            {@const summary =
+            {const facet = $derived(item)}
+            {const summary = $derived(
               facet.type === 'custom' && facet.summary !== undefined
                 ? facet.summary
-                : facetSummary(facet)}
-            {@const open = menuSection === facet.key}
-            {@const applied = appliedFilterFor(facet.key)}
+                : facetSummary(facet),
+            )}
+            {const open = $derived(menuSection === facet.key)}
+            {const applied = $derived(appliedFilterFor(facet.key))}
             <div class="cinder-filter-bar__menu-heading">
               <button
                 type="button"
@@ -886,7 +887,7 @@
 {/snippet}
 
 {#snippet facetControls()}
-  {@const retainedKeys = layout === 'medium' ? menuToggledKeys : new Set<string>()}
+  {const retainedKeys = $derived(layout === 'medium' ? menuToggledKeys : new Set<string>())}
   {#if foldedKeys.size > 0 || menuOnlyFacets.length > 0 || retainedKeys.size > 0}
     {@render filterMenu(
       [
@@ -921,7 +922,7 @@
      charge-card"). A filter no facet owns, and an applied facet that lives only in the Filter menu
      (`menuOnly`), are drawn this way. -->
 {#snippet appliedChip(filter: AppliedFilter)}
-  {@const summary = appliedValues(filter).join(', ')}
+  {const summary = $derived(appliedValues(filter).join(', '))}
   <span
     class="cinder-filter-bar__chip"
     data-cinder-applied=""

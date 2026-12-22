@@ -9,6 +9,11 @@
     "You need lightweight spacing and alignment without two-dimensional grid placement.",
     "Use rhythm=\"page\" to lay out page blocks so a Section takes its step from the Stack."
   ],
-  "avoidWhen": [{ "reason": "You need explicit rows and columns — use grid." }],
-  "related": ["grid"]
+  "avoidWhen": [
+    {
+      "reason": "You need explicit rows and columns — use grid."
+    }
+  ],
+  "related": ["grid"],
+  "exampleOrder": ["basic", "page-rhythm", "row-wrap", "aligned"]
 }

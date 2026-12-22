@@ -440,7 +440,8 @@ export async function runStaticExport(
   collect(themeBuilderHtml);
   collect(themePreviewHtml);
   collect(await renderNotFoundPage(context));
-  for (const asset of documents.assets) await render(asset, context);
+  // Route styles can import other stylesheets. Visit them through the same graph as HTML links.
+  for (const asset of documents.assets) assetUrls.add(asset);
   // The evaluation worker is created by URL, so no import in the entry names it.
   await renderJsBundleGraph('/theme-builder-bundle/theme-runtime-worker.js', context);
   await render('/ping', context);

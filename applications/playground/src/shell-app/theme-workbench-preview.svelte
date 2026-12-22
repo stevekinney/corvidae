@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { previewOptions } from './theme-preview-selection.ts';
+
+  // The example inventory belongs to this bundle. Prepare it once, before hydration.
+  const showOptions = previewOptions();
+</script>
+
 <script lang="ts">
   /*
    * The preview: the workbench's middle column, and a strip above the token list on a phone. Its
@@ -26,7 +33,6 @@
     type ThemePreviewColorMode,
     type ThemePreviewMotion,
   } from './theme-preview-message.ts';
-  import { previewOptions } from './theme-preview-selection.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -47,8 +53,18 @@
   /** A pick shows its first few tokens until this asks for the rest. */
   const FIRST_PICKED = 8;
   let showAllPicked = $state(false);
+  let frameSource = $state<string>();
+  let frameReady = $state(false);
   onMount(() => {
     mounted = true;
+    // Reserve the frame in the server layout. Let the editor paint before the browser
+    // starts styling a second document with every component in the catalog.
+    let pending = requestAnimationFrame(() => {
+      pending = requestAnimationFrame(() => {
+        frameSource = initialSrc;
+      });
+    });
+    return () => cancelAnimationFrame(pending);
   });
   const sizeBar = $derived(layout === 'mobile' || !mounted);
 
@@ -57,8 +73,6 @@
     reduced: 'Reduced',
     'forced-reduced-motion': 'Forced reduced',
   };
-  // Everything, then the scenes the checks use, then every component that has examples.
-  const showOptions = previewOptions();
 
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
   // frame is never reloaded by a scene change.
@@ -73,6 +87,7 @@
     frameWindow: () => frame?.contentWindow ?? null,
     origin: typeof window === 'undefined' ? '' : window.location.origin,
     onReady: () => {
+      frameReady = true;
       workbench.noteFrameLoading();
       sendCurrentState();
       // A reloaded frame starts with pick mode off.
@@ -216,6 +231,10 @@
         onValueChange={(next) => workbench.selectScene(next)}
       />
     </div>
+    <!-- On phones the same action sits beside Full preview under the scene. -->
+    {#if layout !== 'mobile' || !mounted}
+      <div class="preview__find">{@render findToggle()}</div>
+    {/if}
     <div class="preview__context" role="group" aria-label="Preview context">
       <SegmentedControl
         id="theme-builder-color-mode"
@@ -230,34 +249,27 @@
         <Segment value="light">Light</Segment>
         <Segment value="dark">Dark</Segment>
       </SegmentedControl>
-      <SegmentedControl
-        id="theme-builder-motion"
-        label="Motion"
-        selectionMode="single"
-        density="toolbar"
-        spacing="compact"
-        overflow="select"
-        value={workbench.requestedContext.motion}
-        onValueChange={(next) =>
-          workbench.setContext({
-            colorMode: workbench.requestedContext.colorMode,
-            motion: next as ThemePreviewMotion,
-          })}
-      >
-        {#each THEME_PREVIEW_MOTIONS as motion (motion)}
-          <Segment value={motion}>{MOTION_LABELS[motion]}</Segment>
-        {/each}
-      </SegmentedControl>
+      <div class="preview__motion">
+        <SegmentedControl
+          id="theme-builder-motion"
+          label="Motion"
+          selectionMode="single"
+          density="toolbar"
+          spacing="compact"
+          overflow="select"
+          value={workbench.requestedContext.motion}
+          onValueChange={(next) =>
+            workbench.setContext({
+              colorMode: workbench.requestedContext.colorMode,
+              motion: next as ThemePreviewMotion,
+            })}
+        >
+          {#each THEME_PREVIEW_MOTIONS as motion (motion)}
+            <Segment value={motion}>{MOTION_LABELS[motion]}</Segment>
+          {/each}
+        </SegmentedControl>
+      </div>
     </div>
-    <!--
-      Its own item in the bar, so it wraps to a row of its own rather than squeeze Motion. On a
-      phone it sits beside Full preview, under the strip it picks from. The server renders both
-      places, as it does the size bar, and the stylesheet shows the one for the width, so nothing
-      moves once the script knows the layout.
-    -->
-    {#if layout !== 'mobile' || !mounted}
-      <div class="preview__find">{@render findToggle()}</div>
-    {/if}
   </div>
   {#snippet findToggle()}
     <Button
@@ -321,9 +333,13 @@
       bind:this={frame}
       class="preview__frame"
       title="Theme preview"
-      src={initialSrc}
+      src={frameSource}
+      inert={!frameReady}
       data-testid="theme-preview-frame"
     ></iframe>
+    {#if !frameReady}
+      <div class="preview__loading" role="status">Loading the preview</div>
+    {/if}
     {#if layout !== 'mobile'}
       <ThemePreviewNote {workbench} short={false} />
     {/if}
@@ -384,6 +400,35 @@
     align-items: start;
     gap: 8px;
   }
+  /* Motion measures its parent to choose between segments and a select. Give it only the
+     space left beside Color mode, and the full width when it wraps onto a row of its own. */
+  .preview__motion {
+    display: flex;
+    /* An explicit width lets the picker grow back into segments after a resize. */
+    flex: 1 1 auto;
+    inline-size: 14rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  @media (min-width: 768px) and (max-width: 1199.98px) and (max-height: 680px) {
+    .preview__bar {
+      padding: 12px;
+    }
+    .preview__field {
+      flex: 1 1 8rem;
+      max-width: 100%;
+    }
+    .preview__context {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    .preview__motion {
+      inline-size: 8rem;
+    }
+    .preview__stage .preview__frame {
+      min-height: 8rem;
+    }
+  }
   .preview__notes {
     display: grid;
     gap: 8px;
@@ -420,6 +465,15 @@
     min-height: 0;
     padding: 12px;
     background: var(--cinder-surface-inset);
+  }
+  .preview__loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    pointer-events: none;
   }
   .preview :global(.preview__stale) {
     flex: none;
@@ -501,10 +555,7 @@
       justify-content: start;
     }
   }
-  /*
-   * Pinned to the bar's top corner: left to its static place, a bar that aligns to the end put
-   * the hidden heading's text under the light and dark switch.
-   */
+  /* The clipped heading starts at the trailing edge, clear of both rows of controls. */
   .preview__bar {
     position: relative;
   }
@@ -512,10 +563,10 @@
     font: inherit;
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    inset-inline-end: 0;
     width: 1px;
     height: 1px;
-    margin: -1px;
+    margin: 0;
     padding: 0;
     overflow: hidden;
     clip-path: inset(50%);

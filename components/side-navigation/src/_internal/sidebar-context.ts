@@ -26,7 +26,8 @@ export type SidebarContextValue = {
   expand(): void;
 };
 
-const [getSidebarContextStrict, setSidebarContextRaw] = createContext<SidebarContextValue>();
+const [getSidebarContextStrict, setSidebarContextRaw, hasSidebarContext] =
+  createContext<SidebarContextValue>();
 
 /** Publish the sidebar context for descendants. */
 export function setSidebarContext(context: SidebarContextValue): void {
@@ -36,10 +37,8 @@ export function setSidebarContext(context: SidebarContextValue): void {
 /**
  * Read the nearest enclosing `<Sidebar>` context. Returns `undefined` when no
  * `<Sidebar>` ancestor exists. Readers must handle the `undefined` case.
- *
- * Svelte 5's `createContext` getter throws when no provider exists;
- * `optionalContext` converts that throw to `undefined` so the consumer
- * contract — `undefined` on no provider — is preserved.
  */
-export const getSidebarContext: () => SidebarContextValue | undefined =
-  optionalContext(getSidebarContextStrict);
+export const getSidebarContext: () => SidebarContextValue | undefined = optionalContext(
+  getSidebarContextStrict,
+  hasSidebarContext,
+);

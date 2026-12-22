@@ -148,7 +148,9 @@
     },
     "metadata": {
       "dependsOn": ["^transit", "^metadata"],
+      "passThroughEnv": ["CINDER_PREPARED_HANDOFF"],
       "outputs": [
+        ".cache/metadata-receipt.json",
         ".metadata/**",
         "src/styles/tokens-base.css",
         "src/styles/token-utilities.css",
@@ -160,7 +162,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.test.ts",
-        "!**/*.example.svelte",
+        "!src/**/*.example.svelte",
         "!src/styles/tokens-base.css",
         "!src/styles/token-utilities.css",
         "!src/tokens/resolved/**",
@@ -180,6 +182,71 @@
         "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",
         "$TURBO_ROOT$/packages/component-tooling/src/**",
         "!$TURBO_ROOT$/packages/component-tooling/src/**/*.test.ts",
+        "$TURBO_ROOT$/package.json"
+      ]
+    },
+    "@lostgradient/tokens#metadata": {
+      "dependsOn": ["^transit"],
+      "inputs": [
+        "package.json",
+        "src/_internal/own-entry.ts",
+        "src/tokens/**",
+        "scripts/tokens/**",
+        "!**/*.test.ts",
+        "!src/tokens/resolved/**",
+        "!src/tokens/index.json",
+        "!src/tokens/registry.generated.*",
+        "!src/tokens/runtime/*.generated.*",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/prettier-resolution.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/component-families.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/component-meta.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/decisions-ledger.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/rule-claims.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/settable-variables.ts",
+        "$TURBO_ROOT$/packages/component-tooling/src/manifest.meta.ts",
+        "$TURBO_ROOT$/packages/component-tooling/src/loupe-rules.index.json",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/producer-inputs.ts",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/lib/producer-receipt.ts",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": [
+        ".cache/metadata-receipt.json",
+        "src/styles/tokens-base.css",
+        "src/styles/token-utilities.css",
+        "src/tokens/resolved/**",
+        "src/tokens/index.json",
+        "src/tokens/registry.generated.*",
+        "src/tokens/runtime/*.generated.*"
+      ]
+    },
+    "@lostgradient/cinder#metadata": {
+      "dependsOn": ["^transit", "^metadata"],
+      "outputs": [".metadata/**", ".cache/metadata-receipt.json"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.ts",
+        "!src/**/*.example.svelte",
+        "!src/styles/tokens-base.css",
+        "!src/styles/token-utilities.css",
+        "!src/tokens/resolved/**",
+        "!src/tokens/index.json",
+        "!src/tokens/registry.generated.*",
+        "!src/tokens/runtime/*.generated.*",
+        "$TURBO_ROOT$/components/core/scripts/**",
+        "!$TURBO_ROOT$/components/core/scripts/**/*.test.ts",
+        "$TURBO_ROOT$/components/core/src/**",
+        "!$TURBO_ROOT$/components/core/src/**/*.test.ts",
+        "$TURBO_ROOT$/components/examples/src/components/**/*.example.svelte",
+        "$TURBO_ROOT$/components/foundation/src/**",
+        "!$TURBO_ROOT$/components/foundation/src/**/*.test.ts",
+        "$TURBO_ROOT$/components/foundation/rules.meta.json",
+        "$TURBO_ROOT$/components/ui.decisions.json",
+        "$TURBO_ROOT$/components/tokens/rules.meta.json",
+        "$TURBO_ROOT$/packages/component-tooling/scripts/**",
+        "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",
+        "$TURBO_ROOT$/packages/component-tooling/src/**",
+        "!$TURBO_ROOT$/packages/component-tooling/src/**/*.test.ts",
+        "$TURBO_ROOT$/packages/component-tooling/families.json",
         "$TURBO_ROOT$/package.json"
       ]
     },
@@ -247,7 +314,7 @@
     "test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -311,7 +378,7 @@
     },
     "//#test:self": {
       "dependsOn": ["@lostgradient/cinder#metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "outputs": ["test-output/junit/self.xml"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -340,7 +407,12 @@
     },
     "//#test:browser-fixtures": {
       "dependsOn": ["@lostgradient/examples#transit", "@lostgradient/examples#metadata"],
-      "env": ["CODEX_CI", "CORVIDAE_TEST_SELECTION", "PLAYWRIGHT_BASE_IMAGE"],
+      "env": [
+        "CODEX_CI",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS",
+        "PLAYWRIGHT_BASE_IMAGE"
+      ],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH", "TMPDIR"],
       "inputs": [
         "$TURBO_ROOT$/.github/workflows/{browser-suites,design-review-capture,main,targeted-checks}.yml",
@@ -616,7 +688,7 @@
       "outputs": ["browser/test-results/fixture-screenshots/**"]
     },
     "@lostgradient/interborough#build": {
-      "dependsOn": ["transit", "^metadata"],
+      "dependsOn": ["transit", "@lostgradient/tokens#metadata"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/components/core/scripts/ensure-cinder-generated.ts",
@@ -631,7 +703,7 @@
     "@lostgradient/interborough#dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["^metadata"],
+      "dependsOn": ["transit", "@lostgradient/tokens#metadata"],
       "passThroughEnv": [
         "INTERBOROUGH_HOME",
         "INTERBOROUGH_PORT",
@@ -650,7 +722,7 @@
     "@lostgradient/bureau#test": {
       "dependsOn": ["transit"],
       "outputs": ["test-output/junit/**"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -675,7 +747,7 @@
     "@lostgradient/interborough#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/documentation/weft-operation-coverage.md",
@@ -732,7 +804,8 @@
         "WEFT_COVERAGE_MODE",
         "NODE_V8_COVERAGE",
         "WEFT_KEEP_DURABILITY_FIXTURES",
-        "CORVIDAE_TEST_SELECTION"
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
       ]
     },
     "@lostgradient/weft#test:slow": {
@@ -802,7 +875,13 @@
     "@lostgradient/storage#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_KEEP_DURABILITY_FIXTURES", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_KEEP_DURABILITY_FIXTURES",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -845,7 +924,13 @@
     "@lostgradient/storage-bun-sqlite#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_KEEP_DURABILITY_FIXTURES", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_KEEP_DURABILITY_FIXTURES",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -908,7 +993,13 @@
     "@lostgradient/storage-indexeddb#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_BROWSER_SMOKE", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_BROWSER_SMOKE",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -951,7 +1042,13 @@
     "@lostgradient/storage-neon#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_TEST_POSTGRES_URL", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_TEST_POSTGRES_URL",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1014,7 +1111,13 @@
     "@lostgradient/storage-node-sqlite#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_KEEP_DURABILITY_FIXTURES", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_KEEP_DURABILITY_FIXTURES",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1077,7 +1180,13 @@
     "@lostgradient/storage-postgres#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_TEST_POSTGRES_URL", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_TEST_POSTGRES_URL",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1140,7 +1249,13 @@
     "@lostgradient/storage-turso#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_KEEP_DURABILITY_FIXTURES", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_KEEP_DURABILITY_FIXTURES",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1203,7 +1318,13 @@
     "@lostgradient/storage-web-extension#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "WEFT_BROWSER_SMOKE", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "WEFT_BROWSER_SMOKE",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1246,7 +1367,7 @@
     "@lostgradient/storage-cloudflare#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1308,7 +1429,7 @@
     "@lostgradient/storage-lmdb#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
@@ -1449,7 +1570,7 @@
     "@lostgradient/ventriloquist#test": {
       "outputs": ["test-results/**", "test-output/junit/**"],
       "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/testing/terminal/src/evidence.schema.json",
@@ -1497,7 +1618,7 @@
     "@lostgradient/component-tooling#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "@lostgradient/cinder#metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/package.json",
@@ -1585,7 +1706,13 @@
     "@lostgradient/cinder#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CINDER_SVG_DATA_URI_ROOTS", "CORVIDAE_TEST_SELECTION"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "CINDER_SVG_DATA_URI_ROOTS",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_MEASURE_TEST_DURATIONS"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/components/editor/src/**",
@@ -1633,7 +1760,7 @@
     "@lostgradient/tokens#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/components/core/src/**",
@@ -1695,7 +1822,7 @@
     "@lostgradient/foundation#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "@lostgradient/cinder#metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/components/core/src/**",
@@ -1761,12 +1888,31 @@
     "@lostgradient/playground#dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["^metadata"]
+      "dependsOn": ["prepare:metadata"]
+    },
+    "@lostgradient/playground#prepare:metadata": {
+      "cache": false,
+      "passThroughEnv": [
+        "TURBO_API",
+        "TURBO_CACHE",
+        "TURBO_CACHE_DIR",
+        "TURBO_FORCE",
+        "TURBO_REMOTE_CACHE_READ_ONLY",
+        "TURBO_REMOTE_ONLY",
+        "TURBO_TEAM",
+        "TURBO_TEAMID",
+        "TURBO_TOKEN"
+      ]
+    },
+    "@lostgradient/playground#typecheck": {
+      "outputs": [],
+      "dependsOn": ["transit", "^types", "^metadata"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
     },
     "@lostgradient/playground#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_MEASURE_TEST_DURATIONS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",

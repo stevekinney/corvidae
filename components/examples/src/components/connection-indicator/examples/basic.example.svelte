@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic connection indicator';
-  export const description = 'A live connection pill with its default icon and label.';
+  export const description =
+    'A live connection: a pulsing green dot and its word, with no pill around them.';
 </script>
 
 <script lang="ts">

@@ -632,7 +632,8 @@ describe('Table fit stacks into cards', () => {
     const select = container.querySelector('.cinder-table__stack-sort select') as HTMLSelectElement;
     // No sort is applied, so the control names none (design review, round 2).
     expect(select.value).toBe('');
-    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Sort by');
+    expect(select.labels?.[0]?.textContent?.trim()).toBe('Sort by');
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Unsorted');
     expect(select.options[0]?.disabled).toBe(true);
     // The first real option is not already selected, so choosing it sorts.
     select.value = 'ascending:model';
@@ -680,19 +681,19 @@ describe('Table fit stacks into cards', () => {
     }
   });
 
-  test('the sort control is a compact ghost select that names its cue, with a 44px hit area', async () => {
+  test('the sort control is a compact labeled select, with a 44px hit area', async () => {
     setTestViewportWidth(375);
     const { container } = render(CardFixture, { sortable: true });
     flushSync();
     await waitUntil(() => container.querySelector('.cinder-table__stack-sort') !== null);
     const select = container.querySelector('.cinder-table__stack-sort select') as HTMLSelectElement;
-    expect(select.classList.contains('select-variant-ghost')).toBe(true);
+    expect(select.labels?.[0]?.classList.contains('cinder-sr-only')).toBe(false);
     const labels = Array.from(select.options)
       .map((option) => option.textContent?.trim() ?? '')
-      .filter((label) => label !== '' && label !== 'Sort by');
+      .filter((label) => label !== '' && label !== 'Unsorted');
     expect(labels.length).toBeGreaterThan(0);
-    expect(labels.every((label) => label.startsWith('Sort: '))).toBe(true);
-    expect(labels.some((label) => /^Sort: \w.* ascending$/.test(label))).toBe(true);
+    expect(labels.every((label) => !label.startsWith('Sort: '))).toBe(true);
+    expect(labels.some((label) => /^\w.* ascending$/.test(label))).toBe(true);
 
     // A press in the hit area outside the drawn select opens it; one on the select is left alone.
     const picked: string[] = [];
@@ -715,7 +716,7 @@ describe('Table fit stacks into cards', () => {
       /\.cinder-table__stack-sort-hit \{[^}]*padding-block: var\(--cinder-space-1\);/,
     );
     expect(css).toMatch(
-      /\.cinder-table__stack-sort-hit\s+\.cinder-select\.select-variant-ghost:is\(\s*\.select-size-small,\s*\.select-size-medium,\s*\.select-size-large\s*\)\s*\{[^}]*min-block-size: 2\.25rem;[^}]*max-block-size: 2\.25rem;/,
+      /\.cinder-table__stack-sort-hit\s+\.cinder-select:is\(\s*\.select-size-small,\s*\.select-size-medium,\s*\.select-size-large\s*\)\s*\{[^}]*min-block-size: 2\.25rem;[^}]*max-block-size: 2\.25rem;/,
     );
   });
 

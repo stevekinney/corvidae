@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { ThemePreviewApplier } from './theme-preview-applier.ts';
+import { measureChange } from './theme-preview-change-marks.ts';
 import { startThemePreviewFrame } from './theme-preview-frame.ts';
 import {
   createAppliedMessage,
@@ -16,7 +17,7 @@ import {
   validateParentMessage,
   type ThemePreviewContext,
 } from './theme-preview-message.ts';
-import { PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
+import { previewChange, PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
 
 const ORIGIN = 'https://playground.local';
 const BUILDER = { name: 'builder window' };
@@ -403,6 +404,38 @@ describe('the frame applier', () => {
     expect(leftover).toEqual([]);
   });
 
+  it('updates changed values without rewriting unchanged values and removes stale portal values', () => {
+    const portal = document.createElement('div');
+    portal.setAttribute('data-theme-preview-portal', '');
+    document.body.append(portal);
+    const applier = new ThemePreviewApplier(document);
+    applier.apply(LIGHT, [
+      { name: '--cinder-space-0', value: '1px' },
+      { name: '--cinder-space-1', value: '2px' },
+    ]);
+    portal.style.setProperty('--cinder-radius-sm', '99px');
+    portal.style.setProperty('--cinder-space-0', '1px', 'important');
+    const rootStyle = document.documentElement.style;
+    const previousColor = rootStyle.getPropertyValue('color');
+    rootStyle.setProperty('color', 'red');
+    try {
+      applier.apply(LIGHT, [
+        { name: '--cinder-space-0', value: '1px' },
+        { name: '--cinder-space-1', value: '3px' },
+      ]);
+      const order = [...Array(rootStyle.length).keys()].map((index) => rootStyle.item(index));
+      expect(order.indexOf('--cinder-space-0')).toBeLessThan(order.indexOf('color'));
+      expect(portal.style.getPropertyValue('--cinder-radius-sm')).toBe('');
+      expect(portal.style.getPropertyValue('--cinder-space-1')).toBe('3px');
+      expect(portal.style.getPropertyPriority('--cinder-space-0')).toBe('');
+    } finally {
+      if (previousColor) rootStyle.setProperty('color', previousColor);
+      else rootStyle.removeProperty('color');
+      applier.reset(LIGHT);
+      portal.remove();
+    }
+  });
+
   it('expresses every context as attributes on the preview root', () => {
     const applier = new ThemePreviewApplier(document);
     for (const context of THEME_PREVIEW_CONTEXTS) {
@@ -412,6 +445,56 @@ describe('the frame applier', () => {
       expect(root.style.colorScheme).toBe(context.colorMode);
       expect(root.dataset['reducedMotion']).toBe(context.motion === 'default' ? 'off' : 'on');
       expect(root.getAttribute('data-cinder-motion')).toBe(context.motion);
+    }
+  });
+});
+
+describe('the preview change report', () => {
+  it('compares the entire scene for mixed changes, substitutions, removals, and resets', () => {
+    const before = new Map([
+      ['--cinder-radius-md', '4px'],
+      ['--cinder-accent-solid', 'red'],
+    ]);
+    const color = new Map(before).set('--cinder-accent-solid', 'blue');
+    expect(previewChange(before, new Map([...before].toReversed()))).toBe('unchanged');
+    expect(previewChange(before, color)).toBe('color');
+    expect(previewChange(before, new Map(color).set('--cinder-radius-md', '2px'))).toBe('all');
+    expect(previewChange(before, new Map([['--cinder-radius-md', '4px']]))).toBe('all');
+    expect(
+      previewChange(
+        before,
+        new Map([
+          ['--cinder-radius-md', '4px'],
+          ['--cinder-radius-sm', '2px'],
+        ]),
+      ),
+    ).toBe('all');
+    expect(previewChange(before, null)).toBe('all');
+  });
+
+  it('reports a change to just the trailing corner of a grouped control', () => {
+    const control = document.createElement('button');
+    // Happy DOM computes styles but has no layout engine.
+    control.getClientRects = () => [new DOMRect(0, 0, 60, 32)] as unknown as DOMRectList;
+    control.style.borderBottomRightRadius = '4px';
+    document.body.append(control);
+    try {
+      const change = previewChange(
+        new Map([['--cinder-radius-md', '4px']]),
+        new Map([['--cinder-radius-md', '8px']]),
+      );
+      if (change !== 'radius') throw new Error('Expected a radius edit');
+      const changed = measureChange(
+        control,
+        () => {
+          control.style.borderBottomRightRadius = '8px';
+        },
+        change,
+      );
+      expect(changed).toHaveLength(1);
+      expect(changed[0]).toBe(control);
+    } finally {
+      control.remove();
     }
   });
 });
@@ -440,7 +523,9 @@ describe('the frame controller', () => {
     const frame = startThemePreviewFrame({
       window: frameWindow,
       allowedProperties: PUBLIC_THEME_PROPERTIES,
-      onScene: (sceneId) => scenes.push(sceneId),
+      onScene: (sceneId) => {
+        scenes.push(sceneId);
+      },
     });
     expect(posted[0]).toMatchObject({ type: 'theme-preview:ready' });
     send(apply([{ name: '--cinder-space-0', value: '7px' }], 1));
@@ -453,6 +538,35 @@ describe('the frame controller', () => {
     });
     expect(frame.lastRevision()).toBe(1);
     frame.applier.reset(LIGHT);
+  });
+
+  it('only acknowledges the latest scene when its examples finish, never after disposal', async () => {
+    const { frameWindow, posted, send } = fakeWindows();
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const final = Promise.withResolvers<void>();
+    const scenes = [first, second, final];
+    const frame = startThemePreviewFrame({
+      window: frameWindow,
+      allowedProperties: PUBLIC_THEME_PROPERTIES,
+      onScene: () => scenes.shift()!.promise,
+    });
+    send(apply([], 1));
+    send(apply([], 2));
+    expect(frame.lastRevision()).toBe(2);
+    expect(posted).toHaveLength(1);
+    first.resolve();
+    await first.promise;
+    expect(posted).toHaveLength(1);
+    second.resolve();
+    await second.promise;
+    expect(posted).toHaveLength(2);
+    expect(posted.at(-1)).toMatchObject({ type: 'theme-preview:applied', revision: 2 });
+    send(apply([], 3));
+    frame.dispose();
+    final.resolve();
+    await final.promise;
+    expect(posted).toHaveLength(2);
   });
 
   it('keeps the last-valid preview and names the error when a message is rejected', () => {

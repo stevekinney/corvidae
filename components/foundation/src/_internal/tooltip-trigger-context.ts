@@ -12,7 +12,7 @@ export type TooltipTriggerContext = {
   readonly insideTooltip: true;
 };
 
-const [getTooltipTriggerContextStrict, setTooltipTriggerContextRaw] =
+const [getTooltipTriggerContextStrict, setTooltipTriggerContextRaw, hasTooltipTriggerContext] =
   createContext<TooltipTriggerContext>();
 
 /** Marks the children of a wrapping Tooltip as its trigger. */
@@ -23,4 +23,5 @@ export function setTooltipTriggerContext(): void {
 /** The context of the nearest wrapping Tooltip, or `undefined` outside one. */
 export const getTooltipTriggerContext: () => TooltipTriggerContext | undefined = optionalContext(
   getTooltipTriggerContextStrict,
+  hasTooltipTriggerContext,
 );

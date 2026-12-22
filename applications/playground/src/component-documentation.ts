@@ -169,8 +169,9 @@ const DOCUMENTED_VERSION = 'workspace';
 
 export async function loadPackageManifestForDocumentation(
   componentSource: ComponentSource = CINDER_COMPONENT_SOURCE,
+  override?: unknown,
 ): Promise<PackageManifest> {
-  const raw: unknown = await Bun.file(componentSource.manifestPath).json();
+  const raw: unknown = override ?? (await Bun.file(componentSource.manifestPath).json());
   if (!isRawPackageManifest(raw)) {
     throw new ComponentDocumentationError(
       'malformed-components-manifest',
@@ -434,29 +435,61 @@ export async function buildComponentDocumentation(
   propsManifest: ComponentManifest,
   packageManifestOverride?: PackageManifest,
   componentSource: ComponentSource = CINDER_COMPONENT_SOURCE,
+  liveArtifacts?: {
+    schema?: JsonValue | undefined;
+    variables?: JsonValue | undefined;
+    examples?: JsonValue | undefined;
+  },
 ): Promise<ComponentDocumentationPayload> {
   const packageManifest =
     packageManifestOverride ?? (await loadPackageManifestForDocumentation(componentSource));
-  const entry = packageManifest.components.find((component) => component.id === componentName);
-  if (entry === undefined) {
+  const preparedEntry = packageManifest.components.find(
+    (component) => component.id === componentName,
+  );
+  if (preparedEntry === undefined) {
     throw new ComponentDocumentationError(
       'unknown-component',
       `Component "${componentName}" is not listed in ${componentSource.manifestPath}`,
     );
   }
+  const entry =
+    liveArtifacts?.examples === undefined
+      ? preparedEntry
+      : (() => {
+          const { examples: _examples, ...artifacts } = preparedEntry.artifacts;
+          return {
+            ...preparedEntry,
+            hasExamples: liveArtifacts.examples !== null,
+            artifacts:
+              liveArtifacts.examples === null
+                ? artifacts
+                : {
+                    ...artifacts,
+                    examples:
+                      preparedEntry.artifacts.examples ??
+                      preparedEntry.artifacts.schema.replace(/schema\.json$/, 'examples.json'),
+                  },
+          };
+        })();
 
   const readmeMarkdownPromise = readRequiredText(
     readmePath(componentSource, componentName),
     `${componentName} README.md`,
   );
-  const schemaPromise = readRequiredJson(
-    artifactPath(componentSource, componentName, 'schema'),
-    `${componentName} schema`,
-  );
-  const variablesPromise = readRequiredJson(
-    artifactPath(componentSource, componentName, 'variables'),
-    `${componentName} variables`,
-  );
+  const schemaPromise =
+    liveArtifacts?.schema !== undefined
+      ? Promise.resolve(liveArtifacts.schema)
+      : readRequiredJson(
+          artifactPath(componentSource, componentName, 'schema'),
+          `${componentName} schema`,
+        );
+  const variablesPromise =
+    liveArtifacts?.variables !== undefined
+      ? Promise.resolve(liveArtifacts.variables)
+      : readRequiredJson(
+          artifactPath(componentSource, componentName, 'variables'),
+          `${componentName} variables`,
+        );
   const constraintsPromise = entry.hasConstraints
     ? readRequiredJson(
         artifactPath(componentSource, componentName, 'constraints'),
@@ -466,15 +499,18 @@ export async function buildComponentDocumentation(
         artifactPath(componentSource, componentName, 'constraints'),
         `${componentName} constraints`,
       );
-  const examplesPromise = entry.hasExamples
-    ? readRequiredJson(
-        artifactPath(componentSource, componentName, 'examples'),
-        `${componentName} examples`,
-      )
-    : readOptionalJson(
-        artifactPath(componentSource, componentName, 'examples'),
-        `${componentName} examples`,
-      );
+  const examplesPromise =
+    liveArtifacts?.examples !== undefined
+      ? Promise.resolve(liveArtifacts.examples)
+      : entry.hasExamples
+        ? readRequiredJson(
+            artifactPath(componentSource, componentName, 'examples'),
+            `${componentName} examples`,
+          )
+        : readOptionalJson(
+            artifactPath(componentSource, componentName, 'examples'),
+            `${componentName} examples`,
+          );
 
   const [readmeMarkdown, schema, variables, constraints, examples] = await Promise.all([
     readmeMarkdownPromise,

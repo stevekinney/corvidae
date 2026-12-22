@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Rows on one rounded surface';
   export const description =
-    'The header and footer sit outside the group, rows are linked as a whole, and separators start at the text.';
+    "The header and footer sit outside the group, on its edge rather than the rows' inset, rows are linked as a whole, and separators start at the text.";
 </script>
 
 <script lang="ts">

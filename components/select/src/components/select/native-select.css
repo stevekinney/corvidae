@@ -54,9 +54,9 @@
     padding-inline: var(--cinder-space-3) var(--cinder-space-10);
 
     font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
-    /* The normal leading, held to 20px so the 16px touch-screen text still fits the drawn height
-       of every size; at a fine pointer the normal leading is under the cap and unchanged. */
-    line-height: min(calc(var(--cinder-leading-normal) * 1em), 1.25rem);
+    /* Keep the regular 20px touch line, but let larger text raise the minimum
+       independently of the root font size during text-only zoom. */
+    line-height: clamp(1.25em, calc(var(--cinder-leading-normal) * 1em), 1.25rem);
     color: var(--cinder-text-default);
 
     background-color: var(--cinder-control-background);
@@ -291,8 +291,6 @@
   .cinder-select.select-variant-ghost + .cinder-select-field__chevron {
     inline-size: 0.875rem;
     block-size: 0.875rem;
-    -webkit-mask-size: 0.875rem 0.875rem;
-    mask-size: 0.875rem 0.875rem;
     margin-inline-end: var(--cinder-pad-control);
   }
 
@@ -468,8 +466,7 @@
     border: 2px solid var(--cinder-text-muted);
     border-inline-end-color: transparent;
     border-radius: 50%;
-    -webkit-mask-image: none;
-    mask-image: none;
+    clip-path: none;
     animation: cinder-select-spin var(--cinder-duration-spin) linear infinite;
   }
 

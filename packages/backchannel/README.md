@@ -17,6 +17,7 @@ Declare `"@lostgradient/backchannel": "workspace:*"` in the consuming workspace'
 - `@lostgradient/backchannel/semantic-events` defines the versioned semantic observation format and producer-scoped event keys. It can be imported independently of the operator catalog, Bureau, or Operative.
 - `@lostgradient/backchannel/semantic-events-v2` defines revision 2 of that format, the reader for both revisions, and how a producer opts in. It imports `zod` and the `semantic-events` entry only.
 - `@lostgradient/backchannel/worker-contracts` defines the versioned Worker registration, capability, heartbeat and session-record shapes that a Weft worker and a Temporal Activity host share, with strict parsers and the generation, sequence and freshness rules. It imports `zod` only. See [Worker contracts](documentation/worker-contracts.md) and the [version 1 Worker pairing fixture](src/__fixtures__/worker-pairing-v1.json).
+- `@lostgradient/backchannel/worker-testing` runs enrollment and dispatch conformance scenarios against a Worker host you supply, and exports sample version 1 payloads. It imports no test runner, engine or database. See [Conformance](documentation/worker-contracts.md#conformance).
 - `@lostgradient/backchannel/testing` is test support shared with the packages that build on the layer.
 
 ## How It Works
@@ -66,6 +67,15 @@ A receiver that accepts both uses `readSemanticEvent` on the decoded JSON. The r
 | `version: 3` | refuses | `unsupported-revision` |
 
 A refusal from `readSemanticEvent` carries codes and schema paths only, so it is safe to log. A raw `SemanticEventV2Schema` error can name an unknown key, though never its value.
+
+### Mixed versions and rollback
+
+`@lostgradient/backchannel` 0.3.0 reads version 1 only and has no `semantic-events-v2` entry, so reading revision 2 takes a later release that has one. Both build the same event and call keys, and a dispatch delivered in both revisions counts as one model call. The call key holds no execution identity, so two executions that share a `streamId` must not reuse an `observationId`.
+
+When a receiver rolls back to 0.3.0, it refuses every revision 2 event whole, as it does a version 1 event that carries a revision 2 field. The producer then:
+
+- Reports a refused revision 2 event as unsupported delivery, keeps it unchanged, and sends it again once the receiver advertises revision 2.
+- Builds events it has not yet sent in version 1. It takes `inputTokens` and `outputTokens` only from `semanticAuthoritativeTokenUsage` and reports every other field it could not carry. A version 1 count states no source, so the schema accepts an estimate written into one.
 
 ## Example
 

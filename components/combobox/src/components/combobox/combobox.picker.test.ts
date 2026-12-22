@@ -97,7 +97,7 @@ describe('Combobox picker presentation', () => {
 
     // Compare as booleans: a failed `toBe` on two DOM nodes spends seconds formatting them.
     await waitFor(() => expect(document.activeElement === search).toBe(true));
-    expect(search.getAttribute('placeholder')).toBe('Search workflows');
+    expect(search.labels?.[0]?.textContent).toBe('Search workflows');
     expect(search.getAttribute('role')).toBe('combobox');
     expect(search.getAttribute('aria-controls')).toBe('workflow-listbox');
     expect(trigger().getAttribute('aria-expanded')).toBe('true');

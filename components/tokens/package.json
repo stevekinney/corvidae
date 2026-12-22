@@ -35,7 +35,7 @@
   },
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",
-    "tokens:seed": "bun scripts/tokens/generate-validators.ts && bun scripts/tokens/generate-artifacts.ts --ignored-only",
+    "tokens:seed": "bun scripts/tokens/generate-validators.ts --metadata",
     "tokens:check": "bun scripts/tokens/validate-corpus.ts && bun scripts/tokens/generate-artifacts.ts --check",
     "tokens:generate": "bun scripts/tokens/generate-artifacts.ts",
     "metadata": "bun run tokens:seed",

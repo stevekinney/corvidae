@@ -6,6 +6,7 @@
  */
 
 import type { ThemeContextId, ThemeEnvelope } from './theme-draft-types.ts';
+import type { SearchInput, SearchResult } from './theme-remediation.ts';
 
 export type ThemeDiagnostic = { path: string; code: string; message: string };
 export type ThemeProperty = { name: string; value: string };
@@ -20,6 +21,7 @@ export type ThemeEvaluation =
     };
 
 export type ThemeEvaluator = {
+  searchForeground?(input: SearchInput): Promise<SearchResult>;
   evaluate(
     source: ThemeEnvelope,
     revision: number,

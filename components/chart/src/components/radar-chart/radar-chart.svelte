@@ -307,7 +307,7 @@
         </g>
         <g aria-hidden="true">
           {#each axes as axis, axisIndex (axis.id)}
-            {@const placed = model.layout.labels[axisIndex]}
+            {const placed = $derived(model.layout.labels[axisIndex])}
             {#if placed}
               <text
                 class="cinder-radar-chart__axis-label"

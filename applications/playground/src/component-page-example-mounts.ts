@@ -190,7 +190,9 @@ export function createExampleMountHelpers(options: ExampleMountState): {
       };
 
       if (typeof registeredComponent === 'function') {
-        mountComponent(registeredComponent);
+        // Attachments can run while Svelte is already flushing the parent. Mount the separate
+        // root in the next microtask so its synchronous flush does not nest inside that flush.
+        queueMicrotask(() => mountComponent(registeredComponent));
       } else if (loader !== undefined) {
         void loader()
           .then((module) => mountComponent(scenarioComponentFromModule(module)))

@@ -34,5 +34,6 @@
     "markdown",
     "container"
   ],
-  "rationale": "Nearest alternative: PageHeader — the title band of an application page, with actions, breadcrumbs and status; ArticleHeader is the editorial opening of a post, with a standfirst, a byline, tags and a cover figure."
+  "rationale": "Nearest alternative: PageHeader — the title band of an application page, with actions, breadcrumbs and status; ArticleHeader is the editorial opening of a post, with a standfirst, a byline, tags and a cover figure.",
+  "exampleOrder": ["centred-cover", "start-plain", "article-page"]
 }

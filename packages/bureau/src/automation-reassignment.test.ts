@@ -42,12 +42,10 @@ it('reassigns future authority atomically, preserves ownership, records actors, 
   });
   try {
     await bureau.recovery();
-    const schedule = await bureau.schedules.create({
-      agentName: 'worker',
-      input: 'shared automation input',
-      spec: '24h',
-      principal: 'alice',
-    });
+    const schedule = await bureau.schedules.create(
+      { agentName: 'worker', input: 'shared automation input', spec: '24h', principal: 'alice' },
+      { actor: { principal: 'alice' } },
+    );
     if (schedule === undefined) throw new Error('Schedule missing');
     const attempt = (
       administrator: string,
@@ -82,6 +80,11 @@ it('reassigns future authority atomically, preserves ownership, records actors, 
       administrator: 'actor-administrator',
     });
     await bureau.schedules.resume(schedule.id);
+    // COR-3421: reassigning to another owner does not change who edited it.
+    expect(await bureau.editorOf({ kind: 'schedule', id: schedule.id })).toEqual({
+      by: 'person',
+      principal: 'alice',
+    });
     expect(await bureau.schedules.get(schedule.id)).toMatchObject({
       status: 'active',
       revision: schedule.revision + 2,
@@ -143,12 +146,10 @@ it('pauses removed authority through maintenance and keeps the hold after restar
   let scheduleId: string;
   try {
     await first.recovery();
-    const schedule = await first.schedules.create({
-      agentName: 'worker',
-      input: 'automation',
-      spec: '24h',
-      principal: 'alice',
-    });
+    const schedule = await first.schedules.create(
+      { agentName: 'worker', input: 'automation', spec: '24h', principal: 'alice' },
+      { actor: { principal: 'alice' } },
+    );
     if (schedule === undefined) throw new Error('Schedule missing');
     scheduleId = schedule.id;
     present = false;
@@ -168,6 +169,11 @@ it('pauses removed authority through maintenance and keeps the hold after restar
     const stored = decode((await database.storage.get(KEYS.schedule(scheduleId)))!);
     expect(stored).toMatchObject({
       input: { authorityHold: 'revoked', workspaceAuthority: { actorId: 'actor-alice' } },
+    });
+    // COR-3421: an authority hold does not change who edited the schedule.
+    expect(await recovered.editorOf({ kind: 'schedule', id: scheduleId })).toEqual({
+      by: 'person',
+      principal: 'alice',
     });
   } finally {
     await recovered.dispose();

@@ -14,8 +14,11 @@
     {
       "reason": "Showing a row with a fixed status column, details or a disclosure — use stacked-list-item."
     },
-    { "reason": "Comparing values across columns — use table." }
+    {
+      "reason": "Comparing values across columns — use table."
+    }
   ],
   "related": ["grouped-list", "stacked-list-item", "avatar"],
-  "rationale": "Nearest alternative: StackedListItem — a grouped-list row has no border of its own; the group draws one rounded surface and inset separators."
+  "rationale": "Nearest alternative: StackedListItem — a grouped-list row has no border of its own; the group draws one rounded surface and inset separators.",
+  "exampleOrder": ["basic", "actions", "time-led"]
 }

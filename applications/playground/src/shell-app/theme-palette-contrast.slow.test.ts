@@ -17,7 +17,8 @@ import {
   PALETTE_COLOR_MODES,
   type PaletteProposal,
 } from './theme-palette-proposal.ts';
-import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
+import { searchForeground } from './theme-remediation.ts';
+import { createRuntimeEvaluator, installThemeEvaluator } from './theme-runtime-evaluator.ts';
 
 const evaluator = createRuntimeEvaluator();
 const envelope = createEnvelope('fit', 'Fit', cinderThemeBase());
@@ -129,5 +130,64 @@ describe('a fitted palette passes the contrast checks', () => {
         (error: unknown) => error,
       ),
     ).toBeInstanceOf(PaletteFitCancelled);
+  });
+
+  test('background foreground searches produce the same fitted palette as the local fallback', async () => {
+    const proposal = generated('#facc15');
+    const local = await fitToContrast(proposal);
+    let searches = 0;
+    installThemeEvaluator({
+      evaluate: evaluator.evaluate,
+      async searchForeground(input) {
+        searches += 1;
+        return searchForeground(input);
+      },
+    });
+    try {
+      expect(await fitToContrast(proposal)).toEqual(local);
+      expect(searches).toBeGreaterThan(0);
+    } finally {
+      installThemeEvaluator(null);
+    }
+  });
+
+  test('a fit superseded during a background search discards its result', async () => {
+    let current = true;
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let searches = 0;
+    installThemeEvaluator({
+      evaluate: evaluator.evaluate,
+      async searchForeground(input) {
+        searches += 1;
+        started.resolve();
+        await release.promise;
+        return searchForeground(input);
+      },
+    });
+    try {
+      const pending = fitPaletteToContrast({
+        proposal: generated('#facc15'),
+        envelope,
+        includeOverrides: new Set(),
+        locked: new Set(),
+        evaluator,
+        revision: 1,
+        isCurrent: () => current,
+      });
+      await started.promise;
+      current = false;
+      release.resolve();
+      expect(
+        await pending.then(
+          () => null,
+          (error: unknown) => error,
+        ),
+      ).toBeInstanceOf(PaletteFitCancelled);
+      expect(searches).toBe(1);
+    } finally {
+      release.resolve();
+      installThemeEvaluator(null);
+    }
   });
 });

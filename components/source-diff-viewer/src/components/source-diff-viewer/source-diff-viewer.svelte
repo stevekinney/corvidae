@@ -443,9 +443,9 @@
       </section>
     {:else}
       {#each visibleFiles as file (file.fileOccurrence)}
-        {@const fileLabel = getSourceDiffFileLabel(file)}
-        {@const descriptor = parsedPatch.descriptors.find(
-          (d) => d.fileOccurrence === file.fileOccurrence,
+        {const fileLabel = $derived(getSourceDiffFileLabel(file))}
+        {const descriptor = $derived(
+          parsedPatch.descriptors.find((d) => d.fileOccurrence === file.fileOccurrence),
         )}
         <section class="cinder-source-diff-viewer__file" aria-label={fileLabel}>
           {#if headers}
@@ -501,15 +501,16 @@
                       </code>
                       {#if annotationEnabled}
                         {#each commentableSidesForLine(line) as side (side)}
-                          {@const lineNumber =
-                            side === 'old' ? line.oldLineNumber : line.newLineNumber}
+                          {const lineNumber = $derived(
+                            side === 'old' ? line.oldLineNumber : line.newLineNumber,
+                          )}
                           {#if lineNumber !== null}
-                            {@const point = {
+                            {const point = $derived({
                               fileOccurrence: file.fileOccurrence,
                               hunkOccurrence: hunk.hunkOccurrence,
                               side,
                               line: lineNumber,
-                            }}
+                            })}
                             <button
                               type="button"
                               id={controlId(point)}

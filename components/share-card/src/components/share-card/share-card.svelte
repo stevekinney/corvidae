@@ -272,7 +272,7 @@
      transient-success announcements exclusively; the accessible name never
      does. -->
 {#snippet shareButton(action: ShareCardAction)}
-  {@const shareCopied = copiedKey === 'share-fallback'}
+  {const shareCopied = $derived(copiedKey === 'share-fallback')}
   <button
     type="button"
     class="cinder-share-card__action"

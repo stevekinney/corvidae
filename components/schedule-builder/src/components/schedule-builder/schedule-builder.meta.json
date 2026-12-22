@@ -24,5 +24,16 @@
     "notes": [
       "Repeats is a native select; At is hidden for interval repeats; the time zone is a searchable picker; each custom cron field reports validity via aria-invalid and one associated error."
     ]
-  }
+  },
+  "exampleOrder": [
+    "basic",
+    "compact",
+    "cron",
+    "default",
+    "interval",
+    "policies",
+    "cron-invalid",
+    "custom-days",
+    "monthly"
+  ]
 }

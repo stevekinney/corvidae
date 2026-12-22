@@ -59,7 +59,8 @@ function cinderName(): string {
 
 function isCinderFamily(root: string): boolean {
   if (!existsSync(join(CINDER_PACKAGE_ROOT, 'package.json'))) return false;
-  return familyPackageRoots(CINDER_PACKAGE_ROOT).includes(realpathSync(root));
+  const candidate = realpathSync(root);
+  return familyPackageRoots(CINDER_PACKAGE_ROOT, candidate).includes(candidate);
 }
 
 /** A path inside the package, relative to its root, with forward slashes. */

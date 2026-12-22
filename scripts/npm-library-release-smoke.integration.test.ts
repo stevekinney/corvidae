@@ -18,6 +18,38 @@ const repositoryRoot = join(import.meta.dir, '..');
 const packageName = '@lostgradient/workerd-testing';
 const roots: string[] = [];
 
+const releaseCheck = Bun.YAML.parse(
+  await Bun.file(join(repositoryRoot, '.github/workflows/release-check.yml')).text(),
+) as { jobs: { 'release-check': { steps: { id?: string; run?: string }[] } } };
+const serialStep = releaseCheck.jobs['release-check'].steps.find((step) => step.id === 'check');
+if (!serialStep?.run) throw new Error('Missing serial check');
+const source = 'a'.repeat(40);
+const script = `GITHUB_OUTPUT="$(mktemp)"
+trap 'cat "$GITHUB_OUTPUT"; rm -f "$GITHUB_OUTPUT"' EXIT
+git() { echo "$CHECKOUT"; }
+bun() { test "$*" = "run release:check" && test "$RESULT" = success; }
+${serialStep.run}`;
+for (const [checkout, result, expected] of [
+  [source, 'success', true],
+  [source, 'failure', false],
+  ['b'.repeat(40), 'success', false],
+] as const) {
+  const child = spawnWithHangGuard(['bash', '-eo', 'pipefail', '-c', script], {
+    env: { ...rootScriptEnvironment(), CHECKOUT: checkout, RESULT: result, GITHUB_SHA: source },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  const [output, error, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  test(`serial release evidence with checkout ${checkout} and result ${result}`, () => {
+    expect(exitCode === 0, error).toBe(expected);
+    expect(output.trim()).toBe(expected ? `sha=${source}` : '');
+  });
+}
+
 const workflow = Bun.YAML.parse(
   await Bun.file(join(repositoryRoot, '.github/workflows/cinder-npm-release.yml')).text(),
 ) as { jobs: { verify: { steps: { run?: string }[] } } };

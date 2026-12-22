@@ -15,7 +15,7 @@ import { createContext } from 'svelte';
 import { optionalContext } from '@lostgradient/foundation/_internal/optional-context.ts';
 import type { Highlighter } from '@lostgradient/foundation/utilities/highlighter.ts';
 
-const [getCodeHighlighterContextStrict, setCodeHighlighterContextRaw] =
+const [getCodeHighlighterContextStrict, setCodeHighlighterContextRaw, hasCodeHighlighterContext] =
   createContext<Highlighter>();
 
 /**
@@ -38,4 +38,5 @@ export function setCodeHighlighterContext(highlighter: Highlighter): void {
  */
 export const getCodeHighlighterContext: () => Highlighter | undefined = optionalContext(
   getCodeHighlighterContextStrict,
+  hasCodeHighlighterContext,
 );

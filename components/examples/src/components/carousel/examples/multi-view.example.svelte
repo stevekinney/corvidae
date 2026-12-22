@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Multi-slide peek';
   export const description =
-    'slidesPerView shows more than one slide at once; the half slide at the edge shows there is more. A slide never narrows below 16rem, so a phone shows fewer slides, not cut-off words, and the next slide always peeks in.';
+    'slidesPerView shows more than one slide at once; the half slide at the edge shows there is more. On a narrow row, slides keep a readable width up to 16rem while leaving a peek at the next slide.';
 </script>
 
 <script lang="ts">

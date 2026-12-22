@@ -1298,7 +1298,9 @@ for (const width of [320, 375]) {
     // The control keeps 4px of room inside its scroll box for its focus ring, so it ends 4px short
     // of the rows' edge.
     expect(Math.abs(sort.selectRight - (sort.rowsRight - 4))).toBeLessThanOrEqual(1);
-    expect(sort.options.filter((option) => option.startsWith('Sort: ')).length).toBeGreaterThan(0);
+    expect(
+      sort.options.filter((option) => option.trim().endsWith(' ascending')).length,
+    ).toBeGreaterThan(0);
   });
 
   test(`Internal workflows stacks as flat rows at ${width} pixels`, async ({ page }) => {

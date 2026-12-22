@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
+import * as culori from 'culori';
 
 import { evaluateCssColor } from './css-color.ts';
 import { measurePairing } from './measure.ts';
@@ -67,6 +68,26 @@ describe('CSS color evaluation', () => {
     '--pair': 'light-dark(oklch(10% 0 0), oklch(90% 0 0))',
   };
 
+  it('reuses a literal nested in aliases without sharing mutable results', () => {
+    const calls = spyOn(culori, 'parse');
+    try {
+      const first = evaluateCssColor('var(--ink)', { '--ink': 'rgb(13 47 83)' }, light);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      const original = { ...first.color };
+      first.color.l = 9;
+      const second = evaluateCssColor(
+        'light-dark(var(--other), #fff)',
+        { '--other': 'rgb(13 47 83)' },
+        light,
+      );
+      expect(second).toEqual({ ok: true, color: original });
+      expect(calls).toHaveBeenCalledTimes(1);
+    } finally {
+      calls.mockRestore();
+    }
+  });
+
   it('follows var() aliases and keeps the literal value', () => {
     const result = evaluateCssColor('var(--alias)', properties, light);
     expect(result.ok && result.color.l).toBeCloseTo(0.2, 6);
@@ -108,6 +129,25 @@ describe('CSS color evaluation', () => {
 });
 
 describe('pairing measurement', () => {
+  it('re-resolves aliases, color modes and caller-mutated results', () => {
+    const properties = {
+      '--fg': 'var(--ink)',
+      '--ink': '#000',
+      '--bg': 'light-dark(#fff, #000)',
+    };
+    const first = measurePairing(pairing(), properties, light);
+    expect(first.status).toBe('measured');
+    if (first.status !== 'measured') return;
+    first.stack[1]!.rgb.r = 0;
+    properties['--ink'] = '#fff';
+    const changed = measurePairing(pairing(), properties, light);
+    const dark = measurePairing(pairing(), properties, { theme: 'dark' });
+    expect(changed).toEqual(measurePairing(pairing(), { ...properties }, light));
+    expect(dark).toEqual(measurePairing(pairing(), { ...properties }, { theme: 'dark' }));
+    expect(changed.status === 'measured' && changed.ratio).toBeCloseTo(1, 8);
+    expect(dark.status === 'measured' && dark.ratio).toBeGreaterThan(20);
+  });
+
   it('measures black on white at 21:1', () => {
     const result = measurePairing(pairing(), { '--fg': '#000', '--bg': '#fff' }, light);
     expect(result.status === 'measured' && result.ratio).toBeCloseTo(21, 6);

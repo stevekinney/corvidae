@@ -8,8 +8,11 @@
 
 import { describe, expect, it } from 'bun:test';
 
+import {
+  extractExampleMetadataFromSource,
+  unescapeStringLiteral,
+} from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
 import { listExampleFiles } from './example-files.test-support.ts';
-import { extractExampleMetadataFromSource, unescapeStringLiteral } from './example-metadata.ts';
 
 describe('extractExampleMetadataFromSource — title', () => {
   it('extracts a single-quoted title', () => {
@@ -79,6 +82,14 @@ describe('extractExampleMetadataFromSource — missing title', () => {
     // The export keyword is required; a local const must not be picked up.
     const source = `const title = 'Local only';`;
     expect(extractExampleMetadataFromSource(source).title).toBe('Untitled');
+  });
+
+  it('ignores commented-out metadata', () => {
+    expect(
+      extractExampleMetadataFromSource(
+        "// export const title = 'Old';\nexport const title = 'Current';",
+      ).title,
+    ).toBe('Current');
   });
 });
 

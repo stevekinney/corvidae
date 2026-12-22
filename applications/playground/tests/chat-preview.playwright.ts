@@ -55,6 +55,22 @@ test('Everything and Show > Chat keep the chosen state while the theme changes',
   await chooseState(frame, 'Transcript: a reply that is streaming');
   const streaming = frame.locator('[data-example="chat/transcript-streaming"] .cinder-chat');
   await expect(streaming).toContainText('Looking up order 4398');
+  const spinner = streaming.locator('.cinder-tool-call-rail__marker .cinder-spinner').first();
+  await expect(spinner).toBeVisible();
+  expect(
+    await spinner.evaluate((node) => {
+      const arc = node.querySelector('svg')!;
+      const original = arc.style.cssText;
+      try {
+        arc.style.animation = 'none';
+        arc.style.transform = 'rotate(45deg)';
+        const marker = node.parentElement!;
+        return marker.scrollWidth - marker.clientWidth;
+      } finally {
+        arc.style.cssText = original;
+      }
+    }),
+  ).toBeLessThanOrEqual(1);
   const color = await streaming.evaluate((element) => getComputedStyle(element).color);
   await selectContext(page, { colorMode: 'dark', motion: 'reduced' });
   await expect(streaming).toContainText('Looking up order 4398');
@@ -71,6 +87,10 @@ test('the Chat Playground can search, switch and restart a working example by ke
   const control = playground.locator('#chat-state');
   await expect(playground.locator('[data-example-preview-ready]')).toBeVisible();
   await expect(control).toContainText('Basic chat');
+  const widths = playground.getByRole('group', { name: 'Stage width' });
+  await widths.getByRole('button', { name: 'Mobile' }).click();
+  await expect(playground.locator('.dx-stage')).toHaveCSS('width', '375px');
+  await widths.getByRole('button', { name: 'Full' }).click();
   await control.press('Enter');
   const search = page.locator('#chat-state-search');
   await search.fill('zzzzz');
@@ -91,6 +111,53 @@ test('the Chat Playground can search, switch and restart a working example by ke
   await expect(playground).not.toContainText('Please summarize this order.');
 });
 
+test('interrupted tools follow their request and leave room for recovery', async ({ page }) => {
+  await page.goto('/theme-builder/preview?scene=component:chat');
+  for (const kind of ['changing', 'reading']) {
+    await chooseState(page, `Transcript: interrupted while a ${kind} tool ran`);
+    const chat = page.locator('.cinder-chat');
+    const rail = chat.locator('.cinder-tool-call-rail');
+    const reason = chat.locator('.chat-note__reason');
+    const retry = chat.getByRole('button', { name: 'Retry', exact: true });
+    await expect(rail).toBeVisible();
+    await expect(reason).toContainText(
+      kind === 'changing' ? 'may have run' : 'nothing was changed',
+    );
+    for (const width of [1280, 320]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      const layout = await chat.evaluate((element) => {
+        const bounds = (selector: string) =>
+          element.querySelector(selector)!.getBoundingClientRect();
+        const request = bounds('.chat-message-wrapper[data-role="user"] .chat-message-body');
+        const call = bounds('.cinder-tool-call-rail');
+        const note = bounds('.chat-note__reason');
+        const action = bounds('.chat-note__action');
+        return {
+          afterRequest: call.top >= request.bottom,
+          afterCall: note.top >= call.bottom,
+          belowNote: action.top >= note.bottom,
+        };
+      });
+      expect(layout.afterRequest).toBe(true);
+      expect(layout.afterCall).toBe(true);
+      if (width === 320) expect(layout.belowNote).toBe(true);
+    }
+    await retry.click();
+    if (kind === 'changing') {
+      const approve = page.getByRole('button', { name: 'Approve retry' });
+      await expect(approve).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(retry).toBeVisible();
+      await retry.click();
+      await approve.click();
+      await expect(chat).toContainText('You approved another refund attempt');
+    } else {
+      await expect(chat).toContainText('Order 4471 was delivered Monday');
+    }
+    await expect(retry).toHaveCount(0);
+  }
+});
+
 test('all discovered Chat states render individually at phone width', async ({ page }) => {
   await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto('/theme-builder/preview?scene=component:chat');
@@ -107,6 +174,14 @@ test('all discovered Chat states render individually at phone width', async ({ p
     return Math.abs(text.top + text.height / 2 - (icon.top + icon.height / 2));
   });
   expect(titleOffset).toBeLessThanOrEqual(1);
+  const searchLabel = sheet.locator('label[for="chat-state-search"]');
+  await expect(searchLabel).toBeVisible();
+  const title = sheet.locator('.cinder-popover__sheet-title');
+  const titleBox = await title.boundingBox();
+  const labelBox = await searchLabel.boundingBox();
+  expect(titleBox).not.toBeNull();
+  expect(labelBox).not.toBeNull();
+  expect(titleBox?.x).toBe(labelBox?.x);
   // The keyboard and pointer journeys above cover the picker. Keep this inventory in
   // the page so tracing does not take a DOM snapshot for every menu selection.
   const results = await page.evaluate(async (ids) => {
@@ -141,6 +216,31 @@ test('all discovered Chat states render individually at phone width', async ({ p
   }
 });
 
+test('Kitchen Sink controls keep their labels and keyboard targets at phone width', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto('/theme-builder/preview');
+  const settings = page.getByTestId('everything-settings');
+  const toggle = settings.getByRole('switch').first();
+  const label = settings.locator('label.cinder-toggle-field__label').first();
+  await expect(label).toHaveAttribute('for', (await toggle.getAttribute('id'))!);
+  const checked = await toggle.getAttribute('aria-checked');
+  await label.click();
+  await expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+
+  const thumb = settings.getByRole('slider').first();
+  const shadow = await thumb.evaluate((node) => getComputedStyle(node).boxShadow);
+  await thumb.hover();
+  await expect(thumb).not.toHaveCSS('box-shadow', shadow);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const prefixed = page.locator('.cinder-select__prefix:visible').first();
+  await expect(prefixed).toBeVisible();
+  const value = prefixed.locator('..').locator('.cinder-select__value');
+  await expect(value).toBeVisible();
+  expect(await value.evaluate((node) => node.clientWidth)).toBeGreaterThan(0);
+});
+
 test('enlarged Chat messages keep list items, step titles and suggested replies readable', async ({
   page,
 }) => {
@@ -160,6 +260,10 @@ test('enlarged Chat messages keep list items, step titles and suggested replies 
     ).toEqual([]);
   }
   await expectTextToFit('.message-content-preview ol li');
+  const timeline = chat.getByRole('log');
+  await expect
+    .poll(() => timeline.evaluate((node) => node.scrollHeight - node.clientHeight))
+    .toBeLessThanOrEqual(1);
   await chooseState(page, 'With reasoning and steps');
   await expectTextToFit('.chat-step-body');
   await expectTextToFit('.chat-reasoning-label');

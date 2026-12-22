@@ -174,6 +174,13 @@ test('B1: a token you changed ends on your value once your theme loads', async (
   await expect(
     page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
   ).toHaveText('oklch(45% 0.2 20)');
+  const row = page.locator('[data-token-path="accent.solid"]');
+  await expect(row).toHaveAttribute('aria-label', /, changed$/);
+  await expect
+    .poll(() =>
+      row.locator('.row__name').evaluate((name) => getComputedStyle(name, '::after').content),
+    )
+    .toBe('""');
 });
 
 test('B2: a derived color shows the color it resolves to, and follows its source', async ({
@@ -186,6 +193,9 @@ test('B2: a derived color shows the color it resolves to, and follows its source
     hover.evaluate((node) => getComputedStyle(node).getPropertyValue('--swatch'));
   const before = await swatch();
   expect(before).not.toBe('');
+  await chooseCategory(page, 'Foundations');
+  await chooseCategory(page, 'Colors');
+  await expect.poll(swatch).toBe(before);
   await applyAccent(page, 'oklch(0.45 0.2 20)');
   await expect.poll(swatch).not.toBe(before);
 });
@@ -213,6 +223,71 @@ async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boole
     .boundingBox())!;
   const height = page.viewportSize()!.height;
   return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
+}
+
+test('enlarged text leaves the focused value clear of the pinned actions in a short window', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 800, height: 450 });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const value = page.locator('#theme-builder-color-accent-solid-text');
+  await value.focus();
+  await expect(value).toBeFocused();
+  await expect.poll(() => valueFieldClear(page)).toBe(true);
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await value.press('Tab');
+  await expect(page.getByLabel('Apply to', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Apply to', { exact: true })).toBeInViewport({ ratio: 1 });
+  await resizeAndSettle(page, { width: 768, height: 450 });
+  await page.keyboard.press('Shift+Tab');
+  await expect(value).toBeFocused();
+  await expect.poll(() => valueFieldClear(page)).toBe(true);
+  await expect(value).toBeInViewport({ ratio: 1 });
+});
+
+for (const width of [768, 800]) {
+  test(`a short ${width}px window shows the selected color, its controls and a live preview together`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 450 });
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached();
+    await waitForPreviewApplied(page);
+
+    const value = page.locator('#theme-builder-color-accent-solid-text');
+    const apply = page.getByRole('button', { name: 'Apply', exact: true });
+    const scope = page.getByLabel('Apply to', { exact: true });
+    const scene = await previewFrame(page);
+    const project = scene.getByRole('heading', { name: 'Workspace overview' });
+    await expect(project).toBeInViewport({ ratio: 1 });
+    const selected = page.locator('[data-token-path="accent.solid"]');
+    await expect(selected).toBeInViewport({ ratio: 1 });
+    await expect(selected).toHaveCSS('border-radius', '0px');
+    await expect(selected.locator('.row__swatch')).toHaveCSS('border-radius', '0px');
+    await expect(selected).toHaveCSS('border-inline-start-style', 'solid');
+    const list = page.locator('[data-scroll-region="catalogue"]');
+    const rowBox = (await selected.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
+    expect(rowBox.x).toBe(listBox.x);
+    expect(Math.round(rowBox.width)).toBe(await list.evaluate((node) => node.clientWidth));
+    await expect(value).toBeInViewport({ ratio: 1 });
+    await expect(scope).toBeInViewport({ ratio: 1 });
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    expect(await valueFieldClear(page)).toBe(true);
+    const save = (await page.getByTestId('save-state').boundingBox())!;
+    const menu = (await page.getByTestId('theme-name').boundingBox())!;
+    expect(save.y).toBeLessThan(menu.y + menu.height);
+
+    await scope.selectOption('color-mode');
+    const color = 'oklch(0.45 0.2 20)';
+    await value.fill(color);
+    await expect(apply).toBeEnabled();
+    await apply.click();
+    await waitForPreviewApplied(page);
+    await expect(
+      page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
+    ).toHaveText('oklch(45% 0.2 20)');
+  });
 }
 
 for (const size of [
@@ -747,8 +822,8 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   const frame = await previewFrame(page);
   const address = frame.url();
   // A link is named, not followed.
-  await frame.getByRole('link', { name: 'Projects' }).first().click();
-  await expect(bar).toContainText('Link “Projects” uses');
+  await frame.getByRole('link', { name: 'Theme builder', exact: true }).first().click();
+  await expect(bar).toContainText('Link “Theme builder” uses');
   expect(frame.url()).toBe(address);
 
   // The primary button reads the accent: colors come first, and the rest wait behind Show all.

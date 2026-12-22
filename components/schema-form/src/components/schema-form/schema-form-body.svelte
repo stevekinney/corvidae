@@ -651,9 +651,9 @@
     data-cinder-empty={formState.arrayRows(field).length === 0 || undefined}
   >
     {#each formState.arrayRows(field) as row (row.key)}
-      {@const itemField = field.item
-        ? rebaseFieldPath(field.item, [...field.path, String(row.index)])
-        : undefined}
+      {const itemField = $derived(
+        field.item ? rebaseFieldPath(field.item, [...field.path, String(row.index)]) : undefined,
+      )}
       <div class="cinder-schema-form__array-item">
         {#if itemField}
           {@render renderField(itemField)}
@@ -736,8 +736,10 @@
      `null`. It sits at the inline end, beside the field's title or a row's own. -->
 {#snippet choiceControl(field: SchemaFormField)}
   {#if field.kind === 'choice'}
-    {@const active = choiceBranchForValue(field, getValueAtPath(formState.formValue, field.path))}
-    {@const [literalBranch, objectBranch] = field.fields}
+    {const active = $derived(
+      choiceBranchForValue(field, getValueAtPath(formState.formValue, field.path)),
+    )}
+    {const [literalBranch, objectBranch] = $derived(field.fields)}
     {#if rootChoiceVisible || field.path.length > 0}
       <SegmentedControl
         id="{fieldDomId(field)}-choice"
@@ -771,8 +773,10 @@
 <!-- What the chosen alternative adds under the choice: its fields, or a literal's own control. -->
 {#snippet choiceBody(field: SchemaFormField)}
   {#if field.kind === 'choice'}
-    {@const active = choiceBranchForValue(field, getValueAtPath(formState.formValue, field.path))}
-    {@const [, objectBranch] = field.fields}
+    {const active = $derived(
+      choiceBranchForValue(field, getValueAtPath(formState.formValue, field.path)),
+    )}
+    {const [, objectBranch] = $derived(field.fields)}
     {#if active === objectBranch}
       <div class="cinder-schema-form__choice-body">{@render renderFields(active.fields)}</div>
     {:else if active.options.length !== 1}
@@ -929,15 +933,15 @@
 {/snippet}
 
 {#snippet settingRow(field: SchemaFormField)}
-  {@const lone = loneField(field)}
-  {@const carried = lone ?? field}
-  {@const id = fieldDomId(carried)}
-  {@const rowId = lone ? `${id}-group` : id}
-  {@const error = fieldError(carried)}
-  {@const inline = INLINE_KINDS.has(carried.kind)}
-  {@const choiceLike = isChoiceLike(carried)}
-  {@const identifier = rowIdentifier(field)}
-  {@const description = field.description ?? lone?.description}
+  {const lone = $derived(loneField(field))}
+  {const carried = $derived(lone ?? field)}
+  {const id = $derived(fieldDomId(carried))}
+  {const rowId = $derived(lone ? `${id}-group` : id)}
+  {const error = $derived(fieldError(carried))}
+  {const inline = $derived(INLINE_KINDS.has(carried.kind))}
+  {const choiceLike = $derived(isChoiceLike(carried))}
+  {const identifier = $derived(rowIdentifier(field))}
+  {const description = $derived(field.description ?? lone?.description)}
   <div
     class="cinder-schema-form__setting"
     data-cinder-field={field.key}
@@ -992,8 +996,8 @@
      row's control column, and its row names it, so the control is named for assistive technology
      only, as a group's lone field is in a row of the form's own. -->
 {#snippet rootControl()}
-  {@const carried = rootCarried}
-  {@const id = fieldDomId(carried)}
+  {const carried = $derived(rootCarried)}
+  {const id = $derived(fieldDomId(carried))}
   <div
     class="cinder-schema-form__root-control"
     oninput={INLINE_KINDS.has(carried.kind)
@@ -1017,10 +1021,11 @@
 <!-- What a hosted root draws where the form is mounted, under the host row's text: the fields of a
      group with several, the fields a chosen alternative adds, and a lone field's own message. -->
 {#snippet rootBody()}
-  {@const carried = rootCarried}
-  {@const id = fieldDomId(carried)}
-  {@const error =
-    carried === model.field && carried.kind === 'object' ? undefined : fieldError(carried)}
+  {const carried = $derived(rootCarried)}
+  {const id = $derived(fieldDomId(carried))}
+  {const error = $derived(
+    carried === model.field && carried.kind === 'object' ? undefined : fieldError(carried),
+  )}
   {#if error && !literalControlShown(carried)}
     <p id="{id}-error" class="cinder-schema-form__error" aria-live="polite" tabindex="-1">
       {error}
@@ -1044,17 +1049,17 @@
 {/snippet}
 
 {#snippet renderField(field: SchemaFormField)}
-  {@const id = fieldDomId(field)}
-  {@const error = fieldError(field)}
-  {@const span = spanOf(field)}
-  {@const labelledProps = {
+  {const id = $derived(fieldDomId(field))}
+  {const error = $derived(fieldError(field))}
+  {const span = $derived(spanOf(field))}
+  {const labelledProps = $derived({
     label: textOf(field),
     // `description`/`error` are optional `string` props (no `| undefined`), and
     // exactOptionalPropertyTypes rejects passing an explicit `undefined`. Spread
     // them only when present so the control sees the prop omitted, not undefined.
     ...(field.description !== undefined ? { description: field.description } : {}),
     ...(error !== undefined ? { error } : {}),
-  }}
+  })}
 
   {#if isChoiceLike(field)}
     <!-- Flat, in the page's own rhythm: the title and its control share one line (the control at the

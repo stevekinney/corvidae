@@ -449,7 +449,7 @@
 </script>
 
 {#snippet optionRow(option: SelectOption<T>, index: number)}
-  {@const selected = option.value === value}
+  {const selected = $derived(option.value === value)}
   <!-- Keyboard selection happens on the trigger (aria-activedescendant), so the option itself takes only the pointer. -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <li

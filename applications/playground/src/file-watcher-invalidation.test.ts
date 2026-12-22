@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { afterAll, describe, expect, it, spyOn } from 'bun:test';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 
@@ -11,10 +11,18 @@ import {
 import {
   classifyPackageSourceChange,
   invalidateCachesForChange,
+  isDecisionsSource,
+  isGuidanceSource,
+  isTokenSource,
+  scheduleRebuild,
+  seedTypeSourceSnapshots,
+  setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
 } from './file-watcher.ts';
-import { getRebuildGeneration } from './rebuild-generation.ts';
+import { REPOSITORY_ROOT } from './playground-paths.ts';
+import { getDocumentGeneration, getRebuildGeneration } from './rebuild-generation.ts';
+import { sseClients } from './sse-broadcast.ts';
 import { useSyntheticSources } from './synthetic-component-sources.test-support.ts';
 
 // The watcher watches the packages the playground documents, so these cases run it over the three
@@ -26,6 +34,55 @@ afterAll(() => restore());
 const documentedSources = componentSources();
 
 describe('invalidateCachesForChange', () => {
+  it('recognizes token, guidance and decision inputs without treating generated output as input', () => {
+    expect(
+      isTokenSource(join(REPOSITORY_ROOT, 'components/tokens/src/tokens/sets/colors.tokens.json')),
+    ).toBe(true);
+    expect(
+      isTokenSource(join(REPOSITORY_ROOT, 'components/tokens/src/tokens/registry.generated.json')),
+    ).toBe(false);
+    expect(
+      isGuidanceSource(
+        join(synthetic.cinder.packageRoot, 'scripts/design-system/assets/brand-book.md'),
+      ),
+    ).toBe(true);
+    expect(
+      isGuidanceSource(
+        join(synthetic.cinder.packageRoot, 'scripts/design-system/assets/archetypes/browse.html'),
+      ),
+    ).toBe(true);
+    expect(isDecisionsSource(join(REPOSITORY_ROOT, 'components/ui.decisions.json'))).toBe(true);
+  });
+  it('preserves document builds only when the emitted runtime code is unchanged', async () => {
+    const path = join(synthetic.editor.packageRoot, 'watcher-types-fixture.types.ts');
+    try {
+      writeFileSync(path, 'export const value = 1; export type Label = string;');
+      seedTypeSourceSnapshots([path]);
+      writeFileSync(path, 'export const value = 1; export type Label = number;');
+      const initial = getDocumentGeneration();
+      scheduleRebuild({ kind: 'components' }, path);
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial);
+
+      writeFileSync(path, 'export type Label = number;');
+      scheduleRebuild({ kind: 'components' }, path);
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial + 1);
+
+      scheduleRebuild({ kind: 'components' }, path);
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'view.svelte'));
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial + 2);
+
+      scheduleRebuild({ kind: 'components' }, path);
+      scheduleRebuild({ kind: 'components' });
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial + 3);
+    } finally {
+      rmSync(path, { force: true });
+      seedTypeSourceSnapshots([]);
+    }
+  });
   // A watched `components.json` edit adds a component or renames an export. If the
   // export names read before the edit survived the invalidation, the next page
   // bundle would write a shim for an export that no longer exists, or fail to find
@@ -107,6 +164,209 @@ describe('startWatcher with watch events that carry no filename', () => {
   // there reaches, so a missing name must widen the invalidation, never drop the event.
   type WatchCallback = (event: string, filename: string | null) => void;
 
+  it('watches token, guidance and decision sources and keeps their paths in one batch', async () => {
+    const callbacks = new Map<string, WatchCallback>();
+    const watchers = startWatcher(((path: string, ...rest: unknown[]) => {
+      callbacks.set(path, rest.find((argument) => typeof argument === 'function') as WatchCallback);
+      return { close() {} };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    let paths: ReadonlySet<string> | undefined;
+    setViewRefresher(async (change) => {
+      paths = change.paths;
+    });
+    try {
+      const tokens = join(REPOSITORY_ROOT, 'components/tokens/src/tokens');
+      const core = synthetic.cinder.packageRoot;
+      const components = join(REPOSITORY_ROOT, 'components');
+      callbacks.get(tokens)!('change', 'sets/colors.tokens.json');
+      callbacks.get(core)!('change', 'README.md');
+      callbacks.get(components)!('change', 'ui.decisions.json');
+      await waitForPendingRebuild();
+      expect(paths).toEqual(
+        new Set([
+          join(tokens, 'sets/colors.tokens.json'),
+          join(core, 'README.md'),
+          join(components, 'ui.decisions.json'),
+        ]),
+      );
+    } finally {
+      setViewRefresher(null);
+      for (const watcher of watchers) watcher.close();
+    }
+  });
+
+  it('rebinds source watchers when a family joins or leaves core dependencies', async () => {
+    const watched: Array<{ path: string; callback: WatchCallback; closed: boolean }> = [];
+    const watchers = startWatcher(((path: string, ...rest: unknown[]) => {
+      const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
+      const entry = { path, callback, closed: false };
+      watched.push(entry);
+      return {
+        close() {
+          entry.closed = true;
+        },
+      };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    const packagePath = join(synthetic.cinder.packageRoot, 'package.json');
+    const original = readFileSync(packagePath, 'utf8');
+    const family = join(dirname(synthetic.cinder.packageRoot), 'watcher-family');
+    const source = join(family, 'src');
+    const callback = watched.find((entry) => entry.path === synthetic.cinder.packageRoot)!.callback;
+    try {
+      mkdirSync(join(source, 'components'), { recursive: true });
+      writeFileSync(
+        join(family, 'package.json'),
+        JSON.stringify({ name: '@lostgradient/watcher-family' }),
+      );
+      const manifest = JSON.parse(original);
+      manifest.dependencies['@lostgradient/watcher-family'] = 'workspace:*';
+      writeFileSync(packagePath, JSON.stringify(manifest));
+      callback('change', 'package.json');
+      await waitForPendingRebuild();
+      expect(watched.some((entry) => entry.path === source && !entry.closed)).toBe(true);
+      writeFileSync(packagePath, original);
+      callback('change', 'package.json');
+      await waitForPendingRebuild();
+      expect(watched.some((entry) => entry.path === source && !entry.closed)).toBe(false);
+    } finally {
+      writeFileSync(packagePath, original);
+      rmSync(family, { recursive: true, force: true });
+      for (const watcher of watchers) watcher.close();
+    }
+  });
+
+  it('discards an older staged document and publishes only the newest one', async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const firstFinished = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const published: number[] = [];
+    const discarded: number[] = [];
+    let calls = 0;
+    setViewRefresher(async (_change, _generation, requiresBuild) => {
+      expect(requiresBuild).toBe(true);
+      const call = ++calls;
+      if (call === 1) {
+        started();
+        await firstFinished;
+      }
+      return {
+        publish: () => {
+          published.push(call);
+          return undefined;
+        },
+        discard: async () => {
+          discarded.push(call);
+        },
+      };
+    });
+    try {
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.svelte'));
+      await firstStarted;
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'second.svelte'));
+      release();
+      await waitForPendingRebuild();
+      expect(discarded).toEqual([1]);
+      expect(published).toEqual([2]);
+    } finally {
+      setViewRefresher(null);
+    }
+  });
+
+  it('reports a failed refresh and reloads when a valid edit repairs it', async () => {
+    let controller!: ReadableStreamDefaultController<string>;
+    const events = new ReadableStream<string>({
+      start(stream) {
+        controller = stream;
+        sseClients.add(controller);
+      },
+    }).getReader();
+    const consoleError = spyOn(console, 'error').mockImplementation(() => {});
+    let fail = true;
+    setViewRefresher(async () => {
+      if (fail) throw new Error('invalid metadata');
+    });
+    try {
+      const documentGeneration = getDocumentGeneration();
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
+      await waitForPendingRebuild();
+      const failure = await events.read();
+      expect(failure.value).toBe('event: refresh-error\ndata: "invalid metadata"\n\n');
+      expect(getDocumentGeneration()).toBe(documentGeneration);
+      fail = false;
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
+      await waitForPendingRebuild();
+      const reload = await events.read();
+      expect(reload.value).toBe('event: shell-reload\ndata: {}\n\n');
+      expect(getDocumentGeneration()).toBe(documentGeneration + 1);
+    } finally {
+      setViewRefresher(null);
+      sseClients.delete(controller);
+      consoleError.mockRestore();
+      await events.cancel();
+    }
+  });
+
+  it('carries unsettled paths into a newer refresh', async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const firstFinished = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const batches: ReadonlySet<string>[] = [];
+    setViewRefresher(async (change) => {
+      batches.push(change.paths);
+      if (batches.length === 1) {
+        started();
+        await firstFinished;
+      }
+    });
+    scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
+    await firstStarted;
+    scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'second.ts'));
+    release();
+    await waitForPendingRebuild();
+    expect(batches).toHaveLength(2);
+    expect(batches[1]).toEqual(
+      new Set([
+        join(synthetic.editor.packageRoot, 'first.ts'),
+        join(synthetic.editor.packageRoot, 'second.ts'),
+      ]),
+    );
+    setViewRefresher(null);
+  });
+
+  it('retains distinct component and example paths across overlapping saves', async () => {
+    let paths: ReadonlySet<string> | undefined;
+    setViewRefresher(async (change) => {
+      paths = change.paths;
+    });
+    const watched: { path: string; callback: WatchCallback }[] = [];
+    startWatcher(((path: string, ...rest: unknown[]) => {
+      const callback = rest.find((argument) => typeof argument === 'function') as WatchCallback;
+      watched.push({ path, callback });
+      return { close() {} };
+    }) as unknown as Parameters<typeof startWatcher>[0]);
+    const root = synthetic.editor.componentsRoot;
+    const entry = watched.find(({ path }) => !relative(path, root).startsWith('..'))!;
+    const component = join(relative(entry.path, root), 'button', 'button.svelte');
+    const example = join(relative(entry.path, root), 'button', 'examples', 'basic.example.svelte');
+    const before = await waitForPendingRebuild();
+    entry.callback('change', component);
+    entry.callback('change', example);
+    entry.callback('rename', component);
+    expect(await waitForPendingRebuild()).toBe(before + 1);
+    expect(paths).toEqual(new Set([join(entry.path, component), join(entry.path, example)]));
+    setViewRefresher(null);
+  });
+
   function registerFakeWatchers(): { callbacks: WatchCallback[] } {
     const callbacks: WatchCallback[] = [];
     const fakeWatch = ((_path: string, ...rest: unknown[]) => {
@@ -142,15 +402,24 @@ describe('startWatcher with watch events that carry no filename', () => {
 
   it('invalidates when any watched tree reports a change without naming the file', async () => {
     const { callbacks } = registerFakeWatchers();
+    let unknown = false;
+    let tokenChanged = false;
+    setViewRefresher(async (change) => {
+      unknown = change.unknown;
+      tokenChanged = change.tokenChanged;
+    });
     expect(callbacks.length).toBeGreaterThan(0);
 
-    for (const callback of callbacks) {
+    for (const callback of callbacks.slice()) {
       const before = await waitForPendingRebuild();
       callback('change', null);
       const after = await waitForPendingRebuild();
       expect(after).toBeGreaterThan(before);
       expect(getRebuildGeneration()).toBe(after);
+      expect(unknown).toBe(true);
+      expect(tokenChanged).toBe(true);
     }
+    setViewRefresher(null);
   });
 });
 
@@ -231,14 +500,15 @@ describe('startWatcher and the metadata files that change what every page shows'
     }
   });
 
-  // A package root holds its README, tests, and build output; none of them changes what a page
-  // shows.
-  it('ignores a change to any other file in a watched metadata directory', async () => {
+  it('watches only the core README for guidance and ignores unrelated package files', async () => {
     const { callbackByPath } = startWithFakeWatch();
 
     for (const source of documentedSources) {
       const onPackageRootChange = callbackByPath.get(source.packageRoot);
-      expect(await invalidates(onPackageRootChange!, 'change', 'README.md')).toBe(false);
+      expect(await invalidates(onPackageRootChange!, 'change', 'README.md')).toBe(
+        source.packageRoot === synthetic.cinder.packageRoot,
+      );
+      expect(await invalidates(onPackageRootChange!, 'change', 'CHANGELOG.md')).toBe(false);
       expect(await invalidates(onPackageRootChange!, 'rename', '.tmp-package.json')).toBe(false);
     }
   });

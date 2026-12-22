@@ -23,7 +23,8 @@ export type ButtonGroupContext = {
   readonly groupId: string;
 };
 
-const [getButtonGroupContextStrict, setButtonGroupContextRaw] = createContext<ButtonGroupContext>();
+const [getButtonGroupContextStrict, setButtonGroupContextRaw, hasButtonGroupContext] =
+  createContext<ButtonGroupContext>();
 
 export function setButtonGroupContext(context: ButtonGroupContext): void {
   setButtonGroupContextRaw(context);
@@ -35,4 +36,5 @@ export function setButtonGroupContext(context: ButtonGroupContext): void {
  */
 export const getButtonGroupContext: () => ButtonGroupContext | undefined = optionalContext(
   getButtonGroupContextStrict,
+  hasButtonGroupContext,
 );

@@ -10,8 +10,24 @@
     "Telling a person that the thing they asked for doesn't exist, using the neutral tone."
   ],
   "avoidWhen": [
-    { "reason": "Communicating that a region has no data — use empty-state instead." },
-    { "reason": "Reporting the result of a just-completed action — use alert or toast-region." }
+    {
+      "reason": "Communicating that a region has no data — use empty-state instead."
+    },
+    {
+      "reason": "Reporting the result of a just-completed action — use alert or toast-region."
+    }
   ],
-  "related": ["alert", "empty-state", "banner"]
+  "related": ["alert", "empty-state", "banner"],
+  "exampleOrder": [
+    "with-retry",
+    "without-retry",
+    "with-actions",
+    "with-remediation",
+    "remediation-not-retryable",
+    "bordered-row-with-action",
+    "warning",
+    "not-found",
+    "under-header",
+    "compact"
+  ]
 }

@@ -3717,6 +3717,23 @@
   }
 
   /* Timeline / Message Area */
+  /* At phone widths the hover tray opens below the final message. Preserve space at
+     the scroll boundary so Copy and Quote have room for their focus rings. Earlier
+     turns can share this space with the following message. Touch rows reserve it
+     themselves because their actions are always visible. */
+  @media (max-width: 480px) and (hover: hover) and (pointer: fine) {
+    .chat-timeline:has(
+      > :global(
+        .chat-message-wrapper:nth-last-child(1 of .chat-message-wrapper)
+          > .chat-message-footer
+          .chat-message-actions
+          > *
+      )
+    ) {
+      --_chat-trailing-actions: calc(var(--cinder-touch-target-min) + var(--cinder-space-1));
+    }
+  }
+
   .chat-timeline {
     position: relative;
     /* A stacking context of its own: a message line's z-index (chat-message.svelte) lifts its
@@ -3733,7 +3750,8 @@
      * transcript's end too, so its actions are never dimmed at rest, at its true end or at the
      * smallest scroll that clears it (`useChatAutoScroll`); 0 where nothing fades. */
     padding-block-end: calc(
-      var(--cinder-chat-timeline-padding) + var(--_chat-timeline-clear-end, 0px)
+      var(--cinder-chat-timeline-padding) + var(--_chat-timeline-clear-end, 0px) +
+        var(--_chat-trailing-actions, 0px)
     );
     /* A header the host lays over the top of the transcript (so the transcript scrolls under it)
      * names its height here: the first row starts clear of it, and a row scrolled to rests
@@ -4488,7 +4506,8 @@
         var(--cinder-chat-narrow-padding) + var(--_cinder-chat-overlay-inset-start)
       );
       padding-block-end: calc(
-        var(--cinder-chat-narrow-padding) + var(--_chat-timeline-clear-end, 0px)
+        var(--cinder-chat-narrow-padding) + var(--_chat-timeline-clear-end, 0px) +
+          var(--_chat-trailing-actions, 0px)
       );
       --_cinder-chat-row-gap: var(--cinder-chat-narrow-gap);
     }

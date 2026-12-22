@@ -32,7 +32,7 @@
      never half of a surrogate pair. -->
 {#snippet run(piece: string, final: boolean)}
   {#if final}
-    {@const characters = Array.from(piece)}
+    {const characters = $derived(Array.from(piece))}
     {characters.slice(0, -1).join('')}<span class="cinder-copyable-value__end"
       >{characters.at(-1) ?? ''}<span class="cinder-copyable-value__control"
         ><CopyButton

@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic input';
-  export const description = 'Text input with label and bound value.';
+  export const description =
+    'Text input with a label, a bound value, and a 44px minimum height on touch. The input keeps this touch minimum when paired with an addon.';
 </script>
 
 <script lang="ts">

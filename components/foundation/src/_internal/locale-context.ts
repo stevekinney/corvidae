@@ -11,11 +11,14 @@ export type LocaleContext = {
   readonly direction: TextDirection | undefined;
 };
 
-const [getLocaleContextStrict, setLocaleContextRaw] = createContext<LocaleContext>();
+const [getLocaleContextStrict, setLocaleContextRaw, hasLocaleContext] =
+  createContext<LocaleContext>();
 
 export function setLocaleContext(context: LocaleContext): void {
   setLocaleContextRaw(context);
 }
 
-export const getLocaleContext: () => LocaleContext | undefined =
-  optionalContext(getLocaleContextStrict);
+export const getLocaleContext: () => LocaleContext | undefined = optionalContext(
+  getLocaleContextStrict,
+  hasLocaleContext,
+);

@@ -422,10 +422,15 @@ async function openInTheme(page: Page, theme: Theme): Promise<void> {
  * is read back as the sRGB it paints. A selector ending in ` @border` reads that element's
  * top border, painted over its own background.
  */
-function paintedPairs(
+async function paintedPairs(
   page: Page,
   pairs: ReadonlyArray<readonly [string, string]>,
 ): Promise<ReadonlyArray<readonly [Rgb, Rgb]>> {
+  // The fixture imports its scenes asynchronously. At window load the page can still be empty.
+  const selectors = new Set(pairs.flat().map((selector) => selector.replace(/ @border$/u, '')));
+  await Promise.all(
+    [...selectors].map((selector) => page.locator(selector).first().waitFor({ state: 'visible' })),
+  );
   return page.evaluate(
     ({ pairs }) => {
       const canvas = document.createElement('canvas');
@@ -438,9 +443,10 @@ function paintedPairs(
       const painted = (selector: string): [number, number, number] => {
         const border = selector.endsWith(' @border');
         const element = document.querySelector(border ? selector.slice(0, -8) : selector);
+        if (!element) throw new Error(`Missing paint target: ${selector}`);
         const layers: string[] = [];
-        if (border && element !== null) layers.push(getComputedStyle(element).borderTopColor);
-        for (let node = element; node !== null; node = node.parentElement) {
+        if (border) layers.push(getComputedStyle(element).borderTopColor);
+        for (let node: Element | null = element; node !== null; node = node.parentElement) {
           const color = getComputedStyle(node).backgroundColor;
           layers.unshift(color);
           if (opaque(color)) break;

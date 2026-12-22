@@ -231,10 +231,7 @@ describe('GuidanceRegion', () => {
   test('canonical example claims welcome guidance from its descendant', () => {
     const example = JSON.parse(
       readFileSync(
-        new URL(
-          '../../../../guidance-region/src/components/guidance-region/guidance-region.examples.json',
-          import.meta.url,
-        ),
+        new URL('../../../../core/.metadata/guidance-region/examples.json', import.meta.url),
         'utf8',
       ),
     ).examples[0].code as string;

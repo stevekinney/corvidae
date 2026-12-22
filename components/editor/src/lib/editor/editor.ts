@@ -1,4 +1,4 @@
-import { $inputRule, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { $inputRule, $prose, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
@@ -380,8 +380,8 @@ export async function createEditor(
     { history },
     { listener, listenerCtx },
     { placeholderPlugin },
-    { clipboardPlugin },
-    { linkInputRulePlugin },
+    { createClipboardPlugin },
+    { createLinkInputRule },
     { markRule },
   ] = await Promise.all([
     import('@milkdown/kit/core'),
@@ -466,8 +466,10 @@ export async function createEditor(
     listener,
     commonmark,
     gfm,
-    linkInputRulePlugin,
-    clipboardPlugin,
+    // Register with the schema that was loaded above. A second dynamic import here
+    // yields to another browser task while Milkdown is waiting for the editor state.
+    $inputRule((ctx) => createLinkInputRule(ctx.get(core.schemaCtx))),
+    $prose((ctx) => createClipboardPlugin(ctx, core)),
     history,
     placeholderPlugin,
     createEditorKeymapWithCallbacks(onlinkshortcut, onCommentShortcut),

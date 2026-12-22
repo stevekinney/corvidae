@@ -1,23 +1,15 @@
-import { cinderThemeBase } from './shell-app/theme-builder-base.ts';
-import { createEnvelope } from './shell-app/theme-envelope.ts';
-import { createRuntimeEvaluator } from './shell-app/theme-runtime-evaluator.ts';
-
 /**
  * Evaluates Cinder's shipped theme once, at build time, and fills `theme-shipped-values.ts`
  * with it, so the theme builder's server-rendered page already shows Cinder's values.
  */
-export async function shippedThemeValuesPlugin(): Promise<Bun.BunPlugin> {
-  const evaluator = createRuntimeEvaluator();
-  const envelope = createEnvelope('shipped', 'Cinder default', cinderThemeBase());
-  const values: Record<string, Record<string, string>> = {};
-  for (const colorMode of ['light', 'dark'] as const) {
-    const result = await evaluator.evaluate(envelope, 0, `${colorMode}/default`);
-    if (!result.ok) {
-      throw new Error(`Cinder's shipped theme does not evaluate in ${colorMode} mode.`);
-    }
-    values[colorMode] = Object.fromEntries(
-      result.properties.map(({ name, value }) => [name, value]),
-    );
+export async function shippedThemeValuesPlugin(
+  candidate?: Record<string, Record<string, string>>,
+): Promise<Bun.BunPlugin> {
+  let values = candidate;
+  if (values === undefined) {
+    const { evaluateShippedTokenValues } =
+      await import('../../../components/tokens/scripts/tokens/generate.ts');
+    values = await evaluateShippedTokenValues();
   }
   const contents = `export const SHIPPED_THEME_VALUES = ${JSON.stringify(values)};`;
   return {

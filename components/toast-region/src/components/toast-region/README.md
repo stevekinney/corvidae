@@ -11,7 +11,7 @@ ToastRegion provides live toast notifications and a `useToast()` controller for 
 
 <ToastRegion>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <Button
       label="Show swipe toast"
       onclick={() =>
