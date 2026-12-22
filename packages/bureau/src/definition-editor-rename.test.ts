@@ -4,8 +4,12 @@
  */
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { definitionDigest } from './definition-editor.ts';
+import { agentFileDirectory } from './sources/agent-file-directory.ts';
 import {
   agentDefinition,
   ALICE,
@@ -19,13 +23,18 @@ import {
 import { createMemoryDefinitionSource } from './testing/memory-definition-source.test-support.ts';
 
 const worlds: EditorWorld[] = [];
+const directories: string[] = [];
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.dispose();
+  for (const directory of directories.splice(0)) {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 /** A Bureau that may rename, over an agent source whose next delete or write can be refused. */
-async function start() {
+async function start(agents?: ReturnType<typeof createMemoryDefinitionSource<'agent'>>['source']) {
   const agentSource = createMemoryDefinitionSource('agent', { tools: {} });
+  const base = agents ?? agentSource.source;
   let failing: 'write' | 'delete' | undefined;
   const refuse = (operation: 'write' | 'delete') => {
     if (failing !== operation) return;
@@ -45,14 +54,14 @@ async function start() {
     },
   };
   const source: typeof agentSource.source = {
-    ...agentSource.source,
+    ...base,
     write: async (...parameters) => {
       refuse('write');
-      return agentSource.source.write(...parameters);
+      return base.write(...parameters);
     },
     delete: async (...parameters) => {
       refuse('delete');
-      return agentSource.source.delete(...parameters);
+      return base.delete(...parameters);
     },
   };
   const world = await openEditorWorld({
@@ -230,6 +239,29 @@ describe('renaming a saved agent', () => {
     release();
     await late;
     expect(await editorOf()).toEqual(person(ALICE));
+  });
+
+  it.each([
+    ['', undefined],
+    [' with edits', 'Read carefully.'],
+  ])('names the renamer of an agent with a reference document, renamed%s', async (_name, edit) => {
+    // Only the directory source writes a reference document.
+    const directory = await mkdtemp(join(tmpdir(), 'bureau-editor-'));
+    directories.push(directory);
+    const { world, editorOf } = await start(agentFileDirectory(directory, { tools: {} }));
+    const { agents } = world.bureau;
+    const hash = async () => (await agents.detail('researcher'))!.definitionHash!;
+    await agents.addReference('researcher', 'notes', 'Read this.\n', {
+      expectedHash: await hash(),
+      savedBy: ALICE,
+    });
+    const detail = (await agents.detail('researcher'))!;
+    await agents.rename('researcher', 'scholar', {
+      expectedHash: detail.definitionHash!,
+      actor: BOB,
+      ...(edit === undefined ? {} : { definition: { ...detail.definition!, instructions: edit } }),
+    });
+    expect(await editorOf()).toEqual(person(BOB));
   });
 
   it('leaves no editor when the change stops before the editor is written', async () => {
