@@ -17,13 +17,12 @@
       exampleVersions: Readonly<Record<string, string>>;
     };
   } = $props();
-  let refreshError = $state<string | null>(null);
+  let refreshError = $state(false);
   const liveReloadEvents = {
     reload: () => window.location.reload(),
     'shell-reload': () => window.location.reload(),
-    'refresh-error': (event: MessageEvent) => {
-      const message: unknown = JSON.parse(event.data);
-      refreshError = typeof message === 'string' ? message : 'The playground could not refresh.';
+    'refresh-error': () => {
+      refreshError = true;
     },
   };
 
@@ -76,7 +75,9 @@
     },
   )}
 >
-  {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
+  {#if refreshError}<p role="alert">
+      Could not refresh the preview. Check the development server output.
+    </p>{/if}
   {#if scene !== undefined}
     {#key scene}
       <ThemePreviewDocument

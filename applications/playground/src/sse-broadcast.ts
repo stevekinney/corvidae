@@ -10,6 +10,17 @@ export function getLiveRevision(): number {
   return liveRevision;
 }
 
+/** A superseded document keeps the revision it had before the new graph was published. */
+export function createDocumentRevision() {
+  let retired: number | undefined;
+  return {
+    read: () => retired ?? getLiveRevision(),
+    retire: () => {
+      retired ??= getLiveRevision();
+    },
+  };
+}
+
 /**
  * Whether the server is watching its sources, and so has a `/events` stream worth
  * subscribing to. Only a running dev server turns this on (`startServer`); the

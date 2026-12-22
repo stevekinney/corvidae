@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { getLiveRevision, handleEventsRoute, triggerReload } from './sse-broadcast.ts';
+import {
+  createDocumentRevision,
+  getLiveRevision,
+  handleEventsRoute,
+  triggerReload,
+} from './sse-broadcast.ts';
 
 const text = (value: unknown) =>
   value instanceof Uint8Array ? new TextDecoder().decode(value) : String(value);
@@ -30,6 +35,25 @@ test('a current subscriber waits for the next publication', async () => {
     triggerReload('shell-reload');
     const reload = await reader.read();
     expect(text(reload.value)).toContain('event: shell-reload');
+  } finally {
+    await reader.cancel();
+  }
+});
+
+test('a superseded document retains its old revision when its load starts late', async () => {
+  const selected = createDocumentRevision();
+  const renderedRevision = selected.read();
+  selected.retire();
+  triggerReload();
+  expect(selected.read()).toBe(renderedRevision);
+  const response = handleEventsRoute(
+    new URL(`https://example.test/events?revision=${selected.read()}`),
+  );
+  const reader = response.body!.getReader();
+  try {
+    await reader.read();
+    const reload = await reader.read();
+    expect(text(reload.value)).toContain('event: reload');
   } finally {
     await reader.cancel();
   }

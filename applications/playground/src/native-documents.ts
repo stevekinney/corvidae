@@ -22,7 +22,7 @@ import {
 } from './playground-paths.ts';
 import { getDocumentGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
-import { getLiveRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
+import { createDocumentRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
 import { shippedThemeValuesPlugin } from './theme-shipped-values-plugin.ts';
 
@@ -56,6 +56,7 @@ export function createNativeDocuments(
     themeValues?: Record<string, Record<string, string>>;
   };
   async function buildDocuments(loaderOptions?: StageOptions) {
+    const revision = createDocumentRevision();
     const mode =
       prerendering || readEnvironmentConfiguration().nodeEnv === 'production'
         ? 'production'
@@ -169,13 +170,13 @@ export function createNativeDocuments(
     const platform: DocumentServices = {
       ...services,
       liveReload: () => !prerendering && isLiveReloadAdvertised(),
-      liveRevision: getLiveRevision,
+      liveRevision: () => revision.read(),
       exampleVersions: updates.versions,
       loadComponent: async (url, name) => {
         for (;;) {
-          const liveRevision = getLiveRevision();
+          const liveRevision = revision.read();
           const data = await services.loadComponent(url, name);
-          if (liveRevision !== getLiveRevision()) continue;
+          if (liveRevision !== revision.read()) continue;
           return data === null
             ? null
             : {
@@ -230,6 +231,7 @@ export function createNativeDocuments(
       facadeOutputs,
       exampleSources,
       updates,
+      retire: () => revision.retire(),
       async dispose() {
         await Promise.all([application.dispose(), updates.dispose()]);
       },
@@ -243,6 +245,7 @@ export function createNativeDocuments(
 
   function publish(documents: Documents, revision: number): Promise<void> | undefined {
     const retired = previous;
+    current?.documents.retire();
     previous = current?.documents;
     current = { revision, documents };
     return retired?.dispose();
