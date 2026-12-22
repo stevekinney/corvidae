@@ -199,7 +199,7 @@ try {
 
   await Promise.all([
     copyFile(join(repositoryRoot, 'LICENSE'), join(staging, 'LICENSE')),
-    copyFile(join(workspaceRoot, 'README.md'), join(staging, 'README.md')),
+    copyFile(join(workspaceRoot, 'README.public.md'), join(staging, 'README.md')),
     Bun.write(
       join(staging, 'package.json'),
       JSON.stringify({
