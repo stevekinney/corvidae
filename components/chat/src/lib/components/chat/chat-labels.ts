@@ -153,6 +153,8 @@ export type ChatLabels = {
   attachmentFailureUnsupportedMany: (count: number) => string;
   /** Host-overridable text, built from its argument. */
   attachmentFailureUnknownMany: (count: number) => string;
+  /** Explains how to inspect each file when the failures have different causes. */
+  attachmentFailureDetailsHint: string;
   /** The action when every failed file can be tried again. Default `Retry all`. */
   retryAllAttachments: string;
   /** The action that tries again the `count` failed files that can be, while others cannot. Default `Retry 2`. */
@@ -242,6 +244,10 @@ export type ChatLabels = {
   followUpDiscardText: (count: number, reason: 'stopped' | 'failed') => string;
 };
 
+function fileCount(count: number): string {
+  return `${count}\u00a0${count === 1 ? 'file' : 'files'}`;
+}
+
 /** The words the composer and approval drawer use when a host overrides none. */
 export const DEFAULT_CHAT_LABELS: ChatLabels = {
   sources: 'Sources',
@@ -308,7 +314,9 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
   attachedFiles: 'Attached files',
   attachmentFailureNetwork: (name) => `${name} didn’t upload. Check your connection.`,
   attachmentFailureTooLarge: (name, limit) =>
-    limit === undefined ? `${name} is over the limit.` : `${name} is over the ${limit} limit.`,
+    limit === undefined
+      ? `${name} is over the limit.`
+      : `${name} is over the ${limit.replace(' ', '\u00a0')} limit.`,
   attachmentFailureUnsupported: (name, accepted) =>
     accepted === ''
       ? `${name} can’t be attached.`
@@ -316,13 +324,12 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
   attachmentFailureUnknown: (name) => `${name} didn’t upload.`,
   attachmentOmittedAfterSend: (names) => `Sent without ${names}.`,
   attachmentFailureNetworkMany: (count) =>
-    `${count} ${count === 1 ? 'file' : 'files'} didn’t upload. Check your connection.`,
+    `${fileCount(count)} didn’t upload. Check your connection.`,
   attachmentFailureTooLargeMany: (count, limit) =>
-    `${count} ${count === 1 ? 'file is' : 'files are'} over the ${limit === undefined ? '' : `${limit} `}limit.`,
-  attachmentFailureUnsupportedMany: (count) =>
-    `${count} ${count === 1 ? 'file' : 'files'} can’t be attached.`,
-  attachmentFailureUnknownMany: (count) =>
-    `${count} ${count === 1 ? 'file' : 'files'} didn’t upload.`,
+    `${fileCount(count)} ${count === 1 ? 'is' : 'are'} over the ${limit === undefined ? '' : `${limit.replace(' ', '\u00a0')} `}limit.`,
+  attachmentFailureUnsupportedMany: (count) => `${fileCount(count)} can’t be attached.`,
+  attachmentFailureUnknownMany: (count) => `${fileCount(count)} didn’t upload.`,
+  attachmentFailureDetailsHint: 'Select a failed file to see why.',
   retryAllAttachments: 'Retry all',
   retryAttachments: (count) => `Retry ${count}`,
   retryAttachmentsAccessible: (count) => `Retry ${count} failed ${count === 1 ? 'file' : 'files'}`,

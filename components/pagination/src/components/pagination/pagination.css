@@ -226,6 +226,22 @@
     }
   }
 
+  /* At enlarged text sizes even the compact label can push Next out of reach. */
+  @container cinder-pagination (width < 11rem) {
+    .cinder-pagination__controls {
+      flex-wrap: wrap;
+      flex-grow: 1;
+      justify-content: center;
+    }
+
+    .cinder-pagination__position {
+      order: -1;
+      flex-basis: 100%;
+      text-align: center;
+      white-space: normal;
+    }
+  }
+
   /* ----------------------------------------
  * Reduced motion
  * ---------------------------------------- */

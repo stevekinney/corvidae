@@ -29,7 +29,16 @@ export async function renderLandingReadmeHtml(): Promise<string> {
       'Landing README rendering stripped unsafe content. Update src/landing.md to remove raw HTML, unsafe URLs, or other sanitizer-blocked content.',
     );
   }
-  return wrapReadmeTables(
-    omitLandingReadmeTitle(rewriteRepositoryRelativeReadmeLinks(rendered.html)),
-  );
+  // The landing page keeps Markdown's highlighted fences. Break long paths at a
+  // slash before the browser has to split a word or strand a closing semicolon.
+  // A word-break opportunity adds no character to the copied sample.
+  const html = new HTMLRewriter()
+    .on('pre code', {
+      text(chunk) {
+        if (chunk.text.includes('/'))
+          chunk.replace(chunk.text.replaceAll('/', '/<wbr>'), { html: true });
+      },
+    })
+    .transform(rendered.html);
+  return wrapReadmeTables(omitLandingReadmeTitle(rewriteRepositoryRelativeReadmeLinks(html)));
 }

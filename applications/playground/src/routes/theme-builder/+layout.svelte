@@ -19,6 +19,7 @@
 
   :global(html) {
     color-scheme: light dark;
+    scrollbar-gutter: stable;
   }
 
   :global(html),

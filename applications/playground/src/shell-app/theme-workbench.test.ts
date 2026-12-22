@@ -162,15 +162,12 @@ describe('the workbench shell', () => {
 
   test('the preview has its own color mode and motion controls that drive the context', async () => {
     const workbench = await render();
-    const motion = target.querySelector<HTMLSelectElement>('#theme-builder-motion')!;
-    expect([...motion.options].map((option) => option.value)).toEqual([
-      'default',
-      'reduced',
-      'forced-reduced-motion',
-    ]);
+    expect(radio('theme-builder-motion', 'Default').getAttribute('aria-checked')).toBe('true');
     radio('theme-builder-color-mode', 'Dark').click();
-    motion.value = 'reduced';
-    motion.dispatchEvent(new Event('change', { bubbles: true }));
+    radio('theme-builder-motion', 'Forced reduced').click();
+    flushSync();
+    expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'forced-reduced-motion' });
+    radio('theme-builder-motion', 'Reduced').click();
     flushSync();
     expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'reduced' });
   });

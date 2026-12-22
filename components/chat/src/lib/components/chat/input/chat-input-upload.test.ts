@@ -361,7 +361,7 @@ describe('a file the composer refuses', () => {
       'photo.png. Over the limit.',
     );
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      'photo.png is over the 4 B limit.',
+      'photo.png is over the 4\u00a0B limit.',
     );
     // A file the composer refused is removed, never retried.
     const action = target.querySelector('.chat-input-attachment-reason button');
@@ -475,7 +475,7 @@ describe('the failure line under the strip', () => {
       new ChatAttachmentUploadError('too-large', { maxFileSize: 25 * 1024 * 1024 }),
     ]);
     const editor = await composerEditor(target);
-    expect(lineText(target)).toBe('file-1.png is over the 25 MB limit.');
+    expect(lineText(target)).toBe('file-1.png is over the 25\u00a0MB limit.');
     expectGlyphAction(target, 'Remove file-1.png');
     expect(
       target.querySelector('.chat-attachment-preview-glyph svg')?.getAttribute('class'),
@@ -525,7 +525,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
       new TypeError('offline'),
     ]);
-    expect(lineText(target)).toBe('2 files didn’t upload. Check your connection.');
+    expect(lineText(target)).toBe('2\u00a0files didn’t upload. Check your connection.');
     expect(lineActions(target)).toEqual([{ text: 'Retry all', name: 'Retry all' }]);
     await fireEvent.click(lineAction(target)!);
     await tick();
@@ -534,7 +534,7 @@ describe('the failure line under the strip', () => {
     unmount(instance);
   });
 
-  test('every worded action of the notice is the compact secondary Button, never a bare accent link', async () => {
+  test('compact upload actions distinguish discarding failed files from retrying them', async () => {
     for (const errors of [
       [new TypeError('offline'), new TypeError('offline')],
       [new TypeError('offline'), new ChatAttachmentUploadError('unsupported-type')],
@@ -549,7 +549,10 @@ describe('the failure line under the strip', () => {
       ];
       expect(buttons.length).toBeGreaterThan(0);
       for (const button of buttons) {
-        expect(button.classList.contains('button-variant-secondary')).toBe(true);
+        const variant = button.textContent?.trim().startsWith('Remove')
+          ? 'soft-danger'
+          : 'secondary';
+        expect(button.classList.contains(`button-variant-${variant}`)).toBe(true);
         expect(button.classList.contains('button-size-small')).toBe(true);
       }
       unmount(instance);
@@ -563,7 +566,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
     ]);
     expect(lineText(target)).toBe(
-      '2 files didn’t upload. Check your connection. 1 file is over the 1 KB limit.',
+      '2\u00a0files didn’t upload. Check your connection. 1\u00a0file is over the 1\u00a0KB limit.',
     );
     unmount(instance);
   });
@@ -614,8 +617,11 @@ describe('the failure line under the strip', () => {
       new Error('boom'),
     ]);
     const several =
-      '1 file didn’t upload. Check your connection. 1 file is over the 1 KB limit. 1 file didn’t upload.';
+      '1\u00a0file didn’t upload. Check your connection. 1\u00a0file is over the 1\u00a0KB limit. 1\u00a0file didn’t upload.';
     expect(lineText(target)).toBe(several);
+    const notice = () => target.querySelector('[data-chat-attachment-failure]')?.textContent;
+    const hint = 'Select a failed file to see why.';
+    expect(notice()).toContain(`${several} ${hint}`);
     expect(lineActions(target).map((action) => action.text)).toEqual(['Remove failed', 'Retry 2']);
     // Activating a failed chip makes the line speak of that file alone, and again goes back.
     const chips = [...target.querySelectorAll<HTMLElement>('.chat-attachment-preview')];
@@ -625,11 +631,13 @@ describe('the failure line under the strip', () => {
     expect(second.getAttribute('aria-label')).toBe('Why file-2.png failed');
     await fireEvent.click(second);
     await tick();
-    expect(lineText(target)).toBe('file-2.png is over the 1 KB limit.');
+    expect(lineText(target)).toBe('file-2.png is over the 1\u00a0KB limit.');
+    expect(notice()).not.toContain(hint);
     expectGlyphAction(target, 'Remove file-2.png');
     await fireEvent.click(second);
     await tick();
     expect(lineText(target)).toBe(several);
+    expect(notice()).toContain(hint);
 
     const retryTwo = [
       ...target.querySelectorAll<HTMLButtonElement>('.chat-input-attachment-reason button'),
@@ -639,7 +647,7 @@ describe('the failure line under the strip', () => {
     // Only the two that can be tried again are; the one over the limit stays failed.
     expect(calls).toHaveLength(5);
     expect(stateOf(target)).toEqual(['uploading', 'error', 'uploading']);
-    expect(lineText(target)).toBe('file-2.png is over the 1 KB limit.');
+    expect(lineText(target)).toBe('file-2.png is over the 1\u00a0KB limit.');
     unmount(instance);
   });
 
@@ -649,7 +657,7 @@ describe('the failure line under the strip', () => {
       new ChatAttachmentUploadError('too-large'),
     ]);
     // Several files: one short sentence for each reason; only a single file is told what to attach.
-    expect(lineText(target)).toBe('1 file is over the limit. 1 file can’t be attached.');
+    expect(lineText(target)).toBe('1\u00a0file is over the limit. 1\u00a0file can’t be attached.');
     expect(lineActions(target)).toEqual([{ text: 'Remove all failed', name: 'Remove all failed' }]);
     await fireEvent.click(lineAction(target)!);
     await tick();

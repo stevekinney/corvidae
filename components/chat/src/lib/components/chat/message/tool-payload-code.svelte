@@ -17,7 +17,7 @@
 </script>
 
 <div class={classNames('tool-payload-code', className)}>
-  <CodeBlock {code} language="json" {languageLabelVisible} scrollFadeVisible />
+  <CodeBlock {code} language="json" {languageLabelVisible} wrap />
 </div>
 
 <style>
@@ -32,11 +32,8 @@
     border: 1px solid var(--cinder-border);
   }
 
-  /* Cap tall payloads so a large arguments/result blob scrolls in place instead
-   * of dominating the transcript. The viewport already owns overflow-x and is
-   * focusable (tabindex=0), so adding a block-axis cap here keeps it keyboard-
-   * scrollable on both axes without nesting scroll containers. Matches the
-   * reasoning block's scroll region cap. */
+  /* Keep JSON values visible on a phone. Long payloads scroll vertically in the
+   * code block's own focusable viewport, as they do in the reasoning block. */
   .tool-payload-code :global(.cinder-code-block__viewport) {
     max-block-size: 16rem;
     overflow-y: auto;

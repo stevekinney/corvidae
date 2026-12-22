@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const viewports = [
@@ -68,6 +69,24 @@ for (const viewport of viewports) {
         }
       });
     }
+
+    test('the introduction has readable leading and table headings use a single hairline', async ({
+      page,
+    }) => {
+      await openDocumentation(page, '/');
+      const leading = await page.locator('.dx-hero__lede').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+      });
+      expect(leading).toBeGreaterThanOrEqual(1.4);
+      const widths = await page
+        .locator('.readme-content th')
+        .evaluateAll((cells) =>
+          cells.map((cell) => parseFloat(getComputedStyle(cell).borderBottomWidth)),
+        );
+      expect(widths.length).toBeGreaterThan(0);
+      expect(Math.max(...widths)).toBeLessThanOrEqual(1);
+    });
 
     test('home and Action Row share the same outer canvas offsets', async ({ page }) => {
       await openDocumentation(page, '/');
@@ -149,6 +168,24 @@ test.describe('component pages at phone width', () => {
       expect(geometry.canvasLeft).toBe(0);
     });
   }
+});
+
+test('a Props note scrolls with the page while a long editor keeps its own scroll region', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1440, height: 600 });
+  const props = page.getByRole('complementary', { name: 'Props' });
+  await openDocumentation(page, '/page/action-row');
+  await expect(props).toContainText('No generated snippet');
+  await expect(props).toHaveCSS('overflow-y', 'visible');
+
+  await openDocumentation(page, '/page/button');
+  await expect(props.getByRole('button').first()).toBeVisible();
+  const scrollTop = await props.evaluate((panel) => {
+    panel.scrollTop = panel.scrollHeight;
+    return panel.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(0);
 });
 
 test.describe('import control at phone width', () => {

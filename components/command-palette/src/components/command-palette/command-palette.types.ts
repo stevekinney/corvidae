@@ -21,8 +21,8 @@ export type CommandPaletteProps = {
   triggerRef?: HTMLElement | null;
   /** Receives the current query so consumers can filter. */
   items: Snippet<[{ query: string }]>;
-  /** Rendered when zero items are registered after filtering. */
-  empty?: Snippet;
+  /** Rendered when no items match. `clear` restores the full list and focuses the search field. */
+  empty?: Snippet<[{ clear: () => void }]>;
   /** Optional footer, e.g. for keybinding hints. Not part of the listbox. */
   footer?: Snippet;
   /**

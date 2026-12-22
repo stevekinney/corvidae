@@ -937,6 +937,10 @@ describe('ApprovalCard decision layout stylesheet', () => {
     expect(css).toMatch(/\.cinder-approval-card__fact--command \{\s*display: block;/);
     expect(css).not.toMatch(/\.cinder-approval-card__command \{[^}]*background:/);
     expect(css).not.toMatch(/\.cinder-approval-card__command \{[^}]*border:/);
+    // The command's own CodeBlock draws the single visible edge inside the card.
+    expect(css).toMatch(
+      /\.cinder-approval-card__command \{[^}]*--cinder-code-block-edge:\s*var\(--cinder-border-strong\)/,
+    );
     expect(css).toMatch(
       /\.cinder-approval-card--decision\[data-cinder-state='expired'\] \{[^}]*border-style:\s*dashed;[^}]*border-color:\s*var\(--cinder-border\)/s,
     );

@@ -23,6 +23,13 @@ function pairWithResult(result: Record<string, unknown>): ToolCallPair {
 }
 
 describe('toolCallKeyArgument', () => {
+  test('shows the next detail when the label already names the target', () => {
+    const args = { environment: 'production', version: '2.4.1' };
+    expect(toolCallKeyArgument(args, 'deploy to production')).toBe('2.4.1');
+    expect(toolCallKeyArgument(args, 'deploy to preproduction')).toBe('production');
+    expect(toolCallKeyArgument('production', 'deploy to production')).toBeUndefined();
+  });
+
   test('collapses and truncates a long string argument to one line', () => {
     const key = toolCallKeyArgument(`${'a'.repeat(100)}\n  tail`);
     expect(key).toBe(`${'a'.repeat(79)}…`);

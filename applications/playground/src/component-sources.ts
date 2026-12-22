@@ -573,6 +573,8 @@ export function documentationExampleStylesheetUrls(
   scenarios: readonly string[],
 ): string[] {
   const cinderDependencyNames = new Set<string>();
+  // The Chat Playground uses a searchable picker outside the examples themselves.
+  if (componentName === 'chat') cinderDependencyNames.add('combobox');
   const packageDependencyNames = new Set<string>([componentName]);
   for (const scenario of scenarios) {
     const source = readFileSync(examplePath(componentSource, componentName, scenario), 'utf8');
