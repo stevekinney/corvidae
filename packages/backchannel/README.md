@@ -68,6 +68,15 @@ A receiver that accepts both uses `readSemanticEvent` on the decoded JSON. The r
 
 A refusal from `readSemanticEvent` carries codes and schema paths only, so it is safe to log. A raw `SemanticEventV2Schema` error can name an unknown key, though never its value.
 
+### Mixed versions and rollback
+
+`@lostgradient/backchannel` 0.3.0 reads version 1 only and has no `semantic-events-v2` entry, so reading revision 2 takes a later release that has one. Both build the same event and call keys, and a dispatch delivered in both revisions counts as one model call. The call key holds no execution identity, so two executions that share a `streamId` must not reuse an `observationId`.
+
+When a receiver rolls back to 0.3.0, it refuses every revision 2 event whole, as it does a version 1 event that carries a revision 2 field. The producer then:
+
+- Reports a refused revision 2 event as unsupported delivery, keeps it unchanged, and sends it again once the receiver advertises revision 2.
+- Builds events it has not yet sent in version 1. It takes `inputTokens` and `outputTokens` only from `semanticAuthoritativeTokenUsage` and reports every other field it could not carry. A version 1 count states no source, so the schema accepts an estimate written into one.
+
 ## Example
 
 This defines one operation and serves it with `createOperationHandler`. The handler is a function from `Request` to `Response`, so the example calls it directly over JSON-RPC at `/jsonrpc`; a host would pass the same function to its server.

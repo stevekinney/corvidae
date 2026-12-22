@@ -84,7 +84,7 @@ A failure other than those returns `ok: false` with a typed `failure` (`reauthor
 
 ## Testing
 
-`@lostgradient/model-connections/testing` exports `exampleConnection`, `createFakeAuthority` and `createCountingCredentialReader`, whose `reads` list lets a test assert that a refusal read nothing. For admission it adds `exampleCapability`, `exampleSelection`, `exampleAdmissionSnapshot`, `exampleAdmissionRequest`, `createFakeAdmissionAuthority` and `createFakeFailureRecorder`, an in-memory host failure record. For discovery it adds `createFakeClock` (time moves only on `advance`), `exampleDiscoverySnapshot`, `createFakeDiscoveryAuthority` and `createFakeDiscoveryProvider`, whose `discover` calls park until the test calls `respond` or `fail`, so a test can replace, revoke or sign out mid-read and then complete the old response.
+This entry and `./credential-store/testing` are for this workspace: a packed or published copy of the library ships neither. `@lostgradient/model-connections/testing` exports `exampleConnection`, `createFakeAuthority` and `createCountingCredentialReader`, whose `reads` list lets a test assert that a refusal read nothing. For admission it adds `exampleCapability`, `exampleSelection`, `exampleAdmissionSnapshot`, `exampleAdmissionRequest`, `createFakeAdmissionAuthority` and `createFakeFailureRecorder`, an in-memory host failure record. For discovery it adds `createFakeClock` (time moves only on `advance`), `exampleDiscoverySnapshot`, `createFakeDiscoveryAuthority` and `createFakeDiscoveryProvider`, whose `discover` calls park until the test calls `respond` or `fail`, so a test can replace, revoke or sign out mid-read and then complete the old response.
 
 ## Provider conformance
 
@@ -190,6 +190,36 @@ Opening an old record needs no new sign-in and rewrites no old record. It reads 
 The legacy parser is stricter than the application's: it requires exactly the properties the application writes (`version`, `key` and `sealed`, then `key` and `value` inside the seal). The application's store is the only writer of that format, and its history holds no earlier shape. The first write over an old record is not atomic with the check of the old text, because the old store is not a writer this package fences. So that a stale write never hides a newer old record, the first write for a connection the old store could hold is refused before any mutation with `CredentialStoreError` code `legacy-writer-active`, unless the host passes `writerQuiesced: true` on `legacy` to attest that the application's own store no longer writes for that owner. Reads of the old record keep working without the attestation.
 
 The older store's format is pinned by one synthetic fixture (`OLD_FIXTURE` in `credential-store.test-support.ts`), read here and by `sign-in-store.test.ts` through the sign-in store.
+
+### Without Bungalow
+
+The package does not depend on `@lostgradient/bungalow`, and every entry imports without it. A host that uses the integration installs it beside this package; without it, `import '@lostgradient/bungalow'` fails as a missing package, and an adapter built over no home throws an error that names it.
+
+## Packing a local candidate
+
+From the repository root, with a clean tree:
+
+```sh
+bun scripts/verify-agent-library-release.ts model-connections --pack 0.0.0-local.0
+```
+
+It builds from the commit, not from your tree. `git archive` exports `HEAD` into a temporary directory, `bun install --frozen-lockfile --ignore-scripts --prefer-offline` installs that copy's dependencies (from Bun's cache where it has them, from the registry otherwise), and that copy's release packer makes the archive, so no ignored or generated file of yours can reach it. The directory is removed when the build ends, fails or is interrupted by SIGINT or SIGTERM. The command then checks the archive, installs it into a Node consumer and a Bun consumer outside the repository, loads the root entry in workerd, and prints the version, the source SHA and the archive's sha512 integrity. Of the four published entries, workerd proves only the root; `./chatgpt-account`, `./credential-store` and `./sign-in-store` run on Node and Bun. The archive is written to `tmp/model-connections-candidate/`, or the directory `--outdir` names, and its receipt, `candidate.json`, only once every check has passed. It is a local artifact: nothing is published, tagged or uploaded. A tree with any change `git status` reports is still refused: the candidate is built from `HEAD`, so it would silently leave your uncommitted work out.
+
+To check an archive again, against the receipt it was packed with, and optionally with the packed Bungalow and Hoard so the integration runs too:
+
+```sh
+bun scripts/verify-agent-library-release.ts model-connections <archive> [<bungalow archive> <hoard archive>] --receipt <candidate.json>
+```
+
+It refuses a removed export, a version other than the receipt's, bytes other than the receipt's and a receipt whose commit is not the tree's. Every archive it is given is scanned for a secret-shaped value, a workspace or catalog link, a file that should not ship and an import nothing resolves.
+
+The credential exports of `@lostgradient/credentials` are checked from their archives: pack both, then verify, which also compiles and runs one allowed and one denied operation through `./outbound` on Node and Bun.
+
+```sh
+bun scripts/pack-agent-library-release.ts --package storage --version 0.0.0-local.0 --outdir tmp/credentials-candidate
+bun scripts/pack-agent-library-release.ts --package credentials --version 0.0.0-local.0 --storage-version 0.0.0-local.0 --outdir tmp/credentials-candidate
+bun scripts/verify-agent-library-release.ts credentials tmp/credentials-candidate/lostgradient-credentials-0.0.0-local.0.tgz tmp/credentials-candidate/lostgradient-storage-0.0.0-local.0.tgz
+```
 
 ## Sign-in store and connection registry
 
