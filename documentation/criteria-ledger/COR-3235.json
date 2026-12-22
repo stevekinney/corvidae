@@ -1,24 +1,24 @@
 {
   "issue": "COR-3235",
   "branch": "steve/cor-3235-connection-sharing",
-  "checkedAt": "09212cc6a2fffa1ebb3ae7dc45c054fb23881e5a",
+  "checkedAt": "88cb6ab8bf0b1732fb388330331b7b80d0a3d7c6",
   "briefVersion": "40aa27ae4043",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "Connection routes and dispatch are covered by connection-access.test.ts, connection-host-wiring.test.ts and the new workspace-conformance case; catalog rows still disclose that a ChatGPT sign-in exists."
+      "status": "met-on-branch",
+      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts and the workspace conformance case. Residual differences are listed in the pull request."
     },
     {
       "id": "AC2",
-      "status": "met-on-branch",
-      "evidence": "connection-access.test.ts use at dispatch, host-eligibility.test.ts COR-3235 block, chatgpt-plan.test.ts a call for a member."
+      "status": "not-met",
+      "evidence": "Removal and expiry after preflight are covered, but an administrator's schedule edit spends the holder's plan."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Zero counts for denied cells, caller re-checked before writes and answers, canary scan in connection-access.test.ts."
+      "evidence": "Zero counts for denied cells, no plan request while a caller without access reads, caller re-checked before writes and answers, canary scan in connection-access.test.ts."
     }
   ]
 }
