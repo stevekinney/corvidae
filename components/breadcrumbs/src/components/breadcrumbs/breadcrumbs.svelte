@@ -163,8 +163,10 @@
     >
       <ChevronLeft class="cinder-breadcrumbs__back-icon" aria-hidden="true" />
       <span
-        class="cinder-breadcrumbs__back-label"
-        class:cinder-breadcrumbs__monospace={parent.monospace}
+        class={classNames(
+          'cinder-breadcrumbs__back-label',
+          parent.monospace && 'cinder-breadcrumbs__monospace',
+        )}
       >
         {parent.label}
       </span>
@@ -208,8 +210,10 @@
             {#each hiddenItems as hidden (`${hidden.href ?? hidden.label}`)}
               <li>
                 <a
-                  class="cinder-breadcrumbs__overflow-link"
-                  class:cinder-breadcrumbs__monospace={hidden.monospace}
+                  class={classNames(
+                    'cinder-breadcrumbs__overflow-link',
+                    hidden.monospace && 'cinder-breadcrumbs__monospace',
+                  )}
                   href={hidden.href}
                   onclick={(event) => {
                     overflowOpen = false;
@@ -230,7 +234,7 @@
       </li>
     {/if}
     {#each visibleItems as item, index (`${hiddenCount + index}:${item.href ?? item.label}`)}
-      {@const isLast = index === visibleItems.length - 1}
+      {const isLast = $derived(index === visibleItems.length - 1)}
       <li class="cinder-breadcrumbs__item">
         {#if isLast && item.popover !== undefined}
           <!-- Current page with a popover: the full label is also available in the popover. -->
@@ -238,8 +242,10 @@
             type="button"
             bind:this={triggerElement}
             aria-current="page"
-            class="cinder-breadcrumbs__current cinder-breadcrumbs__trigger"
-            class:cinder-breadcrumbs__monospace={item.monospace}
+            class={classNames(
+              'cinder-breadcrumbs__current cinder-breadcrumbs__trigger',
+              item.monospace && 'cinder-breadcrumbs__monospace',
+            )}
             onclick={() => (popoverOpen = !popoverOpen)}
           >
             <span class="cinder-breadcrumbs__trigger-label">{item.label}</span>
@@ -253,8 +259,10 @@
           >
             {#if item.popover === true}
               <p
-                class="cinder-breadcrumbs__popover-text"
-                class:cinder-breadcrumbs__monospace={item.monospace}
+                class={classNames(
+                  'cinder-breadcrumbs__popover-text',
+                  item.monospace && 'cinder-breadcrumbs__monospace',
+                )}
               >
                 {item.label}
               </p>
@@ -266,15 +274,19 @@
           <!-- Current page: rendered as plain text, not a link. -->
           <span
             aria-current="page"
-            class="cinder-breadcrumbs__current"
-            class:cinder-breadcrumbs__monospace={item.monospace}
+            class={classNames(
+              'cinder-breadcrumbs__current',
+              item.monospace && 'cinder-breadcrumbs__monospace',
+            )}
           >
             {item.label}
           </span>
         {:else}
           <a
-            class="cinder-breadcrumbs__link"
-            class:cinder-breadcrumbs__monospace={item.monospace}
+            class={classNames(
+              'cinder-breadcrumbs__link',
+              item.monospace && 'cinder-breadcrumbs__monospace',
+            )}
             href={item.href}
           >
             <span class="cinder-breadcrumbs__link-label">{item.label}</span>

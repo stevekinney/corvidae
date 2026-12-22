@@ -9,7 +9,7 @@
 
 <ModalRegion>
   {#snippet children()}
-    {@const modal = useModal()}
+    {const modal = useModal()}
     <Button
       variant="soft-danger"
       onclick={() =>

@@ -816,9 +816,9 @@
   onkeydown={handleRootKeydown}
 >
   {#each menus as menu (menu.id)}
-    {@const triggerId = topLevelTriggerId(menu.id)}
-    {@const menuId = topLevelMenuId(menu.id)}
-    {@const parts = labelParts(menu)}
+    {const triggerId = $derived(topLevelTriggerId(menu.id))}
+    {const menuId = $derived(topLevelMenuId(menu.id))}
+    {const parts = $derived(labelParts(menu))}
     <div class="cinder-menu-bar__menu">
       <button
         id={triggerId}
@@ -890,8 +890,8 @@
                   {/if}
                 </DropdownItem>
               {:else if isSubmenu(entry)}
-                {@const submenuKey = submenuMenuId(menu.id, entry.id)}
-                {@const submenuTrigger = submenuTriggerId(menu.id, entry.id)}
+                {const submenuKey = $derived(submenuMenuId(menu.id, entry.id))}
+                {const submenuTrigger = $derived(submenuTriggerId(menu.id, entry.id))}
                 <div
                   class="cinder-menu-bar__submenu"
                   role="presentation"

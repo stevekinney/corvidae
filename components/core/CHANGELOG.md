@@ -1,5 +1,12 @@
 # Cinder changelog
 
+## 0.37.0
+
+- Every component compiles without warnings on Svelte 5.61.1 through 5.63.0, so an application that fails its build on compiler warnings can use Svelte 5.62 and later. The `{@const}` tags, `class:` directives and `use:` actions that Svelte 5.62 deprecated are gone from the package, and the usage examples show `{const}` declarations.
+- `MarkdownField` moved to `@lostgradient/editor`. Import it from there: Cinder no longer exports it.
+- `@lostgradient/cinder/native-select` exports the native select alone, without the listbox and its positioning code.
+- Checkbox, radio, rating, ChoiceGrid and select marks draw without `data:` images, so they show under a Content Security Policy that blocks images.
+
 ## 0.34.0
 
 - `Slider` adds typed `onValueCommit` and `onValueCancel` callbacks for reversible pointer and keyboard previews, with one settlement per changed gesture.

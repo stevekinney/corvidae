@@ -50,7 +50,7 @@
         style="list-style: none; margin: 0; padding: 0;"
       >
         {#each items as item (item.title)}
-          {@const Icon = item.icon}
+          {const Icon = $derived(item.icon)}
           <li
             style="border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg); padding: var(--cinder-space-4); background: var(--cinder-surface-raised); display: grid; gap: var(--cinder-space-2);"
           >

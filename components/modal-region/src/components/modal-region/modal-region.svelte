@@ -104,7 +104,7 @@
 
 {@render children?.()}
 {#each entries as entry (entry.key)}
-  {@const Component = entry.component}
+  {const Component = $derived(entry.component)}
   {#if entry.ownsModal}
     <Component
       {...entry.props}

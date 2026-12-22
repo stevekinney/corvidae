@@ -11,7 +11,7 @@
 
 <ToastRegion>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <Button
       variant="secondary"
       label="Export memories"

@@ -118,7 +118,7 @@
       {#if renderableLinks.length > 0}
         <ul class="cinder-person-card__links">
           {#each renderableLinks as link (link.id)}
-            {@const Icon = link.icon}
+            {const Icon = $derived(link.icon)}
             <li>
               <a
                 class="cinder-person-card__link"
