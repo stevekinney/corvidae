@@ -58,11 +58,15 @@ async function openFixture(componentPage: ComponentPage): Promise<Page> {
 }
 
 /** Every state at rest, with a Textarea in each of them below the fold to compare against. */
-async function openStates(componentPage: ComponentPage, hasTouch = false): Promise<Page> {
+async function openStates(
+  componentPage: ComponentPage,
+  hasTouch = false,
+  viewport = VIEWPORT,
+): Promise<Page> {
   const page = await componentPage.open({
     entry,
     theme: 'light',
-    viewport: VIEWPORT,
+    viewport,
     fixtureName: 'states',
     hasTouch,
   });
@@ -90,27 +94,16 @@ const computed = (page: Page, selector: string, properties: readonly string[]) =
     return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]));
   }, properties);
 
-/** How far the toggle's words stop short of the end edge of the field `id` is in. */
-const toggleEdge = (page: Page, id: string) =>
+/** How far the toggle's box stops short of the end edge of the field `id` is in; negative past it. */
+const toggleGap = (page: Page, id: string) =>
   page.locator(`#${id}`).evaluate((surfaceElement) => {
     const field = surfaceElement.closest('.cinder-markdown-field-field')!;
     const toggle = field.querySelector<HTMLElement>('.cinder-markdown-field__toggle')!;
-    const words = document.createRange();
-    words.selectNodeContents(toggle);
-    const text = words.getBoundingClientRect();
+    const box = toggle.getBoundingClientRect();
     const frameBox = field.querySelector('.markdown-editor-wrapper')!.getBoundingClientRect();
-    const clippedBy: string[] = [];
-    for (let element = toggle.parentElement; element; element = element.parentElement) {
-      if (element === document.body || element === document.documentElement) break;
-      if (getComputedStyle(element).overflowX !== 'visible') clippedBy.push(element.className);
-    }
-    return {
-      gap:
-        getComputedStyle(toggle).direction === 'rtl'
-          ? text.left - frameBox.left
-          : frameBox.right - text.right,
-      clippedBy,
-    };
+    return getComputedStyle(toggle).direction === 'rtl'
+      ? box.left - frameBox.left
+      : frameBox.right - box.right;
   });
 
 /** The surface's height, and the height its `lines` of text plus its padding would take. */
@@ -165,25 +158,18 @@ for (const width of [320, 240]) {
       const toggle = row.querySelector('button')!.getBoundingClientRect();
       const editor = container.querySelector('.markdown-editor-wrapper')!;
       const box = container.getBoundingClientRect();
-      const style = getComputedStyle(row.querySelector('button')!);
       return {
         width: box.width,
         sameRow: label.top < toggle.bottom && toggle.top < label.bottom,
         overflow: container.scrollWidth - container.clientWidth,
-        // The toggle's own padding and border reach past the edge its words end on.
-        reach: Number.parseFloat(style.paddingRight) + Number.parseFloat(style.borderRightWidth),
-        right: editor.getBoundingClientRect().right,
-        toggleRight: toggle.right,
+        right: Math.max(toggle.right, editor.getBoundingClientRect().right),
         containerRight: box.right,
       };
     });
     expect(metrics.width).toBeCloseTo(width, 0);
     expect(metrics.sameRow).toBe(true);
-    expect(metrics.overflow).toBeLessThanOrEqual(Math.ceil(metrics.reach));
+    expect(metrics.overflow).toBeLessThanOrEqual(0);
     expect(metrics.right).toBeLessThanOrEqual(metrics.containerRight + TOLERANCE);
-    expect(metrics.toggleRight).toBeLessThanOrEqual(
-      metrics.containerRight + metrics.reach + TOLERANCE,
-    );
   });
 }
 
@@ -209,23 +195,42 @@ test('the toggle keeps a quiet face in both states', async ({ componentPage }) =
     await expect(toggle).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     if (pressed === 'true') await toggle.click();
   }
+});
 
-  // The words are what the eye lines up, so they end on the field's edge: on the label's row at
-  // each width, on the toggle's own row, and in right-to-left.
-  const states = await openStates(componentPage);
-  for (const direction of ['ltr', 'rtl']) {
-    for (const [target, ids] of [
-      [page, ['wide', 'narrow', 'plain']],
-      [states, ['state-hidden', 'state-error']],
-    ] as const) {
-      await target.evaluate((value) => (document.documentElement.dir = value), direction);
-      for (const id of ids) {
-        const edge = await toggleEdge(target, id);
-        expect(Math.abs(edge.gap), `${id} ${direction}`).toBeLessThanOrEqual(TOLERANCE);
-        // Its padding reaches past the edge, so nothing above it may clip the hover or ring.
-        expect(edge.clippedBy, `${id} ${direction}`).toEqual([]);
+// `state-hidden` has the toggle on its label's row, and `state-error`, inside a FormField, on a row
+// of its own. A field may sit flush in its container, so nothing of it reaches past its own box.
+for (const width of [390, 320]) {
+  test(`the toggle's box ends on the field's end edge at ${width}px`, async ({ componentPage }) => {
+    const page = await openStates(componentPage, false, { ...VIEWPORT, width });
+    for (const direction of ['ltr', 'rtl']) {
+      await page.evaluate((value) => (document.documentElement.dir = value), direction);
+      for (const id of ['state-required', 'state-hidden', 'state-error']) {
+        const gap = await toggleGap(page, id);
+        expect(Math.abs(gap), `${id} ${direction}`).toBeLessThanOrEqual(TOLERANCE);
       }
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(sideways, direction).toBeLessThanOrEqual(0);
     }
+  });
+}
+
+test('a toggle wrapped under a long label stays on the end edge', async ({ componentPage }) => {
+  const page = await openFixture(componentPage);
+  const row = page.locator('.fixture-markdown-field-320 .cinder-form-field__label-row');
+  await row.evaluate((element) => {
+    element.firstElementChild!.textContent = 'A label long enough to take the whole of its row';
+  });
+  for (const direction of ['ltr', 'rtl']) {
+    await page.evaluate((value) => (document.documentElement.dir = value), direction);
+    const wrapped = await row.evaluate(
+      (element) =>
+        element.querySelector('button')!.getBoundingClientRect().top >=
+        element.firstElementChild!.getBoundingClientRect().bottom,
+    );
+    expect(wrapped, direction).toBe(true);
+    expect(Math.abs(await toggleGap(page, 'narrow')), direction).toBeLessThanOrEqual(TOLERANCE);
   }
 });
 
