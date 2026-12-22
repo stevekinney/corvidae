@@ -88,6 +88,105 @@ describe('provenance inputs', () => {
   });
 });
 
+describe('provenance group snapshots', () => {
+  const layer = (content: TokenDocument) => ({
+    document: BASE,
+    kind: 'set' as const,
+    layer: 'sets.base',
+    content,
+  });
+
+  test('snapshots a shared ancestor once regardless of its token count', () => {
+    function traceWidth(width: number) {
+      let reads = 0;
+      const family = Object.fromEntries(
+        Array.from({ length: width }, (_, index) => [`item${index}`, { $value: index }]),
+      );
+      Object.defineProperty(family, '$description', {
+        enumerable: true,
+        get() {
+          reads++;
+          return 'Shared ancestor';
+        },
+      });
+      Object.defineProperty(family, '$type', { value: 'number', enumerable: true });
+      const traced = traceProvenance([layer({ family })]);
+      return { reads, traced };
+    }
+    const narrow = traceWidth(4);
+    const wide = traceWidth(16);
+    expect(narrow.traced.size).toBe(4);
+    expect(wide.traced.size).toBe(16);
+    expect(wide.traced.get('family.item15')!.effectiveType).toEqual({
+      type: 'number',
+      origin: 'inherited',
+      declaredAt: { document: BASE, path: 'family' },
+    });
+    expect(wide.reads).toBe(narrow.reads);
+  });
+
+  test('uses own group metadata and retains prototype-named token paths', () => {
+    const family = {
+      $type: 'number' as const,
+      constructor: { $value: 1 },
+      toString: { $value: 2 },
+      ['__proto__']: { $value: 3 },
+    };
+    Object.setPrototypeOf(family, { $type: 'string', $extends: '{missing}' });
+    const traced = traceProvenance([layer({ family })]);
+    expect([...traced.keys()]).toEqual([
+      'family.constructor',
+      'family.toString',
+      'family.__proto__',
+    ]);
+    for (const provenance of traced.values()) {
+      expect(provenance.effectiveType).toEqual({
+        type: 'number',
+        origin: 'inherited',
+        declaredAt: { document: BASE, path: 'family' },
+      });
+      expect(provenance.inputs.extends).toEqual([]);
+    }
+  });
+
+  test('does not treat inherited group metadata or members as declarations', () => {
+    const family = { item: { $type: 'number' as const, $value: 1 } };
+    Object.setPrototypeOf(family, {
+      $type: 'string',
+      $extends: '{missing}',
+      phantom: { $type: 'number', $value: 2 },
+    });
+    const traced = traceProvenance([layer({ family })]);
+    expect([...traced.keys()]).toEqual(['family.item']);
+    expect(traced.get('family.item')!.inputs.extends).toEqual([]);
+    expect(traced.get('family.item')!.effectiveType).toEqual({
+      type: 'number',
+      origin: 'local',
+      declaredAt: { document: BASE, path: 'family.item' },
+    });
+  });
+
+  test('rebuilds snapshots after caller mutations without changing previous results', () => {
+    const family: TokenDocument = { $type: 'number', $extends: '{one}', item: { $value: 1 } };
+    const content = { family, one: {}, two: {} };
+    const before = traceProvenance([layer(content)]);
+    const previous = JSON.stringify([...before]);
+    delete family.$type;
+    family.$extends = '{two}';
+    family['item'] = { $type: 'number', $value: 2 };
+    const after = traceProvenance([layer(content)]);
+    expect(before.get('family.item')!.effectiveType.origin).toBe('inherited');
+    expect(after.get('family.item')!.effectiveType).toEqual({
+      type: 'number',
+      origin: 'local',
+      declaredAt: { document: BASE, path: 'family.item' },
+    });
+    expect(before.get('family.item')!.inputs.extends).toEqual([{ group: 'family', target: 'one' }]);
+    expect(after.get('family.item')!.inputs.extends).toEqual([{ group: 'family', target: 'two' }]);
+    expect(JSON.stringify([...before])).toBe(previous);
+  });
+});
+
 describe('provenance through $extends', () => {
   const layer = (name: string, content: MutableGroup) => ({
     document: `${name}.tokens.json`,

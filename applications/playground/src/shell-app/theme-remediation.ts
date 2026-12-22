@@ -17,10 +17,16 @@
  */
 
 import {
+  clampRgb,
+  contrastRatio,
+  decodeSrgb,
   evaluateCssColor,
   measurePairing,
+  relativeLuminance,
   requiredContrast,
   type ContrastPairing,
+  type PairingMeasurement,
+  type Rgb,
 } from '@lostgradient/cinder/tokens/runtime';
 
 import {
@@ -28,6 +34,7 @@ import {
   CHROMA_GRID_VERSION,
   inOutputGamut,
   largestPassingChroma,
+  targetChannels,
   type OutputGamut,
 } from './theme-chroma-grid.ts';
 
@@ -78,8 +85,11 @@ export function measureAffected(
   properties: Readonly<Record<string, string>>,
   theme: RemediationTheme,
 ): PairingResult {
+  return resultFor(pairing, measurePairing(pairing, properties, { theme }));
+}
+
+function resultFor(pairing: ContrastPairing, measurement: PairingMeasurement): PairingResult {
   const required = requiredFor(pairing);
-  const measurement = measurePairing(pairing, properties, { theme });
   const base = {
     pairingId: pairing.id,
     description: pairing.description,
@@ -201,11 +211,16 @@ export type SearchResult =
 
 type Plan = {
   affected: ContrastPairing[];
+  fixedGrounds: { luminance: number; required: number }[];
   /** Pairings measured before, keyed by id: a review stays a review, a pass must stay one. */
   before: Map<string, PairingResult>;
   /** One search-local copy; candidates replace only their foreground property. */
   properties: Record<string, string>;
 };
+
+function luminance([red, green, blue]: Rgb): number {
+  return relativeLuminance([decodeSrgb(red), decodeSrgb(green), decodeSrgb(blue)]);
+}
 
 function planFor(input: SearchInput): Plan {
   const affected = affectedPairings(
@@ -216,13 +231,29 @@ function planFor(input: SearchInput): Plan {
       Number(b.id === input.findingPairingId) - Number(a.id === input.findingPairingId) ||
       a.id.localeCompare(b.id),
   );
-  const before = new Map(
-    affected.map((pairing) => [
-      pairing.id,
-      measureAffected(pairing, input.properties, input.theme),
-    ]),
-  );
-  return { affected, before, properties: { ...input.properties } };
+  const before = new Map<string, PairingResult>();
+  const fixedGrounds: Plan['fixedGrounds'] = [];
+  for (const pairing of affected) {
+    const measurement = measurePairing(pairing, input.properties, { theme: input.theme });
+    const result = resultFor(pairing, measurement);
+    before.set(pairing.id, result);
+    // A direct, opaque foreground against a fixed surface has the same ground across
+    // the entire grid. References, backdrops and opacity still need the full CSS stack.
+    if (
+      measurement.status === 'measured' &&
+      result.required !== null &&
+      (pairing.scope === 'wcag' || pairing.id === input.findingPairingId) &&
+      pairing.foreground === input.property &&
+      pairing.background !== input.property &&
+      pairing.backdrop === undefined &&
+      pairing.opacity === undefined &&
+      !/var\(/i.test(input.properties[pairing.background] ?? '')
+    ) {
+      const { r, g, b } = measurement.ground;
+      fixedGrounds.push({ luminance: luminance([r, g, b]), required: result.required });
+    }
+  }
+  return { affected, before, fixedGrounds, properties: { ...input.properties } };
 }
 
 /** Every affected pairing must pass; an advisory floor only must not regress. */
@@ -251,6 +282,14 @@ function evaluateCandidate(
   candidate: RemediationCandidate,
   collect: PairingResult[] | null,
 ): boolean {
+  // Reject impossible contrasts before serializing and reparsing CSS for each pairing.
+  // Measure every surviving candidate through the runtime, including the final report.
+  if (candidate.alpha === 1 && plan.fixedGrounds.length > 0) {
+    const ink = luminance(clampRgb(targetChannels(candidate, 'srgb')));
+    for (const ground of plan.fixedGrounds) {
+      if (contrastRatio(ink, ground.luminance) < ground.required) return false;
+    }
+  }
   const properties = plan.properties;
   properties[input.property] = candidateCss(candidate);
   for (const pairing of plan.affected) {

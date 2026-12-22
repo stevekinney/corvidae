@@ -235,6 +235,24 @@ describe('every affected pairing', () => {
     expect(measureAffected(pale, properties, 'light').status).toBe('pass');
   });
 
+  test.each(['srgb', 'display-p3'] as const)(
+    'fixed surfaces match equivalent CSS layers in %s',
+    (gamut) => {
+      const direct = synthetic('oklch(0.9 0.02 250)', surfaces, [light, pale], gamut);
+      const referenced = {
+        ...direct,
+        properties: {
+          ...direct.properties,
+          '--bg-light': 'var(--surface)',
+          '--surface': surfaces.light,
+          '--bg-pale': 'var(--alternate)',
+          '--alternate': surfaces.pale,
+        },
+      };
+      expect(searchForeground(direct)).toEqual(searchForeground(referenced));
+    },
+  );
+
   test('readers of the foreground through var() are affected pairings too', () => {
     const map = { '--fg': 'oklch(0.5 0 0)', '--icon': 'var(--fg)', '--other': 'oklch(0.1 0 0)' };
     expect([...readersOf(map, '--fg')].toSorted()).toEqual(['--fg', '--icon']);
