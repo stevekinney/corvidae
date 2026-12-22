@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3422",
+  "branch": "steve/cor-3422-run-contributors",
+  "checkedAt": "3bf93fc0a9c4f957841fbf705b9656d4ddf7fe39",
+  "briefVersion": "2ef720909be9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "run-contributors-bureau.test.ts covers chat, resume, review continuation, goal, trigger, signal, hook, schedule, workflow file schedule with agent and subagent, child and agent-tool starts through bureau.contributorsOf"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "barrier tests edit between resolution and record for code and file agents, workflow, hook delivery and schedule fire; pin guards removed once to see them fail"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "recovery test reads the stored record as the newer version answers; extension removed once to see it fail"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "agent-run editor resolves to that run's people, gone reads unknown (Bureau test); self-referring editor reads unknown (store test, guard removed once to see it fail)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "golden vectors and strict parse cases in run-contributors.test.ts; restart, failed write, bad stored values and legacy delivery in the Bureau tests"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "JSON-RPC task and run answers identical with and without the record; hook delivery views and event feed stripped of the editor; no route or operation reaches contributorsOf"
+    }
+  ]
+}
