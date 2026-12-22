@@ -285,6 +285,12 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
     if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   }
   await expect(page.getByTestId('source-revision')).toBeVisible();
+  // A long token path may wrap. The action for each path still belongs in one column.
+  const followEdges = await page
+    .getByRole('button', { name: /^Follow dependent / })
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().right));
+  expect(followEdges.length).toBeGreaterThan(1);
+  expect(Math.max(...followEdges) - Math.min(...followEdges)).toBeLessThanOrEqual(1);
   const text = await page.getByTestId('theme-workbench').innerText();
   for (const jargon of [
     'Authored color space',

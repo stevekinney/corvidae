@@ -192,7 +192,7 @@
                     {/if}
                   </dd>
                 </div>
-                <div>
+                <div class="dependents">
                   <dt>Dependents</dt>
                   <dd>
                     {#if context.dependents.length === 0}
@@ -202,7 +202,7 @@
                     {:else}
                       <ul class="plain" aria-label={`Dependents in ${context.context}`}>
                         {#each context.dependents.slice(0, shown) as path (path)}
-                          <li>
+                          <li class="dependent">
                             <code>{path}</code>
                             {#if followable(path)}
                               <Button
@@ -276,6 +276,16 @@
   .facts > div {
     display: grid;
     grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .facts > .dependents {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .dependent:has(:global(button)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 8px;
   }
   dt {
