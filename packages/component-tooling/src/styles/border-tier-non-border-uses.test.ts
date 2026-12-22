@@ -523,15 +523,18 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
     },
   ],
-  // COR-2312: the selected and pressed segment's 1px ring, drawn as an inset shadow so the
-  // segment keeps its size. It sits directly on the raised pill, so it composites once.
   'components/segmented-control/src/components/segmented-control/segmented-control.css': [
+    // Detached and pressed segments keep their own inset edge.
     {
       declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
       category: 'hairline',
-      occurrences: 2,
     },
-    // The same ring, listed with the selected segment's shadow.
+    // Attached selections share one border-width with the edge of the track.
+    {
+      declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+    // Keyboard focus moves the selection edge inside the focus ring.
     {
       declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
       category: 'hairline',
