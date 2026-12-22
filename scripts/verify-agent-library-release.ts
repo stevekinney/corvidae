@@ -1078,7 +1078,11 @@ try {
       for (const name of ['budget-transition-vectors-v1', 'accounting-extension-vectors-v1']) {
         const path = 'src/__fixtures__/' + name + '.json';
         ok(readme.includes('](' + path + ')'), 'Missing installed README fixture link to ' + path);
-        const { vectors } = JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+        const document = JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+        // The hosted ledger's notes stay in the repository: the package ships the transitions only.
+        deepStrictEqual(Object.keys(document), ['version', 'vectors']);
+        const { vectors } = document;
+        ok(vectors.every((vector) => !Object.hasOwn(vector, 'hosted')), path + ' carries hosted notes');
         const exported = accountingVectors.filter((vector) => vector.source === name);
         deepStrictEqual(exported.map(({ id }) => id), vectors.map(({ id }) => id));
       }
