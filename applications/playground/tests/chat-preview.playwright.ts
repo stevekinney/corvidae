@@ -98,6 +98,15 @@ test('all discovered Chat states render individually at phone width', async ({ p
   const choices = page.locator('#chat-state-listbox').getByRole('option');
   const scenarios = await discoverExamples('chat');
   await expect(choices).toHaveCount(scenarios.length);
+  const sheet = page.getByRole('group', { name: 'Chat state' });
+  const titleOffset = await sheet.evaluate((panel) => {
+    const title = document.createRange();
+    title.selectNodeContents(panel.querySelector('.cinder-popover__sheet-title')!);
+    const text = title.getBoundingClientRect();
+    const icon = panel.querySelector('.cinder-popover__sheet-close svg')!.getBoundingClientRect();
+    return Math.abs(text.top + text.height / 2 - (icon.top + icon.height / 2));
+  });
+  expect(titleOffset).toBeLessThanOrEqual(1);
   // The keyboard and pointer journeys above cover opening, filtering and focus.
   // Exercise each option directly here, without scrolling the list on every pick.
   const labels = await choices.allTextContents();
