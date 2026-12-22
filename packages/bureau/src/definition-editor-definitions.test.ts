@@ -165,6 +165,39 @@ describe('each write path of a hook', () => {
   });
 });
 
+describe('what a caller can read', () => {
+  /** An answer without what differs between any two definitions. */
+  const shape = (answer: unknown) =>
+    JSON.stringify(answer, (key, value: unknown) =>
+      ['id', 'createdAt', 'updatedAt', 'nextFireAt'].includes(key) ? undefined : value,
+    );
+
+  it('answers for a schedule and a hook as it did before editors were recorded', async () => {
+    const world = await start();
+    const { bureau } = world;
+    const make = async () => {
+      const schedule = await bureau.schedules.create(
+        { agentName: 'writer', input: 'x', spec: '1h' },
+        { actor: { principal: ALICE } },
+      );
+      const hook = await bureau.hooks!.create({ ...hookInput, principal: ALICE });
+      return {
+        schedule: await bureau.schedules.get(schedule!.id),
+        hook: await bureau.hooks!.get(hook.id),
+      };
+    };
+    const recorded = await make();
+    world.stopRecording();
+    const unrecorded = await make();
+    expect(await world.editorOf({ kind: 'hook', id: recorded.hook!.id })).toEqual(person(ALICE));
+    expect(await world.editorOf({ kind: 'hook', id: unrecorded.hook!.id })).toEqual(UNKNOWN);
+    expect(shape(recorded.schedule)).toBe(shape(unrecorded.schedule));
+    expect(shape(recorded.hook)).toBe(shape(unrecorded.hook));
+    const audit = await bureau.internals.auditTrail?.query({});
+    expect(JSON.stringify(audit ?? [])).not.toContain('"by":');
+  });
+});
+
 describe('each write path of a file agent', () => {
   const editorOf = (world: EditorWorld, id = 'researcher') => world.editorOf({ kind: 'agent', id });
   const hashOf = async (world: EditorWorld, id = 'researcher') =>
