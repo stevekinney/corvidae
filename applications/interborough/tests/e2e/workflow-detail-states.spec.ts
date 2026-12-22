@@ -38,6 +38,19 @@ const WIDTHS = assertedWidths([1280, 375] as const);
  */
 const CAPTURING = designReviewCaptureDirectory() !== undefined;
 const MENU = WORKFLOW_COPY.page.menu;
+
+test('an unreadable workflow leaves space before its Steps heading on a phone', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openWorkflow(page, `/workflows/${encodeURIComponent(world.workflows.orderRefund)}`, 375);
+  const problem = detail(page).locator('.ib-workflow__overview-problem');
+  const heading = detail(page).getByRole('heading', { name: /^Steps/ });
+  await expect(problem).toBeVisible();
+  await expect(heading).toBeVisible();
+  const boxes = await readBoxes(page, { problem, heading });
+  expect(boxes.heading.y - (boxes.problem.y + boxes.problem.height)).toBeGreaterThanOrEqual(8);
+});
 const DELETE = WORKFLOW_COPY.deleteDialog;
 
 type JsonRecord = Record<string, unknown>;
