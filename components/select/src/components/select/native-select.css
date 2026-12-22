@@ -246,7 +246,8 @@
   .cinder-select.select-variant-ghost {
     background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 92%);
     border-color: transparent;
-    padding-inline: var(--cinder-pad-control) calc(var(--cinder-pad-control) + 1.25rem);
+    padding-inline: var(--cinder-pad-control)
+      calc(var(--cinder-pad-control) + var(--cinder-space-5));
   }
 
   /* `tone="accent"`: the value reads in the accent, for the select that names what its container is

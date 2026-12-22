@@ -403,8 +403,16 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
       '.lazy-panel { background: url("../assets/background.svg") }',
     );
     await Bun.write(
+      join(routesDirectory, "common.css"),
+      ".module-dependency { margin: 2px }",
+    );
+    await Bun.write(
+      join(routesDirectory, "panel.module.css"),
+      '@import "./common.css"; .card { color: blue }',
+    );
+    await Bun.write(
       join(routesDirectory, "panel.svelte"),
-      '<script>import "./base.css"; import "./panel.css";</script><div class="lazy-panel">Panel</div><style>.lazy-panel { padding: 23px }</style>',
+      '<script>import "./base.css"; import "./panel.css"; import "./common.css"; import classes from "./panel.module.css";</script><div class="lazy-panel" class:card={classes.card}>Panel</div><style>.lazy-panel { padding: 23px }</style>',
     );
     const { manifest, directory } = await buildProduction({
       projectDirectory: project,
@@ -422,6 +430,7 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
       await Promise.all(manifest.routes["/"].stylesheets.map(read))
     ).join("");
     expect(initial).toContain(".always-visible");
+    expect(initial).toContain(".module-dependency");
     expect(initial).not.toContain(".lazy-panel");
     const deferred = manifest.assets.filter((a) =>
       a.url.startsWith("/app/_assets/deferred/"),
@@ -439,6 +448,7 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
     expect(css).toContain("23px");
     expect(css).toContain("data:image/svg+xml");
     expect(css).not.toContain(".always-visible");
+    expect(css).not.toContain(".module-dependency");
   } finally {
     await rm(project, { recursive: true, force: true });
   }

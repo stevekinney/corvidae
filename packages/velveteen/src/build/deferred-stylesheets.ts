@@ -18,18 +18,16 @@ function groups(metadata: Bun.BuildMetafile, entries: string[]) {
       } else if (!edge.external) visit(edge.path, seen);
     }
   }
+  // CSS Modules retain their class exports. Their transitive @imports must
+  // stay CSS even if the same path is imported directly by lazy JavaScript.
   for (const path of Object.keys(inputs))
-    if (roots.has(resolve(path))) visit(path, eager);
+    if (roots.has(resolve(path)) || path.endsWith(".module.css"))
+      visit(path, eager);
   for (const entry of lazy) {
     const seen = new Set<string>();
     visit(entry, seen);
     for (const path of seen) {
-      if (
-        eager.has(path) ||
-        !path.endsWith(".css") ||
-        path.endsWith(".module.css")
-      )
-        continue;
+      if (eager.has(path) || !path.endsWith(".css")) continue;
       const list = owners.get(path) ?? [];
       list.push(entry);
       owners.set(path, list);
