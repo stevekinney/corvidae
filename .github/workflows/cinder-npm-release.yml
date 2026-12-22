@@ -404,7 +404,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      checks: read
     uses: ./.github/workflows/release-check.yml
     with:
       reuse-existing: true

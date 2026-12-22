@@ -71,18 +71,9 @@ export function prepareReleaseCheck(
   if (!attempts) return 'inline';
   const [, current] = attempts;
   if (['queued', 'in_progress', 'waiting', 'pending', 'requested'].includes(current.status)) {
-    // The serial suite can take long enough to exhaust the job token's API quota at the default cadence.
-    const result = runner([
-      'gh',
-      'run',
-      'watch',
-      String(current.id),
-      '--repo',
-      repository,
-      '--interval',
-      '30',
-      '--exit-status',
-    ]);
+    const result = runner(['bun', 'scripts/chef/wait-run.ts', String(current.id)], {
+      env: { GH_REPO: repository },
+    });
     if (result.code !== 0) throw new Error(`Could not confirm release check ${current.id}.`);
     verifyReleaseCheck(repository, source, runner);
   } else {

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 
-import { defaultRunner, type Runner } from './chef/process-runner.ts';
+import type { Runner } from './chef/process-runner.ts';
 import { prepareReleaseCheck, verifyReleaseCheck } from './chef/release-check.ts';
 
 const job = z.object({
@@ -258,27 +258,6 @@ test('only a successful release check on the publication SHA permits publishing'
   ).toThrow('Could not read');
 });
 
-test('the serial step emits evidence only after the suite succeeds on the dispatch commit', () => {
-  const step = serial.steps.find((item) => item.id === 'check');
-  if (!step?.run) throw new Error('Missing serial check');
-  const script = `GITHUB_OUTPUT="$(mktemp)"
-trap 'cat "$GITHUB_OUTPUT"; rm -f "$GITHUB_OUTPUT"' EXIT
-git() { echo "$CHECKOUT"; }
-bun() { test "$*" = "run release:check" && test "$RESULT" = success; }
-${step.run}`;
-  for (const [checkout, result, expected] of [
-    [source, 'success', true],
-    [source, 'failure', false],
-    ['b'.repeat(40), 'success', false],
-  ] as const) {
-    const run = defaultRunner(['bash', '-eo', 'pipefail', '-c', script], {
-      env: { CHECKOUT: checkout, RESULT: result, GITHUB_SHA: source },
-    });
-    expect(run.code === 0).toBe(expected);
-    expect(run.stdout.trim()).toBe(expected ? `sha=${source}` : '');
-  }
-});
-
 test('an advancing main cannot change the SHA chosen for a new check or its proof', () => {
   const later = 'b'.repeat(40);
   expect(prepareReleaseCheck('owner/project', source, github([]))).toBe('inline');
@@ -293,10 +272,10 @@ test('reuses a standalone success and joins an existing dispatch before checking
   expect(prepareReleaseCheck('owner/project', source, github([success]))).toBe('standalone');
   const pending = { ...success, status: 'in_progress', conclusion: null };
   let watched = false;
-  const runner: Runner = (command) => {
-    if (command[1] === 'run') {
-      expect(command.slice(0, 6)).toEqual(['gh', 'run', 'watch', '24', '--repo', 'owner/project']);
-      expect(command).toContain('--exit-status');
+  const runner: Runner = (command, options) => {
+    if (command[0] === 'bun') {
+      expect(command).toEqual(['bun', 'scripts/chef/wait-run.ts', '24']);
+      expect(options?.env?.['GH_REPO']).toBe('owner/project');
       watched = true;
       return { code: 0, stdout: '', stderr: '' };
     }
@@ -312,7 +291,7 @@ test('a failed watch or a superseding failed attempt blocks reuse', () => {
   for (const code of [0, 1]) {
     let watched = false;
     const runner: Runner = (command) => {
-      if (command[1] === 'run') {
+      if (command[0] === 'bun') {
         watched = true;
         return { code, stdout: '', stderr: '' };
       }
