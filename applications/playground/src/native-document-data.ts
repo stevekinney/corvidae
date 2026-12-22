@@ -59,6 +59,7 @@ type PlaygroundEndpoints = {
 };
 
 export type DocumentServices = {
+  liveReload: () => boolean;
   endpoints: PlaygroundEndpoints;
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;

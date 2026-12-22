@@ -3,9 +3,21 @@
   import './theme-preview.css';
 
   import ThemePreviewDocument from '../../../shell-app/theme-preview-document.svelte';
+  import { createEventSource } from '../../../shell-app/event-source.svelte.ts';
   import { startThemePreviewFrame } from '../../../shell-app/theme-preview-frame.ts';
   import { PUBLIC_THEME_PROPERTIES } from '../../../shell-app/theme-preview-properties.ts';
   import { ThemePreviewSceneState } from '../../../shell-app/theme-preview-scene-state.svelte.ts';
+
+  let { data }: { data: { liveReload: boolean } } = $props();
+  let refreshError = $state<string | null>(null);
+  const liveReloadEvents = {
+    reload: () => window.location.reload(),
+    'shell-reload': () => window.location.reload(),
+    'refresh-error': (event: MessageEvent) => {
+      const message: unknown = JSON.parse(event.data);
+      refreshError = typeof message === 'string' ? message : 'The playground could not refresh.';
+    },
+  };
 
   let scene = $state<ThemePreviewSceneState>();
   /*
@@ -46,7 +58,14 @@
   <title>Theme preview — Cinder</title>
 </svelte:head>
 
-<div id="theme-preview-root" aria-busy={!revealed}>
+<div
+  id="theme-preview-root"
+  aria-busy={!revealed}
+  {@attach createEventSource(() => (data.liveReload ? '/events' : null), {
+    events: liveReloadEvents,
+  })}
+>
+  {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
   {#if scene !== undefined}
     {#key scene}
       <ThemePreviewDocument sceneId={scene.id} onShown={scene.show} />

@@ -40,12 +40,13 @@ const template = `<!DOCTYPE html>
 </html>`;
 
 export function createNativeDocuments(
-  services: Omit<DocumentServices, 'loadLanding'>,
+  services: Omit<DocumentServices, 'loadLanding' | 'liveReload'>,
   prerendering = false,
 ) {
   const compileCache: CompileCache = new Map();
   const platform: DocumentServices = {
     ...services,
+    liveReload: () => !prerendering && isLiveReloadAdvertised(),
     loadComponent: async (url, name) => {
       const data = await services.loadComponent(url, name);
       if (prerendering && data !== null) return { ...data, liveReload: false };
