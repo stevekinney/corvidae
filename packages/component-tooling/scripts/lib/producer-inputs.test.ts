@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,17 +20,19 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-test('cached discovery rejects symlink ancestors and observes absent paths', () => {
+test('cached discovery rejects symlink ancestors and observes absent paths', async () => {
   const root = mkdtempSync(join(scratch, 'resolver-'));
   directories.push(root);
   mkdirSync(join(root, 'nested'));
   writeFileSync(join(root, 'nested/file'), 'content');
   symlinkSync(join(root, 'nested'), join(root, 'link'));
   const { lookup } = createDiscoveryResolver(root);
-  expect(lookup('nested/file').exists).toBe(true);
-  expect(lookup('nested/missing/child').exists).toBe(false);
-  expect(() => lookup('link/file')).toThrow();
-  expect(() => lookup('../outside')).toThrow();
+  const file = await lookup('nested/file');
+  expect(file.exists).toBe(true);
+  const missing = await lookup('nested/missing/child');
+  expect(missing.exists).toBe(false);
+  expect(await throwingRejectionOf(lookup('link/file'))).toThrow('symlink');
+  expect(await throwingRejectionOf(lookup('../outside'))).toThrow('Invalid discovery path');
   for (const invalid of [
     'nested/../file',
     'nested/./file',
@@ -39,18 +42,39 @@ test('cached discovery rejects symlink ancestors and observes absent paths', () 
     '/nested/file',
     'C:outside',
   ]) {
-    expect(() => lookup(invalid)).toThrow();
+    expect(await throwingRejectionOf(lookup(invalid))).toThrow('Invalid discovery path');
   }
-  expect(() => lookup('nested/file/child')).toThrow();
+  expect(await throwingRejectionOf(lookup('nested/file/child'))).toThrow(
+    'Invalid discovery parent',
+  );
 });
 
-test('discovery paths cannot escape through a symlink or traversal', () => {
+test('discovery paths cannot escape through a symlink or traversal', async () => {
   const root = mkdtempSync(join(scratch, 'boundary-'));
   directories.push(root);
   symlinkSync(scratch, join(root, 'outside'));
   const { lookup } = createDiscoveryResolver(root);
-  expect(() => lookup('../outside')).toThrow();
-  expect(() => lookup('outside')).toThrow();
+  expect(await throwingRejectionOf(lookup('../outside'))).toThrow('Invalid discovery path');
+  expect(await throwingRejectionOf(lookup('outside'))).toThrow('symlink');
+});
+
+test('concurrent discovery observes the same directory until the next validation', async () => {
+  const root = mkdtempSync(join(scratch, 'directory-snapshot-'));
+  directories.push(root);
+  mkdirSync(join(root, 'src'));
+  writeFileSync(join(root, 'src/first'), '');
+  const resolver = createDiscoveryResolver(root);
+  const [first, second] = await Promise.all([
+    resolver.lookup('src/first'),
+    resolver.lookup('src/second'),
+  ]);
+  expect(first.exists).toBe(true);
+  expect(second.exists).toBe(false);
+  writeFileSync(join(root, 'src/third'), '');
+  const current = await resolver.lookup('src/third');
+  expect(current.exists).toBe(false);
+  const next = await createDiscoveryResolver(root).lookup('src/third');
+  expect(next.exists).toBe(true);
 });
 
 test('discovery detects recursive membership and optional path changes', async () => {
@@ -136,6 +160,28 @@ test('discovery records absent paths, directory membership and roots portably', 
     path: 'components/missing/package.json',
     exists: true,
   });
+});
+
+test('manifest observations are shared only within a producer snapshot', () => {
+  const root = mkdtempSync(join(scratch, 'manifest-snapshot-'));
+  directories.push(root);
+  const family = join(root, 'components/button');
+  const dependency = join(root, 'components/card');
+  mkdirSync(family, { recursive: true });
+  mkdirSync(join(dependency, 'src'), { recursive: true });
+  writeFileSync(join(dependency, 'package.json'), '{}');
+  const manifest = join(family, 'package.json');
+  writeFileSync(
+    manifest,
+    JSON.stringify({ dependencies: { '@lostgradient/card': 'workspace:*' } }),
+  );
+  const source = join(dependency, 'src/card.ts');
+  writeFileSync(source, 'export {}');
+  const snapshot = createProducerSnapshot();
+  expect(componentProducerInputs(root, family, false, undefined, snapshot)).toContain(source);
+  writeFileSync(manifest, JSON.stringify({ dependencies: {} }));
+  expect(componentProducerInputs(root, family, false, undefined, snapshot)).toContain(source);
+  expect(componentProducerInputs(root, family, false)).not.toContain(source);
 });
 
 test('producer discovery scopes source, examples and outputs to their owners', () => {

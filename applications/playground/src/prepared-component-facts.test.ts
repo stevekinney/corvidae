@@ -7,6 +7,7 @@ import {
   affectedVariableOwners,
   classifyComponentChanges,
   componentDependencyIndex,
+  createPreparedFactsReader,
   jsonTypeSurface,
   readPreparedComponentFacts,
   tokenTypeInputs,
@@ -185,6 +186,41 @@ test('reads multiple prepared components and preserves bindability and compound 
   const result = await readPreparedComponentFacts([definition('alpha'), definition('beta')]);
   expect(result[0]?.props[0]?.bindable).toBe(true);
   expect(result[1]?.isCompound).toBe(true);
+});
+
+test('shares a startup observation across projections and refreshes on a new observation', async () => {
+  const path = join(root, '.metadata/component-facts.json');
+  await writeFile(
+    path,
+    JSON.stringify({ alpha: { dependencies: ['old.ts'], playground: manifest('alpha') } }),
+  );
+  const read = createPreparedFactsReader();
+  const definitions = [definition('alpha')];
+  const index = await componentDependencyIndex(definitions, root, read);
+  await writeFile(
+    path,
+    JSON.stringify({ alpha: { dependencies: ['new.ts'], playground: manifest('new') } }),
+  );
+  expect(index.has(join(root, 'old.ts'))).toBe(true);
+  const observed = await readPreparedComponentFacts(definitions, read);
+  const updatedIndex = await componentDependencyIndex(definitions, root);
+  expect(observed[0]?.kebabName).toBe('alpha');
+  expect(updatedIndex.has(join(root, 'new.ts'))).toBe(true);
+  expect(await throwingRejectionOf(readPreparedComponentFacts(definitions))).toThrow(
+    'missing prepared',
+  );
+});
+
+test('shared observations validate both projections independently', async () => {
+  await writeFile(
+    join(root, '.metadata/component-facts.json'),
+    JSON.stringify({ alpha: { dependencies: ['old.ts'], playground: { name: 'invalid' } } }),
+  );
+  const read = createPreparedFactsReader();
+  await componentDependencyIndex([definition('alpha')], root, read);
+  expect(
+    await throwingRejectionOf(readPreparedComponentFacts([definition('alpha')], read)),
+  ).toThrow();
 });
 
 test('rejects missing and malformed prepared entries', async () => {
