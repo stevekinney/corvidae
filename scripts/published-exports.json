@@ -860,6 +860,46 @@
           "default": "./dist/adapters/anthropic/sdk.js"
         }
       }
+    },
+    "@lostgradient/operative": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./a2a": {
+          "types": "./dist/create-peer-call-tool.d.ts",
+          "default": "./dist/create-peer-call-tool.js"
+        },
+        "./human-wait-parks": {
+          "types": "./dist/human-wait-parks.d.ts",
+          "default": "./dist/human-wait-parks.js"
+        },
+        "./message-identifiers": {
+          "types": "./dist/message-identifiers.d.ts",
+          "default": "./dist/message-identifiers.js"
+        },
+        "./testing": {
+          "types": "./dist/testing/index.d.ts",
+          "default": "./dist/testing/index.js"
+        },
+        "./decision-testing": {
+          "types": "./dist/decision-testing.d.ts",
+          "bun": "./dist/decision-testing.js"
+        },
+        "./provider-kit": {
+          "types": "./dist/provider-kit.d.ts",
+          "default": "./dist/provider-kit.js"
+        },
+        "./provider-testing": {
+          "types": "./dist/provider-testing.d.ts",
+          "bun": "./dist/provider-testing.js"
+        },
+        "./run-engine-workflow-types": {
+          "types": "./dist/durable/run-engine-workflow-types.d.ts",
+          "default": "./dist/durable/run-engine-workflow-types.js"
+        }
+      }
     }
   }
 }
