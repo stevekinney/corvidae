@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { request as httpRequest, type RequestOptions } from 'node:http';
 import { request } from 'node:https';
 import { test } from 'node:test';
 
@@ -225,6 +226,136 @@ void test('Node host enforces configured client certificates', async () => {
       client.once('error', resolve);
       client.end();
     });
+  } finally {
+    host.stop(true);
+  }
+});
+
+function nativeResponse(
+  url: URL,
+  options: RequestOptions = {},
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const client = httpRequest(url, options, (response) => {
+      response.setEncoding('utf8');
+      let body = '';
+      response.on('data', (chunk: string) => {
+        body += chunk;
+      });
+      response.once('end', () => resolve({ status: response.statusCode ?? 0, body }));
+      response.once('error', reject);
+    });
+    client.once('upgrade', (response, socket) => {
+      socket.destroy();
+      resolve({ status: response.statusCode ?? 0, body: '' });
+    });
+    client.once('error', reject);
+    client.end();
+  });
+}
+
+const upgradeHeaders = {
+  connection: 'Upgrade',
+  upgrade: 'websocket',
+  'sec-websocket-version': '13',
+  'sec-websocket-key': Buffer.from('node-host-tests!').toString('base64'),
+};
+
+for (const upgrade of [false, true]) {
+  for (const invalid of [
+    { name: 'an invalid URL host', options: { headers: { host: '[' } } },
+    { name: 'a method Fetch cannot represent', options: { method: 'TRACE' } },
+  ]) {
+    void test(`Node host rejects ${upgrade ? 'upgrade' : 'HTTP'} conversion of ${invalid.name} before application dispatch`, async () => {
+      let calls = 0;
+      const host = serve({
+        port: 0,
+        fetch: () => {
+          calls += 1;
+          return new Response('healthy');
+        },
+      });
+      try {
+        await host.ready;
+        const response = await nativeResponse(host.url, {
+          ...invalid.options,
+          headers: { ...(upgrade ? upgradeHeaders : {}), ...invalid.options.headers },
+        });
+        assert.equal(response.status, 400);
+        assert.equal(response.body, 'Bad request');
+        assert.equal(calls, 0);
+        const healthy = await nativeResponse(host.url);
+        assert.deepEqual(healthy, { status: 200, body: 'healthy' });
+        assert.equal(calls, 1);
+      } finally {
+        host.stop(true);
+      }
+    });
+  }
+}
+
+for (const asynchronous of [false, true]) {
+  void test(`Node host contains ${asynchronous ? 'rejected' : 'thrown'} upgrade handlers and releases pending state`, async () => {
+    let failed: Request | undefined;
+    const host = serve({
+      port: 0,
+      fetch: (request): Response | Promise<Response> | undefined => {
+        if (new URL(request.url).pathname === '/failure') {
+          failed = request;
+          assert.ok(host.requestIP(request));
+          const error = new TypeError('application detail must remain private');
+          if (asynchronous) return Promise.reject(error);
+          throw error;
+        }
+        if (request.headers.get('upgrade') === 'websocket') {
+          return host.upgrade(request, { data: undefined })
+            ? undefined
+            : new Response('not upgraded');
+        }
+        return new Response('healthy');
+      },
+    });
+    try {
+      await host.ready;
+      const response = await nativeResponse(new URL('/failure', host.url), {
+        headers: upgradeHeaders,
+      });
+      assert.deepEqual(response, { status: 500, body: 'Internal server error' });
+      assert.ok(failed);
+      assert.equal(host.requestIP(failed), undefined);
+      assert.equal(host.upgrade(failed, { data: undefined }), false);
+      assert.equal(failed.signal.aborted, false);
+      assert.deepEqual(await nativeResponse(host.url), { status: 200, body: 'healthy' });
+      const upgraded = await nativeResponse(host.url, { headers: upgradeHeaders });
+      assert.equal(upgraded.status, 101);
+    } finally {
+      host.stop(true);
+    }
+  });
+}
+
+void test('Node host keeps application TypeErrors as HTTP 500 and releases completed request state', async () => {
+  let failed: Request | undefined;
+  const host = serve({
+    port: 0,
+    fetch: (request) => {
+      if (new URL(request.url).pathname === '/failure') {
+        failed = request;
+        throw new TypeError('application detail must remain private');
+      }
+      return new Response('healthy');
+    },
+  });
+  try {
+    await host.ready;
+    assert.deepEqual(await nativeResponse(new URL('/failure', host.url)), {
+      status: 500,
+      body: 'Internal server error',
+    });
+    assert.ok(failed);
+    assert.equal(host.requestIP(failed), undefined);
+    assert.equal(failed.signal.aborted, false);
+    assert.deepEqual(await nativeResponse(host.url), { status: 200, body: 'healthy' });
   } finally {
     host.stop(true);
   }
