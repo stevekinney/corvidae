@@ -43,6 +43,7 @@ import {
   exportSourceTarget,
   isMetadataExport,
   isSourcePatternExport,
+  isSourceStylesheetExport,
 } from './workspace-exports.ts';
 
 export const ALLOWLIST_FILE = 'documentation-coverage-allowlist.json';
@@ -147,11 +148,7 @@ export function readEntryPoints(directory: string, exports: unknown): EntryPoint
     ([subpath, entry]) =>
       !isMetadataExport(subpath, entry) &&
       !isSourcePatternExport(subpath, entry) &&
-      !(
-        subpath.endsWith('.css') &&
-        typeof entry === 'string' &&
-        /^\.\/src(?:\/[\w*-]+)+\.css$/.test(entry)
-      ),
+      !isSourceStylesheetExport(subpath, entry),
   );
   return sourceEntries.map(([subpath, entry]) => {
     const target =
