@@ -398,6 +398,18 @@ jobs:
             *) bun scripts/verify-cinder-release.ts "$PACKAGE" "$tarball" ;;
           esac
 
+  # The local workflow shares this dispatch's immutable SHA, including for npm provenance.
+  release-check:
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    uses: ./.github/workflows/release-check.yml
+    with:
+      reuse-existing: true
+    secrets: inherit
+
   visual-nightly-release-evidence:
     name: Visual nightly release evidence
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
@@ -408,7 +420,7 @@ jobs:
 
   publish:
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
-    needs: [package, test-package, visual-nightly-release-evidence]
+    needs: [package, test-package, release-check, visual-nightly-release-evidence]
     runs-on: ubuntu-latest
     environment: cinder-npm-publish
     timeout-minutes: 15
@@ -432,6 +444,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: nightly-gate
+          ref: ${{ github.sha }}
           sparse-checkout: |
             package.json
             scripts
@@ -443,6 +456,7 @@ jobs:
       - name: Require the serial release check for the publication commit
         env:
           GH_TOKEN: ${{ github.token }}
+          INLINE_RELEASE_SHA: ${{ needs.release-check.outputs.checked-sha }}
         run: bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
       - name: Recheck visual nightly release evidence
         env:
@@ -581,7 +595,7 @@ jobs:
           elif [[ "$NPM_NAME" == '@lostgradient/backchannel-svelte' ]]; then
             smoke_eval 'const bindings = await import(process.env.NPM_NAME); if (typeof bindings.createCatalogHost !== "function") throw new Error("No catalog host");'
           elif [[ "$NPM_NAME" == '@lostgradient/workerd-testing' ]]; then
-            smoke_eval 'const testing = await import(process.env.NPM_NAME); for (const name of ["startWorker", "withWorker", "runSuiteInWorkerd"]) if (typeof testing[name] !== "function") throw new Error(`No ${name}`);'
+            smoke_eval 'const testing = await import(process.env.NPM_NAME); for (const name of ["startWorker", "withWorker", "runSuiteInWorkerd"]) if (typeof testing[name] !== "function") throw new Error("No " + name);'
           elif [[ "$NPM_NAME" == '@lostgradient/velveteen' ]]; then
             smoke_eval 'const compiler = await import(process.env.NPM_NAME + "/compiler"); if (typeof compiler.createSveltePlugin !== "function") throw new Error("No Svelte plugin");'
           else
