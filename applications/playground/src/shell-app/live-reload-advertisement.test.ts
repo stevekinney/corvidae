@@ -31,4 +31,14 @@ describe('readAdvertisedLiveReloadUrl', () => {
       readAdvertisedLiveReloadUrl(documentWith('<meta name="cinder-live-reload" content="" />')),
     ).toBeNull();
   });
+
+  it('adds the rendered revision to the advertised stream address', () => {
+    expect(
+      readAdvertisedLiveReloadUrl(
+        documentWith(
+          '<meta name="cinder-live-reload" content="/events" /><meta name="cinder-live-revision" content="42" />',
+        ),
+      ),
+    ).toBe('/events?revision=42');
+  });
 });

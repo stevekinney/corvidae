@@ -4,6 +4,11 @@ export const PLAYGROUND_ROOT = dirname(import.meta.dirname);
 /** The application sits two directories below the repository root, at `applications/playground`. */
 export const REPOSITORY_ROOT = dirname(dirname(PLAYGROUND_ROOT));
 export const PLAYGROUND_TEMP_ROOT = join(PLAYGROUND_ROOT, '.tmp');
+export const EXAMPLE_UPDATE_DIRECTORY = join(
+  PLAYGROUND_TEMP_ROOT,
+  'live-examples',
+  String(process.pid),
+);
 /** The root component every imperatively mounted example, preview, and fixture renders beneath. */
 export const CODE_HIGHLIGHTER_ROOT_PATH = join(
   PLAYGROUND_ROOT,

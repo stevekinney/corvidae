@@ -5,7 +5,7 @@
   "scripts": {
     "build": "NODE_ENV=production PLAYGROUND_BASE_URL=https://cinder.website TZ=UTC LANG=en_US.UTF-8 bun scripts/static-export.ts",
     "clean": "bun scripts/clean.ts",
-    "dev": "bun --watch src/playground-server.ts",
+    "dev": "bun run prepare:metadata && bun --watch src/playground-server.ts",
     "prepare:metadata": "bun ../../testing/testing/src/browser/playground-metadata.ts",
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src scripts tests playwright.config.ts playwright-static.config.ts && bun scripts/check-raw-native-controls.ts && bun scripts/generate-compound-families.ts --check",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts tests playwright.config.ts playwright-static.config.ts",
@@ -34,6 +34,7 @@
     "@shikijs/themes": "catalog:",
     "culori": "catalog:",
     "svelte": "catalog:",
+    "typescript": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -48,7 +49,6 @@
     "happy-dom": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "svelte-check": "catalog:",
-    "typescript": "catalog:"
+    "svelte-check": "catalog:"
   }
 }
