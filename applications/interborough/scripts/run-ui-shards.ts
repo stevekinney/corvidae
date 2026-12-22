@@ -1,5 +1,6 @@
 /**
- * Runs the UI half of `test` as four serial `bun test` processes at once.
+ * Runs the UI half of `test` as four serial `bun test` processes. They overlap except
+ * during duration measurement, when each shard has the runner to itself.
  *
  * The UI suite cannot use `bun test --parallel`: Bun 1.4.2's workers load the default `bunfig.toml`
  * preload on top of the one `--config` names, so the tests would run under both (see
@@ -448,7 +449,13 @@ export async function runUiShards(
   const shards = partitionIntoShards(files);
   record({ event: 'run-started', files: files.length, shards: shards.length });
   const children = new Set<ShardProcess>();
-  forwardStopSignals(children, subscribe);
+  let interrupted = false;
+  forwardStopSignals(children, (signal, handler) =>
+    subscribe(signal, () => {
+      interrupted = true;
+      handler();
+    }),
+  );
 
   const watches: ShardWatch[] = [];
   /** A shard's file is finished when the next one starts or the shard ends. */
@@ -459,9 +466,7 @@ export async function runUiShards(
   };
   let markStopped: () => void = () => undefined;
   const whenStopped = new Promise<void>((resolve) => (markStopped = resolve));
-  const runs = shards.flatMap((shardFiles, index) => {
-    if (selectedShard !== undefined && selectedShard !== index + 1) return [];
-    if (shardFiles.length === 0) return [];
+  const runShard = async (shardFiles: string[], index: number) => {
     const child = spawn(
       [
         'bun',
@@ -484,37 +489,33 @@ export async function runUiShards(
     watches.push(watch);
     // A shard's output is held until it finishes, so concurrent runs never interleave lines; the
     // watchdog reads it as it arrives.
-    return [
-      (async () => {
-        const standardOutput: StreamText = { text: '' };
-        const standardError: StreamText = { text: '' };
-        const onLine = (line: string) => {
-          const file = startedFileOf(line);
-          if (file === null) return;
-          finishFile(watch);
-          watch.currentFile = file;
-          record({ event: 'file-started', shard: watch.number, file });
-        };
-        const streams = Promise.all([
-          collect(child.stdout, watch, standardOutput, onLine),
-          collect(child.stderr, watch, standardError, onLine),
-        ]);
-        const exitCode = await child.exited;
-        // A stopped shard's tests may outlive it and hold its pipes open, so once the run is
-        // stopped, the shard's exit is the end of its output.
-        await Promise.race([streams, whenStopped]);
-        finishFile(watch);
-        record({ event: 'shard-exited', shard: watch.number, exitCode });
-        watch.finished = true;
-        children.delete(child);
-        writeStandardOutput(
-          `\n--- ui shard ${index + 1}/${shards.length}: ${shardFiles.length} files, exit ${exitCode} ---\n${standardOutput.text}`,
-        );
-        writeStandardError(standardError.text);
-        return exitCode;
-      })(),
-    ];
-  });
+    const standardOutput: StreamText = { text: '' };
+    const standardError: StreamText = { text: '' };
+    const onLine = (line: string) => {
+      const file = startedFileOf(line);
+      if (file === null) return;
+      finishFile(watch);
+      watch.currentFile = file;
+      record({ event: 'file-started', shard: watch.number, file });
+    };
+    const streams = Promise.all([
+      collect(child.stdout, watch, standardOutput, onLine),
+      collect(child.stderr, watch, standardError, onLine),
+    ]);
+    const exitCode = await child.exited;
+    // A stopped shard's tests may outlive it and hold its pipes open, so once the run is
+    // stopped, the shard's exit is the end of its output.
+    await Promise.race([streams, whenStopped]);
+    finishFile(watch);
+    record({ event: 'shard-exited', shard: watch.number, exitCode });
+    watch.finished = true;
+    children.delete(child);
+    writeStandardOutput(
+      `\n--- ui shard ${index + 1}/${shards.length}: ${shardFiles.length} files, exit ${exitCode} ---\n${standardOutput.text}`,
+    );
+    writeStandardError(standardError.text);
+    return exitCode;
+  };
 
   // A hang stops the run with a report instead of running until the host gives out: SIGTERM first,
   // which each shard forwards to its tests' process group, and SIGKILL once the grace has passed.
@@ -572,10 +573,22 @@ export async function runUiShards(
       ),
     );
   });
-  const exitCodes = await Promise.all(runs);
-  cancel();
-  if (stopped) return 1;
-  return exitCodes.find((code) => code !== 0) ?? 0;
+  const runs: Promise<number>[] = [];
+  try {
+    for (const [index, shardFiles] of shards.entries()) {
+      if (stopped || interrupted) break;
+      if (selectedShard !== undefined && selectedShard !== index + 1) continue;
+      if (shardFiles.length === 0) continue;
+      const run = runShard(shardFiles, index);
+      runs.push(run);
+      if (environment['CORVIDAE_MEASURE_TEST_DURATIONS'] === '1') await run;
+    }
+    const exitCodes = await Promise.all(runs);
+    if (stopped || interrupted) return 1;
+    return exitCodes.find((code) => code !== 0) ?? 0;
+  } finally {
+    cancel();
+  }
 }
 
 // `exitCode` rather than `process.exit()`, so a failing run's output reaches a pipe in full.
