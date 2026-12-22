@@ -551,18 +551,20 @@
   overflow: auto;
 }
 
-.weft-notification-popover .weft-notification-panel {
-  display: flex;
-  flex-direction: column;
-  max-block-size: inherit;
-}
+@media (height > 480px) {
+  .weft-notification-popover .weft-notification-panel {
+    display: flex;
+    flex-direction: column;
+    max-block-size: inherit;
+  }
 
-.weft-notification-popover .weft-notification-panel__list {
-  min-block-size: 0;
-}
+  .weft-notification-popover .weft-notification-panel__list {
+    min-block-size: 0;
+  }
 
-.weft-notification-popover :is(.weft-notification-panel__bar, .weft-notification-panel__links) {
-  flex-shrink: 0;
+  .weft-notification-popover :is(.weft-notification-panel__bar, .weft-notification-panel__links) {
+    flex-shrink: 0;
+  }
 }
 
 /* The header is 44px: the title with the unread count after it, and Mark all read at the end. */
@@ -577,13 +579,13 @@
   border-bottom: 1px solid var(--cinder-border-muted);
 }
 
-/*
- * Only the list scrolls. The panel's own `overflow: hidden` has no paired `max-height`, so without
- * this a long list rendered as one unbounded panel (WFC-11).
- */
-.weft-notification-panel__list {
-  max-height: min(60vh, 26rem);
-  overflow-y: auto;
+/* On ordinary windows the list scrolls. On a short window the whole panel scrolls, since a nested
+   list could leave less room than one row. */
+@media (height > 480px) {
+  .weft-notification-panel__list {
+    max-height: min(60vh, 26rem);
+    overflow-y: auto;
+  }
 }
 
 .weft-notification-panel__title {

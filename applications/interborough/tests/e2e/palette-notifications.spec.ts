@@ -5,7 +5,7 @@
  * empty, `?` lists the registry, and none of the three scrolls sideways at 375, 768 or 1280 pixels
  * with long values seeded.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
@@ -34,6 +34,20 @@ const groupsOf = (page: Page) =>
 const bell = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const fitsWidth = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+async function expectTabReachable(page: Page, targets: Locator): Promise<void> {
+  const focusableCount = await page
+    .locator('a[href], button, input, select, textarea, [tabindex]')
+    .count();
+  for (const target of await targets.all()) {
+    for (let index = 0; index <= focusableCount; index += 1) {
+      if (await target.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+  }
+}
 
 /** Opens the palette with its key, once the shell has registered it. */
 async function openPalette(page: Page): Promise<void> {
@@ -244,21 +258,13 @@ for (const { width, resize } of [
     await resizeAndSettle(page, resize ? { width: 1280, height: 900 } : { width, height: 256 });
     await page.goto(`${E2E_SHOWCASE_URL}/`);
     await bell(page, /^Notifications/).click();
-    await expect(page.locator('.weft-notification-panel__item').first()).toBeVisible();
+    const notifications = page.locator('.weft-notification-panel__item');
+    await expect(notifications).toHaveCount(3);
     if (resize) await resizeAndSettle(page, { width, height: 256 });
     const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
     await expect(links.getByRole('link')).toHaveCount(2);
-    const focusableCount = await page
-      .locator('a[href], button, input, select, textarea, [tabindex]')
-      .count();
-    for (const link of await links.getByRole('link').all()) {
-      for (let index = 0; index <= focusableCount; index += 1) {
-        if (await link.evaluate((element) => element === document.activeElement)) break;
-        await page.keyboard.press('Tab');
-      }
-      await expect(link).toBeFocused();
-      await expect(link).toBeInViewport({ ratio: 1 });
-    }
+    await expectTabReachable(page, notifications);
+    await expectTabReachable(page, links.getByRole('link'));
   });
 }
 
@@ -464,17 +470,7 @@ test.describe('the bell keeps what is read in the Bureau', () => {
       if (resize) await resizeAndSettle(page, { width, height: 256 });
       const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
       await expect(links.getByRole('link')).toHaveCount(2);
-      const focusableCount = await page
-        .locator('a[href], button, input, select, textarea, [tabindex]')
-        .count();
-      for (const link of await links.getByRole('link').all()) {
-        for (let index = 0; index <= focusableCount; index += 1) {
-          if (await link.evaluate((element) => element === document.activeElement)) break;
-          await page.keyboard.press('Tab');
-        }
-        await expect(link).toBeFocused();
-        await expect(link).toBeInViewport({ ratio: 1 });
-      }
+      await expectTabReachable(page, links.getByRole('link'));
     });
   }
 
