@@ -140,7 +140,9 @@
         <div class="ib-review-detail__said" data-testid="review-said">
           <Collapsible
             bind:open={saidOpen}
-            trigger={REVIEWS_COPY.said(saidBy, shorten(review.said))}
+            trigger={saidOpen
+              ? REVIEWS_COPY.saidHeading(saidBy)
+              : REVIEWS_COPY.said(saidBy, shorten(review.said))}
             variant="flat"
             framed={false}
           >

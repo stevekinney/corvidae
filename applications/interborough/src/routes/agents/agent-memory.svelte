@@ -1012,7 +1012,7 @@
   }
 
   /* Stacked ListDetail uses the page scroll, so its frame must grow with its rows. */
-  .ib-memory__frame:has(:global(.cinder-list-detail[data-cinder-layout='stacked'])) {
+  .ib-memory__frame:has(> :global([data-cinder-layout='stacked'])) {
     block-size: auto;
     min-block-size: 28rem;
     overflow: visible;

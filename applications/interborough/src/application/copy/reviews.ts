@@ -23,6 +23,7 @@ export const REVIEWS_COPY = {
   /** How risky the tool is, by the risk the approval declares; a low risk says nothing. */
   risk: { high: 'Dangerous, Can’t be undone', medium: 'Changes things' },
   /** The disclosure of what an agent said when it asked (row 25f): "Request human input said …". */
+  saidHeading: (agent: string): string => `What ${agent} said`,
   said: (agent: string, text: string): string => `${agent} said “${text}”`,
   /** On a row's second line, for an approval of a call that cannot be undone (rows 25x, 07c). */
   cantBeUndone: 'can’t be undone',

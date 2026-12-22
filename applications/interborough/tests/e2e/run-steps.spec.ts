@@ -93,6 +93,34 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   await checkA11y('run steps — a step open');
 });
 
+test('a technical step name keeps its final word together in the split pane', async ({ page }) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}/runs/${encodeURIComponent(world.runs.canceled)}`);
+  const section = await openHowItRan(page);
+  const operation = section
+    .locator('[data-step-row] .ib-step-row__raw')
+    .filter({ hasText: 'saveConversation' });
+  await expect(operation).toHaveText('saveConversation');
+  const word = await operation.evaluate(async (element) => {
+    await document.fonts.ready;
+    const contents = document.createRange();
+    contents.selectNodeContents(element);
+    const lines = new Map<number, number>();
+    for (const rect of contents.getClientRects()) {
+      if (rect.width > 0) lines.set(rect.top, (lines.get(rect.top) ?? 0) + rect.width);
+    }
+    const style = getComputedStyle(element);
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = style.fontSize + ' ' + style.fontFamily;
+    return {
+      last: [...lines.values()].at(-1) ?? 0,
+      required: context.measureText('Conversation').width,
+    };
+  });
+  expect(word.last).toBeGreaterThanOrEqual(word.required - 1);
+});
+
 test('the waterfall stays visible below a wrapped operation name at double text size', async ({
   page,
 }) => {

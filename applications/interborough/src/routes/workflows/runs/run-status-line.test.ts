@@ -107,7 +107,7 @@ describe('runStatusLine', () => {
 
     expect(line).toEqual({
       word: 'Waiting on you',
-      phrases: ['waiting 1 h', 'needs an answer to continue'],
+      phrases: ['waiting 1\u00a0h', 'needs an answer to continue'],
       signals: [],
     });
   });
@@ -126,7 +126,7 @@ describe('runStatusLine', () => {
       }),
     });
 
-    expect(line.phrases).toEqual(['waiting 4 min', 'needs your approval to continue']);
+    expect(line.phrases).toEqual(['waiting 4\u00a0min', 'needs your approval to continue']);
   });
 
   test('a question wins over an approval when a run waits on both', () => {
@@ -146,7 +146,7 @@ describe('runStatusLine', () => {
       }),
     });
 
-    expect(line.phrases).toEqual(['waiting 30 s', 'needs an answer to continue']);
+    expect(line.phrases).toEqual(['waiting 30\u00a0s', 'needs an answer to continue']);
   });
 
   test('a workflow run parked on a signal reads Waiting and names the signal (56g)', () => {

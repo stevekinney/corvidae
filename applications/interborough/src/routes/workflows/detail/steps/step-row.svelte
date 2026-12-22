@@ -57,7 +57,10 @@
   {/snippet}
   {#snippet description()}
     {#if name.raw !== undefined}
-      <span class="ib-step-row__raw">{name.raw}</span>
+      <span class="ib-step-row__raw"
+        >{#each name.raw.split(/(?<=[a-z\d])(?=[A-Z])|(?<=[_./:-])/) as part, index (index)}{#if index > 0}<wbr
+            />{/if}{part}{/each}</span
+      >
     {/if}
     <span class="ib-step-row__track" role="img" aria-label={barLabel} data-waterfall>
       {#if bar !== undefined}

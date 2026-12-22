@@ -1168,6 +1168,13 @@ describe('answering a Bureau question', () => {
     const disclosure = await findByTestId('review-said');
     expect(disclosure.textContent).toContain('said');
     expect(disclosure.textContent).toContain('I found two release branches');
+    const trigger = disclosure.querySelector('button');
+    if (!trigger) throw new Error('Missing context disclosure');
+    await fireEvent.click(trigger);
+    await waitFor(() => expect(disclosure.textContent).toContain(said));
+    expect(disclosure.textContent?.split('I found two release branches')).toHaveLength(2);
+    await fireEvent.click(trigger);
+    expect(trigger.textContent).toContain('I found two release branches');
     // The question itself is still the pane's heading, not repeated in the disclosure.
     expect(disclosure.textContent?.includes(CHOICES.prompt ?? '')).toBe(false);
   });

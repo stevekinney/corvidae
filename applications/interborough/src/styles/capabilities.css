@@ -39,7 +39,7 @@
 }
 
 /* In the stacked layout the page scrolls the whole list. The frame owns no scrollport. */
-.ib-capabilities__frame:has(> .cinder-list-detail[data-cinder-layout='stacked']) {
+.ib-capabilities__frame:has(> [data-cinder-layout='stacked']) {
   block-size: auto;
   min-block-size: 28rem;
   overflow: visible;

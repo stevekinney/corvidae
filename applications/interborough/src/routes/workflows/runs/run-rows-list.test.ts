@@ -223,7 +223,7 @@ describe('line two', () => {
     });
     expect(row.title).toBe('Refund order 4471');
     expect(runStatusWord(row)).toBe('Waiting on you');
-    expect(runLineTwo(row, context)).toBe('Chat, Tool runner, waiting 4 min');
+    expect(runLineTwo(row, context)).toBe('Chat, Tool runner, waiting 4\u00a0min');
   });
 
   test('says how long a finished run took', () => {
@@ -325,11 +325,13 @@ describe('the words of a duration', () => {
     expect(durationWords(-5)).toBe('0 s');
   });
 
-  test('of a wait are seconds, then whole minutes, then whole hours', () => {
-    expect(waitedWords(12_000)).toBe('12 s');
-    expect(waitedWords(4 * 60_000)).toBe('4 min');
-    expect(waitedWords(3_570_000)).toBe('1 h');
-    expect(waitedWords(3_660_000)).toBe('1 h');
+  test('of a wait are seconds, rounded minutes, whole hours and days', () => {
+    expect(waitedWords(12_000)).toBe('12\u00a0s');
+    expect(waitedWords(4 * 60_000)).toBe('4\u00a0min');
+    expect(waitedWords(3_570_000)).toBe('1\u00a0h');
+    expect(waitedWords(3_660_000)).toBe('1\u00a0h');
+    expect(waitedWords(86_400_000)).toBe('1\u00a0day');
+    expect(waitedWords(1204 * 3_600_000)).toBe('50\u00a0days');
   });
 });
 

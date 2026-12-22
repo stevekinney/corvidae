@@ -101,7 +101,7 @@ describe('a run waiting on a person', () => {
 
     expect(await view.findByRole('heading', { level: 2, name: 'What you can do' })).not.toBeNull();
     expect(view.getByText('This run is waiting on one approval.')).not.toBeNull();
-    await waitFor(() => expect(headerText(view)).toContain('waiting 4 min'));
+    await waitFor(() => expect(headerText(view)).toContain('waiting 4\u00a0min'));
     expect(headerText(view)).toContain('needs your approval to continue');
     expect(headerText(view)).toContain('Waiting on you');
     // One decision for the one approval, though the call is also listed under How it ran.
@@ -126,7 +126,7 @@ describe('a run waiting on a person', () => {
     );
 
     expect(await view.findByText('This run is waiting on one question.')).not.toBeNull();
-    await waitFor(() => expect(headerText(view)).toContain('waiting 1 h'));
+    await waitFor(() => expect(headerText(view)).toContain('waiting 1\u00a0h'));
     expect(headerText(view)).toContain('needs an answer to continue');
     expect(view.getByText('No reply yet. It’s waiting for your answer.')).not.toBeNull();
     expect(view.getByText('Asked a question')).not.toBeNull();
