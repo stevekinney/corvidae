@@ -421,6 +421,7 @@
           </section>
         {:else if matchedAvailable.length > 0}
           <Card
+            class="ib-agents__group"
             title={AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
             headingLevel={2}
             variant="card"
@@ -480,6 +481,7 @@
             </EdgeToEdgeList>
           {:else}
             <Card
+              class="ib-agents__group"
               title={AGENTS_COPY.groups.unavailableCount(shownHeld.length)}
               headingLevel={2}
               description={AGENTS_COPY.groups.held(
@@ -561,6 +563,7 @@
             </section>
           {:else}
             <Card
+              class="ib-agents__group"
               title={AGENTS_COPY.invalidListLabel}
               headingLevel={2}
               variant="card"

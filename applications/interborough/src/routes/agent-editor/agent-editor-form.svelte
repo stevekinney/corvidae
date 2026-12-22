@@ -263,8 +263,7 @@
           type="button"
           variant="ghost-accent"
           size="sm"
-          aria-label={newCopy.changeIdentifierLabel}
-          onclick={() => editor.changeIdentifier()}>{newCopy.changeIdentifier}</Button
+          onclick={() => editor.changeIdentifier()}>{newCopy.changeIdentifierLabel}</Button
         >
       </p>
     {:else}

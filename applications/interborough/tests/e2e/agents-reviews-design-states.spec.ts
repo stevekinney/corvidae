@@ -359,6 +359,32 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
   });
 }
 
+test('the Agents page scrolls whole groups and fits a short search result', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+  const groups = [page.getByTestId('agents-available'), page.getByTestId('agents-unavailable')];
+  for (const group of groups) {
+    await expect(group.locator('[data-agent]').last()).toBeVisible();
+    expect(
+      await group.evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeLessThanOrEqual(1);
+  }
+
+  await page.getByRole('searchbox', { name: AGENTS_COPY.searchLabel }).fill('Tool runner');
+  for (const group of groups) {
+    const row = group.locator('[data-agent]');
+    await expect(row).toHaveCount(1);
+    const remaining = await row.evaluate((element) => {
+      const card = element.closest('[data-testid^="agents-"]');
+      if (card === null) throw new Error('Missing the result group');
+      const bounds = element.getBoundingClientRect();
+      return (card.getBoundingClientRect().bottom - bounds.bottom) / bounds.height;
+    });
+    expect(remaining).toBeGreaterThanOrEqual(0);
+    expect(remaining).toBeLessThan(1);
+  }
+});
+
 test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
   page,
 }) => {

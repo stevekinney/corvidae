@@ -30,7 +30,6 @@ export const AGENT_EDITOR_COPY = {
     /** What follows the identifier while it follows the name (row 41e). */
     setFromName: ', set from the name',
     /** The link that turns the identifier into a field (rows 41e, 42x), and its accessible name. */
-    changeIdentifier: 'Change',
     changeIdentifierLabel: 'Change the ID',
     /** The hint under the identifier field once it can be changed (row 42x). */
     identifierHint:

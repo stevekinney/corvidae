@@ -19,6 +19,13 @@
   min-width: 0;
 }
 
+/* The page scrolls the stacked groups. A card filling the column would
+ * divide its height between the groups and clip their last rows. */
+.ib-agents__group {
+  flex: none;
+  block-size: auto;
+}
+
 .ib-agents__sorted {
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
