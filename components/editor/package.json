@@ -15,6 +15,16 @@
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./editor": {
+      "types": "./.types/src/lib/editor/index.d.ts",
+      "svelte": "./src/lib/editor/index.ts",
+      "default": "./src/lib/editor/index.ts"
+    },
+    "./markdown-editor": {
+      "types": "./.types/src/lib/components/markdown-editor/index.d.ts",
+      "svelte": "./src/lib/components/markdown-editor/index.ts",
+      "default": "./src/lib/components/markdown-editor/index.ts"
+    },
     "./manifest": "./.metadata/components.json",
     "./token-readers": "./.metadata/token-readers.json",
     "./*/schema": "./.metadata/*/schema.json",

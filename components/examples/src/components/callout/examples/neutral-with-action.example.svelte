@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { Callout, Link } from '@lostgradient/cinder';
-  import { Info } from '@lucide/svelte';
+  import Info from '@lucide/svelte/icons/info';
 </script>
 
 <Callout variant="neutral" semantic="note">

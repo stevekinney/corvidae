@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { EmptyState } from '@lostgradient/cinder';
-  import { Target } from '@lucide/svelte';
+  import Target from '@lucide/svelte/icons/target';
 </script>
 
 <EmptyState

@@ -118,8 +118,9 @@ function walk(node: unknown, visit: (node: Node) => void): void {
   } else if (typeof node === 'object' && node !== null) {
     const typed = node as Node;
     if (typeof typed.type === 'string') visit(typed);
-    for (const [key, child] of Object.entries(node)) {
-      if (key !== 'metadata' && key !== 'parent') walk(child, visit);
+    for (const key of Object.keys(node)) {
+      const child = typed[key];
+      if (typeof child === 'object' && key !== 'metadata' && key !== 'parent') walk(child, visit);
     }
   }
 }
@@ -150,11 +151,9 @@ function localFunctions(source: string, script: Node | null | undefined): Map<st
 
 /** The names of a component's own functions that reach a write, to a fixed point. */
 function localWriteFunctions(
-  source: string,
-  script: Node | null | undefined,
+  functions: ReadonlyMap<string, string>,
   external: ReadonlySet<string>,
 ): Set<string> {
-  const functions = localFunctions(source, script);
   const writes = new Set<string>();
   const reachesWrite = (text: string): boolean =>
     callsWritingMutation(text) ||
@@ -215,7 +214,8 @@ export function findUnmarkedChangingControls(
     fragment: Node;
     instance: Node | null;
   };
-  const writes = localWriteFunctions(source, root.instance, external);
+  const functions = localFunctions(source, root.instance);
+  const writes = localWriteFunctions(functions, external);
   const components = importedComponents(source, file);
   const unmarked: Unmarked[] = [];
 
@@ -228,10 +228,16 @@ export function findUnmarkedChangingControls(
       (target !== undefined && readFileSync(target, 'utf8').includes('<ConfirmDialog'))
     );
   };
+  // Resolve dialog openers after collecting the controls so declaration order cannot hide a write.
+  const controls: Node[] = [];
   walk(root.fragment, (node) => {
-    if (node.type !== 'Component' || !isDialog(node.name!)) return;
-    const confirm = node.attributes?.find((entry) => entry.name === 'onConfirm');
-    const confirmText = confirm === undefined ? '' : source.slice(confirm.start, confirm.end);
+    if (node.type !== 'Component' && node.type !== 'RegularElement') return;
+    if (!node.attributes?.some((entry) => /^on[a-z]/i.test(entry.name ?? ''))) return;
+    controls.push(node);
+    if (node.type !== 'Component') return;
+    const confirm = node.attributes.find((entry) => entry.name === 'onConfirm');
+    if (!confirm || !isDialog(node.name!)) return;
+    const confirmText = source.slice(confirm.start, confirm.end);
     const confirmsWrite =
       callsWritingMutation(confirmText) ||
       identifiersOf(confirmText).some((word) => external.has(word) || writes.has(word));
@@ -244,9 +250,7 @@ export function findUnmarkedChangingControls(
   const opens = (text: string): boolean =>
     [...opening].some((variable) => new RegExp(`\\b${variable}\\s*=\\s*true`).test(text));
   const openingFunctions = new Set(
-    [...localFunctions(source, root.instance)]
-      .filter(([, text]) => opens(text))
-      .map(([name]) => name),
+    [...functions].filter(([, text]) => opens(text)).map(([name]) => name),
   );
   const startsWrite = (text: string): boolean =>
     callsWritingMutation(text) ||
@@ -255,10 +259,9 @@ export function findUnmarkedChangingControls(
       (word) => external.has(word) || writes.has(word) || openingFunctions.has(word),
     );
 
-  walk(root.fragment, (node) => {
+  controls.forEach((node) => {
     if (node.attributes === undefined) return;
     const isComponent = node.type === 'Component';
-    if (!isComponent && node.type !== 'RegularElement') return;
     // A component that types no `data-*` props takes the mark through a spread: `{...{ 'data-changes': true }}`.
     const attribute = (name: string) =>
       node.attributes!.find(
