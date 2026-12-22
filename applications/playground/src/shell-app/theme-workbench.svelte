@@ -71,10 +71,17 @@
     if (!untrack(() => active.ready)) void active.start();
     return () => active.stop();
   });
+
+  function skipToolbar(event: MouseEvent): void {
+    // The client router handles fragment links and resets focus during navigation.
+    event.preventDefault();
+    document.getElementById('theme-builder-main')?.focus();
+  }
 </script>
 
 <div class="workbench" data-layout={layout} data-testid="theme-workbench">
-  <a class="skip-link" href="#theme-builder-main">Skip to the theme builder</a>
+  <a class="skip-link" href="#theme-builder-main" onclick={skipToolbar}>Skip to the theme builder</a
+  >
   <div class="sr-only" aria-live="polite" data-testid="workbench-announcer">
     {controller?.announcement || announcement}
   </div>
