@@ -185,7 +185,7 @@ import { runConnectionFixtures } from './connection-fixtures.js';
 export default { fetch: async () => Response.json(await runConnectionFixtures()) };
 `;
 
-export const expectedConnections = [
+const expectedConnections = [
   'allowed:api-key',
   'denied:not-granted',
   'denied:foreign-workspace',

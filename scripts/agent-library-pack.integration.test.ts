@@ -27,6 +27,7 @@ import { join } from 'node:path';
 
 import { assertPortableModuleGraph } from '../packages/model-connections/scripts/verify-installed.ts';
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { throwingRejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import { waitUntil } from '../testing/testing/src/wait-until.ts';
 import {
   candidateReceiptSchema,
@@ -326,6 +327,7 @@ for (const [name, change, message] of otherFailures) {
   );
   otherResults.push({ name, message, error });
 }
+const untampered = await checkCandidateArchive({ tarball: archive, ...archiveOptions });
 
 test('--pack builds, installs and reports an unpublished candidate', () => {
   expect(candidate.exitCode, candidate.stderr).toBe(0);
@@ -392,8 +394,8 @@ for (const { name, message, error } of otherResults) {
   });
 }
 
-test('the archive check admits the candidate it tampers with', async () => {
-  expect(await checkCandidateArchive({ tarball: archive, ...archiveOptions })).toEqual({ version });
+test('the archive check admits the candidate it tampers with', () => {
+  expect(untampered).toEqual({ version });
 });
 
 test('the portable module graph check refuses a host module and a host global', async () => {
@@ -402,11 +404,11 @@ test('the portable module graph check refuses a host module and a host global', 
   writeFileSync(join(directory, 'reached.js'), '// window.name in a comment is not a use\n');
   expect(await assertPortableModuleGraph(join(directory, 'entry.js'))).toHaveLength(2);
   writeFileSync(join(directory, 'reached.js'), "import 'node:fs';\n");
-  await expect(assertPortableModuleGraph(join(directory, 'entry.js'))).rejects.toThrow(
+  expect(await throwingRejectionOf(assertPortableModuleGraph(join(directory, 'entry.js')))).toThrow(
     'The portable entry imports "node:fs"',
   );
   writeFileSync(join(directory, 'reached.js'), 'export const name = window.name;\n');
-  await expect(assertPortableModuleGraph(join(directory, 'entry.js'))).rejects.toThrow(
+  expect(await throwingRejectionOf(assertPortableModuleGraph(join(directory, 'entry.js')))).toThrow(
     'The portable entry uses "window."',
   );
 });
