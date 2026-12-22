@@ -105,6 +105,16 @@
     font-weight: var(--cinder-font-medium);
   }
 
+  /* A standalone disclosure has no status competing for the title's space. */
+  @container (width < 13rem) {
+    .chat-entry-frame-shell:not(:has(.chat-entry-frame__status))
+      :global(.cinder-collapsible__label) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-overflow: clip;
+    }
+  }
+
   .chat-entry-frame__status {
     position: absolute;
     white-space: nowrap;

@@ -26,7 +26,7 @@ const foundation = await Bun.file(
 
 /** Rules whose selector names a text-entry control that is not named `*input`, `*textarea`, `*select`. */
 const NAMED_CONTROLS: Array<[file: string, selector: string]> = [
-  ['select/src/components/select/select.css', '.cinder-select.select-variant-inline'],
+  ['select/src/components/select/native-select.css', '.cinder-select.select-variant-inline'],
   ['multi-select/src/components/multi-select/multi-select.css', '.cinder-multi-select__summary'],
   ['multi-select/src/components/multi-select/multi-select.css', '.cinder-multi-select__filter'],
   ['time-field/src/components/time-field/time-field.css', '.cinder-time-field__timezone'],

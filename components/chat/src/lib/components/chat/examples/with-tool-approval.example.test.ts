@@ -10,6 +10,13 @@ const { default: WithToolApprovalExample } = await import('./with-tool-approval.
 
 afterEach(cleanup);
 
+test('the approval shows the deployment target and version in the command being approved', async () => {
+  const { container } = render(WithToolApprovalExample);
+  const command = container.querySelector('[data-cinder-tool-approval] pre');
+  expect(command?.textContent).toContain('--environment production');
+  expect(command?.textContent).toContain('--version 2.4.1');
+});
+
 for (const [decision, response] of [
   ['Approve', 'Approved. Deploying version 2.4.1 to production now.'],
   ['Deny', 'Deployment cancelled. The production environment was not modified.'],

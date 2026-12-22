@@ -199,7 +199,9 @@ async function openCapture(directory: string): Promise<DirectoryCapture> {
       throw new Error(`Duplicate viewport ${viewport} in ${location}`);
     }
     screens.set(viewport, entry);
-    for (const field of Object.keys(entry)) manifestFields.add(field);
+    // `full` says the page was taller than its window, which a change under review may alter. It is a
+    // fact about the page, not about the capture's format, so it takes no part in the field check.
+    for (const field of Object.keys(entry)) if (field !== 'full') manifestFields.add(field);
   }
   if (screens.size === 0) throw new Error(`No screens in ${manifest}`);
   return {

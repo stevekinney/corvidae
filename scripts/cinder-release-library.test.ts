@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import editorManifest from '../components/editor/package.json';
 import {
   rejectionOf,
   throwingRejectionOf,
@@ -33,6 +34,7 @@ import {
   workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
+import publishedSurfaces from './published-exports.json';
 
 const scratches: string[] = [];
 
@@ -264,6 +266,24 @@ describe('the editor entries of a packed release', () => {
   test('names the workspace source of a packed target', () => {
     expect(publishedSourcePath('./lib/lib/a.svelte.js')).toBe('./src/lib/a.svelte.ts');
     expect(publishedSourcePath('./src/lib/a.ts')).toBe('./src/lib/a.ts');
+  });
+
+  test('adds the current composer API to the released entries without requiring a published snapshot update', () => {
+    const published = publishedSurfaces.packages['@lostgradient/editor'].exports;
+    const entries = editorEntries(published, editorManifest.exports);
+    // The published snapshot remains release history; the workspace declares the new API.
+    expect(entries.get('./composer')).toBe('./src/lib/editor/composer.ts');
+    expect([...entries.keys()]).toEqual(
+      expect.arrayContaining([...editorEntries(published).keys()]),
+    );
+    expect(releaseExportTarget(entries.get('./composer')!)).toEqual({
+      types: './.types/src/lib/editor/composer.d.ts',
+      browser: './lib/lib/editor/composer.js',
+      svelte: './lib/lib/editor/composer.js',
+      default: './dist/lib/editor/composer.js',
+    });
+    expect(entries.has('./manifest')).toBe(false);
+    expect(entries.has('./*/schema')).toBe(false);
   });
 });
 

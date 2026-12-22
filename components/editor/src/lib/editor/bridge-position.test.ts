@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { enrichSelectionWithSource, mapPosToSource, mapSourceToPos } from './bridge.js';
-import type { EditorSelection, SourcePosition } from './types.js';
+import type { EditorSelection, SourcePosition } from './selection-types.ts';
 
 function expectSourcePosition(sourcePosition: SourcePosition | null): SourcePosition {
   expect(sourcePosition).not.toBeNull();

@@ -204,6 +204,7 @@
   const enter = (): void => void apply();
   const layerLabel = (kind: 'shadow' | 'gradient'): string =>
     kind === 'shadow' ? 'Shadow layer' : 'Gradient stop';
+  const applyDisabled = $derived(!editable || unreadable || !dirty);
 </script>
 
 <div
@@ -340,11 +341,23 @@
     {/if}
   {/if}
 
+  {#if applyDisabled}
+    <p class="note" id={`${idBase}-apply-reason`}>
+      {locked
+        ? 'Turn off Protect this value to edit it.'
+        : unreadable
+          ? 'Reset this value before editing it.'
+          : !editable
+            ? 'Detach this value to edit it.'
+            : 'Change a field to enable Apply.'}
+    </p>
+  {/if}
   <div class="actions">
     <Button
       label="Apply"
       variant="primary"
-      disabled={!editable || unreadable || !dirty}
+      disabled={applyDisabled}
+      aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
       onclick={(event) => {
         const button = event.currentTarget;
         void apply().then(() => keepFocusAfterApply(button, event));

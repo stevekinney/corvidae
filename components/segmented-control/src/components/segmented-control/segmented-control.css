@@ -1,8 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-/* The stacked form draws Radio's own indicator. radio-group.css overrides form-field.css's column
- * direction at equal specificity, so it must come after it wherever it is first pulled in. */
 @import '@lostgradient/form-field/components/form-field/form-field.css';
-@import '@lostgradient/radio-group/components/radio-group/radio-group.css';
+@import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';
 
 @layer cinder.components {
   /* ========================================
@@ -51,6 +49,18 @@
     margin: calc(-1 * var(--_cinder-segmented-control-ring-room));
   }
 
+  /* A toolbar puts the strip beside other labeled fields. Use the same caption
+     and gap as FormField and Combobox so both the labels and controls line up. */
+  .cinder-segmented-control-container:has(> [data-cinder-density='toolbar']) {
+    gap: var(--cinder-space-1-5);
+  }
+
+  .cinder-segmented-control-container:has(> [data-cinder-density='toolbar'])
+    > .cinder-segmented-control-label {
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+  }
+
   .cinder-segmented-control-container::-webkit-scrollbar {
     display: none;
   }
@@ -61,11 +71,9 @@
   .cinder-segmented-control-container[data-cinder-overflowing] {
     position: relative;
     inline-size: calc(100% + 2 * var(--_cinder-segmented-control-ring-room));
-    /* The strip is wider than this box by definition, and hidden is not enough to keep it out of
-       the page's scroll width (COR-3348). `clip` on the inline axis alone leaves the block axis
-       visible, and the ring room in the padding keeps the Select's focus ring inside the clip. */
-    overflow-x: clip;
-    overflow-y: visible;
+    /* Keep the hidden strip at its natural width for ResizeObserver without letting it widen
+       the page. The container's ring padding still leaves room for the Select's focus ring. */
+    overflow: clip;
   }
 
   .cinder-segmented-control[data-cinder-measuring] {
@@ -225,6 +233,8 @@
        column instead, so a label that wrapped ran into the next row. */
     flex: none;
     min-block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
+    /* Without block padding, taller system fonts need their full line box to stay in the row. */
+    line-height: normal;
     padding-block: 0;
   }
 

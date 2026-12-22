@@ -854,6 +854,8 @@ The output is intentionally the base64 source payload for conversationalist's pr
 
 - `--cinder-chat-font-size`
 - `--cinder-chat-message-max-width`
+- `--cinder-code-block-background`
+- `--cinder-code-block-edge`
 - `--cinder-text-base`
 - `--cinder-text-lg`
 - `--cinder-text-sm`

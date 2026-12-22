@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2273",
+  "branch": "steve/cor-2273-hosted-ingress",
+  "checkedAt": "253b8c3d7cda5c3b5a4935648e1b7ad98f3c72fe",
+  "briefVersion": "97ffd6d8fefd",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "workspace-transports.test.ts, 'hosted mode refuses to listen (COR-2273)': 20 cases fail against main's host.ts and pass on the branch"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "host-remote.test.ts: member, administrator and revoked over HTTP and stream reconnect"
+    },
+    {
+      "id": "AC3",
+      "status": "needs-decision",
+      "evidence": "Not run by the worker: the coordinator runs the owner-approved macOS CI build with publishing off"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "access-assertion, access-actors, hosted-ingress, hosted-body-authority, host-route-body-authority, hosted-panel-calls and hosted-tool-source-sign-in tests, and backchannel workspace-release.test.ts; guards mutation-checked"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "git diff origin/main...HEAD -- packages | grep -ci cloudflare prints 0"
+    }
+  ]
+}

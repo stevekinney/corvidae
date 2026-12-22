@@ -114,6 +114,7 @@
      * band's trailing edge in their own grid track. */
     max-inline-size: 90ch;
     text-wrap: pretty;
+    overflow-wrap: anywhere;
   }
 
   /* A glyph at the start, beside the first line of the message, not centred on a two-line message.
@@ -248,6 +249,20 @@
 
     .cinder-banner__actions[data-cinder-stacked='true'] > :is(button, a) {
       justify-content: center;
+    }
+  }
+
+  /* When the glyph and dismiss control would leave only a few letters per line, keep
+   * those controls on the first row. The message and actions take the next free rows. */
+  @container cinder-banner (width < 12rem) {
+    .cinder-banner__message {
+      display: contents;
+    }
+
+    .cinder-banner__message > .cinder-banner__content,
+    .cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__actions {
+      grid-column: 1 / -1;
+      grid-row: auto;
     }
   }
 

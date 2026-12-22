@@ -61,6 +61,7 @@ const metadataSchema = z.object({
 
 const cinderEntries = {
   '.': './src/index.ts',
+  './native-select': './src/components/select/native.ts',
   './panel': './src/panel/index.ts',
   './icons': './src/components/icons/index.ts',
   './styles': './src/styles/index.css',
@@ -481,7 +482,10 @@ const entries =
     ? chatEntries(metadata)
     : isCinder
       ? new Map(Object.entries(cinderEntries))
-      : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
+      : editorEntries(
+          publishedSurfaces.packages['@lostgradient/editor'].exports,
+          editorManifest.exports,
+        );
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
 // The tokens each component's stylesheets read, which the Cinder MCP inverts into `readBy`.

@@ -1,0 +1,84 @@
+# MarkdownField
+
+`MarkdownField` is a labelled form control that edits formatted text in place and keeps its value as Markdown. Bold, italic, links, bulleted lists and headings show formatted as they are typed; the Markdown syntax is never drawn. It wraps [`MarkdownEditor`](../markdown-editor/README.md), so it reuses that component's Milkdown and ProseMirror engine rather than adding a second editor.
+
+## Usage
+
+```svelte
+<script lang="ts">
+  import { MarkdownField } from '@lostgradient/editor';
+  let notes = $state('Write **notes** here.');
+</script>
+
+<MarkdownField id="notes" bind:value={notes} label="Notes" description="Markdown is supported." />
+```
+
+## Dependencies
+
+Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown, ProseMirror and Cinder dependencies. `MarkdownField` lives here, not in `@lostgradient/cinder`, because it needs the editor engine and the Editor package already depends on Cinder.
+
+## Guidance
+
+### Use When
+
+- Collecting long-form prose that is stored as Markdown, such as a description, a note or an instruction, and the person should see it formatted as they write.
+- Placing a rich-text editor inside a form, where it needs a label, a description, an error and a submitted value.
+
+### Avoid When
+
+- Collecting plain multi-line text with no formatting: use `Textarea`.
+- Editing a document that needs raw Markdown or preview modes, comments or template placeholders: use `MarkdownEditor`.
+
+## Props
+
+<!-- generated:props:start -->
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `aria-describedby` | `string` \| `null` | no | — | Id list of elements that describe the field, added after the description and error. |
+| `class` | `string` | no | — | Extra class names merged with `.cinder-markdown-field`. |
+| `description` | `string` | no | — | Helper text displayed below the editor; wired via `aria-describedby`. |
+| `disabled` | `boolean` | no | — | Disables the field: the surface is read-only, nothing is submitted and nothing is required. |
+| `error` | `string` | no | — | Validation error message; sets `aria-invalid="true"` and `aria-describedby`. |
+| `form` | `string` | no | — | Id of the form the value submits with, when the field is not inside it. |
+| `id` | `string` | yes | — | Unique identifier — required for label association and ARIA wiring. |
+| `label` | `string` | no | — | Visible label. It is also the accessible name of the editable surface. |
+| `name` | `string` | no | — | Form field name. The Markdown submits with a native form under this name. |
+| `optional` | `boolean` | no | — | Appends "Optional" to the visible label. Do not combine with `required`; required wins. |
+| `placeholder` | `string` | no | — | Hint text shown while the field is empty. There is none unless it is given. |
+| `readonly` | `boolean` | no | — | Makes the surface read-only. The formatting toolbar is hidden with it. |
+| `required` | `boolean` | no | — | Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. |
+| `rows` | `number` | no | — | Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `4`. |
+| `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
+| `value` | `string` | no | — | Bound Markdown source. Rich-text edits write Markdown here, and setting it renders it formatted. |
+| `onValueChange` | `(opaque)` | no | — | Called with the Markdown after each rich-text edit settles. Not expressible in JSON Schema; see the component types for the signature. |
+
+<!-- generated:props:end -->
+
+## Value and forms
+
+`value` is the Markdown source and is bindable. Rich-text edits produce Markdown, and setting `value` renders it formatted. A `value` the person has not edited is left exactly as it was given. Once they edit, the editor writes Markdown in its own spelling (for example `*` for new italics and bullet list items), and the change reaches `value` shortly after they stop typing.
+
+Pass `name` and the Markdown submits with a native form under that name, through a hidden input, so it behaves as a `textarea` does:
+
+- A form saved without touching the field submits `value` byte for byte.
+- An edit is in the form's data as soon as it is made, before `value` and `onValueChange` report it.
+- The `form` attribute ties the field to a form it is not inside.
+- A `disabled` field, or one in a disabled `fieldset`, is omitted and its surface cannot be edited. A `readonly` field submits.
+- Another control with the same `name` keeps its own entry.
+- Before the field hydrates, the server's markup submits the rendered `value`.
+- A form reset returns the value and the surface to the value the field mounted with.
+
+A `required` field that is empty blocks its form: `checkValidity()` returns `false`, a submit does not go through, a message appears under the editor and focus moves to the editing surface. Empty means the submitted value is the empty string, which is what an untouched `''` or a surface with nothing in it gives; as with a `textarea`, a `value` of whitespace only is not empty. A `disabled` or `readonly` field does not block, and `novalidate` and `formnovalidate` skip the check. A reset clears the message.
+
+Inside a `FormField` the field reads its label, description, error, `required` and `disabled` state from the surrounding field, the same way `Textarea` does. Clicking the label focuses the surface.
+
+## Size and frame
+
+The field draws the frame other Cinder text fields draw: the control edge, one focus ring, the invalid edge and ring for `error` or a refused empty field, a dashed edge when disabled, and a recessed fill with a dashed edge when read-only. Its text is at least 16px on a touch screen.
+
+`rows` is the least height of the editable surface, in lines of its text (`4` by default, as `Textarea`). The surface grows with its content. No placeholder shows unless `placeholder` is given.
+
+## The formatting toolbar
+
+The toolbar offers bold, italic, link and list commands, with keyboard shortcuts, and acts on the selection in the surface. In a narrow field the commands that do not fit move behind "More formatting". A toggle button on the label's row hides the toolbar ("Hide formatting") and shows it again ("Show formatting"); it exposes `aria-pressed`. Inside a `FormField`, or with no `label`, the toggle sits on its own row above the editor. On the label's row it adds no height, except with a coarse pointer: the row is taller there to hold a 44px touch target. `toolbarVisible` sets the initial state (`true` by default) and is bindable. A `readonly` or `disabled` field shows neither the toolbar nor the toggle.

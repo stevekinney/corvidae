@@ -2,31 +2,8 @@ import type { Ctx } from '@milkdown/kit/ctx';
 import type { MarkType } from '@milkdown/kit/prose/model';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { getEditorSchema, getEditorView } from './commands.ts';
+import type { ActiveBlockType, ActiveMarks } from './selection-types.ts';
 
-/**
- * Active marks at the current selection.
- */
-export interface ActiveMarks {
-  bold: boolean;
-  italic: boolean;
-  code: boolean;
-  strikethrough: boolean;
-  link: boolean;
-}
-
-/**
- * Current block type at the selection.
- *
- * Uses a discriminated union to ensure type safety - you can't have
- * a paragraph with a headingLevel or a blockquote with a listType.
- */
-export type ActiveBlockType =
-  | { type: 'paragraph' }
-  | { type: 'heading'; headingLevel: 1 | 2 | 3 | 4 | 5 | 6 }
-  | { type: 'blockquote' }
-  | { type: 'codeBlock' }
-  | { type: 'listItem'; listType?: 'bullet' | 'ordered' | 'task' }
-  | { type: 'unknown' };
 const WORD_CHAR_REGEX = /[A-Za-z0-9_]/;
 
 function isWordCharacter(value: string): boolean {

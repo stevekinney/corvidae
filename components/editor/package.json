@@ -7,6 +7,7 @@
     "diff-review-comments",
     "diff-viewer",
     "markdown-editor",
+    "markdown-field",
     "review-editor"
   ],
   "exports": {
@@ -14,6 +15,11 @@
       "types": "./.types/src/index.d.ts",
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./composer": {
+      "types": "./.types/src/lib/editor/composer.d.ts",
+      "svelte": "./src/lib/editor/composer.ts",
+      "default": "./src/lib/editor/composer.ts"
     },
     "./editor": {
       "types": "./.types/src/lib/editor/index.d.ts",

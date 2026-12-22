@@ -233,12 +233,14 @@ describe('reviewedToolOperations', () => {
       });
     let bureau = await open(true);
     try {
+      // This host serves the two inventory operations and the reviewer's decision.
+      const inventoryTools = new Set([selection.request, selection.get, 'bureau.reviews.resolve']);
       const makeHandler = (instance: typeof bureau) =>
         createBureauHandler(instance, {
           operations: contribution.operations,
           reviewEffects: contribution.reviewEffects,
           agUi: {},
-          mcp: {},
+          mcp: { operationFilter: (operation) => inventoryTools.has(operation.name) },
           authenticateRequest: async (request) => ({
             method: 'api-key',
             principal: principalFromApiKey({
@@ -386,6 +388,9 @@ describe('reviewedToolOperations', () => {
       );
       try {
         const listed = await mcp.listTools();
+        expect(listed.tools.map((tool) => tool.name).toSorted()).toEqual(
+          [...inventoryTools].toSorted(),
+        );
         const tools = listed.tools.filter((entry) => entry.name === selection.request);
         expect(tools).toHaveLength(1);
         expect(Object.keys(tools[0]!.inputSchema.properties ?? {}).toSorted()).toEqual([

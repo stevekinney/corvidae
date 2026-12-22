@@ -478,6 +478,119 @@ for (const width of [375, 1280]) {
   });
 }
 
+/**
+ * Rests the transcript on its newest message and waits until it has stayed there: its end is where
+ * a frame of a finished turn is taken. A viewport resize or an opened output leaves the transcript
+ * wherever the layout put it, and where that is differs from one run to the next (a frame of one
+ * run rested 78px higher than the same frame of another, COR-3319); a transcript that rests on its
+ * end is the one place every run agrees on. It waits on the transcript settling, not on a time.
+ */
+async function restTranscriptAtLatest(page: Page): Promise<void> {
+  let previousHeight: number | undefined;
+  await expect
+    .poll(
+      async () => {
+        const reading = await page.evaluate(() => {
+          const transcript = document.querySelector<HTMLElement>('.chat-timeline');
+          if (!transcript) return undefined;
+          transcript.scrollTop = transcript.scrollHeight;
+          return {
+            height: transcript.scrollHeight,
+            gap: transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight,
+          };
+        });
+        const settled =
+          reading !== undefined && reading.gap < 1 && reading.height === previousHeight;
+        previousHeight = reading?.height;
+        return settled;
+      },
+      { message: 'the transcript rests on its newest message' },
+    )
+    .toBe(true);
+}
+
+/** How far the page's outlet could scroll: nothing, on a chat in a window of ordinary height. */
+function outletOverflow(page: Page): Promise<number> {
+  return page
+    .locator('main.weft-shell-outlet')
+    .evaluate((outlet) => outlet.scrollHeight - outlet.clientHeight);
+}
+
+for (const width of [375, 1280, 1920]) {
+  test(`lays the chat out around a failed-refresh notice at ${width} pixels`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(SAMPLE_NOW));
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${E2E_BASE_URL}/chats`);
+    // The list with no chat open, which has the spacer after it too.
+    await expect(page.locator('.ib-chats, [data-chat-first-use]').first()).toBeVisible();
+    expect(await outletOverflow(page)).toBe(0);
+    await page.goto(`${E2E_BASE_URL}/chats/new?agent=${encodeURIComponent('demo:assistant')}`);
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
+    // The new chat's one probe, the agent list, fails when it is asked again.
+    await page.route('**/jsonrpc', async (route) => {
+      const body = route.request().postData() ?? '';
+      if (!body.includes('"bureau.agents.list"')) return route.fallback();
+      const { id } = JSON.parse(body) as { id: unknown };
+      await route.fulfill({
+        json: { jsonrpc: '2.0', id, error: { code: -32603, message: 'unavailable' } },
+      });
+    });
+    await page.clock.setFixedTime(new Date(new Date(SAMPLE_NOW).getTime() + 60_000));
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('.weft-view__refresh-error')).toBeVisible();
+    expect(await outletOverflow(page)).toBe(0);
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+  });
+}
+
+/**
+ * In a window shorter than the chat's least height (a zoomed desktop, a phone on its side) the page
+ * itself scrolls, so the composer and Send can still be brought wholly into view (COR-3318).
+ */
+async function expectComposerReachable(page: Page): Promise<void> {
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const send = page.getByRole('button', { name: 'Send message', exact: true });
+  for (const control of [composer, send]) {
+    await control.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+}
+
+/**
+ * A Codex chat that ends at its stopped notice, scrolled to that notice (COR-3317, COR-3318). The
+ * title row stays fully below the top bar, because only the transcript scrolls; and on a phone the
+ * notice's sentence wraps across the column in at most two lines, with the whole sentence on screen.
+ */
+async function expectStoppedNoticeLayout(
+  page: Page,
+  retainedChanges: Locator,
+  continueTurn: Locator,
+): Promise<void> {
+  await retainedChanges.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(retainedChanges).toBeInViewport({ ratio: 1 });
+  await expect(continueTurn).toBeInViewport({ ratio: 1 });
+  const { header, topbar, sentence } = await readBoxes(page, {
+    header: page.getByTestId('chat-header'),
+    topbar: page.locator('header.weft-shell-topbar'),
+    sentence: retainedChanges,
+  });
+  expect(header.y).toBeGreaterThanOrEqual(topbar.y + topbar.height - 0.5);
+  expect(await outletOverflow(page)).toBe(0);
+  const viewport = page.viewportSize();
+  if (viewport !== null && viewport.width < 500) {
+    const lineHeight = await retainedChanges.evaluate((element) => {
+      const style = getComputedStyle(element);
+      // `line-height: normal` reads as no number: the roomiest ordinary line is 1.5 times the size.
+      return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
+    });
+    expect(lineHeight).toBeGreaterThan(0);
+    expect(sentence.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+    expect(sentence.y + sentence.height).toBeLessThanOrEqual(viewport.height);
+  }
+}
+
 for (const width of [375, 1280]) {
   test(`uses a direct Codex agent in Chat at ${width} pixels`, async ({ page, request }) => {
     const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
@@ -607,10 +720,80 @@ for (const width of [375, 1280]) {
     }
     const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
     await expect(completedCommand).toContainText('3.0s');
-    const commandOutput = transcript.getByText('Fixture command output', { exact: true });
+    await expect(stop).toBeHidden();
+    const outputText = 'Fixture command output';
+    const commandOutput = transcript.getByText(outputText, { exact: true });
     await expect(commandOutput).toBeHidden();
+    const targetGap = width === 375 ? 42 : 32;
+    // The last turn can still settle after Stop disappears. Establish the reading position
+    // across a layout before opening the command. The disclosure itself is pressed just once.
+    await expect
+      .poll(async () => {
+        const before = await readBoxes(page, { timeline: transcript, command: completedCommand });
+        const gap =
+          before.timeline.y + before.timeline.height - before.command.y - before.command.height;
+        await transcript.evaluate(
+          (node, shift) => node.scrollBy({ top: shift, behavior: 'instant' }),
+          targetGap - gap,
+        );
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        const after = await readBoxes(page, { timeline: transcript, command: completedCommand });
+        return Math.round(
+          after.timeline.y + after.timeline.height - after.command.y - after.command.height,
+        );
+      })
+      .toBe(targetGap);
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
+    const outputPanel = transcript.locator('.cinder-code-block').filter({ hasText: outputText });
+    const endPadding = await transcript.evaluate((node) =>
+      parseFloat(getComputedStyle(node).scrollPaddingBottom),
+    );
+    await expect
+      .poll(async () => {
+        const { timeline, panel } = await readBoxes(page, {
+          timeline: transcript,
+          panel: outputPanel,
+        });
+        return panel.y + panel.height <= timeline.y + timeline.height - endPadding;
+      })
+      .toBe(true);
+    const edge = await commandOutput.evaluate(
+      (node) => getComputedStyle(node.closest('.cinder-code-block')!, '::after').boxShadow,
+    );
+    expect(edge).not.toContain('rgba(0, 0, 0, 0)');
+    expect(edge).not.toBe('none');
+    if (width === 1280) {
+      const selected = page.locator(
+        '.cinder-chat-conversation-list__rows [data-chat]:has([aria-current])',
+      );
+      await expect(selected).toHaveCount(1);
+      const alignment = await selected.evaluate((row) => {
+        const header = row
+          .closest('.cinder-data-list-group')!
+          .querySelector('.cinder-data-list-group__header')!;
+        const edge = (node: Element) => {
+          const box = node.getBoundingClientRect();
+          const rule = getComputedStyle(node, '::after');
+          return [box.left + parseFloat(rule.left), box.right - parseFloat(rule.right)];
+        };
+        const box = row.getBoundingClientRect();
+        return {
+          row: [box.left, box.right],
+          separator: row.nextElementSibling ? edge(row) : null,
+          header: edge(header),
+          background: getComputedStyle(row).backgroundColor,
+        };
+      });
+      expect(alignment.row).toEqual(alignment.header);
+      if (alignment.separator) expect(alignment.separator).toEqual(alignment.row);
+      expect(alignment.background).not.toBe('rgba(0, 0, 0, 0)');
+    }
     const startupRecovery = transcript.getByText(
       'Check the command and working folder, then ask Codex to try again.',
       { exact: true },
@@ -620,6 +803,7 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex command completed',
       source: SOURCE,
+      ready: () => restTranscriptAtLatest(page),
     });
 
     await expect(stop).toBeHidden();
@@ -636,6 +820,7 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex command failed to start',
       source: SOURCE,
+      ready: () => restTranscriptAtLatest(page),
     });
 
     await expect(stop).toBeHidden();
@@ -649,7 +834,22 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex delivered follow-up',
       source: SOURCE,
+      ready: () => restTranscriptAtLatest(page),
     });
+    // Revisit the completed command in history: opening it must not move the reader.
+    await completedCommand.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await completedCommand.click();
+    await expect(commandOutput).toBeHidden();
+    const historyPosition = await transcript.evaluate((node) => node.scrollTop);
+    await completedCommand.click();
+    await expect(commandOutput).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await transcript.evaluate((node) => node.scrollTop)).toBe(historyPosition);
 
     await expect(stop).toBeHidden();
     await send('hold');
@@ -668,16 +868,29 @@ for (const width of [375, 1280]) {
       expect(action.x).toBeGreaterThan(badge.x + badge.width);
       expect(Math.abs(action.y + action.height / 2 - badge.y - badge.height / 2)).toBeLessThan(1);
     }
+    await expectStoppedNoticeLayout(page, retainedChanges, continueTurn);
+    if (width === 375) {
+      // The narrowest phone: a capture reaches it only when one is being made.
+      await resizeAndSettle(page, { width: 320, height: 900 });
+      await expectStoppedNoticeLayout(page, retainedChanges, continueTurn);
+      await resizeAndSettle(page, { width, height: 900 });
+    }
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex stopped',
       source: SOURCE,
-      ready: async () => {
-        await retainedChanges.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-        await expect(retainedChanges).toBeInViewport({ ratio: 1 });
-        await expect(continueTurn).toBeInViewport({ ratio: 1 });
-      },
+      ready: () => expectStoppedNoticeLayout(page, retainedChanges, continueTurn),
     });
+    if (width === 375) {
+      for (const short of [
+        { width: 640, height: 400 },
+        { width: 844, height: 390 },
+      ]) {
+        await resizeAndSettle(page, short);
+        await expectComposerReachable(page);
+      }
+      await resizeAndSettle(page, { width, height: 900 });
+    }
     await continueTurn.click();
     await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
     await page.reload();

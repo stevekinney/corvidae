@@ -1,16 +1,15 @@
 // Types
 export type {
+  ActiveBlockType,
+  ActiveMarks,
   CaretContext,
   CaretReplacement,
-  EditorAttachmentOptions,
-  EditorConfig,
-  EditorHandle,
   EditorReference,
   EditorSelection,
-  EditorState,
   ReferenceSchemeOptions,
   ReferenceSchemes,
-} from './types.ts';
+} from './selection-types.ts';
+export type { EditorAttachmentOptions, EditorConfig, EditorHandle, EditorState } from './types.ts';
 
 export { createEditorAttachment } from './attach.ts';
 export {
@@ -41,8 +40,6 @@ export {
   getSelectedText,
   isMarkActive,
   isSelectionCollapsed,
-  type ActiveBlockType,
-  type ActiveMarks,
 } from './commands-state.ts';
 export { setEditorReadonly } from './editor.ts';
 export { DEFAULT_DEBOUNCE_MS } from './types.ts';

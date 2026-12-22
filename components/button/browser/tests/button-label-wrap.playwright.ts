@@ -56,3 +56,25 @@ test('a long label wraps inside its button at 200% text and a short one keeps it
   expect(measured.shortHeight).toBeCloseTo(measured.restingHeight, 0);
   expect(measured.shortAtLargeText).toBeGreaterThanOrEqual(measured.restingHeight);
 });
+
+test('a compact action keeps its label on one line beside flexible content', async ({ page }) => {
+  await page.goto(fixtureRoute('button'));
+  const dimensions = await page.evaluate(() => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display: flex; inline-size: 18rem; gap: 8px';
+    const field = document.createElement('input');
+    field.style.minInlineSize = '0';
+    const button = document.createElement('button');
+    button.className = 'cinder-button button-variant-secondary button-size-small';
+    const label = document.createElement('span');
+    label.className = 'cinder-button__label';
+    label.textContent = 'Search components';
+    button.append(label);
+    row.append(field, button);
+    document.body.append(row);
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    return { lines: words.getClientRects().length, overflow: row.scrollWidth - row.clientWidth };
+  });
+  expect(dimensions).toEqual({ lines: 1, overflow: 0 });
+});

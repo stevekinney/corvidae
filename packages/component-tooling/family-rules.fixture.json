@@ -83,8 +83,8 @@
     },
     {
       "name": "markdown-view",
-      "components": ["markdown", "markdown-field"],
-      "reason": "the Markdown renderer and its field (owner decision D2, 2026-12-16; @lostgradient/markdown is the parser in packages/markdown)"
+      "components": ["markdown"],
+      "reason": "the Markdown renderer, named markdown-view because @lostgradient/markdown is the parser in packages/markdown (owner decision D2, 2026-12-16); its field moved to @lostgradient/editor (owner decision, 2026-12-21)"
     },
     {
       "name": "media-player",

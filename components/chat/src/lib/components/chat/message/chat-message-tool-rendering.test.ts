@@ -1163,8 +1163,13 @@ describe('ChatMessage — tool-call rendering', () => {
         /\.chat-tool-call-summary-tools\s*\{[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/s,
       );
       expect(source).toMatch(
-        /\.chat-tool-call-summary-count,\s*\.chat-tool-call-summary-description,\s*\.chat-tool-call-summary-segment,\s*\.chat-tool-call-summary-duration\s*\{\s*white-space:\s*nowrap;/,
+        /\.chat-tool-call-summary-description,\s*\.chat-tool-call-summary-segment,\s*\.chat-tool-call-summary-duration\s*\{\s*white-space:\s*nowrap;/,
       );
+      // A count longer than its whole row can wrap instead of pushing the header offscreen.
+      const count = /\.chat-tool-call-summary-count\s*\{([^}]*)\}/s.exec(source)?.[1];
+      expect(count).toMatch(/max-inline-size:\s*100%;/);
+      expect(count).toMatch(/white-space:\s*normal;/);
+      expect(count).toMatch(/overflow-wrap:\s*anywhere;/);
       // The tool names are cut with an ellipsis, which needs one line: they never wrap.
       expect(source).toMatch(
         /\.chat-tool-call-summary-tools\s*\{[^}]*text-overflow:\s*ellipsis;\s*white-space:\s*nowrap/s,
@@ -1178,7 +1183,7 @@ describe('ChatMessage — tool-call rendering', () => {
       // A long result line takes only what is left, so it never squeezes the title.
       expect(source).toMatch(/\.chat-tool-call-result\s*\{\s*flex:\s*1 1 0;/);
       expect(source).toMatch(/\.chat-tool-call-summary\s*\{[^}]*flex-wrap:\s*wrap/s);
-      // The row's status words never wrap either.
+      // Status stays on one line until the narrow layout gives it a separate row.
       expect(source).toMatch(
         /\.chat-tool-call-status,\s*\.chat-tool-call-duration\s*\{[^}]*white-space:\s*nowrap/s,
       );

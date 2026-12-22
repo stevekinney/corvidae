@@ -234,14 +234,6 @@
     text-overflow: ellipsis;
   }
 
-  /* Once the stem's text itself was shortened to fit (fit-file-name.ts), its box is its text: no
-   * clip of its own, so the ellipsis and the extension touch. */
-  .chat-attachment-preview-stem:global([data-fitted]) {
-    flex: none;
-    overflow: visible;
-    text-overflow: clip;
-  }
-
   /* The percentage an upload has reached, beside the ring that draws it. */
   .chat-attachment-preview-percent {
     flex: none;

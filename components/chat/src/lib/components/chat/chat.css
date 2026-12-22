@@ -30,10 +30,27 @@
   initial-value: 48rem;
 }
 
+/* Markdown list indentation lives in the utilities layer. Keep task lists flush. */
+@layer cinder.utilities {
+  @container (width < 13rem) {
+    .cinder-chat
+      .message-content-preview
+      > ul:not([data-type='taskList'], .contains-task-list, :has(> li[data-item-type='task'])) {
+      padding-inline-start: var(--cinder-space-3-5);
+    }
+  }
+}
+
 @layer cinder.components {
+  /* Tool output needs its own surface against the transcript in either theme. */
+  .cinder-chat .chat-tool-call-details {
+    --cinder-code-block-background: var(--cinder-surface-raised);
+    --cinder-code-block-edge: var(--cinder-border-strong);
+  }
   .cinder-chat .message-content-preview {
     inline-size: 100%;
     max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 
   .cinder-chat .message-content-preview > :not(.message-content-wide, [data-cinder-markdown-node]) {

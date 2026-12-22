@@ -323,9 +323,15 @@ describe('family-rules.json', () => {
     const counts = new Map<string, number>();
     for (const family of families.values()) counts.set(family, (counts.get(family) ?? 0) + 1);
     const multiComponent = [...counts].filter(([, count]) => count > 1).map(([name]) => name);
-    expect(multiComponent.toSorted()).toEqual(
-      fixture.families.map((family) => family.name).toSorted(),
-    );
+    const namesWith = (matches: (size: number) => boolean) =>
+      fixture.families
+        .filter((family) => matches(family.components.length))
+        .map((family) => family.name)
+        .toSorted();
+    expect(multiComponent.toSorted()).toEqual(namesWith((size) => size > 1));
+    // A row with one component only names its family: the component is `markdown`, and
+    // `@lostgradient/markdown` is already the parser.
+    expect(namesWith((size) => size === 1)).toEqual(['markdown-view']);
   });
 
   test('moves every module to a family, a shared package, or a decision the derivation makes', () => {

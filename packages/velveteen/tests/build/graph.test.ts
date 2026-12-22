@@ -15,7 +15,10 @@ import { readProductionGeneration } from "../../src/build/publication.ts";
 import { createApplication } from "../../src/server/index.ts";
 import { buildRouteManifest } from "../../src/routing/index.ts";
 import { buildProductionGraph } from "../../src/build/graph.ts";
-import { writeProductionFixture } from "./production-fixture.ts";
+import {
+  writeProductionFixture,
+  writeLazyStylesFixture,
+} from "./production-fixture.ts";
 
 test("external production output renders a context-using route", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
@@ -379,6 +382,98 @@ test("declared global styles load once before local styles only on consuming rou
     } finally {
       await application.dispose();
     }
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
+test("deferred CSS follows the dynamic module and leaves common styles eager", async () => {
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  const project = await mkdtemp(join(parent, "lazy-styles-"));
+  try {
+    const routesDirectory = await writeLazyStylesFixture(project);
+    const { manifest, directory } = await buildProduction({
+      projectDirectory: project,
+      routesDirectory,
+      outputDirectory: join(project, "output"),
+      basePath: "/app",
+      deferStylesheets: true,
+      sharedStylesheets: ["./routes/declared.css"],
+    });
+    const read = (url: string) =>
+      readFile(
+        join(directory, manifest.assets.find((a) => a.url === url)!.file),
+        "utf8",
+      );
+    const initial = (
+      await Promise.all(manifest.routes["/"].stylesheets.map(read))
+    ).join("");
+    expect(initial).toContain(".declared");
+    expect(initial).toContain(".always-visible");
+    expect(initial).toContain(".module-dependency");
+    expect(initial).not.toContain(".lazy-panel");
+    const deferred = manifest.assets.filter((a) =>
+      a.url.startsWith("/app/_assets/deferred/"),
+    );
+    expect(deferred).toHaveLength(2);
+    const scripts = await Promise.all(
+      manifest.assets
+        .filter((a) => a.url.endsWith(".js"))
+        .map((a) => read(a.url)),
+    );
+    for (const sheet of deferred)
+      expect(scripts.some((script) => script.includes(sheet.url))).toBe(true);
+    const css = (
+      await Promise.all(deferred.map((sheet) => read(sheet.url)))
+    ).join("");
+    expect(css).toContain(".lazy-picker");
+    expect(initial).not.toContain(".lazy-picker");
+    expect(css).toContain("23px");
+    expect(css).toContain("data:image/svg+xml");
+    expect(css).not.toContain(".always-visible");
+    expect(css).not.toContain(".module-dependency");
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
+test("shared lazy styles keep their order around a feature-specific rule", async () => {
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  const project = await mkdtemp(join(parent, "ordered-styles-"));
+  try {
+    const { routesDirectory } = await writeProductionFixture(project);
+    const write = (file: string, content: string) =>
+      Bun.write(join(routesDirectory, file), content);
+    await write(
+      "+page.svelte",
+      '<button onclick={() => import("./a.js")}>A</button><button onclick={() => import("./b.js")}>B</button>',
+    );
+    await write(
+      "a.js",
+      'import "./reset.css"; import "./widget.css"; import "./theme.css";',
+    );
+    await write("b.js", 'import "./reset.css"; import "./theme.css";');
+    for (const name of ["reset", "widget", "theme"])
+      await write(name + ".css", `.control { color: var(--${name}) }`);
+    const { manifest, directory } = await buildProduction({
+      projectDirectory: project,
+      routesDirectory,
+      outputDirectory: join(project, "output"),
+      deferStylesheets: true,
+    });
+    const sheets = manifest.assets.filter((asset) =>
+      asset.url.startsWith("/_assets/deferred/"),
+    );
+    const css = await Promise.all(
+      sheets.map((sheet) => readFile(join(directory, sheet.file), "utf8")),
+    );
+    expect(css).toHaveLength(3);
+    for (const name of ["reset", "widget", "theme"])
+      expect(css.filter((sheet) => sheet.includes("--" + name))).toHaveLength(
+        1,
+      );
   } finally {
     await rm(project, { recursive: true, force: true });
   }

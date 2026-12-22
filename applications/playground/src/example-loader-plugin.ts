@@ -4,6 +4,7 @@ import { componentMatrix } from './component-matrix-axes.ts';
 
 import { componentExportNameFor, examplePath } from './component-sources.ts';
 import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
+import { readExampleMetadata } from './example-metadata.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 
 export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
@@ -11,6 +12,18 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
   const entries = await Promise.all(
     definitions.map(async ({ name: kebabName, source, importPath }) => {
       const scenarios = await discoverExamples(kebabName);
+      // Only the titles travel with the picker. The examples themselves stay lazy.
+      const chatStates =
+        kebabName === 'chat'
+          ? await Promise.all(
+              scenarios.map(async (scenario) => {
+                const { title } = await readExampleMetadata(
+                  examplePath(source, kebabName, scenario),
+                );
+                return { scenario, title };
+              }),
+            )
+          : undefined;
       // The grid the theme builder draws above a component's examples (UX audit B13).
       const schema = Bun.file(join(dirname(source.manifestPath), kebabName, 'schema.json'));
       const matrix = (await schema.exists())
@@ -18,6 +31,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
         : null;
       return {
         kebabName,
+        chatStates,
         matrix: JSON.stringify(matrix),
         component: `export { ${componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
@@ -27,13 +41,15 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
       };
     }),
   );
+  const chatStates = entries.find(({ kebabName }) => kebabName === 'chat')?.chatStates ?? [];
   const byName = new Map(entries.map((entry) => [entry.kebabName, entry.component]));
   return {
     name: 'cinder-playground-examples',
     setup(build) {
       build.onLoad({ filter: /[/\\]example-loaders\.ts$/ }, () => ({
         loader: 'ts',
-        contents: `export const exampleLoaders = {
+        contents: `export const chatStates = ${JSON.stringify(chatStates)};
+        export const exampleLoaders = {
           ${entries
             .map(
               ({ kebabName, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {

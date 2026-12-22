@@ -235,6 +235,30 @@ describe('every affected pairing', () => {
     expect(measureAffected(pale, properties, 'light').status).toBe('pass');
   });
 
+  test.each(['srgb', 'display-p3'] as const)(
+    'fixed surfaces match equivalent CSS layers in %s',
+    (gamut) => {
+      // Only the second surface rejects this foreground. The first passing measurement
+      // must not let the shortcut overlook the stricter constraint.
+      const direct = synthetic('oklch(0.46 0.02 250)', surfaces, [light, pale], gamut);
+      expect(measureAffected(light, direct.properties, direct.theme).status).toBe('pass');
+      expect(measureAffected(pale, direct.properties, direct.theme).status).toBe('fail');
+      const referenced = {
+        ...direct,
+        properties: {
+          ...direct.properties,
+          '--bg-light': 'var(--surface)',
+          '--surface': surfaces.light,
+          '--bg-pale': 'var(--alternate)',
+          '--alternate': surfaces.pale,
+        },
+      };
+      const result = searchForeground(direct);
+      expect(result).toEqual(searchForeground(referenced));
+      expect(result.ok && result.results.map(({ status }) => status)).toEqual(['pass', 'pass']);
+    },
+  );
+
   test('readers of the foreground through var() are affected pairings too', () => {
     const map = { '--fg': 'oklch(0.5 0 0)', '--icon': 'var(--fg)', '--other': 'oklch(0.1 0 0)' };
     expect([...readersOf(map, '--fg')].toSorted()).toEqual(['--fg', '--icon']);
