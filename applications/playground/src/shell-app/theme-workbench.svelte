@@ -71,17 +71,10 @@
     if (!untrack(() => active.ready)) void active.start();
     return () => active.stop();
   });
-
-  function focusHeading(event: MouseEvent): void {
-    event.preventDefault();
-    document.getElementById('theme-builder-heading')?.focus();
-  }
 </script>
 
 <div class="workbench" data-layout={layout} data-testid="theme-workbench">
-  <a class="skip-link" href="#theme-builder-heading" onclick={focusHeading}>
-    Skip to the theme builder
-  </a>
+  <a class="skip-link" href="#theme-builder-main">Skip to the theme builder</a>
   <div class="sr-only" aria-live="polite" data-testid="workbench-announcer">
     {controller?.announcement || announcement}
   </div>
@@ -95,7 +88,7 @@
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
 
-  <div class="body">
+  <main class="body" id="theme-builder-main" aria-labelledby="theme-builder-heading" tabindex="-1">
     <div class="column column--tokens">
       <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
     </div>
@@ -113,7 +106,7 @@
         </div>
       {/if}
     </div>
-  </div>
+  </main>
 
   {#if compact}
     <Drawer

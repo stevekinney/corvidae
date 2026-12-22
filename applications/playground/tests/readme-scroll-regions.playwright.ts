@@ -49,6 +49,21 @@ test('the landing README fits a phone and its tables scroll in a focusable regio
     ).length,
   }));
 
+  const paths = page.locator('.readme-content td:first-child > code').filter({ hasText: '/' });
+  await expect(paths.first()).toBeVisible();
+  const brokenSegments = await paths.evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const text = element.firstChild;
+        if (!(text instanceof Text)) return false;
+        const range = document.createRange();
+        range.setStart(text, text.data.lastIndexOf('/') + 1);
+        range.setEnd(text, text.length);
+        return range.getClientRects().length > 1;
+      })
+      .map((element) => element.textContent),
+  );
+  expect(brokenSegments).toEqual([]);
   expect(layout.unwrappedTables).toBe(0);
   expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth);
 });

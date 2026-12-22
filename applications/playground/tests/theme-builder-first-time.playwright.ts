@@ -23,6 +23,15 @@ import { offScaleText, typePairs } from './support/type-scale.ts';
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 375, height: 812 };
 
+test('the first Tab stop skips the toolbar and moves focus to the builder', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to the theme builder' });
+  await expect(skip).toBeFocused();
+  await skip.press('Enter');
+  await expect(page.getByRole('main', { name: 'Theme builder' })).toBeFocused();
+});
+
 const colorText = (page: Page) => page.locator('[id="theme-builder-color-accent-solid-text"]');
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
 
