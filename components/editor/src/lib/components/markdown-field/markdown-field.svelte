@@ -342,6 +342,11 @@
     font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-base));
   }
 
+  /* The last block's spacing would add to the least height, and a field ends at its text. */
+  .cinder-markdown-field :global(.markdown-editor.surface .ProseMirror > :last-child) {
+    margin-block-end: 0;
+  }
+
   /* The frame draws the field's fill and its one focus ring, so the surface draws neither. */
   .cinder-markdown-field :global(.markdown-editor.surface[data-readonly]) {
     background: transparent;
