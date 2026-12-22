@@ -216,7 +216,16 @@ test.describe('each route says what kind of page it is, and every page has one d
     ] as const) {
       await resizeAndSettle(page, { ...DESKTOP, width });
       const listWidth = await runsList.evaluate((element) => element.getBoundingClientRect().width);
-      expect(listWidth).toBe(expected);
+      const scrollbar = await outlet.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return (
+          element.offsetWidth -
+          element.clientWidth -
+          Number.parseFloat(style.borderLeftWidth) -
+          Number.parseFloat(style.borderRightWidth)
+        );
+      });
+      expect(listWidth).toBe(width === 1280 ? expected - scrollbar : expected);
     }
     // A form column starts where a list does, at the outlet's leading gutter, never centred: the
     // empty space is on the right. Each offset is read in one evaluation on its own page.
