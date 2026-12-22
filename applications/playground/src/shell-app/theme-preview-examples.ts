@@ -139,7 +139,7 @@ export function loadPreviewComponent(name: string): Promise<unknown> {
   return loading;
 }
 
-type LoadedPreviewExample = { component: PreviewExample; title: string | undefined };
+type LoadedPreviewExample = { component: PreviewExample };
 
 /** One load per id, shared by the example that shows it and the preview waiting to reveal it. */
 const loadingExamples = new Map<string, Promise<LoadedPreviewExample>>();
@@ -151,13 +151,9 @@ export function loadPreviewExample(id: string): Promise<LoadedPreviewExample> {
   const loading = (async () => {
     const load = scenarioLoader(id);
     if (load === undefined) throw new Error(`No example is registered for ${id}.`);
-    const [module, descriptions] = await Promise.all([
-      load() as Promise<ExampleModule>,
-      loadExampleDescriptions(id.split('/')[0]!),
-    ]);
+    const module = (await load()) as ExampleModule;
     return {
       component: module.default as PreviewExample,
-      title: descriptions.find(({ scenario }) => id.endsWith(`/${scenario}`))?.title,
     };
   })();
   loadingExamples.set(id, loading);

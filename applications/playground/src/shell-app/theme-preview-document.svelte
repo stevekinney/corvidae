@@ -81,6 +81,9 @@
     Promise.allSettled([
       ...exampleIds.map(loadPreviewExample),
       chatStates,
+      ...(selection.kind === 'component' && selection.component.name !== 'chat'
+        ? [loadExampleDescriptions(selection.component.name)]
+        : []),
       ...(matrix !== null && selection.kind === 'component'
         ? [loadPreviewComponent(selection.component.name)]
         : []),
