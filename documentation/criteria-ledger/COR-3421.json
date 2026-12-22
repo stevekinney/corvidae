@@ -1,19 +1,19 @@
 {
   "issue": "COR-3421",
   "branch": "steve/cor-3421-definition-editors",
-  "checkedAt": "a98be27d77cb82537a74271f4ada1721698f412d",
+  "checkedAt": "27af89e216a74145bde3843753c88c207a53416f",
   "briefVersion": "142969ca2916",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "every other row tested; a schedule a plugin creates at startup reads unknown, and reading it as deployment needs a new stored editor kind"
+      "status": "met-on-branch",
+      "evidence": "every write path tested, including a plugin's startup schedules as deployment (definition-editor-plugin-start.test.ts); limit: code holding the host start was handed, run while start is still pending, reads deployment too"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "definition-editor-corrections.test.ts (renames, late reads, refused identical write), rename, interleaving and schedule tests"
+      "evidence": "definition-editor-corrections.test.ts (renames, late reads, refused identical write), definition-editor-audit-actor.test.ts, rename, interleaving and schedule tests"
     },
     {
       "id": "AC3",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "definition-editor-definitions.test.ts 'definitions with no readable editor record'; definition-editor.test.ts; definition-editor-corrections.test.ts invalid UTF-8"
+      "evidence": "definition-editor-definitions.test.ts 'definitions with no readable editor record'; definition-editor.test.ts golden vectors and unknown kind; definition-editor-corrections.test.ts invalid UTF-8"
     },
     {
       "id": "AC6",
