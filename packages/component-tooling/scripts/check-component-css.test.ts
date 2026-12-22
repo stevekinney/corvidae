@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'postcss';
@@ -14,21 +14,11 @@ import {
 
 const fakePath = '/virtual/test/component.css';
 
-/**
- * Wrap a fragment of component CSS in a complete, valid sidecar: the
- * `@layer` order-declaration prelude as line 1, then the required
- * `@layer cinder.components { … }` wrapper. Both are now intrinsic to every
- * sidecar, so a valid fixture must carry both.
- */
+// A complete sidecar declares the layer order before the component layer.
 function layered(inner: string): string {
   return `${LAYER_ORDER_PRELUDE}\n@layer cinder.components {\n${inner}\n}`;
 }
 
-/**
- * Wrap a fragment in the component-layer block only, WITHOUT the order prelude.
- * Used by the prelude-requirement tests, where the missing prelude is the
- * point.
- */
 function layeredWithoutPrelude(inner: string): string {
   return `@layer cinder.components {\n${inner}\n}`;
 }
@@ -310,6 +300,44 @@ describe('checkComponentCssSource', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.each(['./part.css', '@lostgradient/fields/components/example/part.css'])(
+    'checks the actual split stylesheet, including its imports, for %s',
+    (specifier) => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'component-css-split-')));
+      try {
+        const family = join(root, 'node_modules/@lostgradient/fields');
+        const directory = join(family, 'src/components/example');
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(
+          join(family, 'package.json'),
+          JSON.stringify({ exports: { './components/*': './src/components/*' } }),
+        );
+        const file = specifier.startsWith('.')
+          ? join(directory, 'example.css')
+          : join(root, 'src/components/control/control.css');
+        const source = `${LAYER_ORDER_PRELUDE}\n@import '${specifier}';\n@layer cinder.components { .cinder-control {} }`;
+        const part = join(directory, 'part.css');
+        const check = () => checkComponentCssSource(source, file);
+        writeFileSync(part, '.cinder-part { color: red; }');
+        const missing = source.replace('part.css', 'missing.css');
+        expect(checkComponentCssSource(missing, file).length).toBeGreaterThan(0);
+        expect(isSingleComponentLayer(parse(missing, { from: file }))).toBe(false);
+        expect(isSingleComponentLayer(parse(source, { from: file }))).toBe(false);
+        expect(check().some((violation) => violation.file === part)).toBe(true);
+        writeFileSync(
+          part,
+          `${LAYER_ORDER_PRELUDE}\n@import './part.css';\n@layer cinder.components { .cinder-part {} }`,
+        );
+        expect(check().some((violation) => violation.message.includes('cycle'))).toBe(true);
+        writeFileSync(part, layered('.cinder-part { display: flex; }'));
+        expect(check()).toEqual([]);
+        expect(isSingleComponentLayer(parse(source, { from: file }))).toBe(true);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('allows a leaf @import from the family workspace that owns it', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/form-field/components/form-field/form-field.css';\n@layer cinder.components { .cinder-input { display: flex; } }`;
