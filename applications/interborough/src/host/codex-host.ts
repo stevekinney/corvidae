@@ -67,9 +67,11 @@ export function createCodexHost(options: CodexHostOptions) {
     const plan = await options.plan.status();
     const key = await options.readOpenAIKey();
     const hasApiKey = key !== undefined && key.length > 0;
-    // An account nobody could read is not a signed-out one: the saved key waits.
+    // An account nobody could read, or whose sign-in expired, is not a signed-out one: the saved
+    // key waits for a sign-out.
     const accountUnknown = plan.accountUnknown === true;
-    const planNeedsAttention = accountUnknown || (!plan.signedIn && plan.planUse !== undefined);
+    const planNeedsAttention =
+      accountUnknown || (!plan.signedIn && (plan.expired === true || plan.planUse !== undefined));
     const credential: CodexCredential | undefined = plan.signedIn
       ? { kind: 'plan-token', token: options.plan.accessToken }
       : hasApiKey && !planNeedsAttention
