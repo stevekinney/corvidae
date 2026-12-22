@@ -17,11 +17,8 @@
  */
 
 import {
-  contrastRatio,
-  decodeSrgb,
   evaluateCssColor,
   measurePairing,
-  relativeLuminance,
   requiredContrast,
   type ContrastPairing,
 } from '@lostgradient/cinder/tokens/runtime';
@@ -29,10 +26,8 @@ import {
 import {
   CHROMA_GRID_STEPS,
   CHROMA_GRID_VERSION,
-  chromaGrid,
   inOutputGamut,
   largestPassingChroma,
-  targetChannels,
   type OutputGamut,
 } from './theme-chroma-grid.ts';
 
@@ -108,20 +103,19 @@ export function readersOf(
   properties: Readonly<Record<string, string>>,
   property: string,
 ): ReadonlySet<string> {
-  const closure = new Set<string>([property]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [name, value] of Object.entries(properties)) {
-      if (closure.has(name)) continue;
-      for (const match of value.matchAll(VARIABLE_READ)) {
-        if (closure.has(match[1]!)) {
-          closure.add(name);
-          grew = true;
-          break;
-        }
-      }
+  const readers = new Map<string, Set<string>>();
+  for (const [name, value] of Object.entries(properties)) {
+    for (const match of value.matchAll(VARIABLE_READ)) {
+      const referenced = match[1]!;
+      const dependents = readers.get(referenced) ?? new Set<string>();
+      dependents.add(name);
+      readers.set(referenced, dependents);
     }
+  }
+  const closure = new Set<string>([property]);
+  // Set iteration visits newly added readers too, once each, including cyclic references.
+  for (const referenced of closure) {
+    for (const reader of readers.get(referenced) ?? []) closure.add(reader);
   }
   return closure;
 }
@@ -206,18 +200,18 @@ export type SearchResult =
     };
 
 type Plan = {
-  /** Private scratch map for this synchronous search. Only the foreground changes. */
-  properties: Record<string, string>;
   affected: ContrastPairing[];
   /** Pairings measured before, keyed by id: a review stays a review, a pass must stay one. */
   before: Map<string, PairingResult>;
-  /** Normative pairings with a fixed, measurable ground for a direct opaque foreground. */
-  fixedGrounds: Array<{ luminance: number; required: number }>;
+  /** One search-local copy; candidates replace only their foreground property. */
+  properties: Record<string, string>;
 };
 
-function planFor(input: SearchInput, original: OriginalForeground): Plan {
-  const readers = readersOf(input.properties, input.property);
-  const affected = affectedPairings(input.pairings, readers).toSorted(
+function planFor(input: SearchInput): Plan {
+  const affected = affectedPairings(
+    input.pairings,
+    readersOf(input.properties, input.property),
+  ).toSorted(
     (a, b) =>
       Number(b.id === input.findingPairingId) - Number(a.id === input.findingPairingId) ||
       a.id.localeCompare(b.id),
@@ -228,40 +222,7 @@ function planFor(input: SearchInput, original: OriginalForeground): Plan {
       measureAffected(pairing, input.properties, input.theme),
     ]),
   );
-  const fixedGrounds: Plan['fixedGrounds'] = [];
-  if (original.alpha === 1) {
-    for (const pairing of affected) {
-      const required = requiredFor(pairing);
-      if (
-        pairing.scope !== 'wcag' ||
-        pairing.foreground !== input.property ||
-        pairing.opacity !== undefined ||
-        required === null ||
-        readers.has(pairing.background) ||
-        (pairing.backdrop !== undefined && readers.has(pairing.backdrop))
-      )
-        continue;
-      // Restrict the fast path to self-contained CSS layers. A variable may have unusual syntax
-      // or a fallback, so anything referring to one stays with the canonical evaluator.
-      const layers = [pairing.background, ...(pairing.backdrop ? [pairing.backdrop] : [])];
-      if (
-        layers.some((name) => {
-          if (!Object.hasOwn(input.properties, name)) return true;
-          const value = input.properties[name];
-          return value === undefined || /var\s*\(/i.test(value);
-        })
-      )
-        continue;
-      const measured = measurePairing(pairing, input.properties, { theme: input.theme });
-      if (measured.status !== 'measured') continue;
-      const { r, g, b } = measured.ground;
-      fixedGrounds.push({
-        luminance: relativeLuminance([decodeSrgb(r), decodeSrgb(g), decodeSrgb(b)]),
-        required,
-      });
-    }
-  }
-  return { affected, before, fixedGrounds, properties: { ...input.properties } };
+  return { affected, before, properties: { ...input.properties } };
 }
 
 /** Every affected pairing must pass; an advisory floor only must not regress. */
@@ -290,26 +251,10 @@ function evaluateCandidate(
   candidate: RemediationCandidate,
   collect: PairingResult[] | null,
 ): boolean {
-  if (collect === null && candidate.alpha === 1 && plan.fixedGrounds.length > 0) {
-    const clamp = (value: number) => Math.min(1, Math.max(0, value));
-    const [r, g, b] = targetChannels(candidate, 'srgb');
-    const luminance = relativeLuminance([
-      decodeSrgb(clamp(r)),
-      decodeSrgb(clamp(g)),
-      decodeSrgb(clamp(b)),
-    ]);
-    // Near the threshold, use the canonical path to avoid any floating-point boundary ambiguity.
-    if (
-      plan.fixedGrounds.some(
-        (ground) => contrastRatio(luminance, ground.luminance) < ground.required - 1e-10,
-      )
-    ) {
-      return false;
-    }
-  }
-  plan.properties[input.property] = candidateCss(candidate);
+  const properties = plan.properties;
+  properties[input.property] = candidateCss(candidate);
   for (const pairing of plan.affected) {
-    const result = measureAffected(pairing, plan.properties, input.theme);
+    const result = measureAffected(pairing, properties, input.theme);
     if (!acceptable(result, plan.before.get(pairing.id), pairing.id === input.findingPairingId)) {
       return false;
     }
@@ -336,10 +281,10 @@ function bestAlone(
   input: SearchInput,
   points: readonly RemediationCandidate[],
   pairing: ContrastPairing,
+  properties: Record<string, string>,
 ): Blocker {
   const required = requiredFor(pairing);
   let best: number | null = null;
-  const properties = { ...input.properties };
   for (const candidate of points) {
     properties[input.property] = candidateCss(candidate);
     const result = measureAffected(pairing, properties, input.theme);
@@ -367,25 +312,34 @@ export function searchForeground(input: SearchInput): SearchResult {
       ...base,
     };
   }
-  const plan = planFor(input, original);
-  const lightnesses = lightnessOrder(original.l);
-  // Visit the unchanged grid in winner order. A full-chroma solution often exists,
-  // so most edits never need to measure the other hundred chroma levels.
-  let best: { l: number; c: number; step: number } | null = null;
-  for (const [index, c] of chromaGrid(original.c).entries()) {
-    for (const l of lightnesses) {
-      if (!inOutputGamut({ l, c, h: original.h }, input.gamut)) continue;
-      const candidate = roundedCandidate(l, c, original);
-      if (!inOutputGamut({ l: candidate.l, c: candidate.c, h: original.h }, input.gamut)) continue;
-      if (!evaluateCandidate(input, plan, candidate, null)) continue;
-      best = { l, c, step: CHROMA_GRID_STEPS - index };
-      break;
+  const plan = planFor(input);
+  let best: { l: number; c: number; step: number; delta: number } | null = null;
+  for (const l of lightnessOrder(original.l)) {
+    const delta = Math.round(Math.abs(l - original.l) * 1e9);
+    // The color is kept before the lightness: once a candidate keeps the full chroma, nothing
+    // at a larger |ΔL| can beat it.
+    if (best !== null && best.step === CHROMA_GRID_STEPS && delta > best.delta) break;
+    // Only a larger grid step than the best so far can win, so smaller chromas are not measured.
+    const floor = best === null ? -1 : (original.c * best.step) / CHROMA_GRID_STEPS + 1e-12;
+    const found = largestPassingChroma(l, original.h, original.c, input.gamut, (color) => {
+      if (color.c <= floor) return false;
+      if (!inOutputGamut({ l: round(color.l, 5), c: round(color.c, 5), h: color.h }, input.gamut)) {
+        return false;
+      }
+      return evaluateCandidate(input, plan, roundedCandidate(color.l, color.c, original), null);
+    });
+    if (found === null) continue;
+    // Lightness order already puts the smaller |ΔL|, then the lower lightness, first, so at an
+    // equal grid step the first candidate found is the one kept.
+    if (best === null || found.step > best.step) {
+      best = { l, c: found.chroma, step: found.step, delta };
     }
-    if (best !== null || original.c === 0) break;
   }
   if (best === null) {
     const points = probePoints(input, original);
-    const blockers = plan.affected.map((pairing) => bestAlone(input, points, pairing));
+    const blockers = plan.affected.map((pairing) =>
+      bestAlone(input, points, pairing, plan.properties),
+    );
     return {
       ok: false,
       reason: 'no-candidate',
