@@ -1,3 +1,4 @@
+import { revalidateAfterBody } from '@lostgradient/backchannel';
 import type { BureauResourceInventoryEntry, WorkspaceOperationClass } from '@lostgradient/bureau';
 import { createLiveOperationRegistry, type ServeOptions } from '@lostgradient/weft';
 import { routes as clientRoutes } from '~/src/application/routes.ts';
@@ -153,29 +154,47 @@ export function authorizeHostRoutes(
   ): HostHandler => {
     if (typeof handler !== 'function') throw new TypeError('Host routes require handlers');
     const guard = admission === 'trigger-receive' ? refusePublic : refuse;
+    const serve = async (request: Request, server: Bun.Server<HostSocketData>) => {
+      const response: unknown = await Reflect.apply(handler, undefined, [request, server]);
+      if (response !== undefined && !(response instanceof Response))
+        throw new TypeError('Host handler returned an invalid response');
+      return response;
+    };
+    // The class the authority judges; none for a route that admits its own callers or has none.
+    const judged =
+      admission === undefined && classification !== 'public-discovery' ? classification : null;
     return async (request, server) => {
       if (classification !== null) {
         const refusal = guard(request);
         if (refusal !== undefined) return refusal;
       }
-      if (
-        admission === undefined &&
-        classification !== null &&
-        classification !== 'public-discovery'
-      ) {
-        const refusal = await authority.authorize(request, classification);
-        if (refusal !== undefined) return refusal;
-      }
-      const response: unknown = await Reflect.apply(handler, undefined, [request, server]);
-      if (response !== undefined && !(response instanceof Response))
-        throw new TypeError('Host handler returned an invalid response');
-      return response !== undefined &&
-        classification !== null &&
-        classification !== 'public-discovery' &&
-        admission === undefined
-        ? authority.release(request, classification, response)
-        : response;
+      if (judged === null) return serve(request, server);
+      const refusal = await authority.authorize(request, judged);
+      if (refusal !== undefined) return refusal;
+      const response = await serveAuthorized(request, server, judged);
+      return response === undefined ? response : authority.release(request, judged, response);
     };
+    /** Serve a caller whose authority is judged again once its body has arrived. */
+    async function serveAuthorized(
+      request: Request,
+      server: Bun.Server<HostSocketData>,
+      resourceClass: WorkspaceOperationClass,
+    ) {
+      let refused: Response | undefined;
+      const received = revalidateAfterBody(request, async () => {
+        refused = await authority.authorize(request, resourceClass);
+        return refused === undefined;
+      });
+      // Bun sets a route's parameters on the request it routed, not on one built from it.
+      if (received !== request && 'params' in request)
+        Object.assign(received, { params: request.params });
+      try {
+        return await serve(received, server);
+      } catch (error) {
+        if (refused === undefined) throw error;
+        return refused;
+      }
+    }
   };
   for (const [path, handlers] of Object.entries(routes)) {
     if (typeof handlers === 'function') {
