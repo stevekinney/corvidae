@@ -30,6 +30,17 @@
   initial-value: 48rem;
 }
 
+/* Markdown list indentation lives in the utilities layer. Keep task lists flush. */
+@layer cinder.utilities {
+  @container (width < 13rem) {
+    .cinder-chat
+      .message-content-preview
+      > ul:not([data-type='taskList'], .contains-task-list, :has(> li[data-item-type='task'])) {
+      padding-inline-start: var(--cinder-space-3-5);
+    }
+  }
+}
+
 @layer cinder.components {
   .cinder-chat .message-content-preview {
     inline-size: 100%;
@@ -62,12 +73,6 @@
     width: 100%;
     max-inline-size: 100%;
     max-width: 100%;
-  }
-
-  @container (width < 13rem) {
-    .cinder-chat .message-content-preview > ul {
-      padding-inline-start: var(--cinder-space-3-5);
-    }
   }
 
   @container (max-width: 48rem) {
