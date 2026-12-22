@@ -97,7 +97,8 @@ async function beforeCredentialWrite(
   // A renewal's answer retires the token it was asked with.
   const drops =
     held !== undefined &&
-    held !== tokenHeldBy(next) &&
+    // Two records that cannot be read say nothing about holding the same token.
+    (held === 'unreadable' || held !== tokenHeldBy(next)) &&
     cause !== 'renewal' &&
     exchanges?.dead(held) !== true;
   const state = home.state();

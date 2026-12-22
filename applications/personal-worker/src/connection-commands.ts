@@ -780,8 +780,9 @@ async function removeProvider(
         removedEveryConnection: true,
       },
     };
-    removeConnectionHome(context.installation);
+    // Reported first: what was noted goes with the home.
     report(removed);
+    removeConnectionHome(context.installation);
     return removed;
   }
   try {

@@ -52,6 +52,8 @@ async function installation(world?: ProviderWorld) {
   const ports: ConnectionPorts = {
     fetch: (input, init) => provider.fetch(input, init),
     openPage: (page) => provider.openPage(page),
+    // A failed revocation is tried again at once.
+    wait: () => Promise.resolve(),
     get probes() {
       return probes;
     },
@@ -64,6 +66,7 @@ async function installation(world?: ProviderWorld) {
       /** The limit on taking a sign-in back, which never ends unless a test ends it. */
       cleanup?: AbortSignal;
       onKeyRead?: () => void;
+      writeOutput?: (text: string) => void;
     } = {},
   ) {
     const input: CredentialInput = {
@@ -78,6 +81,7 @@ async function installation(world?: ProviderWorld) {
     const result = await invoke([...argumentList, '--home', home], {
       input,
       connections: Object.assign(Object.create(ports) as ConnectionPorts, overrides.ports),
+      ...(overrides.writeOutput === undefined ? {} : { writeOutput: overrides.writeOutput }),
       ...(overrides.deadline === undefined && overrides.cleanup === undefined
         ? {}
         : {
@@ -471,6 +475,17 @@ describe('a connection that cannot be used', () => {
     expect(await storedCredentials(worker.home)).toEqual([]);
   });
 });
+
+/** Empties the sealing key, after which nothing in the connection home can be read. */
+async function emptySealingKey(home: string): Promise<void> {
+  const bungalow = await openLocalBungalow({
+    name: 'corvidae-worker',
+    root: join(home, 'model-connections'),
+    access: 'write',
+  });
+  await bungalow.deploymentSecrets.write('worker-connection-key', '');
+  bungalow.close();
+}
 
 /** Writes past the command, to make a state only an interrupted or newer one leaves. */
 async function alterRecords(
@@ -1173,13 +1188,7 @@ describe('a record that cannot be read', () => {
     const worker = await installation();
     await worker.run(connectChatgpt);
     await worker.run(connectOpenai);
-    const bungalow = await openLocalBungalow({
-      name: 'corvidae-worker',
-      root: join(worker.home, 'model-connections'),
-      access: 'write',
-    });
-    await bungalow.deploymentSecrets.write('worker-connection-key', '');
-    bungalow.close();
+    await emptySealingKey(worker.home);
 
     expect(await worker.states()).toEqual({ chatgpt: 'unreadable', openai: 'unreadable' });
     const refused = await worker.run(connectOpenai);
@@ -1368,6 +1377,17 @@ type Interrupted = {
   /** Whether the access token has expired by the time the command runs. */
   readonly expired?: boolean;
   readonly command: readonly string[];
+  /** What the issuer or provider does while the command runs, and no longer. */
+  readonly answering?: (world: ProviderWorld) => void;
+  /** Whether the command's deadline passes as the token request is answered. */
+  readonly late?: boolean;
+};
+
+const noPlan = (world: ProviderWorld) => {
+  world.issuer.state.scope = 'openid profile email offline_access';
+};
+const failingRevocation = (world: ProviderWorld) => {
+  world.issuer.state.onRevocation = () => new Response('', { status: 503 });
 };
 
 const both = [connectOpenai, connectChatgpt];
@@ -1381,6 +1401,42 @@ const interrupted: readonly (readonly [string, Interrupted])[] = [
   ['a disconnect', { setup: both, command: removeChatgpt }],
   ['a disconnect of a damaged record', { setup: both, damage: true, command: removeChatgpt }],
   ['an API key disconnect', { setup: both, command: ['disconnect', '--provider', 'openai'] }],
+  ['a reconnect past its deadline', { setup: both, late: true, command: connectChatgpt }],
+  [
+    'a reconnect past its deadline that cannot revoke',
+    { setup: both, late: true, answering: failingRevocation, command: connectChatgpt },
+  ],
+  ['a sign-in without the plan', { setup: both, answering: noPlan, command: connectChatgpt }],
+  [
+    'a sign-in without the plan that cannot revoke',
+    {
+      setup: both,
+      answering: (world) => {
+        noPlan(world);
+        failingRevocation(world);
+      },
+      command: connectChatgpt,
+    },
+  ],
+  [
+    'a disconnect that cannot revoke',
+    { setup: both, answering: failingRevocation, command: removeChatgpt },
+  ],
+  ['sharing the capability', { setup: both, command: ['capability', '--share'] }],
+  [
+    'withdrawing the capability',
+    { setup: [...both, ['capability', '--share']], command: ['capability', '--withdraw'] },
+  ],
+  [
+    'a refused model list',
+    {
+      setup: both,
+      answering: (world) => {
+        world.provider.answer = unauthorized;
+      },
+      command: models('chatgpt'),
+    },
+  ],
 ];
 
 /** Runs a scenario up to its command, and the command until it dies after `last` steps. */
@@ -1393,7 +1449,25 @@ async function interrupt(scenario: Interrupted, last: number) {
   if (scenario.expired === true) now += hour;
   const reported = new Set<string>();
   const dying = dyingAfter(worker, last);
-  const result = await worker.run(scenario.command, { ports: { ...dying.ports, ...clock } });
+  const { issuer, provider } = worker.world;
+  const usual = { scope: issuer.state.scope, answer: provider.answer };
+  scenario.answering?.(worker.world);
+  const deadline = new AbortController();
+  const result = await worker.run(scenario.command, {
+    ...(scenario.late === true ? { deadline: deadline.signal } : {}),
+    ports: {
+      ...dying.ports,
+      ...clock,
+      fetch: async (input, init) => {
+        const answer = await dying.ports.fetch(input, init);
+        if (scenario.late === true && input.endsWith('/oauth/token')) deadline.abort();
+        return answer;
+      },
+    },
+  });
+  issuer.state.scope = usual.scope;
+  issuer.state.onRevocation = undefined;
+  provider.answer = usual.answer;
   // What an interrupted disconnect printed before it died has been told.
   if (result.output.includes('removed here'))
     for (const token of liveTokens(worker)) reported.add(token);
@@ -1516,6 +1590,23 @@ describe('a token no record names', () => {
 
     expect(result.code).toBe(4);
     expect(result.output).toContain('An earlier sign-in may still be active');
+  });
+
+  test.each<[string, (worker: Installation) => Promise<unknown>]>([
+    ['a replaced sign-in', (worker) => worker.run(connectChatgpt)],
+    ['an unreadable home', (worker) => emptySealingKey(worker.home)],
+  ])('is still told after a report of %s that could not be written', async (_name, arrange) => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await arrange(worker);
+
+    await worker.run(removeChatgpt, {
+      writeOutput: () => {
+        throw new Error('closed');
+      },
+    });
+
+    expect(await worker.code(removeChatgpt)).toBe(4);
   });
 
   test('is not claimed after a refused renewal, which sends nothing to revoke', async () => {
