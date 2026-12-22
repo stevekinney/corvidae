@@ -19,7 +19,7 @@ const SHARED = new URL(import.meta.resolve('@lostgradient/foundation/components/
 const FIELD_STYLESHEETS = [
   '../../../input/src/components/input/input.css',
   '../../../textarea/src/components/textarea/textarea.css',
-  '../../../select/src/components/select/select.css',
+  '../../../select/src/components/select/native-select.css',
   '../../../multi-select/src/components/multi-select/multi-select.css',
   '../../../combobox/src/components/combobox/combobox.css',
   '../../../tag-input/src/components/tag-input/tag-input.css',

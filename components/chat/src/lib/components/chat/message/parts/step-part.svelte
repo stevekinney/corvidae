@@ -99,6 +99,7 @@
     gap: var(--cinder-space-1);
     flex: 1;
     min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .chat-step-title {

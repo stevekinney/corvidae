@@ -37,6 +37,7 @@
     "./playwright/overlay-fixture": "./src/playwright/overlay-fixture.ts",
     "./playwright/page-timers": "./src/playwright/page-timers.ts",
     "./playwright/resize-and-settle": "./src/playwright/resize-and-settle.ts",
+    "./playwright/sandboxed-fixture-frame": "./src/playwright/sandboxed-fixture-frame.ts",
     "./playwright/review-editor-browser-errors": "./src/playwright/review-editor-browser-errors.ts",
     "./playwright/settle-transitions": "./src/playwright/settle-transitions.ts",
     "./playwright/strict-content-policy": "./src/playwright/strict-content-policy.ts",

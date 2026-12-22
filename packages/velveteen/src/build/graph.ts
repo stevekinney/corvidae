@@ -6,11 +6,13 @@ import {
   entryStylesheets,
   routeStylesheets,
 } from "./stylesheets.ts";
+import { buildBrowser } from "./deferred-stylesheets.ts";
 import { createBrowserBoundary } from "./browser-boundary.ts";
 import { createServerAssetPlugin } from "./server-assets.ts";
 import { createSveltePlugin } from "../compiler/index.ts";
 import { createClientManifest } from "../routing/index.ts";
 import {
+  entryMap,
   clientRoles,
   serverRoles,
   roleSource,
@@ -34,7 +36,6 @@ import type {
   ServerNode,
 } from "./manifest-types.ts";
 
-type Entry = { file: string; css?: string | undefined };
 async function buildOutputs(
   result: Bun.BuildOutput,
   staging: string,
@@ -51,37 +52,6 @@ async function buildOutputs(
       };
     }),
   );
-}
-function entryMap(
-  result: Bun.BuildOutput,
-  wrappers: Map<string, string>,
-  staging: string,
-  outputDirectory: string,
-  wrapperDirectory: string,
-): Map<string, Entry> {
-  if (!result.metafile)
-    throw new Error("Production build did not return a metafile");
-  const mapped = new Map<string, Entry>();
-  for (const [output, metadata] of Object.entries(result.metafile.outputs)) {
-    if (!metadata.entryPoint || !output.endsWith(".js")) continue;
-    const key = [...wrappers].find(
-      ([, source]) =>
-        resolve(metadata.entryPoint!) === join(wrapperDirectory, source),
-    )?.[0];
-    if (!key) continue;
-    mapped.set(key, {
-      file: relative(
-        staging,
-        join(outputDirectory, output.replace(/^\.\//, "")),
-      )
-        .split("\\")
-        .join("/"),
-      css: metadata.cssBundle,
-    });
-  }
-  for (const key of wrappers.keys())
-    if (!mapped.has(key)) throw new Error(`Missing emitted entry ${key}`);
-  return mapped;
 }
 async function copyStatic(
   directory: string | undefined,
@@ -226,7 +196,7 @@ export async function buildProductionGraph(
     browserDirectory,
     basePath,
   );
-  const browserBuild = await Bun.build({
+  const browserConfig: Bun.BuildConfig = {
     entrypoints: [
       browserRegistry,
       ...[...browserMap.values()].map((file) => join(wrappers, file)),
@@ -277,7 +247,15 @@ export async function buildProductionGraph(
       }),
       ...(options.browserPlugins ?? []),
     ],
-  });
+  };
+  const { browserBuild, deferred } = await buildBrowser(
+    browserConfig,
+    wrappers,
+    !!options.deferStylesheets &&
+      !options.hotUpdates &&
+      options.mode !== "development",
+    shared?.sources,
+  );
   if (!browserBuild.success || browserBuild.logs.length)
     throw new AggregateError(
       browserBuild.logs,
@@ -425,15 +403,13 @@ export async function buildProductionGraph(
     ),
     browserOutputs = await buildOutputs(browserBuild, staging, "browser"),
     serverOutputs = await buildOutputs(serverBuild, staging, "server");
-  if (shared) {
+  for (const extra of [shared?.build, deferred]) {
+    if (!extra) continue;
     const emitted = new Set(browserOutputs.map((output) => output.file));
-    for (const output of await buildOutputs(shared.build, staging, "browser"))
+    for (const output of await buildOutputs(extra, staging, "browser"))
       if (!emitted.has(output.file)) browserOutputs.push(output);
-    Object.assign(browserBuild.metafile!.inputs, shared.build.metafile!.inputs);
-    Object.assign(
-      browserBuild.metafile!.outputs,
-      shared.build.metafile!.outputs,
-    );
+    Object.assign(browserBuild.metafile!.inputs, extra.metafile!.inputs);
+    Object.assign(browserBuild.metafile!.outputs, extra.metafile!.outputs);
   }
   const outputs = [...browserOutputs, ...serverOutputs, ...staticFiles.outputs];
   const assets = [

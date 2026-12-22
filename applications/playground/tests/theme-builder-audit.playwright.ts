@@ -280,11 +280,18 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   await selectToken(page, 'Colors', 'accent.solid');
   // Open everything the editor folds away, so the check covers every surface it shows.
   await openAdvanced(page);
-  for (const name of ['Colors that follow this one', 'Where this value comes from']) {
+  const disclosures = ['Colors that follow this one', 'Where this value comes from'];
+  for (const name of disclosures) {
     const toggle = page.getByRole('button', { name, exact: true });
     if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   }
   await expect(page.getByTestId('source-revision')).toBeVisible();
+  // A long token path may wrap. The action for each path still belongs in one column.
+  const followEdges = await page
+    .getByRole('button', { name: /^Follow dependent / })
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().right));
+  expect(followEdges.length).toBeGreaterThan(1);
+  expect(Math.max(...followEdges) - Math.min(...followEdges)).toBeLessThanOrEqual(1);
   const text = await page.getByTestId('theme-workbench').innerText();
   for (const jargon of [
     'Authored color space',
@@ -317,6 +324,17 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
       .map((element) => element.className),
   );
   expect(boxes).toEqual([]);
+
+  // Moving the editor into the phone sheet and back must preserve the open inspector.
+  await resizeAndSettle(page, { width: 375, height: 667 });
+  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toBeHidden();
+  await resizeAndSettle(page, DESKTOP);
+  for (const name of ['Advanced', ...disclosures]) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  }
 });
 
 // UX audit B6: Create palette starts somewhere, Apply is in reach, and previewing the proposal
@@ -403,6 +421,15 @@ test('B11, B14 and C4: search every category, select with the arrows, open on wh
   );
   expect(focused).not.toBe('radius.medium');
   await expect(page.getByTestId('selected-token-path')).toHaveText(focused!);
+  // The row can sit flush against the scrollport. Both ring layers must stay inside it.
+  const selected = list.locator('[data-token-row-button]:focus-visible');
+  await expect(selected).toHaveCSS('box-shadow', /inset/);
+  expect(
+    await selected.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    }),
+  ).toBeLessThanOrEqual(0);
 
   // A search lists matches from the other categories under this one's.
   await page.locator('#theme-builder-token-filter').fill('button');
@@ -502,6 +529,10 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
   await resizeAndSettle(page, { width: 320, height: 812 });
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   expect(await covered()).toEqual([]);
+  // Even with a count and enlarged text, More stays beside Export on the actions row.
+  const more = await page.getByRole('button', { name: 'More actions' }).boundingBox();
+  const exportButton = await page.getByTestId('open-export').boundingBox();
+  expect(more!.y).toBe(exportButton!.y);
   await page.evaluate(() => (document.documentElement.style.fontSize = ''));
   await resizeAndSettle(page, { width: 375, height: 812 });
   await openChecks(page);

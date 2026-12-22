@@ -108,7 +108,7 @@ A backdrop click closes the palette only when the press starts and the click end
 | `placeholder` | `string` | no | — | Placeholder rendered inside the search input. |
 | `query` | `string` | no | — | Bindable search query. Mutated by the input's oninput handler. Exposed to the items snippet so consumers can filter. Reset to an empty string each time the palette opens. |
 | `sheetBelow` | `string` \| `false` | no | `"640px"` | Viewport width below which the palette opens as a bottom sheet instead of a centred panel: it docks to the bottom edge with a grabber, a search field with a Close button, 44px rows, and a height capped so the list scrolls inside it. It rides above the on-screen keyboard and respects the bottom safe area. A CSS length such as `"640px"`, or `false` to keep the centred panel at every width. |
-| `empty` | `(opaque)` | no | — | Rendered when zero items are registered after filtering. Not expressible in JSON Schema; see the component types for the signature. |
+| `empty` | `(opaque)` | no | — | Rendered when no items match. `clear` restores the full list and focuses the search field. Not expressible in JSON Schema; see the component types for the signature. |
 | `footer` | `(opaque)` | no | — | Optional footer, e.g. for keybinding hints. Not part of the listbox. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | Receives the current query so consumers can filter. Not expressible in JSON Schema; see the component types for the signature. |
 | `onClose` | `(opaque)` | no | — | Fired after any close path routed through the palette close lifecycle. Not expressible in JSON Schema; see the component types for the signature. |

@@ -15,6 +15,7 @@
    */
   import { Drawer } from '@lostgradient/cinder';
   import { onMount, untrack, type Snippet } from 'svelte';
+  import { innerHeight } from 'svelte/reactivity/window';
 
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -49,6 +50,12 @@
 
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
+  let previewHeight = $state(0);
+  // An enlarged preview can cover a token even after the browser centers it for focus.
+  // Let the whole strip scroll away when it would cover the middle of the viewport.
+  const pinPreview = $derived(
+    innerHeight.current === undefined || previewHeight * 2 < innerHeight.current,
+  );
   const compact = $derived(layout === 'mobile');
   const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
@@ -95,7 +102,11 @@
       <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
     </div>
     <div class="stack">
-      <div class="column column--preview">
+      <div
+        class="column column--preview"
+        class:pinned={pinPreview}
+        bind:clientHeight={previewHeight}
+      >
         <ThemeWorkbenchPreview {workbench} {layout} {previewPath} />
       </div>
       {#if !compact}
@@ -181,14 +192,18 @@
   }
   .column--preview {
     order: -1;
-    position: sticky;
-    inset-block-start: 0;
     z-index: 2;
     /*
      * The strip changes height when it expands. Anchoring on it would scroll the page by that
      * change and lose the person's place when it shrinks again, so anchor on the token list.
      */
     overflow-anchor: none;
+  }
+  @media (max-width: 767.98px) {
+    .column--preview.pinned {
+      position: sticky;
+      inset-block-start: 0;
+    }
   }
   .lede {
     margin: 0;
@@ -245,7 +260,10 @@
     }
     .stack {
       display: grid;
-      grid-template-rows: minmax(18rem, 48%) minmax(0, 1fr);
+      /* A landscape phone can have less height left than the preview alone needs.
+         Both panes keep usable space, and the stack can scroll to either one. */
+      grid-template-rows: minmax(18rem, 48%) minmax(16rem, 1fr);
+      overflow: auto;
     }
     .column--editor {
       /*

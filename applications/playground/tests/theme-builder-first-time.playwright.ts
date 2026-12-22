@@ -48,6 +48,8 @@ test.describe('a first visit', () => {
     await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
     await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
     await expect(page.getByTestId('start-here')).toBeVisible();
+    await expect(apply(page)).toBeDisabled();
+    await expect(apply(page)).toHaveAccessibleDescription('Change the color to enable Apply.');
     // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
     await expect(page.getByTestId('start-brand-color')).toBeHidden();
     // The developer facts fold away in the editor's one Advanced section, last, until asked for
@@ -101,11 +103,30 @@ test.describe('a first visit', () => {
       await page.goto('/theme-builder/preview');
       const everything = page.getByTestId('everything');
       await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
+      const grade = everything
+        .locator('[data-example="data-table/roster"]')
+        .getByText('98', { exact: true });
+      await expect(grade).toBeVisible();
+      const roster = everything.locator('[data-example="data-table/roster"]');
+      await expect(roster).toContainText('1–4 of 8');
+      await roster.getByRole('button', { name: 'Go to next page' }).click();
+      await expect(roster).toContainText('5–8 of 8');
+      await expect(grade).toHaveCount(0);
+      await expect(roster).toContainText('Katherine Johnson');
+      await roster.getByRole('button', { name: 'Go to previous page' }).click();
+      await expect(grade).toBeVisible();
+      const email = everything
+        .locator('[data-example="form-section/account-settings"]')
+        .getByLabel('Email address');
+      await email.fill('ada@example.org');
+      await expect(email).toHaveAccessibleDescription('Use an address like jane@example.com.');
       // Cinder controls reach a focus ring's width past their box (Breadcrumbs,
       // SegmentedControl); the example wrapper and the page keep that reach inside their padding,
       // so neither an example nor the stage is wider than its own box.
       const wide = await page
-        .locator('main.stage, [data-testid="everything"], [data-example]')
+        .locator(
+          'main.stage, [data-testid="everything"], [data-example], [data-example="data-table/roster"] .cinder-table-scroll',
+        )
         .evaluateAll((nodes) =>
           nodes
             .filter((node) => node.scrollWidth > node.clientWidth + 1)
@@ -116,6 +137,21 @@ test.describe('a first visit', () => {
         );
       expect(wide, `at ${width}px`).toEqual([]);
     }
+  });
+
+  test('a short landscape window keeps the color field and Apply reachable below the preview', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 844, height: 390 });
+    await expect(page.getByTestId('theme-preview-frame')).toBeInViewport();
+    const field = colorText(page);
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await field.click();
+    await expect(field).toBeFocused();
+    await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+    await expect(apply(page)).toBeDisabled();
+    await expect(apply(page)).toBeInViewport({ ratio: 1 });
   });
 
   test('a brand color edit visibly changes Everything and says how many places changed', async ({
@@ -301,4 +337,112 @@ test.describe('on a touch phone', () => {
     // Focus goes to the editor's heading, so a screen reader keeps its place.
     await expect(page.locator('#editor-heading')).toBeFocused();
   });
+});
+
+test('the preview stays at reading size and variant rows keep space between controls', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  await expect(page.locator('label[for="theme-builder-token-filter"]')).toBeVisible();
+  const context = page.getByRole('group', { name: 'Preview context' });
+  await expect(context.getByText('Motion', { exact: true })).toBeVisible();
+  await expect(context.getByText('Color mode', { exact: true })).toBeVisible();
+  const preview = page.getByTestId('theme-preview-frame');
+  expect(
+    await preview.evaluate(
+      (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
+    ),
+  ).toBeCloseTo(1);
+  for (const width of [320, 375, 1280]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/theme-builder/preview');
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
+    const actions = page.getByRole('region', { name: 'Actions' });
+    await expect(actions.getByRole('button', { name: 'Primary' })).toBeVisible();
+    for (const component of ['chip', 'badge', 'button']) {
+      const row = actions.locator(`[data-example="${component}/variants"] .example-preview-row`);
+      const { collisions, rowSizes } = await row.evaluate((element) => {
+        const boxes = [...element.children].map((node) => node.getBoundingClientRect());
+        const rows = new Map<number, number>();
+        for (const { top } of boxes) {
+          const y = Math.round(top);
+          rows.set(y, (rows.get(y) ?? 0) + 1);
+        }
+        const collisions = boxes.flatMap((box, index) =>
+          boxes
+            .slice(index + 1)
+            .filter(
+              (next) =>
+                Math.max(
+                  next.left - box.right,
+                  box.left - next.right,
+                  next.top - box.bottom,
+                  box.top - next.bottom,
+                ) < 4,
+            ),
+        );
+        return { collisions, rowSizes: [...rows.values()] };
+      });
+      expect(collisions, `${component} at ${width}px`).toEqual([]);
+      expect(rowSizes, `${component} at ${width}px`).not.toContain(1);
+    }
+    const status = await actions.locator('[data-example="segmented-control/counts"]').boundingBox();
+    const group = await actions.locator('[data-example="button-group/basic"]').boundingBox();
+    expect(status!.y).toBeGreaterThanOrEqual(group!.y + group!.height);
+    if (width <= 375) {
+      const banner = page.locator('[data-example="banner/basic"] .cinder-banner');
+      for (const size of ['100%', '200%']) {
+        await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+        if (size === '200%') {
+          for (const component of ['chip', 'badge', 'button']) {
+            const variants = actions.locator(
+              `[data-example="${component}/variants"] .example-preview-row`,
+            );
+            const edges = await variants.evaluate((element) =>
+              [...element.children].map((node) => Math.round(node.getBoundingClientRect().left)),
+            );
+            expect(new Set(edges).size, `${component} at ${width}px and ${size}`).toBe(1);
+          }
+        }
+        const signup = page.getByRole('button', { name: 'Sign up', exact: true });
+        const archive = actions.getByRole('button', { name: 'Archive', exact: true });
+        const roster = page.locator('[data-example="data-table/roster"]');
+        const subject = roster.getByText('Mathematics', { exact: true });
+        const pager = roster.locator('.cinder-pagination__step').last();
+        for (const [name, control] of Object.entries({ signup, archive, subject, pager })) {
+          await expect(control).toBeVisible();
+          const fits = await control.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const frame = element.closest('[data-example]')!.getBoundingClientRect();
+            return (
+              bounds.left >= frame.left - 1 &&
+              bounds.right <= frame.right + 1 &&
+              element.scrollWidth <= element.clientWidth + 1
+            );
+          });
+          expect(fits, `${name} at ${width}px and ${size}`).toBe(true);
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        ).toBeLessThanOrEqual(0);
+        const message = banner.locator('.cinder-banner__content');
+        const lines = await message.evaluate((element) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const time = /\d+:\d+\s+[AP]M/.exec(node.textContent ?? '');
+            if (!time) continue;
+            const range = new Range();
+            range.setStart(node, time.index);
+            range.setEnd(node, time.index + time[0].length);
+            return range.getClientRects().length;
+          }
+          throw new Error('The maintenance time is missing.');
+        });
+        expect(lines, `maintenance time at ${size}`).toBe(1);
+        expect(
+          await message.evaluate((element) => element.scrollWidth - element.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  }
 });

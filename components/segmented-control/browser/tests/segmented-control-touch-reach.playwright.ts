@@ -69,8 +69,11 @@ const FINE_POINTER_BOX = { paddingBlock: '3px', marginBlock: '-3px', overflow: '
 const TOLERANCE = 0.5;
 const BUTTON_HEIGHT = 24;
 const GAP = 8;
-// The historical gap to the painted strip includes the visible label and its spacing.
-const GAP_TO_PAINTED_STRIP = 35.5;
+// The historical strip origins include a regular caption (13px at 1.5, then an 8px gap).
+// Toolbar density uses FormField's 12px snug caption and 6px gap. Its shorter label
+// moves the strip and everything below it without changing any hit area or option size.
+const REGULAR_CAPTION = 13 * 1.5 + GAP;
+const TOOLBAR_CAPTION = 12 * 1.3 + 6;
 // Two pixels inside the 44px hit area.
 const PROBE = 20;
 
@@ -100,7 +103,12 @@ function expectGeometry(actual: number[], expected: readonly number[], label: st
 }
 
 async function expectLayout(page: Page, width: 375 | 1280): Promise<void> {
+  let captionShift = 0;
   for (const { key, top, size, options } of BASELINE) {
+    const toolbar = key === 'navigation';
+    const caption = toolbar ? TOOLBAR_CAPTION : REGULAR_CAPTION;
+    captionShift += caption - REGULAR_CAPTION;
+    const stripTop = top[width] + captionShift;
     const read = await page.getByTestId(`reach-${key}`).evaluate((column) => {
       const strip = column.querySelector('.cinder-segmented-control');
       const container = column.querySelector('.cinder-segmented-control-container');
@@ -127,6 +135,7 @@ async function expectLayout(page: Page, width: 375 | 1280): Promise<void> {
           before.height,
           after.height,
           label.top - before.bottom,
+          box.top - label.bottom,
           box.top - before.bottom,
           after.top,
         ],
@@ -135,14 +144,21 @@ async function expectLayout(page: Page, width: 375 | 1280): Promise<void> {
     });
 
     const at = `${width}px ${key}`;
-    expectGeometry(read.control, [LEFT[width], top[width], ...size], at);
+    expectGeometry(read.control, [LEFT[width], stripTop, ...size], at);
     expect(read.options).toHaveLength(options.length);
     for (const [index, rect] of options.entries()) {
       expectGeometry(read.options[index]!, rect, `${at} option ${index}`);
     }
     expectGeometry(
       read.neighbours,
-      [BUTTON_HEIGHT, BUTTON_HEIGHT, GAP, GAP_TO_PAINTED_STRIP, top[width] + size[1] + GAP],
+      [
+        BUTTON_HEIGHT,
+        BUTTON_HEIGHT,
+        GAP,
+        toolbar ? 6 : GAP,
+        GAP + caption,
+        stripTop + size[1] + GAP,
+      ],
       `${at} neighbouring Buttons`,
     );
     if (width === 1280) expect(read.computed, at).toEqual(FINE_POINTER_BOX);
@@ -207,7 +223,7 @@ test.describe('at 375px with touch', () => {
     }
   });
 
-  test('the control, options and following Button keep their historical geometry', async ({
+  test('the strip and its neighbours keep their geometry at each caption density', async ({
     page,
   }) => {
     await openReach(page);
@@ -301,7 +317,9 @@ test.describe('at 1280px with a fine pointer', () => {
     reducedMotion: 'reduce',
   });
 
-  test('the layout and scroll-box styles match the historical measurements', async ({ page }) => {
+  test('each caption density preserves the strip geometry and scroll-box styles', async ({
+    page,
+  }) => {
     await openReach(page);
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
     await expectLayout(page, 1280);

@@ -190,8 +190,16 @@ const BORDER_PROPERTY = /^(?:border|outline)(?:-[a-z-]+)?$/;
  * unlisted site is an unlisted site, whatever it is spelled like.
  */
 export const CLASSIFIED: Record<string, readonly Classification[]> = {
+  'components/approval-card/src/components/approval-card/approval-card.css': [
+    // The command's CodeBlock draws a single inset hairline over its viewport.
+    { declaration: '--cinder-code-block-edge: var(--cinder-border-strong);', category: 'hairline' },
+  ],
   'components/calendar/src/components/calendar/calendar.css': [
     { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
+  ],
+  'components/chat/src/lib/components/chat/chat.css': [
+    // CodeBlock draws this token as its one-pixel inset edge on its pseudo-element.
+    { declaration: '--cinder-code-block-edge: var(--cinder-border-strong);', category: 'hairline' },
   ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },

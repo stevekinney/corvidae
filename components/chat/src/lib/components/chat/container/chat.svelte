@@ -3324,8 +3324,7 @@
         {@attach timelineScrollFadeAttachment}
       >
         <span class="chat-timeline-focus-label" data-label={chatLabels.messages} aria-hidden="true"
-          >{chatLabels.messages}</span
-        >
+        ></span>
         {#if showHistoryTrigger}
           <ChatHistoryTrigger
             bind:this={historyTriggerRef}
@@ -4501,6 +4500,14 @@
         var(--cinder-chat-narrow-padding) +
           var(--_cinder-chat-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
       );
+    }
+  }
+
+  /* At high text zoom, keep both gutters proportional to the space left for words. */
+  @container (width < 13rem) {
+    .chat-timeline,
+    .chat-input-area {
+      padding-inline: min(var(--cinder-chat-narrow-padding), 4%);
     }
   }
 

@@ -1,0 +1,169 @@
+<script lang="ts">
+  import { FormField, Textarea } from '@lostgradient/cinder';
+  import { MarkdownField } from '@lostgradient/editor';
+
+  const SOURCE = '## Title\n\n- first\n- second';
+  // `assertion` is the fields the specs drive; `states` is every state at rest in one viewport.
+  const showsStates = new URLSearchParams(globalThis.location.search).get('fixture') === 'states';
+
+  let requiredForm = $state<HTMLFormElement>();
+
+  // The required message exists only after a refused submission, so the states page makes one as
+  // soon as the editor is ready, then drops the focus the refusal took.
+  $effect(() => {
+    const form = requiredForm;
+    if (!form) return;
+    let observer: MutationObserver | undefined;
+    const refuse = () => {
+      if (!form.querySelector('.markdown-editor-wrapper[data-ready="true"]')) return;
+      observer?.disconnect();
+      form.requestSubmit();
+      (document.activeElement as HTMLElement | null)?.blur();
+    };
+    observer = new MutationObserver(refuse);
+    observer.observe(form, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
+    refuse();
+    return () => observer?.disconnect();
+  });
+
+  let widthValue = $state(SOURCE);
+  let narrowValue = $state('');
+  let plain = $state(SOURCE);
+  let attributed = $state('word');
+  let fenced = $state('');
+  let doubled = $state('word');
+  let disabledValue = $state('word');
+  let readonlyValue = $state('word');
+  let requiredValue = $state('');
+  let fieldsetDisabled = $state(true);
+  let submissions = $state(0);
+  let submitted = $state('');
+
+  function record(event: SubmitEvent): void {
+    event.preventDefault();
+    submissions += 1;
+    submitted = JSON.stringify(
+      new FormData(event.currentTarget as HTMLFormElement).getAll('notes'),
+    );
+  }
+</script>
+
+{#if showsStates}
+  <div class="fixture-markdown-field-states">
+    <form bind:this={requiredForm} onsubmit={(event) => event.preventDefault()}>
+      <MarkdownField id="state-required" name="notes" label="Required" required rows={1} />
+    </form>
+    <FormField
+      id="state-error"
+      label="Error"
+      description="Markdown is supported."
+      error="A summary is required."
+    >
+      <MarkdownField id="state-error" value="Too short." rows={1} />
+    </FormField>
+    <MarkdownField id="state-disabled" label="Disabled" value="Kept as given." disabled rows={1} />
+    <MarkdownField id="state-readonly" label="Read only" value={SOURCE} readonly rows={1} />
+    <MarkdownField
+      id="state-hidden"
+      label="Toolbar hidden"
+      value="Formatting is put away."
+      toolbarVisible={false}
+      rows={1}
+    />
+  </div>
+  <!-- What a Cinder text field draws in the same states, for the spec to compare against. -->
+  <div class="fixture-markdown-field-references">
+    <Textarea id="reference-rest" label="Reference" />
+    <Textarea id="reference-invalid" label="Reference invalid" error="Invalid." />
+    <Textarea id="reference-disabled" label="Reference disabled" disabled />
+    <Textarea id="reference-readonly" label="Reference read only" value="Kept." readonly />
+  </div>
+{:else}
+  <div class="fixture-markdown-field-320">
+    <MarkdownField id="wide" label="Release notes" bind:value={widthValue} />
+  </div>
+  <div class="fixture-markdown-field-240">
+    <MarkdownField id="narrow" label="Narrow notes" bind:value={narrowValue} />
+  </div>
+
+  <form id="plain-form">
+    <MarkdownField id="plain" name="notes" label="Plain" bind:value={plain} />
+    <button type="reset">Reset</button>
+  </form>
+
+  <form id="attributed-form"></form>
+  <MarkdownField
+    id="attributed"
+    name="notes"
+    form="attributed-form"
+    label="Attributed"
+    bind:value={attributed}
+  />
+
+  <form id="fieldset-form">
+    <fieldset disabled={fieldsetDisabled}>
+      <MarkdownField id="fenced" name="notes" label="Fenced" required bind:value={fenced} />
+    </fieldset>
+    <button type="button" data-testid="enable" onclick={() => (fieldsetDisabled = false)}>
+      Enable
+    </button>
+  </form>
+
+  <form id="doubled-form">
+    <input type="hidden" name="notes" value="other" />
+    <MarkdownField id="doubled" name="notes" label="Doubled" bind:value={doubled} />
+  </form>
+
+  <form id="disabled-form">
+    <MarkdownField
+      id="disabled"
+      name="notes"
+      label="Disabled"
+      disabled
+      required
+      bind:value={disabledValue}
+    />
+  </form>
+
+  <form id="readonly-form">
+    <MarkdownField
+      id="readonly"
+      name="notes"
+      label="Read only"
+      readonly
+      required
+      bind:value={readonlyValue}
+    />
+  </form>
+
+  <form id="required-form" onsubmit={record}>
+    <MarkdownField
+      id="required"
+      name="notes"
+      label="Required"
+      required
+      bind:value={requiredValue}
+    />
+    <button type="submit">Save</button>
+    <output data-testid="submissions">{submissions}</output>
+    <output data-testid="submitted">{submitted}</output>
+  </form>
+{/if}
+
+<style>
+  .fixture-markdown-field-states {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+    align-items: start;
+    gap: var(--cinder-space-3);
+  }
+  .fixture-markdown-field-references {
+    margin-block-start: 100vh;
+  }
+  .fixture-markdown-field-320 {
+    inline-size: 20rem;
+  }
+  .fixture-markdown-field-240 {
+    inline-size: 15rem;
+  }
+</style>

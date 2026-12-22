@@ -116,19 +116,14 @@
     position: relative;
   }
 
-  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
-      [data-cinder-variant]
-    )::after {
-    content: '';
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not([data-cinder-variant])
+    > .cinder-choice-grid-item__mark {
     position: absolute;
     inset-block-start: var(--cinder-space-1);
     inset-inline: var(--cinder-space-1);
     margin-inline-start: auto;
     inline-size: 0.875rem;
     block-size: 0.875rem;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E")
-      center / contain no-repeat;
     pointer-events: none;
   }
 
@@ -218,27 +213,14 @@
     position: relative;
   }
 
-  .cinder-choice-grid-item[data-cinder-state]:not([data-cinder-variant='row'])::after {
-    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
-
-    content: '';
+  .cinder-choice-grid-item[data-cinder-state] > .cinder-choice-grid-item__mark {
     position: absolute;
     inset-block-start: var(--cinder-space-1);
     inset-inline: var(--cinder-space-1);
     margin-inline-start: auto;
     inline-size: 1rem;
     block-size: 1rem;
-    background: currentColor;
-    mask: var(--_cinder-choice-feedback-mark) center / contain no-repeat;
     pointer-events: none;
-  }
-
-  .cinder-choice-grid-item[data-cinder-state='incorrect']:not([data-cinder-variant='row'])::after {
-    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4 12 12M12 4 4 12'/%3E%3C/svg%3E");
-  }
-
-  .cinder-choice-grid-item[data-cinder-state='pending']:not([data-cinder-variant='row'])::after {
-    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.5'/%3E%3Cpath d='M8 5v3l2 1.5'/%3E%3C/svg%3E");
   }
 
   /* ----------------------------------------
@@ -410,21 +392,11 @@
     background: var(--cinder-accent-solid);
   }
 
-  /* The dot (radio) or the check (checkbox) is a mask, so it tracks the accent contrast color. */
-  .cinder-choice-grid-item[data-cinder-selected] .cinder-choice-grid-item__indicator::after {
-    --_cinder-choice-card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3.5'/%3E%3C/svg%3E");
-
-    content: '';
+  /* The dot (radio) or the check (checkbox) draws in the accent contrast color. */
+  .cinder-choice-grid-item__indicator > .cinder-choice-grid-item__mark {
     inline-size: 100%;
     block-size: 100%;
-    background: var(--cinder-accent-contrast);
-    mask: var(--_cinder-choice-card-mark) center / contain no-repeat;
-  }
-
-  [data-cinder-multiple]
-    > .cinder-choice-grid-item[data-cinder-selected]
-    .cinder-choice-grid-item__indicator::after {
-    --_cinder-choice-card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
+    color: var(--cinder-accent-contrast);
   }
 
   .cinder-choice-grid-item__card {

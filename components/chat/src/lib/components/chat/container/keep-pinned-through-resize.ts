@@ -210,6 +210,7 @@ export function keepPinnedThroughResize(
   let toEnd = false;
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
+  let revealFrame = 0;
   const personInput = (event: Event): void => {
     touched = true;
     if (event.type === 'pointerdown' && event.target !== transcript) return;
@@ -219,6 +220,7 @@ export function keepPinnedThroughResize(
     }
     input = true;
     opened = null;
+    cancelAnimationFrame(revealFrame);
   };
   // A person pressing a disclosure in the transcript (a row that expands, a summary that opens) is
   // reading what is there: the rows it grows are theirs, and the control they pressed stays under
@@ -231,6 +233,38 @@ export function keepPinnedThroughResize(
     following = false;
     toEnd = false;
     opened = control;
+    cancelAnimationFrame(revealFrame);
+    if (control.matches('.chat-tool-call-row[aria-controls]')) {
+      revealFrame = requestAnimationFrame(() => {
+        revealFrame = 0;
+        if (opened === control && !held()) revealOutput();
+      });
+    }
+  };
+  // Jump to latest can take space from the transcript after the disclosure opens. Keep
+  // its output clear of the new edge until the reader scrolls or the page takes over.
+  const revealOutput = (): void => {
+    const control = opened;
+    if (!control?.matches('.chat-tool-call-row[aria-expanded="true"][aria-controls]')) return;
+    const id = control.getAttribute('aria-controls');
+    const details = id === null ? null : transcript.ownerDocument.getElementById(id);
+    const code = details?.querySelector('.cinder-code-block__pre code');
+    if (!code || !transcript.contains(code)) return;
+    const range = transcript.ownerDocument.createRange();
+    range.selectNodeContents(code);
+    const firstLine = range.getClientRects()[0];
+    if (!firstLine) return;
+    const panel = code.closest('.cinder-code-block');
+    if (!panel) return;
+    const box = transcriptReadingBox(transcript);
+    const controlTop = control.getBoundingClientRect().top;
+    const panelBottom = panel.getBoundingClientRect().bottom;
+    // A short panel fits with its control; a long one reveals its first line without taking
+    // the control away. An earlier disclosure already above the reading box stays put.
+    const target =
+      panelBottom - controlTop <= box.bottom - box.top ? panelBottom : firstLine.bottom;
+    const shift = Math.min(target - box.bottom, controlTop - box.top);
+    if (shift > 0) transcript.scrollTop += Math.ceil(shift);
   };
   // How far below the reading box what the last row draws now is.
   const hiddenBelow = (): number => {
@@ -258,7 +292,10 @@ export function keepPinnedThroughResize(
       following = false;
     }
     if (following) rest();
-    else left();
+    else {
+      revealOutput();
+      left();
+    }
     restingTop = transcript.scrollTop;
     leftIn = layoutNow();
   };
@@ -319,6 +356,7 @@ export function keepPinnedThroughResize(
       opened = null;
     },
     stop: () => {
+      cancelAnimationFrame(revealFrame);
       layout.disconnect();
       rows?.disconnect();
       transcript.removeEventListener('scroll', heard);

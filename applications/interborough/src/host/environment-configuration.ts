@@ -110,10 +110,13 @@ function httpsOrigin(raw: string): URL | undefined {
 
 /** What hosted mode needs before it may listen. */
 export type HostedSettings = {
+  /** The HTTPS origin that serves the entire hosted application. */
   readonly publicOrigin: URL;
   /** The team name alone. */
   readonly team: string;
+  /** The Cloudflare Access application audience tag required in each assertion. */
   readonly audience: string;
+  /** Path to the operator’s file mapping Access identities to workspace actors. */
   readonly actorsPath: string;
 };
 

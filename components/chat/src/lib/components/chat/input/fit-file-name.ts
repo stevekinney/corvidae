@@ -1,6 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 
-/** The attribute a stem carries once its text was shortened to fit, which turns its own clip off. */
+/** The attribute a stem carries when its text has been shortened to fit the available space. */
 export const FITTED_ATTRIBUTE = 'data-fitted';
 
 const ELLIPSIS = '…';

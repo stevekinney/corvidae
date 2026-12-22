@@ -144,6 +144,7 @@
     text = committedText;
     controller.clearInputBuffer(key);
   }
+  const applyDisabled = $derived(!editable || !drafted);
 </script>
 
 <div class="generic" data-testid="generic-token-editor">
@@ -211,11 +212,17 @@
     />
   {/if}
 
+  {#if applyDisabled}
+    <p class="note" id={`${fieldId}-apply-reason`}>
+      {!editable ? 'Detach this value to edit it.' : 'Change the value to enable Apply.'}
+    </p>
+  {/if}
   <div class="actions">
     <Button
       label="Apply"
       variant="primary"
-      disabled={!editable || !drafted}
+      disabled={applyDisabled}
+      aria-describedby={applyDisabled ? `${fieldId}-apply-reason` : undefined}
       onclick={() => void apply()}
     />
     <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
