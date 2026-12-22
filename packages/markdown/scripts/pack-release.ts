@@ -134,7 +134,8 @@ try {
       name: string;
       version: string;
     };
-    const files = (await readdir(directory))
+    const entries = await readdir(directory);
+    const files = entries
       .filter((name) => /^(licen[cs]e|copying|notice)(\..*)?$/i.test(name))
       .toSorted();
     const hasLicense = files.some((name) => /^(licen[cs]e|copying)(\..*)?$/i.test(name));
@@ -159,7 +160,12 @@ try {
   );
   await Bun.write(
     join(distribution, 'THIRD-PARTY-NOTICES.txt'),
-    notices.map(({ name, version, content }) => `${name}@${version}\n\n${content}`).join('\n\n'),
+    notices
+      .map(
+        ({ name, version: dependencyVersion, content }) =>
+          `${name}@${dependencyVersion}\n\n${content}`,
+      )
+      .join('\n\n'),
   );
 
   for (const [path, replacements] of [
@@ -198,7 +204,7 @@ try {
 
   await Promise.all([
     copyFile(join(repositoryRoot, 'LICENSE'), join(staging, 'LICENSE')),
-    copyFile(join(workspaceRoot, 'README.md'), join(staging, 'README.md')),
+    copyFile(join(workspaceRoot, 'README.public.md'), join(staging, 'README.md')),
     Bun.write(
       join(staging, 'package.json'),
       JSON.stringify({
