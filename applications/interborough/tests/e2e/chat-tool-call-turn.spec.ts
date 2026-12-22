@@ -608,7 +608,8 @@ for (const width of [375, 1280]) {
     const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
     await expect(completedCommand).toContainText('3.0s');
     await expect(stop).toBeHidden();
-    const commandOutput = transcript.getByText('Fixture command output', { exact: true });
+    const outputText = 'Fixture command output';
+    const commandOutput = transcript.getByText(outputText, { exact: true });
     await expect(commandOutput).toBeHidden();
     const targetGap = width === 375 ? 42 : 32;
     // The last turn can still settle after Stop disappears. Establish the reading position
@@ -636,7 +637,7 @@ for (const width of [375, 1280]) {
       .toBe(targetGap);
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
-    const outputPanel = page.locator('.cinder-code-block').filter({ has: commandOutput });
+    const outputPanel = transcript.locator('.cinder-code-block').filter({ hasText: outputText });
     const endPadding = await transcript.evaluate((node) =>
       parseFloat(getComputedStyle(node).scrollPaddingBottom),
     );
