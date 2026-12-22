@@ -20,6 +20,28 @@
     position: relative;
   }
 
+  .cinder-side-navigation__item {
+    container: cinder-side-navigation-item / inline-size;
+  }
+
+  /* When enlarged text leaves too little room for both words and a badge, let the row grow. */
+  @container cinder-side-navigation-item (max-width: 12em) {
+    .cinder-side-navigation-item:has(.cinder-side-navigation-item__badge):not(
+        [data-cinder-collapsed]
+      ) {
+      flex-wrap: wrap;
+    }
+
+    .cinder-side-navigation-item:not([data-cinder-collapsed]):has(
+        .cinder-side-navigation-item__badge
+      )
+      .cinder-side-navigation-item__label {
+      flex: 1 1 calc(100% - 3rem);
+      overflow: visible;
+      white-space: normal;
+    }
+  }
+
   .cinder-side-navigation-item__icon {
     display: inline-flex;
     flex: none;
