@@ -71,11 +71,11 @@
   onMount(() => {
     let active = true;
     void (async () => {
-      for (let next = 1; next <= 8; next += 1) {
+      for (let next = 1; next <= 9; next += 1) {
         if (!active) return;
         stage = next;
         await tick();
-        if (next < 8) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (next < 9) await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
       if (active) onShown?.();
     })();
@@ -127,28 +127,33 @@
   {#if stage >= 3}
     <div class="everything__columns">
       <div class="everything__main">
-        {@render examples(EVERYTHING_EXAMPLES.activity)}
+        {@render examples(EVERYTHING_EXAMPLES.activity.slice(0, 1))}
+        {#if stage >= 4}
+          {@render examples(EVERYTHING_EXAMPLES.activity.slice(1))}
+        {/if}
       </div>
-      <div class="everything__aside">
-        <DescriptionList
-          items={[
-            { term: 'Plan', definition: 'Pro' },
-            { term: 'Region', definition: 'United States, east' },
-            { term: 'Renews', definition: 'January 4, 2027' },
-          ]}
-        />
-        <div class="usage">
-          <p class="usage__label" id="everything-storage">
-            Storage <span class="usage__value">38 of 50 GB</span>
-          </p>
-          <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+      {#if stage >= 4}
+        <div class="everything__aside">
+          <DescriptionList
+            items={[
+              { term: 'Plan', definition: 'Pro' },
+              { term: 'Region', definition: 'United States, east' },
+              { term: 'Renews', definition: 'January 4, 2027' },
+            ]}
+          />
+          <div class="usage">
+            <p class="usage__label" id="everything-storage">
+              Storage <span class="usage__value">38 of 50 GB</span>
+            </p>
+            <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+          </div>
+          {@render examples(EVERYTHING_EXAMPLES.aside)}
         </div>
-        {@render examples(EVERYTHING_EXAMPLES.aside)}
-      </div>
+      {/if}
     </div>
   {/if}
 
-  {#if stage >= 4}
+  {#if stage >= 5}
     <section class="everything__section" aria-labelledby="everything-settings">
       <h2 id="everything-settings">Settings</h2>
       <!--
@@ -178,7 +183,7 @@
     </section>
   {/if}
 
-  {#if stage >= 5}
+  {#if stage >= 6}
     <section class="everything__section" aria-labelledby="everything-controls">
       <h2 id="everything-controls">Actions</h2>
       <div class="everything__flow">
@@ -187,7 +192,7 @@
     </section>
   {/if}
 
-  {#if stage >= 6}
+  {#if stage >= 7}
     <section class="everything__section" aria-labelledby="everything-feedback">
       <!-- Not "Status": the segmented control above already carries that word as its label. -->
       <h2 id="everything-feedback">Messages and progress</h2>
@@ -205,7 +210,7 @@
     </section>
   {/if}
 
-  {#if stage >= 7}
+  {#if stage >= 8}
     <section class="everything__section" aria-labelledby="everything-overlays">
       <h2 id="everything-overlays">Overlays, shown open</h2>
       <div class="overlays" inert data-testid="everything-overlays">
@@ -232,7 +237,7 @@
     </section>
   {/if}
 
-  {#if stage >= 8}
+  {#if stage >= 9}
     <section class="everything__section" aria-labelledby="everything-writing">
       <h2 id="everything-writing">Writing</h2>
       <div class="everything__grid">
