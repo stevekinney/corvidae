@@ -52,15 +52,20 @@ export function defaultWorkerCount(machine: Machine = currentMachine()): number 
 
 /**
  * `argumentsList` with every bare `--parallel` given an explicit count. A `--parallel=k` the caller
- * wrote stays as written.
+ * wrote stays as written outside duration measurement. Keep Bun's worker isolation when
+ * measuring so each file still gets a fresh global and module registry.
  */
 export function withDefaultWorkers(
   argumentsList: readonly string[],
   workers: number = defaultWorkerCount(),
+  measuring = false,
 ): string[] {
-  return argumentsList.map((argument) =>
-    argument === '--parallel' ? `--parallel=${workers}` : argument,
-  );
+  return argumentsList.flatMap((argument) => {
+    if (measuring && (argument === '--parallel' || argument.startsWith('--parallel='))) {
+      return ['--parallel=1', '--isolate'];
+    }
+    return argument === '--parallel' ? `--parallel=${workers}` : argument;
+  });
 }
 
 /** The preload through which every test process records its heartbeat. */
@@ -122,7 +127,11 @@ export async function runBunTest(input: RunBunTestOptions): Promise<number> {
   const options = { ...input, bunTestArguments: [...input.bunTestArguments] };
   const environment = { ...(options.environment ?? rootScriptEnvironment()) };
   const report = options.report ?? ((line: string) => process.stderr.write(`${line}\n`));
-  const argumentsList = withDefaultWorkers(options.bunTestArguments);
+  const argumentsList = withDefaultWorkers(
+    options.bunTestArguments,
+    defaultWorkerCount(),
+    environment['CORVIDAE_MEASURE_TEST_DURATIONS'] === '1',
+  );
   const read = options.readProcessTable ?? readProcessTable;
   const heartbeatDirectory = await makeHeartbeatDirectory(options, report);
   const ceilingBytes = options.watchdog?.ceilingBytes ?? defaultMemoryCeilingBytes;
