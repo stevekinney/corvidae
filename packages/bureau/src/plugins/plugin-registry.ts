@@ -129,10 +129,14 @@ export interface PluginRegistry {
   readonly plugins: BureauPlugins;
   /**
    * Binds each running plugin's `host` to the API `hostFor` builds for it, then runs `start`
-   * once for each, in load order, each after the one before has settled, with that same API. A
-   * rejection becomes that plugin's `start-failed` problem; it never rejects.
+   * once for each, in load order, each after the one before has settled. A rejection becomes that
+   * plugin's `start-failed` problem; it never rejects.
+   *
+   * COR-3421 — `start` is handed an API of its own, built with `isStarting`, which answers `true`
+   * only until that `start` settles: what it creates through it meanwhile is the deployment's.
+   * The `host` of the setup context, which tools and callbacks hold, is never that one.
    */
-  start(hostFor: (plugin: string) => PluginHost): Promise<void>;
+  start(hostFor: (plugin: string, isStarting?: () => boolean) => PluginHost): Promise<void>;
   /**
    * Reads the Bureau from now on: the agent listing, so a file a running plugin ships that names a
    * contribution nothing loaded holds is that plugin's `reference-unresolved`, and what names each
@@ -601,18 +605,15 @@ export function createPluginRegistry(
       ),
     knownPlugins: () => new Set(records.map((record) => record.entry.descriptor.name)),
     async start(hostFor) {
-      const hosts = new Map<string, PluginHost>();
       for (const record of records) {
-        if (record.setup === undefined) continue;
-        const host = hostFor(record.entry.descriptor.name);
-        hosts.set(record.entry.descriptor.name, host);
-        record.setup.bindHost(host);
+        record.setup?.bindHost(hostFor(record.entry.descriptor.name));
       }
       for (const record of records) {
         const { setup } = record;
-        const host = hosts.get(record.entry.descriptor.name);
-        if (setup?.result.start === undefined || host === undefined) continue;
+        if (setup?.result.start === undefined) continue;
+        let starting = true;
         try {
+          const host = hostFor(record.entry.descriptor.name, () => starting);
           await setup.result.start(host, setup.context);
         } catch (error) {
           laterProblems.set(record.entry.descriptor.name, [
@@ -621,6 +622,8 @@ export function createPluginRegistry(
               message: setup.redact(error instanceof Error ? error.message : String(error)),
             },
           ]);
+        } finally {
+          starting = false;
         }
       }
       started.resolve();

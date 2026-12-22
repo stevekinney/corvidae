@@ -8,7 +8,7 @@
  * definition changes and a release that predates it neither reads nor writes it:
  * `bureau-definition-editor:v1:<kind>:<encoded id>[:<revision>]` holds
  * `{"version":1,"digest":"…","editor":{"by":"person","principal":"…"}}`, or an
- * `{"by":"agent-run","runId":"…"}` editor. `digest` names the content the editor wrote, so a
+ * `{"by":"agent-run","runId":"…"}` editor, or `{"by":"deployment"}`. `digest` names the content the editor wrote, so a
  * definition changed by any other hand to other content reads as unknown. A record that is absent,
  * unreadable (bytes that are not text included), of another version, or for other content reads as
  * unknown too. The digest names content and not a write: where a release that predates this family
@@ -34,16 +34,24 @@ import type { DiagnosticSink } from './bureau-types/options';
 /** Where the records live. */
 const DEFINITION_EDITOR_KEY_PREFIX = 'bureau-definition-editor:v1:';
 
-/** An editor Bureau stores: one a write can name. */
-export type StoredDefinitionEditor =
+/** An editor an actor string can name. */
+type ActorEditor =
   | { readonly by: 'person'; readonly principal: string }
   | { readonly by: 'agent-run'; readonly runId: string };
 
-/** The answer for a definition. `deployment` is the host's own code and plugins, never stored. */
-export type DefinitionEditor =
-  StoredDefinitionEditor | { readonly by: 'deployment' } | { readonly by: 'unknown' };
+/**
+ * An editor Bureau stores. No actor names `deployment`: it is stored only for what a plugin's
+ * `start` creates through the host it was handed, which nothing could tell from another write later.
+ */
+export type StoredDefinitionEditor = ActorEditor | { readonly by: 'deployment' };
 
-export const DEPLOYMENT_EDITOR: DefinitionEditor = { by: 'deployment' };
+/**
+ * The answer for a definition. `deployment` is the host's own code and plugins, computed where it
+ * can be and stored where it cannot.
+ */
+export type DefinitionEditor = StoredDefinitionEditor | { readonly by: 'unknown' };
+
+export const DEPLOYMENT_EDITOR: StoredDefinitionEditor = { by: 'deployment' };
 export const UNKNOWN_EDITOR: DefinitionEditor = { by: 'unknown' };
 
 /**
@@ -79,7 +87,7 @@ const AGENT_RUN_ACTOR = 'agent-run:';
  * The editor an actor string names, or `undefined` for one that is nobody in particular: no actor,
  * the uncredentialed local caller, or one of Bureau's own service principals.
  */
-export function editorOfActor(actor: string | undefined): StoredDefinitionEditor | undefined {
+export function editorOfActor(actor: string | undefined): ActorEditor | undefined {
   if (actor === undefined || actor === '') return undefined;
   if (actor.startsWith(AGENT_RUN_ACTOR)) {
     const runId = actor.slice(AGENT_RUN_ACTOR.length);
@@ -117,15 +125,20 @@ export function definitionEditorKey(
   return revision === undefined ? key : `${key}:${String(revision)}`;
 }
 
+/** The editor with its stored keys and no others. */
+function storedFormOf(editor: StoredDefinitionEditor): StoredDefinitionEditor {
+  switch (editor.by) {
+    case 'person':
+      return { by: editor.by, principal: editor.principal };
+    case 'agent-run':
+      return { by: editor.by, runId: editor.runId };
+    case 'deployment':
+      return { by: editor.by };
+  }
+}
+
 function encodeDefinitionEditor(digest: string, editor: StoredDefinitionEditor): string {
-  return JSON.stringify({
-    version: 1,
-    digest,
-    editor:
-      editor.by === 'person'
-        ? { by: editor.by, principal: editor.principal }
-        : { by: editor.by, runId: editor.runId },
-  });
+  return JSON.stringify({ version: 1, digest, editor: storedFormOf(editor) });
 }
 
 /**
@@ -179,6 +192,7 @@ function parseDefinitionEditor(
   if (by === 'agent-run' && typeof runId === 'string' && runId !== '') {
     return { digest, editor: { by, runId } };
   }
+  if (by === 'deployment') return { digest, editor: { by } };
   return undefined;
 }
 

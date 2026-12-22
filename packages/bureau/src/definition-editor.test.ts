@@ -34,6 +34,15 @@ describe('the editor record', () => {
     expect(await kv.get('run')).toBe(
       `{"version":1,"digest":"${DIGEST}","editor":{"by":"agent-run","runId":"run-1"}}`,
     );
+    await store.record('plugin', DIGEST, { by: 'deployment' });
+    expect(await kv.get('plugin')).toBe(
+      `{"version":1,"digest":"${DIGEST}","editor":{"by":"deployment"}}`,
+    );
+    expect(await store.read('plugin', DIGEST)).toEqual({ by: 'deployment' });
+  });
+
+  it('names a person, not the deployment, for an actor that says it is', () => {
+    expect(editorOfActor('deployment')).toEqual({ by: 'person', principal: 'deployment' });
   });
 
   it('digests the same content the same way whatever its key order', () => {
@@ -56,7 +65,7 @@ describe('the editor record', () => {
     ['no version', JSON.stringify({ ...valid, version: undefined })],
     ['no digest', JSON.stringify({ ...valid, digest: undefined })],
     ['a digest that is not text', JSON.stringify({ ...valid, digest: 1 })],
-    ['an unknown kind of editor', JSON.stringify({ ...valid, editor: { by: 'deployment' } })],
+    ['an unknown kind of editor', JSON.stringify({ ...valid, editor: { by: 'plugin' } })],
     ['a person with no name', JSON.stringify({ ...valid, editor: { by: 'person' } })],
     ['an empty name', JSON.stringify({ ...valid, editor: { by: 'person', principal: '' } })],
     ['a run with no id', JSON.stringify({ ...valid, editor: { by: 'agent-run', runId: 1 } })],

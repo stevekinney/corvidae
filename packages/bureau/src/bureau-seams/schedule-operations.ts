@@ -53,6 +53,7 @@ import {
 import {
   canonicalJson,
   type DefinitionEditor,
+  DEPLOYMENT_EDITOR,
   editorOfActor,
   UNKNOWN_EDITOR,
 } from '../definition-editor';
@@ -155,15 +156,17 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleOptions?: CreateScheduleOptions,
     // COR-1879 — the plugin whose host API creates the schedule; its `schedule.created` names it.
     source?: string,
+    // COR-3421: whether that plugin's `start` is what creates it, which no caller can say.
+    atStartup = false,
   ): Promise<import('@lostgradient/weft').ScheduleSummary | undefined> {
     definition = structuredClone(definition);
     // The caller's own options are read once, here, before the first await (COR-2545).
     const actor = actorNow(scheduleOptions?.actor);
     // COR-3421: a run whose tool creates the schedule is its editor, else whoever asked.
     const createdByRun = scheduleOptions?.createdByRun;
-    const editor = editorOfActor(
-      createdByRun === undefined ? actor?.principal : `agent-run:${createdByRun}`,
-    );
+    const editor = atStartup
+      ? DEPLOYMENT_EDITOR
+      : editorOfActor(createdByRun === undefined ? actor?.principal : `agent-run:${createdByRun}`);
     // A chat Bureau names itself is unguessable and not yet made, so it is not another owner's to
     // refuse: the schedule's first fire makes it, owned by the schedule's owner.
     const allocatedChat = definition.continueChat === true;

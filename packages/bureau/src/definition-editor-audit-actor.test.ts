@@ -101,11 +101,14 @@ describe('a schedule’s audit entry', () => {
     actor.principal = BOB;
     actor.panelUri = 'ui://panel/forged';
     const id = await pending;
-    const entries = async () =>
-      (await world.bureau.internals.auditTrail!.query({ runId: `schedule:${id}` })).filter(
-        (entry) => entry.type === asked.entry,
-      );
-    await waitUntil(async () => (await entries()).length > 0);
+    const entries = async () => {
+      const all = await world.bureau.internals.auditTrail!.query({ runId: `schedule:${id}` });
+      return all.filter((entry) => entry.type === asked.entry);
+    };
+    await waitUntil(async () => {
+      const found = await entries();
+      return found.length > 0;
+    });
     const [entry] = await entries();
     expect(entry!.principal).toBe(ALICE);
     expect(entry!.detail).toMatchObject({ panelUri: PANEL });

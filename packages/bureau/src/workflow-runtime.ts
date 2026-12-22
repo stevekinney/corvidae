@@ -158,6 +158,7 @@ import {
   type DefinitionEditorStore,
   DEPLOYMENT_EDITOR,
   editorOfActor,
+  type StoredDefinitionEditor,
   UNKNOWN_EDITOR,
 } from './definition-editor';
 import { createWorkflowEditors, workflowContentDigest } from './workflow-editor';
@@ -2756,7 +2757,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     ) => Promise<T>,
   ): Promise<T> {
     const { keeps } = writer;
-    let { editor } = writer;
+    let editor: StoredDefinitionEditor | undefined = writer.editor;
     let before: string | undefined;
     let written: string | undefined;
     try {

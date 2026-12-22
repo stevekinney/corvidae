@@ -6581,14 +6581,21 @@ async function constructBureau<const D extends AgentDefinitions>(
         toolName: review.kind === 'tool-approval' ? review.approval.toolName : undefined,
       })),
   });
-  void pluginRegistry.start((plugin) => pluginHostApiOf(bureau as unknown as Bureau, plugin));
+  void pluginRegistry.start((plugin, isStarting) =>
+    pluginHostApiOf(bureau as unknown as Bureau, plugin, isStarting),
+  );
 
   /**
    * COR-1879 — the slice of `bureau` plugin `plugin` may call, and nothing else. What it causes is
    * the plugin's: the schedule it creates announces `schedule.created` with `source: plugin`, and
    * the goal it creates stores the plugin, so every `goal.*` event of the goal carries it.
    */
-  function pluginHostApiOf(host: Bureau, plugin: string): PluginHost {
+  function pluginHostApiOf(
+    host: Bureau,
+    plugin: string,
+    // COR-3421: given only to the host `start` is handed, so only it creates the deployment's.
+    isStarting: () => boolean = () => false,
+  ): PluginHost {
     const record = composedPlugins.records.find(
       (candidate) => candidate.entry.descriptor.name === plugin,
     );
@@ -6608,7 +6615,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         // COR-3185: an engine that runs its own schedules creates the plugin's too.
         create: (definition) =>
           routedSchedules.createFrom === undefined
-            ? createSchedule(definition, undefined, plugin)
+            ? createSchedule(definition, undefined, plugin, isStarting())
             : routedSchedules.createFrom(definition, undefined, plugin),
         list: (filter) => host.schedules.list(filter),
       },
