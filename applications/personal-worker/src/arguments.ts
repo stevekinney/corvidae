@@ -13,7 +13,18 @@ type ValueFlag = keyof typeof valueFlags;
 /** The flags a command accepts besides `--home`, `--help` and `--version`. */
 const commandFlags = new Map<string, readonly string[]>([
   ['status', ['--json']],
-  ['pair', ['--origin', '--scope', '--yes', '--code-stdin', '--code-fd', '--timeout']],
+  [
+    'pair',
+    [
+      '--origin',
+      '--scope',
+      '--yes',
+      '--code-stdin',
+      '--code-fd',
+      '--timeout',
+      '--forget-unrevoked',
+    ],
+  ],
   ['pairing status', ['--json']],
   ['unpair', ['--json', '--code-stdin', '--code-fd', '--timeout']],
 ]);
@@ -30,7 +41,11 @@ export type ParsedArguments = {
   readonly codeStdin: boolean;
   readonly codeDescriptor: string | undefined;
   readonly timeout: string | undefined;
+  readonly forgetUnrevoked: boolean;
 };
+
+/** The flags that are on or off. */
+const switchFlags = new Set(['--json', '--yes', '--code-stdin', '--forget-unrevoked']);
 
 function usage(message: string): CommandFailure {
   return new CommandFailure(`${message} Run corvidae-worker --help.`, exitCodes.usage);
@@ -68,8 +83,7 @@ export function parseArguments(
     const name = token.split('=', 1)[0]!;
     if (token === '--help' || token === '-h') help = true;
     else if (token === '--version') version = true;
-    else if (token === '--json' || token === '--yes' || token === '--code-stdin')
-      switches.add(token);
+    else if (switchFlags.has(token)) switches.add(token);
     else if (isValueFlag(name)) {
       if (values.has(name)) throw usage(`${name} was given twice.`);
       let value: string | undefined;
@@ -118,5 +132,6 @@ export function parseArguments(
     codeStdin: switches.has('--code-stdin'),
     codeDescriptor: values.get('--code-fd'),
     timeout: values.get('--timeout'),
+    forgetUnrevoked: switches.has('--forget-unrevoked'),
   };
 }

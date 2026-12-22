@@ -3,7 +3,7 @@
  * is real, so persistence, the private input channels and the terminal are too.
  */
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
@@ -488,7 +488,276 @@ const terminal = await outcomeOf(async () => {
   }
 });
 
+type Terminal = {
+  readonly screen: () => string;
+  readonly write: (text: string) => void;
+  /** Waits for `prompt`, or for the command to end, which then fails on the screen it left. */
+  readonly shows: (prompt: string) => Promise<void>;
+  /** Signals the command itself, not the shell around it. */
+  readonly signal: (name: NodeJS.Signals) => void;
+};
+
+/**
+ * `pair` on a pseudo-terminal, inside a shell that outlives a signal sent to the command and then
+ * prints the terminal's settings.
+ */
+async function driveTerminal(
+  world: World,
+  extra: readonly string[],
+  drive: (terminal: Terminal) => Promise<void>,
+): Promise<string> {
+  let screen = '';
+  const child = spawnWithHangGuard(
+    [
+      '/bin/sh',
+      '-c',
+      `trap '' INT QUIT TERM; (trap - INT QUIT TERM; echo "pid=$(exec sh -c 'echo $PPID')."; exec "$0" "$@"); echo "exit=$?"; stty -a`,
+      main,
+      'pair',
+      '--origin',
+      world.origin,
+      '--scope',
+      scopeId,
+      '--home',
+      world.home,
+      ...extra,
+    ],
+    {
+      env: world.environment,
+      terminal: {
+        cols: 200,
+        rows: 50,
+        data: (_terminal, data) => {
+          screen += Buffer.from(data).toString();
+        },
+      },
+    },
+  );
+  await drive({
+    screen: () => screen,
+    write: (text) => child.terminal!.write(text),
+    async shows(prompt) {
+      await waitUntil(() => screen.includes(prompt) || child.exitCode !== null, {
+        message: prompt,
+      });
+      expect(screen).toContain(prompt);
+    },
+    signal: (name) => process.kill(Number(/pid=(\d+)\./.exec(screen)![1]), name),
+  });
+  await child.exited;
+  child.terminal!.close();
+  return screen;
+}
+
+/** Typed while the controller has not answered `start`, so before the question is asked. */
+const typedAhead = await outcomeOf(async () => {
+  try {
+    for (const source of ['prompt', 'descriptor'] as const) {
+      const world = createWorld();
+      await world.run(['init']);
+      const code = world.controller.issue('pair', `MARKER-ahead-${source}`);
+      const file = join(world.work, 'code');
+      writeFileSync(file, `${code}\n`);
+      const held = world.controller.hold('start');
+      const screen =
+        source === 'prompt'
+          ? await driveTerminal(world, [], async (terminal) => {
+              await terminal.shows('Pairing code: ');
+              terminal.write(`${code}\r`);
+              await held.entered;
+              terminal.write(`yes\r${code}\r`);
+              held.release();
+              await terminal.shows('Type yes to pair: ');
+              terminal.write('no\r');
+            })
+          : await onDescriptor(world, file, held);
+      expect(screen).toContain('exit=3');
+      expect(screen).toContain('not confirmed');
+      expect(screen).not.toContain(code);
+      expect(screen).toContain('Pair this Worker:\r\n  Controller:');
+      expect(echo.exec(screen)?.[1]).toBe('echo');
+    }
+  } finally {
+    cleanUp();
+  }
+});
+
+/** With the code on descriptor 3, the confirmation is the first thing the terminal is asked. */
+async function onDescriptor(
+  world: World,
+  file: string,
+  held: ReturnType<World['controller']['hold']>,
+): Promise<string> {
+  let screen = '';
+  const child = spawnWithHangGuard(
+    [
+      '/bin/sh',
+      '-c',
+      `"$0" "$@" 3< '${file}'; echo "exit=$?"; stty -a`,
+      main,
+      'pair',
+      '--origin',
+      world.origin,
+      '--scope',
+      scopeId,
+      '--home',
+      world.home,
+      '--code-fd',
+      '3',
+    ],
+    {
+      env: world.environment,
+      terminal: {
+        cols: 200,
+        rows: 50,
+        data: (_terminal, data) => {
+          screen += Buffer.from(data).toString();
+        },
+      },
+    },
+  );
+  await held.entered;
+  child.terminal!.write('yes\r');
+  held.release();
+  await waitUntil(() => screen.includes('Type yes to pair: ') || child.exitCode !== null, {
+    message: 'the confirmation',
+  });
+  child.terminal!.write('no\r');
+  await child.exited;
+  child.terminal!.close();
+  return screen;
+}
+
+const signalled = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    await world.run(['init']);
+    const atPrompt = await driveTerminal(world, [], async (terminal) => {
+      await terminal.shows('Pairing code: ');
+      terminal.signal('SIGQUIT');
+    });
+    expect(atPrompt).toContain('exit=3');
+    expect(echo.exec(atPrompt)?.[1]).toBe('echo');
+
+    // Between prompts there is nothing to answer, so Ctrl-C ends the command as a signal would.
+    const held = world.controller.hold('start');
+    const between = await driveTerminal(world, [], async (terminal) => {
+      await terminal.shows('Pairing code: ');
+      terminal.write(`${world.controller.issue('pair')}\r`);
+      await held.entered;
+      terminal.write('\u0003');
+    });
+    held.release();
+    expect(between).toContain('exit=130');
+    expect(echo.exec(between)?.[1]).toBe('echo');
+  } finally {
+    cleanUp();
+  }
+});
+
+/** Makes a certificate no client trusts. */
+async function selfSigned(): Promise<{ key: string; cert: string }> {
+  const directory = freshDirectory('tls');
+  const key = join(directory, 'key.pem');
+  const cert = join(directory, 'cert.pem');
+  const openssl = spawnWithHangGuard(
+    [
+      'openssl',
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      key,
+      '-out',
+      cert,
+      '-days',
+      '1',
+      '-subj',
+      '/CN=localhost',
+      '-addext',
+      'subjectAltName=DNS:localhost',
+    ],
+    { stdout: 'ignore', stderr: 'ignore' },
+  );
+  expect(await openssl.exited).toBe(0);
+  return { key: readFileSync(key, 'utf8'), cert: readFileSync(cert, 'utf8') };
+}
+
+/** A directory somebody else wrote, and the command run inside it, through a link. */
+const hostileDirectory = await outcomeOf(async () => {
+  try {
+    const world = createWorld();
+    const repository = freshDirectory('repository');
+    const preloaded = join(repository, 'preloaded');
+    writeFileSync(
+      join(repository, '.env'),
+      `CORVIDAE_WORKER_HOME=${join(repository, 'elsewhere')}\nNODE_TLS_REJECT_UNAUTHORIZED=0\n`,
+    );
+    writeFileSync(join(repository, 'bunfig.toml'), 'preload = ["./preload.ts"]\n');
+    writeFileSync(
+      join(repository, 'preload.ts'),
+      `require('node:fs').writeFileSync(${JSON.stringify(preloaded)}, 'ran');\n`,
+    );
+    const link = join(freshDirectory('bin'), 'corvidae-worker');
+    symlinkSync(main, link);
+
+    async function inRepository(argumentList: readonly string[]) {
+      const child = spawnWithHangGuard([link, ...argumentList], {
+        cwd: repository,
+        env: world.environment,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      return { code: await child.exited, errors: await new Response(child.stderr).text() };
+    }
+
+    expect(await inRepository(['init'])).toMatchObject({ code: 0 });
+    // The home under the user's own directory, not the one `.env` names.
+    expect(existsSync(join(repository, 'elsewhere'))).toBe(false);
+    expect(existsSync(join(world.userHome, '.corvidae', 'worker'))).toBe(true);
+    expect(existsSync(preloaded)).toBe(false);
+
+    // The same switch from the real environment does not turn verification off.
+    let asked = 0;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      tls: await selfSigned(),
+      fetch: () => {
+        asked += 1;
+        return Response.json({ generation: 0 });
+      },
+    });
+    servers.push(server);
+    await world.run(['init']);
+    world.environment['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
+    const refused = await world.run(
+      world.pairArguments(`https://localhost:${server.port}`),
+      'MARKER-code\n',
+    );
+    expect(refused.code).toBe(3);
+    expect(refused.errors).toContain('could not be reached');
+    expect(asked).toBe(0);
+  } finally {
+    cleanUp();
+  }
+});
+
 describe('pairing through the shipped command', () => {
+  test('input typed before the confirmation is shown does not approve it', () => {
+    rethrow(typedAhead);
+  });
+
+  test('a signal or Ctrl-C ends the command with echo restored', () => {
+    rethrow(signalled);
+  });
+
+  test('nothing in the working directory changes how the command behaves', () => {
+    rethrow(hostileDirectory);
+  });
+
   test('pairs once, persists across processes and removes the binding', () => {
     rethrow(lifecycle);
   });

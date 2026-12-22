@@ -60,6 +60,8 @@ export type ControllerClientOptions = {
    * `revoke`) is about to be sent. `undefined` sends none.
    */
   readonly ownerCode?: (() => Promise<string | undefined>) | undefined;
+  /** The stored attempt is confirmed, so an earlier run may have sent its `claim`. */
+  readonly claimMayHaveBeenSent?: boolean | undefined;
 };
 
 /** A response body as JSON, refusing one too large to be an answer of this protocol. */
@@ -123,6 +125,10 @@ export function createControllerClient(options: ControllerClientOptions): {
     },
     async observe(query, credential) {
       const view = await post(controllerPaths.observe, query, proofHeaders(credential));
+      // After a claim, "no such attempt" does not say the claim was not taken. The binding drops an
+      // attempt the controller does not know, and keeps it when the read fails.
+      if (view === undefined && (options.claimMayHaveBeenSent || report.claim !== undefined))
+        throw new Error('The claimed attempt is unknown to the controller.');
       const expiresAt = ownValue(ownValue(view, 'status'), 'expiresAt');
       if (typeof expiresAt === 'number' && Number.isSafeInteger(expiresAt))
         report.attemptExpiresAt = expiresAt;

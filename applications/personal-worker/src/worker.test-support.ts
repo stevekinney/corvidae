@@ -72,6 +72,7 @@ export async function invoke(
       isTerminal: false,
       readTerminal: () => Promise.reject(new Error('No command should prompt.')),
       readProtected: () => Promise.reject(new Error('No command should read input.')),
+      end: () => undefined,
     },
     startDeadline: () => ({ signal: new AbortController().signal, cancel: () => undefined }),
     writeOutput: (text) => {

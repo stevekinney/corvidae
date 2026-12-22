@@ -1,6 +1,8 @@
-#!/usr/bin/env -S BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun
-// The setting above stops Bun caching these sources under HOME, so `help` and `version` create
-// nothing. It applies when this file is run as the `corvidae-worker` executable.
+#!/usr/bin/env -S BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun --no-env-file --config=/dev/null
+// The line above applies when this file is run as the `corvidae-worker` executable. The setting
+// stops Bun caching these sources under HOME, so `help` and `version` create nothing. The flags
+// stop Bun reading `.env` and `bunfig.toml` from the working directory, which could redirect the
+// command, turn certificate verification off or run other code.
 import { homedir } from 'node:os';
 
 import { runCommandLine } from './command-line.ts';
@@ -15,7 +17,8 @@ process.exitCode = await runCommandLine(Bun.argv.slice(2), {
   currentDirectory: process.cwd(),
   userHomeDirectory: homedir,
   // Never verbose, whatever `BUN_CONFIG_VERBOSE_FETCH` says: a request carries the code and proof.
-  transport: (request) => fetch(request, { verbose: false }),
+  // Always verified, whatever `NODE_TLS_REJECT_UNAUTHORIZED` says, so a proxy cannot read them.
+  transport: (request) => fetch(request, { verbose: false, tls: { rejectUnauthorized: true } }),
   input: createCredentialInput({
     terminal: process.stdin,
     signalSource: process,

@@ -28,7 +28,7 @@ import {
 } from './controller-client.ts';
 import { InputFailure, type CredentialInput, type StartDeadline } from './credential-input.ts';
 import { CommandFailure, errorCode, exitCodes, type ExitCode } from './failure.ts';
-import { createSecretStore } from './secret-store.ts';
+import { createSecretStore, removeStagedSecrets } from './secret-store.ts';
 
 const enrollmentDatabaseName = 'enrollment.sqlite';
 const defaultTimeoutSeconds = 120;
@@ -195,13 +195,18 @@ function openDatabase(path: string): Storage & Disposable {
   return new BunSQLiteStorage(path);
 }
 
+/** An empty file holds no record, and opening it would write a database into it. */
+function isEmptyDatabase(path: string): boolean {
+  return databaseExists(path) && lstatSync(path).size === 0;
+}
+
 /** The stored record, read without changing it and without creating the database. */
 async function readEnrollment(
   home: string,
   ports: PairingPorts,
 ): Promise<EnrollmentRecord | undefined> {
   const path = join(home, enrollmentDatabaseName);
-  if (!databaseExists(path)) return undefined;
+  if (!databaseExists(path) || isEmptyDatabase(path)) return undefined;
   using storage = (ports.openStorage ?? openDatabase)(path);
   const bytes = await storage.get(ENROLLMENT_STORAGE_KEY);
   if (bytes === null) return undefined;
@@ -231,6 +236,7 @@ async function withBinding<Value>(
     binding: ReturnType<typeof createWorkerBinding>,
     report: ControllerReport,
   ) => Promise<Value>,
+  claimMayHaveBeenSent?: boolean,
 ): Promise<Value> {
   using storage = (ports.openStorage ?? openDatabase)(join(home, enrollmentDatabaseName));
   const { controller, report } = createControllerClient({
@@ -238,6 +244,7 @@ async function withBinding<Value>(
     transport: ports.transport,
     startDeadline: ports.startDeadline,
     ownerCode,
+    claimMayHaveBeenSent,
   });
   const binding = createWorkerBinding(controlPlane, {
     storage,
@@ -311,7 +318,9 @@ export async function pair(
   if (!ports.input.isTerminal && !parsed.yes)
     throw usage('There is no terminal to confirm at. Pass --yes to approve what is printed.');
 
+  removeStagedSecrets(home);
   const existing = await readEnrollment(home, ports);
+  leaveUnrevoked(existing, destination, parsed.forgetUnrevoked, ports);
 
   async function readPairingCode(consequence: string): Promise<string> {
     const code = await readCode(ports, source, 'Pairing code: ', seconds, consequence);
@@ -336,7 +345,11 @@ export async function pair(
     }
   }
 
-  return withBinding(home, ports, destination, ownerCode, async (binding, report) => {
+  const claimMayHaveBeenSent = existing?.binding.state === 'confirmed';
+  const enroll = async (
+    binding: ReturnType<typeof createWorkerBinding>,
+    report: ControllerReport,
+  ) => {
     let confirmation: ConfirmationOutcome | undefined;
     const result = await binding.enroll({
       async confirm(request) {
@@ -367,8 +380,37 @@ export async function pair(
       );
       return exitCodes.ok;
     }
-    throw unread ?? refuse(pairingRefusal(result.code, report, confirmation, seconds));
-  });
+    // What is stored now says whether anything is left to finish. A read that fails says nothing.
+    const after = await readEnrollment(home, ports).catch(() => undefined);
+    throw (
+      unread ??
+      refuse(pairingRefusal(result.code, report, confirmation, seconds, after?.binding.state))
+    );
+  };
+  return withBinding(home, ports, destination, ownerCode, enroll, claimMayHaveBeenSent);
+}
+
+/**
+ * While a revocation is unconfirmed, the record names the controller that may still accept this
+ * installation. Pairing with another would replace that name, so it needs the operator's say-so.
+ */
+function leaveUnrevoked(
+  record: EnrollmentRecord | undefined,
+  destination: { origin: string; scopeId: string },
+  forget: boolean,
+  ports: PairingPorts,
+): void {
+  if (record?.binding.state !== 'unpaired' || record.unpairedRevocation !== 'unconfirmed') return;
+  const { origin, scopeId } = record.controlPlane;
+  if (origin === destination.origin && scopeId === destination.scopeId) return;
+  const holds = `${origin} may still accept installation ${record.installationId}`;
+  if (!forget)
+    throw refuse(
+      `The revocation at ${origin} (scope ${scopeId}) was never confirmed: ${holds}. Revoke it there, then pair elsewhere with --forget-unrevoked, or pair with ${origin} again.`,
+    );
+  ports.writeError(
+    `corvidae-worker: forgetting an unconfirmed revocation. ${holds}. Revoke it there.\n`,
+  );
 }
 
 /** What to say when `enroll` refused: what happened here and, after a claim, on the controller. */
@@ -377,7 +419,10 @@ function pairingRefusal(
   report: ControllerReport,
   confirmation: ConfirmationOutcome | undefined,
   seconds: number,
+  stored: EnrollmentRecord['binding']['state'] | undefined,
 ): string {
+  if (code === 'revoked' && stored === 'unpaired')
+    return 'The controller revoked this attempt. Nothing is paired here. Get a new code and run pair again.';
   if (code === 'confirmation_declined') {
     const until =
       report.attemptExpiresAt === undefined
@@ -396,7 +441,10 @@ function pairingRefusal(
     said = controllerRefusals[report.refusal];
     if (report.refusal.startsWith('code_')) said += ' Get a new code and run pair again.';
   }
-  if (report.claim === undefined) return said;
+  // A dropped attempt was not claimed, so there is nothing to finish or remove.
+  const unfinished =
+    stored === 'confirmed' || (report.claim !== undefined && stored !== 'unpaired');
+  if (!unfinished) return said;
   const accepted =
     report.claim === 'accepted'
       ? 'The controller accepted this installation'
@@ -409,6 +457,11 @@ export async function reportPairing(
   parsed: ParsedArguments,
   ports: PairingPorts,
 ): Promise<ExitCode> {
+  const path = join(home, enrollmentDatabaseName);
+  if (isEmptyDatabase(path))
+    throw refuse(
+      `${path} is empty, so it records no pairing. It was left as it is. Run pair to use it.`,
+    );
   const record = await readEnrollment(home, ports);
   const report: PairingStatusReport =
     record === undefined
@@ -481,6 +534,7 @@ export async function unpair(
 ): Promise<ExitCode> {
   const seconds = timeoutSeconds(parsed);
   const source = protectedSource(parsed);
+  removeStagedSecrets(home);
   const record = await readEnrollment(home, ports);
 
   let report: UnpairReport = {

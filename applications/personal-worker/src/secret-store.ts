@@ -8,6 +8,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   renameSync,
   unlinkSync,
   writeFileSync,
@@ -42,6 +43,25 @@ function directoryExists(directory: string): boolean {
     throw error;
   }
   throw new CommandFailure(`${directory} is not a directory.`);
+}
+
+/** The name `put` writes under before the rename: the secret's identifier, then its own. */
+const stagedPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
+
+/**
+ * Deletes the secrets a crash left under their temporary names, which no record refers to. Only the
+ * holder of the instance guard may call it: anyone else's `put` could be between write and rename.
+ */
+export function removeStagedSecrets(home: string): void {
+  const directory = join(home, secretsDirectoryName);
+  // A link or a file is left for the store to refuse when it is used.
+  if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return;
+  const staged = readdirSync(directory, { withFileTypes: true }).filter(
+    (entry) => entry.isFile() && stagedPattern.test(entry.name),
+  );
+  for (const entry of staged) unlinkSync(join(directory, entry.name));
+  if (staged.length > 0) synchronize(directory);
 }
 
 export function createSecretStore(home: string): WorkerSecretStore {

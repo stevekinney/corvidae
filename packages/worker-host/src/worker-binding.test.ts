@@ -293,6 +293,29 @@ describe('what cannot replace a binding or open admission', () => {
 });
 
 describe('replacing the controller or principal', () => {
+  test('a new control plane does not inherit an unconfirmed revocation', async () => {
+    const installation = await enrolled();
+    Object.assign(installation.control.controller, { send: async () => ({ ok: false }) });
+    expect(await installation.first.unpair()).toMatchObject({ remoteRevocation: 'unconfirmed' });
+    const same = installation.installation.host();
+    await same.enroll(approving(false));
+    expect((await installation.record()).unpairedRevocation).toBe('unconfirmed');
+
+    const elsewhere = createControlPlane(() => installation.time.now, OTHER_ORIGIN);
+    const other = createWorkerBinding(
+      { origin: OTHER_ORIGIN, scopeId: SCOPE },
+      {
+        storage: installation.storage,
+        secrets: installation.secrets.store,
+        controller: elsewhere.controller,
+        createCredential: async () => ({ keyId: identifier(1), secret: SECRET_MARKER }),
+        now: () => installation.time.now,
+      },
+    );
+    await other.enroll(approving(false));
+    expect((await installation.record()).unpairedRevocation).toBeUndefined();
+  });
+
   test('a different principal needs an unpair and a fresh approval', async () => {
     const installation = await enrolled();
     const session = await admit(installation.first);

@@ -98,7 +98,9 @@ Flags:
   --code-fd <n>      Read the one-use code from inherited descriptor n (pair, unpair).
   --yes              Approve the printed pairing without asking (pair).
   --timeout <secs>   How long to wait for the code or confirmation, default 120 (pair, unpair).
-  -h, --help         Show this help.
+  --forget-unrevoked Pair elsewhere though the last controller never confirmed revocation, and may
+                     still accept this installation (pair).
+  -h, --help        Show this help.
   --version          Show the version.
 
 A code is never taken as an argument. Without --code-stdin or --code-fd it is asked for at the
@@ -177,6 +179,7 @@ async function runPairing(
   try {
     return await (command === 'pair' ? pair : unpair)(home, parsed, ports);
   } finally {
+    ports.input.end();
     await guard.release();
   }
 }

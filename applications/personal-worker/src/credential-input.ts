@@ -8,6 +8,12 @@ import { isatty } from 'node:tty';
 /** Far longer than any code or answer. */
 const maximumCharacters = 4096;
 
+/**
+ * How long a prompt waits for what was already typed to be read. A terminal that has only now been
+ * resumed delivers it some turns of the event loop later, not on the next one.
+ */
+const typedAheadMilliseconds = 20;
+
 export type InputFailureReason = 'timed_out' | 'interrupted' | 'unreadable' | 'too_long';
 
 /** Why nothing was read. It never carries what was typed. */
@@ -32,6 +38,8 @@ export type CredentialInput = {
   readonly isTerminal: boolean;
   /** One line typed at the terminal. `echo` false keeps it off the screen. */
   readTerminal(prompt: string, echo: boolean, signal: AbortSignal): Promise<string>;
+  /** Restores the terminal, if a prompt took it over. */
+  end(): void;
   /** The first line of standard input, or of an inherited descriptor. Never a terminal. */
   readProtected(source: 'stdin' | number, signal: AbortSignal): Promise<string>;
 };
@@ -54,46 +62,101 @@ type SignalSource = {
   off(signal: NodeJS.Signals, listener: () => void): unknown;
 };
 
-const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const;
+type Signal = (typeof signals)[number];
+
+/** In raw mode these keys arrive as characters and send no signal. */
+const signalKeys = new Map<string, Signal>([
+  ['\u0003', 'SIGINT'],
+  ['\u001c', 'SIGQUIT'],
+]);
+
+/** The prompt waiting for a line. */
+type Waiting = {
+  readonly type: (character: string) => void;
+  readonly fail: (reason: InputFailureReason) => void;
+};
 
 /**
- * Reads one line with the terminal in raw mode, which echoes nothing, and restores it however the
- * read ends: the line, Ctrl-C, Ctrl-D, a signal or the deadline.
+ * The terminal from the first prompt until `end`. It stays in raw mode, which echoes nothing, and
+ * is read all along, so what is typed while no prompt is shown is neither shown nor taken as an
+ * answer. It is restored by `end`, by a failed prompt, and by a signal or its key.
  */
-function readLine(
+function terminalSession(
   stream: TerminalStream,
   signalSource: SignalSource,
   write: (text: string) => void,
-  prompt: string,
-  echo: boolean,
-  signal: AbortSignal,
-): Promise<string> {
-  const { promise, resolve, reject } = Promise.withResolvers<string>();
-  let typed = '';
-  let settled = false;
+  raise: (signal: Signal) => void,
+) {
+  let open = false;
+  let waiting: Waiting | undefined;
 
-  const finish = (settle: () => void) => {
-    if (settled) return;
-    settled = true;
+  function end(): void {
+    if (!open) return;
+    open = false;
     stream.off('data', onData);
     stream.off('end', onEnd);
-    signal.removeEventListener('abort', onAbort);
-    for (const name of signals) signalSource.off(name, onSignal);
+    for (const [name, listener] of listeners) signalSource.off(name, listener);
     stream.setRawMode(false);
     stream.pause();
-    write('\n');
-    settle();
-  };
-  const fail = (reason: InputFailureReason) => finish(() => reject(new InputFailure(reason)));
-  const onAbort = () => fail('timed_out');
-  const onSignal = () => fail('interrupted');
-  const onEnd = () => fail('interrupted');
-  const onData = (chunk: Buffer | string) => {
+  }
+
+  /** A prompt handles its own interruption. Between prompts the process ends, as it would have. */
+  function interrupt(name: Signal): void {
+    if (waiting) return waiting.fail('interrupted');
+    end();
+    raise(name);
+  }
+
+  const listeners = signals.map((name) => [name, () => interrupt(name)] as const);
+
+  function onEnd(): void {
+    if (waiting) waiting.fail('interrupted');
+    else end();
+  }
+
+  function onData(chunk: Buffer | string): void {
     for (const character of chunk.toString()) {
-      if (settled) return;
-      if (character === '\r' || character === '\n') finish(() => resolve(typed));
-      // Ctrl-C and Ctrl-D arrive as characters in raw mode, not as signals.
-      else if (character === '\u0003' || character === '\u0004') fail('interrupted');
+      if (!open) return;
+      const key = signalKeys.get(character);
+      if (key !== undefined) interrupt(key);
+      else waiting?.type(character);
+    }
+  }
+
+  function begin(): void {
+    if (open) return;
+    open = true;
+    for (const [name, listener] of listeners) signalSource.on(name, listener);
+    stream.setRawMode(true);
+    stream.on('data', onData);
+    stream.on('end', onEnd);
+    stream.resume();
+  }
+
+  async function readLine(prompt: string, echo: boolean, signal: AbortSignal): Promise<string> {
+    begin();
+    // What was typed before now is delivered, and discarded, before the prompt is shown.
+    await Bun.sleep(typedAheadMilliseconds);
+    if (!open) throw new InputFailure('interrupted');
+
+    const { promise, resolve, reject } = Promise.withResolvers<string>();
+    let typed = '';
+
+    const settle = (answer: () => void) => {
+      waiting = undefined;
+      signal.removeEventListener('abort', onAbort);
+      write('\n');
+      answer();
+    };
+    const fail = (reason: InputFailureReason) => {
+      end();
+      settle(() => reject(new InputFailure(reason)));
+    };
+    const onAbort = () => fail('timed_out');
+    const type = (character: string) => {
+      if (character === '\r' || character === '\n') settle(() => resolve(typed));
+      else if (character === '\u0004') fail('interrupted');
       else if (character === '\u007f' || character === '\b') {
         if (typed !== '' && echo) write('\b \b');
         typed = typed.slice(0, -1);
@@ -102,19 +165,16 @@ function readLine(
         if (typed.length > maximumCharacters) fail('too_long');
         else if (echo) write(character);
       }
-    }
-  };
+    };
 
-  for (const name of signals) signalSource.on(name, onSignal);
-  signal.addEventListener('abort', onAbort);
-  // Before the prompt is shown, so nothing typed in answer to it is ever echoed.
-  stream.setRawMode(true);
-  write(prompt);
-  stream.on('data', onData);
-  stream.on('end', onEnd);
-  stream.resume();
-  if (signal.aborted) onAbort();
-  return promise;
+    waiting = { type, fail };
+    signal.addEventListener('abort', onAbort);
+    write(prompt);
+    if (signal.aborted) onAbort();
+    return promise;
+  }
+
+  return { readLine, end };
 }
 
 async function readFirstLine(
@@ -151,15 +211,19 @@ export type CredentialInputSources = {
   readonly write: (text: string) => void;
   readonly open: (source: 'stdin' | number) => ReadableStream<Uint8Array>;
   readonly isTerminalDescriptor?: (descriptor: number) => boolean;
+  /** Delivers a signal to this process again, once nothing here listens for it. */
+  readonly raise?: (signal: NodeJS.Signals) => void;
 };
 
 export function createCredentialInput(sources: CredentialInputSources): CredentialInput {
   const { terminal, signalSource, write, open } = sources;
   const isTerminalDescriptor = sources.isTerminalDescriptor ?? isatty;
+  const raise = sources.raise ?? ((name) => void process.kill(process.pid, name));
+  const session = terminalSession(terminal, signalSource, write, raise);
   return {
     isTerminal: terminal.isTTY === true,
-    readTerminal: (prompt, echo, signal) =>
-      readLine(terminal, signalSource, write, prompt, echo, signal),
+    readTerminal: session.readLine,
+    end: session.end,
     async readProtected(source, signal) {
       // A terminal would show what is typed into it.
       if (isTerminalDescriptor(source === 'stdin' ? 0 : source))

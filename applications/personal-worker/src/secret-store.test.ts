@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, statSync, symlinkSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createSecretStore } from './secret-store.ts';
+import { createSecretStore, removeStagedSecrets } from './secret-store.ts';
 import { freshDirectory, removeFreshDirectories } from './worker.test-support.ts';
 
 afterEach(removeFreshDirectories);
@@ -42,6 +42,34 @@ describe('the secret store', () => {
           (error: Error) => error.message,
         ),
       ).toContain('not valid');
+  });
+
+  test('removes only its own half-written files', () => {
+    const home = freshDirectory('secrets');
+    removeStagedSecrets(home);
+    const directory = join(home, 'secrets');
+    mkdirSync(directory);
+    const first = '20000000-0000-4000-8000-000000000001';
+    const second = '30000000-0000-4000-8000-000000000002';
+    const kept = [first, `${first}.tmp`, `${first}.${second}.tmp.bak`, `x${first}.${second}.tmp`];
+    for (const name of kept) writeFileSync(join(directory, name), 'kept');
+    mkdirSync(join(directory, `${second}.${first}.tmp`));
+    writeFileSync(join(directory, `${first}.${second}.tmp`), 'half');
+    removeStagedSecrets(home);
+    expect(readdirSync(directory).toSorted()).toEqual(
+      [...kept, `${second}.${first}.tmp`].toSorted(),
+    );
+  });
+
+  test('sweeps nothing through a secrets directory that is a link', () => {
+    const home = freshDirectory('secrets');
+    const elsewhere = join(freshDirectory('elsewhere'), 'secrets');
+    mkdirSync(elsewhere);
+    const name = '20000000-0000-4000-8000-000000000001.30000000-0000-4000-8000-000000000002.tmp';
+    writeFileSync(join(elsewhere, name), 'not ours');
+    symlinkSync(elsewhere, join(home, 'secrets'));
+    removeStagedSecrets(home);
+    expect(readdirSync(elsewhere)).toEqual([name]);
   });
 
   test('refuses a secrets directory that is a link', async () => {

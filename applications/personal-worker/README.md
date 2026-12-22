@@ -9,7 +9,7 @@ From the corvidae root, after `bun install --frozen-lockfile`:
 ./applications/personal-worker/src/main.ts status --json
 ```
 
-Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`.
+Run the file itself, as above, rather than through `bun <path>`: its first line stops Bun caching the sources under `HOME`, which `bun <path>` would otherwise do, even for `help`. That line also stops Bun reading `.env` and `bunfig.toml` from the directory the command is run in; `bun <path>` reads both, so a directory you did not write could redirect the command or run code in it. Requests to an HTTPS controller verify its certificate even when `NODE_TLS_REJECT_UNAUTHORIZED=0` is set.
 
 ## Commands
 
@@ -53,15 +53,19 @@ The origin must be exact: HTTPS, or HTTP for `localhost`, `127.0.0.1` and `[::1]
 | Code expired, already used or unknown | Nothing | Run `pair` with a new code. |
 | You did not type `yes` | Nothing here. The controller keeps the attempt up to five minutes. | Run `pair` with a new code after the time shown. |
 | The confirmation timed out or was interrupted | The attempt | Run `pair` again. It asks about the same attempt, and needs no new code. |
-| The claim was sent and saving failed | The confirmed attempt | Run `pair` again. It needs no new code. |
+| The claim was sent and saving failed, or the controller no longer knows the attempt | The confirmed attempt | Run `pair` again, which needs no new code, or `unpair`. |
 
-Pairing with a different controller or scope is refused until `unpair`.
+Pairing with a different controller or scope is refused until `unpair`. It is also refused after an `unpair` whose revocation was never confirmed, because the old controller may still accept this installation and the record is what names it. Revoke the installation there, then pass `--forget-unrevoked` to pair elsewhere; the command says which controller and installation it is forgetting. Pairing with the old controller again needs no flag.
+
+The code is sent to the origin you typed when the attempt starts, before the summary you confirm. Check `--origin` before entering a code.
+
+At a terminal, echo stays off from the first prompt until the command ends, and anything typed while no prompt is shown is discarded.
 
 ## Unpairing
 
 `unpair` stops admission, asks the controller to revoke, and deletes the local credentials whether or not the controller answers. Only the owner may revoke, so when it is about to ask the controller it asks you for an owner revocation code (press Enter if you have none, or supply it with `--code-stdin` or `--code-fd`). By then admission has stopped and `unpair` finishes: a prompt that times out, or Ctrl-C there, removes the pairing without the code. It also confirms a revocation the owner already made on the controller. When neither applies, it says that revocation is not confirmed and exits 4. Revoke the installation on the controller before pairing with that controller again, which refuses while it holds the old pairing. `pairing status` keeps reporting the unconfirmed revocation until the installation pairs again.
 
-`pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running.
+`pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running. That means `unpair` cannot stop the admissions of a running Worker: stop it first. No shipped command starts one yet.
 
 ## Exit codes
 
@@ -114,7 +118,9 @@ It holds no secret. A secret, or a reference to one, belongs in a file of its ow
 
 ## Pairing files and the controller protocol
 
-The pairing is one record in `enrollment.sqlite`, in the format `@lostgradient/worker-host` owns. It holds no secret. Each machine credential is one owner-only file in `secrets/`.
+The pairing is one record in `enrollment.sqlite`, in the format `@lostgradient/worker-host` owns. It holds no secret. Each machine credential is one owner-only file in `secrets/`; `pair` and `unpair` delete the temporary file a crash can leave there.
+
+`pairing status` writes no record, but reading the database marks its `-shm` file, a known limit. An empty `enrollment.sqlite` is reported and left as it is.
 
 The command calls three `POST` paths under the origin, `/worker-pairing/v1/generation`, `observe` and `command`, carrying the [version 1 pairing contract](../../packages/backchannel/documentation/worker-contracts.md). The machine credential travels as a bearer token with `x-corvidae-key-id`, and the owner's one-use code as `x-corvidae-owner-code` on `start` and `revoke`. These paths and headers are provisional: no production controller implements them yet, and the tests use a throwaway one.
 

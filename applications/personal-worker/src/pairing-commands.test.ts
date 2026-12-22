@@ -3,7 +3,16 @@
  * prompts, the deadlines and the controller's clock in the test's hands.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmodSync, existsSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
@@ -63,6 +72,7 @@ async function createWorld() {
       state.protectedSources.push(source);
       return state.protectedText;
     },
+    end: () => undefined,
   };
 
   async function run(argumentList: readonly string[], pairing: Partial<PairingPorts> = {}) {
@@ -776,4 +786,194 @@ describe('what is shown', () => {
     expect(result.code).toBe(3);
     expect(result.errors).toContain('not a regular file');
   });
+});
+
+describe('a revocation that was never confirmed', () => {
+  async function unrevoked() {
+    const world = await createWorld();
+    await world.pair();
+    world.answers.push('');
+    await world.run(['unpair']);
+    world.prompts.length = 0;
+    return world;
+  }
+
+  /** A controller at `otherOrigin`, which every later request reaches. */
+  function moveTo(world: World) {
+    const second = createPairingController();
+    second.identity.origin = otherOrigin;
+    world.state.respond = second.handle;
+    return second;
+  }
+
+  const elsewhere = ['pair', '--origin', otherOrigin, '--scope', scopeId];
+
+  test.each([
+    ['controller', otherOrigin, scopeId],
+    ['scope', origin, '10000000-0000-4000-8000-000000000009'],
+  ])('refuses another %s and keeps naming the first', async (_name, to, scope) => {
+    const world = await unrevoked();
+    const before = await world.record();
+    const asked = world.controller.requests.length;
+    const refused = await world.run(['pair', '--origin', to, '--scope', scope]);
+    expect(refused.code).toBe(3);
+    expect(refused.errors).toContain(origin);
+    expect(refused.errors).toContain(before!.installationId);
+    expect(refused.errors).toContain('--forget-unrevoked');
+    expect(world.prompts).toEqual([]);
+    expect(world.controller.requests).toHaveLength(asked);
+    expect(await world.record()).toEqual(before);
+  });
+
+  test('pairing with the same controller again is allowed, and clears it', async () => {
+    const world = await unrevoked();
+    await world.controller.ownerRevokes((await world.record())!.installationId);
+    const paired = await world.pair();
+    expect(paired.code).toBe(0);
+    expect((await world.record())!.unpairedRevocation).toBeUndefined();
+  });
+
+  test('--forget-unrevoked says what is given up and never blames the new controller', async () => {
+    const world = await unrevoked();
+    const { installationId } = (await world.record())!;
+    moveTo(world);
+    world.answers.push('unknown-code');
+    const failed = await world.run([...elsewhere, '--forget-unrevoked']);
+    expect(failed.code).toBe(3);
+    expect(failed.errors).toContain(
+      `${origin} may still accept installation ${installationId}. Revoke it there.`,
+    );
+    const status = await world.run(['pairing', 'status']);
+    expect(status.code).toBe(0);
+    expect(status.output).not.toContain('REVOCATION');
+    const removed = await world.run(['unpair']);
+    expect(removed.output).not.toContain('REVOCATION');
+  });
+
+  test('--forget-unrevoked forgets nothing when the new controller is unreachable', async () => {
+    const world = await unrevoked();
+    const before = await world.record();
+    world.state.offline = true;
+    world.answers.push('unused-code');
+    const failed = await world.run([...elsewhere, '--forget-unrevoked']);
+    expect(failed.code).toBe(3);
+    const after = await world.record();
+    expect([after!.controlPlane, after!.unpairedRevocation]).toEqual([
+      before!.controlPlane,
+      'unconfirmed',
+    ]);
+  });
+
+  test('--forget-unrevoked then pairs with the other controller', async () => {
+    const world = await unrevoked();
+    const second = moveTo(world);
+    world.answers.push(second.issue('pair'), 'yes');
+    const moved = await world.run([...elsewhere, '--forget-unrevoked']);
+    expect(moved.code).toBe(0);
+    expect((await world.record())!.controlPlane.origin).toBe(otherOrigin);
+  });
+});
+
+describe('a claim that did not finish', () => {
+  /** After the claim is sent, every status read answers as `after` says. */
+  function answerAfterClaim(
+    world: World,
+    after: (response: Response) => Response | Promise<Response>,
+    claim?: () => Response,
+  ): void {
+    let claimed = false;
+    world.state.respond = async (request) => {
+      const isClaim = (await request.clone().text()).includes('"kind":"claim"');
+      if (isClaim && claim) {
+        claimed = true;
+        return claim();
+      }
+      const response = await world.controller.handle(request);
+      claimed ||= isClaim;
+      return claimed && request.url.endsWith('/observe') ? after(response) : response;
+    };
+  }
+
+  test('confirmed after the attempt expired says so, and offers no removal', async () => {
+    const world = await createWorld();
+    const result = await world.pair([
+      async () => {
+        world.advance(300_000);
+        return 'yes';
+      },
+    ]);
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('attempt expired');
+    expect(result.errors).not.toContain('may have accepted');
+    expect(result.errors).not.toContain('unpair');
+    expect(await world.bindingState()).toBe('unpaired');
+  });
+
+  test.each([
+    ['accepted', undefined],
+    ['refused', () => Response.json({ ok: false, reason: 'refused' })],
+  ])('a claim %s and then answered 404 is kept until unpair', async (_name, claim) => {
+    const world = await createWorld();
+    answerAfterClaim(world, () => new Response(null, { status: 404 }), claim);
+    const failed = await world.pair();
+    expect(failed.code).toBe(3);
+    expect(failed.errors).toContain('unpair to remove it');
+    expect(await world.bindingState()).toBe('confirmed');
+
+    const again = await world.resume();
+    expect(again.code).toBe(3);
+    expect(await world.bindingState()).toBe('confirmed');
+
+    world.answers.push('');
+    const removed = await world.run(['unpair']);
+    expect(removed.code).toBe(4);
+    expect(removed.output).not.toContain('Nothing was removed');
+    expect(removed.output).toContain('REVOCATION NOT CONFIRMED');
+  });
+
+  test('a controller that revoked the attempt leaves nothing to remove', async () => {
+    const world = await createWorld();
+    answerAfterClaim(world, async (response) => {
+      const view = (await response.json()) as { status: object };
+      return Response.json({ ...view, status: { ...view.status, state: 'revoked' } });
+    });
+    const failed = await world.pair();
+    expect(failed.code).toBe(3);
+    expect(failed.errors).toContain('revoked');
+    expect(failed.errors).not.toContain('unpair');
+    expect(await world.bindingState()).toBe('unpaired');
+  });
+});
+
+describe('files left behind', () => {
+  test('a status read leaves an empty database as it is and says so', async () => {
+    const world = await createWorld();
+    const path = join(world.home, 'enrollment.sqlite');
+    writeFileSync(path, '');
+    const status = await world.run(['pairing', 'status']);
+    expect(status.code).toBe(3);
+    expect(status.errors).toContain('is empty');
+    expect(statSync(path).size).toBe(0);
+    expect(existsSync(`${path}-wal`)).toBe(false);
+    expect((await world.run(['unpair'])).output).toContain('Not paired');
+    expect(statSync(path).size).toBe(0);
+    expect((await world.pair()).code).toBe(0);
+  });
+
+  const staged = '20000000-0000-4000-8000-000000000001.30000000-0000-4000-8000-000000000002.tmp';
+
+  test.each(['pair', 'unpair'] as const)(
+    '%s deletes a secret a crash left half written',
+    async (command) => {
+      const world = await createWorld();
+      mkdirSync(join(world.home, 'secrets'), { mode: 0o700 });
+      const path = join(world.home, 'secrets', staged);
+      writeFileSync(path, marker);
+      await world.run(['pairing', 'status']);
+      expect(existsSync(path)).toBe(true);
+      if (command === 'pair') await world.pair();
+      else await world.run(['unpair']);
+      expect(existsSync(path)).toBe(false);
+    },
+  );
 });
