@@ -2,7 +2,10 @@
   import { DataList } from '../data-list/index.ts';
   import { StatusDot } from '@lostgradient/status-dot/components/status-dot/index.ts';
   import { StackedListItem } from './index.ts';
+  import StackedListItemWrapMetaFixture from './stacked-list-item-wrap-meta.fixture.svelte';
 </script>
+
+<StackedListItemWrapMetaFixture />
 
 <div class="block-facts-fixture" data-testid="wrap-meta-blocks">
   <DataList items={[1, 2]} key={(row) => row}>

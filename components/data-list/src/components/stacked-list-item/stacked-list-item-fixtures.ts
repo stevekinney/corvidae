@@ -28,10 +28,6 @@ export default [
   // and the meta, so the wrapped line starts at the row's text edge.
   {
     name: 'wrap-meta',
-    host: './stacked-list-item-wrap-meta.fixture.svelte',
-  },
-  {
-    name: 'block-facts',
     host: './stacked-list-item-block-facts.fixture.svelte',
   },
   // The missed runs' group row with a compact line two (`metaCompact`): the few words on a phone,
