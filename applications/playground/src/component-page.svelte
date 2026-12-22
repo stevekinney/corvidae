@@ -3222,6 +3222,9 @@
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .readme-content :global(:is(th, td)) {
+      padding-inline: var(--cinder-space-2);
+    }
   }
   /* Inline code in prose wraps rather than widening the page: an API name such as
    * `exportAggregateReviewJson()` in a README list item is wider than a phone column. */

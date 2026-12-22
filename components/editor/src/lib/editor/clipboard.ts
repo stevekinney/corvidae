@@ -18,6 +18,7 @@
  */
 
 import { normalize, sanitizeHtml } from '@lostgradient/markdown';
+import type { Ctx } from '@milkdown/ctx';
 import {
   DOMParser,
   DOMSerializer,
@@ -30,7 +31,6 @@ import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
 import { markdownTextSlice, plainTextSlice, type MarkdownParser } from './markdown-text.ts';
-import { createLazyProsePlugin } from './milkdown-plugin-runtime.js';
 
 function isVscodeClipboardPayload(value: unknown): value is { mode?: unknown } {
   return value !== null && typeof value === 'object';
@@ -208,9 +208,8 @@ function insertHtmlPaste(
 /**
  * Milkdown plugin wrapper for the ProseMirror clipboard plugin.
  */
-export const clipboardPlugin = createLazyProsePlugin(async (ctx) => {
-  const { editorViewOptionsCtx, parserCtx, schemaCtx, serializerCtx } =
-    await import('@milkdown/kit/core');
+export function createClipboardPlugin(ctx: Ctx, core: typeof import('@milkdown/kit/core')): Plugin {
+  const { editorViewOptionsCtx, parserCtx, schemaCtx, serializerCtx } = core;
   const schema = ctx.get(schemaCtx);
 
   // Ensure editable prop exists (Milkdown issue workaround).
@@ -284,4 +283,4 @@ export const clipboardPlugin = createLazyProsePlugin(async (ctx) => {
       },
     },
   });
-});
+}

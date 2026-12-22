@@ -58,6 +58,11 @@ export function wrapReadmeTables(html: string): string {
   let index = 0;
   return html.replace(/<table\b[\s\S]*?<\/table>/g, (table) => {
     const name = names[index++] ?? `Table ${index}`;
-    return `<div class="${README_TABLE_SCROLL_CLASS}" role="region" aria-label="${escapeAttribute(name)}" tabindex="0">${table}</div>`;
+    // Offer a break between path segments without adding characters to copied code.
+    const content = table.replace(
+      /<code>([^<]+)<\/code>/g,
+      (_match, text: string) => `<code>${text.replace(/\/(?=[\w@.-])/g, '/<wbr>')}</code>`,
+    );
+    return `<div class="${README_TABLE_SCROLL_CLASS}" role="region" aria-label="${escapeAttribute(name)}" tabindex="0">${content}</div>`;
   });
 }
