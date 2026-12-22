@@ -516,6 +516,8 @@ export function createRunOperations<D extends AgentDefinitions>(
         cause: error,
       });
     });
+    // COR-3422: the record of who shaped the run goes with it.
+    await core.runContributors.forget(id);
     await restoreRunOwnershipAfterEvent(id, sessionId, ownerPrincipal, ownerIncarnation);
     if (sessionId) {
       await peers.retryRunDeletionPersistenceWrite(

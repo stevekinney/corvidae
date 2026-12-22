@@ -1,6 +1,7 @@
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { BureauWorkflows } from '../workflow-runtime';
 import type { DefinitionEditor, DefinitionReference } from '../definition-editor';
+import type { RunContributors } from '../run-contributors';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { BureauWorkerDeployments } from '../worker-deployments';
 import type {
@@ -604,6 +605,17 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * editors were recorded, or one that is not there.
    */
   editorOf(reference: DefinitionReference): Promise<DefinitionEditor>;
+
+  /**
+   * Everyone who shaped run `runId` (COR-3422): who started it, the last editors of the
+   * definitions it uses, and everyone recorded on the run that started it, as they were when the
+   * run started. For the host's own use; no transport carries it.
+   *
+   * It answers `{ known: false }` whenever it cannot be sure, and never a shorter list: no record,
+   * one that could not be written or read, more than 64 people, an editor nobody can name. A
+   * `person` here is a credential's principal and does not prove a human.
+   */
+  contributorsOf(runId: string): Promise<RunContributors>;
 
   /**
    * The durable Weft engine this bureau composed, or `undefined` when none is composed. It is the

@@ -290,6 +290,7 @@ type TopLevelMembers =
   // The renamed top-level operations.
   | 'ownerOf'
   | 'editorOf'
+  | 'contributorsOf'
   | 'recovery'
   | 'maintain'
   | 'frames'

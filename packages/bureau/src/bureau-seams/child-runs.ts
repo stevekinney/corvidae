@@ -391,6 +391,8 @@ export function createChildRuns<D extends AgentDefinitions>(
         `Agent "${request.agent}" does not exist.`,
       );
     }
+    // COR-3422: the step's run takes its instance's people, so those are recorded first.
+    await core.workflowRuntime?.recordContributors(request.workflowId);
     let handle: ReturnType<typeof peers.startWorkflowStepRun>;
     try {
       handle = peers.startWorkflowStepRun({

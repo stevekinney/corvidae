@@ -80,6 +80,8 @@ export interface GoalsCompositionDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  /** COR-3422 — records who started a goal. See `BureauGoalsDependencies`. */
+  readonly recordContributors?: BureauGoalsDependencies['recordContributors'];
   readonly startAttemptRun: (start: GoalAttemptStart) => GoalAttemptRun;
   readonly cancelRun: (runId: string) => Promise<CancelDurableRunOutcome>;
   /** Reads the recovery record that marks which goal attempt a run was started for. */
@@ -308,6 +310,7 @@ export function composeBureauGoals(dependencies: GoalsCompositionDependencies): 
     isClosing: dependencies.isClosing,
     shutdownSignal: shutdown.signal,
     planAgent: dependencies.planAgent,
+    recordContributors: dependencies.recordContributors,
   } satisfies BureauGoalsDependencies;
   const goals = createBureauGoals(goalDependencies);
 

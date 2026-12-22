@@ -1,4 +1,5 @@
 import type { RunWorkspaceAuthority } from 'armorer';
+import type { DefinitionEditor } from '../definition-editor';
 /**
  * The records and errors of Bureau hooks (COR-1939): a stored hook, a delivery of one event to it,
  * and the port the signing secrets are kept through.
@@ -440,6 +441,12 @@ export interface ListedHook extends Hook {
 export interface HookDeliveryRecord extends HookDelivery {
   /** Durable authorization distinct from audit and resource ownership. */
   readonly workspaceAuthority?: RunWorkspaceAuthority | undefined;
+  /**
+   * COR-3422 — who last edited the hook as the delivery was queued, for a `start-workflow`
+   * delivery, whose instance records them. Bureau's own: no view of a delivery carries it. A
+   * delivery queued before it was stored has none, and its instance reads as not fully known.
+   */
+  readonly definitionEditor?: DefinitionEditor | undefined;
   /** The stored shape's version. */
   readonly version: 1;
   /** Epoch milliseconds before which another process must not resume the delivery; `0` once released. */

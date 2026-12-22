@@ -148,6 +148,7 @@ export function createSessionResume<D extends AgentDefinitions>(
         agentName: session.agentName,
         sessionId,
         principal: owner,
+        continuesRunId: runId,
         origin: { kind: 'chat' },
         appendMessagesForRun: (continuationRunId) => [
           continuationRow(

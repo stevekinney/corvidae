@@ -1357,6 +1357,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   async function editorOfSchedule(
     scheduleId: string,
     firedInput?: unknown,
+    /** COR-3422 — the revision a fire was launched from: a later one has another editor. */
+    firedRevision?: number,
   ): Promise<DefinitionEditor> {
     const engine = runtime.durable?.engine;
     // Read before the first await: the caller owns it.
@@ -1365,6 +1367,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     if (engine === undefined) return UNKNOWN_EDITOR;
     const state = await storedScheduleState(engine, scheduleId);
     if (state === undefined) return UNKNOWN_EDITOR;
+    if (firedRevision !== undefined && state.revision !== firedRevision) return UNKNOWN_EDITOR;
     if (
       fired !== undefined &&
       canonicalJson(decidingScheduleInput(state.workflowType, fired)) !==

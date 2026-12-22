@@ -86,6 +86,9 @@ export interface BureauGoalsDependencies extends GoalControlDependencies {
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
+  /** COR-3422 — records who started a goal, once its record is written. Never rejects. */
+  readonly recordContributors?:
+    ((goalRunId: string, principal: string) => Promise<void>) | undefined;
 }
 
 const NO_ENGINE_TO_READ_RUN =
@@ -495,6 +498,9 @@ export function createBureauGoals<TName extends string = string>(
       }
       return repeatOf(created.existing, state);
     }
+    // COR-3422 — who started the goal, which every attempt of it holds. Before its controller, so
+    // no attempt is made without it. `built` was read from the request before the first await.
+    await dependencies.recordContributors?.(goalRunId, ownerOrLocal(built.state.principal));
 
     // The shutdown check at the top of this call was made before the record was
     // written; a shutdown that began since must not get a controller. The goal is

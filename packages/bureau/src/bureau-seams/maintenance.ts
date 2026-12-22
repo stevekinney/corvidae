@@ -486,6 +486,8 @@ export function createMaintenance<D extends AgentDefinitions>(
       async (record) => {
         // COR-1670: whatever kind of task this was, its run's peer call records end with it.
         peers.releasePeerCalls(record.taskId);
+        // COR-3422: and the record of who shaped it.
+        await core.runContributors.forget(record.taskId);
         if (record.kind === 'schedule-fire') {
           await peers.releaseScheduledFire(record.taskId, 'removed', {
             sessionId: record.contextId,

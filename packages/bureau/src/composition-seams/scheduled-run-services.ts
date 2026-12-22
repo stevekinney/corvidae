@@ -60,6 +60,7 @@ import {
   recoveredMarkerSessionId,
   removeLastScheduledFireTranscript,
 } from '../schedule-run-marker';
+import { definitionUseOf } from '../run-definition-contributors';
 import type { RunHookTiers } from '../run-hook-tiers';
 import {
   SessionOwnerConflictError,
@@ -976,7 +977,28 @@ export function createScheduledRunServices(
     humanInputServices.current = services;
     // Scheduled fires have no interactive ActiveRun surface. The recovery hook
     // monitors them without attaching live event forwarding.
-    await reportScheduledServices({ runId, sessionId, agentName, requestContext }, services);
+    // COR-3422: the revision is told only as the fire is launched, never to its recovery.
+    const scheduleRevision = info.schedule?.revision;
+    await reportScheduledServices(
+      {
+        runId,
+        sessionId,
+        agentName,
+        requestContext,
+        ...(info.schedule === undefined || scheduleRevision === undefined
+          ? {}
+          : {
+              definitions: {
+                scheduleId: info.schedule.id,
+                scheduleRevision,
+                manual: info.schedule.manual === true,
+                input: info.input,
+                agent: definitionUseOf(agentName, fireAgent),
+              },
+            }),
+      },
+      services,
+    );
     return { status: 'available', services };
   }
 
