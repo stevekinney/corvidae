@@ -62,8 +62,8 @@
     inline-size: var(--_cinder-rating-size);
     block-size: var(--_cinder-rating-size);
     background: transparent;
-    /* The star is a clip shape, not an image: a policy of `default-src 'none'` blocks a `data:`
-       URL mask. It clips the fill and the outline alike. */
+    /* The star is a clip shape, not an image: a policy of `default-src 'none'` would block an
+       image mask. It clips the fill and the outline alike. */
     clip-path: polygon(
       50% 8.333%,
       62.458% 33.583%,
