@@ -247,8 +247,10 @@ describe('a handler that withholds rows from its caller', () => {
       codex: { workingDirectory: '/tmp' },
     };
     const params = { id: 'coder', definition };
-    const withheld = await (await serving(true)).call('bureau.agents.definitions.create', params);
-    const read = await (await serving(false)).call('bureau.agents.definitions.create', params);
+    const hiding = await serving(true);
+    const open = await serving(false);
+    const withheld = await hiding.call('bureau.agents.definitions.create', params);
+    const read = await open.call('bureau.agents.definitions.create', params);
     expect(withheld).toEqual(read);
   });
 
