@@ -114,9 +114,9 @@ With `--json`, `connections`, `models` and `disconnect` print these:
 
 `remoteRevocation` is `confirmed` only when the issuer confirmed revoking what is stored here and this home knows of no newer token. Before any token request leaves, the home notes it; the note goes when the issuer refuses the request or its answer is saved. So a request with no answer, an answer that could not be saved (`refresh` and `models` then exit 6), or a process killed in between makes a later `disconnect` report `unconfirmed`. A renewal that is saved afterwards settles it.
 
-Some tokens cannot be revoked from here, and the command says the provider may still hold them: one from a sign-in as another account, and one for a code the issuer had accepted when `--timeout` ended the request. A sign-in that is replaced by a later one is not revoked either.
+Some tokens cannot be revoked from here, and the command says the provider may still hold them: one from a sign-in as another account, and one for a code the issuer had accepted when `--timeout` ended the request. A sign-in that is replaced by a later one is not revoked either, so after a lost renewal, connecting again and then renewing lets a later `disconnect` report `confirmed` although the lost token may still be live.
 
-A sign-in that outlasts `--timeout` never succeeds. What it was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection.
+A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection.
 
 ### Where a model account is permitted
 

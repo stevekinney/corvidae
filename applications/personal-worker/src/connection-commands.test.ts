@@ -806,10 +806,30 @@ describe('a renewal that cannot be saved', () => {
     expect(result.code).toBe(6);
     expect(result.output).toBe('');
     expect(result.errors).toContain('renewed but could not be saved');
+    expect(result.errors).toContain('(reason: reauthorize_required)');
     const removed = await worker.run(removeChatgpt);
     expect(removed.code).toBe(4);
     expect(removed.output).toContain('did not confirm revocation');
     expect(worker.world.issuer.revokedTokens).not.toContain(newestToken(worker));
+  });
+
+  test('that cannot be noted first is never requested, and blames the home', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const issuedBefore = worker.world.issuer.requestsTo('/oauth/token').length;
+
+    const result = await worker.run(refresh, {
+      ports: {
+        beforeWrite: () => {
+          throw Object.assign(new Error('read-only'), { code: 'EROFS' });
+        },
+      },
+    });
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('no token request was sent');
+    expect(worker.world.issuer.requestsTo('/oauth/token')).toHaveLength(issuedBefore);
+    expect(await worker.code(removeChatgpt)).toBe(0);
   });
 
   test('is saved on the second try, and then signs out as usual', async () => {
@@ -1266,5 +1286,15 @@ describe('a disconnect on a refused profile', () => {
 
     expect(result.code).toBe(4);
     expect(result.output).toContain('No request was sent');
+  });
+
+  test('says so in JSON too', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.setProbes(inContainer);
+
+    const report = await removeChatgptReport(worker);
+
+    expect(report).toMatchObject({ remoteRevocation: 'unconfirmed', requestSent: false });
   });
 });

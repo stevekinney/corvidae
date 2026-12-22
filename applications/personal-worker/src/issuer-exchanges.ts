@@ -22,6 +22,8 @@ export type IssuerExchanges = {
   note(clients: readonly string[]): Promise<void>;
   /** An answer was not saved, so the stored credential is not the newest one issued. */
   readonly lost: boolean;
+  /** A token request could not be noted, so it was not sent. */
+  readonly unnoted: boolean;
   /** A token request was answered with a token, or never answered. */
   readonly issued: boolean;
   /** The issuer confirmed a revocation. */
@@ -39,6 +41,7 @@ export function createIssuerExchanges(
   const pending = new Map<string, PendingRequest>();
   const seen = {
     lost: false,
+    unnoted: false,
     issued: false,
     revoked: false,
     revocationSent: false,
@@ -73,7 +76,13 @@ export function createIssuerExchanges(
         return response;
       }
       const noted = home.state().unsettled.includes(client);
-      await mark(client, true);
+      try {
+        await mark(client, true);
+      } catch (error) {
+        // The workflow reads any throw here as the issuer not answering, so it is remembered.
+        seen.unnoted = true;
+        throw error;
+      }
       pending.set(client, { renewal: grant === 'refresh_token', noted });
       seen.issued = true;
       const response = await send(input, sent);
@@ -104,6 +113,9 @@ export function createIssuerExchanges(
     },
     get lost() {
       return seen.lost;
+    },
+    get unnoted() {
+      return seen.unnoted;
     },
     get issued() {
       return seen.issued;

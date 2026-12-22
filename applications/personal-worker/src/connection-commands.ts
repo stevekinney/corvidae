@@ -350,6 +350,8 @@ async function signIn(
       // The sign-in's last look at the deadline is where one of the two wins.
       decided = true;
       if (outcome.status === 'refused') {
+        // A sign-in's own lost answer is told below, with what the provider may hold.
+        if (exchanges.unnoted) throw homeFailure(exchanges, 'chatgpt')!;
         if (passed()) throw await timedOut(attempted, arrived, seconds);
         const failure = signInFailure(context, outcome.reason, seconds);
         if (exchanges.issued && !exchanges.revoked)
@@ -489,12 +491,25 @@ async function usable(
   return entryOf(home, provider)!;
 }
 
-/** What a command says when the issuer's answer could not be saved. */
-function unsavedRenewal(provider: ProviderName): CommandFailure {
-  return new CommandFailure(
-    `${provider}: The credential was renewed but could not be saved, so the saved one may no longer work. Make the home writable, then run connect again. A disconnect cannot confirm that the provider holds nothing.`,
-    exitCodes.reauthorizationRequired,
-  );
+/**
+ * What a command says when this home failed it around a token request, whatever the workflow made
+ * of that: it is not the provider's failure.
+ */
+function homeFailure(
+  exchanges: IssuerExchanges,
+  provider: ProviderName,
+): CommandFailure | undefined {
+  if (exchanges.unnoted)
+    return new CommandFailure(
+      `${provider}: The home could not be written, so no token request was sent. Make it writable and run the command again.`,
+    );
+  if (exchanges.lost)
+    return new ConnectionRefusal(
+      provider,
+      'reauthorize_required',
+      ' The credential was renewed but could not be saved, so the saved one may no longer work, and a disconnect cannot confirm that the provider holds nothing. Make the home writable first.',
+    );
+  return undefined;
 }
 
 /** Records that the provider refused the credential of this generation, and no other. */
@@ -586,12 +601,12 @@ async function printModels(context: ConnectionCommandContext): Promise<number> {
   try {
     listed = await listModels(context, home, provider, exchanges);
   } catch (error) {
-    if (exchanges.lost) throw unsavedRenewal(provider);
-    throw error;
+    throw homeFailure(exchanges, provider) ?? error;
   } finally {
     home.close();
   }
-  if (exchanges.lost) throw unsavedRenewal(provider);
+  const failure = homeFailure(exchanges, provider);
+  if (failure !== undefined) throw failure;
   const billing = connectionSources[provider].kind;
   writeOutput(
     parsed.json
@@ -617,14 +632,16 @@ async function refresh(context: ConnectionCommandContext): Promise<number> {
     try {
       await account.accessToken();
     } catch (error) {
-      if (exchanges.lost) throw unsavedRenewal(provider);
+      const failure = homeFailure(exchanges, provider);
+      if (failure !== undefined) throw failure;
       if (!(error instanceof ChatgptAccountError)) throw error;
       throw new ConnectionRefusal(provider, accountReason(error.reason));
     }
   } finally {
     home.close();
   }
-  if (exchanges.lost) throw unsavedRenewal(provider);
+  const failure = homeFailure(exchanges, provider);
+  if (failure !== undefined) throw failure;
   writeOutput(`${provider}: renewed.\n`);
   return exitCodes.ok;
 }
