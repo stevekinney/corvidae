@@ -17,8 +17,11 @@
  */
 
 import {
+  contrastRatio,
+  decodeSrgb,
   evaluateCssColor,
   measurePairing,
+  relativeLuminance,
   requiredContrast,
   type ContrastPairing,
 } from '@lostgradient/cinder/tokens/runtime';
@@ -29,6 +32,7 @@ import {
   chromaGrid,
   inOutputGamut,
   largestPassingChroma,
+  targetChannels,
   type OutputGamut,
 } from './theme-chroma-grid.ts';
 
@@ -207,13 +211,13 @@ type Plan = {
   affected: ContrastPairing[];
   /** Pairings measured before, keyed by id: a review stays a review, a pass must stay one. */
   before: Map<string, PairingResult>;
+  /** Normative pairings with a fixed, measurable ground for a direct opaque foreground. */
+  fixedGrounds: Array<{ luminance: number; required: number }>;
 };
 
-function planFor(input: SearchInput): Plan {
-  const affected = affectedPairings(
-    input.pairings,
-    readersOf(input.properties, input.property),
-  ).toSorted(
+function planFor(input: SearchInput, original: OriginalForeground): Plan {
+  const readers = readersOf(input.properties, input.property);
+  const affected = affectedPairings(input.pairings, readers).toSorted(
     (a, b) =>
       Number(b.id === input.findingPairingId) - Number(a.id === input.findingPairingId) ||
       a.id.localeCompare(b.id),
@@ -224,7 +228,40 @@ function planFor(input: SearchInput): Plan {
       measureAffected(pairing, input.properties, input.theme),
     ]),
   );
-  return { affected, before, properties: { ...input.properties } };
+  const fixedGrounds: Plan['fixedGrounds'] = [];
+  if (original.alpha === 1) {
+    for (const pairing of affected) {
+      const required = requiredFor(pairing);
+      if (
+        pairing.scope !== 'wcag' ||
+        pairing.foreground !== input.property ||
+        pairing.opacity !== undefined ||
+        required === null ||
+        readers.has(pairing.background) ||
+        (pairing.backdrop !== undefined && readers.has(pairing.backdrop))
+      )
+        continue;
+      // Restrict the fast path to self-contained CSS layers. A variable may have unusual syntax
+      // or a fallback, so anything referring to one stays with the canonical evaluator.
+      const layers = [pairing.background, ...(pairing.backdrop ? [pairing.backdrop] : [])];
+      if (
+        layers.some((name) => {
+          if (!Object.hasOwn(input.properties, name)) return true;
+          const value = input.properties[name];
+          return value === undefined || /var\s*\(/i.test(value);
+        })
+      )
+        continue;
+      const measured = measurePairing(pairing, input.properties, { theme: input.theme });
+      if (measured.status !== 'measured') continue;
+      const { r, g, b } = measured.ground;
+      fixedGrounds.push({
+        luminance: relativeLuminance([decodeSrgb(r), decodeSrgb(g), decodeSrgb(b)]),
+        required,
+      });
+    }
+  }
+  return { affected, before, fixedGrounds, properties: { ...input.properties } };
 }
 
 /** Every affected pairing must pass; an advisory floor only must not regress. */
@@ -253,6 +290,23 @@ function evaluateCandidate(
   candidate: RemediationCandidate,
   collect: PairingResult[] | null,
 ): boolean {
+  if (collect === null && candidate.alpha === 1 && plan.fixedGrounds.length > 0) {
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    const [r, g, b] = targetChannels(candidate, 'srgb');
+    const luminance = relativeLuminance([
+      decodeSrgb(clamp(r)),
+      decodeSrgb(clamp(g)),
+      decodeSrgb(clamp(b)),
+    ]);
+    // Near the threshold, use the canonical path to avoid any floating-point boundary ambiguity.
+    if (
+      plan.fixedGrounds.some(
+        (ground) => contrastRatio(luminance, ground.luminance) < ground.required - 1e-10,
+      )
+    ) {
+      return false;
+    }
+  }
   plan.properties[input.property] = candidateCss(candidate);
   for (const pairing of plan.affected) {
     const result = measureAffected(pairing, plan.properties, input.theme);
@@ -313,7 +367,7 @@ export function searchForeground(input: SearchInput): SearchResult {
       ...base,
     };
   }
-  const plan = planFor(input);
+  const plan = planFor(input, original);
   const lightnesses = lightnessOrder(original.l);
   // Visit the unchanged grid in winner order. A full-chroma solution often exists,
   // so most edits never need to measure the other hundred chroma levels.
