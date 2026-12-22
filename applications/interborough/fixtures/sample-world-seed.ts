@@ -452,6 +452,9 @@ interface Story {
   readonly displayClock: RuntimeClock | undefined;
 }
 
+/** How far ahead of the story a host's clocks read it, on a clock that stands still. */
+const HOST_LEAD_MILLISECONDS = 1;
+
 /**
  * `runtime` with its wall clock one millisecond ahead from the second read on. A host stamps its
  * `host.started` record with the first read of its start (`startBeganAt`) and what the start finds,
@@ -463,7 +466,7 @@ function startedFirst(runtime: OffsetRuntime): OffsetRuntime {
   let read = false;
   const now = (): number => {
     const instant = runtime.clock.now();
-    if (read) return instant + 1;
+    if (read) return instant + HOST_LEAD_MILLISECONDS;
     read = true;
     return instant;
   };
@@ -904,7 +907,12 @@ async function seedOwnedSampleWorld(
     clockStandsStill: options.realNow !== undefined,
     home,
     runtime: storyRuntime,
-    displayClock: options.realNow === undefined ? undefined : storyDisplayClock(storyRuntime),
+    // A run's start is read on its host's runtime (`startedFirst`) and its steps on this clock, so
+    // both read the story the same way ahead: else a step in the run's first instant came before it.
+    displayClock:
+      options.realNow === undefined
+        ? undefined
+        : storyDisplayClock({ lastSet: () => storyRuntime.lastSet() + HOST_LEAD_MILLISECONDS }),
     generateWorkflowId: sampleIdentifiers.generateWorkflowId,
     director: { scene: {} },
     onStep: (name) => {

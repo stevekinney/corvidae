@@ -8,6 +8,7 @@ import {
   instantsOf,
   sendMessage,
 } from '../src/host/e2e-chat-host-times.test-support.ts';
+import { happenedOfRun } from '../src/routes/workflows/runs/run-happened.ts';
 import { createThawableClock } from '../tests/e2e/capture-host-clock.ts';
 import { SAMPLE_NOW_MILLISECONDS } from './sample-now.ts';
 import { bureauCall } from './sample-world-host.ts';
@@ -62,11 +63,45 @@ interface ListedChat {
 }
 
 /**
- * One seeding on a real clock that stands still while it seeds and runs again after: its audit keys
- * (COR-3148), its chats in the order they are listed, and every time its chats show, one of them
- * started after the seed (COR-3319).
+ * Each step "What happened" lists after the start of the run waiting to refund order 4471, with how
+ * long after that start the page says it came: nothing, for a step stamped before the run began.
  */
-async function boot(): Promise<{ keys: string[]; chats: ListedChat[]; shown: string[] }> {
+async function refundSteps(
+  host: Parameters<typeof bureauCall>[0],
+  runId: string,
+): Promise<[title: string, offset: number | undefined][]> {
+  const { createdAt } = await bureauCall<{ createdAt: string }>(host, 'bureau.tasks.get', {
+    taskId: runId,
+  });
+  const thread = await fetch(
+    new URL(`/bureau/ag-ui/threads/${SAMPLE_WORLD_CHATS.refund.threadId}/messages`, host.url),
+  );
+  const { messages } = (await thread.json()) as { messages: unknown[] };
+  return happenedOfRun({
+    runId,
+    messages,
+    startedAt: Date.parse(createdAt),
+    waiting: 'approval',
+    over: false,
+  })
+    .slice(1)
+    .map(({ title, offsetMilliseconds }) => [title, offsetMilliseconds]);
+}
+
+/** What {@link boot} reads of one seeding. */
+interface Boot {
+  readonly keys: string[];
+  readonly chats: ListedChat[];
+  readonly shown: string[];
+  readonly steps: Awaited<ReturnType<typeof refundSteps>>;
+}
+
+/**
+ * One seeding on a real clock that stands still while it seeds and runs again after: its audit keys
+ * (COR-3148), its chats in the order they are listed, every time its chats show, one of them
+ * started after the seed, and the steps of the run waiting to refund order 4471 (COR-3319).
+ */
+async function boot(): Promise<Boot> {
   const root = await mkdtemp(join(tmpdir(), 'sample-world-frozen-clock-'));
   try {
     const clock = createThawableClock();
@@ -97,7 +132,8 @@ async function boot(): Promise<{ keys: string[]; chats: ListedChat[]; shown: str
         instants.push(...instantsOf(await chatReads(world.host, thread), thread));
       }
       const shown = instants.map(([path, instant]) => `${path} ${new Date(instant).toISOString()}`);
-      return { keys, chats, shown: [...new Set(shown)].toSorted() };
+      const steps = await refundSteps(world.host, world.runs.refund4471);
+      return { keys, chats, shown: [...new Set(shown)].toSorted(), steps };
     } finally {
       await world.host.close();
     }
@@ -129,7 +165,7 @@ test('a frozen seed stamps every fleet event with the story clock, never the rea
 }, 280_000);
 
 test('a frozen seed stamps a start before the missed runs it finds, and the same keys and chat times every time', async () => {
-  const { keys: first, chats, shown } = await boot();
+  const { keys: first, chats, shown, steps } = await boot();
   const second = await boot();
   expect(second.keys).toEqual(first);
   // No two chats share a last activity, so nothing but the story decides their order: the release
@@ -148,6 +184,10 @@ test('a frozen seed stamps a start before the missed runs it finds, and the same
   // What a chat shows is the same on both, the chat begun once real time ran again included.
   expect(shown.filter((line) => line.startsWith('after-the-seed')).length).toBeGreaterThan(3);
   expect(second.shown).toEqual(shown);
+  // The refund's lookup begins in its run's first instant, never before it, so the run page can say
+  // when: "+0 s".
+  expect(steps.at(0)).toEqual(['Lookup order 4471', 0]);
+  expect(second.steps).toEqual(steps);
   // Recent activity lists the missed runs a start noticed above "Server started", so the start's
   // record is the older of the two, never tied with it.
   const instant = (key: string): number => Number(key.split(':')[2]);
