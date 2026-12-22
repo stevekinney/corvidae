@@ -68,6 +68,8 @@ export async function buildProduction(options: {
    * `"workers"` resolves packages to their Cloudflare Workers builds (`workerd`, `worker`).
    */
   runtime?: ServerRuntime;
+  /** Reuse Svelte compilation results across development generations. */
+  compileCache?: CompileCache;
   /**
    * Build the server half of a hot-updating session, as `velveteen dev` does. Components render
    * the markup a hot-updating browser bundle hydrates, documents link no stylesheets because that
@@ -137,6 +139,7 @@ export async function buildProduction(options: {
       serverConditions: [...(options.serverConditions ?? [])],
       runtime: options.runtime ?? "bun",
       hotUpdates: options.hotUpdates,
+      compileCache: options.mode === "development" ? options.compileCache : undefined,
     });
     await onBuildMetadata?.(result.metadata);
     return await publishProductionGeneration({

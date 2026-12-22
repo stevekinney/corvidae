@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import { buildProduction } from '@lostgradient/velveteen/build';
+import type { CompileCache } from '@lostgradient/velveteen/compiler';
 import { createApplication, type ServerHooks } from '@lostgradient/velveteen/server';
 
 import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
@@ -41,6 +42,7 @@ export function createNativeDocuments(
   services: Omit<DocumentServices, 'loadLanding'>,
   prerendering = false,
 ) {
+  const compileCache: CompileCache = new Map();
   const platform: DocumentServices = {
     ...services,
     loadComponent: async (url, name) => {
@@ -87,6 +89,7 @@ export function createNativeDocuments(
       ],
       optimizeImports: PLAYGROUND_IMPORT_OPTIMIZATION,
       componentCss: 'injected',
+      compileCache,
       componentFilename: repositoryRelativePath,
       // Bun's preload table lists every lazy example dependency on the first visit.
       browserModulePreload: false,
