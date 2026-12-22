@@ -199,6 +199,8 @@
 
   .cinder-filter-bar .cinder-select__text > .cinder-select__prefix {
     order: 1;
+    flex: none;
+    max-inline-size: none;
   }
 
   .cinder-filter-bar__facet {

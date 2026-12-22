@@ -525,3 +525,40 @@ test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => 
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
   });
 });
+
+test('shows a whole prefix when it fits and drops a long prefix before the value', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto(FILTER_BAR_ROUTE, { waitUntil: 'load' });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const bar = page.getByRole('search', { name: 'Workflow filters' });
+  const text = bar.locator('.cinder-filter-bar__segments-select .cinder-select__text');
+  const prefix = text.locator('.cinder-select__prefix');
+  const value = text.locator('.cinder-select__value');
+  await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
+  // Exercise a prefix wider than its value without changing the fixture's accessible controls.
+  await prefix.evaluate((element) => {
+    element.textContent = 'Started by:';
+  });
+  await value.evaluate((element) => {
+    element.textContent = 'Anyone';
+  });
+  await expect
+    .poll(() => prefix.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .toBeLessThanOrEqual(1);
+  expect(await statusTrigger(bar)).toMatchObject({
+    prefixShown: true,
+    valueShown: true,
+    valueClipped: false,
+  });
+
+  // A prefix wider than the available line must wrap away whole, leaving the value visible.
+  await prefix.evaluate((element) => {
+    element.textContent = 'A very long localized filter prefix that cannot fit on this line:';
+  });
+  await expect.poll(() => statusTrigger(bar).then((state) => state.prefixShown)).toBe(false);
+  expect(await statusTrigger(bar)).toMatchObject({ valueShown: true, valueClipped: false });
+});
