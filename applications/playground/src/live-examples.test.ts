@@ -26,6 +26,11 @@ describe('live example refresh', () => {
     const readsTitle = source.replace('<p>Hello</p>', '<p>{title}</p>');
     expect(exampleMetadataOnlyEdit(readsTitle, readsTitle.replace('Old', 'New'))).toBe(false);
     expect(exampleMetadataOnlyEdit(source, source.replace("'Old'", 'dynamicTitle'))).toBe(false);
+    const withFunction = source.replace(
+      '<p>Hello</p>',
+      '<script>function submit() { return 1; }</script><p>Hello</p>',
+    );
+    expect(exampleMetadataOnlyEdit(withFunction, withFunction.replace('Old', 'New'))).toBe(true);
   });
   it('discards stale snippets and rebuilds public examples after an unnamed edit', async () => {
     const components = await discoverComponentDefinitions();

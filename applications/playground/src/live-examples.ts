@@ -78,7 +78,7 @@ function metadataIndependentSource(source: string): string | undefined {
   for (const range of ranges.toReversed())
     remainder = remainder.slice(0, range.start) + remainder.slice(range.end);
   // Treat even strings and comments as possible references: false negatives rebuild safely.
-  if (/\b(?:title|description|featured|eval|Function)\b|\\u/i.test(remainder)) return undefined;
+  if (/\b(?:title|description|featured|eval|Function)\b|\\u/.test(remainder)) return undefined;
   return remainder;
 }
 
