@@ -4,7 +4,11 @@
 
 <script lang="ts">
   import type { EmptyStateProps } from './empty-state.types.ts';
-  import { Check, Funnel, Plug, Search, TriangleAlert } from '@lucide/svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import Funnel from '@lucide/svelte/icons/funnel';
+  import Plug from '@lucide/svelte/icons/plug';
+  import Search from '@lucide/svelte/icons/search';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';

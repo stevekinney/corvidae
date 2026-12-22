@@ -191,8 +191,8 @@ async function runCheckMode(pkg: ComponentPackage): Promise<void> {
   if (pkg.isCinder) {
     stages.push(
       await runStage('root registries', async () => {
-        const { checkRootRegistries } = await import('./generate-root-registries.ts');
-        const issues = await checkRootRegistries();
+        const { planRootRegistries } = await import('./generate-root-registries.ts');
+        const { issues } = await planRootRegistries();
         return issues.map((issue) => `root registries: ${issue.file} (${issue.reason})`);
       }),
       await runStage('Bureau catalog copy', async () => {
@@ -260,8 +260,9 @@ async function runFixMode(pkg: ComponentPackage, targetName: string | undefined)
     }
   }
   if (pkg.isCinder) {
-    const { writeRootRegistries } = await import('./generate-root-registries.ts');
-    for (const file of await writeRootRegistries()) process.stdout.write(`generated ${file}\n`);
+    const { planRootRegistries } = await import('./generate-root-registries.ts');
+    const plan = await planRootRegistries();
+    for (const file of plan.write()) process.stdout.write(`generated ${file}\n`);
   }
 }
 

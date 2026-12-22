@@ -126,6 +126,44 @@ describe('sveltePlugin', () => {
     expect(omitted.contents).not.toContain('tomato');
   });
 
+  test('uses the calling workspace root for matching client and server CSS scopes', async () => {
+    const source = '<p>Styled</p><style>p { color: tomato; }</style>';
+    // A standalone consumer fixture can live outside the repository and the server helper's cwd.
+    const path = await writeSource('workspace-scope.svelte', source);
+    const otherPath = await writeSource('other-workspace-scope.svelte', source);
+    const expected = realCompiler.compile(source, {
+      filename: path,
+      rootDir: temporaryDirectory,
+      generate: 'client',
+    });
+    const client = await loaderFor(
+      { generate: 'client', rootDir: temporaryDirectory },
+      path,
+    )({ path });
+    const server = await loaderFor(
+      { generate: 'server', rootDir: temporaryDirectory },
+      path,
+    )({ path });
+    const other = await loaderFor(
+      { generate: 'server', rootDir: temporaryDirectory },
+      otherPath,
+    )({ path: otherPath });
+    const defaultExpected = realCompiler.compile(source, { filename: path, generate: 'server' });
+    const defaultServer = await loaderFor({ generate: 'server' }, path)({ path });
+    const expectedScope = /["'](svelte-[a-z0-9]+)["']/.exec(expected.js.code)?.[1];
+    const clientScope = /["'](svelte-[a-z0-9]+)["']/.exec(client.contents)?.[1];
+    const serverScope = /["'](svelte-[a-z0-9]+)["']/.exec(server.contents)?.[1];
+    const otherScope = /["'](svelte-[a-z0-9]+)["']/.exec(other.contents)?.[1];
+    expect(expectedScope).toBeDefined();
+    expect(clientScope).toBe(expectedScope);
+    expect(serverScope).toBe(expectedScope);
+    expect(otherScope).toBeDefined();
+    expect(otherScope).not.toBe(expectedScope);
+    expect(/["'](svelte-[a-z0-9]+)["']/.exec(defaultServer.contents)?.[1]).toBe(
+      /["'](svelte-[a-z0-9]+)["']/.exec(defaultExpected.js.code)?.[1],
+    );
+  });
+
   test('passes the compiled filename the caller chose', async () => {
     const path = await writeSource('renamed.svelte', '<p>Renamed</p>');
     const result = await loaderFor(

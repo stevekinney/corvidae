@@ -148,6 +148,26 @@ const DEFAULT_MCP_MAX_BODY_BYTES = 1_048_576;
 const DEFAULT_MAX_EVENTS = 100;
 const DEFAULT_IDLE_MS = 250;
 const MAX_TOOL_RESULT_BYTES = 256 * 1024;
+
+// The SDK's default Ajv instance caches compiled validators by JSON document identity.
+// Mounts can reuse a document, never the request context or the tools registered against it.
+const closedInputs = new WeakMap<object, Record<string, unknown>>();
+const openInputs = new WeakMap<object, Record<string, unknown>>();
+const objectOutputs = new WeakMap<object, Record<string, unknown>>();
+
+function schemaDocument(
+  documents: WeakMap<object, Record<string, unknown>>,
+  source: object,
+  document: Record<string, unknown>,
+): Record<string, unknown> {
+  // A new mount can see changed Zod metadata even for the same source object.
+  const previous = documents.get(source);
+  if (previous !== undefined && JSON.stringify(previous) === JSON.stringify(document))
+    return previous;
+  documents.set(source, document);
+  return document;
+}
+
 /** The key under `AuthInfo.extra` that carries the mount's context to the server factory. */
 const CONTEXT_KEY = 'weftOperationMount';
 
@@ -240,7 +260,12 @@ export function operationServerFactory(
     const reject = operation.unknownKeyPolicy.jsonRpc === 'reject';
     let schema = policies.get(reject);
     if (schema === undefined) {
-      schema = fromJsonSchema(toolInputSchema(operation) as JsonSchemaType);
+      const document = schemaDocument(
+        reject ? closedInputs : openInputs,
+        operation.inputSchema,
+        toolInputSchema(operation),
+      );
+      schema = fromJsonSchema(document as JsonSchemaType);
       policies.set(reject, schema);
     }
     return schema;
@@ -250,7 +275,10 @@ export function operationServerFactory(
     let schema = outputSchemas.get(operation.outputSchema);
     if (schema === undefined) {
       const output = objectOutputSchema(zodToJsonSchema(operation.outputSchema, 'output'));
-      schema = output === undefined ? null : { json: output };
+      schema =
+        output === undefined
+          ? null
+          : { json: schemaDocument(objectOutputs, operation.outputSchema, output) };
       outputSchemas.set(operation.outputSchema, schema);
     }
     return schema;

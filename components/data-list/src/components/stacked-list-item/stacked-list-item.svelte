@@ -20,7 +20,11 @@
 </script>
 
 <script lang="ts">
-  import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, TriangleAlert } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { getDataListContext } from '../../_internal/data-list-context.ts';
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import type { StackedListItemProps } from './stacked-list-item.types.ts';
