@@ -5,7 +5,7 @@
  * processes and fails if any process does. This split is load-bearing — do not
  * collapse it back into a single `bun test` invocation without re-measuring.
  *
- * Three constraints force it (reproducibly verified in CI):
+ * Three constraints require separate processes.
  *
  *   `component-page.test.ts` imperatively `mount()`s Svelte fixtures (it exercises
  *   the example-mount `$effect`). Once those fixtures have been compiled and
@@ -27,7 +27,7 @@
  *
  *   A real TypeScript project or a directory of Svelte components compiled through a
  *   computed import can occupy several cores by itself. On four cores, running these
- *   compilers together doubled the cost of a cold example import. Keep their cases in
+ *   compilers together nearly doubled the cost of a cold example import. Keep their cases in
  *   the same timed lane, with one file per process just like a direct build.
  *
  * The runner discovers build-driving tests from direct `Bun.build()` calls and
@@ -258,7 +258,7 @@ export function requiresFreshProcess(testFile: PlaygroundTestFile): boolean {
 }
 
 /**
- * Build the process plan: safe tests share one serial process, while every
+ * Build the process plan. Safe tests share a worker pool, while every
  * state-sensitive test receives its own process.
  */
 export function createTestProcessPlan(testFiles: PlaygroundTestFile[]): string[][] {
@@ -273,7 +273,6 @@ export function createTestProcessPlan(testFiles: PlaygroundTestFile[]): string[]
   return sharedTestPaths.length === 0 ? isolatedTestPaths : [sharedTestPaths, ...isolatedTestPaths];
 }
 
-/** Discover every playground test and load enough source to classify it. */
 /** Discover the playground's tests: one lane's files, or every file when no lane is named. */
 export async function discoverTestFiles(lane?: TestLane): Promise<PlaygroundTestFile[]> {
   const testFiles: PlaygroundTestFile[] = [];
@@ -357,7 +356,7 @@ async function main(): Promise<void> {
 
   let exitCode = failed ? 1 : 0;
   if (lane === 'fast') {
-    // A passing fast lane with an over-budget test fails here, uncached, so a rerun remeasures.
+    // Report over-budget cases here. The serial release check enforces the same budget.
     const reports = readdirSync(JUNIT_DIRECTORY)
       .filter((name) => name.startsWith('fast-') && name.endsWith('.xml'))
       .map((name) => readFileSync(join(JUNIT_DIRECTORY, name), 'utf8'));

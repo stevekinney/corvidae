@@ -27,6 +27,7 @@ import {
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
 import { applyEdit, type DraftEdit } from './theme-draft.ts';
+import { jsonEquals } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { trustedThemeSources } from './theme-recipe-trust.ts';
 import { applyCssOverrides } from './theme-runtime-evaluator.ts';
@@ -85,6 +86,40 @@ const sourceText = (value: JsonValue | undefined): string =>
 
 type ContextValues = Record<ThemeContextId, Readonly<Record<string, string>>>;
 
+// A proposal and its Apply revalidation share an immutable original envelope. Keep only
+// their detached and repaired projections, never caller-owned candidate state or impact rows.
+const projections = new WeakMap<ThemeEnvelope, Map<string, ContextValues>>();
+
+function projectionKey(overrides: ThemeEnvelope['overrides']): string | undefined {
+  try {
+    const key = JSON.stringify(overrides);
+    const decoded: JsonValue = JSON.parse(key);
+    // JSON must not equate unsupported values with omitted fields or null array entries.
+    // Both directions matter: jsonEquals skips holes when its left array is sparse.
+    return jsonEquals(overrides, decoded) && jsonEquals(decoded, overrides) ? key : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function projectCandidate(original: ThemeEnvelope, candidate: ThemeEnvelope) {
+  const key = projectionKey(candidate.overrides);
+  const remembered = key === undefined ? undefined : projections.get(original)?.get(key);
+  if (remembered !== undefined) return { ok: true as const, properties: remembered };
+  const result = evaluateThemeProperties(trustedThemeSources(candidate, 0));
+  if (result.ok && key !== undefined) {
+    const forOriginal = projections.get(original) ?? new Map<string, ContextValues>();
+    forOriginal.set(key, result.properties as ContextValues);
+    // Revalidation repeats the detached and repaired candidates, not an unbounded history.
+    if (forOriginal.size > 2) {
+      const oldest = forOriginal.keys().next().value;
+      if (oldest !== undefined) forOriginal.delete(oldest);
+    }
+    projections.set(original, forOriginal);
+  }
+  return result;
+}
+
 function propertiesOf(envelope: ThemeEnvelope, contexts: ContextValues): ContextValues {
   return Object.fromEntries(
     THEME_CONTEXT_IDS.map((context) => [
@@ -127,7 +162,7 @@ export function computeImpact(
   }
   const before = evaluatedThemeOf(draft.envelope);
   if (!before.ok) return { ok: false, ...diagnosticMessage(before.diagnostics) };
-  const after = evaluateThemeProperties(trustedThemeSources(candidate.envelope, 0));
+  const after = projectCandidate(draft.envelope, candidate.envelope);
   if (!after.ok) return { ok: false, ...diagnosticMessage(after.diagnostics) };
 
   const beforeMaps = propertiesOf(draft.envelope, before.properties as ContextValues);
