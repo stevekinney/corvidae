@@ -75,6 +75,7 @@ const breaks: Readonly<Record<Defect, Failures>> = {
     ...everyScenario('effect-count'),
     'revocation-during-admission': 'engine-admit-reached',
     'revocation-during-execution': 'engine-start-reached',
+    'engine-refuses-admission': 'refused-admission-refused',
   },
   'replay-renews-freshness': { 'stale-heartbeat': 'stale-worker-refused' },
   'ignores-freshness': {
@@ -143,7 +144,11 @@ const breaks: Readonly<Record<Defect, Failures>> = {
     'revocation-during-admission': 'effect-count',
     'cross-principal-refusal': 'effect-count',
   },
-  'never-asks-admit': { 'revocation-during-admission': 'engine-admit-reached' },
+  'never-asks-admit': {
+    'engine-refuses-admission': 'refused-admission-refused',
+    'revocation-during-admission': 'engine-admit-reached',
+  },
+  'ignores-admission-refusal': { 'engine-refuses-admission': 'refused-admission-refused' },
   'accepts-malformed-pairing': { redaction: 'malformed-pairing-refused' },
   'accepts-secret-shaped-input': { redaction: 'secret-shaped-registration-refused' },
   'rethrows-engine-error': { redaction: 'dispatch-error-redacted' },
@@ -222,6 +227,8 @@ const refusals: ReadonlyArray<
   ['returning-worker-accepted', 'register', 3, 'exact-reconnection-identity'],
   ['exact-resume-accepted', 'register', 4, 'exact-reconnection-identity'],
   ['revoke-accepted', 'pair', 4, 'revocation-during-admission'],
+  // A host that shuts down after the engine's refusal refuses this one.
+  ['admitted-dispatch-accepted', 'dispatch', 2, 'engine-refuses-admission'],
   ['own-dispatch-accepted', 'dispatch', 3, 'cross-principal-refusal'],
   ['public-record-read', 'publicRecord', 1, 'redaction'],
   ['subject-disposed', 'dispose', 1, 'pairing-once'],

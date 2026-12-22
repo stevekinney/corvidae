@@ -323,7 +323,7 @@ export function createWorld() {
   const started: string[] = [];
   /** The work of every dispatch, and whether its answer refused it. */
   const dispatched = new Map<string, boolean>();
-  const faults = { startThrows: false };
+  const faults = { startThrows: false, refusesNextAdmission: false };
   let arrive: (() => Promise<void>) | undefined;
 
   async function reach(point: 'admit' | 'start', context: WorkerAdapterContext): Promise<void> {
@@ -342,7 +342,9 @@ export function createWorld() {
     advertise: async () => workerConformanceVectors.registrationRequest,
     admit: async (_request, context) => {
       await reach('admit', context);
-      return { admitted: true };
+      if (!faults.refusesNextAdmission) return { admitted: true };
+      faults.refusesNextAdmission = false;
+      return { admitted: false, outcome: 'capacity-limited', reason: 'no_capacity' };
     },
     heartbeat: async (registrationId, generation) => ({
       ...workerConformanceVectors.heartbeat,

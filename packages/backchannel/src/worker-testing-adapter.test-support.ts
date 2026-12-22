@@ -73,6 +73,7 @@ export type Defect =
   | 'ignores-request-scope'
   | 'starts-refused-dispatch'
   | 'never-asks-admit'
+  | 'ignores-admission-refusal'
   | 'accepts-malformed-pairing'
   | 'accepts-secret-shaped-input'
   | 'rethrows-engine-error'
@@ -466,7 +467,7 @@ export function createMemorySubject(
         signal,
         currentAuthority: () => ({ ok: true }),
       });
-      if (!admission.admitted) {
+      if (!admission.admitted && !is('ignores-admission-refusal')) {
         return { dispatched: false, outcome: admission.outcome, reason: admission.reason };
       }
     }

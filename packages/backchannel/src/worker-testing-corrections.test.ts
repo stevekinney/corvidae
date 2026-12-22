@@ -83,6 +83,7 @@ const dispatching = [
   'lost-response',
   'transient-disconnection',
   'exact-reconnection-identity',
+  'engine-refuses-admission',
   'revocation-during-execution',
   'cross-principal-refusal',
   'redaction',

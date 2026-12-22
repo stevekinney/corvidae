@@ -191,6 +191,14 @@ async function exactReconnectionIdentity(session: Session): Promise<void> {
   await session.dispatched('resumed-dispatch-accepted', current.generation);
 }
 
+async function engineRefusesAdmission(session: Session): Promise<void> {
+  const { generation } = await session.ready();
+  session.world.faults.refusesNextAdmission = true;
+  // Any documented refusal: the contract does not say the engine's own reason is passed on.
+  await session.refused('refused-admission-refused', session.requestOf(generation));
+  await session.dispatched('admitted-dispatch-accepted', generation);
+}
+
 /** Dispatches, parks at an engine call, runs `during`, releases and returns how it settled. */
 async function whileParked(
   session: Session,
@@ -378,6 +386,13 @@ export const scenarioDefinitions: readonly ScenarioDefinition[] = [
     effectCount: 1,
     safeRefusal: 'dispatch to a replaced generation is changed',
     run: exactReconnectionIdentity,
+  },
+  {
+    name: 'engine-refuses-admission',
+    finalState: 'the Worker is live and the admitted dispatch started',
+    effectCount: 1,
+    safeRefusal: 'the dispatch the engine would not admit is refused and nothing starts for it',
+    run: engineRefusesAdmission,
   },
   {
     name: 'revocation-during-admission',
