@@ -632,7 +632,8 @@ describe('a home with a granted plan and an API key', () => {
     // A home whose plan was already chosen writes the registry and the model list on its first
     // open: no credential record, so every older record is as the older host left it.
     expect(sealed[0]).toEqual([REGISTRY_NAME, sealedName('chatgpt-plan-catalog')].toSorted());
-    expect(sealed).toEqual(Array.from({ length: 3 }, () => sealed[0]));
+    expect(sealed).toHaveLength(3);
+    expect(new Set(sealed.map((names) => names.join())).size).toBe(1);
     expect(emptied).toEqual(Array.from({ length: 9 }, () => false));
     for (const seen of captures)
       expect(seen).toMatchObject({ signedIn: true, denied: '-', issuerRequests: 0, session: true });
