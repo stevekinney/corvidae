@@ -205,6 +205,7 @@ const refusals: ReadonlyArray<
   ['confirm-accepted', 'pair', 2, 'pairing-once'],
   ['claim-accepted', 'pair', 3, 'pairing-once'],
   ['registration-accepted', 'register', 1, 'pairing-once'],
+  ['first-heartbeat-accepted', 'heartbeat', 1, 'pairing-once'],
   ['paired-dispatch-accepted', 'dispatch', 1, 'pairing-once'],
   ['replacement-accepted', 'register', 2, 'session-replacement'],
   ['replacement-heartbeat-accepted', 'heartbeat', 4, 'session-replacement'],

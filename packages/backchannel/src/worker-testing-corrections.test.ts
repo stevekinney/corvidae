@@ -130,6 +130,13 @@ describe('an engine that is given other work', () => {
   test.each(changes)('fails a subject that starts it for %s', async (_, make) => {
     expect(await failuresOf(make)).toEqual(at('started-work-matches-dispatch', dispatching));
   });
+
+  test('passes a subject that only rebuilds it with its fields in another order', async () => {
+    const reversed = <Value extends object>(value: Value) =>
+      Object.fromEntries(Object.entries(value).toReversed()) as Value;
+    const make = starting((r, a, c) => [reversed(r), reversed(a), c]);
+    expect(await failuresOf(make)).toEqual({});
+  });
 });
 
 /** A conforming subject in which a refused registration still has an effect. */
@@ -200,6 +207,12 @@ describe('a secret that only serializing shows', () => {
     ['a URL', (proof: string) => new URL(`https://control.example.test/?proof=${proof}`)],
     ['Headers', (proof: string) => new Headers({ authorization: `Bearer ${proof}` })],
     ['an object with toJSON', (proof: string) => new Entry(proof)],
+    ['bytes', (proof: string) => new TextEncoder().encode(proof)],
+    ['a Map', (proof: string) => new Map([['proof', proof]])],
+    ['a Set', (proof: string) => new Set([proof])],
+    ['a property name', (proof: string) => ({ [proof]: true })],
+    ['a symbol', (proof: string) => Symbol(proof)],
+    ['a hidden property', (proof: string) => Object.defineProperty({}, 'proof', { value: proof })],
   ] as const)('is found in %s', async (_, holding) => {
     const results = await runWorkerConformance(
       (environment) => {

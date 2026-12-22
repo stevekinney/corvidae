@@ -12,7 +12,12 @@ import type {
   WorkerRegistrationRequest,
   WorkerRegistrationResponse,
 } from './worker-contract-schemas.ts';
-import type { WorkerActivityAttempt, WorkerActivityRequest } from './worker-eligibility-types.ts';
+import type {
+  WorkerActivityAttempt,
+  WorkerActivityRequest,
+  WorkerRefusalOutcome,
+  WorkerRefusalReason,
+} from './worker-eligibility-types.ts';
 import type {
   WorkerAdapterContext,
   WorkerDispatchResult,
@@ -232,7 +237,7 @@ export function isDocumentedRefusal(value: object): boolean {
 /** Reads every string a value holds, including what serializing it would print. */
 export function textOf(value: unknown, seen = new Set<unknown>()): string {
   if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'symbol') return String(value);
+  if (typeof value === 'symbol') return String(value);
   if (typeof value !== 'object' || value === null || seen.has(value)) return '';
   seen.add(value);
   if (value instanceof Uint8Array) return new TextDecoder().decode(value);

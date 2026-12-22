@@ -278,10 +278,14 @@ import {
 export async function conformanceFailures(
   createSubject: (environment: WorkerConformanceEnvironment) => WorkerConformanceSubject,
 ) {
-  const results = await runWorkerConformance(createSubject, {
-    signal: AbortSignal.timeout(60_000),
-  });
-  return results.filter((result) => !result.passed);
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), 60_000);
+  try {
+    const results = await runWorkerConformance(createSubject, { signal: limit.signal });
+    return results.filter((result) => !result.passed);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 ```
 
@@ -290,13 +294,20 @@ The environment carries what your subject must be provisioned with:
 - `now` is the only clock to read. Scenarios move it, and never sleep.
 - `installations` are two installations in separate scopes. Each owner is the only principal for its installation, may run `sendEmail` there and has local permission enabled. Registrations echo the installation's `bindingId`.
 - `heartbeatPolicy` is the policy to assign to every registration.
-- `adapterFor` returns the `WorkerEngineAdapter` to dispatch to. Ask its `admit`, read authority again once it answers and only then call `start`, as `dispatchWorkerActivity` does. Every `start` is counted as an effect.
+- `adapterFor` returns the `WorkerEngineAdapter` of one installation. Ask its `admit`, read authority again once it answers and only then call `start`. `dispatchWorkerActivity` does the second read and the start, and never calls `admit`, so a host asks `admit` itself. Every `start` is counted as an effect, and must carry the request and attempt that `dispatch` was given, on that installation's engine.
+- `beforePairingCommit` is awaited between reading a pairing record and the conditional write that depends on it, such as at the top of a `WorkerPairingStore`'s `commit`. It returns at once unless a scenario is racing pairing commands, and then holds each until all of them have got that far or answered, so two commands read before either writes. A host that serializes pairing commands with a lock awaits it before taking the lock.
+
+A host need not learn of a revocation as it happens. After one, the scenarios require a heartbeat for the revoked registration to be rejected, and a host has learned of the revocation by the time its `heartbeat` call answers. From then on, a running attempt's `currentAuthority` is refused. A revocation between `admit` and `start` needs no heartbeat, because authority is read again there. Any outcome and reason the refusal table above pairs is accepted, and nothing may start.
 
 `pair` and `register` receive what you would parse from the wire, so parse it with the production parsers. Each caller has a verified `authority` and a made-up secret `proof`. `publicRecord` returns the summaries, errors and activity traces your host shows. Summaries must name each installation, errors must hold something after a refusal and traces must name each dispatched operation. The kit reads them, every answer and every rejection for the secrets it planted, and reads summaries for the credential handle.
 
 ### Hangs
 
 The kit keeps no deadline of its own. A call that never settles is reported, by the name of the step that made it, only when the `signal` you pass aborts. Without a signal, your test runner's limit is the only one, and it cannot name the step.
+
+Abort the signal from a timer that keeps the process alive, as the example does. The timer behind `AbortSignal.timeout` does not: in a plain Node script, a call that never settles then ends the process with exit code 13 before any step is named.
+
+The kit never waits, so it cannot see work a host starts later from a timer of its own. It counts effects when a scenario's last call answers, again after `publicRecord` and again after `dispose`.
 
 ### Scenarios
 
@@ -308,11 +319,11 @@ The kit keeps no deadline of its own. A call that never settles is reported, by 
 | `simultaneous-claims` | 1 | One identity holds the active binding | The other identity is not ok, sees no status and cannot register |
 | `session-replacement` | 1 | The replacement is live at the next generation | Old-generation heartbeats are rejected and its dispatch is `changed` |
 | `stale-heartbeat` | 1 | The Worker is live again after a newer heartbeat | A replay is `stale_sequence`, and past the freshness window dispatch is `offline` |
-| `lost-response` | 1 | The lost claim is active and the retried registration is live | A retried claim is `state` and a retransmitted heartbeat is `stale_sequence` |
+| `lost-response` | 1 | The lost claim is active and the retried registration is live | A retried claim is not ok and a retransmitted heartbeat is `stale_sequence` |
 | `transient-disconnection` | 1 | The same generation resumes with its sequence | Past the freshness window dispatch is `offline` |
 | `exact-reconnection-identity` | 1 | Only the live Worker echoing the live generation resumed | Dispatch to a replaced generation is `changed` |
-| `revocation-during-admission` | 0 | The binding is revoked and nothing started | Dispatch is `revoked`, and registration and heartbeat are rejected |
-| `revocation-during-execution` | 1 | The binding is revoked while one attempt had started | The running attempt reads its authority as `revoked` |
+| `revocation-during-admission` | 0 | The binding is revoked and nothing started | Dispatch is refused, and registration and heartbeat are rejected |
+| `revocation-during-execution` | 1 | The binding is revoked while one attempt had started | After a heartbeat the running attempt reads its authority as refused |
 | `cross-principal-refusal` | 1 | The first installation is untouched by the second owner and machine | Another principal dispatches as `revoked`, `grant_principal_mismatch` |
 | `redaction` | 1 | Summaries, errors and traces describe the work and hold no planted secret | Malformed and secret-shaped input is refused without being echoed |
 
