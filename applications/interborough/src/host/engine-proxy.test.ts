@@ -165,14 +165,24 @@ test('the relay preserves upstream redirects for the client instead of following
 });
 
 test('the relay answers 502 when the engine cannot be reached', async () => {
-  const released = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
-  const gone = released.url.origin;
-  await released.stop(true);
-  const relay = startRelay(gone);
+  const upstream = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data(socket) {
+        socket.end();
+      },
+    },
+  });
+  try {
+    const relay = startRelay(`http://127.0.0.1:${upstream.port}`);
+    const response = await fetch(new URL('/v1/anything', relay));
 
-  const response = await fetch(new URL('/v1/anything', relay));
-
-  expect(response.status).toBe(502);
+    expect(response.status).toBe(502);
+    expect(await response.text()).toBe('The engine did not answer.');
+  } finally {
+    upstream.stop(true);
+  }
 });
 
 test('the relay cancels a streaming upstream response when the downstream reader cancels', async () => {
