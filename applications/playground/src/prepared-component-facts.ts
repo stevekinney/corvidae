@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { DiscoveredComponent } from './discover.ts';
+import { PLAYGROUND_ROOT } from './playground-paths.ts';
 import type { ComponentManifest, ObjectShape, ValueShape } from './types.ts';
 
 const shape: z.ZodType<ValueShape | ObjectShape> = z.lazy(() =>
@@ -137,6 +138,8 @@ export async function componentDependencyIndex(
   return index;
 }
 
+const playgroundSource = join(PLAYGROUND_ROOT, 'src') + sep;
+
 /** Classify a batch without losing examples when a source edit arrives in the same window. */
 export function classifyComponentChanges(
   paths: ReadonlySet<string>,
@@ -197,7 +200,9 @@ export function classifyComponentChanges(
     }
     const owners = index.get(path);
     if (owners) for (const owner of owners) result.owners.add(owner);
-    else if (exampleHelper) result.other.add(path);
+    // The playground consumes component facts. Its own files still rebuild the document,
+    // but only a recorded dependency can make one an input to component analysis.
+    else if (exampleHelper || path.startsWith(playgroundSource)) result.other.add(path);
     else result.unknown = true;
   }
   return result;

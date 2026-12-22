@@ -69,6 +69,21 @@ test('token value edits keep the JSON type surface, while shape changes and mixe
   ).toEqual(new Set([token]));
 });
 
+test('a playground edit rebuilds its document without refreshing unrelated component types', () => {
+  const shell = join(import.meta.dirname, 'shell-app', 'theme-workbench.svelte');
+  const source = join(root, 'src/button/button.svelte');
+  const index = new Map([[source, new Set(['button'])]]);
+  const changed = classifyComponentChanges(new Set([shell]), false, index, []);
+  expect(changed.unknown).toBe(false);
+  expect(changed.owners.size).toBe(0);
+  expect(changed.other).toEqual(new Set([shell]));
+
+  const mixed = classifyComponentChanges(new Set([shell, source]), false, index, []);
+  expect(mixed.unknown).toBe(false);
+  expect(mixed.owners).toEqual(new Set(['button']));
+  expect(classifyComponentChanges(new Set([shell]), true, index, []).unknown).toBe(true);
+});
+
 test('keeps atomic example saves and helper changes out of component type analysis', () => {
   const exampleRoot = join(root, 'examples');
   const scenario = join(exampleRoot, 'button/examples/primary.example.svelte');
