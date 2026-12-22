@@ -228,11 +228,13 @@ function forwardedProps(ast: AST.Root, rest: string): ForwardedProps | undefined
  * Returns no bindings if the component does not use destructuring (e.g.
  * `const props: Props = $props()`).
  */
-export function extractPropsFromSvelteAst(source: string): {
+export function extractPropsFromSvelteAst(
+  source: string,
+  ast: AST.Root = parse(source, { filename: '__analyze__.svelte', modern: true }),
+): {
   bindings: RawPropEntry[];
   forwarded?: ForwardedProps;
 } {
-  const ast: AST.Root = parse(source, { filename: '__analyze__.svelte', modern: true });
   const instanceScript = ast.instance;
 
   // `AST.Root.instance` is typed `Script | null`, but `parse(..., { modern: true })`
