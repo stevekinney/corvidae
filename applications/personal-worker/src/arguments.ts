@@ -12,10 +12,13 @@ function usage(message: string): CommandFailure {
   return new CommandFailure(`${message} Run corvidae-worker --help.`, exitCodes.usage);
 }
 
-/** A flag is named back only when it looks like one, and never with its value. */
+/**
+ * A flag is named back only when it looks like one, and never with its value. After a single dash
+ * only one letter counts, because the rest of such a token can be an attached value.
+ */
 function flagName(token: string): string {
   const name = token.split('=', 1)[0] ?? '';
-  return /^--?[a-z][a-z-]{0,30}$/.test(name) ? ` ${name}` : '';
+  return /^(?:-[a-zA-Z]|--[a-z][a-z-]{0,30})$/.test(name) ? ` ${name}` : '';
 }
 
 /**

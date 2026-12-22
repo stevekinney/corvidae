@@ -78,6 +78,12 @@ describe('usage errors', () => {
     [['status', '--home='], '--home needs a path'],
     [['status', '--home', 'a', '--home=b'], '--home was given twice'],
     [['init', '--json'], '--json applies only to status'],
+    [['--nope=value'], 'Unknown flag --nope.'],
+    [['--nope=SECRET-MARKER'], 'Unknown flag --nope.'],
+    [['--token', 'SECRET-MARKER'], 'Unknown flag --token.'],
+    [['-x'], 'Unknown flag -x.'],
+    [['-pSECRET-MARKER'], 'Unknown flag.'],
+    [['-psecretvalue'], 'Unknown flag.'],
   ])('%j exits 64 and repeats no value', async (argumentList, message) => {
     const userHome = freshDirectory('usage');
     const result = await invoke(argumentList, { userHome });
@@ -85,6 +91,7 @@ describe('usage errors', () => {
     expect(result.code).toBe(64);
     expect(result.errors).toContain(message);
     expect(result.errors).not.toContain('SECRET');
+    expect(result.errors).not.toContain('value');
     expect(result.output).toBe('');
     expect(snapshot(userHome)).toEqual({});
   });

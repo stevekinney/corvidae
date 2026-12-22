@@ -78,6 +78,8 @@ describe('installation.json', () => {
   test.each(refused)('refuses %s and leaves it unchanged', async (_label, text, reason) => {
     const home = freshDirectory('refused');
     writeFileSync(join(home, 'installation.json'), text, { mode: 0o644 });
+    // Wider than the command would set it, so any tightening would show.
+    chmodSync(home, 0o755);
     const before = snapshot(home);
 
     expect(() => readInstallation(home)).toThrow(reason);
@@ -85,7 +87,7 @@ describe('installation.json', () => {
     expect(String(failure)).toContain(reason);
     expect(String(failure)).not.toContain('SECRET-MARKER');
     expect(snapshot(home)).toEqual(before);
-    expect(mode(home)).toBe(0o700);
+    expect(mode(home)).toBe(0o755);
   });
 
   test('refuses an installation that was moved', async () => {

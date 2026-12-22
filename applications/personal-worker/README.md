@@ -20,7 +20,7 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 | `init`    | Creates the installation, or reports the one already there. | First time    |
 | `status`  | Reports the installation and whether its Worker is running. | No            |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies only to `status`. The command never prompts and never reads standard input. Error messages go to standard error. They may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and they never repeat a file's contents or an unrecognized argument.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies only to `status`. The command never prompts and never reads standard input. Error messages go to standard error. They may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument and a file's contents are never repeated.
 
 ## Exit codes
 
@@ -63,7 +63,7 @@ It holds no secret. A secret, or a reference to one, belongs in a file of its ow
 
 ## Instance guard
 
-`instance.lock` in the home names the process holding it by its process identifier and start time, so a recycled identifier is not mistaken for the holder. A release removes only the releaser's own lock. A process that is not the holder never clears a live one; only a process taking the guard of the same home removes a stale one, under a reclaim guard, and `status` never changes it. A first initialization under the default root holds `initialization.lock` there, so a second one started at the same moment exits 3.
+`instance.lock` in the home names the process holding it by its process identifier and start time, so a recycled identifier is not mistaken for the holder. The start time is what `ps` prints in UTC, so changing the host's time zone does not make a running holder look stale. A release removes only the releaser's own lock. A process that is not the holder never clears a live one; only a process taking the guard of the same home removes a stale one, under a reclaim guard, and `status` never changes it. A first initialization under the default root holds `initialization.lock` there, so a second one started at the same moment exits 3.
 
 ## Adding a command
 

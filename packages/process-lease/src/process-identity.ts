@@ -22,10 +22,18 @@ export function processTableEnvironment(): Record<string, string | undefined> {
   return { ...environment, LC_ALL: 'C' };
 }
 
-/** The process's start time as `ps` reports it, or undefined when there is no such process. */
-export function processStartTime(pid: number): string | undefined {
+/**
+ * The process's start time as `ps` reports it, or undefined when there is no such process. It is
+ * printed in the host's time zone unless `timeZone` names another. A record that must still match
+ * after the host's zone changes names one, and every reader of that record names the same.
+ */
+export function processStartTime(
+  pid: number,
+  options: { readonly timeZone?: string } = {},
+): string | undefined {
+  const environment = processTableEnvironment();
   const result = Bun.spawnSync(['ps', '-o', 'lstart=', '-p', String(pid)], {
-    env: processTableEnvironment(),
+    env: options.timeZone === undefined ? environment : { ...environment, TZ: options.timeZone },
     stdout: 'pipe',
     stderr: 'ignore',
   });

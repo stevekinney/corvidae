@@ -47,18 +47,32 @@ async function run(
   return { code, output, errors };
 }
 
-function spawnHolder(lock: string, userHome: string) {
+function spawnHolder(lock: string, userHome: string, extra?: Record<string, string>) {
   return spawnWithHangGuard([process.execPath, holderScript, lock], {
-    env: environment(userHome),
+    env: environment(userHome, extra),
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'pipe',
   });
 }
 
+/**
+ * A `PATH` whose `ps` stands in for a host set to `zone`: it applies the zone only when its caller
+ * names none, as the system's zone does, and then runs the real `ps`.
+ */
+function pathOnHostIn(zone: string): Record<string, string> {
+  const directory = freshDirectory('zone');
+  writeFileSync(
+    join(directory, 'ps'),
+    `#!/bin/sh\n: "\${TZ:=${zone}}"\nexport TZ\nexec ${Bun.which('ps')} "$@"\n`,
+    { mode: 0o755 },
+  );
+  return { PATH: `${directory}:${dirname(process.execPath)}:/usr/bin:/bin` };
+}
+
 /** Starts a holder and waits until it has the guard. */
-async function hold(lock: string, userHome: string) {
-  const holder = spawnHolder(lock, userHome);
+async function hold(lock: string, userHome: string, extra?: Record<string, string>) {
+  const holder = spawnHolder(lock, userHome, extra);
   holders.push(holder);
   const reader = holder.stdout.getReader();
   const { value } = await reader.read();
@@ -185,10 +199,6 @@ const holder = await outcomeOf(
         output: `{"version":1,"installationId":"${installationId}","state":"running","pid":${first.pid}}\n`,
         errors: '',
       });
-      const elsewhere = await run(['status', '--json', '--home', home], userHome, {
-        extra: { TZ: 'Pacific/Auckland' },
-      });
-      expect(elsewhere.output).toBe(running.output);
       first.kill('SIGKILL');
       await first.exited;
       const stale = await run(['status', '--json', '--home', home], userHome);
@@ -202,6 +212,69 @@ const holder = await outcomeOf(
       void third.stdin.end();
       expect(await third.exited).toBe(0);
       await waitUntil(() => !readdirSync(home).includes('instance.lock'));
+    } finally {
+      await cleanUp();
+    }
+  },
+  undefined,
+  cleanUp,
+);
+
+const zoneChange = await outcomeOf(
+  async () => {
+    try {
+      const userHome = freshDirectory('zone-change');
+      const home = join(userHome, 'home');
+      const lock = join(home, 'instance.lock');
+      const initialized = await run(['init', '--home', home], userHome);
+      expect(initialized.code).toBe(0);
+      const before = pathOnHostIn('Pacific/Auckland');
+      const after = pathOnHostIn('Pacific/Honolulu');
+      const first = await hold(lock, userHome, before);
+      const held = readFileSync(lock, 'utf8');
+
+      const status = await run(['status', '--json', '--home', home], userHome, { extra: after });
+      expect(status.code).toBe(0);
+      expect(status.output).toContain(`"state":"running","pid":${first.pid}`);
+
+      const second = spawnHolder(lock, userHome, after);
+      holders.push(second);
+      const reader = second.stdout.getReader();
+      // It reports `ready` if it took the guard, and closes its output when it is refused.
+      const { done } = await reader.read();
+      expect(done).toBe(true);
+      expect(await new Response(second.stderr).text()).toContain('is held by running process');
+      expect(readFileSync(lock, 'utf8')).toBe(held);
+    } finally {
+      await cleanUp();
+    }
+  },
+  undefined,
+  cleanUp,
+);
+
+const invalid = await outcomeOf(
+  async () => {
+    try {
+      const userHome = freshDirectory('invalid');
+      const home = join(userHome, 'home');
+      mkdirSync(home, { mode: 0o700 });
+      const file = join(home, 'installation.json');
+      for (const [text, reason] of [
+        ['SECRET-MARKER {', 'is not valid JSON'],
+        ['{"version":2}\n', 'was written by a newer version'],
+      ] as const) {
+        writeFileSync(file, text);
+        const planted = snapshot(userHome);
+        for (const argumentList of [['status', '--json'], ['init']]) {
+          const result = await run([...argumentList, '--home', home], userHome);
+          expect(result.code).toBe(3);
+          expect(result.output).toBe('');
+          expect(result.errors).toContain(reason);
+          expect(result.errors).not.toContain('SECRET');
+        }
+        expect(snapshot(userHome)).toEqual(planted);
+      }
     } finally {
       await cleanUp();
     }
@@ -246,5 +319,7 @@ describe('corvidae-worker', () => {
   test('leaves one installation after concurrent starts on one home', () => rethrow(concurrent));
   test('keeps one live holder, reports it, and takes over once it is killed', () =>
     rethrow(holder));
+  test("keeps a live holder's guard when the host's time zone changes", () => rethrow(zoneChange));
+  test('refuses malformed and newer installations and leaves their bytes', () => rethrow(invalid));
   test('never prompts and never prints a credential it was handed', () => rethrow(noninteractive));
 });

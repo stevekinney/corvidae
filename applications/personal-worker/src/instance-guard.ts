@@ -51,7 +51,11 @@ function processLease() {
 async function processTableOf(options: GuardOptions): Promise<ProcessTable> {
   if (options.processTable !== undefined) return options.processTable;
   const { isProcessAlive, processStartTime } = await processLease();
-  return { isAlive: isProcessAlive, startTime: processStartTime };
+  // In UTC, so a holder recorded before the host changed zone still matches afterwards.
+  return {
+    isAlive: isProcessAlive,
+    startTime: (processIdentifier) => processStartTime(processIdentifier, { timeZone: 'UTC' }),
+  };
 }
 
 function parseGuard(path: string, text: string): GuardRecord {
