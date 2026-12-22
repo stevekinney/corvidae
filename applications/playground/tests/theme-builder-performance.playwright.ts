@@ -190,6 +190,8 @@ async function commitEdit(
     const read = () => root.style.getPropertyValue(property).trim();
     const before = read();
     const revision = pane.dataset.previewRevision;
+    const draft = document.querySelector<HTMLElement>('[data-testid="draft-ready"]')!;
+    const committed = Number(draft.dataset.draftRevision);
     const path = document.querySelector('[data-testid="selected-token-path"]')!.textContent!.trim();
     const row = document.querySelector(`[data-token-path="${path}"] [data-testid="row-value"]`)!;
     const input = document.querySelector<HTMLInputElement>(field)!;
@@ -215,17 +217,20 @@ async function commitEdit(
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const elapsed = performance.now() - start;
+    // A fitted palette can repeat the preceding solid. Completion is a committed draft,
+    // not another change to that one CSS property.
     while (
       !apply.disabled ||
       document.querySelector('[data-testid="palette-drawing"]') ||
       pane.dataset.previewRevision === revision ||
       pane.dataset.previewApplied !== 'true' ||
-      read() === before ||
+      document.querySelector('[data-testid="live-preview"]') ||
+      Number(draft.dataset.draftRevision) !== committed + 1 ||
       row.textContent?.trim() !== read()
     ) {
       if (performance.now() > deadline) {
         throw new Error(
-          `Did not commit ${path} = ${text}: row ${row.textContent}, preview ${read()}`,
+          `Did not commit ${path} = ${text}: draft ${committed} → ${draft.dataset.draftRevision}, row ${row.textContent}, preview ${read()}`,
         );
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));
