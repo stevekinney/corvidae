@@ -644,7 +644,10 @@ try {
   await emitLibrary(join(stage, 'src'), join(stage, 'lib'));
   await Bun.write(join(stage, 'dist/stylesheet.d.ts'), 'export {};\n');
   await copyFile(join(repositoryRoot, 'LICENSE'), join(stage, 'LICENSE'));
-  await copyFile(join(workspaceRoot, 'README.md'), join(stage, 'README.md'));
+  await copyFile(
+    join(workspaceRoot, name === 'chat' ? 'README.md' : 'README.public.md'),
+    join(stage, 'README.md'),
+  );
   if (isCinder) {
     await copyFile(join(workspaceRoot, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
     await copyFile(join(workspaceRoot, 'markup-reference.md'), join(stage, 'markup-reference.md'));
