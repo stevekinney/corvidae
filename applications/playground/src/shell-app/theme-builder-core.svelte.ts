@@ -108,6 +108,7 @@ export class ThemeBuilderCore {
   protected stopped = false;
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
+  #committing = 0;
   #liveRequest = 0;
   /** The last typed value's evaluation, for the commit that applies the same state to reuse. */
   #previewed: {
@@ -197,7 +198,9 @@ export class ThemeBuilderCore {
     if (draft === null) return;
     this.workbench.themeName = draft.envelope.name;
     this.workbench.previewIsLastValid = previewIsStale(draft);
-    this.workbench.setPersistence(saveIndicator(draft, this.persistence?.failure ?? null));
+    this.workbench.setPersistence(
+      saveIndicator(draft, this.persistence?.failure ?? null, this.#committing > 0),
+    );
   }
 
   // --- evaluation and the preview ---------------------------------------------------
@@ -424,8 +427,14 @@ export class ThemeBuilderCore {
 
   // --- commits ------------------------------------------------------------------------
 
+  /** Run transactions one at a time; the status reads unsaved while any of them is waiting. */
   #serialized<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.#commitQueue.then(work);
+    this.#committing += 1;
+    this.syncStatus();
+    const run = this.#commitQueue.then(work).finally(() => {
+      this.#committing -= 1;
+      this.syncStatus();
+    });
     this.#commitQueue = run.catch(() => undefined);
     return run;
   }

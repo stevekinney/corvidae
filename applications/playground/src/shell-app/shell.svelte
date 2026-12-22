@@ -32,6 +32,7 @@
       size="sm"
       iconOnly
       href={COLOR_TOKEN_ENTRY_HREF}
+      data-velveteen-reload
       aria-label="Edit color tokens"
       data-testid="color-token-panel-link"
     >

@@ -23,6 +23,7 @@
       "svelte": "./src/token-registry.ts",
       "default": "./src/token-registry.ts"
     },
+    "./chip/styles": "./src/styles/chip-entry.css",
     "./utilities.css": "./src/styles/token-utilities-entry.css",
     "./styles/index.css": "./src/styles/index.css",
     "./styles/json-highlight.css": "./src/styles/json-highlight.css",

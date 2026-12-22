@@ -78,6 +78,7 @@ export const releaseEntries = {
     './generator': backchannel.exports['./generator'],
     './internals': backchannel.exports['./internals'],
     './semantic-events': backchannel.exports['./semantic-events'],
+    './semantic-events-v2': backchannel.exports['./semantic-events-v2'],
     './worker-contracts': backchannel.exports['./worker-contracts'],
   },
   // `./provider` is a Svelte component with a hand-written declaration, so the manifest's

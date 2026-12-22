@@ -2058,9 +2058,10 @@
         <!-- The dock stays pinned to the bottom of the scrolling column, so the
              theme builder and the page controls never scroll out of reach. -->
         <div class="dx-nav__dock">
-          <!-- A plain link, not a client-side route: the theme builder is its own
-             document and bundle, so a documentation page imports none of it. -->
-          <a class="dx-nav__action" href="/theme-builder">
+          <!-- A document navigation, not a client-side route: the theme builder is its own
+             document and bundle, so a documentation page imports none of it, and the browser
+             holds its first paint for the builder's stylesheet. -->
+          <a class="dx-nav__action" href="/theme-builder" data-velveteen-reload>
             <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
             <span class="dx-nav__action-label">Theme builder</span>
           </a>
