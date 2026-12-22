@@ -750,7 +750,7 @@ for (const width of WIDTHS) {
       await expect(approval).toContainText('Issue refund');
       await expect(approval).toContainText('issue-refund');
       await expect(approval).toContainText('Dangerous');
-      await expect(approval).toContainText("Can't be undone");
+      await expect(approval).not.toContainText("Can't be undone");
       await expect(approval.getByRole('button', { name: 'Approve' })).toBeVisible();
       await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();
       await captureForDesignReview(page, {

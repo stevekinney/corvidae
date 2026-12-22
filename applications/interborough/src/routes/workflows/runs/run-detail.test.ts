@@ -303,7 +303,7 @@ describe('where a run came from', () => {
 });
 
 describe('a run parked on an approval (COR-2023 row 06e)', () => {
-  test('keeps approval context and the Chat link on a phone', async () => {
+  test.each([true, false])('keeps approval context with irreversible %s', async (irreversible) => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       matches: query === '(width < 640px)',
@@ -313,7 +313,7 @@ describe('a run parked on an approval (COR-2023 row 06e)', () => {
       addListener: () => {},
       removeListener: () => {},
     })) as unknown as typeof window.matchMedia;
-    const runId = 'run-refund';
+    const runId = irreversible ? 'run-refund' : 'run-refund-reversible';
     const reviewId = `approval:${runId}:call-1`;
     const task = taskFixture({
       id: runId,
@@ -340,7 +340,7 @@ describe('a run parked on an approval (COR-2023 row 06e)', () => {
                 type: 'approval',
                 message: 'Refund order 4471 for $42.00?',
                 risk: 'high',
-                irreversible: true,
+                irreversible,
                 consequence: 'Sends $42.00 back to the original card.',
                 operation: { kind: 'other' },
               },
@@ -362,7 +362,8 @@ describe('a run parked on an approval (COR-2023 row 06e)', () => {
       expect(approval?.textContent).toContain('Issue refund');
       expect(approval?.textContent).toContain('issue-refund');
       expect(approval?.textContent).toContain('Dangerous');
-      expect(approval?.textContent).toContain("Can't be undone");
+      if (irreversible) expect(approval?.textContent).toContain("Can't be undone");
+      else expect(approval?.textContent).not.toContain("Can't be undone");
       expect(approval?.textContent).toContain('Sends $42.00 back to the original card.');
 
       const message = await view.findByRole('link', { name: RUN_DETAIL_COPY.sendMessage.field });
