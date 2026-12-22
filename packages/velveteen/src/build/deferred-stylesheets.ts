@@ -111,13 +111,35 @@ export async function buildBrowser(
       await ensureStylesheets([${JSON.stringify(url)}], new AbortController().signal);`;
     for (const path of paths) modules.set(path, module);
   }
+  // Redirect the import edge, not the CSS loader. A package with sideEffects
+  // limited to CSS can discard JavaScript generated at the original path.
+  const imports = new Map<string, Map<string, string>>();
+  for (const [path, input] of Object.entries(analysis.metafile!.inputs)) {
+    for (const edge of input.imports) {
+      if (edge.kind !== "import-statement" || !edge.original) continue;
+      const module = modules.get(resolve(edge.path));
+      if (!module) continue;
+      const importer = resolve(path);
+      const redirects = imports.get(importer) ?? new Map<string, string>();
+      redirects.set(edge.original, module);
+      imports.set(importer, redirects);
+    }
+  }
+  const specifiers = new Set(
+    [...imports.values()].flatMap((edges) => [...edges.keys()]),
+  );
+  const filter = new RegExp(
+    "^(" +
+      [...specifiers].map((value) => RegExp.escape(value)).join("|") +
+      ")$",
+  );
   const plugin: Bun.BunPlugin = {
     name: "velveteen-deferred-styles",
     setup(build) {
-      build.onLoad({ filter: /\.css$/ }, ({ path }) => {
-        const module = modules.get(path);
-        if (module)
-          return { loader: "js", contents: `import ${JSON.stringify(module)}` };
+      build.onResolve({ filter }, ({ importer, path, kind }) => {
+        if (kind !== "import-statement") return;
+        const module = imports.get(importer)?.get(path);
+        if (module) return { path: module, namespace: "file" };
       });
     },
   };

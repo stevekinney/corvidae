@@ -392,7 +392,25 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
     const { routesDirectory } = await writeProductionFixture(project);
     await Bun.write(
       join(routesDirectory, "+page.svelte"),
-      '<script>import "./base.css";</script><button onclick={() => import("./panel.svelte")}>Open</button>',
+      '<script>import "./base.css";</script><button onclick={() => import("./panel.svelte")}>Open</button><button onclick={() => import("lazy-picker")}>Pick</button>',
+    );
+    const picker = join(project, "node_modules/lazy-picker");
+    await Bun.write(
+      join(picker, "package.json"),
+      JSON.stringify({
+        name: "lazy-picker",
+        main: "index.js",
+        type: "module",
+        sideEffects: ["**/*.css"],
+      }),
+    );
+    await Bun.write(
+      join(picker, "index.js"),
+      'import "./picker.css";export const label="picker";',
+    );
+    await Bun.write(
+      join(picker, "picker.css"),
+      ".lazy-picker { display: grid }",
     );
     await Bun.write(
       join(routesDirectory, "base.css"),
@@ -435,16 +453,19 @@ test("deferred CSS follows the dynamic module and leaves common styles eager", a
     const deferred = manifest.assets.filter((a) =>
       a.url.startsWith("/app/_assets/deferred/"),
     );
-    expect(deferred).toHaveLength(1);
+    expect(deferred).toHaveLength(2);
     const scripts = await Promise.all(
       manifest.assets
         .filter((a) => a.url.endsWith(".js"))
         .map((a) => read(a.url)),
     );
-    expect(scripts.some((script) => script.includes(deferred[0]!.url))).toBe(
-      true,
-    );
-    const css = await read(deferred[0]!.url);
+    for (const sheet of deferred)
+      expect(scripts.some((script) => script.includes(sheet.url))).toBe(true);
+    const css = (
+      await Promise.all(deferred.map((sheet) => read(sheet.url)))
+    ).join("");
+    expect(css).toContain(".lazy-picker");
+    expect(initial).not.toContain(".lazy-picker");
     expect(css).toContain("23px");
     expect(css).toContain("data:image/svg+xml");
     expect(css).not.toContain(".always-visible");
