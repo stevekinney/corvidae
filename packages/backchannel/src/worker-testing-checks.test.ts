@@ -33,7 +33,7 @@ const refusingAs = (refusal: object): Make =>
   changing((subject) => ({
     dispatch: async (request, attempt) => {
       const result = await subject.dispatch(request, attempt);
-      return result.dispatched ? result : ({ ...result, ...refusal } as typeof result);
+      return result.dispatched ? result : { ...result, ...refusal };
     },
   }));
 
@@ -53,9 +53,7 @@ const registering = (
   changing((subject) => ({
     register: async (request, caller) => {
       const answer = await subject.register(request, caller);
-      return answer.outcome === 'accepted'
-        ? ({ ...answer, ...change(answer) } as typeof answer)
-        : answer;
+      return answer.outcome === 'accepted' ? { ...answer, ...change(answer) } : answer;
     },
   }));
 

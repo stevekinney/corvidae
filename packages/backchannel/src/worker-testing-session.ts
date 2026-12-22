@@ -313,7 +313,7 @@ export function createSession(
     const refuse = world.dispatching(request, attempt);
     return subject.dispatch(request, attempt).then(
       (result) => {
-        if (result?.dispatched === false) refuse();
+        if (!(result?.dispatched ?? true)) refuse();
         return { result: result as DispatchOutcome, error: undefined };
       },
       (error: unknown) => ({ result: undefined, error }),
