@@ -248,7 +248,7 @@ describe('targeted-unit.sh', () => {
     expectDeadline(call!);
     expect(call?.argumentsList).toContain('--reporter=junit');
     expect(reporterOutput(call!.argumentsList)).toBe(true);
-    expect(call?.argumentsList.slice(-2)).toEqual(['scripts/a.test.ts', 'b']);
+    expect(call?.argumentsList.slice(-2)).toEqual(['./scripts/a.test.ts', './b']);
   });
 
   test('an isolated workspace lane runs in its workspace with the deadline, conditions and config', () => {
@@ -258,7 +258,7 @@ describe('targeted-unit.sh', () => {
     expect(call?.argumentsList).toContain('--isolate');
     expect(call?.argumentsList).toContain('--config=./bunfig.ui.toml');
     expect(call?.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
-    expect(call?.argumentsList.at(-1)).toBe('src/a.test.ts');
+    expect(call?.argumentsList.at(-1)).toBe('./src/a.test.ts');
     expect(reporterOutput(call!.argumentsList)).toBe(true);
   });
 
@@ -269,7 +269,7 @@ describe('targeted-unit.sh', () => {
     expect(call?.argumentsList).not.toContain('--isolate');
     expect(call?.argumentsList.some((argument) => argument.startsWith('--config='))).toBe(false);
     expect(call?.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
-    expect(call?.argumentsList.at(-1)).toBe('x.test.ts');
+    expect(call?.argumentsList.at(-1)).toBe('./x.test.ts');
   });
 
   test('the Bureau SDK lane runs without browser conditions, as its own test script does', () => {
@@ -279,7 +279,7 @@ describe('targeted-unit.sh', () => {
     expect(call.directory).toBe(join(repositoryRoot, 'packages', 'bureau-sdk'));
     expectDeadline(call);
     expect(call.argumentsList).not.toContain('--conditions');
-    expect(call.argumentsList.at(-1)).toBe('scripts/generate.test.ts');
+    expect(call.argumentsList.at(-1)).toBe('./scripts/generate.test.ts');
   });
 
   test('the Interborough host lane runs under the default config and the UI lane under the UI config', () => {

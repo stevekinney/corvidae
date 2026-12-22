@@ -44,6 +44,11 @@ fi
 if [ "$manifest" = 1 ]; then
   bun components/examples/browser/fixture-support/scripts/prepare-manifest.ts
 fi
+# Bun treats bare paths as substring filters. Resolve each selection from the lane's
+# working directory so scripts/ cannot pull in another workspace's scripts/.
+for index in "${!paths[@]}"; do
+  paths[$index]="./${paths[$index]#./}"
+done
 if [ "$UNIT_WORKSPACE" = . ]; then
   bun_test "${reporter[@]}" "${exclude[@]}" "${paths[@]}"
   exit
@@ -53,7 +58,7 @@ config=()
 if [ -z "$UNIT_CONFIG" ] && [ "$UNIT_WORKSPACE" = applications/interborough ]; then
   host=0
   for path in "${paths[@]}"; do
-    case "$path" in src/host|src/host/*|fixtures|fixtures/*) host=1 ;; esac
+    case "${path#./}" in src/host|src/host/*|fixtures|fixtures/*) host=1 ;; esac
   done
   if [ "$host" = 0 ]; then UNIT_CONFIG=./bunfig.ui.toml; fi
   if [ "$host" = 1 ]; then echo "::notice::host-lane paths run under the default bunfig; dispatch UI tests separately with unit_config=./bunfig.ui.toml"; fi
