@@ -338,11 +338,11 @@ test('a toggle wrapped under a long label stays on the end edge', async ({ compo
         element.firstElementChild!.getBoundingClientRect().bottom,
     );
     expect(wrapped, direction).toBe(true);
-    expect(Math.abs(await toggleGap(page, 'narrow')), direction).toBeLessThanOrEqual(TOLERANCE);
-    const ring = await ringRoom(page, 'narrow');
+    expect(Math.abs(await toggleGap(page, 'wide')), direction).toBeLessThanOrEqual(TOLERANCE);
+    const ring = await ringRoom(page, 'wide');
     expect(ring.focused, direction).toBe(true);
-    expect(ring.toFrame, direction).toBeGreaterThan(0);
-    expect(ring.toLabel, direction).toBeGreaterThan(0);
+    expect(ring.toFrame, `${direction} frame`).toBeGreaterThan(0);
+    expect(ring.toLabel, `${direction} label`).toBeGreaterThan(0);
   }
 });
 
