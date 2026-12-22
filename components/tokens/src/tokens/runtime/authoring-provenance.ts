@@ -63,23 +63,6 @@ type Located = {
   groups: Array<{ path: string; group: TokenGroup }>;
 };
 
-/** Walks a document to a token path, collecting the groups on the way (a `$root` shares its group's path). */
-function locate(root: TokenDocument, path: string): Located {
-  const groups: Located['groups'] = [{ path: '', group: root }];
-  let current: unknown = root;
-  let prefix = '';
-  for (const segment of path === '' ? [] : path.split('.')) {
-    if (!isNode(current)) return { token: undefined, groups };
-    current = ownEntry(current, segment);
-    prefix = prefix ? `${prefix}.${segment}` : segment;
-    if (isNode(current) && !isTokenNode(current))
-      groups.push({ path: prefix, group: asGroup(current) });
-  }
-  if (isTokenNode(current)) return { token: current, groups };
-  if (isNode(current) && isTokenNode(current['$root'])) return { token: current['$root'], groups };
-  return { token: undefined, groups };
-}
-
 function cinderOf(token: DesignToken | undefined): Node | undefined {
   const own = token?.$extensions?.['com.lostgradient.cinder'];
   return isNode(own) ? own : undefined;
@@ -132,6 +115,35 @@ export function traceProvenance(
   stack: readonly ProvenanceLayerInput[],
   options: TraceOptions = {},
 ): Map<string, TokenContextProvenance> {
+  // Ancestors are revisited for every descendant. Keep their own-property views
+  // for this trace only: callers may edit the same documents before the next one.
+  const groupSnapshots = new WeakMap<Node, TokenGroup>();
+  function groupSnapshot(node: Node): TokenGroup {
+    const previous = groupSnapshots.get(node);
+    if (previous !== undefined) return previous;
+    const group = asGroup(node);
+    groupSnapshots.set(node, group);
+    return group;
+  }
+
+  /** Walks a document to a token path, collecting the groups on the way (a `$root` shares its group's path). */
+  function locate(root: TokenDocument, path: string): Located {
+    const groups: Located['groups'] = [{ path: '', group: root }];
+    let current: unknown = root;
+    let prefix = '';
+    for (const segment of path === '' ? [] : path.split('.')) {
+      if (!isNode(current)) return { token: undefined, groups };
+      current = ownEntry(current, segment);
+      prefix = prefix ? `${prefix}.${segment}` : segment;
+      if (isNode(current) && !isTokenNode(current))
+        groups.push({ path: prefix, group: groupSnapshot(current) });
+    }
+    if (isTokenNode(current)) return { token: current, groups };
+    if (isNode(current) && isTokenNode(current['$root']))
+      return { token: current['$root'], groups };
+    return { token: undefined, groups };
+  }
+
   const documents = stack.map((layer) => layer.content);
   const merged = mergeAndExpandExtends(documents);
   const finalEntries = new Map<string, CorpusEntry>();

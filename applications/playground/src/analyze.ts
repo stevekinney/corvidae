@@ -1076,20 +1076,30 @@ function getSharedProject(packageRoot: string): Project {
       compilerOptions: { types: [] },
       // Analyze workspace source consistently: a prior declarations build must not make the
       // checker prefer an exports.types path while the alias reader above still reads source.
-      resolutionHost: (host, compilerOptions) => ({
-        resolveModuleNames: (moduleNames, containingFile) =>
-          moduleNames.map((moduleSpecifier) => {
-            const sourcePath = isSourceTypeModule(moduleSpecifier)
-              ? resolveRelativeTypeModule(containingFile, moduleSpecifier)
-              : undefined;
-            return ts.resolveModuleName(
-              sourcePath ?? moduleSpecifier,
-              containingFile,
-              compilerOptions(),
-              host,
-            ).resolvedModule;
-          }),
-      }),
+      resolutionHost: (host, compilerOptions) => {
+        // Each component creates a new program. Share TypeScript's resolution results within
+        // this package only; resetProject drops them along with the project's source files.
+        const resolutionCache = ts.createModuleResolutionCache(
+          packageRoot,
+          ts.sys.useCaseSensitiveFileNames ? (path) => path : (path) => path.toLowerCase(),
+          compilerOptions(),
+        );
+        return {
+          resolveModuleNames: (moduleNames, containingFile) =>
+            moduleNames.map((moduleSpecifier) => {
+              const sourcePath = isSourceTypeModule(moduleSpecifier)
+                ? resolveRelativeTypeModule(containingFile, moduleSpecifier)
+                : undefined;
+              return ts.resolveModuleName(
+                sourcePath ?? moduleSpecifier,
+                containingFile,
+                compilerOptions(),
+                host,
+                resolutionCache,
+              ).resolvedModule;
+            }),
+        };
+      },
     });
     sharedProjects.set(packageRoot, project);
     projectCreationCount += 1;

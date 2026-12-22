@@ -24,26 +24,29 @@ function componentPath(name: string): string {
 // ---------------------------------------------------------------------------
 
 describe('analyzeComponent — button.svelte', () => {
-  it('returns the correct name and kebabName', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  let manifest: Awaited<ReturnType<typeof analyzeComponent>>;
+
+  beforeAll(async () => {
+    manifest = await analyzeComponent(componentPath('button'));
+  });
+
+  it('returns the correct name and kebabName', () => {
     expect(manifest.name).toBe('Button');
     expect(manifest.kebabName).toBe('button');
   });
 
-  it('sets importPath correctly', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('sets importPath correctly', () => {
     expect(manifest.importPath).toBe('@lostgradient/cinder');
   });
 
   it('accepts a package-specific public import path', async () => {
-    const manifest = await analyzeComponent(componentPath('button'), {
+    const customManifest = await analyzeComponent(componentPath('button'), {
       importPath: '@example/components/button',
     });
-    expect(manifest.importPath).toBe('@example/components/button');
+    expect(customManifest.importPath).toBe('@example/components/button');
   });
 
-  it('includes a variant prop as a select control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a variant prop as a select control', () => {
     const variant = manifest.props.find((p) => p.name === 'variant');
     expect(variant).toBeDefined();
     expect(variant?.control.kind).toBe('select');
@@ -55,37 +58,32 @@ describe('analyzeComponent — button.svelte', () => {
     }
   });
 
-  it('includes a size prop as a select control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a size prop as a select control', () => {
     const size = manifest.props.find((p) => p.name === 'size');
     expect(size).toBeDefined();
     expect(size?.control.kind).toBe('select');
   });
 
-  it('includes a loading prop as a boolean control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a loading prop as a boolean control', () => {
     const loading = manifest.props.find((p) => p.name === 'loading');
     expect(loading).toBeDefined();
     expect(loading?.control.kind).toBe('boolean');
   });
 
-  it('includes a fullWidth prop as a boolean control', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('includes a fullWidth prop as a boolean control', () => {
     const fullWidth = manifest.props.find((p) => p.name === 'fullWidth');
     expect(fullWidth).toBeDefined();
     expect(fullWidth?.control.kind).toBe('boolean');
   });
 
-  it('does not include the class prop', async () => {
-    const manifest = await analyzeComponent(componentPath('button'));
+  it('does not include the class prop', () => {
     expect(manifest.props.find((p) => p.name === 'class')).toBeUndefined();
   });
 
-  it('file is the repository-relative POSIX path, so the export never names the checkout', async () => {
+  it('file is the repository-relative POSIX path, so the export never names the checkout', () => {
     // The manifest is published in `/api/manifest/<name>`, `/api/documentation/<name>`, and every
     // page's inline payload, so an absolute path would make the export depend on (and reveal)
     // the directory it was built in.
-    const manifest = await analyzeComponent(componentPath('button'));
     expect(manifest.file).toBe('components/button/src/components/button/button.svelte');
   });
 });
@@ -482,6 +480,41 @@ describe('shared ts-morph project', () => {
     // A reset between runs must not change the output: no stale source files
     // accumulate on the shared project, so the second run reproduces the first.
     expect(second).toEqual(first);
+  });
+
+  it('resolves a changed type import after the project resets', async () => {
+    const component = join(lightweightComponentsDir, 'alpha', 'alpha.svelte');
+    const source = await Bun.file(component).text();
+    const types = join(lightweightComponentsDir, 'alpha', 'tone.ts');
+    try {
+      await Bun.write(
+        component,
+        source
+          .replace(
+            'export type AlphaProps',
+            "import type { Tone } from './tone.ts';\n  export type AlphaProps",
+          )
+          .replace("'neutral' | 'accent'", 'Tone'),
+      );
+      await Bun.write(types, "export type Tone = 'neutral' | 'accent';");
+      resetProject();
+      const original = await analyzeComponent(component);
+      expect(original.props[0]?.control).toMatchObject({
+        kind: 'select',
+        options: ['neutral', 'accent'],
+      });
+      await Bun.write(types, "export type Tone = 'neutral' | 'danger';");
+      resetProject();
+      const changed = await analyzeComponent(component);
+      expect(changed.props[0]?.control).toMatchObject({
+        kind: 'select',
+        options: ['neutral', 'danger'],
+      });
+    } finally {
+      await Bun.write(component, source);
+      rmSync(types, { force: true });
+      resetProject();
+    }
   });
 
   it('returns identical cached manifests across two runs without a reset', async () => {
