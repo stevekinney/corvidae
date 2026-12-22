@@ -88,17 +88,35 @@ corvidae-worker disconnect --provider chatgpt
 
 `connect --provider openai` takes an API key from a prompt without echo, from `--key-stdin` or from `--key-fd <n>`, never from an argument. It does not call the provider; `models` is what proves the key.
 
-`connections` reports `not_connected`, `connected` or `reauthorize_required` for each provider. The last covers a credential that expired or was revoked and a command that died half way: `connect` finishes it and `disconnect` removes it. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
+`connections` reports each provider on its own, from what is stored here; it does not ask the provider. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
+
+| State | Meaning | What to do |
+| --- | --- | --- |
+| `not_connected` | Nothing is connected. | `connect` |
+| `connected` | A credential is stored, and the provider has not refused it. |  |
+| `reauthorize_required` | It expired, was revoked or refused, or a command died half way. | `connect` or `disconnect`; `refresh` also renews a refused ChatGPT credential |
+| `unreadable` | Its record is damaged. | `disconnect` removes it, then `connect` |
+| `newer_version` | A newer version wrote it. Nothing here replaces or removes it. | Use that version |
+
+A damaged sealing key or connection state makes both providers `unreadable`. `disconnect` then removes the whole connection home, both providers with it, and says so.
 
 With `--json`, `connections`, `models` and `disconnect` print these:
 
 ```json
 { "version": 1, "connections": [{ "provider": "chatgpt", "state": "connected" }] }
 { "version": 1, "provider": "openai", "billing": "api-key", "models": ["…"] }
-{ "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed" }
+{ "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed", "requestSent": true, "removedEveryConnection": false }
 ```
 
-`billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. A failure prints no JSON: its exit code and `(reason: …)` say what happened.
+`billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. `requestSent` says whether a revocation request was sent at all. A failure prints no JSON: its exit code and `(reason: …)` say what happened.
+
+### What a sign-out can and cannot claim
+
+`remoteRevocation` is `confirmed` only when the issuer confirmed revoking what is stored here and this home knows of no newer token. Before any token request leaves, the home notes it; the note goes when the issuer refuses the request or its answer is saved. So a request with no answer, an answer that could not be saved (`refresh` and `models` then exit 6), or a process killed in between makes a later `disconnect` report `unconfirmed`. A renewal that is saved afterwards settles it.
+
+Some tokens cannot be revoked from here, and the command says the provider may still hold them: one from a sign-in as another account, and one for a code the issuer had accepted when `--timeout` ended the request. A sign-in that is replaced by a later one is not revoked either.
+
+A sign-in that outlasts `--timeout` never succeeds. What it was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection.
 
 ### Where a model account is permitted
 
@@ -125,7 +143,7 @@ Off until `capability --share`. `capability` then prints one JSON object with th
 }
 ```
 
-`generation` names the credentials and policy the summary describes. After a renewal an earlier summary is stale and has to be produced again, while the opt-in stands. Connecting, disconnecting, a change of policy and `capability --withdraw` end the opt-in.
+A credential the provider refused is left out until it is renewed or replaced. `generation` names the credentials and policy the summary describes. After a renewal an earlier summary is stale and has to be produced again, while the opt-in stands. Connecting, disconnecting, a change of policy and `capability --withdraw` end the opt-in.
 
 ### Connection files
 

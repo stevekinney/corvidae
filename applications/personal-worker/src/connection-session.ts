@@ -6,6 +6,8 @@
 import {
   createChatgptAccount,
   createChatgptSignIn,
+  hostRecordKey,
+  parseAccountPointer,
   type AccountCallbackListener,
   type ChatgptAccount,
   type CredentialStore,
@@ -14,13 +16,17 @@ import {
 import { sha256HexSync } from '@lostgradient/cryptography';
 import { SIGN_IN_FIXED_SLOTS } from '@lostgradient/model-connections/sign-in-store';
 
-import type { ConnectionHome } from './connection-home.ts';
+import { conditionOf, type ConnectionHome, type RecordCondition } from './connection-home.ts';
 import { connectionIdOfProvider, eligibilityOf } from './connection-policy.ts';
 import type { ConnectionEntry, ProviderName } from './connection-records.ts';
 import { ConnectionRefusal } from './connection-refusal.ts';
 import { detectHostProfile, type HostProbes } from './host-profile.ts';
+import type { IssuerExchanges } from './issuer-exchanges.ts';
 
 const applicationName = 'Corvidae personal Worker';
+
+/** The store key of the account pointer: the shared workflow's default. */
+export const accountPointerKey = 'chatgpt-account';
 
 export type ConnectionPorts = {
   /** Reaches the issuer and the provider. */
@@ -31,9 +37,12 @@ export type ConnectionPorts = {
   readonly now?: (() => number) | undefined;
   /** Runs after each durable write. For tests, which end the process there. */
   readonly afterWrite?: (() => void) | undefined;
+  /** Runs before each record write. For tests, which make one fail there. */
+  readonly beforeWrite?: (() => void) | undefined;
 };
 
-export type HeldState = 'not_connected' | 'connected' | 'reauthorize_required';
+export type HeldState =
+  'not_connected' | 'connected' | 'reauthorize_required' | 'unreadable' | 'newer_version';
 
 export function isPermitted(ports: ConnectionPorts): boolean {
   return detectHostProfile(ports.probes) === 'personal-machine';
@@ -61,12 +70,14 @@ export function entryOf(home: ConnectionHome, provider: ProviderName): Connectio
 /**
  * The sign-in store, which notes a registration before its credential is written, so a sign-out
  * finds a credential whose sign-in died before it was named. `removing` is a sign-out, which must
- * work on any profile.
+ * work on any profile. A credential the issuer just answered with is written again if the first
+ * write fails, while it is still in memory.
  */
 function journaledStore(
   home: ConnectionHome,
   ports: ConnectionPorts,
   removing: boolean,
+  exchanges: IssuerExchanges | undefined,
 ): CredentialStore {
   const { signInStore } = home;
   return {
@@ -76,7 +87,21 @@ function journaledStore(
       if (!Object.hasOwn(SIGN_IN_FIXED_SLOTS, key) && !state.clients.includes(key))
         await home.save({ ...state, clients: [...state.clients, key] });
       if (!removing) requirePermitted(ports, 'chatgpt');
-      return signInStore.write(key, value, expectedRevision);
+      const issued = exchanges?.awaits(key) === true;
+      let written;
+      try {
+        written = await signInStore.write(key, value, expectedRevision);
+      } catch (error) {
+        if (!issued) throw error;
+        try {
+          written = await signInStore.write(key, value, expectedRevision);
+        } catch (again) {
+          exchanges?.lose();
+          throw again;
+        }
+      }
+      if (written.ok) await exchanges?.saved(key, written.revision);
+      return written;
     },
     savePending: (state, value, expiresAt) => signInStore.savePending(state, value, expiresAt),
     takePending: (state) => signInStore.takePending(state),
@@ -87,7 +112,25 @@ export type AccountOptions = {
   readonly removing?: boolean;
   readonly listen?: (options: { signal: AbortSignal }) => Promise<AccountCallbackListener>;
   readonly renewalWindowMilliseconds?: number;
+  /** What the command notes its token requests in. Required by anything that reaches the issuer. */
+  readonly exchanges?: IssuerExchanges;
+  /** Whether the host has stopped admitting this command's sign-in. */
+  readonly refused?: () => boolean;
 };
+
+function issuerFetch(
+  ports: ConnectionPorts,
+  exchanges: IssuerExchanges | undefined,
+): FetchImplementation {
+  if (exchanges === undefined) return guardedFetch(ports);
+  // The profile is read before the note is written and again as the request leaves.
+  const guarded = guardedFetch(ports);
+  const noted = exchanges.fetch(guarded);
+  return async (input, init) => {
+    requirePermitted(ports);
+    return noted(input, init);
+  };
+}
 
 export function chatgptAccount(
   home: ConnectionHome,
@@ -97,8 +140,8 @@ export function chatgptAccount(
   const removing = options.removing === true;
   return createChatgptAccount({
     scope: { owner: home.owner, installation: home.owner },
-    store: journaledStore(home, ports, removing),
-    fetch: guardedFetch(ports),
+    store: journaledStore(home, ports, removing, options.exchanges),
+    fetch: issuerFetch(ports, options.exchanges),
     applicationName,
     ...(ports.now === undefined ? {} : { now: ports.now }),
     ...(options.renewalWindowMilliseconds === undefined
@@ -108,7 +151,8 @@ export function chatgptAccount(
       owner: home.owner,
       installation: home.owner,
       epoch: `revision-${home.state().revision}`,
-      revoked: false,
+      // A refused sign-in can still be signed out: the workflow admits that for a revoked scope.
+      revoked: options.refused?.() === true,
       deploymentAvailable: removing || isPermitted(ports),
     }),
     listen: options.listen ?? (() => Promise.reject(new Error('This command starts no sign-in.'))),
@@ -116,10 +160,14 @@ export function chatgptAccount(
 }
 
 /** The sign-in package over the same records, for a registration the account pointer does not name. */
-export function chatgptRegistrations(home: ConnectionHome, ports: ConnectionPorts) {
+export function chatgptRegistrations(
+  home: ConnectionHome,
+  ports: ConnectionPorts,
+  exchanges?: IssuerExchanges,
+) {
   return createChatgptSignIn({
-    store: journaledStore(home, ports, true),
-    fetch: guardedFetch(ports),
+    store: journaledStore(home, ports, true, exchanges),
+    fetch: issuerFetch(ports, exchanges),
     applicationName,
     ...(ports.now === undefined ? {} : { now: ports.now }),
   });
@@ -133,6 +181,41 @@ export async function holdsTokens(home: ConnectionHome, ports: ConnectionPorts):
     if (session?.signedIn === true) return true;
   }
   return false;
+}
+
+export type ChatgptRecords = {
+  readonly pointer: RecordCondition;
+  /** The account the pointer names, when it can be read. */
+  readonly clients: ReadonlyMap<string, RecordCondition>;
+  /** Whether any of them, or the host record, belongs to a newer version. */
+  readonly newer: boolean;
+};
+
+/** The condition of every record a ChatGPT connection is made of. */
+export async function chatgptRecords(
+  home: ConnectionHome,
+  ports: ConnectionPorts,
+): Promise<ChatgptRecords> {
+  const signIn = chatgptRegistrations(home, ports);
+  const { signInStore } = home;
+  const pointer = await conditionOf(
+    signInStore,
+    accountPointerKey,
+    (value) => parseAccountPointer(value).ok,
+  );
+  const clients = new Map<string, RecordCondition>();
+  for (const client of home.state().clients)
+    clients.set(
+      client,
+      await conditionOf(signInStore, client, () =>
+        signIn.getSession(client).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    );
+  const host = await conditionOf(signInStore, hostRecordKey);
+  return { pointer, clients, newer: [pointer, host, ...clients.values()].includes('newer') };
 }
 
 /** Whether the shared rules admit the connection as it is recorded: it has a current selection. */
@@ -151,12 +234,35 @@ async function isSelected(
   return decision.eligible;
 }
 
-/** What the installation holds for a provider, from its records alone. */
+/** Whether the provider refused the credential that is stored now. */
+async function isRejected(home: ConnectionHome, provider: ProviderName): Promise<boolean> {
+  const refused = home.state().rejected.filter((each) => each.provider === provider);
+  if (refused.length === 0) return false;
+  const generation = await home.credentialRevision(provider);
+  return refused.some((each) => each.generation === generation);
+}
+
+/**
+ * What the installation holds for a provider, from its records alone. `renewing` asks whether the
+ * credential can be renewed, which a refused one still can.
+ */
 export async function heldState(
   home: ConnectionHome,
   ports: ConnectionPorts,
   provider: ProviderName,
+  renewing = false,
 ): Promise<HeldState> {
+  // Judged first, so one record that cannot be read says so instead of failing the command.
+  if (provider === 'openai') {
+    const condition = await home.apiKeyCondition();
+    if (condition === 'newer') return 'newer_version';
+    if (condition === 'damaged') return 'unreadable';
+  } else {
+    const records = await chatgptRecords(home, ports);
+    if (records.newer) return 'newer_version';
+    if (records.pointer === 'damaged' || [...records.clients.values()].includes('damaged'))
+      return 'unreadable';
+  }
   const entry = entryOf(home, provider);
   let complete: boolean;
   let secret: boolean;
@@ -171,5 +277,6 @@ export async function heldState(
   }
   if (entry === undefined) return secret ? 'reauthorize_required' : 'not_connected';
   if (!complete) return 'reauthorize_required';
+  if (!renewing && (await isRejected(home, provider))) return 'reauthorize_required';
   return (await isSelected(home, ports, entry)) ? 'connected' : 'reauthorize_required';
 }

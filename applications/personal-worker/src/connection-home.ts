@@ -3,7 +3,7 @@
  * whose records are sealed and bound to this installation. A writer holds that home's lock, under
  * the instance guard its command already holds.
  */
-import { lstatSync } from 'node:fs';
+import { lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { openLocalBungalow, type Bungalow } from '@lostgradient/bungalow';
@@ -30,6 +30,8 @@ import {
 
 import {
   emptyConnectionsState,
+  isNewerVersion,
+  NewerRecord,
   parseApiKeyRecord,
   parseConnectionsState,
   parseSealingKeyRecord,
@@ -48,6 +50,58 @@ export const connectionSources: Readonly<Record<ProviderName, ConnectionSource>>
   openai: { provider: 'openai', kind: 'api-key', reference: 'openai-api-key' },
 };
 
+/**
+ * The sealing key or the connection state cannot be read, so nothing stored under them can be.
+ * `disconnect` is the way out.
+ */
+export class UnreadableConnections extends CommandFailure {
+  constructor() {
+    super(
+      'The stored connections cannot be read: the sealing key or the connection state is damaged. Run disconnect to remove them, then connect again.',
+    );
+    this.name = 'UnreadableConnections';
+  }
+}
+
+/** Removes the whole connection home, for one that can no longer be read. */
+export function removeConnectionHome(installation: Installation): void {
+  rmSync(join(installation.home, directoryName), { recursive: true, force: true });
+}
+
+/** What replaces a record that had to be removed unread: the package reads it as no account. */
+export const removedRecord = { version: 1, removed: true } as const;
+
+/** Whether a stored record can be read, was removed, is damaged or belongs to a newer version. */
+export type RecordCondition = 'absent' | 'readable' | 'damaged' | 'newer';
+
+type RecordStore = Pick<SealedCredentialStore, 'read' | 'write'>;
+
+/** `isValid` judges a version 1 value that opened. */
+export async function conditionOf(
+  store: RecordStore,
+  key: string,
+  isValid: (value: unknown) => boolean | Promise<boolean> = () => true,
+): Promise<RecordCondition> {
+  const stored = await store.read(key);
+  if (stored === undefined) return 'absent';
+  const { value } = stored;
+  if (typeof value !== 'object' || value === null) {
+    try {
+      // A revision no record has: the store refuses a newer envelope first, and writes nothing.
+      await store.write(key, removedRecord, 'probe');
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code === 'unsupported-version') return 'newer';
+      // A reader cannot ask, so it takes the record for damaged; a writer asks before removing.
+      if (code !== 'read-only') throw error;
+    }
+    return 'damaged';
+  }
+  if (isNewerVersion(value)) return 'newer';
+  if ((value as { removed?: unknown }).removed === true) return 'absent';
+  return (await isValid(value)) ? 'readable' : 'damaged';
+}
+
 export type ConnectionHome = {
   readonly bungalow: Bungalow;
   /** The installation, which owns every record. */
@@ -59,6 +113,8 @@ export type ConnectionHome = {
   readApiKey(): Promise<string | null>;
   /** Replaces the stored API key; `null` removes it. `confirm` runs just before the write. */
   writeApiKey(apiKey: string | null, confirm?: () => void): Promise<void>;
+  /** Whether the API key record can be read. */
+  apiKeyCondition(): Promise<RecordCondition>;
   /** The revisions of the sealed records that hold the credential: they change with every renewal. */
   credentialRevision(provider: ProviderName): Promise<string>;
   /** The state as last read or written here. The instance guard keeps every other writer out. */
@@ -72,6 +128,8 @@ export type ConnectionHomeOptions = {
   readonly access: 'read' | 'write';
   /** Runs after each durable write. For tests, which end the process there. */
   readonly afterWrite?: (() => void) | undefined;
+  /** Runs before each record write. For tests, which make one fail there. */
+  readonly beforeWrite?: (() => void) | undefined;
 };
 
 function exists(path: string): boolean {
@@ -84,20 +142,36 @@ function exists(path: string): boolean {
   }
 }
 
-/** The sealing key, made and stored by the first writer. A reader of a home without one has none. */
-async function sealingKey(
-  bungalow: Bungalow,
-  options: ConnectionHomeOptions,
-): Promise<EncryptionKey | undefined> {
+type SealingKey = {
+  readonly key: EncryptionKey;
+  /** Stores a key just made, once nothing sealed under an earlier one turns out to be there. */
+  readonly keep: (() => Promise<void>) | undefined;
+};
+
+/** The stored sealing key, or a new one that is not stored yet. */
+async function sealingKey(bungalow: Bungalow): Promise<SealingKey> {
   const stored = await bungalow.deploymentSecrets.read(sealingKeyName);
-  if (stored !== undefined && stored !== '')
-    return importEncryptionKey(parseSealingKeyRecord(stored).key);
-  if (options.access === 'read') return undefined;
+  if (stored !== undefined && stored !== '') {
+    try {
+      return {
+        key: await importEncryptionKey(parseSealingKeyRecord(stored).key),
+        keep: undefined,
+      };
+    } catch (error) {
+      if (error instanceof NewerRecord) throw error;
+      throw new UnreadableConnections();
+    }
+  }
   // Exported only here, to be kept: what is used afterwards cannot be exported.
-  const key = await exportEncryptionKey(await generateEncryptionKey());
-  await bungalow.deploymentSecrets.write(sealingKeyName, JSON.stringify({ version: 1, key }));
-  options.afterWrite?.();
-  return importEncryptionKey(key);
+  const exported = await exportEncryptionKey(await generateEncryptionKey());
+  return {
+    key: await importEncryptionKey(exported),
+    keep: () =>
+      bungalow.deploymentSecrets.write(
+        sealingKeyName,
+        JSON.stringify({ version: 1, key: exported }),
+      ),
+  };
 }
 
 /** `undefined` when a reader finds no connection home at all. */
@@ -109,12 +183,9 @@ export async function openConnectionHome(
   if (access === 'read' && !exists(join(root, 'deployment-id'))) return undefined;
   const bungalow = await openLocalBungalow({ name: 'corvidae-worker', root, access });
   try {
-    const key = await sealingKey(bungalow, options);
-    if (key === undefined) {
-      bungalow.close();
-      return undefined;
-    }
-    return await composeHome(bungalow, key, options);
+    const home = await composeHome(bungalow, await sealingKey(bungalow), options);
+    if (home === undefined) bungalow.close();
+    return home;
   } catch (error) {
     bungalow.close();
     throw error;
@@ -123,9 +194,9 @@ export async function openConnectionHome(
 
 async function composeHome(
   bungalow: Bungalow,
-  key: EncryptionKey,
+  { key, keep }: SealingKey,
   options: ConnectionHomeOptions,
-): Promise<ConnectionHome> {
+): Promise<ConnectionHome | undefined> {
   const owner = options.installation.installationId;
   const workspaceId = bungalow.workspaceId;
   const inner = createBungalowRecordStore(bungalow, {
@@ -137,6 +208,7 @@ async function composeHome(
     versioned: inner.versioned,
     read: (name) => inner.read(name),
     async write(name, text, expectedRevision) {
+      options.beforeWrite?.();
       const written = await inner.write(name, text, expectedRevision);
       if (written.outcome === 'committed') options.afterWrite?.();
       return written;
@@ -156,9 +228,28 @@ async function composeHome(
   const stateKey = keyOf('personal-worker', 'state');
   const apiKeyKey = keyOf('openai', 'api-key');
 
+  const condition = await conditionOf(sealed, stateKey);
+  if (condition === 'newer') throw new NewerRecord('connection state');
+  if (condition === 'damaged') throw new UnreadableConnections();
   const stored = await sealed.read(stateKey);
-  let state = stored === undefined ? emptyConnectionsState : parseConnectionsState(stored.value);
+  let state: ConnectionsState = emptyConnectionsState;
+  if (stored !== undefined) {
+    try {
+      state = parseConnectionsState(stored.value);
+    } catch (error) {
+      if (error instanceof NewerRecord) throw error;
+      throw new UnreadableConnections();
+    }
+  }
   let revision = stored?.revision;
+  if (keep !== undefined) {
+    if (options.access === 'read') {
+      if (stored === undefined) return undefined;
+    } else {
+      await keep();
+      options.afterWrite?.();
+    }
+  }
 
   async function replace(recordKey: string, value: unknown, expected: string | undefined) {
     const written = await sealed.write(recordKey, value, expected);
@@ -176,12 +267,22 @@ async function composeHome(
       return record === undefined ? null : parseApiKeyRecord(record.value).apiKey;
     },
     async writeApiKey(apiKey, confirm) {
+      // A newer version's record is refused here, before it could be replaced. A damaged one is not.
+      if ((await conditionOf(sealed, apiKeyKey)) === 'newer')
+        throw new NewerRecord('API key record');
       const current = await sealed.read(apiKeyKey);
-      // A newer version's record is refused here, before it could be replaced.
-      if (current !== undefined) parseApiKeyRecord(current.value);
       confirm?.();
       await replace(apiKeyKey, { version: 1, apiKey }, current?.revision);
     },
+    apiKeyCondition: () =>
+      conditionOf(sealed, apiKeyKey, (value) => {
+        try {
+          parseApiKeyRecord(value);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
     async credentialRevision(provider) {
       const reads =
         provider === 'openai'

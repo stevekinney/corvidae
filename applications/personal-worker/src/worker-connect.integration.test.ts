@@ -79,7 +79,7 @@ async function installation(server: Server) {
 
   function start(
     argumentList: readonly string[],
-    options: { key?: string; dieAfter?: number } = {},
+    options: { key?: string; dieAfter?: number | 'answer' } = {},
   ) {
     const full = [...argumentList, '--home', home];
     const command = [
@@ -333,6 +333,43 @@ test('a second command is refused while a sign-in waits, and a killed sign-in bi
     );
   });
 }
+
+const killedAtTheAnswer = await scenario(async () => {
+  const server = await createServer();
+  const { world } = server;
+  const newest = () =>
+    world.issuer.issuedTokens.findLast((token) => token.startsWith('refresh-token-'))!;
+  const refresh = ['refresh', '--provider', 'chatgpt'];
+
+  async function killedAt(argumentList: readonly string[], connected: boolean) {
+    const worker = await installation(server);
+    if (connected) expect(await worker.code(connectChatgpt)).toBe(0);
+    const interrupted = await worker.run(argumentList, { dieAfter: 'answer' });
+    expect(interrupted.killed).toBe(true);
+    return worker;
+  }
+  async function signsOutUnconfirmed(worker: Awaited<ReturnType<typeof installation>>) {
+    const unsaved = newest();
+    const removed = await worker.run(disconnect('chatgpt'));
+    expect(removed.code).toBe(4);
+    expect(removed.output).not.toContain('revoked at the provider');
+    expect(world.issuer.revokedTokens).not.toContain(unsaved);
+  }
+
+  await signsOutUnconfirmed(await killedAt(refresh, true));
+  await signsOutUnconfirmed(await killedAt(connectChatgpt, false));
+  await signsOutUnconfirmed(await killedAt(connectChatgpt, true));
+
+  // A later renewal is refused for the spent token and clears it; the sign-out still cannot claim.
+  const worker = await killedAt(refresh, true);
+  const unsaved = newest();
+  expect(await worker.code(refresh)).toBe(6);
+  expect(await worker.code(disconnect('chatgpt'))).toBe(4);
+  expect(world.issuer.revokedTokens).not.toContain(unsaved);
+});
+
+test('a process killed as the issuer answers leaves no sign-out claiming a revocation', () =>
+  rethrow(killedAtTheAnswer));
 
 const shippedRefusal = await scenario(async () => {
   const root = freshDirectory('connect-shipped');

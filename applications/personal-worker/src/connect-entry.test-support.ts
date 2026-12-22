@@ -3,8 +3,8 @@
  * supplies, except that the provider and the browser are the test process's, over loopback. The
  * shipped binary has no way to be pointed anywhere else.
  *
- * Arguments: the test server's address, the durable write to die after (0 for none), then the
- * command's own.
+ * Arguments: the test server's address, when to die (0 for never, a number for after that durable
+ * write, `answer` for the moment the issuer answers a token request), then the command's own.
  */
 import { homedir } from 'node:os';
 
@@ -28,14 +28,18 @@ process.exitCode = await runCommandLine(argumentList, {
   }),
   startDeadline,
   connections: {
-    fetch: (input, init) => {
+    fetch: async (input, init) => {
       const headers = new Headers(init?.headers);
       headers.set('x-target', input);
-      return fetch(`${server}/proxy`, {
+      const response = await fetch(`${server}/proxy`, {
         method: init?.method ?? 'GET',
         headers,
         body: init?.body ?? null,
       });
+      // The issuer has answered and nothing of the answer is saved yet.
+      if (dieAfter === 'answer' && input.endsWith('/oauth/token'))
+        process.kill(process.pid, 'SIGKILL');
+      return response;
     },
     openPage: async (page) => {
       await fetch(`${server}/browser`, { method: 'POST', body: page });

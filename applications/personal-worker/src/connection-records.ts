@@ -30,7 +30,16 @@ export type ConnectionsState = {
   readonly clients: readonly string[];
   /** The owner's opt-in to export a capability summary, with the policy it was given under. */
   readonly summary: { readonly policy: string } | null;
+  /**
+   * Registrations for which the provider may hold a token this home does not: noted before every
+   * token request leaves, so that no sign-out claims a revocation that could have missed one.
+   */
+  readonly unsettled: readonly string[];
+  /** Credentials the provider refused. Each names one generation, so a newer one is unaffected. */
+  readonly rejected: readonly RejectedCredential[];
 };
+
+type RejectedCredential = { readonly provider: ProviderName; readonly generation: string };
 
 export const emptyConnectionsState: ConnectionsState = {
   version: 1,
@@ -38,6 +47,8 @@ export const emptyConnectionsState: ConnectionsState = {
   connections: [],
   clients: [],
   summary: null,
+  unsettled: [],
+  rejected: [],
 };
 
 /** One provider API key, or `null` after a disconnect. */
@@ -46,21 +57,33 @@ export type ApiKeyRecord = { readonly version: 1; readonly apiKey: string | null
 /** The key the sealed records are encrypted under, as `exportEncryptionKey` writes it. */
 export type SealingKeyRecord = { readonly version: 1; readonly key: string };
 
-function invalid(what: string, newer = false): CommandFailure {
-  return new CommandFailure(
-    newer
-      ? `The stored ${what} was written by a newer version of corvidae-worker. It was left as it is.`
-      : `The stored ${what} is not valid. It was left as it is.`,
-  );
+/** A record written by a newer version, which only that version may replace or remove. */
+export class NewerRecord extends CommandFailure {
+  constructor(what: string) {
+    super(
+      `The stored ${what} was written by a newer version of corvidae-worker. It was left as it is. Use that version.`,
+    );
+    this.name = 'NewerRecord';
+  }
+}
+
+/** Whether a stored value says it has a version above 1. */
+export function isNewerVersion(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !Object.hasOwn(value, 'version')) return false;
+  const version = (value as { version: unknown }).version;
+  return typeof version === 'number' && Number.isInteger(version) && version > 1;
+}
+
+function invalid(what: string): CommandFailure {
+  return new CommandFailure(`The stored ${what} is not valid. It was left as it is.`);
 }
 
 /** The own fields of a version 1 object holding exactly `names`, or a refusal. */
 function versionOne(value: unknown, names: readonly string[], what: string): Map<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalid(what);
   const own = new Map<string, unknown>(Object.entries(value));
+  if (isNewerVersion(value)) throw new NewerRecord(what);
   const version = own.get('version');
-  if (typeof version === 'number' && Number.isInteger(version) && version > 1)
-    throw invalid(what, true);
   if (version !== 1 || own.size !== names.length + 1 || !names.every((name) => own.has(name)))
     throw invalid(what);
   return own;
@@ -80,18 +103,34 @@ function fieldsOf(value: unknown, names: readonly string[], what: string): Map<s
 
 export function parseConnectionsState(value: unknown): ConnectionsState {
   const what = 'connection state';
-  const own = versionOne(value, ['revision', 'connections', 'clients', 'summary'], what);
+  const own = versionOne(
+    value,
+    ['revision', 'connections', 'clients', 'summary', 'unsettled', 'rejected'],
+    what,
+  );
   const revision = own.get('revision');
   const listed = own.get('connections');
   const clients = own.get('clients');
   const summary = own.get('summary');
+  const unsettled = own.get('unsettled');
+  const refused = own.get('rejected');
   if (
     !(revision === 0 || isRevision(revision)) ||
     !Array.isArray(listed) ||
     !Array.isArray(clients) ||
-    !clients.every(isText)
+    !clients.every(isText) ||
+    !Array.isArray(unsettled) ||
+    !unsettled.every(isText) ||
+    !Array.isArray(refused)
   )
     throw invalid(what);
+  const rejected = (refused as unknown[]).map((entry) => {
+    const fields = fieldsOf(entry, ['provider', 'generation'], what);
+    const provider = fields.get('provider');
+    const generation = fields.get('generation');
+    if (!isProviderName(provider) || !isText(generation)) throw invalid(what);
+    return { provider, generation };
+  });
   const connections = (listed as unknown[]).map((entry) => {
     const fields = fieldsOf(entry, ['provider', 'account', 'revision'], what);
     const provider = fields.get('provider');
@@ -109,7 +148,15 @@ export function parseConnectionsState(value: unknown): ConnectionsState {
     if (!isText(policy)) throw invalid(what);
     consent = { policy };
   }
-  return { version: 1, revision, connections, clients: [...clients], summary: consent };
+  return {
+    version: 1,
+    revision,
+    connections,
+    clients: [...clients],
+    summary: consent,
+    unsettled: [...unsettled],
+    rejected,
+  };
 }
 
 export function parseApiKeyRecord(value: unknown): ApiKeyRecord {

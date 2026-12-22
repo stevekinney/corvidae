@@ -28,9 +28,11 @@ export class ConnectionRefusal extends CommandFailure {
   constructor(
     readonly provider: ProviderName | undefined,
     readonly reason: ConnectionReason,
+    /** What else the person needs to know. */
+    detail = '',
   ) {
     const [exitCode, message] = reasons[reason];
-    super(`${provider ?? 'connections'}: ${message} (reason: ${reason})`, exitCode);
+    super(`${provider ?? 'connections'}: ${message}${detail} (reason: ${reason})`, exitCode);
     this.name = 'ConnectionRefusal';
   }
 }

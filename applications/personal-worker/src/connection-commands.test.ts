@@ -5,6 +5,13 @@
 import { cpSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { openLocalBungalow } from '@lostgradient/bungalow';
+import {
+  credentialKeyOf,
+  credentialSecretName,
+  parseCredentialKey,
+  SEALED_CREDENTIAL_VERSION,
+} from '@lostgradient/model-connections/credential-store';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -70,7 +77,13 @@ async function installation(world?: ProviderWorld) {
       connections: Object.assign(Object.create(ports) as ConnectionPorts, overrides.ports),
       ...(overrides.deadline === undefined
         ? {}
-        : { startDeadline: () => ({ signal: overrides.deadline!, cancel: () => undefined }) }),
+        : {
+            // The command's own deadline is the test's; the one it starts to clean up is not.
+            startDeadline: (milliseconds: number) => ({
+              signal: milliseconds === 10_000 ? new AbortController().signal : overrides.deadline!,
+              cancel: () => undefined,
+            }),
+          }),
     });
     transcript.push(
       `$ corvidae-worker ${argumentList.join(' ')}\n${result.output}${result.errors}[exit ${result.code}]`,
@@ -626,6 +639,8 @@ describe('disconnect', () => {
       provider: 'chatgpt',
       local: 'removed',
       remoteRevocation: 'confirmed',
+      requestSent: true,
+      removedEveryConnection: false,
     });
     expect(result.code).toBe(0);
     expect(worker.world.issuer.revokedTokens).toHaveLength(1);
@@ -745,5 +760,511 @@ describe('the capability summary', () => {
     expect(await worker.code(['capability', '--share'])).toBe(5);
     expect(await worker.code(['capability', '--withdraw'])).toBe(0);
     expect(existsSync(join(worker.home, 'model-connections'))).toBe(false);
+  });
+});
+
+const refresh = ['refresh', '--provider', 'chatgpt'];
+const removeChatgpt = ['disconnect', '--provider', 'chatgpt'];
+const removeOpenai = ['disconnect', '--provider', 'openai'];
+
+type Installation = Awaited<ReturnType<typeof installation>>;
+
+/** The newest refresh token the issuer has handed out. */
+function newestToken({ world }: Installation): string {
+  return world.issuer.issuedTokens.findLast((token) => token.startsWith('refresh-token-'))!;
+}
+
+async function removeChatgptReport(worker: Installation): Promise<Record<string, unknown>> {
+  const result = await worker.run([...removeChatgpt, '--json']);
+  return JSON.parse(result.output) as Record<string, unknown>;
+}
+
+/** Ports whose first `failures` record writes after the issuer answers a token request fail. */
+function failingSave(worker: Installation, failures: number): Partial<ConnectionPorts> {
+  let left = 0;
+  return {
+    fetch: async (input, init) => {
+      const answer = await worker.world.fetch(input, init);
+      if (input.endsWith('/oauth/token')) left = failures;
+      return answer;
+    },
+    beforeWrite: () => {
+      if (left === 0) return;
+      left -= 1;
+      throw Object.assign(new Error('read-only'), { code: 'EROFS' });
+    },
+  };
+}
+
+describe('a renewal that cannot be saved', () => {
+  test('is never reported as renewed, and no sign-out claims to have revoked it', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+
+    const result = await worker.run(refresh, { ports: failingSave(worker, Infinity) });
+
+    expect(result.code).toBe(6);
+    expect(result.output).toBe('');
+    expect(result.errors).toContain('renewed but could not be saved');
+    const removed = await worker.run(removeChatgpt);
+    expect(removed.code).toBe(4);
+    expect(removed.output).toContain('did not confirm revocation');
+    expect(worker.world.issuer.revokedTokens).not.toContain(newestToken(worker));
+  });
+
+  test('is saved on the second try, and then signs out as usual', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+
+    expect(await worker.code(refresh, { ports: failingSave(worker, 1) })).toBe(0);
+
+    expect(await worker.code(removeChatgpt)).toBe(0);
+    expect(worker.world.issuer.revokedTokens).toEqual([newestToken(worker)]);
+  });
+
+  test('during a model list fails the command, whatever the provider answered', async () => {
+    let now = Date.now();
+    const worker = await installation(await createProviderWorld({ now: () => now }));
+    await worker.run(connectChatgpt, { ports: { now: () => now } });
+    now += 3600 * 1000;
+
+    const result = await worker.run(models('chatgpt'), {
+      ports: { ...failingSave(worker, Infinity), now: () => now },
+    });
+
+    expect(result.code).toBe(6);
+    expect(result.output).toBe('');
+    expect(result.errors).toContain('renewed but could not be saved');
+    expect(await worker.code(removeChatgpt, { ports: { now: () => now } })).toBe(4);
+  });
+
+  test('is still not claimed revoked after a later renewal is refused', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(refresh, { ports: failingSave(worker, Infinity) });
+
+    expect(await worker.code(refresh)).toBe(6);
+
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test.each([
+    ['no answer', () => Promise.reject(new TypeError('no route')), 4],
+    ['a server error', () => Promise.resolve(new Response('', { status: 503 })), 4],
+    [
+      'a refusal',
+      () => Promise.resolve(new Response('{"error":"temporarily_unavailable"}', { status: 400 })),
+      0,
+    ],
+  ] as const)('after %s, a sign-out claims only what it knows', async (_name, answer, code) => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+
+    const result = await worker.run(refresh, {
+      ports: {
+        fetch: (input, init) =>
+          input.endsWith('/oauth/token') ? answer() : worker.world.fetch(input, init),
+      },
+    });
+
+    expect(result.code).toBe(8);
+    expect(await worker.code(removeChatgpt)).toBe(code);
+  });
+
+  test('after no answer, a later renewal that is saved settles it', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(refresh, {
+      ports: {
+        fetch: (input, init) =>
+          input.endsWith('/oauth/token')
+            ? Promise.reject(new TypeError('no route'))
+            : worker.world.fetch(input, init),
+      },
+    });
+
+    expect(await worker.code(refresh)).toBe(0);
+    expect(await worker.code(removeChatgpt)).toBe(0);
+  });
+});
+
+/** A request that never answers and ends only when its signal does, as a stalled issuer's would. */
+function stalled(init: RequestInit | undefined, started: () => void): Promise<Response> {
+  const signal = init!.signal!;
+  const ended = new Promise<Response>((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new DOMException('ended', 'AbortError')), {
+      once: true,
+    });
+  });
+  started();
+  return ended;
+}
+
+/** Connects with a deadline that the token exchange outlives: the answer still arrives. */
+function answeringLate(worker: Installation) {
+  const deadline = new AbortController();
+  return worker.run(connectChatgpt, {
+    deadline: deadline.signal,
+    ports: {
+      fetch: async (input, init) => {
+        const answer = await worker.world.fetch(input, init);
+        if (input.endsWith('/oauth/token')) deadline.abort();
+        return answer;
+      },
+    },
+  });
+}
+
+describe('a sign-in that outlasts --timeout', () => {
+  test('ends a stalled exchange, stores nothing and does not claim nothing arrived', async () => {
+    const worker = await installation();
+    const deadline = new AbortController();
+
+    const result = await worker.run(connectChatgpt, {
+      deadline: deadline.signal,
+      ports: {
+        fetch: (input, init) =>
+          input.endsWith('/oauth/token')
+            ? stalled(init, () => deadline.abort())
+            : worker.world.fetch(input, init),
+      },
+    });
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('did not finish');
+    expect(result.errors).toContain('provider may still hold');
+    expect(await worker.state('chatgpt')).toBe('not_connected');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('revokes what an exchange that answers afterwards was issued', async () => {
+    const worker = await installation();
+
+    const result = await answeringLate(worker);
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('Nothing changed');
+    expect(worker.world.issuer.revokedTokens).toEqual([newestToken(worker)]);
+    expect(await worker.state('chatgpt')).toBe('not_connected');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+
+  test('wins or loses whole, whichever write the deadline passes at', async () => {
+    const outcomes: number[] = [];
+    for (let write = 1; ; write += 1) {
+      const worker = await installation();
+      const deadline = new AbortController();
+      let writes = 0;
+      const result = await worker.run(connectChatgpt, {
+        deadline: deadline.signal,
+        ports: {
+          afterWrite: () => {
+            writes += 1;
+            if (writes === write) deadline.abort();
+          },
+        },
+      });
+      outcomes.push(result.code);
+      if (result.code === 0) expect(await worker.state('chatgpt')).toBe('connected');
+      else {
+        expect(result.errors).toContain('seconds.');
+        expect(await worker.state('chatgpt')).not.toBe('connected');
+        expect(await storedCredentials(worker.home)).toEqual([]);
+        const issued = worker.world.issuer.issuedTokens.length > 0;
+        if (issued) expect(worker.world.issuer.revokedTokens).toEqual([newestToken(worker)]);
+      }
+      if (writes < write) break;
+    }
+    expect(outcomes).toContain(3);
+    expect(outcomes.at(-1)).toBe(0);
+  });
+
+  test('says the earlier connection is gone when it was signing that account in again', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+
+    const result = await answeringLate(worker);
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('earlier connection was removed');
+    expect(result.errors).not.toContain('Nothing changed');
+    expect(await worker.state('chatgpt')).toBe('reauthorize_required');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+
+  test('says the provider may hold it when the revocation fails', async () => {
+    const worker = await installation();
+    worker.world.issuer.state.onRevocation = () => new Response('', { status: 503 });
+
+    const result = await answeringLate(worker);
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('provider may still hold');
+    expect(await storedCredentials(worker.home)).toEqual([]);
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('says a credential remains when it cannot be cleared, and a rerun clears it', async () => {
+    const worker = await installation();
+    const deadline = new AbortController();
+    let fail = false;
+    worker.world.issuer.state.onRevocation = () => {
+      fail = true;
+      return undefined;
+    };
+
+    const result = await worker.run(connectChatgpt, {
+      deadline: deadline.signal,
+      ports: {
+        fetch: async (input, init) => {
+          const answer = await worker.world.fetch(input, init);
+          if (input.endsWith('/oauth/token')) deadline.abort();
+          return answer;
+        },
+        beforeWrite: () => {
+          if (!fail) return;
+          fail = false;
+          throw new Error('read-only');
+        },
+      },
+    });
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('A credential remains here: run disconnect.');
+    expect(await worker.state('chatgpt')).not.toBe('connected');
+    expect(await storedCredentials(worker.home)).toHaveLength(1);
+    worker.world.issuer.state.onRevocation = undefined;
+    await worker.run(removeChatgpt);
+    expect(await storedCredentials(worker.home)).toEqual([]);
+  });
+});
+
+const registrationOf = (opened: ConnectionHome) => opened.state().clients[0]!;
+
+/** Replaces one sealed sign-in record, past the commands. */
+function put(home: string, key: (opened: ConnectionHome) => string, value: unknown): Promise<void> {
+  return alterRecords(home, async (opened) => {
+    const stored = await opened.signInStore.read(key(opened));
+    await opened.signInStore.write(key(opened), value, stored?.revision);
+  });
+}
+
+const chatgptRecordKeys = [
+  ['the credential record', registrationOf],
+  ['the account pointer', () => 'chatgpt-account'],
+  ['the host record', () => 'chatgpt-sign-in-host'],
+] as const;
+
+describe('a record that cannot be read', () => {
+  test.each([
+    ['damaged', { version: 1, junk: true }],
+    ['empty', null],
+  ])('%s: says so, hides no other provider and can be disconnected', async (_name, value) => {
+    for (const key of [registrationOf, () => 'chatgpt-account']) {
+      const worker = await installation();
+      await worker.run(connectChatgpt);
+      await worker.run(connectOpenai);
+      await put(worker.home, key, value);
+
+      expect(await worker.states()).toEqual({ chatgpt: 'unreadable', openai: 'connected' });
+      expect(await worker.code(models('chatgpt'))).toBe(6);
+      const report = await removeChatgptReport(worker);
+      expect(report).toMatchObject({ remoteRevocation: 'unconfirmed' });
+      expect(await worker.states()).toEqual({ chatgpt: 'not_connected', openai: 'connected' });
+      expect(await storedCredentials(worker.home)).toEqual([]);
+      expect(await worker.code(connectChatgpt)).toBe(0);
+      expect(await worker.state('chatgpt')).toBe('connected');
+    }
+  });
+
+  test.each(chatgptRecordKeys)(
+    '%s of a newer version is neither replaced nor removed',
+    async (_name, key) => {
+      const worker = await installation();
+      await worker.run(connectChatgpt);
+      await worker.run(connectOpenai);
+      await put(worker.home, key, { version: 2 });
+      const before = snapshot(worker.home);
+
+      expect(await worker.states()).toEqual({ chatgpt: 'newer_version', openai: 'connected' });
+      for (const command of [connectChatgpt, removeChatgpt, models('chatgpt'), refresh]) {
+        const result = await worker.run(command);
+        expect(result.code).toBe(3);
+        expect(result.errors).toContain('newer version');
+      }
+      expect(snapshot(worker.home)).toEqual(before);
+    },
+  );
+
+  test('a damaged API key record can be disconnected or replaced', async () => {
+    for (const command of [removeOpenai, connectOpenai]) {
+      const worker = await installation();
+      await worker.run(connectOpenai);
+      await alterRecords(worker.home, async (opened) => {
+        await opened.writeApiKey('');
+      });
+
+      expect(await worker.state('openai')).toBe('unreadable');
+      expect(await worker.code(command)).toBe(command === removeOpenai ? 4 : 0);
+    }
+  });
+
+  test('a state record sealed by a newer version is never removed as damaged', async () => {
+    const worker = await installation();
+    await worker.run(connectOpenai);
+    const { installationId } = readInstallation(worker.home)!;
+    const bungalow = await openLocalBungalow({
+      name: 'corvidae-worker',
+      root: join(worker.home, 'model-connections'),
+      access: 'write',
+    });
+    const key = credentialKeyOf({
+      ownerId: installationId,
+      workspaceId: bungalow.workspaceId,
+      provider: 'personal-worker',
+      connectionId: 'state',
+    });
+    const name = credentialSecretName(parseCredentialKey(key)!);
+    const sealed = JSON.parse((await bungalow.deploymentSecrets.read(name))!) as object;
+    await bungalow.deploymentSecrets.write(
+      name,
+      JSON.stringify({ ...sealed, version: SEALED_CREDENTIAL_VERSION + 1 }),
+    );
+    bungalow.close();
+    const before = snapshot(worker.home);
+
+    for (const command of [removeOpenai, connectOpenai]) {
+      const result = await worker.run(command);
+      expect(result.code).toBe(3);
+      expect(result.errors).toContain('newer version');
+    }
+    expect(snapshot(worker.home)).toEqual(before);
+  });
+
+  test('an emptied sealing key does not strand the home', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectOpenai);
+    const bungalow = await openLocalBungalow({
+      name: 'corvidae-worker',
+      root: join(worker.home, 'model-connections'),
+      access: 'write',
+    });
+    await bungalow.deploymentSecrets.write('worker-connection-key', '');
+    bungalow.close();
+
+    expect(await worker.states()).toEqual({ chatgpt: 'unreadable', openai: 'unreadable' });
+    const refused = await worker.run(connectOpenai);
+    expect(refused.code).toBe(3);
+    expect(refused.errors).toContain('Run disconnect');
+    const removed = await worker.run([...removeOpenai, '--json']);
+    expect(removed.code).toBe(4);
+    expect(JSON.parse(removed.output)).toMatchObject({ removedEveryConnection: true });
+    expect(await worker.code(connectOpenai)).toBe(0);
+    expect(await worker.code(models('openai'))).toBe(0);
+  });
+});
+
+describe('a credential the provider refuses', () => {
+  test.each(['chatgpt', 'openai'])('%s: is not shown or advertised as connected', async (name) => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectOpenai);
+    await worker.run(['capability', '--share']);
+    worker.world.provider.answer = unauthorized;
+
+    expect(await worker.code(models(name))).toBe(6);
+
+    expect(await worker.state(name)).toBe('reauthorize_required');
+    const summary = await worker.summary();
+    const advertised: string[] = summary.providers.map(({ provider }) => provider);
+    expect(advertised).toEqual(['chatgpt', 'openai'].filter((each) => each !== name));
+    expect(await worker.code(models(name))).toBe(6);
+    expect(worker.world.providerCalls).toHaveLength(1);
+  });
+
+  test('is connected again once it is renewed or replaced', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectOpenai);
+    worker.world.provider.answer = unauthorized;
+    await worker.run(models('chatgpt'));
+    await worker.run(models('openai'));
+
+    expect(await worker.code(refresh)).toBe(0);
+    expect(await worker.code(connectOpenai)).toBe(0);
+
+    expect(await worker.states()).toEqual({ chatgpt: 'connected', openai: 'connected' });
+  });
+
+  test('marks only the generation that was refused', async () => {
+    const worker = await installation();
+    await worker.run(connectOpenai);
+    await alterRecords(worker.home, (opened) =>
+      opened.save({
+        ...opened.state(),
+        rejected: [{ provider: 'openai', generation: 'an earlier generation' }],
+      }),
+    );
+
+    expect(await worker.state('openai')).toBe('connected');
+  });
+
+  test.each([
+    ['an exhausted limit', quotaExhausted],
+    ['an outage', () => new Response('', { status: 503 })],
+  ])('is not what %s makes it', async (_name, answer) => {
+    const worker = await installation();
+    await worker.run(connectOpenai);
+    worker.world.provider.answer = answer;
+
+    await worker.run(models('openai'));
+
+    expect(await worker.state('openai')).toBe('connected');
+  });
+});
+
+describe('a reconnect that is refused', () => {
+  test('without the plan scope says the earlier connection is gone and what is unconfirmed', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.world.issuer.state.scope = 'openid profile email offline_access';
+    worker.world.issuer.state.onRevocation = () => new Response('', { status: 503 });
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.code).toBe(9);
+    expect(result.errors).toContain('earlier connection was removed');
+    expect(result.errors).toContain('did not confirm revocation');
+    worker.world.issuer.state.onRevocation = undefined;
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('as another account changes nothing here and claims nothing about that account', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('an account other than the one signed in before is refused');
+    expect(result.errors).toContain('provider may still hold');
+    expect(await worker.state('chatgpt')).toBe('connected');
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+});
+
+describe('a disconnect on a refused profile', () => {
+  test('says that no request was sent', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.setProbes(inContainer);
+
+    const result = await worker.run(removeChatgpt);
+
+    expect(result.code).toBe(4);
+    expect(result.output).toContain('No request was sent');
   });
 });

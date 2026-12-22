@@ -11,7 +11,7 @@ import {
 } from './connection-records.ts';
 
 const STATE =
-  '{"version":1,"revision":3,"connections":[{"provider":"chatgpt","account":"subject","revision":2},{"provider":"openai","account":"digest","revision":3}],"clients":["client"],"summary":{"policy":"digest"}}';
+  '{"version":1,"revision":3,"connections":[{"provider":"chatgpt","account":"subject","revision":2},{"provider":"openai","account":"digest","revision":3}],"clients":["client"],"summary":{"policy":"digest"},"unsettled":["client"],"rejected":[{"provider":"openai","generation":"generation"}]}';
 const API_KEY_RECORD = '{"version":1,"apiKey":"sk-synthetic"}';
 const REMOVED_API_KEY_RECORD = '{"version":1,"apiKey":null}';
 const SEALING_KEY = '{"version":1,"key":"synthetic"}';
@@ -44,6 +44,12 @@ describe('the version 1 records', () => {
     ['one provider twice', { ...state(), connections: [entry({}), entry({})] }],
     ['an empty client', { ...state(), clients: [''] }],
     ['consent without a policy', { ...state(), summary: {} }],
+    ['an unsettled registration without a name', { ...state(), unsettled: [''] }],
+    ['a rejection without a generation', { ...state(), rejected: [{ provider: 'openai' }] }],
+    [
+      'a rejection of an unknown provider',
+      { ...state(), rejected: [{ provider: 'toString', generation: 'g' }] },
+    ],
   ])('refuse %s', (_name, value) => {
     expect(() => parseConnectionsState(value)).toThrow('is not valid. It was left as it is.');
   });

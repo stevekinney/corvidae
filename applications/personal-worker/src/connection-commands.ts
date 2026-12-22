@@ -12,7 +12,14 @@ import { createOpenAIResponsesConnection } from '@lostgradient/operative-openai/
 
 import type { ParsedArguments } from './arguments.ts';
 import { removeRedirectPage, writeRedirectPage } from './browser.ts';
-import { connectionSources, openConnectionHome, type ConnectionHome } from './connection-home.ts';
+import {
+  connectionSources,
+  openConnectionHome,
+  removeConnectionHome,
+  removedRecord,
+  UnreadableConnections,
+  type ConnectionHome,
+} from './connection-home.ts';
 import {
   connectionIdOfProvider,
   eligibilityOf,
@@ -20,6 +27,7 @@ import {
 } from './connection-policy.ts';
 import {
   isProviderName,
+  NewerRecord,
   providerNames,
   type ConnectionEntry,
   type ProviderName,
@@ -27,7 +35,9 @@ import {
 import { ConnectionRefusal, type ConnectionReason } from './connection-refusal.ts';
 import {
   accountDigest,
+  accountPointerKey,
   chatgptAccount,
+  chatgptRecords,
   chatgptRegistrations,
   entryOf,
   guardedFetch,
@@ -35,12 +45,14 @@ import {
   holdsTokens,
   isPermitted,
   requirePermitted,
+  type ChatgptRecords,
   type ConnectionPorts,
   type HeldState,
 } from './connection-session.ts';
 import { InputFailure, type CredentialInput, type StartDeadline } from './credential-input.ts';
 import { CommandFailure, exitCodes } from './failure.ts';
 import type { Installation } from './installation.ts';
+import { createIssuerExchanges, type IssuerExchanges } from './issuer-exchanges.ts';
 import {
   inputFailureText,
   protectedSource,
@@ -50,6 +62,12 @@ import {
 
 /** Longer than any access token lives, so asking for one renews it. */
 const alwaysRenew = 10 * 365 * 24 * 60 * 60 * 1000;
+
+/** How long a sign-in that ran out of time may spend taking back what it was issued. */
+const cleanupSeconds = 10;
+
+const providerMayHold =
+  ' The provider may still hold that sign-in; end the session in the account’s settings.';
 
 export type ConnectionCommandName =
   'connect' | 'connections' | 'models' | 'refresh' | 'disconnect' | 'capability';
@@ -111,6 +129,7 @@ async function openForWrite(context: ConnectionCommandContext): Promise<Connecti
     installation: context.installation,
     access: 'write',
     afterWrite: context.ports.afterWrite,
+    beforeWrite: context.ports.beforeWrite,
   });
   return home!;
 }
@@ -158,6 +177,7 @@ async function bind(
     ],
     // A new connection withdraws the opt-in: the owner shared a different set.
     summary: null,
+    rejected: state.rejected.filter((each) => each.provider !== provider),
   });
   requirePermitted(context.ports, provider);
   const eligibility = eligibilityOf(home, provider, {
@@ -177,7 +197,26 @@ async function unbind(home: ConnectionHome, provider: ProviderName): Promise<voi
     revision: state.revision + 1,
     connections: state.connections.filter((entry) => entry.provider !== provider),
     summary: null,
+    rejected: state.rejected.filter((each) => each.provider !== provider),
   });
+}
+
+/** Replaces a record that cannot be read, and forgets the registration it belonged to. */
+async function destroy(home: ConnectionHome, key: string): Promise<void> {
+  const stored = await home.signInStore.read(key);
+  if (stored !== undefined) await home.signInStore.write(key, removedRecord, stored.revision);
+  const state = home.state();
+  if (state.clients.includes(key))
+    await home.save({ ...state, clients: state.clients.filter((client) => client !== key) });
+}
+
+function damagedRecords(records: ChatgptRecords): string[] {
+  return [
+    ...(records.pointer === 'damaged' ? [accountPointerKey] : []),
+    ...[...records.clients].flatMap(([client, condition]) =>
+      condition === 'damaged' ? [client] : [],
+    ),
+  ];
 }
 
 function signInFailure(
@@ -193,12 +232,70 @@ function signInFailure(
   if (reason === 'authorization_denied')
     return new CommandFailure('The sign-in was denied. Nothing changed.');
   if (reason === 'cancelled')
-    return new CommandFailure(`No sign-in arrived within ${seconds} seconds. Nothing changed.`);
+    return new CommandFailure(`The sign-in was cancelled within ${seconds} seconds.`);
   if (reason === 'issuer_invalid')
     return new CommandFailure(
-      'The sign-in answer was not accepted; an account other than the one signed in before is refused. Nothing changed.',
+      'The sign-in answer was not accepted; an account other than the one signed in before is refused. Nothing changed here.',
     );
   return new CommandFailure(`The sign-in failed (${reason}).`);
+}
+
+type Attempted = {
+  readonly home: ConnectionHome;
+  readonly ports: ConnectionPorts;
+  readonly exchanges: IssuerExchanges;
+  /** What the connection was before this sign-in. */
+  readonly before: HeldState;
+};
+
+/** What a sign-in that ran out of time left, read from the records and the issuer's answers. */
+async function timedOut(
+  attempted: Attempted,
+  arrived: boolean,
+  seconds: number,
+): Promise<CommandFailure> {
+  const { home, ports, exchanges, before } = attempted;
+  const saved = exchanges.record;
+  const stored = saved === undefined ? undefined : await home.signInStore.read(saved.client);
+  const remains = saved !== undefined && stored?.revision === saved.revision;
+  // Never left in use: what could not be removed stays unbound until disconnect removes it.
+  if (remains) await unbind(home, 'chatgpt');
+  const held = exchanges.issued && !exchanges.revoked;
+  if (held && saved !== undefined) await exchanges.note([saved.client]);
+  const removed =
+    before === 'connected' && (await heldState(home, ports, 'chatgpt')) !== 'connected';
+  const left = [
+    remains ? ' A credential remains here: run disconnect.' : '',
+    held ? providerMayHold : '',
+    removed ? ' The earlier connection was removed: run connect again.' : '',
+  ].join('');
+  return new CommandFailure(
+    `${arrived ? 'The sign-in did not finish' : 'No sign-in arrived'} within ${seconds} seconds.${left || ' Nothing changed.'}`,
+  );
+}
+
+/** Refuses a sign-in that does not permit plan use, saying what became of it. */
+async function refuseWithoutPlan(
+  attempted: Attempted,
+  account: ReturnType<typeof chatgptAccount>,
+): Promise<never> {
+  const { home, exchanges, before } = attempted;
+  await unbind(home, 'chatgpt');
+  const result = await account.signOut();
+  const unconfirmed = result.revocation === 'not_confirmed';
+  if (unconfirmed && exchanges.record !== undefined)
+    await exchanges.note([exchanges.record.client]);
+  throw new ConnectionRefusal(
+    'chatgpt',
+    'ineligible',
+    [
+      before === 'connected' ? ' The earlier connection was removed.' : '',
+      result.clearedLocally ? '' : ' A credential remains here: run disconnect.',
+      unconfirmed
+        ? ' The provider did not confirm revocation; end the session in the account’s settings.'
+        : '',
+    ].join(''),
+  );
 }
 
 /** Runs one browser sign-in and returns the account it signed in. */
@@ -208,15 +305,38 @@ async function signIn(
   seconds: number,
 ): Promise<string> {
   const { ports, installation, writeOutput } = context;
+  const before = await heldState(home, ports, 'chatgpt');
+  let deadline: ReturnType<StartDeadline> | undefined;
+  let cleanup: ReturnType<StartDeadline> | undefined;
+  /** Set once it is decided whether the deadline or the sign-in came first. */
+  let decided = false;
+  let arrived = false;
+  const passed = () => deadline?.signal.aborted === true;
+  // A request still running at the deadline ends there; what takes the sign-in back gets its own.
+  const exchanges = createIssuerExchanges(home, () => {
+    if (!passed()) return deadline?.signal;
+    cleanup ??= context.startDeadline(cleanupSeconds * 1000);
+    return cleanup.signal;
+  });
+  const attempted: Attempted = { home, ports, exchanges, before };
   const account = chatgptAccount(home, ports, {
-    listen: ({ signal }) => startLoopbackListener({ signal }),
+    exchanges,
+    refused: () => !decided && passed(),
+    listen: async ({ signal }) => {
+      const listener = await startLoopbackListener({ signal });
+      void listener.callback.then(
+        () => (arrived = true),
+        () => undefined,
+      );
+      return listener;
+    },
   });
   try {
     const begun = await account.begin().catch((error: unknown) => {
       if (!(error instanceof ChatgptAccountError)) throw error;
       throw signInFailure(context, error.reason, seconds);
     });
-    const deadline = context.startDeadline(seconds * 1000);
+    deadline = context.startDeadline(seconds * 1000);
     const expire = () => void account.cancel(begun.attemptId);
     deadline.signal.addEventListener('abort', expire, { once: true });
     try {
@@ -227,7 +347,15 @@ async function signIn(
       // Not awaited: an opener can stay running as long as the browser does.
       void ports.openPage(page).catch(() => undefined);
       const outcome = await begun.completion;
-      if (outcome.status === 'refused') throw signInFailure(context, outcome.reason, seconds);
+      // The sign-in's last look at the deadline is where one of the two wins.
+      decided = true;
+      if (outcome.status === 'refused') {
+        if (passed()) throw await timedOut(attempted, arrived, seconds);
+        const failure = signInFailure(context, outcome.reason, seconds);
+        if (exchanges.issued && !exchanges.revoked)
+          throw new CommandFailure(`${failure.message}${providerMayHold}`, failure.exitCode);
+        throw failure;
+      }
     } finally {
       deadline.signal.removeEventListener('abort', expire);
       deadline.cancel();
@@ -235,17 +363,31 @@ async function signIn(
       removeRedirectPage(installation.home);
     }
     const view = await account.active();
-    if (view.state === 'plan-not-granted') {
-      await unbind(home, 'chatgpt');
-      await account.signOut();
-      throw new ConnectionRefusal('chatgpt', 'ineligible');
-    }
+    if (view.state === 'plan-not-granted') await refuseWithoutPlan(attempted, account);
     if (view.state !== 'signed-in' || view.accountId === undefined)
       throw signInFailure(context, view.reason ?? 'sign_in_failed', seconds);
+    for (const record of damagedRecords(await chatgptRecords(home, ports)))
+      await destroy(home, record);
     return view.accountId;
   } finally {
+    cleanup?.cancel();
     await account.close();
   }
+}
+
+/** A record of a newer version is never replaced by signing in again. */
+async function requireReplaceable(
+  home: ConnectionHome,
+  ports: ConnectionPorts,
+  provider: ProviderName,
+): Promise<void> {
+  if (provider === 'openai') {
+    const condition = await home.apiKeyCondition();
+    if (condition === 'newer') throw new NewerRecord('API key record');
+    return;
+  }
+  const records = await chatgptRecords(home, ports);
+  if (records.newer) throw new NewerRecord('ChatGPT credential record');
 }
 
 /** The API key, read without echo. It is never repeated back. */
@@ -287,6 +429,7 @@ async function connect(context: ConnectionCommandContext): Promise<number> {
   requirePermitted(ports, provider);
   const home = await openForWrite(context);
   try {
+    await requireReplaceable(home, ports, provider);
     if (apiKey === undefined) {
       await bind(context, home, provider, await signIn(context, home, seconds));
     } else {
@@ -303,13 +446,20 @@ async function connect(context: ConnectionCommandContext): Promise<number> {
 async function list(context: ConnectionCommandContext): Promise<number> {
   const { parsed, ports, writeOutput } = context;
   requirePermitted(ports);
-  const home = await openForRead(context);
+  let home: ConnectionHome | undefined;
+  let unreadable = false;
+  try {
+    home = await openForRead(context);
+  } catch (error) {
+    if (!(error instanceof UnreadableConnections)) throw error;
+    unreadable = true;
+  }
   let connections: ConnectionsReport['connections'];
   try {
     const found = [];
     for (const provider of providerNames) {
-      const state: HeldState =
-        home === undefined ? 'not_connected' : await heldState(home, ports, provider);
+      let state: HeldState = unreadable ? 'unreadable' : 'not_connected';
+      if (home !== undefined) state = await heldState(home, ports, provider);
       found.push({ provider, state });
     }
     connections = found;
@@ -330,10 +480,37 @@ async function usable(
   home: ConnectionHome,
   ports: ConnectionPorts,
   provider: ProviderName,
+  renewing = false,
 ): Promise<ConnectionEntry> {
-  const state = await heldState(home, ports, provider);
+  const state = await heldState(home, ports, provider, renewing);
+  if (state === 'newer_version') throw new NewerRecord('credential record');
+  if (state === 'unreadable') throw new ConnectionRefusal(provider, 'reauthorize_required');
   if (state !== 'connected') throw new ConnectionRefusal(provider, state);
   return entryOf(home, provider)!;
+}
+
+/** What a command says when the issuer's answer could not be saved. */
+function unsavedRenewal(provider: ProviderName): CommandFailure {
+  return new CommandFailure(
+    `${provider}: The credential was renewed but could not be saved, so the saved one may no longer work. Make the home writable, then run connect again. A disconnect cannot confirm that the provider holds nothing.`,
+    exitCodes.reauthorizationRequired,
+  );
+}
+
+/** Records that the provider refused the credential of this generation, and no other. */
+async function reject(
+  home: ConnectionHome,
+  provider: ProviderName,
+  generation: string,
+): Promise<void> {
+  const state = home.state();
+  await home.save({
+    ...state,
+    rejected: [
+      ...state.rejected.filter((each) => each.provider !== provider),
+      { provider, generation },
+    ],
+  });
 }
 
 /** The provider's model list through the admitted connection: the one call this command makes. */
@@ -341,20 +518,28 @@ async function listModels(
   context: ConnectionCommandContext,
   home: ConnectionHome,
   provider: ProviderName,
+  exchanges: IssuerExchanges,
 ): Promise<readonly string[]> {
   const { ports } = context;
   const entry = await usable(home, ports, provider);
-  const account = chatgptAccount(home, ports);
+  const account = chatgptAccount(home, ports, { exchanges });
+  /** The generation of the credential the provider is given, taken after any renewal. */
+  let used: string | undefined;
+  async function readStored(): Promise<string> {
+    if (provider === 'chatgpt') return account.accessToken();
+    const apiKey = await home.readApiKey();
+    if (apiKey === null || accountDigest(apiKey) !== entry.account)
+      throw new ConnectionRefusal(provider, 'reauthorize_required');
+    return apiKey;
+  }
   const eligibility = eligibilityOf(home, provider, {
     permitted: isPermitted(ports),
     account: entry.account,
     revision: entry.revision,
     readCredential: async () => {
-      if (provider === 'chatgpt') return account.accessToken();
-      const apiKey = await home.readApiKey();
-      if (apiKey === null || accountDigest(apiKey) !== entry.account)
-        throw new ConnectionRefusal(provider, 'reauthorize_required');
-      return apiKey;
+      const credential = await readStored();
+      used = await home.credentialRevision(provider);
+      return credential;
     },
   });
   const bound = await eligibility.bind(connectionIdOfProvider(home, provider), 'direct');
@@ -378,8 +563,10 @@ async function listModels(
       throw new ConnectionRefusal(provider, accountReason(cause.reason));
     const code = classifyDiscoveryFailure(error);
     if (code === 'quota-exhausted') throw new ConnectionRefusal(provider, 'quota_exhausted');
-    if (code === 'reauthorize' || code === 'signed-out')
+    if (code === 'reauthorize' || code === 'signed-out') {
+      if (used !== undefined) await reject(home, provider, used);
       throw new ConnectionRefusal(provider, 'reauthorize_required');
+    }
     throw new ConnectionRefusal(provider, 'provider_unavailable');
   }
   requirePermitted(ports, provider);
@@ -394,12 +581,17 @@ async function printModels(context: ConnectionCommandContext): Promise<number> {
   const provider = providerOf(parsed);
   requirePermitted(ports, provider);
   const home = await openExisting(context, provider);
+  const exchanges = createIssuerExchanges(home);
   let listed: readonly string[];
   try {
-    listed = await listModels(context, home, provider);
+    listed = await listModels(context, home, provider, exchanges);
+  } catch (error) {
+    if (exchanges.lost) throw unsavedRenewal(provider);
+    throw error;
   } finally {
     home.close();
   }
+  if (exchanges.lost) throw unsavedRenewal(provider);
   const billing = connectionSources[provider].kind;
   writeOutput(
     parsed.json
@@ -415,18 +607,24 @@ async function refresh(context: ConnectionCommandContext): Promise<number> {
   if (provider === 'openai') throw usage('An API key is not renewed. Connect the new key.');
   requirePermitted(ports, provider);
   const home = await openExisting(context, provider);
+  const exchanges = createIssuerExchanges(home);
   try {
-    await usable(home, ports, provider);
-    const account = chatgptAccount(home, ports, { renewalWindowMilliseconds: alwaysRenew });
+    await usable(home, ports, provider, true);
+    const account = chatgptAccount(home, ports, {
+      exchanges,
+      renewalWindowMilliseconds: alwaysRenew,
+    });
     try {
       await account.accessToken();
     } catch (error) {
+      if (exchanges.lost) throw unsavedRenewal(provider);
       if (!(error instanceof ChatgptAccountError)) throw error;
       throw new ConnectionRefusal(provider, accountReason(error.reason));
     }
   } finally {
     home.close();
   }
+  if (exchanges.lost) throw unsavedRenewal(provider);
   writeOutput(`${provider}: renewed.\n`);
   return exitCodes.ok;
 }
@@ -435,10 +633,11 @@ async function refresh(context: ConnectionCommandContext): Promise<number> {
 async function signOut(
   home: ConnectionHome,
   ports: ConnectionPorts,
+  exchanges: IssuerExchanges,
 ): Promise<'confirmed' | 'unconfirmed'> {
-  const account = chatgptAccount(home, ports, { removing: true });
+  const account = chatgptAccount(home, ports, { removing: true, exchanges });
   const results = [await account.signOut()];
-  const registrations = chatgptRegistrations(home, ports);
+  const registrations = chatgptRegistrations(home, ports, exchanges);
   for (const client of home.state().clients) {
     const session = await registrations.getSession(client);
     if (session?.signedIn === true) results.push(await registrations.signOut(client));
@@ -447,8 +646,10 @@ async function signOut(
     throw new CommandFailure(
       'The credential kept changing and was not removed. Run disconnect again.',
     );
-  await home.save({ ...home.state(), clients: [] });
-  return results.some((result) => result.revocation === 'not_confirmed')
+  // A token this home never saved cannot have been the one revoked.
+  const unaccounted = home.state().unsettled.length > 0;
+  await home.save({ ...home.state(), clients: [], unsettled: [] });
+  return unaccounted || results.some((result) => result.revocation === 'not_confirmed')
     ? 'unconfirmed'
     : 'confirmed';
 }
@@ -461,39 +662,118 @@ async function holdsAnything(
 ): Promise<boolean> {
   if (entryOf(home, provider) !== undefined) return true;
   if (provider === 'openai') return (await home.readApiKey()) !== null;
+  if (home.state().unsettled.length > 0) return true;
   const view = await chatgptAccount(home, ports, { removing: true }).active();
   if (view.state !== 'none' && view.state !== 'signed-out') return true;
   return holdsTokens(home, ports);
 }
 
-/** Works on any profile: removing a credential is always permitted. */
-async function disconnect(context: ConnectionCommandContext): Promise<number> {
-  const { parsed, ports, writeOutput } = context;
-  const provider = providerOf(parsed);
-  const home = await openExisting(context, provider);
-  let remoteRevocation: 'confirmed' | 'unconfirmed' | 'not_applicable' = 'not_applicable';
+/** What `disconnect` did. */
+type Removal = {
+  readonly remoteRevocation: 'confirmed' | 'unconfirmed' | 'not_applicable';
+  /** Whether a revocation request left this process. */
+  readonly requestSent: boolean;
+  /** Whether the connections could not be read, so every one of them was removed. */
+  readonly removedEveryConnection: boolean;
+};
+
+async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Promise<Removal> {
+  const records = await chatgptRecords(home, ports);
+  if (records.newer) throw new NewerRecord('ChatGPT credential record');
+  const damaged = damagedRecords(records);
+  if (damaged.length === 0 && !(await holdsAnything(home, ports, 'chatgpt')))
+    throw new ConnectionRefusal('chatgpt', 'not_connected');
+  await unbind(home, 'chatgpt');
+  // The pointer goes with any damaged record: it must not go on naming one that was removed.
+  if (damaged.length > 0)
+    for (const record of new Set([accountPointerKey, ...damaged])) await destroy(home, record);
+  const exchanges = createIssuerExchanges(home);
+  const revocation = await signOut(home, ports, exchanges);
+  return {
+    // A token in a record that could not be read was never sent for revocation.
+    remoteRevocation: damaged.length > 0 ? 'unconfirmed' : revocation,
+    requestSent: exchanges.revocationSent,
+    removedEveryConnection: false,
+  };
+}
+
+async function removeApiKey(home: ConnectionHome, ports: ConnectionPorts): Promise<Removal> {
+  const condition = await home.apiKeyCondition();
+  if (condition === 'newer') throw new NewerRecord('API key record');
+  const damaged = condition === 'damaged';
+  if (!damaged && !(await holdsAnything(home, ports, 'openai')))
+    throw new ConnectionRefusal('openai', 'not_connected');
+  await unbind(home, 'openai');
+  await home.writeApiKey(null);
+  return {
+    remoteRevocation: damaged ? 'unconfirmed' : 'not_applicable',
+    requestSent: false,
+    removedEveryConnection: false,
+  };
+}
+
+async function requireUnreadable(context: ConnectionCommandContext): Promise<void> {
   try {
-    if (!(await holdsAnything(home, ports, provider)))
-      throw new ConnectionRefusal(provider, 'not_connected');
-    await unbind(home, provider);
-    if (provider === 'openai') await home.writeApiKey(null);
-    else remoteRevocation = await signOut(home, ports);
+    const home = await openForWrite(context);
+    home.close();
+  } catch (error) {
+    if (error instanceof UnreadableConnections) return;
+    throw error;
+  }
+  throw new CommandFailure('The stored connections changed while they were read. Run it again.');
+}
+
+async function removeProvider(
+  context: ConnectionCommandContext,
+  provider: ProviderName,
+): Promise<Removal> {
+  let home: ConnectionHome;
+  try {
+    home = await openExisting(context, provider);
+  } catch (error) {
+    if (!(error instanceof UnreadableConnections)) throw error;
+    // A writer can tell a newer version's record from a damaged one, and refuses to remove it.
+    await requireUnreadable(context);
+    removeConnectionHome(context.installation);
+    return { remoteRevocation: 'unconfirmed', requestSent: false, removedEveryConnection: true };
+  }
+  try {
+    const remove = provider === 'openai' ? removeApiKey : removeChatgpt;
+    const removal = await remove(home, context.ports);
     await home.registry.remove(connectionSources[provider]);
+    return removal;
   } finally {
     home.close();
   }
-  if (parsed.json)
-    writeOutput(
-      `${JSON.stringify({ version: 1, provider, local: 'removed', remoteRevocation })}\n`,
-    );
-  else if (remoteRevocation === 'unconfirmed')
-    writeOutput(
-      `${provider}: removed here. The provider did not confirm revocation; end the session in the account's settings.\n`,
-    );
-  else if (provider === 'openai')
-    writeOutput('openai: removed here. The key still works until it is revoked at the provider.\n');
-  else writeOutput(`${provider}: removed here and revoked at the provider.\n`);
-  return remoteRevocation === 'unconfirmed' ? exitCodes.revocationUnconfirmed : exitCodes.ok;
+}
+
+function removalText(provider: ProviderName, removal: Removal): string {
+  if (removal.removedEveryConnection)
+    return 'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings.';
+  if (removal.remoteRevocation === 'not_applicable')
+    return 'openai: removed here. The key still works until it is revoked at the provider.';
+  if (removal.remoteRevocation === 'confirmed')
+    return `${provider}: removed here and revoked at the provider.`;
+  if (provider === 'openai')
+    return 'openai: removed here. The stored key could not be read; revoke it at the provider.';
+  if (!removal.requestSent)
+    return `${provider}: removed here. No request was sent to the provider; end the session in the account's settings.`;
+  return `${provider}: removed here. The provider did not confirm revocation; end the session in the account's settings.`;
+}
+
+/** Works on any profile: removing a credential is always permitted. */
+async function disconnect(context: ConnectionCommandContext): Promise<number> {
+  const { parsed, writeOutput } = context;
+  const provider = providerOf(parsed);
+  const removal = await removeProvider(context, provider);
+  writeOutput(
+    parsed.json
+      ? `${JSON.stringify({ version: 1, provider, local: 'removed', ...removal })}\n`
+      : `${removalText(provider, removal)}\n`,
+  );
+  return removal.remoteRevocation === 'unconfirmed'
+    ? exitCodes.revocationUnconfirmed
+    : exitCodes.ok;
 }
 
 /** What the opt-in was given under: a changed declaration withdraws it. */
