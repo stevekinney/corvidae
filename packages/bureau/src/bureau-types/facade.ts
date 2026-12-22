@@ -608,12 +608,16 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
 
   /**
    * Everyone who shaped run `runId` (COR-3422): who started it, the last editors of the
-   * definitions it uses, and everyone recorded on the run that started it, as they were when the
-   * run started. For the host's own use; no transport carries it.
+   * definitions it uses, everyone recorded on the run that started it, and whoever has since sent
+   * it input or a signal. For the host's own use; no transport carries it.
    *
-   * It answers `{ known: false }` whenever it cannot be sure, and never a shorter list: no record,
-   * one that could not be written or read, more than 64 people, an editor nobody can name. A
-   * `person` here is a credential's principal and does not prove a human.
+   * It answers `{ known: false }` when it cannot be sure: no record, one that could not be written
+   * or read, one inherited from a record not yet written, more than 64 people, an editor nobody
+   * can name. A `person` here is a credential's principal and does not prove a human.
+   *
+   * Some changes are not recorded, so a caller must cover them before it relies on `known: true`:
+   * steering a session (`contexts.steer`), and calls a host relays straight to Weft (signal, bulk
+   * signal, start-or-signal, update). A review decision is not counted.
    */
   contributorsOf(runId: string): Promise<RunContributors>;
 

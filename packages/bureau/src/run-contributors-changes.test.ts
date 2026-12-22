@@ -544,59 +544,165 @@ describe('a fire whose editors cannot be read', () => {
   });
 });
 
-describe('a review somebody decides', () => {
-  async function reviewed() {
-    const world = await start();
-    await world.bureau.workflows!.create(
-      'waiter',
+describe('a step’s agent that signals its own instance from a parallel branch', () => {
+  /** `both` waits for `go` in one branch, while the agent of the other sends it. */
+  async function both(never: boolean) {
+    const storage = new MemoryStorage();
+    const read = storage.get.bind(storage);
+    let held = false;
+    const reading = Promise.withResolvers<void>();
+    // The editors of the step's agent are read late, or never.
+    storage.get = async (key) => {
+      if (held && key.startsWith('bureau-definition-editor:') && key.includes('signaller')) {
+        await reading.promise;
+      }
+      return read(key);
+    };
+    let called = false;
+    const world = await start({
+      storage,
+      overrides: {
+        agentApprovalSecret: 'contributors-secret',
+        models: {
+          catalog: createVendorCatalog().descriptors,
+          generate: () => async () => {
+            if (called) return { content: 'done', toolCalls: [] };
+            called = true;
+            return {
+              content: '',
+              toolCalls: [{ name: 'bureau__workflows-signal', arguments: { name: 'go' } }],
+            };
+          },
+        },
+      },
+    });
+    cleanups.push(async () => reading.resolve());
+    await world.bureau.agents.create(
+      'signaller',
       {
-        ...workflowDefinition('waiter'),
+        ...agentDefinition('Signal.\n'),
+        tools: ['bureau:workflows-signal'],
+        approvals: { 'bureau:workflows-signal': 'never' },
+      },
+      { savedBy: CAROL },
+    );
+    const definition = workflowDefinition('both', 'Signal it', 'signaller');
+    await world.bureau.workflows!.create(
+      'both',
+      {
+        ...definition,
         trigger: { kind: 'manual' as const },
-        steps: [{ kind: 'await-signal', signal: 'go', review: true }],
+        steps: [
+          {
+            kind: 'parallel',
+            branches: { a: [{ kind: 'await-signal', signal: 'go' }], b: definition.steps },
+          },
+        ],
       },
       { actor: BOB },
     );
-    const runId = await startWaiter(world.bureau, ALICE);
-    await waitUntil(() => world.bureau.reviews.list().length === 1);
-    const [review] = world.bureau.reviews.list();
-    return { world, runId, review: review! };
+    held = never;
+    const { runId } = await world.bureau.workflows!.start('both', {
+      owner: 'anonymous:local',
+      origin: { kind: 'person', principal: 'anonymous:local', surface: 'api' },
+    });
+    await world.bureau.durableEngine()!.getHandle(runId).result();
+    return world.bureau.contributorsOf(runId);
   }
 
-  it('adds who decided it to the instance that waited', async () => {
-    const { world, runId, review } = await reviewed();
-    await world.bureau.reviews.resolve({ id: review.id, decision: 'approve', principal: DAVE });
-    expect(await answerOnceEnded(world.bureau, runId)).toEqual(known(ALICE, BOB, DAVE));
+  it('lets the run end, naming everyone or nobody', async () => {
+    // Which of the two depends on whether the step's record is written when its agent signals.
+    expect([UNKNOWN, known(BOB, CAROL)]).toContainEqual(await both(false));
   });
 
-  it('leaves the instance not fully known when nobody can name who did', async () => {
-    const { world, runId, review } = await reviewed();
-    await world.bureau.reviews.resolve({
-      id: review.id,
-      decision: 'approve',
-      principal: 'anonymous:local',
+  it('lets the run end when the step’s own record is never made, and names nobody', async () => {
+    expect(await both(true)).toEqual(UNKNOWN);
+  });
+});
+
+describe('a signal whose sender is slow to record', () => {
+  /** Two waits for `go`, with `between` between them; the first sender's write is held. */
+  async function gates(between: 'nothing' | 'an agent') {
+    const release = Promise.withResolvers<void>();
+    const asked = Promise.withResolvers<void>();
+    const writer = createAgent({
+      name: 'writer',
+      generate: async () => {
+        asked.resolve();
+        await release.promise;
+        return { content: 'written', toolCalls: [] };
+      },
     });
-    expect(await answerOnceEnded(world.bureau, runId)).toEqual(UNKNOWN);
+    const storage = new MemoryStorage();
+    const world = await start({ storage, overrides: { agents: { writer } } });
+    const gate = { kind: 'await-signal', signal: 'go' };
+    await world.bureau.workflows!.create(
+      'gated',
+      {
+        ...workflowDefinition('gated'),
+        trigger: { kind: 'manual' as const },
+        steps: [gate, ...(between === 'an agent' ? workflowDefinition('gated').steps : []), gate],
+      },
+      { actor: BOB },
+    );
+    const { runId } = await world.bureau.workflows!.start('gated', { owner: ALICE });
+    await waitsFor(world.bureau, runId, 'go');
+    const held = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const batch = storage.conditionalBatch.bind(storage);
+    let slow = true;
+    storage.conditionalBatch = async (...parameters) => {
+      if (slow && parameters[1].some(({ key }) => key.startsWith(RECORDS))) {
+        slow = false;
+        reached.resolve();
+        await held.promise;
+      }
+      return batch(...parameters);
+    };
+    const first = world.bureau.workflows!.signal('go', 'one', { sender: CAROL });
+    await reached.promise;
+    const second = await world.bureau.workflows!.signal('go', 'two', { sender: DAVE });
+    expect(second.delivered).toEqual([runId]);
+    return { world, runId, first, held, release, asked: asked.promise };
+  }
+
+  it('does not pass the wait the instance moved on to', async () => {
+    const { world, runId, first, held, release } = await gates('nothing');
+    const engine = world.bureau.durableEngine()!;
+    await waitUntil(async () => {
+      const events = await engine.getEvents(runId);
+      return events.filter((event) => event.type === 'file-workflow:signal-waiting').length === 2;
+    });
+    held.resolve();
+    const { delivered } = await first;
+    expect(delivered).toEqual([]);
+    await waitsFor(world.bureau, runId, 'go');
+    release.resolve();
   });
 
-  it('adds who approved a tool call to the run that asked for it', async () => {
-    const harness = await startWorkflowToolsBureau({
-      overrides: { agentApprovalSecret: 'contributors-secret' },
-    });
-    cleanups.push(() => harness.dispose());
-    await harness.bureau.agents.create(
-      'asker',
-      { ...agentDefinition('Ask.\n'), tools: ['bureau:workflows-signal'] },
-      { savedBy: CAROL },
-    );
-    const called = await harness.callTool(
-      'bureau__workflows-signal',
-      { name: 'go' },
-      { agent: 'asker', principal: ALICE },
-    );
-    expect(await harness.bureau.contributorsOf(called.runId)).toEqual(known(ALICE, CAROL));
-    const review = harness.bureau.reviews.list().find((entry) => entry.runId === called.runId);
-    await harness.bureau.reviews.resolve({ id: review!.id, decision: 'approve', principal: DAVE });
-    expect(await harness.bureau.contributorsOf(called.runId)).toEqual(known(ALICE, CAROL, DAVE));
+  // The second signal resolves before the instance has moved on from the wait it answered, as
+  // any two signals sent together do, so the test waits until it has.
+  it('does not reach a wait the instance has not come to', async () => {
+    const { world, runId, first, held, release, asked } = await gates('an agent');
+    await asked;
+    held.resolve();
+    const { delivered } = await first;
+    expect(delivered).toEqual([]);
+    release.resolve();
+    await waitsFor(world.bureau, runId, 'go');
+  });
+});
+
+describe('an origin the caller changes while the signal is on its way', () => {
+  it('names the run that sent it on what it starts', async () => {
+    const world = await start();
+    await saveStarter(world.bureau);
+    const origin = { kind: 'agent-run' as const, runId: 'gone', agentId: 'writer' };
+    const sent = world.bureau.workflows!.signal('go', null, { origin });
+    origin.runId = 'another';
+    const { started } = await sent;
+    const run = await world.bureau.workflows!.getRun(started[0]!);
+    expect(run?.trigger).toMatchObject({ origin: { runId: 'gone' } });
   });
 });
 

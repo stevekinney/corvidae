@@ -267,6 +267,10 @@ export async function updateGoal(
   record: GoalState,
   request: BureauGoalUpdateRequest,
 ): Promise<BureauGoalUpdateOutcome> {
+  // COR-3422 — before every check below, so nothing is awaited between them and the write, and no
+  // attempt reads what changed without who changed it. A change then refused leaves them
+  // recorded, which only asks more of the goal's people.
+  await dependencies.recordEdit?.(record.goalRunId, request.editedBy);
   if (record.revision !== request.expectedRevision) {
     return { outcome: 'stale-revision', goal: record };
   }
@@ -286,9 +290,6 @@ export async function updateGoal(
       : { validatorDefinition: prepared.validatorDefinition }),
     ...(request.maximumAttempts === undefined ? {} : { maximumAttempts: request.maximumAttempts }),
   };
-  // COR-3422 — before the write, so no attempt reads what changed without who changed it. A write
-  // the store then refuses leaves them recorded, which only asks more of the goal's people.
-  await dependencies.recordEdit?.(record.goalRunId, request.editedBy);
   const written = await dependencies.store.updateConfiguration(
     record.goalRunId,
     patch,

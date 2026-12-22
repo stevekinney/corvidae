@@ -382,6 +382,9 @@ export function createChildRuns<D extends AgentDefinitions>(
       }
       return agentStepResultFromState(request.agent, await awaitWorkflowStepRun(runId));
     }
+    // COR-3422: the step's run takes its instance's people, so those are recorded first, before
+    // the gate below, which nothing is awaited after.
+    await core.workflowRuntime?.recordContributors(request.workflowId);
     // COR-2429: the gate is read from the store, so a step never starts on an agent another
     // Bureau on it disabled; `startWorkflowStepRun` below sees what this read.
     if ((await core.agentCatalog.findToStart(request.agent)) === undefined) {
@@ -391,8 +394,6 @@ export function createChildRuns<D extends AgentDefinitions>(
         `Agent "${request.agent}" does not exist.`,
       );
     }
-    // COR-3422: the step's run takes its instance's people, so those are recorded first.
-    await core.workflowRuntime?.recordContributors(request.workflowId);
     let handle: ReturnType<typeof peers.startWorkflowStepRun>;
     try {
       handle = peers.startWorkflowStepRun({

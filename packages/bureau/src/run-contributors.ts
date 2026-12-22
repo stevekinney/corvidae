@@ -30,8 +30,26 @@
  *
  * What is not counted: content a run reads back. A parent's record does not name the editors of a
  * subagent whose output returns to it, and a workflow step's does not name the agents of earlier
- * steps; the child or step is judged on its own full set. A review decision and the settings of a
- * model are not counted either.
+ * steps; the child or step is judged on its own full set. A review decision (who approves a step)
+ * is not counted.
+ *
+ * What is not recorded, so a caller must cover it before it relies on `known: true`: steering a
+ * session (`contexts.steer`: model, effort, permission mode, pause), and calls a host relays
+ * straight to Weft (signal, bulk signal, start-or-signal, update).
+ *
+ * Waiting. No write here waits for another write still under way, so records cannot wait for each
+ * other. A record still being written is read as not known by whatever inherits from it, and what
+ * inherits it is stored as not known. What is waited for: a launch or a change awaits its own
+ * write; {@link RunContributorStore.contributorsOf} (the host's read) and `forget` await the
+ * writes under way for the run they name. A caller may also write a run above before its own (a
+ * workflow instance before its step or child, and each run above an instance, to a fixed depth).
+ * That is another write it makes itself, against storage and the engine, not a wait on one under
+ * way. Writes need no order among themselves: each is conditional on what it read, and a change
+ * that finds no record yet leaves it not known, which the first write then keeps.
+ *
+ * A record that could neither be brought up to date nor marked not known is remembered by this
+ * process only, and marked when the storage answers again. A process that ends before then leaves
+ * the record as it was written, without whoever that write would have added.
  *
  * @module run-contributors
  */
@@ -54,6 +72,9 @@ const MAXIMUM_ANCESTORS = 64;
 
 /** The generation a record takes when it could not be brought up to date: no link holds it. */
 const UNWRITABLE_GENERATION = 2 ** 40;
+
+/** The record a change leaves where it finds none yet, which a first write never replaces. */
+const NOTHING_TO_ADD_TO: StoredRunContributors = { state: 'unknown', generation: 0 };
 
 /** How many times a write that lost to another writer is read and tried again. */
 const WRITE_ATTEMPTS = 64;
@@ -246,7 +267,8 @@ export interface RunContributorStore {
    * because this write failed, and it then reads as not fully known.
    *
    * A launch that may not wait passes the people as they are still being read and does not await:
-   * every read of this record, and of a run started from it, waits for the write.
+   * the host's read of this run waits for the write, and a run that inherits from it before then
+   * is not known.
    */
   begin(
     runId: string,
@@ -287,10 +309,17 @@ export interface RunContributorStore {
   ): Promise<void>;
   /**
    * Adds `people` to a run that is already going, before whatever they sent or saved reaches it;
-   * `undefined` when they cannot all be named. A run with no record stays without one. Never
-   * rejects: a record that cannot be written reads as not fully known.
+   * `undefined` when they cannot all be named. A run with no record yet is left one that is not
+   * known. Never rejects: a record that cannot be written reads as not fully known.
+   *
+   * `existingOnly` leaves a run with no record without one, for recovery: it reaches a run that is
+   * only starting, whose first write is still to come.
    */
-  join(runId: string, people: Contribution | Promise<Contribution>): Promise<void>;
+  join(
+    runId: string,
+    people: Contribution | Promise<Contribution>,
+    options?: { readonly existingOnly?: boolean },
+  ): Promise<void>;
   /**
    * The people `actor` adds by changing a run that is already going: `undefined`, so not fully
    * known, for one that names nobody in particular.
@@ -334,8 +363,24 @@ export function createRunContributorStore(
     diagnose({ level: 'error', scope: 'durable-maintenance', message, cause });
   };
 
-  /** Records that could not be brought up to date, nor marked so: unknown to this process. */
+  /** The keys of records that could not be brought up to date, nor marked so. */
   const unwritten = new Set<string>();
+
+  /** Whether the record at `key` is behind, marking it so in storage if storage answers now. */
+  async function behind(key: string): Promise<boolean> {
+    if (!unwritten.has(key)) return false;
+    try {
+      await store.set(key, markedBehind);
+      unwritten.delete(key);
+    } catch (error) {
+      report('Could not mark a contributor record unknown.', error);
+    }
+    return true;
+  }
+  const markedBehind = encodeRunContributors({
+    state: 'unknown',
+    generation: UNWRITABLE_GENERATION,
+  });
 
   /** The record at `key`: `null` for none, `undefined` for one that cannot be read. */
   async function read(key: string): Promise<StoredRunContributors | null | undefined> {
@@ -378,11 +423,11 @@ export function createRunContributorStore(
   }
 
   async function resolve(runId: string): Promise<RunContributors> {
-    if (unwritten.has(runId)) return NOT_KNOWN;
+    if (await behind(keyOf(runId))) return NOT_KNOWN;
     const record = await read(keyOf(runId));
     if (record?.state !== 'complete') return NOT_KNOWN;
     for (const link of record.ancestors ?? []) {
-      if (link.runId === runId) return NOT_KNOWN;
+      if (link.runId === runId || (await behind(keyOf(link.runId)))) return NOT_KNOWN;
       const ancestor = await read(keyOf(link.runId));
       // One that was removed leaves what this run holds of it.
       if (ancestor === null) continue;
@@ -397,11 +442,11 @@ export function createRunContributorStore(
     return { known: true, people: record.people };
   }
 
-  /** The records this process is still making, so no read finds one half way. */
-  const beginning = new Map<string, Promise<void>>();
+  /** The runs this process is writing a record of, each until all of those writes end. */
+  const beginning = new Map<string, { writes: number; done: PromiseWithResolvers<void> }>();
 
-  async function contributorsOf(runId: string): Promise<RunContributors> {
-    await beginning.get(runId);
+  /** What is stored of run `runId`, read without waiting for anything being written. */
+  async function stored(runId: string): Promise<RunContributors> {
     try {
       return await resolve(runId);
     } catch (error) {
@@ -410,8 +455,15 @@ export function createRunContributorStore(
     }
   }
 
+  async function contributorsOf(runId: string): Promise<RunContributors> {
+    await beginning.get(runId)?.done.promise;
+    return stored(runId);
+  }
+
+  /** What another run's record takes from run `runId`: nothing known while that is being written. */
   async function contributionOf(runId: string): Promise<Contribution> {
-    const answer = await contributorsOf(runId);
+    if (beginning.has(runId)) return undefined;
+    const answer = await stored(runId);
     return answer.known ? answer.people : undefined;
   }
 
@@ -422,7 +474,6 @@ export function createRunContributorStore(
   ): Promise<{ readonly people: Contribution; readonly ancestors: readonly AncestorLink[] }> {
     if (parentRunId === undefined) return { people: [], ancestors: [] };
     if (parentRunId === runId) return { people: undefined, ancestors: [] };
-    await beginning.get(parentRunId);
     // Read before the people, so an addition between the two is noticed rather than missed.
     const record = await read(keyOf(parentRunId));
     if (record?.state !== 'complete') return { people: undefined, ancestors: [] };
@@ -438,36 +489,38 @@ export function createRunContributorStore(
    * A write that must not fail its caller: a record it could not bring up to date is made unknown,
    * so it never reads as the whole list, and nor does a run started from it.
    */
-  async function recording(runId: string, work: () => Promise<void>): Promise<void> {
+  async function recording(key: string, work: () => Promise<void>): Promise<void> {
     try {
       await work();
     } catch (error) {
       report('Could not record who shaped a run; it reads as not fully known.', error);
-      try {
-        if ((await store.get(keyOf(runId))) !== null) {
-          await store.set(
-            keyOf(runId),
-            encodeRunContributors({ state: 'unknown', generation: UNWRITABLE_GENERATION }),
-          );
-        }
-      } catch (cause) {
-        unwritten.add(runId);
-        report('Could not mark the contributor record of a run unknown.', cause);
+      unwritten.add(key);
+      await behind(key);
+    }
+  }
+
+  /** Writes the record of `runId`, noted as being written until this and any other write end. */
+  async function writing(runId: string, work: () => Promise<void>): Promise<void> {
+    const entry = beginning.get(runId) ?? { writes: 0, done: Promise.withResolvers<void>() };
+    beginning.set(runId, entry);
+    entry.writes += 1;
+    try {
+      await recording(keyOf(runId), work);
+    } finally {
+      entry.writes -= 1;
+      if (entry.writes === 0) {
+        beginning.delete(runId);
+        entry.done.resolve();
       }
     }
   }
 
-  /** Runs `work` on the record of `runId` after whatever is already writing it, noted as such. */
-  function queued(runId: string, work: () => Promise<void>): Promise<void> {
-    const earlier = beginning.get(runId);
-    const next: Promise<void> = recording(runId, async () => {
-      await earlier;
-      await work();
-    }).finally(() => {
-      if (beginning.get(runId) === next) beginning.delete(runId);
+  /** Adds `people` to the record at `key`, or leaves it not known when there is none yet. */
+  async function add(key: string, people: Contribution, existingOnly = false): Promise<void> {
+    await writeKey(key, (current) => {
+      if (current !== null) return adding(current, people);
+      return existingOnly ? undefined : NOTHING_TO_ADD_TO;
     });
-    beginning.set(runId, next);
-    return next;
   }
 
   /** The records seen with no run, and when each was first seen so. */
@@ -508,7 +561,7 @@ export function createRunContributorStore(
     begin(runId, people, parentRunId) {
       // Read before the first await: the caller owns it.
       const own = people === undefined || people instanceof Promise ? people : [...people];
-      return queued(runId, async () => {
+      return writing(runId, async () => {
         const mine = await own;
         const from = await inherited(runId, parentRunId);
         const combined = combineContributions(mine, from.people);
@@ -522,40 +575,26 @@ export function createRunContributorStore(
         });
       });
     },
-    join(runId, people) {
+    join(runId, people, { existingOnly = false } = {}) {
       const added = people === undefined || people instanceof Promise ? people : [...people];
-      return queued(runId, async () => {
-        const mine = await added;
-        await write(runId, (current) => adding(current, mine));
-      });
+      return writing(runId, async () => add(keyOf(runId), await added, existingOnly));
     },
     async joinGoal(goalRunId, people) {
       const added = people === undefined ? undefined : [...people];
       const key = goalKeyOf(goalRunId);
-      try {
-        await writeKey(key, (current) => adding(current, added));
-      } catch (error) {
-        report('Could not record who changed a goal; its runs read as not fully known.', error);
-        try {
-          await store.set(key, encodeRunContributors({ state: 'unknown', generation: 0 }));
-        } catch (cause) {
-          report('Could not mark the contributor record of a goal unknown.', cause);
-          unwritten.add(key);
-        }
-      }
+      await recording(key, () => add(key, added));
     },
     async beginGoal(goalRunId, people) {
       const record = recordOf(combineContributions(people), 0);
-      try {
-        // The goal's own record was just created, so nothing else writes this one.
-        await store.set(goalKeyOf(goalRunId), encodeRunContributors(record));
-      } catch (error) {
-        report('Could not record who started a goal; its runs read as not fully known.', error);
-      }
+      const key = goalKeyOf(goalRunId);
+      // The goal exists before this, so an edit may have come first: what it left stays.
+      await recording(key, () =>
+        writeKey(key, (current) => (current === null ? record : undefined)),
+      );
     },
     async goalContribution(goalRunId) {
-      if (unwritten.has(goalKeyOf(goalRunId))) return undefined;
       try {
+        if (await behind(goalKeyOf(goalRunId))) return undefined;
         const record = await read(goalKeyOf(goalRunId));
         return record?.state === 'complete' ? record.people : undefined;
       } catch (error) {
@@ -570,7 +609,7 @@ export function createRunContributorStore(
           ? { state: 'unknown', generation }
           : { state: 'pending', people: combined, generation };
       let made = false;
-      await recording(runId, () =>
+      await recording(keyOf(runId), () =>
         write(runId, (current) => {
           made = current === null;
           if (current === null) return startingAt(0);
@@ -596,7 +635,7 @@ export function createRunContributorStore(
     },
     async complete(runId, people, options) {
       const { instance, createIfAbsent = false, parentRunId } = options;
-      await recording(runId, async () => {
+      await recording(keyOf(runId), async () => {
         const before = await read(keyOf(runId));
         if (before === undefined || before?.state === 'unknown') return;
         if (before === null && !createIfAbsent) return;
@@ -652,8 +691,8 @@ export function createRunContributorStore(
       }
     },
     async forget(runId) {
-      await beginning.get(runId);
-      await recording(runId, () =>
+      await beginning.get(runId)?.done.promise;
+      await recording(keyOf(runId), () =>
         write(runId, (current) => {
           if (current === null) return undefined;
           return current === undefined || current.generation === 0

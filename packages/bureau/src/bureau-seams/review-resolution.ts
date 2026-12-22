@@ -1373,12 +1373,6 @@ export function createReviewResolution<D extends AgentDefinitions>(
     try {
       await refuseStaleRoundOfHeldClaim(review, heldApprovalClaim !== undefined, input.round);
       await assertPolicyAllows(policy, review, input);
-      // COR-3422 — who decided shaped the run, and is on its record before the decision reaches it.
-      // A resolver nobody can name leaves it not fully known.
-      await core.runContributors.join(
-        review.runId,
-        core.runContributors.changeContribution(input.principal, review.runId),
-      );
       if (review.kind === 'tool-approval') {
         // COR-1596: a fire canceled elsewhere (a peer process, a route that never reached this
         // one) still has its approval here until this is read; the engine's status says it was

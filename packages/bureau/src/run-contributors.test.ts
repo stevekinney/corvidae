@@ -294,16 +294,17 @@ describe('a workflow instance’s record', () => {
     expect(await answer(store, 'pending')).toEqual(known('alice', 'dan', 'eve'));
   });
 
-  it('waits for a record still being written before it is read or inherited', async () => {
+  it('is waited for by the host’s read, and by no other record', async () => {
     const { store } = open();
     const people = Promise.withResolvers<readonly string[]>();
     const begun = store.begin('parent', people.promise);
-    const child = store.begin('child', ['bob'], 'parent');
+    // Ends while the parent's editors are still unread.
+    await store.begin('child', ['bob'], 'parent');
     const read = store.contributorsOf('parent');
     people.resolve(['alice']);
     expect(await read).toEqual(known('alice'));
-    await Promise.all([begun, child]);
-    expect(await answer(store, 'child')).toEqual(known('alice', 'bob'));
+    await begun;
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
   });
 
   it('keeps a run’s children known when recovery adds nobody to it', async () => {
@@ -321,6 +322,144 @@ describe('a workflow instance’s record', () => {
     expect(await answer(store, 'fired')).toEqual(UNKNOWN);
     await store.complete('fired', async () => ['alice'], { instance: 1, createIfAbsent: true });
     expect(await answer(store, 'fired')).toEqual(known('alice'));
+  });
+});
+
+describe('a change that comes before a run’s first record', () => {
+  it('leaves the run not fully known', async () => {
+    const { store } = open();
+    await store.join('run', ['dan']);
+    await store.begin('run', ['alice']);
+    expect(await answer(store, 'run')).toEqual(UNKNOWN);
+  });
+
+  it('writes nothing for recovery, which reaches a run that is only starting', async () => {
+    const { store } = open();
+    await store.join('run', ['dan'], { existingOnly: true });
+    await store.begin('run', ['alice']);
+    expect(await answer(store, 'run')).toEqual(known('alice'));
+  });
+});
+
+describe('records that would wait for each other', () => {
+  it('do not, when a run begins from the run it changes', async () => {
+    const { store } = open();
+    await store.begin('instance', ['alice']);
+    const editors = Promise.withResolvers<readonly string[]>();
+    // The step's record is still being made, from the instance, as the step signals it.
+    const begun = store.begin('step', editors.promise, 'instance');
+    await store.join('instance', store.changeContribution('agent-run:step', 'instance'));
+    expect(await answer(store, 'instance')).toEqual(UNKNOWN);
+    editors.resolve(['bob']);
+    await begun;
+    expect(await answer(store, 'step')).toEqual(UNKNOWN);
+  });
+
+  it('do not, through a child run', async () => {
+    const { store } = open();
+    await store.begin('parent', ['alice']);
+    const editors = Promise.withResolvers<readonly string[]>();
+    const child = store.begin('child', editors.promise, 'parent');
+    const grandchild = store.begin('grandchild', ['carol'], 'child');
+    await store.join('parent', store.changeContribution('agent-run:grandchild', 'parent'));
+    await store.join('child', store.changeContribution('agent-run:parent', 'child'));
+    await grandchild;
+    editors.resolve(['bob']);
+    await child;
+    for (const runId of ['parent', 'child', 'grandchild']) {
+      expect(await answer(store, runId)).toEqual(UNKNOWN);
+    }
+  });
+});
+
+describe('a run above that could be neither written nor marked', () => {
+  /** A store whose writes all fail until `restore` is called. */
+  async function broken() {
+    const opened = open();
+    const { kv, store } = opened;
+    await store.begin('parent', ['alice']);
+    await store.begin('child', ['bob'], 'parent');
+    const commit = kv.conditionalBatch.bind(kv);
+    const set = kv.set.bind(kv);
+    kv.conditionalBatch = () => Promise.reject(new Error('full'));
+    kv.set = () => Promise.reject(new Error('full'));
+    await store.join('parent', ['dan']);
+    const restore = () => {
+      kv.conditionalBatch = commit;
+      kv.set = set;
+    };
+    return { ...opened, restore };
+  }
+
+  it('leaves what was started from it not fully known, and nothing new inherits it', async () => {
+    const { store, restore } = await broken();
+    expect(await answer(store, 'parent')).toEqual(UNKNOWN);
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+    restore();
+    await store.begin('later', [], 'parent');
+    expect(await answer(store, 'later')).toEqual(UNKNOWN);
+  });
+
+  it('is marked once the storage answers, so another process reads it too', async () => {
+    const { kv, store, restore } = await broken();
+    restore();
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+    const restarted = createRunContributorStore(kv, () => {});
+    expect(await answer(restarted, 'parent')).toEqual(UNKNOWN);
+    expect(await answer(restarted, 'child')).toEqual(UNKNOWN);
+  });
+});
+
+describe('a goal changed while its first record is being made', () => {
+  async function two() {
+    const { kv, store } = open();
+    return { kv, first: store, other: createRunContributorStore(kv, () => {}) };
+  }
+
+  it('is not fully known when the change comes first', async () => {
+    const { first, other } = await two();
+    await other.joinGoal('goal', ['dan']);
+    await first.beginGoal('goal', ['alice']);
+    expect(await first.goalContribution('goal')).toBeUndefined();
+  });
+
+  it('is not fully known when the change lands while the first record is being written', async () => {
+    const { kv, first, other } = await two();
+    const commit = kv.conditionalBatch.bind(kv);
+    let changed = false;
+    // The first write has read that there is no record, and has not stored its own yet.
+    kv.conditionalBatch = async (...parameters) => {
+      if (!changed) {
+        changed = true;
+        await other.joinGoal('goal', ['dan']);
+      }
+      return commit(...parameters);
+    };
+    await first.beginGoal('goal', ['alice']);
+    expect(await first.goalContribution('goal')).toBeUndefined();
+  });
+
+  it('holds both when the first record lands as the change is writing', async () => {
+    const { kv, first, other } = await two();
+    const commit = kv.conditionalBatch.bind(kv);
+    let landed = false;
+    // The first record is stored between the change's read and its write.
+    kv.conditionalBatch = async (...parameters) => {
+      if (!landed) {
+        landed = true;
+        await first.beginGoal('goal', ['alice']);
+      }
+      return commit(...parameters);
+    };
+    await other.joinGoal('goal', ['dan']);
+    expect(await first.goalContribution('goal')).toEqual(['alice', 'dan']);
+  });
+
+  it('holds both when the first record is made first', async () => {
+    const { first, other } = await two();
+    await first.beginGoal('goal', ['alice']);
+    await other.joinGoal('goal', ['dan']);
+    expect(await first.goalContribution('goal')).toEqual(['alice', 'dan']);
   });
 });
 

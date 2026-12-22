@@ -262,6 +262,10 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
         ]).then((parts) => combineContributions(...parts)),
       );
     }
+    // After the write above, so the model is never asked for a request aborted during it.
+    if (wasAborted(signal)) {
+      return released('aborted', 'The request was aborted before the model was asked.');
+    }
     // A toolbox that holds no tool: a structural guarantee, not an instruction, that nothing runs.
     const toolbox: AnyToolbox = createToolbox([]);
     // One step's context, shared by its hooks and the call, so what a `prepareStep` hook adds (the

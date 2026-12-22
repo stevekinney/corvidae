@@ -3764,19 +3764,6 @@ async function constructBureau<const D extends AgentDefinitions>(
       if (drift.length > 0) return { status: 'definition-drifted', agentName: name, drift };
     }
     try {
-      // COR-3422 — recovery may resume a code agent on a newer definition than the run began on,
-      // so that definition's editors are recorded before it is used, and nobody is taken off. A
-      // run that is only starting has no record yet. A file agent resumes on its own snapshot.
-      // A write that fails leaves the run not fully known, and the run goes on.
-      if (recorded !== undefined && agentBinding === undefined && runId !== '') {
-        await runContributors.join(
-          runId,
-          agentContributors(
-            { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
-            runId,
-          ),
-        );
-      }
       // COR-772 — a recovered child gets back its correlation and a freshly
       // opened signal port, bound to the same parent-child pair, before its
       // workflow resumes. Anything else resolves exactly as before.
@@ -3791,6 +3778,20 @@ async function constructBureau<const D extends AgentDefinitions>(
         ...(childContext === undefined ? context : { ...context, ...childContext }),
         ...catalogRunGuardrailsContext(agent),
       });
+      // COR-3422 — recovery may resume a code agent on a newer definition than the run began on,
+      // so that definition's editors are recorded before the run goes on, and nobody is taken off.
+      // A file agent resumes on its own snapshot. A write that fails leaves the run not fully
+      // known. Written after the drift check and the resolver, so it stands between neither.
+      if (recorded !== undefined && agentBinding === undefined && runId !== '') {
+        await runContributors.join(
+          runId,
+          agentContributors(
+            { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
+            runId,
+          ),
+          { existingOnly: true },
+        );
+      }
       const resolution: CatalogAgentRunOptionsResolution = {
         status: 'resolved',
         options: resolvedOptions,
@@ -4834,10 +4835,6 @@ async function constructBureau<const D extends AgentDefinitions>(
   // COR-2429 — a continuation on a disabled agent is admitted only for a decided approval on record.
   disabledAgentAdmissionReads.decidedReviews = () => resolvedReviewStore.list();
 
-  // COR-3422 — who decides a review shaped its run. One nobody can name leaves it not fully known.
-  const recordReviewer = (runId: string, principal: string): Promise<void> =>
-    runContributors.join(runId, runContributors.changeContribution(principal, runId));
-
   // COR-1577 — the human-wait reviews of `bureau.run()` runs, which have no session. Held apart
   // from `listPendingReviews()` above so the session path (and what COR-1302 excluded) is as it
   // was; the wrappers on the Bureau object below add them to the public list and to resolution.
@@ -4886,11 +4883,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       await tasks.announceChanged(review.runId);
     },
     checkDelivery: (review, payload, decision) => refuseUnsealedSecrets(review, payload, decision),
-    // Called before the signal is sent, so the reviewer is on the record before the run reads it.
-    prepareDelivery: async (review, payload, principal, decision) => {
-      await recordReviewer(review.runId, principal);
-      return prepareHumanWaitDelivery(review, payload, principal, decision);
-    },
+    prepareDelivery: (review, payload, principal, decision) =>
+      prepareHumanWaitDelivery(review, payload, principal, decision),
     decisions: reviewDecisions,
     released: (runId) => unfollowFireReviewsWhenNoneRemain(runId),
     classifyRun: (runId) => runtime.classifyCatalogRecoveredRun(runId),
@@ -4947,8 +4941,6 @@ async function constructBureau<const D extends AgentDefinitions>(
       );
     },
     recordDecision: async (review, decision, principal, reason, surface) => {
-      // COR-3422: before the child is told, on the run that asked for it.
-      await recordReviewer(review.runId, principal);
       // COR-1622: a close follows the request it closes in the history.
       await fireReviewSeeds.pending(review.runId);
       const audit = buildReviewDecisionAuditRecord(
