@@ -1266,7 +1266,7 @@ export type {
 export { default as SegmentedControl } from '@lostgradient/segmented-control/components/segmented-control/index.ts';
 export type { SegmentedControlProps } from '@lostgradient/segmented-control/components/segmented-control/index.ts';
 
-export { default as Select } from '@lostgradient/select/components/select/index.ts';
+export { NativeSelect, default as Select } from '@lostgradient/select/components/select/index.ts';
 export type {
   SelectGroup,
   SelectOption,
