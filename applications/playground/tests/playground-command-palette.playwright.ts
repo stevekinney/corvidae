@@ -595,14 +595,17 @@ test('component search keeps one line and the landing page commands fit on phone
       return tops.size;
     });
     expect(lines, `search label at ${width}px`).toBe(1);
-    const actionLabel = page.locator('.dx-nav__action-label');
-    if (await actionLabel.evaluate((element) => element.clientWidth > 1)) {
-      const brand = await page.locator('.dx-nav__brand').boundingBox();
-      const icon = await page.locator('.dx-nav__action svg').boundingBox();
+    const brand = await page.locator('.dx-nav__brand').boundingBox();
+    const icon = await page.locator('.dx-nav__action svg').boundingBox();
+    if (width <= 414) {
+      expect(icon!.y).toBeGreaterThan(brand!.y + brand!.height);
       expect(
         Math.abs(brand!.x - icon!.x),
         `navigation row starts at ${width}px`,
       ).toBeLessThanOrEqual(1);
+    } else {
+      const center = (box: { y: number; height: number }) => box.y + box.height / 2;
+      expect(Math.abs(center(brand!) - center(icon!))).toBeLessThanOrEqual(1);
     }
     const shortcuts = page.getByRole('toolbar', { name: 'Page controls' });
     const bounds = await shortcuts.locator('a, button').evaluateAll((actions) =>

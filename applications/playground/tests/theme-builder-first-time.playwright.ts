@@ -314,6 +314,9 @@ test('the preview stays at reading size and variant rows keep space between cont
 }) => {
   await openBuilder(page, PHONE);
   await expect(page.locator('label[for="theme-builder-token-filter"]')).toBeVisible();
+  const context = page.getByRole('group', { name: 'Preview context' });
+  await expect(context.getByText('Motion', { exact: true })).toBeVisible();
+  await expect(context.getByText('Color mode', { exact: true })).toBeVisible();
   const preview = page.getByTestId('theme-preview-frame');
   expect(
     await preview.evaluate(

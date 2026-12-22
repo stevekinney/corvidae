@@ -60,9 +60,9 @@
   const sizeBar = $derived(layout === 'mobile' || !mounted);
 
   const MOTION_LABELS: Record<ThemePreviewMotion, string> = {
-    default: 'Default motion',
-    reduced: 'Reduced motion',
-    'forced-reduced-motion': 'Forced reduced motion',
+    default: 'Default',
+    reduced: 'Reduced',
+    'forced-reduced-motion': 'Forced reduced',
   };
   const motionOptions = THEME_PREVIEW_MOTIONS.map((value) => ({
     value,
@@ -232,7 +232,6 @@
       <SegmentedControl
         id="theme-builder-color-mode"
         label="Color mode"
-        labelVisible={false}
         selectionMode="single"
         size="sm"
         value={workbench.requestedContext.colorMode}
@@ -245,7 +244,6 @@
         <Select
           id="theme-builder-motion"
           label="Motion"
-          labelVisible={false}
           size="sm"
           options={motionOptions}
           value={workbench.requestedContext.motion}
@@ -390,7 +388,7 @@
   /* When the bar wraps, this group starts its row at the same edge as the fields above it. */
   .preview__context {
     display: flex;
-    align-items: center;
+    align-items: end;
     gap: 8px;
   }
   .preview__notes {
