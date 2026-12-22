@@ -2199,6 +2199,8 @@
    */
   /* Single root for the documentation branch; see the template comment. */
   .dx-shell {
+    /* Let the rail grow with the text without taking over a narrow tablet. */
+    --dx-nav-width: min(13.75rem, 36vw);
     display: contents;
   }
 
@@ -2207,7 +2209,7 @@
     inset-block: 0;
     inset-inline-start: 0;
     z-index: 20;
-    width: 220px;
+    width: var(--dx-nav-width);
     overflow-y: auto;
     /* Scrolling past the end of the component list stops there instead of scrolling the page. */
     overscroll-behavior: contain;
@@ -2386,12 +2388,9 @@
     }
   }
 
-  /*
-   * The nav is fixed at the inline start with a 220px width, so the
-   * documentation column reclaims that space.
-   */
+  /* The fixed navigation and the documentation column share one edge. */
   .dx--with-sidebar {
-    margin-inline-start: 220px;
+    margin-inline-start: var(--dx-nav-width);
   }
 
   /* Narrow viewports: the nav becomes a bar fixed to the bottom edge, so the
@@ -2421,7 +2420,7 @@
     }
 
     .dx-nav :global(.dx-nav__search) {
-      flex: 1 0 max-content;
+      flex: 1 0 10.5rem;
       max-inline-size: 100%;
       padding: 0;
     }

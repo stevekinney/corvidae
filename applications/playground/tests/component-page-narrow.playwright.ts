@@ -64,7 +64,7 @@ test('tabbing down the page never leaves the focused control under the bottom ba
   expect(covered).toEqual([]);
 });
 
-test('at twice the text size the bar wraps instead of squeezing the search label, and the page clears it', async ({
+test('at twice the text size the search action stays on one line and the page clears the bar', async ({
   page,
 }) => {
   await page.goto('/');
@@ -73,32 +73,40 @@ test('at twice the text size the bar wraps instead of squeezing the search label
   });
   const search = page
     .getByRole('navigation', { name: 'Components' })
-    .getByRole('button', { name: /search/i });
-  await expect(search).toBeVisible();
-  const metrics = await page.evaluate(() => {
-    const navigation = document.querySelector('.dx-nav')!.getBoundingClientRect();
-    const button = [...document.querySelectorAll('.dx-nav button')].find((candidate) =>
-      /search/i.test(candidate.textContent ?? ''),
-    )!;
-    const label = button.querySelector('.cinder-button__label')!.getBoundingClientRect();
-    const fontSize = parseFloat(
-      getComputedStyle(button.querySelector('.cinder-button__label')!).fontSize,
-    );
-    const dock = document.querySelector('.dx-nav__dock')!;
-    return {
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      dockOverflow: dock.scrollWidth - dock.clientWidth,
-      navigationHeight: navigation.height,
-      labelWidthInEms: label.width / fontSize,
-      reserved: parseFloat(getComputedStyle(document.querySelector('.dx')!).paddingBottom),
-    };
-  });
-  // The longer word, "components", is about five ems wide; squeezed, the label was a column of
-  // single letters.
-  expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
-  expect(metrics.dockOverflow).toBeLessThanOrEqual(0);
-  expect(metrics.labelWidthInEms).toBeGreaterThanOrEqual(4);
-  expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
+    .getByRole('button', { name: 'Search components', exact: true });
+  for (const width of [320, 375, 720, 768, 1280]) {
+    await resizeAndSettle(page, { width, height: 812 });
+    await expect(search).toBeInViewport({ ratio: 1 });
+    const metrics = await search.evaluate((button) => {
+      const navigation = button.closest('nav')!;
+      const dock = navigation.querySelector('.dx-nav__dock')!;
+      const range = document.createRange();
+      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const lines = new Set<number>();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (rect.width > 0) lines.add(Math.round(rect.top));
+        }
+      }
+      return {
+        lines: lines.size,
+        label: button.innerText.trim(),
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        dockOverflow: dock.scrollWidth - dock.clientWidth,
+        buttonOverflow: button.scrollWidth - button.clientWidth,
+        navigationHeight: navigation.offsetHeight,
+        reserved: parseFloat(getComputedStyle(document.querySelector('.dx')!).paddingBottom),
+      };
+    });
+    expect(metrics.lines, `search label at ${width}px`).toBe(1);
+    expect(metrics.label).toMatch(/^Search( components)?$/);
+    expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
+    expect(metrics.dockOverflow).toBeLessThanOrEqual(0);
+    expect(metrics.buttonOverflow).toBeLessThanOrEqual(0);
+    if (width <= 720) expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
+  }
 });
 
 test('the preview controls fit at 320px and open and exit the expanded stage', async ({ page }) => {
