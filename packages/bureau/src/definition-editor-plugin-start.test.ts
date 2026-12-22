@@ -95,6 +95,18 @@ describe('a schedule a plugin creates', () => {
     expect(await editorOf(id)).toEqual(UNKNOWN);
   });
 
+  // The limit: what holds the host `start` was handed cannot be told from `start` while it runs.
+  it('is the deployment’s when a callback holding start’s host runs before start settles', async () => {
+    let id = '';
+    const { editorOf } = await boot(async ({ start }) => {
+      const later = Promise.withResolvers<void>();
+      const callback = later.promise.then(() => start.schedules.create(schedule));
+      later.resolve();
+      id = (await callback)!.id;
+    });
+    expect(await editorOf(id)).toEqual(DEPLOYMENT);
+  });
+
   it('is nobody’s through either host once start has settled', async () => {
     const { hosts, editorOf } = await boot();
     for (const host of [hosts.start, hosts.context]) {
@@ -153,13 +165,18 @@ describe('a schedule a plugin creates', () => {
   it('leaves no record for a schedule a failed start did not commit', async () => {
     const storage = new MemoryStorage();
     const { world } = await boot(async ({ start }) => {
+      // The engine's own write is refused and every other write goes through, the editor's
+      // included, so a record made ahead of the commit would stay.
       const batch = storage.batch.bind(storage);
       const conditional = storage.conditionalBatch.bind(storage);
       const put = storage.put.bind(storage);
-      const stop = () => Promise.reject(new Error('the start was aborted'));
-      storage.batch = stop;
-      storage.conditionalBatch = stop;
-      storage.put = stop;
+      const aborted = () => Promise.reject(new Error('the start was aborted'));
+      const ofSchedule = (operations: readonly { readonly key: string }[]) =>
+        operations.some(({ key }) => key.startsWith('sch'));
+      storage.batch = (operations) => (ofSchedule(operations) ? aborted() : batch(operations));
+      storage.conditionalBatch = (conditions, operations) =>
+        ofSchedule(operations) ? aborted() : conditional(conditions, operations);
+      storage.put = (key, value) => (key.startsWith('sch') ? aborted() : put(key, value));
       const refused = await rejectionOf(start.schedules.create(schedule));
       Object.assign(storage, { batch, conditionalBatch: conditional, put });
       throw refused;
@@ -180,6 +197,7 @@ describe('a schedule a plugin creates', () => {
     const [id] = created;
     await first.world.bureau.schedules.update(id!, { spec: '2h' }, { actor: { principal: ALICE } });
     expect(await first.editorOf(id!)).toEqual(person(ALICE));
+    await first.world.dispose();
 
     const next = await boot(create, storage);
     expect(created).toHaveLength(2);

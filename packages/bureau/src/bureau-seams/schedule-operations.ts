@@ -1019,7 +1019,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   }
 
   function guardNow(guard: ScheduleRevisionGuard | undefined): ScheduleRevisionGuard | undefined {
-    return guard?.actor === undefined ? guard : { ...guard, actor: pendingActorOf(guard.actor) };
+    // Always a copy: an actor the caller adds to its own object afterwards is not who asked.
+    return guard && { ...guard, ...(guard.actor && { actor: pendingActorOf(guard.actor) }) };
   }
 
   /** The actor as the pending record keeps it, with no key an absent panel would leave as `undefined`. */

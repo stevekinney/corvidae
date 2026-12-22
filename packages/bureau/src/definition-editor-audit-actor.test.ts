@@ -90,9 +90,48 @@ const entryPoints: Record<string, (world: OpenedBureau) => Promise<Asked>> = {
       },
     };
   },
+  cancel: async (world) => {
+    const id = await created(world);
+    return {
+      entry: 'schedule.cancelled',
+      call: async (actor) => {
+        await world.bureau.schedules.cancel(id, { actor });
+        return id;
+      },
+    };
+  },
 };
 
+/** The one audit entry of `type` for schedule `id`, once it is written. */
+async function entryOf({ bureau }: OpenedBureau, id: string, type: string) {
+  const entries = async () => {
+    const all = await bureau.internals.auditTrail!.query({ runId: `schedule:${id}` });
+    return all.filter((entry) => entry.type === type);
+  };
+  await waitUntil(async () => {
+    const found = await entries();
+    return found.length > 0;
+  });
+  const [entry] = await entries();
+  return entry!;
+}
+
 describe('a schedule’s audit entry', () => {
+  it.each(['pause', 'resume'] as const)(
+    'names nobody for %s asked by nobody, whatever its options hold afterwards',
+    async (name) => {
+      const world = await open();
+      const id = await created(world);
+      if (name === 'resume') await world.bureau.schedules.pause(id);
+      const options: { actor?: { principal: string } } = {};
+      const pending = world.bureau.schedules[name](id, options);
+      options.actor = { principal: BOB };
+      await pending;
+      const entry = await entryOf(world, id, `schedule.${name}d`);
+      expect(entry.principal).toBeUndefined();
+    },
+  );
+
   it.each(Object.keys(entryPoints))('names who asked %s, as they asked', async (name) => {
     const world = await open();
     const asked = await entryPoints[name]!(world);
@@ -101,16 +140,8 @@ describe('a schedule’s audit entry', () => {
     actor.principal = BOB;
     actor.panelUri = 'ui://panel/forged';
     const id = await pending;
-    const entries = async () => {
-      const all = await world.bureau.internals.auditTrail!.query({ runId: `schedule:${id}` });
-      return all.filter((entry) => entry.type === asked.entry);
-    };
-    await waitUntil(async () => {
-      const found = await entries();
-      return found.length > 0;
-    });
-    const [entry] = await entries();
-    expect(entry!.principal).toBe(ALICE);
-    expect(entry!.detail).toMatchObject({ panelUri: PANEL });
+    const entry = await entryOf(world, id, asked.entry);
+    expect(entry.principal).toBe(ALICE);
+    expect(entry.detail).toMatchObject({ panelUri: PANEL });
   });
 });

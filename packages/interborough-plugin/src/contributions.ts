@@ -873,8 +873,11 @@ export interface PluginContributions {
 /** What `setup` returns, with the hook the host calls once Bureau has started. */
 export interface PluginSetupResult<TConfiguration = unknown> extends PluginContributions {
   /**
-   * Runs once after Bureau has started, with the host API and the context `setup` received. A
-   * rejection marks the plugin failed without stopping the host.
+   * Runs once after Bureau has started, with a host API of its own and the context `setup`
+   * received. A rejection marks the plugin failed without stopping the host.
+   *
+   * A schedule created through that host API before `start` settles records the deployment as its
+   * editor. One created through `context.host`, which tools and callbacks hold, records none.
    */
   start?(bureau: PluginHost, context: PluginSetupContext<TConfiguration>): void | Promise<void>;
 }
