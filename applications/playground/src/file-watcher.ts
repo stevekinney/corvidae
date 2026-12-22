@@ -195,9 +195,9 @@ export function hasPendingRebuild(): boolean {
  * (OR the booleans, union the example names) so the final invalidation
  * reflects everything touched during the window, not just the last call.
  */
-export function scheduleRebuild(scope: ChangeScope, path?: string): void {
-  if (path === undefined) pendingUnknownChange = true;
-  else pendingPaths.add(resolve(path));
+export function scheduleRebuild(scope: ChangeScope, watchedPath?: string): void {
+  if (watchedPath === undefined) pendingUnknownChange = true;
+  else pendingPaths.add(resolve(watchedPath));
   if (scope.kind === 'shell') pendingShellChanged = true;
   else if (scope.kind === 'components') pendingComponentsChanged = true;
   else for (const name of scope.names) pendingExampleNames.add(name);

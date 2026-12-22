@@ -37,7 +37,7 @@ function metadataIndependentSource(source: string): string | undefined {
   if (scripts.length !== 1) return undefined;
   const match = scripts[0]!;
   const script = match[1]!;
-  const offset = match.index! + match[0].indexOf(script);
+  const offset = match.index + match[0].indexOf(script);
   const file = ts.createSourceFile(
     'example.ts',
     script,

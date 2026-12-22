@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path';
+import { join, resolve as resolvePath } from 'node:path';
 
 import { buildProduction } from '@lostgradient/velveteen/build';
 import type { CompileCache } from '@lostgradient/velveteen/compiler';
@@ -107,8 +107,8 @@ export function createNativeDocuments(
       ...(mode === 'development' ? { compileCache } : {}),
       observeComponentSource(target, path, source) {
         if (!path.endsWith('.example.svelte')) return;
-        const previous = sources[target].get(path);
-        if (previous !== undefined && previous !== source) inconsistentSources.add(path);
+        const priorSource = sources[target].get(path);
+        if (priorSource !== undefined && priorSource !== source) inconsistentSources.add(path);
         sources[target].set(path, source);
       },
       onBuildMetadata({ browser, server }) {
@@ -124,9 +124,9 @@ export function createNativeDocuments(
             for (const dependency of details.imports) {
               const target = dependency.entryPoint ?? dependency.path;
               if (!target.endsWith('.example.svelte')) continue;
-              const path = resolve(target);
+              const path = resolvePath(target);
               const owners = importers.get(path) ?? new Set<string>();
-              owners.add(resolve(input));
+              owners.add(resolvePath(input));
               importers.set(path, owners);
             }
           }
@@ -255,7 +255,7 @@ export function createNativeDocuments(
     const staged = await owner.documents.updates.stage(changes);
     if (!staged) return undefined;
     return {
-      discard: staged.discard,
+      discard: () => staged.discard(),
       publish() {
         if (current?.documents !== owner.documents) return staged.discard();
         current.revision = getDocumentGeneration();
@@ -322,12 +322,12 @@ export function createNativeDocuments(
     stageExamples,
     canUpdateExampleMetadata: (path: string, source: string) => {
       const documents = current?.documents;
-      const previous = documents?.exampleSources.get(path);
+      const baseline = documents?.exampleSources.get(path);
       return (
         documents !== undefined &&
-        previous !== undefined &&
+        baseline !== undefined &&
         documents.metadataOnlyExamples.has(path) &&
-        exampleMetadataOnlyEdit(previous, source)
+        exampleMetadataOnlyEdit(baseline, source)
       );
     },
   };

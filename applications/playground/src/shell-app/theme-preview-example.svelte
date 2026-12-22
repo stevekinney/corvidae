@@ -23,7 +23,7 @@
   };
   let { id, prefix, titled = false, loading }: Props = $props();
 
-  const versions =
+  const versions: () => Readonly<Record<string, string>> =
     getContext<(() => Readonly<Record<string, string>>) | undefined>(PREVIEW_EXAMPLE_VERSIONS) ??
     (() => ({}));
   const example = $derived(loadPreviewExample(id, versions()[id]));
