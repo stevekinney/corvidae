@@ -1,0 +1,1062 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "id": "reserve-holds-capacity",
+      "class": "common",
+      "covers": ["reserve"],
+      "hosted": {
+        "comparison": "same",
+        "note": "A refused reservation changes no balance."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "41" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "40" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserve-replay-holds-once",
+      "class": "common",
+      "covers": ["replay"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "The hosted ledger answers a repeat with the reservation's current state. Operative answers with the first receipt."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "replayed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": false,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "50",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "50",
+            "released": "10",
+            "changed": true,
+            "balance": { "held": "0", "debited": "50" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "replayed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": false,
+            "balance": { "held": "0", "debited": "50" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserve-amount-conflict",
+      "class": "common",
+      "covers": ["identity-conflict"],
+      "hosted": {
+        "comparison": "same",
+        "note": "Another amount for the same call is a conflict."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "61" },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "uncertain-until-receipt-backed-release",
+      "class": "common",
+      "covers": ["uncertainty", "receipt-backed-release"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "Both keep an uncertain hold until a receipt. The hosted ledger takes an authorized caller's no-charge assertion as that receipt."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "1" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty-again",
+            "expectedRevision": 2
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 2,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 3,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "uncertain-stays-held-on-cancellation-expiry-and-timeout",
+      "class": "common",
+      "covers": ["uncertainty"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "The hosted ledger refuses to cancel an uncertain reservation and its expiry skips one."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100", "canceled": true },
+          "expect": {
+            "outcome": "replayed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "cancel",
+            "call": "a",
+            "transition": "cancellation",
+            "expectedRevision": 2
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "expire", "call": "a", "transition": "expiry", "expectedRevision": 2 },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "time-out",
+            "call": "a",
+            "transition": "timeout",
+            "expectedRevision": 2
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release-on-cancellation",
+            "expectedRevision": 2,
+            "evidence": "cancellation"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release-on-expiry",
+            "expectedRevision": 2,
+            "evidence": "expiry"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release-on-timeout",
+            "expectedRevision": 2,
+            "evidence": "timeout"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "settlement-after-uncertainty",
+      "class": "common",
+      "covers": ["settlement"],
+      "hosted": {
+        "comparison": "same",
+        "note": "Measured usage settles an uncertain reservation and returns the rest."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 2,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 3,
+            "debit": "77",
+            "released": "23",
+            "changed": true,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing-usage-is-not-zero-usage",
+      "class": "common",
+      "covers": ["settlement"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "Usage that was not measured settles nothing and the hold stays. A measured zero settles and returns the hold."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "missing",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "zero",
+            "expectedRevision": 1,
+            "debit": "0",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "overrun-is-charged-in-full",
+      "class": "common",
+      "covers": ["overrun"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "Both charge the exact usage past the hold and the limit. Only the hosted ledger flags the charge as an overrun."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "130",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "130",
+            "released": "0",
+            "changed": true,
+            "balance": { "held": "0", "debited": "130" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "1" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "0", "debited": "130" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate-settlement-confirmation",
+      "class": "common",
+      "covers": ["duplicate-confirmation"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "The hosted ledger has no transition identifier. It ignores any later usage for a settled call without an error."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "77",
+            "released": "23",
+            "changed": true,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "77",
+            "released": "23",
+            "changed": false,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "78",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "second-settlement",
+            "expectedRevision": 2,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate-release-confirmation",
+      "class": "common",
+      "covers": ["duplicate-confirmation", "receipt-backed-release"],
+      "hosted": {
+        "comparison": "same-balances",
+        "note": "The hosted ledger answers a repeated release with a conflict rather than the first answer."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "second-release",
+            "expectedRevision": 2,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "late-usage-after-release-is-refused",
+      "class": "local-extension",
+      "covers": ["late-arrival"],
+      "hosted": {
+        "comparison": "differs",
+        "note": "Released is terminal in Operative. The hosted ledger accepts measured usage after a release, charges it once and flags it late."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "d", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "d",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "d",
+            "transition": "late-usage",
+            "expectedRevision": 2,
+            "debit": "10",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "stale-revision",
+      "class": "local-extension",
+      "covers": ["stale-revision"],
+      "hosted": {
+        "comparison": "no-counterpart",
+        "note": "A hosted transition names no expected revision. The reservation's current state decides."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "10",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reservation-names-its-run",
+      "class": "local-extension",
+      "covers": ["identity-conflict"],
+      "hosted": {
+        "comparison": "differs",
+        "note": "A hosted reservation is for a call and an amount and names no run, so the same request from another run is a repeat."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "c", "amount": "100", "run": "run-a" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "c", "amount": "100", "run": "run-b" },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reservation-identifier-belongs-to-one-call",
+      "class": "local-extension",
+      "covers": ["identity-conflict"],
+      "hosted": {
+        "comparison": "no-counterpart",
+        "note": "The hosted ledger assigns reservation identifiers itself."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "10", "reservation": "r" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "10", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "10", "reservation": "r" },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "10", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "unverified-release-is-refused",
+      "class": "local-extension",
+      "covers": ["receipt-backed-release"],
+      "hosted": {
+        "comparison": "differs",
+        "note": "The hosted ledger checks who asks for a release and takes no receipt to verify."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "unverified-claim"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "amounts-past-the-safe-integer-range",
+      "class": "local-extension",
+      "covers": ["reserve", "settlement"],
+      "hosted": {
+        "comparison": "differs",
+        "note": "The hosted ledger refuses a single count above 9007199254740991. Only its sums can pass that."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "9007199254740993",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "9007199254740993" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "9007199254740993", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "1" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "9007199254740993", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "9007199254740992",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "9007199254740992",
+            "released": "1",
+            "changed": true,
+            "balance": { "held": "0", "debited": "9007199254740992" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "currency-scale-is-part-of-the-budget",
+      "class": "local-extension",
+      "covers": ["reserve"],
+      "hosted": {
+        "comparison": "no-counterpart",
+        "note": "Hosted budgets count tokens only."
+      },
+      "unit": { "kind": "currency", "code": "USD", "scale": 6 },
+      "limit": "1000000",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "250000" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "250000", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "reserve",
+            "call": "b",
+            "amount": "25",
+            "unit": { "kind": "currency", "code": "USD", "scale": 2 }
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "budget",
+            "changed": false,
+            "balance": { "held": "250000", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "audited-override-passes-the-limit",
+      "class": "local-extension",
+      "covers": ["reserve"],
+      "hosted": {
+        "comparison": "no-counterpart",
+        "note": "The hosted ledger has no override. A reservation past the limit is refused."
+      },
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "150", "override": "viewer" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "override",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "150", "override": "approver" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "150", "debited": "0" }
+          }
+        }
+      ]
+    }
+  ],
+  "hostPolicies": [
+    {
+      "id": "expiry-releases-a-reservation-not-marked-uncertain",
+      "rule": "The hosted ledger releases a reservation when it expires unless it was marked uncertain. Example in tokens: reserve 100 for call d; expiry releases 100; measured usage of 8 input and 2 output arrives later, is charged 10 and is flagged late. Had d been marked uncertain, expiry would have left the hold in place.",
+      "operative": "Operative has no expiry. The hold stays until a verified receipt, and usage after a release is refused.",
+      "vectors": [
+        "uncertain-stays-held-on-cancellation-expiry-and-timeout",
+        "late-usage-after-release-is-refused"
+      ]
+    },
+    {
+      "id": "cancel-releases-a-reservation-not-marked-uncertain",
+      "rule": "The hosted ledger lets an authorized caller cancel a reservation that was not marked uncertain, which returns the whole hold.",
+      "operative": "Operative has no cancel transition. A cancellation after the reservation commits leaves the hold.",
+      "vectors": ["uncertain-stays-held-on-cancellation-expiry-and-timeout"]
+    },
+    {
+      "id": "first-usage-report-owns-the-call",
+      "rule": "A hosted reservation names no run, so the first usage report of a call decides which run owns it. Example in tokens: reserve 100 for call c; a committed report for c from run B with 70 input and 7 output settles the hold at 77; a later committed report for c from run A changes nothing. In the other order run A owns the call.",
+      "operative": "Operative takes no usage reports. A reservation names its run when it is made, and a settlement carries one debit and no run.",
+      "vectors": ["reservation-names-its-run"]
+    },
+    {
+      "id": "usage-without-a-reservation-is-still-charged",
+      "rule": "The hosted ledger charges measured usage for a call that never had a reservation, once, and flags it.",
+      "operative": "Operative rejects a transition for a reservation it does not hold.",
+      "vectors": []
+    },
+    {
+      "id": "budgets-form-a-hierarchy",
+      "rule": "A hosted reservation holds at its own budget and at every ancestor budget that exists, in one transaction. Without a budget of its own it is refused.",
+      "operative": "Operative has one authority and budget scope per ledger. A host composes any hierarchy.",
+      "vectors": []
+    },
+    {
+      "id": "budgets-are-counted-per-month",
+      "rule": "The hosted ledger counts each UTC calendar month apart. A reservation settles in the month it was made, and usage with no reservation counts in the month it arrives.",
+      "operative": "Operative keeps one allocation with no period.",
+      "vectors": []
+    },
+    {
+      "id": "reservations-in-flight-can-be-capped",
+      "rule": "The hosted ledger can limit how many reservations are reserved or uncertain at once.",
+      "operative": "Operative limits only the allocated amount.",
+      "vectors": []
+    }
+  ]
+}
