@@ -280,7 +280,8 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   await selectToken(page, 'Colors', 'accent.solid');
   // Open everything the editor folds away, so the check covers every surface it shows.
   await openAdvanced(page);
-  for (const name of ['Colors that follow this one', 'Where this value comes from']) {
+  const disclosures = ['Colors that follow this one', 'Where this value comes from'];
+  for (const name of disclosures) {
     const toggle = page.getByRole('button', { name, exact: true });
     if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   }
@@ -323,6 +324,17 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
       .map((element) => element.className),
   );
   expect(boxes).toEqual([]);
+
+  // Moving the editor into the phone sheet and back must preserve the open inspector.
+  await resizeAndSettle(page, { width: 375, height: 667 });
+  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toBeHidden();
+  await resizeAndSettle(page, DESKTOP);
+  for (const name of ['Advanced', ...disclosures]) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  }
 });
 
 // UX audit B6: Create palette starts somewhere, Apply is in reach, and previewing the proposal

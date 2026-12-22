@@ -550,6 +550,7 @@
               {envelope}
               {context}
               color={shown}
+              bind:dependentsOpen={workbench.colorDependentsOpen}
               onFollow={(path) => workbench.followToken(path, row.path)}
             />
           {/if}
