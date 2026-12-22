@@ -191,6 +191,28 @@ The legacy parser is stricter than the application's: it requires exactly the pr
 
 The older store's format is pinned by one synthetic fixture (`OLD_FIXTURE` in `credential-store.test-support.ts`), read here and by `sign-in-store.test.ts` through the sign-in store.
 
+### Without Bungalow
+
+The package does not depend on `@lostgradient/bungalow`, and every entry imports without it. A host that uses the integration installs it beside this package; without it, `import '@lostgradient/bungalow'` fails as a missing package, and an adapter built over no home throws an error that names it.
+
+## Packing a local candidate
+
+From the repository root, with a clean tree:
+
+```sh
+bun scripts/verify-agent-library-release.ts model-connections --pack 0.0.0-local.0
+```
+
+It packs the library with the release packer, checks the archive, installs it into a Node consumer and a Bun consumer outside the repository, loads the root entry in workerd, and then prints the version, the source SHA and the archive's sha512 integrity. The archive and its receipt, `candidate.json`, are written to `tmp/model-connections-candidate/`. It is a local artifact: nothing is published, tagged or uploaded. A tree with any change `git status` reports is refused, because no commit would describe the archive.
+
+To check an archive again, against the receipt it was packed with, and optionally with the packed Bungalow and Hoard so the integration runs too:
+
+```sh
+bun scripts/verify-agent-library-release.ts model-connections <archive> [<bungalow archive> <hoard archive>] --receipt <candidate.json>
+```
+
+It refuses a removed export, a version other than the receipt's, bytes other than the receipt's and a receipt whose commit is not the tree's.
+
 ## Sign-in store and connection registry
 
 `@lostgradient/model-connections/sign-in-store` is a second optional entry, outside the portable root, for a host that runs the ChatGPT account workflow of `@lostgradient/chatgpt-sign-in` over sealed records. It imports nothing from that package; it only holds the records the package reads.

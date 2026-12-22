@@ -1,4 +1,9 @@
 /**
+ * Also takes `model-connections` as a local candidate (COR-3240): the documented `--pack` command
+ * against a temporary repository that stands in for a clean tree, the installed consumers with its
+ * optional Bungalow integration and the packed credential exports, and tampered copies of its
+ * archive that verification must refuse by name.
+ *
  * Packs the libraries the ChatGPT sign-in release needs through the release packer, as
  * `cinder-npm-release.yml` does, and reads each packed manifest. Packing `operative` fails when the
  * packer leaves a private workspace import (such as Backchannel's semantic events) uninlined, and
@@ -9,10 +14,26 @@
  * test, so they run once at module scope, off Bun's per-test clock; the tests assert on the results.
  */
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
+import { assertPortableModuleGraph } from '../packages/model-connections/scripts/verify-installed.ts';
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { waitUntil } from '../testing/testing/src/wait-until.ts';
+import {
+  candidateReceiptSchema,
+  checkCandidateArchive,
+  integrityOf,
+} from './agent-library-candidate.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
 const version = '0.0.0-local.0';
@@ -20,6 +41,8 @@ const parent = join(repositoryRoot, 'tmp');
 mkdirSync(parent, { recursive: true });
 const output = mkdtempSync(join(parent, 'agent-library-pack-'));
 afterAll(() => rmSync(output, { recursive: true, force: true }));
+
+const modelConnectionsTarball = `lostgradient-model-connections-${version}.tgz`;
 
 const forbiddenDependencies = [
   '@lostgradient/testing',
@@ -63,15 +86,30 @@ const packs = [
       version,
     ],
   },
+  { library: 'hoard', tarball: `lostgradient-hoard-${version}.tgz`, flags: [] },
+  {
+    library: 'bungalow',
+    tarball: `lostgradient-bungalow-${version}.tgz`,
+    flags: ['--hoard-version', version],
+  },
+  { library: 'storage', tarball: `lostgradient-storage-${version}.tgz`, flags: [] },
+  {
+    library: 'credentials',
+    tarball: `lostgradient-credentials-${version}.tgz`,
+    flags: ['--storage-version', version],
+  },
+  { library: 'model-connections', tarball: modelConnectionsTarball, flags: [] },
 ];
 
 async function run(
   command: string[],
+  environment?: Record<string, string>,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const child = spawnWithHangGuard(command, {
     cwd: repositoryRoot,
     stdout: 'pipe',
     stderr: 'pipe',
+    ...(environment === undefined ? {} : { env: { ...rootScriptEnvironment(), ...environment } }),
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -129,3 +167,246 @@ for (const { library, pack, manifest, declarations } of results) {
     }
   });
 }
+
+// A repository of one commit stands in for the tree the candidate is packed from, so the result is
+// the same whether this checkout is clean or not. Git reads it through these two variables alone.
+const tree = mkdtempSync(join(output, 'tree-'));
+const treeEnvironment = { GIT_DIR: join(tree, '.git'), GIT_WORK_TREE: tree };
+const identity = ['-c', 'user.name=candidate', '-c', 'user.email=candidate@example.invalid'];
+
+async function commit(): Promise<string> {
+  await run(
+    ['git', ...identity, 'commit', '--quiet', '--allow-empty', '-m', 'candidate'],
+    treeEnvironment,
+  );
+  const head = await run(['git', 'rev-parse', 'HEAD'], treeEnvironment);
+  return head.stdout.trim();
+}
+
+await run(['git', 'init', '--quiet'], treeEnvironment);
+const head = await commit();
+
+const verifier = ['bun', 'scripts/verify-agent-library-release.ts'];
+const candidateDirectory = join(repositoryRoot, 'tmp/model-connections-candidate');
+afterAll(() => rmSync(candidateDirectory, { recursive: true, force: true }));
+const packCommand = [...verifier, 'model-connections', '--pack', version];
+const candidate = await run(packCommand, treeEnvironment);
+const receiptPath = join(candidateDirectory, 'candidate.json');
+const receipt = candidateReceiptSchema.parse(JSON.parse(readFileSync(receiptPath, 'utf8')));
+const archive = join(output, 'candidate.tgz');
+const receiptCopy = join(output, 'candidate.json');
+copyFileSync(join(candidateDirectory, modelConnectionsTarball), archive);
+copyFileSync(receiptPath, receiptCopy);
+
+const integration = await run(
+  [
+    ...verifier,
+    'model-connections',
+    archive,
+    join(output, `lostgradient-bungalow-${version}.tgz`),
+    join(output, `lostgradient-hoard-${version}.tgz`),
+    '--receipt',
+    receiptCopy,
+  ],
+  treeEnvironment,
+);
+const credentials = await run([
+  ...verifier,
+  'credentials',
+  join(output, `lostgradient-credentials-${version}.tgz`),
+  join(output, `lostgradient-storage-${version}.tgz`),
+]);
+
+/** A copy of the candidate archive with one change made to its unpacked files. */
+async function tampered(name: string, change: (root: string) => void): Promise<string> {
+  const directory = mkdtempSync(join(output, `${name}-`));
+  await run(['tar', '-xzf', archive, '-C', directory]);
+  change(join(directory, 'package'));
+  const tarball = join(output, `${name}.tgz`);
+  await run(['tar', '-czf', tarball, '-C', directory, 'package']);
+  return tarball;
+}
+
+function editManifest(root: string, edit: (manifest: Record<string, unknown>) => void): void {
+  const path = join(root, 'package.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  edit(manifest);
+  writeFileSync(path, JSON.stringify(manifest, undefined, 2));
+}
+
+function append(path: string, text: string): void {
+  writeFileSync(path, readFileSync(path, 'utf8') + text);
+}
+
+const removedExport = await tampered('removed-export', (root) =>
+  editManifest(root, (manifest) => {
+    delete (manifest['exports'] as Record<string, unknown>)['./sign-in-store'];
+  }),
+);
+const stale = await tampered('stale', (root) => append(join(root, 'dist/index.js'), '// later\n'));
+const wrongVersion = await tampered('wrong-version', (root) =>
+  editManifest(root, (manifest) => {
+    manifest['version'] = '9.9.9';
+  }),
+);
+const refused = [];
+for (const [failure, tarball, message] of [
+  ['a removed export', removedExport, 'Missing export: ./sign-in-store'],
+  ['a stale archive', stale, 'Stale archive: its integrity is not the one the candidate recorded'],
+  [
+    'a wrong version',
+    wrongVersion,
+    `Wrong version: the archive is 9.9.9, the candidate is ${version}`,
+  ],
+] as const) {
+  const result = await run(
+    [...verifier, 'model-connections', tarball, '--receipt', receiptCopy],
+    treeEnvironment,
+  );
+  refused.push({ failure, message, result });
+}
+
+// The tree moves past the commit the receipt names: first between runs, then during one.
+const laterHead = await commit();
+const movedSince = await run(
+  [...verifier, 'model-connections', archive, '--receipt', receiptCopy],
+  treeEnvironment,
+);
+rmSync(receiptPath);
+const moving = run(packCommand, treeEnvironment);
+await waitUntil(() => existsSync(receiptPath), { message: 'the second candidate receipt' });
+await commit();
+const movedDuring = await moving;
+
+writeFileSync(join(tree, 'untracked.txt'), 'not committed\n');
+const dirty = await run(packCommand, treeEnvironment);
+const misused = await run([...verifier, 'armorer', '--pack', version]);
+const packedAndGiven = await run([...verifier, 'model-connections', archive, '--pack', version]);
+
+const archiveOptions = {
+  name: '@lostgradient/model-connections',
+  exportKeys: ['.', './sign-in-store'],
+};
+const otherFailures: [string, (root: string) => void, string][] = [
+  [
+    'missing-target',
+    (root) => rmSync(join(root, 'dist/sign-in-store.js')),
+    'Missing export target: ./sign-in-store -> ./dist/sign-in-store.js',
+  ],
+  [
+    'application-source',
+    (root) => writeFileSync(join(root, 'dist/resolver.test.js'), ''),
+    'Unexpected file in the archive: dist/resolver.test.js',
+  ],
+  [
+    'workspace-link',
+    (root) =>
+      editManifest(root, (manifest) => {
+        manifest['dependencies'] = { '@lostgradient/cryptography': 'workspace:*' };
+      }),
+    'The packed manifest names a workspace or catalog link',
+  ],
+  [
+    'planted-secret',
+    (root) => append(join(root, 'dist/index.js'), `// ${['sk', 'planted'.repeat(4)].join('-')}\n`),
+    'Secret-shaped value in dist/index.js',
+  ],
+  [
+    'unresolved-declaration',
+    (root) => append(join(root, 'dist/index.d.ts'), "export type * from './absent.js';\n"),
+    'Unresolved specifier "./absent.js" in dist/index.d.ts',
+  ],
+];
+const otherResults = [];
+for (const [name, change, message] of otherFailures) {
+  const tarball = await tampered(name, change);
+  const error = await checkCandidateArchive({ tarball, ...archiveOptions }).then(
+    () => 'admitted',
+    (thrown: unknown) => (thrown as Error).message,
+  );
+  otherResults.push({ name, message, error });
+}
+
+test('--pack builds, installs and reports an unpublished candidate', () => {
+  expect(candidate.exitCode, candidate.stderr).toBe(0);
+  expect(candidate.stdout).toContain(
+    [
+      'Local candidate, unpublished: nothing was published, tagged or uploaded.',
+      'package: @lostgradient/model-connections',
+      `version: ${version}`,
+      `source SHA: ${head}`,
+      `integrity: ${receipt.integrity}`,
+    ].join('\n'),
+  );
+});
+
+test('the same source packs to the same integrity', async () => {
+  expect(await integrityOf(join(output, modelConnectionsTarball))).toBe(receipt.integrity);
+});
+
+test('the optional Bungalow integration runs once its packed libraries are installed', () => {
+  expect(integration.exitCode, integration.stderr).toBe(0);
+});
+
+test('the packed credential exports load on Node and Bun', () => {
+  expect(credentials.exitCode, credentials.stderr).toBe(0);
+});
+
+for (const { failure, message, result } of refused) {
+  test(`verification refuses ${failure}`, () => {
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(message);
+  });
+}
+
+test('verification refuses a candidate packed from an earlier commit', () => {
+  expect(movedSince.exitCode).not.toBe(0);
+  expect(movedSince.stderr).toContain(
+    `Stale archive: it was packed from ${head}, and the tree is at ${laterHead}`,
+  );
+});
+
+test('--pack refuses a tree that moved while the candidate was verified', () => {
+  expect(movedDuring.exitCode).not.toBe(0);
+  expect(movedDuring.stderr).toContain(
+    'Stale archive: the tree moved while the candidate was being verified',
+  );
+  expect(movedDuring.stdout).not.toContain('source SHA:');
+});
+
+test('--pack refuses a dirty tree and reports no commit', () => {
+  expect(dirty.exitCode).not.toBe(0);
+  expect(dirty.stderr).toContain('The tree is dirty');
+  expect(dirty.stderr).toContain('untracked.txt');
+  expect(dirty.stdout).not.toContain('source SHA:');
+});
+
+test('--pack is refused for another library and beside an archive', () => {
+  expect(misused.stderr).toContain('--pack and --receipt are only wired for model-connections');
+  expect(packedAndGiven.stderr).toContain('--pack makes its own archive');
+});
+
+for (const { name, message, error } of otherResults) {
+  test(`the archive check refuses ${name}`, () => {
+    expect(error).toBe(message);
+  });
+}
+
+test('the archive check admits the candidate it tampers with', async () => {
+  expect(await checkCandidateArchive({ tarball: archive, ...archiveOptions })).toEqual({ version });
+});
+
+test('the portable module graph check refuses a host module and a host global', async () => {
+  const directory = mkdtempSync(join(output, 'graph-'));
+  writeFileSync(join(directory, 'entry.js'), "export * from './reached.js';\n");
+  writeFileSync(join(directory, 'reached.js'), '// window.name in a comment is not a use\n');
+  expect(await assertPortableModuleGraph(join(directory, 'entry.js'))).toHaveLength(2);
+  writeFileSync(join(directory, 'reached.js'), "import 'node:fs';\n");
+  await expect(assertPortableModuleGraph(join(directory, 'entry.js'))).rejects.toThrow(
+    'The portable entry imports "node:fs"',
+  );
+  writeFileSync(join(directory, 'reached.js'), 'export const name = window.name;\n');
+  await expect(assertPortableModuleGraph(join(directory, 'entry.js'))).rejects.toThrow(
+    'The portable entry uses "window."',
+  );
+});
