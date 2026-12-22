@@ -973,7 +973,6 @@
     class="canonical-preview"
     data-component-preview
     {@attach createEventSource(() => liveReloadUrl, {
-      debounceMs: 100,
       events: liveReloadEvents,
     })}
   >
@@ -999,7 +998,6 @@
     class="snapshot-examples"
     data-component-page
     {@attach createEventSource(() => liveReloadUrl, {
-      debounceMs: 100,
       events: liveReloadEvents,
     })}
     {@attach exampleOwner === undefined ? undefined : openFirstOwnerPopup()}
@@ -1041,7 +1039,6 @@
   <div
     class="dx-shell"
     {@attach createEventSource(() => liveReloadUrl, {
-      debounceMs: 100,
       events: liveReloadEvents,
     })}
   >

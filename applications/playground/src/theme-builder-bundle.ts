@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import {
   SHARED_BUILD_OPTIONS,
   artifactRelativePath,
+  buildInputPaths,
+  buildInputsAffected,
   coordinatedBuild,
 } from './build-artifacts-shared.ts';
 import { PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
@@ -25,6 +27,7 @@ export function isThemeBuilderEntryName(name: string): name is ThemeBuilderEntry
 type ThemeBuilderBuild = {
   entryPathByName: ReadonlyMap<ThemeBuilderEntryName, string>;
   artifacts: ReadonlyMap<string, string>;
+  inputs: ReadonlySet<string>;
 };
 
 let currentBuild: ThemeBuilderBuild | null = null;
@@ -39,6 +42,16 @@ export function invalidateThemeBuilderBundles(): void {
   previousBuild = currentBuild;
   currentBuild = null;
   buildPromise = null;
+}
+
+/** A recorded worker graph can remain live when none of the edited examples are inputs. */
+export function invalidateThemeBuilderBundlesForExamples(paths: ReadonlySet<string>): void {
+  if (
+    buildPromise === null &&
+    (currentBuild === null || !buildInputsAffected(currentBuild.inputs, paths))
+  )
+    return;
+  invalidateThemeBuilderBundles();
 }
 
 async function compile(): Promise<ThemeBuilderBuild | null> {
@@ -56,6 +69,7 @@ async function compile(): Promise<ThemeBuilderBuild | null> {
         entrypoints,
         publicPath: THEME_BUILDER_BUNDLE_PUBLIC_PATH,
         ...SHARED_BUILD_OPTIONS,
+        metafile: true,
       }),
     );
     if (!result.success) {
@@ -78,7 +92,8 @@ async function compile(): Promise<ThemeBuilderBuild | null> {
       console.error('[playground] theme builder bundle produced no entry chunk for every page');
       return null;
     }
-    return { entryPathByName, artifacts };
+    if (!result.metafile) throw new Error('Theme worker build did not return dependency metadata');
+    return { entryPathByName, artifacts, inputs: buildInputPaths(result.metafile) };
   } finally {
     rmSync(tempDirectory, { recursive: true, force: true });
   }

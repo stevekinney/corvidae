@@ -28,7 +28,44 @@ export type PreviewExampleComponent = {
   scenarios: readonly string[];
 };
 
-type ExampleModule = { default: unknown; title?: unknown };
+export const PREVIEW_EXAMPLE_VERSIONS = Symbol('preview example versions');
+
+type ExampleModule = { default: unknown };
+
+const exampleDescriptions = new Map<
+  string,
+  Promise<readonly { scenario: string; title: string }[]>
+>();
+
+/** Read the same authored example metadata the documentation page uses. */
+export function loadExampleDescriptions(
+  component: string,
+): Promise<readonly { scenario: string; title: string }[]> {
+  let pending = exampleDescriptions.get(component);
+  if (pending === undefined) {
+    pending = (async () => {
+      const response = await fetch(`/api/documentation/${encodeURIComponent(component)}`);
+      if (!response.ok) throw new Error(`Could not load examples for ${component}`);
+      const payload: unknown = await response.json();
+      const document =
+        payload && typeof payload === 'object' ? Reflect.get(payload, 'examples') : null;
+      const entries =
+        document && typeof document === 'object' ? Reflect.get(document, 'examples') : null;
+      if (!Array.isArray(entries)) throw new Error(`Invalid examples for ${component}`);
+      return entries.map((entry: unknown) => {
+        if (!entry || typeof entry !== 'object')
+          throw new Error(`Invalid example for ${component}`);
+        const scenario: unknown = Reflect.get(entry, 'id');
+        const title: unknown = Reflect.get(entry, 'title');
+        if (typeof scenario !== 'string' || typeof title !== 'string')
+          throw new Error(`Invalid example for ${component}`);
+        return { scenario, title };
+      });
+    })();
+    exampleDescriptions.set(component, pending);
+  }
+  return pending;
+}
 
 /**
  * The loader `table` holds for `<component>/<scenario>`, read through own keys only: an id such
@@ -37,7 +74,7 @@ type ExampleModule = { default: unknown; title?: unknown };
 export function exampleLoaderIn(
   table: typeof exampleLoaders,
   id: string,
-): (() => Promise<unknown>) | undefined {
+): ((version?: string) => Promise<unknown>) | undefined {
   const [component, scenario, extra] = id.split('/');
   if (component === undefined || scenario === undefined || extra !== undefined) return undefined;
   if (!Object.hasOwn(table, component)) return undefined;
@@ -45,7 +82,7 @@ export function exampleLoaderIn(
   return Object.hasOwn(scenarios, scenario) ? scenarios[scenario] : undefined;
 }
 
-function scenarioLoader(id: string): (() => Promise<unknown>) | undefined {
+function scenarioLoader(id: string): ((version?: string) => Promise<unknown>) | undefined {
   return exampleLoaderIn(exampleLoaders, id);
 }
 
@@ -104,24 +141,24 @@ export function loadPreviewComponent(name: string): Promise<unknown> {
   return loading;
 }
 
-type LoadedPreviewExample = { component: PreviewExample; title: string | undefined };
+type LoadedPreviewExample = { component: PreviewExample };
 
 /** One load per id, shared by the example that shows it and the preview waiting to reveal it. */
 const loadingExamples = new Map<string, Promise<LoadedPreviewExample>>();
 
 /** Load one example. Rejects for an id the table does not hold. */
-export function loadPreviewExample(id: string): Promise<LoadedPreviewExample> {
-  const known = loadingExamples.get(id);
+export function loadPreviewExample(id: string, version?: string): Promise<LoadedPreviewExample> {
+  const key = `${id}/${version ?? ''}`;
+  const known = loadingExamples.get(key);
   if (known !== undefined) return known;
   const loading = (async () => {
     const load = scenarioLoader(id);
     if (load === undefined) throw new Error(`No example is registered for ${id}.`);
-    const module = (await load()) as ExampleModule;
+    const module = (await load(version)) as ExampleModule;
     return {
       component: module.default as PreviewExample,
-      title: typeof module.title === 'string' ? module.title : undefined,
     };
   })();
-  loadingExamples.set(id, loading);
+  loadingExamples.set(key, loading);
   return loading;
 }
