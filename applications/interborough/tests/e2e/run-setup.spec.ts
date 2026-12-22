@@ -861,7 +861,7 @@ test.describe('on a schedule at /workflows/:workflow/run', () => {
     await setup(page)
       .getByRole('combobox', { name: /^Time zone/ })
       .click();
-    await page.getByPlaceholder('Search time zones').fill('Los Angeles');
+    await page.getByRole('combobox', { name: 'Search time zones' }).fill('Los Angeles');
     await page
       .getByRole('option', { name: /Los Angeles/ })
       .first()

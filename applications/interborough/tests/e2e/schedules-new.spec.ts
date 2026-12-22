@@ -170,7 +170,7 @@ for (const width of [1280, 375] as const) {
     await openWorkflowPicker(page);
 
     const panel = page.locator('.cinder-combobox__panel');
-    await expect(panel.getByPlaceholder('Search workflows')).toBeVisible();
+    await expect(panel.getByRole('combobox', { name: 'Search workflows' })).toBeVisible();
     await expect(panel.getByRole('option', { name: /Chat with an agent/ })).toContainText(
       'Send a message to an agent each time it runs.',
     );
@@ -182,7 +182,7 @@ for (const width of [1280, 375] as const) {
     await captureForDesignReview(page, { route: ROUTE, state: 'picker open', source: SOURCE });
     await checkA11y(`new schedule picker open at ${width}px`);
 
-    await panel.getByPlaceholder('Search workflows').fill('refnud');
+    await panel.getByRole('combobox', { name: 'Search workflows' }).fill('refnud');
     await expect(panel).toContainText('No workflows match “refnud”.');
     await expect(panel.getByRole('link', { name: 'Create one' })).toBeVisible();
     await captureForDesignReview(page, { route: ROUTE, state: 'picker no match', source: SOURCE });
@@ -700,7 +700,7 @@ for (const width of [1280, 375]) {
     const main = page.locator('main');
     await main.getByLabel('Repeats', { exact: true }).selectOption({ label: 'Monthly on a day' });
     await main.getByRole('combobox', { name: /^Time zone/ }).click();
-    await page.getByPlaceholder('Search time zones').fill('Los Angeles');
+    await page.getByRole('combobox', { name: 'Search time zones' }).fill('Los Angeles');
     await page.getByRole('option', { name: /Los Angeles/ }).click();
     await main.getByLabel(/^Name/).fill('Inbox check, Pacific');
     await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
