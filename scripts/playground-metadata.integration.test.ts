@@ -32,10 +32,17 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
         workspaces: ['packages/*'],
       }),
     );
+    // Exercise the actual task edge. The MCP server imports each package's generated
+    // manifest, so even a typecheck run by itself must prepare those dependencies.
+    const { tasks } = await Bun.file(resolve(import.meta.dirname, '../turbo.json')).json();
+    const typecheck = tasks['@lostgradient/playground#typecheck'] ?? tasks.typecheck;
     writeFileSync(
       join(root, 'turbo.json'),
       JSON.stringify({
         tasks: {
+          transit: tasks.transit,
+          types: tasks.types,
+          '@lostgradient/playground#typecheck': typecheck,
           metadata: {
             dependsOn: ['^metadata'],
             inputs: ['package.json', 'generate.ts'],
@@ -55,6 +62,7 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       join(playground, 'package.json'),
       JSON.stringify({
         name: '@lostgradient/playground',
+        scripts: { typecheck: 'bun scripts/verify-manifest.ts' },
         dependencies: { '@lostgradient/terminal': 'workspace:*' },
       }),
     );
@@ -66,6 +74,7 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     mkdirSync(join(playground, 'scripts'), { recursive: true });
     const verifyMetadata =
       "import { existsSync } from 'node:fs'; if (!existsSync('../terminal/.metadata/components.json')) throw new Error('metadata missing'); console.log('metadata ready');\n";
+    writeFileSync(join(playground, 'scripts/verify-manifest.ts'), verifyMetadata);
     writeFileSync(join(playground, 'src/playground-server.ts'), verifyMetadata);
     writeFileSync(join(playground, 'scripts/static-export.ts'), verifyMetadata);
     writeFileSync(join(playground, 'scripts/static-playground-server.ts'), verifyMetadata);
@@ -88,7 +97,10 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       TURBO_CACHE_DIR: join(root, '.turbo/cache'),
     };
     expect(existsSync(manifest)).toBe(false);
-    for (const command of commands) {
+    for (const command of [
+      '../../node_modules/.bin/turbo run typecheck --filter=@lostgradient/playground',
+      ...commands,
+    ]) {
       const launched = await runWithHangGuard(['sh', '-c', command], {
         cwd: playground,
         env: environment,

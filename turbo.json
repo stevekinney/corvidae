@@ -1828,6 +1828,11 @@
       "cache": false,
       "dependsOn": ["^metadata"]
     },
+    "@lostgradient/playground#typecheck": {
+      "outputs": [],
+      "dependsOn": ["transit", "^types", "^metadata"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
+    },
     "@lostgradient/playground#test": {
       "outputs": ["test-output/junit/**"],
       "dependsOn": ["transit", "metadata", "^metadata"],
