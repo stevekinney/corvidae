@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3253",
+  "branch": "steve/cor-3253-worker-runtime",
+  "checkedAt": "c63201a79373b4af2ef56966253e68bf9b1a5327",
+  "briefVersion": "818d35632cd9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/worker-host/src/worker-host.test.ts, describe 'AC1: nothing is invoked without an acknowledged registration and current authority' (admit and start counters)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-host.test.ts, describes 'AC2: slots' and 'AC2: an old connection cannot disturb its replacement'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-host.test.ts, describe 'AC3: drain, stop and restart' (manual clock, zero pending timers, one adapter drain, one close per link)"
+    }
+  ]
+}
