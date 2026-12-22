@@ -299,7 +299,8 @@ describe('replacing the controller or principal', () => {
     expect(await installation.first.unpair()).toMatchObject({ remoteRevocation: 'unconfirmed' });
     const same = installation.installation.host();
     await same.enroll(approving(false));
-    expect((await installation.record()).unpairedRevocation).toBe('unconfirmed');
+    const kept = await installation.record();
+    expect(kept.unpairedRevocation).toBe('unconfirmed');
 
     const elsewhere = createControlPlane(() => installation.time.now, OTHER_ORIGIN);
     const other = createWorkerBinding(
@@ -313,7 +314,8 @@ describe('replacing the controller or principal', () => {
       },
     );
     await other.enroll(approving(false));
-    expect((await installation.record()).unpairedRevocation).toBeUndefined();
+    const moved = await installation.record();
+    expect(moved.unpairedRevocation).toBeUndefined();
   });
 
   test('a different principal needs an unpair and a fresh approval', async () => {
