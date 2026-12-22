@@ -305,10 +305,10 @@ describe('Chat queued follow-ups (COR-2284, row C3)', () => {
     expect(drawer.querySelector('.chat-follow-up-ghost-index')?.textContent).toBe('1');
     expect(buttonNamed(container, 'Edit queued follow-up 1')).toBeDefined();
     expect(buttonNamed(container, 'Remove queued follow-up 1')).toBeDefined();
-    const remove = getByRole('button', { name: 'Remove queued follow-up 1', exact: true });
+    const remove = getByRole('button', { name: 'Remove queued follow-up 1' });
     expect(remove.classList.contains('button-variant-ghost-danger')).toBe(true);
     expect(remove.classList.contains('button-variant-ghost')).toBe(false);
-    const edit = getByRole('button', { name: 'Edit queued follow-up 1', exact: true });
+    const edit = getByRole('button', { name: 'Edit queued follow-up 1' });
     expect(edit.classList.contains('button-variant-ghost')).toBe(true);
     const sendNow = buttonNamed(container, 'Send now instead');
     expect(sendNow?.closest('.chat-follow-up-drawer-header')).not.toBeNull();

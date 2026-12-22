@@ -116,29 +116,38 @@ const emptyProps = {
   conversation: emptyConversation,
   virtualized: true,
 };
-const [realClockHtml, fixedClockHtml, emptyHtml] = await Promise.all([
+const windowEnvironment = { now: () => '2026-06-01T12:00:00.000Z' };
+let windowConversation = createConversation({ id: 'window-hydration' }, windowEnvironment);
+for (let index = 0; index < 80; index += 1) {
+  windowConversation = appendUserMessage(
+    windowConversation,
+    `Message ${index}`,
+    undefined,
+    windowEnvironment,
+  );
+}
+const originalWindowConversation = structuredClone(windowConversation);
+const windowProps = {
+  id: 'window-hydration',
+  conversation: windowConversation,
+  virtualized: true,
+  virtualizationEstimatedRowHeight: 20,
+  virtualizationInitialHeight: 100,
+  virtualizationOverscan: 0,
+};
+const [realClockHtml, fixedClockHtml, emptyHtml, windowHtml] = await Promise.all([
   renderSvelteOnServer(sourcePath, realClockProps),
   renderSvelteOnServer(sourcePath, fixedClockProps),
   renderSvelteOnServer(sourcePath, emptyProps),
+  renderSvelteOnServer(sourcePath, windowProps),
 ]);
 
 describe('Chat hydration', () => {
   test('hydrates the same bounded nonempty window and preserves scrolling', async () => {
-    const environment = { now: () => '2026-06-01T12:00:00.000Z' };
-    let conversation = createConversation({ id: 'window-hydration' }, environment);
-    for (let index = 0; index < 80; index += 1) {
-      conversation = appendUserMessage(conversation, `Message ${index}`, undefined, environment);
-    }
-    const originalConversation = structuredClone(conversation);
-    const props = {
-      id: 'window-hydration',
-      conversation,
-      virtualized: true,
-      virtualizationEstimatedRowHeight: 20,
-      virtualizationInitialHeight: 100,
-      virtualizationOverscan: 0,
-    };
-    const html = await renderSvelteOnServer(sourcePath, props);
+    const conversation = windowConversation;
+    const originalConversation = originalWindowConversation;
+    const props = windowProps;
+    const html = windowHtml;
     const server = document.createElement('div');
     server.innerHTML = html;
     expect(server.querySelectorAll('.chat-virtual-row')).toHaveLength(5);
