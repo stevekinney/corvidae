@@ -125,7 +125,7 @@ Only a `disconnect` that has reported it removes such a note, after printing. An
 
 `disconnect` removes nothing, of either provider, while any record belongs to a newer version.
 
-A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection. Revoking a sign-in that does not permit plan use has its own ten-second limit, after which it is reported as unconfirmed.
+A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection. Revoking a sign-in that does not permit plan use has its requests cut off after ten seconds (the retries' waits can add about a second and a half), after which it is reported as unconfirmed.
 
 A provider answer of 403 refuses that request, not necessarily the credential (a region block answers a good key that way). `models` then exits 8, says so and marks nothing.
 
