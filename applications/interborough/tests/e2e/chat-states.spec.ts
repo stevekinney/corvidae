@@ -696,16 +696,18 @@ test('centres the not-found state in the chat pane, and Back to chats opens the 
   page,
 }) => {
   await open(page, '/chats/no-such-chat-415b1fd8');
-  const title = page.getByRole('heading', { level: 1, name: 'This chat doesn’t exist' });
+  const pane = page.getByRole('region', { name: 'Open chat' });
+  const title = pane.getByRole('heading', { level: 1, name: 'This chat doesn’t exist' });
   await expect(title).toBeVisible();
-  // The state is centred in the pane that holds the conversation.
-  const { pane, box } = await readBoxes(page, {
-    pane: page.getByRole('region', { name: 'Open chat' }),
-    box: title,
+  // The message is centred in the readable area, excluding the reserved scrollbar gutter.
+  const offset = await title.evaluate((element) => {
+    const body = element.closest('.cinder-list-detail__detail-body');
+    if (!body) throw new Error('Missing the scrollable chat pane');
+    const paneCentre = body.getBoundingClientRect().left + body.clientLeft + body.clientWidth / 2;
+    const box = element.getBoundingClientRect();
+    return Math.abs(paneCentre - (box.x + box.width / 2));
   });
-  const paneCentre = pane.x + pane.width / 2;
-  const titleCentre = box.x + box.width / 2;
-  expect(Math.abs(paneCentre - titleCentre)).toBeLessThan(4);
+  expect(offset).toBeLessThan(4);
   await page.getByRole('link', { name: 'Back to chats' }).click();
   // Beside the list the latest chat opens on arrival: the first row's chat, in place.
   const first = page.locator('[data-chat]').first();
