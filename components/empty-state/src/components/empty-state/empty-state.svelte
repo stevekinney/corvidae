@@ -128,12 +128,12 @@
         <Button variant="secondary" label={clearFiltersLabel} onclick={() => onClearFilters?.()} />
       {/if}
       {#each actions as item, index (index)}
-        {@const variant = item.variant ?? (index === 0 ? 'primary' : 'secondary')}
-        {@const describedBy = item.inertReason ? reasonId(index) : undefined}
+        {const variant = $derived(item.variant ?? (index === 0 ? 'primary' : 'secondary'))}
+        {const describedBy = $derived(item.inertReason ? reasonId(index) : undefined)}
         {#if item.inertReason}
           <span id={reasonId(index)} class="cinder-sr-only">{item.inertReason}</span>
         {/if}
-        {@const icon = item.icon === undefined ? {} : { leadingIcon: item.icon }}
+        {const icon = $derived(item.icon === undefined ? {} : { leadingIcon: item.icon })}
         {#if item.href !== undefined}
           <Button
             {...icon}

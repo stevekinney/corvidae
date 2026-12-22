@@ -501,8 +501,8 @@
     </div>
   {:else}
     {#each renderedSuggestions as suggestion, index (suggestion.value)}
-      {@const suggestionLabel = suggestion.label ?? suggestion.value}
-      {@const parts = highlightParts(suggestionLabel, value)}
+      {const suggestionLabel = $derived(suggestion.label ?? suggestion.value)}
+      {const parts = $derived(highlightParts(suggestionLabel, value))}
       <div
         id={`${resolvedId}-option-${index}`}
         role="option"

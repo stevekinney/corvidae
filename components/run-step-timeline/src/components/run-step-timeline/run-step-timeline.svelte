@@ -448,10 +448,10 @@
 {/snippet}
 
 {#snippet stepItem(row: RenderedStepRow)}
-  {@const step = row.step}
-  {@const terminal = isTerminal(step.status)}
-  {@const metadata = narrative ? [] : metadataItems(step)}
-  {@const selected = selectedStepId === row.pathKey}
+  {const step = $derived(row.step)}
+  {const terminal = $derived(isTerminal(step.status))}
+  {const metadata = $derived(narrative ? [] : metadataItems(step))}
+  {const selected = $derived(selectedStepId === row.pathKey)}
   <li
     {@attach createStepSelectionAttachment(row.pathKey)}
     class="cinder-run-step-timeline__item"
@@ -505,7 +505,7 @@
               >{/if}{step.label}</span
           >
           {#if step.link}
-            {@const safeLinkHref = safeStepLinkHref(step.link.href)}
+            {const safeLinkHref = $derived(safeStepLinkHref(step.link.href))}
             {#if safeLinkHref}
               <Link href={safeLinkHref} class="cinder-run-step-timeline__link">
                 {step.link.label}
@@ -582,7 +582,7 @@
         {/if}
 
         {#if step.note}
-          {@const note = step.note}
+          {const note = $derived(step.note)}
           <div
             class="cinder-run-step-timeline__note"
             data-cinder-tone={note.tone ?? 'neutral'}
@@ -728,11 +728,12 @@
 >
   {#each renderedEntries as entry (entry.pathKey)}
     {#if entry.kind === 'branch'}
-      {@const group = entry.group}
-      {@const summary = branchOutcomeSummary(group.lanes)}
-      {@const initialOpen =
+      {const group = $derived(entry.group)}
+      {const summary = $derived(branchOutcomeSummary(group.lanes))}
+      {const initialOpen = $derived(
         !branchStartsCollapsed(group.lanes.length, group.collapseThreshold, group.collapsed) ||
-        (group.collapsed === undefined && branchGroupHasCurrentStep(group))}
+          (group.collapsed === undefined && branchGroupHasCurrentStep(group)),
+      )}
       <li
         class="cinder-run-step-timeline__item cinder-run-step-timeline__item--branch"
         data-cinder-status="branch"

@@ -31,6 +31,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { ArrowDown, ArrowUp } from '@lostgradient/foundation/components/icons/index.ts';
   import { onDestroy, tick } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
@@ -182,18 +183,12 @@
   const propertyTriggerElements = new Map<string, HTMLButtonElement>();
   let addPropertyElement: HTMLSpanElement | undefined = $state();
 
-  function propertyTrigger(element: HTMLButtonElement, key: string) {
-    propertyTriggerElements.set(key, element);
-    return {
-      update(nextKey: string) {
-        if (nextKey === key) return;
-        propertyTriggerElements.delete(key);
-        key = nextKey;
-        propertyTriggerElements.set(key, element);
-      },
-      destroy() {
-        propertyTriggerElements.delete(key);
-      },
+  function propertyTrigger(key: string): Attachment<HTMLButtonElement> {
+    return (element) => {
+      propertyTriggerElements.set(key, element);
+      return () => {
+        if (propertyTriggerElements.get(key) === element) propertyTriggerElements.delete(key);
+      };
     };
   }
 
@@ -406,16 +401,16 @@
       </Table.Header>
       <Table.Body>
         {#each propertyNames as key, index (key)}
-          {@const isRequired = required.includes(key)}
-          {@const isOpen = expanded[key] === true}
-          {@const childValidationErrorCount = Math.max(
-            childValidationCounts[key] ?? 0,
-            retainedDraftCount(key),
+          {const isRequired = $derived(required.includes(key))}
+          {const isOpen = $derived(expanded[key] === true)}
+          {const childValidationErrorCount = $derived(
+            Math.max(childValidationCounts[key] ?? 0, retainedDraftCount(key)),
           )}
-          {@const panelId = `${idPrefix}-${key}-panel`}
-          {@const propertySchema = properties[key] ?? {}}
-          {@const description =
-            typeof propertySchema === 'object' ? (propertySchema.description ?? '') : ''}
+          {const panelId = $derived(`${idPrefix}-${key}-panel`)}
+          {const propertySchema = $derived(properties[key] ?? {})}
+          {const description = $derived(
+            typeof propertySchema === 'object' ? (propertySchema.description ?? '') : '',
+          )}
           <Table.Row
             class="cinder-jse-property-row"
             data-cinder-required={isRequired ? '' : undefined}
@@ -427,7 +422,7 @@
               style={`--cinder-jse-property-depth: ${depth}`}
             >
               <button
-                use:propertyTrigger={key}
+                {@attach propertyTrigger(key)}
                 type="button"
                 class="cinder-jse-property-row__trigger"
                 aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${key} property${childValidationErrorCount > 0 ? `, ${childValidationErrorCount} validation ${childValidationErrorCount === 1 ? 'error' : 'errors'}` : ''}`}

@@ -444,8 +444,8 @@
 </script>
 
 {#snippet chip(entry: EventCalendarDayEntry, tabindex: number | undefined)}
-  {@const event = entry.event}
-  {@const tone = toneOf(event.tone)}
+  {const event = $derived(entry.event)}
+  {const tone = $derived(toneOf(event.tone))}
   <li
     class="cinder-event-calendar__event"
     data-tone={tone}

@@ -274,8 +274,8 @@
     </thead>
     <tbody>
       {#each values as value, index (index)}
-        {@const inputId = `${idPrefix}-value-${index}`}
-        {@const errorId = `${inputId}-error`}
+        {const inputId = $derived(`${idPrefix}-value-${index}`)}
+        {const errorId = $derived(`${inputId}-error`)}
         <tr>
           <td>
             <Input

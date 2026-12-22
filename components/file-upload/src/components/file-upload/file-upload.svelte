@@ -12,6 +12,7 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { on } from 'svelte/events';
 
   import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -374,9 +375,8 @@
     inputElement?.click();
   }
 
-  function surfaceActivation(node: HTMLElement) {
-    return installFileUploadSurfaceActivation(node, () => field.disabled, openPicker);
-  }
+  const surfaceActivation: Attachment<HTMLElement> = (node) =>
+    installFileUploadSurfaceActivation(node, () => field.disabled, openPicker).destroy;
 
   function clearInputValue() {
     if (inputElement) inputElement.value = '';
@@ -505,7 +505,7 @@
     ondragleave={handleDragLeave}
     ondragover={handleDragOver}
     ondrop={handleDrop}
-    use:surfaceActivation
+    {@attach surfaceActivation}
   >
     <input
       bind:this={inputElement}

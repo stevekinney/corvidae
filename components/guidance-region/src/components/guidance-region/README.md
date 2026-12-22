@@ -20,7 +20,7 @@
   anchorResolver={() => document.getElementById('workspace-start')}
 >
   {#snippet children()}
-    {@const guidance = useGuidance()}
+    {const guidance = useGuidance()}
     <Button id="workspace-start" onclick={() => guidance.claim('welcome')}>
       Show welcome guidance
     </Button>

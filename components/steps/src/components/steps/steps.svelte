@@ -111,16 +111,17 @@
   {/if}
   <ol class="cinder-steps__list">
     {#each steps as step, index (step.id)}
-      {@const state = stepStates[index] ?? 'upcoming'}
-      {@const isCurrent = state === 'current'}
-      {@const isComplete = state === 'complete'}
-      {@const connectorState =
-        clampedCurrent !== undefined && index < clampedCurrent ? 'complete' : 'upcoming'}
-      {@const hasHref = step.href !== undefined}
-      {@const isInteractive = hasHref || step.onclick !== undefined}
-      {@const stepLabel = step.label}
-      {@const stepDescription = step.description}
-      {@const stateLabel =
+      {const state = $derived(stepStates[index] ?? 'upcoming')}
+      {const isCurrent = $derived(state === 'current')}
+      {const isComplete = $derived(state === 'complete')}
+      {const connectorState = $derived(
+        clampedCurrent !== undefined && index < clampedCurrent ? 'complete' : 'upcoming',
+      )}
+      {const hasHref = $derived(step.href !== undefined)}
+      {const isInteractive = $derived(hasHref || step.onclick !== undefined)}
+      {const stepLabel = $derived(step.label)}
+      {const stepDescription = $derived(step.description)}
+      {const stateLabel = $derived(
         state === 'complete'
           ? completedLabel
           : state === 'skipped'
@@ -131,7 +132,8 @@
                 ? isCurrent
                   ? currentLabel
                   : pendingLabel
-                : undefined}
+                : undefined,
+      )}
       <li
         class="cinder-steps__item"
         data-cinder-state={state}

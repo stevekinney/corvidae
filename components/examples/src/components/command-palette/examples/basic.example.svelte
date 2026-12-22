@@ -40,8 +40,8 @@
 
 <CommandPalette bind:open label="Basic palette" {triggerRef}>
   {#snippet items({ query })}
-    {@const filteredCommands = commands.filter((command) =>
-      command.label.toLowerCase().includes(query.toLowerCase()),
+    {const filteredCommands = $derived(
+      commands.filter((command) => command.label.toLowerCase().includes(query.toLowerCase())),
     )}
     {#each filteredCommands as command (command.value)}
       <CommandItem

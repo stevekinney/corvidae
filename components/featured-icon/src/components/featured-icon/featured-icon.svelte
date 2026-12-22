@@ -51,7 +51,7 @@
   aria-hidden={accessibleName === undefined ? 'true' : undefined}
 >
   {#if icon}
-    {@const Icon = icon}
+    {const Icon = $derived(icon)}
     <Icon aria-hidden="true" />
   {:else}
     {@render children?.()}
