@@ -16,7 +16,6 @@ import { noToolCalls } from './conditions';
 import { createActiveRun } from './create-run';
 import { nextDisplayStamp, runConversationEnvironment } from './display-clock';
 import { createSessionStore } from './session/create-session-store';
-import { createStore } from './store/store';
 import { TOOL_TIMING_METADATA_KEY } from './tool-timing';
 
 const HELD = '2026-11-02T16:46:00.000Z';
@@ -116,32 +115,6 @@ describe('a run on a display clock', () => {
     const { timing, writtenAt } = await toolRun(heldClock().clock);
     expect(timing).toEqual({ startedAt: HELD, endedAt: HELD });
     expect([...writtenAt]).toEqual([HELD]);
-  });
-});
-
-describe('the run store', () => {
-  it('says when an action is shown to have happened only when it has a display clock', async () => {
-    const actionsOf = async (displayClock?: RuntimeClock) => {
-      const runtime = createManualRuntimeServices({ origin: RUNTIMES[0].origin });
-      const store = createStore({ runtime, displayClock });
-      const run = createActiveRun({
-        runtime,
-        conversation: createConversationHistory(),
-        toolbox: createToolbox([]),
-        stopWhen: noToolCalls(),
-        generate: async () => ({ content: 'done', toolCalls: [] }),
-      });
-      store.register(run, 'run-1');
-      await run.result;
-      const { actions } = store.getState();
-      expect(actions.length).toBeGreaterThan(0);
-      return actions;
-    };
-    for (const action of await actionsOf()) expect('displayedAt' in action).toBe(false);
-    for (const action of await actionsOf(heldClock().clock)) {
-      expect(action.displayedAt).toBe(Date.parse(HELD));
-      expect(action.timestamp).toBe(Date.parse(RUNTIMES[0].origin));
-    }
   });
 });
 

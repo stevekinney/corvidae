@@ -205,10 +205,9 @@ export function* runWorkflowPark(
       buildWakeupContinuationInput(requestedDuration, note, firedAt),
     );
     state.snapshot = (() => {
-      const resumedConversation = Conversation.from(
-        state.snapshot,
-        runConversationEnvironment(runDepsFrom(ctx.services).options),
-      );
+      const resumedConversation = Conversation.from(state.snapshot, {
+        runtime: runDepsFrom(ctx.services).options.runtime ?? createDefaultRuntimeServices(),
+      });
       resumedConversation.appendUserMessage(renderedMessage);
       return resumedConversation.snapshot();
     })();
@@ -250,10 +249,9 @@ export function* runWorkflowPark(
     // which a compaction can shrink.
     const parkOrdinal = state.humanWaitParkOrdinal;
     state.snapshot = (() => {
-      const resumedConversation = Conversation.from(
-        state.snapshot,
-        runConversationEnvironment(runDepsFrom(ctx.services).options),
-      );
+      const resumedConversation = Conversation.from(state.snapshot, {
+        runtime: runDepsFrom(ctx.services).options.runtime ?? createDefaultRuntimeServices(),
+      });
       const id =
         parkOrdinal === undefined
           ? undefined

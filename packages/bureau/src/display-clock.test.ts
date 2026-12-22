@@ -4,14 +4,24 @@
  * same times. These tests hold it far from the runtime's clock in both directions, so a time read on
  * the wrong one, or a stamp of one compared with a reading of the other, is years out.
  */
+import {
+  createOperationHandler,
+  createOperationHandlerAuthenticator,
+  principalFromApiKey,
+} from '@lostgradient/backchannel';
 import { createManualRuntimeServices, type RuntimeClock } from '@lostgradient/lifecycle';
 import { stopWhen, type Toolbox } from '@lostgradient/operative';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { WEFT_SCOPE_VOCABULARY } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { EXPIRY_SWEEP_INTERVAL_MILLISECONDS } from './bureau-construction-support';
+import type { PendingReview, PendingToolApprovalReview } from './bureau-types/reviews';
+import { bureauReviewsOperations } from './http/bureau-reviews-operations.ts';
+import { BUREAU_SCOPES } from './http/bureau-scopes.ts';
+import { buildBureauHandlerHost } from './http/create-bureau-handler.ts';
 import {
   type Harness,
   openHarness,
@@ -45,6 +55,19 @@ const charge = (id: string) => ({
   response: {
     content: 'Charging.',
     toolCalls: [{ id, name: 'charge-card', arguments: { cents: 500 } }],
+  },
+});
+const ask = (id: string) => ({
+  kind: 'respond' as const,
+  response: {
+    content: '',
+    toolCalls: [
+      {
+        id,
+        name: 'requestHumanInput',
+        arguments: { signalName: `signal-${id}`, prompt: 'Which one?' },
+      },
+    ],
   },
 });
 const say = (content: string) => ({
@@ -85,12 +108,15 @@ async function withWorld<T>(
     approvalBindingTtlMs: TIME_TO_LIVE,
     approvalNow: (display ?? runtime.clock).now,
     policy: {
-      beforeExecute: () => ({
-        allow: false,
-        status: 'needs_approval',
-        reason: 'Operator approval required',
-        action: { message: 'Approve charge' },
-      }),
+      beforeExecute: ({ toolName }) =>
+        toolName === 'charge-card'
+          ? {
+              allow: false,
+              status: 'needs_approval',
+              reason: 'Operator approval required',
+              action: { message: 'Approve charge' },
+            }
+          : { allow: true },
     },
   }) as unknown as Toolbox;
   const harness = await openHarness({
@@ -99,9 +125,15 @@ async function withWorld<T>(
     storage: 'sqlite',
     bureauRuntime: runtime,
     maintenance: options.maintenance ?? 'manual',
+    // The stream's own services, which stamp its events when there is no display clock.
+    agUi: { runtime },
     durableOwnership: { ownership: 'none' },
     ...(display === undefined ? {} : { displayClock: display }),
-    stopWhen: stopWhen.some(stopWhen.pendingApproval(), stopWhen.noToolCalls()),
+    stopWhen: stopWhen.some(
+      stopWhen.pendingApproval(),
+      stopWhen.toolCalled('requestHumanInput'),
+      stopWhen.noToolCalls(),
+    ),
   });
   try {
     return await body({ harness, runtime });
@@ -132,8 +164,8 @@ const messagesOf = async (harness: Harness, threadId: string): Promise<unknown[]
   return ((await response.json()) as { messages: unknown[] }).messages;
 };
 
-/** A chat that asks to charge a card: its stream, and the review it waits on. */
-async function askToCharge({ harness }: World, threadId = 'thread-1') {
+/** A chat's first turn, whatever its script does: the stream, and the review it waits on. */
+async function startChat({ harness }: World, threadId: string) {
   const frames = await readAgUiStream(
     await harness.handler(
       startRequest(
@@ -146,9 +178,45 @@ async function askToCharge({ harness }: World, threadId = 'thread-1') {
     ),
   );
   const review = harness.bureau.reviews.list().find(({ sessionId }) => sessionId === threadId);
-  if (review === undefined || review.kind !== 'tool-approval') throw new Error('no approval');
+  if (review === undefined) throw new Error('no review');
   return { frames, review };
 }
+
+/** A chat that asks to charge a card: its stream, and the approval it waits on. */
+async function askToCharge(world: World, threadId = 'thread-1') {
+  const { frames, review } = await startChat(world, threadId);
+  if (review.kind !== 'tool-approval') throw new Error('no approval');
+  return { frames, review };
+}
+
+/** One operation, as a page calls it, over the Bureau's own handler or over `host`. */
+async function call<Result>(
+  { harness }: World,
+  method: string,
+  params: unknown,
+  handler: (request: Request) => Promise<Response> = harness.handler,
+): Promise<Result> {
+  const response = await handler(
+    new Request('http://localhost/jsonrpc', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(handler === harness.handler ? {} : { 'X-API-Key': 'tester' }),
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }),
+  );
+  const { result, error } = (await response.json()) as { result: Result; error?: unknown };
+  if (error !== undefined) throw new Error(JSON.stringify(error));
+  return result;
+}
+
+type ListedReviews = {
+  readonly reviews: readonly { readonly id: string; readonly requestedAt: number }[];
+};
+type ListedTasks = {
+  readonly tasks: readonly { readonly status: string; readonly updatedAt: string }[];
+};
 
 /** One chat from its question to its archive, and every time the pages read of it. */
 async function chatTimes(world: World): Promise<Record<string, number[]>> {
@@ -225,6 +293,12 @@ describe('the times a chat shows', () => {
   it('are the runtime’s when the Bureau has no display clock', async () => {
     const found = await withWorld({ origin: PAST }, (world) => chatTimes(world));
     const origin = Date.parse(PAST);
+    // The stream's events before the decision, and after the approved tool ran.
+    expect(new Set(found['stream[].timestamp'])).toEqual(new Set([origin]));
+    expect(new Set(found['resumed[].timestamp'])).toEqual(new Set([origin + 93_000]));
+    const decided = Object.entries(found).filter(([path]) => path.endsWith('.decidedAt'));
+    // Approved at ninety seconds, and written with the answer once the tool's three had passed.
+    expect(decided.flatMap(([, instants]) => instants)).toEqual([origin + 93_000]);
     expect(found['asked.requestedAt']).toEqual([origin]);
     expect(found['asked.expiresAt']).toEqual([origin + TIME_TO_LIVE]);
     // The chat was asked, decided 90 s later, and its tool took 3 s.
@@ -282,6 +356,214 @@ describe('what compares a time a chat shows', () => {
       );
     });
   }
+});
+
+/** The reviews operations over the Bureau, with a policy only a review's signed evidence passes. */
+function reviewedHandler({ harness }: World) {
+  const host = {
+    ...buildBureauHandlerHost(harness.bureau, []),
+    ownership: { runOwner: async () => undefined, mayAccess: () => true },
+    reviewedProvenance: async (review: PendingToolApprovalReview) =>
+      review.approval.approvalToken === undefined ? ('unresolved' as const) : ('verified' as const),
+    reviewPolicy: {
+      matches: (review: PendingReview) =>
+        review.kind === 'tool-approval' && review.approval.approvalToken !== undefined,
+      mayRead: () => true,
+      mayDecide: () => true,
+      effect: async () => undefined,
+    },
+  };
+  return createOperationHandler({
+    operations: bureauReviewsOperations,
+    host,
+    authenticate: createOperationHandlerAuthenticator(
+      {
+        resolveApiKeyPrincipal: async () => principalFromApiKey({ subject: 'tester', scopes: [] }),
+        auditSink: () => undefined,
+      },
+      { scopeVocabulary: WEFT_SCOPE_VOCABULARY, additionalScopes: BUREAU_SCOPES },
+    ),
+  });
+}
+
+describe('a review on a display clock', () => {
+  /** The `requestedAt` its audit entry holds, and the one its resolved record does. */
+  async function keptTimes({ harness }: World, id: string, runId: string) {
+    const entries = await harness.bureau.internals.auditTrail!.query({ runId });
+    const audited = entries.flatMap(({ type, detail }) => {
+      const { review } = (detail ?? {}) as { review?: { id: string; requestedAt: number } };
+      return type.startsWith('review.') && review?.id === id ? [review.requestedAt] : [];
+    });
+    const resolved = await harness.bureau.reviews.listResolved();
+    return { audited, recorded: resolved.find(({ review }) => review.id === id) };
+  }
+
+  for (const [name, origin] of [
+    ['behind', PAST],
+    ['ahead', FUTURE],
+  ] as const) {
+    it(`is audited and recorded at one real time with real time ${name}, so a decided one stays listed`, async () => {
+      await withWorld(
+        { origin, display: heldClock().clock, script: [charge('call-1'), ask('call-2')] },
+        async (world) => {
+          const { harness, runtime } = world;
+          const { review } = await askToCharge(world);
+          const child = harness.bureau.childApprovals.requestDecision!({
+            parentRunId: review.runId,
+            childRunId: 'codex-1',
+            requestId: '1',
+            protocol: 'codex',
+            action: 'command',
+            command: 'bun test',
+            prompt: 'Codex asks to run bun test',
+            signal: new AbortController().signal,
+          });
+          await waitUntil(() => harness.bureau.reviews.list().length === 2, {
+            message: 'the child approval to be asked',
+          });
+          const askedBy = runtime.clock.now();
+          runtime.setTime(askedBy + 90_000);
+          const pending = harness.bureau.reviews.list();
+          expect(pending.map(({ ageMilliseconds }) => ageMilliseconds)).toEqual([0, 0]);
+          for (const { id } of pending) {
+            await harness.bureau.reviews.resolve({
+              id,
+              decision: 'deny',
+              principal: 'api-key:me',
+              decisionSurface: 'reviews',
+            });
+          }
+          // What the chat says of the decision is on the display clock.
+          expect(await child).toEqual({
+            outcome: 'deny',
+            decisionSurface: 'reviews',
+            decidedAt: HELD,
+          });
+          // The approval's record holds no signed evidence, so the list compares it with the audited one.
+          const listed = await call<ListedReviews>(
+            world,
+            'bureau.reviews.list',
+            { status: 'resolved' },
+            reviewedHandler(world),
+          );
+          expect(listed.reviews.map(({ id }) => id)).toContain(review.id);
+          for (const { id, runId } of pending) {
+            const { audited, recorded } = await keptTimes(world, id, runId);
+            // Asked in real time, and decided ninety seconds of it later.
+            expect([id, audited]).toEqual([id, [askedBy]]);
+            expect(recorded?.review.requestedAt).toBe(askedBy);
+            expect(recorded?.decidedAt).toBe(askedBy + 90_000);
+          }
+        },
+      );
+    });
+
+    it(`is listed with every other kind in the order they were asked with real time ${name}`, async () => {
+      await withWorld(
+        {
+          origin,
+          display: heldClock().clock,
+          script: [charge('call-1'), ask('call-2'), charge('call-3')],
+        },
+        async (world) => {
+          const asked: string[] = [];
+          for (const threadId of ['zeta', 'mike', 'alpha']) {
+            const { review } = await startChat(world, threadId);
+            asked.push(review.id);
+            world.runtime.setTime(world.runtime.clock.now() + 5_000);
+          }
+          const { reviews } = await call<ListedReviews>(world, 'bureau.reviews.list', {});
+          expect(reviews.map(({ id }) => id)).toEqual(asked);
+          expect(reviews.map(({ requestedAt }) => requestedAt)).toEqual([HELD, HELD + 1, HELD + 2]);
+        },
+      );
+    });
+  }
+
+  it('keeps the time it was asked at once the display clock moves on', async () => {
+    const display = heldClock();
+    await withWorld({ origin: FUTURE, display: display.clock }, async (world) => {
+      const { review } = await askToCharge(world);
+      display.at(HELD + MINUTE);
+      const [later] = world.harness.bureau.reviews.list();
+      expect(later?.requestedAt).toBe(review.requestedAt);
+      expect(later?.ageMilliseconds).toBe(MINUTE);
+    });
+  });
+});
+
+describe('a run a chat was left with', () => {
+  it('ends, as its chat reads it, on the clock its calls started on', async () => {
+    const display = heldClock().clock;
+    await withWorld({ origin: FUTURE, display, script: [ask('call-1')] }, async (world) => {
+      const { review } = await startChat(world, 'thread-1');
+      const real = world.runtime.clock.now();
+      await call(world, 'bureau.tasks.cancel', { taskId: review.runId });
+      const runs = async (parameters: Record<string, unknown>) => {
+        const { tasks } = await call<ListedTasks>(world, 'bureau.tasks.list', parameters);
+        return tasks;
+      };
+      await waitUntil(
+        async () => {
+          const [run] = await runs({});
+          return run?.status === 'canceled';
+        },
+        { message: 'the run to be recorded canceled' },
+      );
+      const [ofChat] = await runs({ contextId: 'thread-1' });
+      const messages = await messagesOf(world.harness, 'thread-1');
+      const started = Object.values(instantsOf(messages, 'messages')).flat();
+      expect(started.length).toBeGreaterThan(0);
+      // The page counts an interrupted call from its row to here: no time, not the years between.
+      expect(Date.parse(ofChat!.updatedAt)).toBe(HELD);
+      for (const at of started)
+        expect(Math.abs(Date.parse(ofChat!.updatedAt) - at)).toBeLessThan(MINUTE);
+      // Every other listing, and the record, has the runtime's.
+      const [everywhere] = await runs({});
+      expect(Date.parse(everywhere!.updatedAt)).toBeGreaterThanOrEqual(real);
+    });
+  });
+});
+
+describe('a Bureau with no display clock', () => {
+  it('expires an approval by the runtime’s clock', async () => {
+    await withWorld({ origin: PAST }, async (world) => {
+      const { harness, runtime } = world;
+      const { review } = await askToCharge(world);
+      const asked = runtime.clock.now();
+      runtime.setTime(asked + TIME_TO_LIVE - 1);
+      await harness.bureau.maintain();
+      expect(harness.bureau.reviews.list().map(({ id }) => id)).toEqual([review.id]);
+      runtime.setTime(asked + TIME_TO_LIVE);
+      expect(harness.bureau.reviews.list()).toEqual([]);
+      await harness.bureau.maintain();
+      await waitUntil(
+        async () => {
+          const recorded = await harness.bureau.reviews.get(review.id);
+          return recorded?.status === 'expired';
+        },
+        { message: 'the approval to be recorded expired' },
+      );
+    });
+  });
+
+  it('deletes a chat past its window by the runtime’s clock', async () => {
+    const runtime = createManualRuntimeServices({ origin: PAST });
+    await withLiveSettingsBureau(
+      async ({ change, bureau, settledTask }) => {
+        await settledTask();
+        await change({ 'retention.chats': { olderThan: DAY_MS } });
+        const written = runtime.clock.now();
+        runtime.setTime(written + DAY_MS - 1);
+        await bureau.maintain();
+        expect(await bureau.contexts.list()).toHaveLength(1);
+        runtime.setTime(written + 2 * DAY_MS);
+        await bureau.maintain();
+        expect(await bureau.contexts.list()).toHaveLength(0);
+      },
+      { runtime },
+    );
+  });
 });
 
 describe('what a held display clock leaves on the runtime’s', () => {

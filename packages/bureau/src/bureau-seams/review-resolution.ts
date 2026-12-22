@@ -241,7 +241,6 @@ export function createReviewResolution<D extends AgentDefinitions>(
   const {
     assetServiceHolder,
     runtimeServices,
-    displayClock,
     shownClock,
     store,
     runtime,
@@ -269,10 +268,9 @@ export function createReviewResolution<D extends AgentDefinitions>(
   } = core;
 
   function listPendingReviews(): SessionPendingReview[] {
-    // A tool approval is asked, aged and expired on the clock a page shows. A question's park and a
-    // schedule fire's approval are stamped on the runtime's, so their ages are read on that one.
-    const now = shownClock.now();
-    const runningNow = displayClock === undefined ? now : runtimeServices.clock.now();
+    const now = runtimeServices.clock.now();
+    // The clock a binding's expiry was signed on.
+    const expiryNow = shownClock.now();
     const reviews: SessionPendingReview[] = [];
     const { runs } = store.getState();
 
@@ -287,7 +285,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
       // step (not just the last) — the run may have continued past it.
       const stepCompletedTimestamps = runState.actions
         .filter((action) => action.type === 'step.completed')
-        .map((action) => action.displayedAt ?? action.timestamp);
+        .map((action) => action.timestamp);
 
       for (const [stepIndex, step] of runState.steps.entries()) {
         for (const result of step.results) {
@@ -299,7 +297,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
           // `expiresAt` is excluded here with no write — `sweepExpiredReviews`
           // performs the write that transitions it to `'expired'`. An
           // unsigned approval (no `approvalBinding`) never expires this way.
-          if (approval.approvalBinding !== undefined && approval.approvalBinding.expiresAt <= now) {
+          if (
+            approval.approvalBinding !== undefined &&
+            approval.approvalBinding.expiresAt <= expiryNow
+          ) {
             continue;
           }
           const requestedAt = stepCompletedTimestamps[stepIndex] ?? now;
@@ -377,7 +378,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
               ...(inputSchema === undefined ? {} : { inputSchema }),
               ...(typeof said === 'string' && said !== '' ? { said } : {}),
               requestedAt: parkedAction.timestamp,
-              ageMilliseconds: runningNow - parkedAction.timestamp,
+              ageMilliseconds: now - parkedAction.timestamp,
               status: 'pending',
             });
           }
@@ -390,12 +391,14 @@ export function createReviewResolution<D extends AgentDefinitions>(
         if (!reviewId.startsWith(`approval:${runId}:`)) continue;
         if (resolvedReviewIds.has(reviewId) || invalidApprovalReviewIds.has(reviewId)) continue;
         if (reviews.some((review) => review.id === reviewId)) continue;
-        if (approval.approvalBinding !== undefined && approval.approvalBinding.expiresAt <= now) {
+        if (
+          approval.approvalBinding !== undefined &&
+          approval.approvalBinding.expiresAt <= expiryNow
+        ) {
           continue;
         }
         // COR-1596: each approval of a fire that continues is listed at its own time.
-        const askedByFireAt = approvalRequestedAt.get(reviewId);
-        const requestedAt = askedByFireAt ?? terminalReview.requestedAt;
+        const requestedAt = approvalRequestedAt.get(reviewId) ?? terminalReview.requestedAt;
         reviews.push({
           kind: 'tool-approval',
           id: reviewId,
@@ -404,7 +407,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
           agentName: terminalReview.agentName,
           approval,
           requestedAt,
-          ageMilliseconds: (askedByFireAt === undefined ? now : runningNow) - requestedAt,
+          ageMilliseconds: now - requestedAt,
           status: 'pending',
           round: pendingApprovalRounds.get(reviewId) ?? 0,
           ...core.interruptedFields(reviewId),

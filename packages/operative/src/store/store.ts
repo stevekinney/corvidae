@@ -59,12 +59,7 @@ function addUsage(accumulated: TokenUsage, incoming: TokenUsage | undefined): To
 }
 
 export function createStore(options: StoreOptions = {}): Store {
-  const {
-    maxActions,
-    maxSnapshots,
-    runtime = createDefaultRuntimeServices(),
-    displayClock,
-  } = options;
+  const { maxActions, maxSnapshots, runtime = createDefaultRuntimeServices() } = options;
   const runs = new Map<string, RunState>();
   const actions: Action[] = [];
   const emitter = new CompletableEventTarget<StoreEventMap>();
@@ -86,7 +81,6 @@ export function createStore(options: StoreOptions = {}): Store {
       type,
       detail,
       timestamp,
-      ...(displayClock === undefined ? {} : { displayedAt: displayClock.now() }),
     };
     actions.push(action);
     if (maxActions !== undefined && actions.length > maxActions) {

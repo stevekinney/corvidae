@@ -23,6 +23,7 @@ import { isDurableRunUnsettled } from '../durable-run-waits';
 import { externalTurnSlotsOf, isExternalRun } from '../external-runner-agent';
 import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { AgentDefinitions } from '../agent-catalog';
+import { askedWhenSaved } from '../display-clock';
 import type { BureauCore, SessionDeletionRecord } from './core';
 import {
   BureauError,
@@ -1099,7 +1100,7 @@ export function createSessions<D extends AgentDefinitions>(
           terminalReviewSessions.set(runId, {
             sessionId: session.id,
             agentName: session.agentName,
-            requestedAt: Date.parse(session.updatedAt) || shownClock.now(),
+            requestedAt: askedWhenSaved(session.updatedAt, core),
           });
           let transferred = false;
           await peers.restoreTerminalReviewSession(session, runId, undefined, async (toolbox) => {

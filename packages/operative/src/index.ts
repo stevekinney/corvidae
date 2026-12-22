@@ -68,7 +68,6 @@ export type {
   DelegationGrantVerificationCode,
   UnsignedDelegationGrant,
 } from './delegation-grant';
-export { runConversationEnvironment } from './display-clock';
 
 export { SKILL_TOOL_DENIED_CODE } from './active-skill-tool-gate';
 export {

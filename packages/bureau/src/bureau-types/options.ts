@@ -1129,10 +1129,21 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * else changes. It is for a host that makes screenshots, which holds it still so two boots show
    * the same times; no setting or environment variable reaches it (COR-3319).
    *
-   * It decides no ownership and measures no wait. Leases, claims, timers, backoffs, deadlines, the
-   * engine and the stored event and audit history stay on {@link BureauOptions.runtime}. What is
-   * compared with one of these times, a chat's retention or an approval's expiry, is read on this
-   * clock too, so a toolbox that signs approvals for this Bureau takes it as its `approvalNow`.
+   * A decision reads the same clock that stamped the time it compares. A chat's retention and an
+   * approval's expiry compare times stamped here, so they read this clock. Leases, claims, timers,
+   * backoffs, deadlines and the engine compare times stamped on {@link BureauOptions.runtime}, so
+   * they read that one.
+   *
+   * A host that passes a display clock must also pass its `now` as the `approvalNow` of every
+   * toolbox it builds with an `approvalSecret`. A toolbox without one signs an approval's expiry in
+   * real time, and this Bureau would judge that expiry on the display clock. The toolboxes the
+   * Bureau builds itself, for agent files and overridden agents, are given it.
+   *
+   * Every audit and event entry is stamped on the runtime's clock, and so is when the review in one
+   * was asked and decided, as in the resolved review kept beside it. The one display time an entry
+   * holds is the expiry an approval was signed with. A pending review is put on this clock only as
+   * `bureau.reviews` hands it out, and a chat's runs only as `bureau.tasks.list` answers for that
+   * chat, so neither changes the review's or the run's own record.
    */
   displayClock?: RuntimeClock;
   /**

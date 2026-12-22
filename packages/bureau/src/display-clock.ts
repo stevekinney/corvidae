@@ -22,6 +22,31 @@ export function bureauClocks(
 }
 
 /**
+ * When a chat was last saved, on the runtime's clock: the time an approval restored from it was
+ * asked. Its `updatedAt` is written on the display clock when the Bureau has one, so a reading ahead
+ * of the runtime's is taken as the runtime's now (COR-3319).
+ */
+export function askedWhenSaved(
+  updatedAt: string,
+  clocks: {
+    readonly displayClock: RuntimeClock | undefined;
+    readonly runtimeServices: RuntimeServices;
+  },
+): number {
+  const now = clocks.runtimeServices.clock.now();
+  const savedAt = Date.parse(updatedAt) || now;
+  return clocks.displayClock === undefined ? savedAt : Math.min(savedAt, now);
+}
+
+/**
+ * A stored time as a chat shows it: the time itself, or the display clock's reading for one that
+ * lies past it, which is one the runtime's clock wrote while the display clock stood still.
+ */
+export function shownTime(at: number, displayClock: RuntimeClock | undefined): number {
+  return displayClock === undefined ? at : Math.min(at, displayClock.now());
+}
+
+/**
  * What a conversation the Bureau loads outside a run is built with. These stamp the messages
  * appended to them on the process's own clock, whatever `BureauOptions.runtime` says, and still do:
  * only a host that gave a display clock changes it (COR-3319).

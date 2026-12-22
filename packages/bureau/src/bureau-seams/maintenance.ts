@@ -79,7 +79,6 @@ export function createMaintenance<D extends AgentDefinitions>(
   const {
     options,
     runtimeServices,
-    displayClock,
     shownClock,
     constructedAtMilliseconds,
     store,
@@ -1031,9 +1030,7 @@ export function createMaintenance<D extends AgentDefinitions>(
       // COR-1622 — expired reviews go with a manual host's maintenance, as they do with the
       // automatic timer's: ahead of task retention, which holds a task open for a review it lists.
       try {
-        // The host's `now` is a time on the runtime's clock. An approval that expires on a display
-        // clock is judged on that one instead.
-        await peers.sweepExpiredReviews(displayClock === undefined ? now : undefined);
+        await peers.sweepExpiredReviews(now);
       } catch (error: unknown) {
         diagnose({
           level: 'error',

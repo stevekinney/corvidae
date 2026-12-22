@@ -69,7 +69,7 @@ import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgra
 import { type Tool, type ToolRequestContext } from 'armorer';
 import type { PluginHost } from '@lostgradient/interborough-plugin';
 import { shutdownThenRethrow } from './composition-failure';
-import { bureauClocks } from './display-clock';
+import { askedWhenSaved, bureauClocks } from './display-clock';
 import {
   BUREAU_PLUGIN_NAME,
   validateBuiltInPluginOptions,
@@ -346,6 +346,7 @@ import {
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
+import { displayReviews } from './reviews/displayed-reviews';
 import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
 import { routeEngineSchedules } from './schedules/engine-schedules';
@@ -844,7 +845,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // with a manual runtime still stamps actions from `Date.now()`, so a test
   // had to construct and pass a pre-built store just to get deterministic
   // timestamps (AB-370's regression test did exactly that before this fix).
-  const store: Store = options.store ?? createStore({ runtime: runtimeServices, displayClock });
+  const store: Store = options.store ?? createStore({ runtime: runtimeServices });
   const emitter = new CompletableEventTarget<BureauEventMap>();
   const bureauId = options.id ?? runtimeServices.identifiers.next('bureau');
   // A bureau owns its own events: every dispatch onto `emitter` is also
@@ -3251,6 +3252,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         toolCatalog: () => agentToolCatalog,
         contributions: options.agentContributions,
         approvalSecret: options.agentApprovalSecret,
+        approvalNow,
         ...(runtime.secretAnswers === undefined
           ? {}
           : { secretResolver: secretResolverOf(runtime.secretAnswers) }),
@@ -4881,8 +4883,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   // The approvals a child run that is not an Operative agent puts to a person: each is a human-wait
   // review of the parent run, held only while its tool call waits in this process.
   const childApprovals = createChildApprovals({
-    // Its only reads: when a review was asked and decided, and how old it is.
-    now: shownClock.now,
+    now: runtimeServices.clock.now,
+    shownNow: shownClock.now,
     parentOf: (runId) => {
       const run = store.getRun(runId);
       const sessionId = run === undefined ? '' : getRunSessionIdentifier(run);
@@ -5148,7 +5150,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
   });
-  const reviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
+  const routedReviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
     audit: recordEngineAudit,
     unaudited: (reviewId) =>
       diagnose({
@@ -5157,6 +5159,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
       }),
   });
+  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, displayClock);
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
@@ -6326,7 +6329,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             terminalReviewSessions.set(restoredRunId, {
               sessionId: session.id,
               agentName: session.agentName,
-              requestedAt: Date.parse(session.updatedAt) || shownClock.now(),
+              requestedAt: askedWhenSaved(session.updatedAt, { displayClock, runtimeServices }),
             });
             await restoreTerminalReviewSession(session, restoredRunId, committed);
           }

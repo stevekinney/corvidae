@@ -7,7 +7,6 @@
  * Bureau's identity prompt and guardrails (COR-567) bind it as they bind every run.
  */
 import type { AgentDefinitions } from '../agent-catalog';
-import { displayedConversation } from '../display-clock';
 import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore, SteeringCursor } from './core';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
@@ -255,10 +254,7 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
     // One step's context, shared by its hooks and the call, so what a `prepareStep` hook adds (the
     // identity prompt) is what the model is asked over.
     const stepContext: StepContext = {
-      conversation: new Conversation(
-        historyBeforeAnswer(session.conversationHistory, messageId),
-        displayedConversation(core.displayClock),
-      ),
+      conversation: new Conversation(historyBeforeAnswer(session.conversationHistory, messageId)),
       step: through?.step ?? 0,
       ...(signal === undefined ? {} : { signal }),
     };

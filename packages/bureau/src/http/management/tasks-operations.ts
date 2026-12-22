@@ -11,8 +11,10 @@
  */
 
 import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
+import type { RuntimeClock } from '@lostgradient/lifecycle';
 import { z } from 'zod';
 
+import { shownTime } from '../../display-clock.ts';
 import { TaskListingTokenError } from '../../task-list-snapshots.ts';
 import { TASK_ORIGIN_KINDS } from '../../task-origin.ts';
 import {
@@ -42,7 +44,27 @@ import { mayAccessWorkflows } from './workflows-operations.ts';
 /** What the task operations read from the handler's `host`. */
 export type BureauTasksOperationHost = BureauOwnershipHost & {
   readonly tasks: Pick<TaskRegistry, 'list' | 'get' | 'cancel' | 'ownerOf'>;
+  /** `BureauOptions.displayClock`, when the Bureau has one: see {@link chatTaskTimes}. */
+  readonly displayClock?: RuntimeClock | undefined;
 };
+
+/**
+ * COR-3319 — the times of one chat's run, as the chat reads them. A run's record is written on the
+ * runtime's clock and its messages on the display clock, so a chat that counts an interrupted call
+ * from its message to its run's end would subtract one clock from the other. The run's times are put
+ * on the display clock for that read alone: the record, the listing's order, filters and page
+ * tokens, and every listing that names no chat keep the runtime's.
+ */
+function chatTaskTimes(
+  task: { readonly createdAt: string; readonly updatedAt: string },
+  displayClock: RuntimeClock | undefined,
+): { readonly createdAt: string; readonly updatedAt: string } {
+  const shown = (at: string): string =>
+    displayClock === undefined
+      ? at
+      : new Date(shownTime(Date.parse(at), displayClock)).toISOString();
+  return { createdAt: shown(task.createdAt), updatedAt: shown(task.updatedAt) };
+}
 
 /** Whether `principal` holds an operator scope (an unauthenticated principal holds none). */
 export function holdsScope(principal: Principal, scope: BureauScope): boolean {
@@ -226,6 +248,7 @@ export const tasksListOperation = defineOperation<
       return {
         tasks: page.tasks.map((task) => ({
           ...task,
+          ...chatTaskTimes(task, input.contextId === undefined ? undefined : host.displayClock),
           openWaits: [...task.openWaits],
           attention: [...task.attention],
         })),

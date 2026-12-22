@@ -7,6 +7,7 @@
 import { ANONYMOUS_LOCAL_OWNER, EXPIRY_ACTOR } from '../owner-of-record';
 import type { ActiveRun, AgentSession, JSONValue, PermissionMode } from '@lostgradient/operative';
 import type { AgentDefinitions } from '../agent-catalog';
+import { askedWhenSaved } from '../display-clock';
 import type { AgentFileDefinitionInput } from '../agent-file';
 import type {
   ApprovalDecisionSurface,
@@ -140,7 +141,6 @@ export function createReviewRecords<D extends AgentDefinitions>(
   const {
     runtimeServices,
     displayClock,
-    shownClock,
     store,
     emitter,
     runSessionIncarnations,
@@ -206,7 +206,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return [];
     const decided = session.metadata['resolvedReviewIds'];
     const rounds = session.metadata['pendingApprovalRounds'];
-    const now = shownClock.now();
+    const now = runtimeServices.clock.now();
     const result: Extract<PendingReview, { kind: 'tool-approval' }>[] = [];
     for (const [id, value] of Object.entries(overrides)) {
       if (!id.startsWith(`approval:${runId}:`) || (Array.isArray(decided) && decided.includes(id)))
@@ -232,7 +232,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
             capabilitiesRevision: JSON.stringify([...context.authority.capabilities].toSorted()),
             ...(context.audience === undefined ? {} : { audience: context.audience }),
           },
-          now,
+          // The clock the binding's expiry was signed on.
+          core.shownClock.now(),
         );
         const round =
           rounds &&
@@ -241,7 +242,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
           Object.hasOwn(rounds, id)
             ? (rounds as Record<string, JSONValue>)[id]
             : undefined;
-        const requestedAt = Date.parse(session.updatedAt) || now;
+        const requestedAt = askedWhenSaved(session.updatedAt, core);
         result.push({
           kind: 'tool-approval',
           id,
@@ -473,20 +474,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
     decidedAt: number,
   ): Promise<void> {
     if (!payload.type.startsWith('review.')) return;
-    const decided = resolvedReviewOfAudit(payload, decidedAt);
-    if (decided === undefined) return;
-    // The record is kept, sorted and aged on the runtime's clock, which `decidedAt` is on. A review
-    // asked on a display clock is put on it too, by how long it had waited.
-    const resolved =
-      displayClock === undefined
-        ? decided
-        : {
-            ...decided,
-            review: {
-              ...decided.review,
-              requestedAt: decidedAt - Math.max(0, decided.review.ageMilliseconds),
-            },
-          };
+    const resolved = resolvedReviewOfAudit(payload, decidedAt);
+    if (resolved === undefined) return;
     if (await core.resolvedReviewStore.record(resolved)) return;
     // A record already held is the same decision replayed, unless another decision won the review.
     const held = await core.resolvedReviewStore.get(resolved.review.id);
@@ -1243,10 +1232,10 @@ export function createReviewRecords<D extends AgentDefinitions>(
    * expiry is Weft's own wait timeout. `now` defaults to the bureau's own clock.
    */
   async function sweepExpiredReviews(now?: number): Promise<number> {
-    const effectiveNow = now ?? shownClock.now();
-    // A schedule fire's approval is asked on the runtime's clock, which its persistence grace is
-    // measured on, so its age is too.
-    const runningNow = displayClock === undefined ? effectiveNow : runtimeServices.clock.now();
+    const effectiveNow = now ?? runtimeServices.clock.now();
+    // `now` is the runtime's. A binding is signed on the display clock when there is one, so its
+    // expiry is read on that.
+    const expiryNow = displayClock === undefined ? effectiveNow : displayClock.now();
     let sweptCount = 0;
     const { runs } = store.getState();
 
@@ -1257,7 +1246,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
       const agentName = findRunAgentName(runState);
       const stepCompletedTimestamps = runState.actions
         .filter((action) => action.type === 'step.completed')
-        .map((action) => action.displayedAt ?? action.timestamp);
+        .map((action) => action.timestamp);
 
       for (const [stepIndex, step] of runState.steps.entries()) {
         for (const result of step.results) {
@@ -1268,7 +1257,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
           if (resolvingReviewIds.has(id)) continue;
           const approval = pendingApprovalOverrides.get(id) ?? result.pendingApproval;
           if (approval.approvalBinding === undefined) continue;
-          if (approval.approvalBinding.expiresAt > effectiveNow) continue;
+          if (approval.approvalBinding.expiresAt > expiryNow) continue;
 
           resolvedReviewIds.add(id);
           sweptCount += 1;
@@ -1298,12 +1287,11 @@ export function createReviewRecords<D extends AgentDefinitions>(
         if (resolvedReviewIds.has(id) || invalidApprovalReviewIds.has(id)) continue;
         if (resolvingReviewIds.has(id)) continue;
         if (approval.approvalBinding === undefined) continue;
-        if (approval.approvalBinding.expiresAt > effectiveNow) continue;
+        if (approval.approvalBinding.expiresAt > expiryNow) continue;
 
         // Read before the drop, which deletes it: the record keeps the round the approval was at.
         const round = pendingApprovalRounds.get(id) ?? 0;
-        const askedByFireAt = approvalRequestedAt.get(id);
-        const requestedAt = askedByFireAt ?? terminalReview.requestedAt;
+        const requestedAt = approvalRequestedAt.get(id) ?? terminalReview.requestedAt;
         resolvedReviewIds.add(id);
         sweptCount += 1;
         await recordReviewStatusTransition(
@@ -1315,8 +1303,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
             agentName: terminalReview.agentName,
             approval,
             requestedAt,
-            ageMilliseconds:
-              (askedByFireAt === undefined ? effectiveNow : runningNow) - requestedAt,
+            ageMilliseconds: effectiveNow - requestedAt,
             status: 'expired',
             round,
           },
