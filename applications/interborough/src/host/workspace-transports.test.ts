@@ -291,10 +291,14 @@ describe('hosted mode refuses to listen (COR-2273)', () => {
       plugins: [],
       workspaceAuthentication: hostedAuthentication(workspaceId, members),
     });
-    hosts.push(host);
-    expect(host.url.hostname).toBe('127.0.0.1');
-    const answered = await fetch(host.url);
-    expect(answered.status).toBe(403);
+    // Closed here: this group's cleanup removes the home before the file's own closes its hosts.
+    try {
+      expect(host.url.hostname).toBe('127.0.0.1');
+      const answered = await fetch(host.url);
+      expect(answered.status).toBe(403);
+    } finally {
+      await host.close();
+    }
   });
 });
 
