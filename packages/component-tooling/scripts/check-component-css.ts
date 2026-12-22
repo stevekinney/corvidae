@@ -113,13 +113,6 @@ const SIBLING_LEAF_IMPORT_PARAMS = /^(['"])\.\.\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
  */
 const PRIVATE_COMPONENT_IMPORT_PARAMS =
   /^(['"])\.\.\/(?:_internal\/[a-z][a-z0-9-]*|_([a-z][a-z0-9-]*)\/\2)\.css\1$/;
-/**
- * A component's stylesheet imported from the family workspace that owns it:
- * `@lostgradient/<family>/components/<leaf>/<leaf>.css`. Once a family leaves core, its sidecar
- * is no longer a sibling directory, so a core stylesheet that composes it names the package.
- */
-const FAMILY_LEAF_IMPORT_PARAMS =
-  /^(['"])@lostgradient\/[a-z][a-z0-9-]*\/components\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
 
 function isOneLevelComponentSidecar(file: string | undefined): boolean {
   if (!file) return false;
@@ -142,37 +135,42 @@ export function localComponentStylesheet(params: string): string | undefined {
   return /^(['"])\.\/([a-z][a-z0-9-]*\.css)\1$/.exec(params.trim())?.[2];
 }
 
-const FAMILY_PARTIAL =
+const FAMILY_IMPORT_PARAMS =
   /^(['"])@lostgradient\/([a-z][a-z0-9-]*)\/components\/([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*\.css)\1$/;
 
-/** Leaf imports are checked independently. Other imports must point to a checked stylesheet. */
-function componentImport(atRule: AtRule): { target?: string } | undefined {
+/** Resolve only imports that keep the same meaning in the distributed component tree. */
+function componentImportTarget(atRule: AtRule): string | undefined {
   const params = atRule.params.trim();
-  if (SIBLING_LEAF_IMPORT_PARAMS.test(params) || FAMILY_LEAF_IMPORT_PARAMS.test(params)) {
-    return {};
-  }
   const file = atRule.root().source?.input.file;
   const directory = file && isOneLevelComponentSidecar(file) ? dirname(file) : undefined;
-  if (directory && PRIVATE_COMPONENT_IMPORT_PARAMS.test(params)) {
-    return { target: resolve(directory, params.slice(1, -1)) };
+  if (
+    directory &&
+    (SIBLING_LEAF_IMPORT_PARAMS.test(params) || PRIVATE_COMPONENT_IMPORT_PARAMS.test(params))
+  ) {
+    return resolve(directory, params.slice(1, -1));
   }
 
   const workspace = resolve(import.meta.dir, '../../../components');
-  const family = FAMILY_PARTIAL.exec(params);
-  const partial = family?.[4] ?? localComponentStylesheet(params);
+  const family = FAMILY_IMPORT_PARAMS.exec(params);
+  const stylesheet = family?.[4] ?? localComponentStylesheet(params);
   const component = family?.[3] ?? (directory && basename(directory));
-  if (!partial || !component || partial === `${component}.css`) return undefined;
+  if (!stylesheet || !component) return undefined;
+  const owner = family ? resolve(workspace, family[2]!, 'src/components', component) : directory;
+  if (!owner) return undefined;
+  if (stylesheet === `${component}.css`) return family ? resolve(owner, stylesheet) : undefined;
+
+  // A split stylesheet ships only when its owner registered it in the cascade.
   const order: string[] = JSON.parse(
     readFileSync(resolve(workspace, 'core/src/styles/components-css-order.json'), 'utf8'),
   );
-  if (!order.includes(`../components/${component}/${partial}`)) return undefined;
-  const owner = family ? resolve(workspace, family[2]!, 'src/components', component) : directory;
-  return owner ? { target: resolve(owner, partial) } : undefined;
+  return order.includes(`../components/${component}/${stylesheet}`)
+    ? resolve(owner, stylesheet)
+    : undefined;
 }
 
 function isAllowedComponentImport(atRule: AtRule): boolean {
-  const imported = componentImport(atRule);
-  return imported !== undefined && (!imported.target || existsSync(imported.target));
+  const target = componentImportTarget(atRule);
+  return target !== undefined && existsSync(target);
 }
 
 /**
@@ -327,8 +325,8 @@ export function checkComponentCssSource(
 
   // Imported partials must obey the same cascade and scoping rules as their owner.
   root.walkAtRules('import', (atRule) => {
-    const imported = componentImport(atRule);
-    if (imported) {
+    const target = componentImportTarget(atRule);
+    if (target) {
       if (atRule.parent !== root) {
         violations.push({
           file,
@@ -340,30 +338,27 @@ export function checkComponentCssSource(
         return;
       }
       const params = atRule.params.trim();
-      const { target } = imported;
-      if (target) {
-        if (!existsSync(target)) {
-          violations.push({
-            file,
-            line: atRule.source?.start?.line ?? 1,
-            column: atRule.source?.start?.column ?? 1,
-            message: `Component stylesheet import does not resolve: ${params}.`,
-          });
-        } else if (importStack.includes(target)) {
-          violations.push({
-            file,
-            line: atRule.source?.start?.line ?? 1,
-            column: atRule.source?.start?.column ?? 1,
-            message: `Component stylesheet import cycle detected: ${[...importStack, target].join(' -> ')}.`,
-          });
-        } else {
-          violations.push(
-            ...checkComponentCssSource(readFileSync(target, 'utf8'), target, [
-              ...importStack,
-              target,
-            ]),
-          );
-        }
+      if (!existsSync(target)) {
+        violations.push({
+          file,
+          line: atRule.source?.start?.line ?? 1,
+          column: atRule.source?.start?.column ?? 1,
+          message: `Component stylesheet import does not resolve: ${params}.`,
+        });
+      } else if (importStack.includes(target)) {
+        violations.push({
+          file,
+          line: atRule.source?.start?.line ?? 1,
+          column: atRule.source?.start?.column ?? 1,
+          message: `Component stylesheet import cycle detected: ${[...importStack, target].join(' -> ')}.`,
+        });
+      } else {
+        violations.push(
+          ...checkComponentCssSource(readFileSync(target, 'utf8'), target, [
+            ...importStack,
+            target,
+          ]),
+        );
       }
       return;
     }
