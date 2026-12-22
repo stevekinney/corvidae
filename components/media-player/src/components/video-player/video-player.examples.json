@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "video-player",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Basic video player",
+      "description": "Play, pause, and seek from the media controls. Only https, http, and blob sources load.",
+      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n\n  // An inline poster loads wherever the example renders, with no file beside it.\n  const poster = `data:image/svg+xml,${encodeURIComponent(\n    `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"760\" height=\"428\" viewBox=\"0 0 760 428\"><rect width=\"760\" height=\"428\" fill=\"#0f172a\"/><circle cx=\"380\" cy=\"214\" r=\"48\" fill=\"#f1f5f9\"/><path d=\"M366 190v48l40-24z\" fill=\"#0f172a\"/></svg>`,\n  )}`;\n</script>\n\n<VideoPlayer src=\"/media/intro.mp4\" label=\"Product introduction\" {poster} />\n"
+    },
+    {
+      "id": "poster-time",
+      "title": "Poster frame from a time offset",
+      "description": "A frame from one second in stands in for the poster, so the first frame is not blank. Play still starts at the beginning, not at the poster frame.",
+      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer\n  src=\"https://example.com/media/intro.mp4\"\n  label=\"Product introduction\"\n  posterTime={1}\n/>\n"
+    },
+    {
+      "id": "review",
+      "title": "Comment markers and chapters",
+      "description": "Numbered markers on the seek track jump to each comment, the chapters list the walkthrough's sections, and the bound position feeds a comment action at the end of the controls row.",
+      "code": "<script lang=\"ts\">\n  import { Button, VideoPlayer } from '@lostgradient/cinder';\n\n  let currentTime = $state(19);\n\n  const markers = [\n    { time: 8, badge: '1', label: 'Comment 1 at 0:08' },\n    { time: 19, badge: '2', label: 'Comment 2 at 0:19' },\n    { time: 33, badge: '3', label: 'Comment 3 at 0:33' },\n  ];\n\n  const chapters = [\n    { time: 0, title: 'Open board' },\n    { time: 12, title: 'Add card' },\n    { time: 30, title: 'Move card' },\n  ];\n\n  function clock(seconds: number): string {\n    const whole = Math.floor(seconds);\n    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;\n  }\n</script>\n\n<VideoPlayer\n  src=\"https://example.com/media/walkthrough.mp4\"\n  label=\"Walkthrough recording\"\n  {markers}\n  {chapters}\n  bind:currentTime\n>\n  {#snippet actions({ currentTime: position })}\n    <Button size=\"sm\">Comment at {clock(position)}</Button>\n  {/snippet}\n</VideoPlayer>\n"
+    },
+    {
+      "id": "unavailable",
+      "title": "Unavailable source",
+      "description": "A source whose scheme is not https, http, or blob never loads and renders the unavailable controls.",
+      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer src=\"data:text/html,unsupported\" label=\"Blocked source\" />\n"
+    }
+  ]
+}
