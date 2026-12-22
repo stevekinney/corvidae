@@ -374,6 +374,8 @@ export type ProviderManagerOptions = {
    * again and reports what is stored. Optional.
    */
   readonly afterConfigurationWrite?: () => Promise<void>;
+  /** Called once a change is loaded and before it is served, so the host can follow it. */
+  readonly onApplied?: () => Promise<unknown>;
   /** Receives warnings, such as a provider with an allowlist and no key. They never hold a key. */
   readonly warn: (message: string) => void;
   /** Bureau's provider resolver, or a stand-in for a test. */
@@ -688,6 +690,8 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
     // Read back from disk, so the host serves what a restart would.
     const next = await load(pluginProviders);
     loaded = next;
+    // It follows the change and never refuses it.
+    await options.onApplied?.().catch(() => undefined);
     if (observed && lastApplication?.revision === next.configurationRevision)
       return lastApplication.change;
     if (replaceRows === undefined) throw new Error('The provider manager is not attached.');

@@ -14,7 +14,6 @@ import type {
   DurableRunDeps,
   FlowController,
   OperativeHookMap,
-  PeerCallJournal,
   CleanupAcknowledgement as RunCleanupAcknowledgement,
   SessionInputAdmissionOutcome,
   SessionInputGate,
@@ -24,6 +23,7 @@ import type {
   createAgentRunEventRegistry,
   createSessionInputDeliveryStore,
 } from '@lostgradient/operative';
+import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { AgentDefinitions, createAgentCatalog } from '../agent-catalog';
 import type { AssetService } from '../assets/types';
 import type { AuditTrail } from '../audit-trail';

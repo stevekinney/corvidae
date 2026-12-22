@@ -29,6 +29,7 @@ This inventory records the consolidation boundaries and validation evidence. The
 | `/Users/stevekinney/Developer/weft/packages/weft` (operation layer, extracted) | `packages/backchannel` | `@lostgradient/weft` | `@lostgradient/backchannel` | Library |
 | New in COR-2603 | `packages/backchannel-armorer` | — | `@lostgradient/backchannel-armorer` | Library |
 | New in COR-2604 | `packages/backchannel-svelte` | — | `@lostgradient/backchannel-svelte` | Library |
+| New in COR-3219 | `components/model-connection-picker` | — | `@lostgradient/model-connection-picker` | Browser component library |
 | `/Users/stevekinney/Developer/weft/packages/weft-ui` | `components/weft-ui` | `@lostgradient/weft-ui` | `@lostgradient/weft-ui` | Browser component library |
 | `/Users/stevekinney/Developer/cinder/packages/components` | `components/cinder` | `@lostgradient/cinder` | `@lostgradient/cinder` | Browser component library |
 | `/Users/stevekinney/Developer/cinder/packages/chat` | `components/chat` | `@lostgradient/chat` | `@lostgradient/chat` | Browser component library |
@@ -40,6 +41,7 @@ This inventory records the consolidation boundaries and validation evidence. The
 | `/Users/stevekinney/Developer/cinder/packages/playground` | `applications/playground` | `@cinder/playground` | `@lostgradient/playground` | Application |
 | Extracted from `applications/chat-room` | `packages/telephone`, since removed | — | `@lostgradient/telephone` | Library |
 | New in COR-1348 | `packages/evaluation` | — | `@lostgradient/evaluation` | Library |
+| New in COR-3254 | `applications/personal-worker` | — | `@lostgradient/personal-worker` | Application |
 
 ## Architecture
 
@@ -62,6 +64,7 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | Consumer | Runtime or source-contract providers | Development providers |
 | --- | --- | --- |
 | `@lostgradient/playground` | `@lostgradient/chat`, `@lostgradient/cinder`, `@lostgradient/editor`, `@lostgradient/markdown`, `@lostgradient/testing` | `@lostgradient/typescript` |
+| `@lostgradient/personal-worker` | `@lostgradient/process-lease` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/chat` | `@lostgradient/cinder`, `conversationalist`, `@lostgradient/markdown` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/cinder-mcp` | `@lostgradient/cinder` | `@lostgradient/typescript` |
 | `@lostgradient/cinder` | `@lostgradient/markdown` | `@lostgradient/testing`, `@lostgradient/typescript` |
@@ -87,7 +90,9 @@ Arrows run from consumer to provider. Every manifest edge appears below, includi
 | `@lostgradient/typescript` | None | None |
 | `@lostgradient/backchannel` | None | `@lostgradient/storage`, `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/backchannel-armorer` | `@lostgradient/backchannel`, `armorer` | `@lostgradient/typescript` |
+| `@lostgradient/worker-host` | `@lostgradient/backchannel`, `@lostgradient/storage` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/backchannel-svelte` | `@lostgradient/backchannel` | `@lostgradient/testing`, `@lostgradient/typescript` |
+| `@lostgradient/model-connection-picker` | `@lostgradient/cinder`, `@lostgradient/model-connections` | `@lostgradient/component-tooling`, `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/mcp` | `@lostgradient/storage`, `@lostgradient/storage-postgres` | `@lostgradient/testing`, `@lostgradient/typescript` |
 | `@lostgradient/weft` | `@lostgradient/backchannel` | `@lostgradient/typescript` |
 | Repository root | None | `@lostgradient/chat`, `@lostgradient/cinder`, `conversationalist`, `@lostgradient/editor`, `@lostgradient/testing`, `@lostgradient/typescript` |

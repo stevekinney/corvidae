@@ -561,6 +561,24 @@ describe('design-capture-diff CLI', () => {
     await expectRefusal(join(after, full));
   });
 
+  // A capture records `full` only for a page taller than its window, so a change that stops the
+  // last such page scrolling, or starts the first one, leaves the field on one side.
+  test.each(['before', 'after'] as const)(
+    'compares captures when only the %s side has a page tall enough for a full PNG',
+    async (side) => {
+      const full = 'screens/home.full.png';
+      const directory = side === 'before' ? before : after;
+      await writeManifest(directory, [{ ...entry(), full }]);
+      await expectRefusal(join(directory, full));
+      await writeImage(directory, full, image());
+      expect(await run({ identical: true })).toEqual({ code: 0, stderr: '' });
+      expect(await report()).toMatchObject({
+        counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
+        screens: [{ viewport, status: 'unchanged' }],
+      });
+    },
+  );
+
   test.each([
     [{ clean: false }, 'clean'],
     [{ clean: true, coverage: { complete: false } }, 'coverage.complete'],

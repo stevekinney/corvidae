@@ -56,7 +56,7 @@ export async function executeTimeline(options: {
 
   const { BunSQLiteStorage } = await import('@lostgradient/storage-bun-sqlite');
   const storage = new BunSQLiteStorage(options.database);
-  const { Engine } = await import('../index.ts');
+  const { Engine } = await import('../core/engine.ts');
   const engine = new Engine({ storage });
 
   try {

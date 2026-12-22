@@ -164,6 +164,52 @@ No state is copied between worktrees: each home starts empty.
 
 The only module that reads the environment is `src/host/environment-configuration.ts`.
 
+## Hosted behind Cloudflare Access
+
+`interborough start` is a local, one-person host: loopback, no sign-in. Hosted mode (`--hosted`, or `INTERBOROUGH_HOSTED=1`) serves one HTTPS origin to the members of a workspace, behind Cloudflare Access. The host still listens on loopback only, so a proxy or tunnel on the same machine forwards to it, and the proxy must pass the public `Host` through.
+
+```sh
+interborough start --hosted \
+  --public-origin https://agents.example.com \
+  --access-team-domain example-team \
+  --access-audience <application AUD tag> \
+  --access-actors ./access-actors.json
+```
+
+| Flag                   | Variable                          |
+| ---------------------- | --------------------------------- |
+| `--hosted`             | `INTERBOROUGH_HOSTED=1`           |
+| `--public-origin`      | `INTERBOROUGH_HOSTED_ORIGIN`      |
+| `--access-team-domain` | `INTERBOROUGH_ACCESS_TEAM_DOMAIN` |
+| `--access-audience`    | `INTERBOROUGH_ACCESS_AUDIENCE`    |
+| `--access-actors`      | `INTERBOROUGH_ACCESS_ACTORS`      |
+
+The actors file maps an Access identity to a workspace actor. It is read once, at startup, and holds nothing else:
+
+```json
+{
+  "version": 1,
+  "actors": [
+    {
+      "issuer": "https://example-team.cloudflareaccess.com",
+      "subject": "<the token's sub>",
+      "actorId": "ada"
+    }
+  ]
+}
+```
+
+Who an actor is, and what it may do, is the workspace directory's answer on every request. The module `INTERBOROUGH_HOST_CONFIGURATION` names supplies it as `workspaceAuthentication`, with `workspace` (the directory) and `scopes` (a member's scopes), and no `authentication`. The host does not start without it, or when the file names an actor the directory does not return as a user of this workspace.
+
+- Every request needs a valid `Cf-Access-Jwt-Assertion`: documents, assets, A2A and trigger deliveries included. A token that is missing, malformed, expired or signed by another key is a 401, an unmapped identity is a 403, and a key set that cannot be fetched is a 503.
+- A member is revoked by removing its membership or its `workspace:use` capability. The next request, a stream reconnection included, is a 403. Keep a revoked actor in the directory without `workspace:use` while its line stays in the actors file; an actor the directory no longer returns must leave the file before the next start.
+- A request other than a `GET`, `HEAD` or `OPTIONS` must carry the public origin as its `Origin`.
+- The Access token is the one credential. A request is also refused when it carries `Authorization`, `X-API-Key`, any `Tailscale-User-*` header, `X-User`, `X-WebAuth-User`, `X-Forwarded-User` or another of the proxy identity headers in `src/host/hosted-ingress.ts`. The list is fixed; no setting changes it. `Cf-Access-Authenticated-User-Email` must match the token's address.
+- A request body is read before anything acts on it, and the token, membership and role are checked again once it has arrived.
+- A tool source's OAuth sign-in returns to the public origin.
+- Deployment operations (the engine console, `/api/runs`, restart, storage) are the local operator's, so hosted members are refused them, and a CLI on the same machine is refused too.
+- Trigger senders and remote A2A agents cannot reach a hosted host: an Access service token carries no subject, so no actor can be mapped to it.
+
 ## Running on Postgres and S3
 
 By default the state is a directory on one machine. Set two variables and it is a PostgreSQL database and an S3-compatible bucket instead, so several hosts can run on the same state at once. A rolling deploy is the case this is for: the old release and the new one are both up for a while, they share one deployment, and a run the old release parked is finished by the new one. Remote mode is chosen only by the variables below, which the host reads from its environment (through Bungalow, `@lostgradient/bungalow`). An empty variable counts as unset, and `INTERBOROUGH_HOME` is not read in remote mode. Setting exactly one of the two selecting variables is an error that names the other.

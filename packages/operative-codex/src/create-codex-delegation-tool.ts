@@ -13,10 +13,9 @@ import {
   type ChildApprovalOutcome,
   type ChildApprovalRequest,
   type ChildEventEmitter,
-  type PeerCallJournal,
-  type PeerCallJournalKey,
   type RunResult,
 } from '@lostgradient/operative';
+import { type PeerCallJournal, type PeerCallJournalKey } from '@lostgradient/operative/a2a';
 import { createTool, type ToolContext } from 'armorer';
 import { Conversation } from 'conversationalist';
 import { z } from 'zod';

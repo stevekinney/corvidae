@@ -256,7 +256,8 @@ const APPROVAL_QUESTION_SELECTOR = '.cinder-approval-card__row-question';
  * question 8.5px above the box (COR-3328). The question is the one line the person must read, and
  * the decision row needs only its normal clearance under it, so the shift is cut to bring the
  * question to the box's top where the row then still clears the box's end by
- * {@link APPROVAL_BOTTOM_CLEARANCE}. A card with no question, or no shift, is left as it was.
+ * {@link APPROVAL_BOTTOM_CLEARANCE}; where it would not, the question and the row cannot both show
+ * and the shift stands. A card with no question, or no shift, is left as it was.
  *
  * A browser can round a scroll position to a whole pixel, either way. A shift that rested the
  * question exactly on the box's top then left it half a pixel above, so the shift ends on the last
@@ -280,7 +281,9 @@ function keepFirstQuestionClear(
   if (clearShift >= shift) return shift;
   const rowFloorShift =
     actionRow.getBoundingClientRect().bottom - (box.bottom - APPROVAL_BOTTOM_CLEARANCE);
-  return rowFloorShift <= questionShift ? clearShift : rowFloorShift;
+  // Where the question and the decision row cannot both be shown, cutting the shift would only drop
+  // the row into the end fade with the question still hidden.
+  return rowFloorShift <= questionShift ? clearShift : shift;
 }
 
 /**

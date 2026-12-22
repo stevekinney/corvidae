@@ -2,27 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
 import { cinderComponentFile } from '../packages/component-tooling/scripts/lib/component-families.ts';
-import { directoryGlob, workspaceParentDirectories } from './workspace-directories';
+import {
+  foregroundDeclaration,
+  scanForegroundSources,
+  solidAlias,
+} from './status-solid-foreground-support.ts';
 
-/**
- * The `--cinder-status-*-solid` tokens are fills tuned to carry a contrasting label, and in the
- * light theme the warning and success fills are too light to be text or an icon on a raised
- * surface (about 1.98:1 and 3.67:1). Anything drawn in the foreground uses the matching
- * `--cinder-status-*-text` token instead. This guard fails when a `color` declaration takes a
- * `-solid` token directly, or through one level of custom-property aliasing, and when a
- * `outline-color` or `--cinder-focus-ring-color` does, in any workspace's component or
- * application styling.
- */
 const root = join(import.meta.dir, '..');
-
-const solidAsForeground = /(?<![\w-])color\s*:\s*var\(\s*--cinder-status-[a-z]+-solid\b/g;
-
-/** A custom property that is nothing but a `-solid` status token: `--x: var(--cinder-status-*-solid)`. */
-const solidAlias = /(--[\w-]+)\s*:\s*var\(\s*--cinder-status-[a-z]+-solid\s*[,)]/g;
-
-/** The declarations that paint something a reader must see against its surface: text, icon, outline. */
-const foregroundDeclaration =
-  /(?<![\w-])(?:color|outline-color|--cinder-focus-ring-color)\s*:\s*var\(\s*(--[\w-]+)(?![\w-])/g;
 
 /** A `--cinder-status-*-solid` fill, however it is reached. */
 const statusSolidToken = /^--cinder-status-[a-z]+-solid$/;
@@ -79,59 +65,22 @@ function foregroundLeaves(css: string): { leaves: Set<string>; foregroundCount: 
   return { leaves, foregroundCount: foreground.length };
 }
 
-async function sourceFiles(): Promise<string[]> {
-  const glob = new Bun.Glob(
-    `${directoryGlob(workspaceParentDirectories)}/**/*.{css,svelte,ts,tsx,html}`,
-  );
-  const files: string[] = [];
-  for await (const file of glob.scan({ cwd: root, onlyFiles: true })) {
-    if (/(^|\/)(node_modules|\.types|dist|build|test-output|\.svelte-kit)\//.test(file)) continue;
-    if (/\.(test|spec)\.ts$|\/documentation\//.test(file)) continue;
-    files.push(file);
-  }
-  return files;
-}
-
 describe('status fills as foreground colors', () => {
-  test('no component or application sets `color` to a `--cinder-status-*-solid` token', async () => {
-    const offenders: string[] = [];
-    for (const file of await sourceFiles()) {
-      const contents = await Bun.file(join(root, file)).text();
-      const lines = contents.split('\n');
-      lines.forEach((line, index) => {
-        solidAsForeground.lastIndex = 0;
-        if (solidAsForeground.test(line)) offenders.push(`${file}:${index + 1}: ${line.trim()}`);
+  test('reports direct and cross-file foreground uses in either file order', () => {
+    const sources = [
+      [
+        'button.css',
+        '\n.button { color: var(--cinder-status-error-solid); }\n  outline-color: var(--rim);',
+      ],
+      ['theme.css', ':root { --rim: var(--cinder-status-warning-solid); }'],
+    ] as const;
+    for (const order of [sources, sources.toReversed()]) {
+      expect(scanForegroundSources(order)).toEqual({
+        direct: ['button.css:2: .button { color: var(--cinder-status-error-solid); }'],
+        indirect: ['button.css:3: outline-color: var(--rim);'],
       });
     }
-    expect(offenders).toEqual([]);
   });
-
-  test('no alias of a `-solid` token is consumed as text, an outline, or a focus-ring color', async () => {
-    const files = await sourceFiles();
-    const contents = new Map<string, string>();
-    const aliases = new Set<string>();
-    for (const file of files) {
-      const text = await Bun.file(join(root, file)).text();
-      contents.set(file, text);
-      for (const match of text.matchAll(solidAlias)) {
-        const name = match[1];
-        if (name !== undefined) aliases.add(name);
-      }
-    }
-    const offenders: string[] = [];
-    for (const [file, text] of contents) {
-      text.split('\n').forEach((line, index) => {
-        for (const match of line.matchAll(foregroundDeclaration)) {
-          const name = match[1];
-          if (name !== undefined && aliases.has(name)) {
-            offenders.push(`${file}:${index + 1}: ${line.trim()}`);
-          }
-        }
-      });
-    }
-    expect(offenders).toEqual([]);
-  });
-
   test('the alias scan finds an alias reaching a foreground declaration', () => {
     const css = [
       '.a { --x: var(--cinder-status-warning-solid); }',

@@ -15,7 +15,7 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import Select from '@lostgradient/select/components/select/select.svelte';
+  import NativeSelect from '@lostgradient/select/components/select/native-select.svelte';
 
   import {
     SegmentedControlController,
@@ -307,7 +307,7 @@
     {@attach measureRoom}
   >
     {#if overflowing}
-      <Select
+      <NativeSelect
         id={`${id}-select`}
         {label}
         {labelVisible}

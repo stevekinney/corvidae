@@ -76,8 +76,10 @@ const FAILED = {
   reason: 'The model provider dropped the connection.',
 } as const;
 
-test('keeps a ChatGPT plan failure identifiable by the recovery controls', () => {
-  const reason = 'Your ChatGPT sign-in expired';
+test.each([
+  'Your ChatGPT sign-in expired',
+  'Your ChatGPT plan could not be checked just now. Try again.',
+])('keeps a ChatGPT plan failure identifiable by the recovery controls: %s', (reason) => {
   const input = conversation(
     row({
       id: 'u1',

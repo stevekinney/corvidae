@@ -6,7 +6,7 @@
 
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import {
@@ -318,6 +318,28 @@ describe('Chat — where a transcript rests is read from its layout, whatever or
     state.clientHeight = 180;
     boxChanged();
     expect(state.scrollTop).toBe(120);
+  });
+
+  // The second read cancels the arrival's correction before it has run: the arrival still follows.
+  test('a new message follows, under a row a person opened, even when it is read again before the transcript rested for it', async () => {
+    const { view, conversation, timeline, state, layOut, rowGrows } = renderChat(
+      { scrollHeight: 400, clientHeight: 400, scrollTop: 0 },
+      MASKED,
+    );
+    layOut();
+    const disclosure = document.createElement('button');
+    disclosure.setAttribute('aria-expanded', 'false');
+    timeline.querySelector('.chat-message-wrapper')?.append(disclosure);
+    await fireEvent.click(disclosure);
+    rowGrows(520);
+    const arrived = appendUserMessage(conversation, 'And 4399?');
+    const first = view.rerender({ conversation: arrived });
+    flushSync();
+    layOut();
+    const again = view.rerender({ conversation: { ...arrived } });
+    flushSync();
+    await Promise.all([first, again]);
+    await waitFor(() => expect(state.scrollTop).toBeGreaterThan(0));
   });
 
   test('the same thread read again moves nothing', async () => {

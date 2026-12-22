@@ -113,6 +113,8 @@ export function panelRoutes(
   callBureau: CallBureau,
   reviewEligibility?: PanelReviewEligibility,
   browserCredentials?: (request: Request, name: string) => Promise<Headers | Response | undefined>,
+  // The sign-in headers, beside an API key, that carry the caller onto its inner call.
+  signInHeaders: readonly string[] = [],
 ) {
   // Snapshotted once, so nothing a caller does to the list afterwards changes what a panel may call.
   const served = apps.map((each) => ({ ...each, allowedTools: [...each.allowedTools] }));
@@ -177,7 +179,7 @@ export function panelRoutes(
         'content-type': 'application/json',
         'mcp-protocol-version': MCP_LEGACY_PROTOCOL_VERSION,
         ...Object.fromEntries(
-          ['authorization', 'x-api-key'].flatMap((header) => {
+          ['authorization', 'x-api-key', ...signInHeaders].flatMap((header) => {
             const value = request.headers.get(header);
             return value === null ? [] : [[header, value]];
           }),

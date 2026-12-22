@@ -61,6 +61,17 @@ try {
     if (!result.outputs.some((output) => output.path.endsWith('.css'))) {
       throw new Error(`Browser build of ${name} did not emit CSS`);
     }
+    if (name === 'editor' || name === 'chat') {
+      const stylesheets = await Promise.all(
+        result.outputs
+          .filter((output) => output.path.endsWith('.css'))
+          .map((output) => output.text()),
+      );
+      const css = stylesheets.join('\n');
+      if (!/\.cinder-chip\s*\{/.test(css)) {
+        throw new Error(`Browser build of ${name} did not retain reference chip styles`);
+      }
+    }
     const inputs = Object.keys(result.metafile?.inputs ?? {}).filter((input) =>
       input.includes(`node_modules/@lostgradient/${name}/`),
     );

@@ -97,10 +97,10 @@ export const CSS_REACHED_THROUGH_IMPORTS: readonly string[] = [
 type Claim = { directory: string; sourceName: string; rootName: string; type: boolean };
 
 /** The two registry files, as the generator would write them. */
-export type RootRegistries = { index: string; componentsCss: string };
+type RootRegistries = { index: string; componentsCss: string };
 
 /** One stale registry: the file relative to the package root and why. */
-export type RootRegistryIssue = { file: string; reason: string };
+type RootRegistryIssue = { file: string; reason: string };
 
 function pascalName(directory: string): string {
   return directory
@@ -412,7 +412,7 @@ async function format(text: string, filepath: string): Promise<string> {
  * Both registry files as the generator writes them for the package at `packageRoot`, whose family
  * workspaces are `families` (see {@link componentDirectoryOwners}).
  */
-export async function buildRootRegistries(
+async function buildRootRegistries(
   packageRoot: string = DEFAULT_PACKAGE_ROOT,
   families: readonly string[] = defaultFamilyRoots(packageRoot),
 ): Promise<RootRegistries> {
@@ -445,47 +445,37 @@ function registryPaths(packageRoot: string) {
   } as const;
 }
 
-/** The stale registries of the package at `packageRoot`; empty when both are current. */
-export async function checkRootRegistries(
+/** Compare both registries once. Applying the reported changes writes the same rendered files. */
+export async function planRootRegistries(
   packageRoot: string = DEFAULT_PACKAGE_ROOT,
   families: readonly string[] = defaultFamilyRoots(packageRoot),
-): Promise<RootRegistryIssue[]> {
+) {
   const generated = await buildRootRegistries(packageRoot, families);
   const paths = registryPaths(packageRoot);
-  const issues: RootRegistryIssue[] = [];
-  for (const key of ['index', 'componentsCss'] as const) {
-    if (readFileSync(paths[key], 'utf8') !== generated[key]) {
-      issues.push({
-        file: relative(packageRoot, paths[key]),
-        reason: `stale: regenerate with \`${ROOT_REGISTRIES_COMMAND}\``,
+  const changes = (['index', 'componentsCss'] as const).filter(
+    (key) => readFileSync(paths[key], 'utf8') !== generated[key],
+  );
+  const issues: RootRegistryIssue[] = changes.map((key) => ({
+    file: relative(packageRoot, paths[key]),
+    reason: `stale: regenerate with \`${ROOT_REGISTRIES_COMMAND}\``,
+  }));
+  return {
+    issues,
+    write() {
+      return changes.map((key) => {
+        writeFileSync(paths[key], generated[key]);
+        return relative(packageRoot, paths[key]);
       });
-    }
-  }
-  return issues;
-}
-
-/** Rewrite both registries of the package at `packageRoot`; returns the files that changed. */
-export async function writeRootRegistries(
-  packageRoot: string = DEFAULT_PACKAGE_ROOT,
-  families: readonly string[] = defaultFamilyRoots(packageRoot),
-): Promise<string[]> {
-  const generated = await buildRootRegistries(packageRoot, families);
-  const paths = registryPaths(packageRoot);
-  const changed: string[] = [];
-  for (const key of ['index', 'componentsCss'] as const) {
-    if (readFileSync(paths[key], 'utf8') === generated[key]) continue;
-    writeFileSync(paths[key], generated[key]);
-    changed.push(relative(packageRoot, paths[key]));
-  }
-  return changed;
+    },
+  };
 }
 
 if (import.meta.main) {
+  const plan = await planRootRegistries();
   if (process.argv.includes('--check')) {
-    const issues = await checkRootRegistries();
-    for (const issue of issues) process.stderr.write(`${issue.file}: ${issue.reason}\n`);
-    process.exitCode = issues.length > 0 ? 1 : 0;
+    for (const issue of plan.issues) process.stderr.write(`${issue.file}: ${issue.reason}\n`);
+    process.exitCode = plan.issues.length > 0 ? 1 : 0;
   } else {
-    for (const file of await writeRootRegistries()) process.stdout.write(`generated ${file}\n`);
+    for (const file of plan.write()) process.stdout.write(`generated ${file}\n`);
   }
 }

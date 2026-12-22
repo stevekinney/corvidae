@@ -19,6 +19,7 @@ on:
           - chatgpt-sign-in
           - codex-app-server
           - operative
+          - operative-anthropic
           - operative-openai
           - operative-openrouter
           - storage
@@ -133,7 +134,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -175,7 +176,7 @@ jobs:
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
             exit 1
           fi
-          if [[ "$PACKAGE" == operative-openai || "$PACKAGE" == operative-openrouter ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" || -z "$OPERATIVE_VERSION" ]]; then
+          if [[ "$PACKAGE" == operative-anthropic || "$PACKAGE" == operative-openai || "$PACKAGE" == operative-openrouter ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" || -z "$OPERATIVE_VERSION" ]]; then
             echo '::error::Set armorer-version, conversationalist-version, weft-version, and operative-version for an Operative provider package.'
             exit 1
           fi
@@ -257,7 +258,7 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
@@ -350,7 +351,7 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/verify-agent-fixtures.ts "$tarball" "$ARMORER_VERSION"
               ;;
-            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
@@ -439,6 +440,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: nightly-gate/package.json
+      - name: Require the serial release check for the publication commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
       - name: Recheck visual nightly release evidence
         env:
           GH_TOKEN: ${{ github.token }}

@@ -94,9 +94,8 @@
           <Tooltip text={words.followUpRemove(index + 1)} placement="top">
             <Button
               type="button"
-              variant="ghost"
+              variant="ghost-danger"
               size="sm"
-              quiet
               class="chat-follow-up-ghost-action"
               label={words.followUpRemove(index + 1)}
               iconOnly

@@ -108,6 +108,7 @@ export class ThemeBuilderCore {
   protected stopped = false;
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
+  #committing = 0;
   #liveRequest = 0;
   /** The last typed value's evaluation, for the commit that applies the same state to reuse. */
   #previewed: {
@@ -197,7 +198,9 @@ export class ThemeBuilderCore {
     if (draft === null) return;
     this.workbench.themeName = draft.envelope.name;
     this.workbench.previewIsLastValid = previewIsStale(draft);
-    this.workbench.setPersistence(saveIndicator(draft, this.persistence?.failure ?? null));
+    this.workbench.setPersistence(
+      saveIndicator(draft, this.persistence?.failure ?? null, this.#committing > 0),
+    );
   }
 
   // --- evaluation and the preview ---------------------------------------------------
@@ -298,7 +301,7 @@ export class ThemeBuilderCore {
   async #loadDraftValues(entry: ThemeEntry): Promise<void> {
     const { envelope, revision } = entry.draft;
     const context = this.workbench.context;
-    const result = await this.evaluator
+    const result = await this.#reusingPreview(envelope, contextId(context))
       .evaluate(envelope, revision, contextId(context))
       .catch((error) => {
         if (this.stopped) return null;
@@ -369,6 +372,15 @@ export class ThemeBuilderCore {
       overrides: state.overrides,
       cssOverrides: state.cssOverrides,
     };
+    const context = contextId(this.workbench.context);
+    const evaluation = this.#reusingPreview(envelope, context).evaluate(
+      envelope,
+      draft.revision,
+      context,
+    );
+    // Apply uses the same validated proposal, even while its evaluation is still in flight.
+    evaluation.catch(() => undefined);
+    this.#previewed = { base: envelope.base, context, state: evaluatedState(envelope), evaluation };
     const values = await this.#valuesFor(envelope, draft.revision, this.workbench.context);
     if (!values.ok) return false;
     this.workbench.setProperties(values.list);
@@ -415,8 +427,14 @@ export class ThemeBuilderCore {
 
   // --- commits ------------------------------------------------------------------------
 
+  /** Run transactions one at a time; the status reads unsaved while any of them is waiting. */
   #serialized<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.#commitQueue.then(work);
+    this.#committing += 1;
+    this.syncStatus();
+    const run = this.#commitQueue.then(work).finally(() => {
+      this.#committing -= 1;
+      this.syncStatus();
+    });
     this.#commitQueue = run.catch(() => undefined);
     return run;
   }

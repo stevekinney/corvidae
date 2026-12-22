@@ -1426,6 +1426,8 @@
     const failure = chatgptRunFailure(cause);
     if (failure === undefined || readOnly) return undefined;
     const failureTitle = CHATGPT_RUN_FAILURE[failure];
+    // Nothing is wrong with the account: the plain Retry is the whole recovery.
+    if (failure === 'try-again') return { title: failureTitle };
     if (failure === 'usage-limit')
       return {
         title: failureTitle,

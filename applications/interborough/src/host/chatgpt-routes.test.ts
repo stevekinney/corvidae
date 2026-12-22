@@ -3,14 +3,19 @@
  * remote home gets, and that no answer or log line repeats what a failure carried.
  */
 import { resolveProviderGenerate } from '@lostgradient/bureau';
-import { ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
+import { ChatgptAccountError, ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { describe, expect, test } from 'bun:test';
 
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
-import { CHATGPT_CONNECTION_ID, createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  ChatgptOlderRecordError,
+  createChatgptPlan,
+  type ChatgptPlan,
+} from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { homeCredentialsOver } from './home-credentials.test-support.ts';
 import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
 import { createProviderManager } from './provider-manager.ts';
@@ -69,6 +74,30 @@ function handlerOf(
 }
 
 describe('the routes of the ChatGPT plan', () => {
+  test('say that a sign-out left an older record, and to sign out again', async () => {
+    const routes = chatgptRoutes(
+      scriptedPlan({
+        signOut: async () => {
+          throw new ChatgptOlderRecordError(new Error('/home/secrets/chatgpt-sign-in-0'));
+        },
+      }),
+      allow,
+    );
+
+    const answer = await handlerOf(
+      routes,
+      '/host/chatgpt',
+      'DELETE',
+    )(new Request('http://host/', { method: 'DELETE' }));
+
+    expect(answer.status).toBe(503);
+    expect(await answer.json()).toEqual({
+      error: 'failed',
+      code: 'older-record',
+      message: 'You are signed out, but an older copy of the sign-in remains. Sign out again.',
+    });
+  });
+
   test('answer the status, the authorization URL and the sign-out result', async () => {
     const plan = scriptedPlan();
     const routes = chatgptRoutes(plan, allow);
@@ -218,18 +247,55 @@ describe('the routes of the ChatGPT plan', () => {
     const bodies = [typedText, await unexpected.text()];
     for (const text of [...bodies, ...logged]) expect(text).not.toContain(secret);
   });
+
+  test('answers a refusal of the account workflow with its reason, 503 only when it can be retried', async () => {
+    for (const [retryable, status] of [
+      [true, 503],
+      [false, 500],
+    ] as const) {
+      const routes = chatgptRoutes(
+        scriptedPlan({
+          signOut: async () => {
+            throw new ChatgptAccountError('store_failed', retryable);
+          },
+        }),
+        allow,
+        () => undefined,
+      );
+
+      const answer = await handlerOf(
+        routes,
+        '/host/chatgpt',
+        'DELETE',
+      )(new Request('http://host/', { method: 'DELETE' }));
+
+      expect(answer.status).toBe(status);
+      expect(await answer.json()).toMatchObject({ error: 'failed', code: 'store_failed' });
+    }
+  });
 });
 
 describe('a remote home (AC7)', () => {
   test('reports it unavailable, refuses start and sign-out with 403 and the reason, and writes and loads nothing', async () => {
     const home = memoryHome('remote');
     let listenersStarted = 0;
+    const store = homeCredentialsOver(home, { current: await generateEncryptionKey() }).signInStore;
     const plan = createChatgptPlan({
       available: false,
-      store: createChatgptCredentialStore({
-        bungalow: home.bungalow,
-        keys: { current: await generateEncryptionKey() },
-      }),
+      store,
+      eligibility: (binding) =>
+        chatgptEligibility(
+          {
+            environment: undefined,
+            localCredentialStorage: false,
+            principal: 'host-owner',
+            workspace: 'deployment-1',
+            deployment: 'deployment-1',
+            state: createCredentialEligibilityStore(store),
+          },
+          binding,
+          CHATGPT_CONNECTION_ID,
+        ),
       issuerFetch: () => {
         throw new Error('the issuer must not be reached');
       },
@@ -292,10 +358,9 @@ describe('both hosted modes under the eligibility policy (COR-3221 AC1)', () => 
   for (const environment of ['customer-worker', 'saas'] as const) {
     test(`${environment}: 403 with reason deployment, no listener, no account detail, no secret written`, async () => {
       const home = memoryHome('remote');
-      const store = createChatgptCredentialStore({
-        bungalow: home.bungalow,
-        keys: { current: await generateEncryptionKey() },
-      });
+      const store = homeCredentialsOver(home, {
+        current: await generateEncryptionKey(),
+      }).signInStore;
       let listenersStarted = 0;
       const plan = createChatgptPlan({
         available: true,

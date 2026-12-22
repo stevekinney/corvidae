@@ -23,9 +23,17 @@
     "js-yaml": "catalog:",
     "zod": "catalog:"
   },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@lostgradient/workerd-testing": "workspace:*",
-    "@anthropic-ai/sdk": "catalog:",
+    "@anthropic-ai/sdk": "catalog:operative-anthropic",
     "@google/genai": "catalog:",
     "@types/bun": "catalog:",
     "openai": "catalog:",

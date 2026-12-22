@@ -6,6 +6,11 @@
 
 <script lang="ts">
   import { VideoPlayer } from '@lostgradient/cinder';
+
+  // An inline poster loads wherever the example renders, with no file beside it.
+  const poster = `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="428" viewBox="0 0 760 428"><rect width="760" height="428" fill="#0f172a"/><circle cx="380" cy="214" r="48" fill="#f1f5f9"/><path d="M366 190v48l40-24z" fill="#0f172a"/></svg>`,
+  )}`;
 </script>
 
-<VideoPlayer src="/media/intro.mp4" label="Product introduction" poster="/media/intro.jpg" />
+<VideoPlayer src="/media/intro.mp4" label="Product introduction" {poster} />

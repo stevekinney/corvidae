@@ -500,6 +500,16 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
         expect(approvalPlacementShift(timeline, card)).toBe(0);
       }
     }
+    // A card whose question and decision row cannot both be shown: resting the question on the box's
+    // top (150 - 113 = 37) would leave the row below the box. The row keeps its place on the end
+    // fade's clearance (580 - 393 = 187) rather than dropping into the fade to 413, which hides the
+    // question all the same.
+    timeline.scrollTop = 0;
+    stubBox(label, 100, 122);
+    stubBox(card, 130, 600);
+    stubBox(question, 150, 170);
+    stubBox(actionRow, 540, 580);
+    expect(approvalPlacementShift(timeline, card)).toBe(187);
     timeline.remove();
   });
 

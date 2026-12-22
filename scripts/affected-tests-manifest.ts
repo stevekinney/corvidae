@@ -20,6 +20,18 @@ import { join, relative } from 'node:path';
 import type { Selection } from './affected-tests-selection.ts';
 
 export const SELECTION_VARIABLE = 'CORVIDAE_TEST_SELECTION';
+const FIXTURE_SUPPORT_DIRECTORY = 'components/examples/browser/fixture-support';
+
+/** Fast fixture files not admitted by the Examples lane run from the root. */
+export function rootFixtureTest(path: string): boolean {
+  const examplesDirectory = 'components/examples/';
+  return (
+    path.startsWith(`${FIXTURE_SUPPORT_DIRECTORY}/`) &&
+    !rootAdmits('src', path.slice(examplesDirectory.length)) &&
+    !path.endsWith('.slow.test.ts') &&
+    !path.endsWith('.integration.test.ts')
+  );
+}
 
 export type ManifestMode = 'partial' | 'full';
 
@@ -63,6 +75,15 @@ export function buildManifest(selection: Selection): Manifest {
       mode: key === '.' ? 'partial' : mode,
       files: [...(existing?.files ?? []), ...files].toSorted(),
     };
+    if (!fromRoot) {
+      const fixtureFiles = [...workspace.tests.keys()].filter(rootFixtureTest);
+      if (fixtureFiles.length > 0) {
+        workspaces['.'] = {
+          mode: 'partial',
+          files: [...(workspaces['.']?.files ?? []), ...fixtureFiles].toSorted(),
+        };
+      }
+    }
   }
   return { version: 1, workspaces };
 }

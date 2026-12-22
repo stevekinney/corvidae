@@ -110,7 +110,17 @@ describe('round trips under one schema', () => {
   });
 
   test('the entry and its siblings import only zod and each other, so no engine, application or Node API reaches them', async () => {
-    const files = ['worker-contracts', 'worker-contract-schemas', 'worker-contract-parse'];
+    const files = [
+      'worker-contracts',
+      'worker-contract-schemas',
+      'worker-contract-parse',
+      'worker-eligibility',
+      'worker-engine-adapter',
+      'worker-session-checks',
+      'worker-eligibility-types',
+      'worker-request-snapshot',
+      'worker-pairing',
+    ];
     const transpiler = new Bun.Transpiler({ loader: 'ts' });
     const imports = new Set<string>();
     for (const file of files) {
@@ -120,6 +130,12 @@ describe('round trips under one schema', () => {
     expect([...imports].toSorted()).toEqual([
       './worker-contract-parse.ts',
       './worker-contract-schemas.ts',
+      './worker-eligibility-types.ts',
+      './worker-eligibility.ts',
+      './worker-engine-adapter.ts',
+      './worker-pairing.ts',
+      './worker-request-snapshot.ts',
+      './worker-session-checks.ts',
       'zod',
     ]);
   });

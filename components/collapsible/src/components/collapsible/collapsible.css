@@ -108,26 +108,38 @@
     width: 1.25rem;
     height: 1.25rem;
     color: var(--cinder-text-muted);
+  }
 
+  /* The glyph turns inside the icon's own box, never the box itself. A turning box has no end
+   * padding to spare in a flat trigger, so mid-turn its corners reached about 4px past the
+   * trigger's end edge and the page scrolled sideways for the length of the transition
+   * (COR-3337). The icon's viewport clips whatever turns inside it, and the glyph sits well
+   * within it at every angle. */
+  .cinder-collapsible__chevron > path {
+    transform-box: view-box;
+    transform-origin: 50% 50%;
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   .cinder-collapsible[data-cinder-expanded]
     > .cinder-collapsible__trigger
-    > .cinder-collapsible__chevron {
+    > .cinder-collapsible__chevron
+    > path {
     transform: rotate(180deg);
   }
 
   /* A chevron before the label points right and turns down as the disclosure opens. */
   .cinder-collapsible[data-cinder-chevron='start']
     > .cinder-collapsible__trigger
-    > .cinder-collapsible__chevron {
+    > .cinder-collapsible__chevron
+    > path {
     transform: rotate(-90deg);
   }
 
   .cinder-collapsible[data-cinder-chevron='start'][data-cinder-expanded]
     > .cinder-collapsible__trigger
-    > .cinder-collapsible__chevron {
+    > .cinder-collapsible__chevron
+    > path {
     transform: rotate(0deg);
   }
 
@@ -267,7 +279,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-collapsible__chevron {
+      .cinder-collapsible__chevron
+      > path {
       transition: none;
     }
   }

@@ -24,6 +24,7 @@
     "./exit-when-orphaned": "./src/exit-when-orphaned.ts",
     "./fake-timers": "./src/fake-timers.ts",
     "./hang-guard": "./src/hang-guard.ts",
+    "./mcp-http-fixture": "./src/mcp-http-fixture.ts",
     "./module-scope-scenario": "./src/module-scope-scenario.ts",
     "./node-runtime": "./src/node-runtime.ts",
     "./playwright/capture-font": "./src/playwright/capture-font.ts",

@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./inline-runs": "./src/utilities/inline-runs.ts"
+    "./inline-runs": "./src/utilities/inline-runs.ts",
+    "./templates/types": "./src/templates/types.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
@@ -23,8 +24,10 @@
     "@types/unist": "catalog:",
     "comlink": "catalog:",
     "diff-match-patch": "catalog:",
+    "hast-util-from-html-isomorphic": "catalog:",
     "hast-util-sanitize": "catalog:",
     "js-yaml": "catalog:",
+    "katex": "catalog:",
     "rehype-katex": "catalog:",
     "rehype-sanitize": "catalog:",
     "rehype-stringify": "catalog:",

@@ -271,6 +271,7 @@ jobs:
             test-output/junit/*.xml
             applications/*/test-output/junit/*.xml
             components/*/test-output/junit/*.xml
+            components/examples/browser/fixture-support/test-output/junit/*.xml
             packages/*/test-output/junit/*.xml
             testing/*/test-output/junit/*.xml
             configuration/*/test-output/junit/*.xml

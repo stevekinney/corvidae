@@ -2,13 +2,21 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
+import editorManifest from '../components/editor/package.json';
+import {
+  rejectionOf,
+  throwingRejectionOf,
+} from '../testing/testing/src/helpers/promise-outcome.ts';
+import {
+  isExampleDirectory,
+  isTestArtifact,
+  linkBundledDependencies,
+} from './cinder-release-files.ts';
 import {
   editorEntries,
   emitLibrary,
   exportsMapTarget,
   importTargets,
-  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
@@ -26,6 +34,7 @@ import {
   workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
+import publishedSurfaces from './published-exports.json';
 
 const scratches: string[] = [];
 
@@ -42,6 +51,29 @@ async function stage(files: Record<string, string>): Promise<string> {
   }
   return root;
 }
+
+test('the bundled package resolves locally first and falls back to the hoisted install', async () => {
+  const root = await stage({
+    'node_modules/@icons/core/index.js': 'export default "hoisted";',
+    'node_modules/unrelated/index.js': 'export default "unused";',
+    'family/node_modules/@icons/core/index.js': 'export default "workspace";',
+  });
+  for (const [workspace, expected] of [
+    ['family', 'workspace'],
+    ['other', 'hoisted'],
+  ] as const) {
+    const scratch = await stage({});
+    await linkBundledDependencies(scratch, [join(root, workspace), root], ['@icons/core']);
+    expect(await Bun.file(join(scratch, 'node_modules/@icons/core/index.js')).text()).toBe(
+      `export default "${expected}";`,
+    );
+    expect(await Bun.file(join(scratch, 'node_modules/unrelated/index.js')).exists()).toBe(false);
+  }
+  const empty = await stage({});
+  expect(
+    await throwingRejectionOf(linkBundledDependencies(empty, [empty], ['@icons/core'])),
+  ).toThrow('@icons/core');
+});
 
 describe('the exports map of a packed release', () => {
   test('resolves a source module to the library for a bundler and to the server build for Node', () => {
@@ -167,6 +199,35 @@ describe('the exports map of a packed release', () => {
 });
 
 describe('the editor entries of a packed release', () => {
+  test('the reference chip stylesheet resolves through the same Cinder entry in a workspace consumer', async () => {
+    const editorStylesheet = join(
+      import.meta.dir,
+      '../components/editor/src/lib/components/markdown-editor/prosemirror.css',
+    );
+    const styles = workspaceSpecifiersIn(
+      await Bun.file(editorStylesheet).text(),
+      editorStylesheet,
+      '@lostgradient/cinder',
+    ).filter((specifier) => specifier.endsWith('/styles'));
+    expect(styles).toHaveLength(1);
+    const stylesheet = styles[0];
+    if (stylesheet === undefined)
+      throw new Error('MarkdownEditor must import its reference chip stylesheet');
+    const resolved = Bun.resolveSync(stylesheet, dirname(editorStylesheet));
+    expect(resolved).toEndWith('.css');
+    const result = await Bun.build({ entrypoints: [editorStylesheet], target: 'browser' });
+    expect(result.success).toBe(true);
+    const stylesheets = await Promise.all(
+      result.outputs
+        .filter((output) => output.path.endsWith('.css'))
+        .map((output) => output.text()),
+    );
+    const css = stylesheets.join('\n');
+    expect(css).toMatch(/\.cinder-chip\s*\{/);
+    expect(css).toMatch(/display:\s*inline-flex/);
+    expect(css).toMatch(/\.ProseMirror\s*\{/);
+  });
+
   const oldShape = {
     '.': { types: './dist/index.d.ts', bun: './src/lib/index.ts', svelte: './src/lib/index.ts' },
     './package.json': './package.json',
@@ -206,9 +267,50 @@ describe('the editor entries of a packed release', () => {
     expect(publishedSourcePath('./lib/lib/a.svelte.js')).toBe('./src/lib/a.svelte.ts');
     expect(publishedSourcePath('./src/lib/a.ts')).toBe('./src/lib/a.ts');
   });
+
+  test('adds the current composer API to the released entries without requiring a published snapshot update', () => {
+    const published = publishedSurfaces.packages['@lostgradient/editor'].exports;
+    const entries = editorEntries(published, editorManifest.exports);
+    // The published snapshot remains release history; the workspace declares the new API.
+    expect(entries.get('./composer')).toBe('./src/lib/editor/composer.ts');
+    expect([...entries.keys()]).toEqual(
+      expect.arrayContaining([...editorEntries(published).keys()]),
+    );
+    expect(releaseExportTarget(entries.get('./composer')!)).toEqual({
+      types: './.types/src/lib/editor/composer.d.ts',
+      browser: './lib/lib/editor/composer.js',
+      svelte: './lib/lib/editor/composer.js',
+      default: './dist/lib/editor/composer.js',
+    });
+    expect(entries.has('./manifest')).toBe(false);
+    expect(entries.has('./*/schema')).toBe(false);
+  });
 });
 
 describe('the sources a packed release leaves out', () => {
+  test('omits Svelte test harnesses and declarations while preserving public fixtures', () => {
+    for (const path of [
+      'src/lib/markdown-editor-bindable-harness.svelte',
+      'src/lib/markdown-editor-reactive-props-harness.svelte.ts',
+      '.types/src/lib/markdown-editor-onewaysync-harness.svelte.d.ts',
+      'src/components/_tree-test-harness.svelte',
+      'src/lib/__fixtures__/editor.svelte',
+      'src/lib/editor.test-support.ts',
+      'src/lib/example-test-helper.ts',
+      '.types/src/lib/diff-controller-test-helpers.svelte.d.ts',
+      'src/lib/session/persistence-test-support.ts',
+    ]) {
+      expect(isTestArtifact(path), path).toBe(true);
+    }
+    for (const path of [
+      'src/lib/fixtures.ts',
+      'src/lib/harness-controls.svelte',
+      '.types/src/lib/editor.svelte.d.ts',
+    ]) {
+      expect(isTestArtifact(path), path).toBe(false);
+    }
+  });
+
   test('leaves out a documentation example directory and its files, not a name that contains one', () => {
     expect(isExampleDirectory('src/components/card/examples')).toBe(true);
     expect(isExampleDirectory('src/components/card/examples/basic.example.svelte')).toBe(true);

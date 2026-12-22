@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3375",
+  "branch": "steve/iw-cinder-analytics-0935",
+  "checkedAt": "3ca68f5c8d97a0648d1ef2ea2ff8e3908ffa5e9a",
+  "briefVersion": "2bbba69b25eb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3375 AC1",
+      "status": "met-on-branch",
+      "evidence": "The Worker permits the bare HTTPS beacon and its version directory on static.cloudflareinsights.com in script elements for normal pages and preview. Chromium executed both paths, local and inline scripts and rejected sibling paths and another origin. Same-origin collection passed while cross-origin requests failed. Worker and header tests retained the framing policies."
+    },
+    {
+      "id": "COR-3375 AC2",
+      "status": "met-on-branch",
+      "evidence": "The identical browser regression failed twice on a158aa9205 and passed twice on eb993ebfaf. The dev project passed both cases again on 3ca68f5c8d against f26c20573a. The two Bun files passed all seven tests and focused formatting, lint and types passed. The test exercises the served policy without copying its source list."
+    }
+  ]
+}

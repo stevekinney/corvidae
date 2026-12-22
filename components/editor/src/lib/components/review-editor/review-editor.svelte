@@ -7,7 +7,7 @@
   import ReviewEditorImplementation from './review-editor-impl.svelte';
   import type { ReviewEditorProps, ReviewFormData } from './review-editor.types.ts';
   import type { ReviewState } from '../../comments/index.ts';
-  import type { EditorSelection } from '../../editor/types.ts';
+  import type { EditorSelection } from '../../editor/selection-types.ts';
   import type {
     MarkdownSummaryOptions,
     MarkdownSummaryResult,

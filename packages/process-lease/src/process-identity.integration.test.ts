@@ -16,6 +16,8 @@ import { judgeByProcess } from './reclaim.ts';
 /** A pid no process holds: above any pid a supported host assigns. */
 const unusedPid = 99_999_999;
 const own = processStartTime(process.pid);
+const farWest = processStartTime(process.pid, { timeZone: 'Etc/GMT+12' });
+const farEast = processStartTime(process.pid, { timeZone: 'Etc/GMT-12' });
 const sameProcess = isSameProcess(process.pid, own);
 const reusedPid = isSameProcess(process.pid, 'an earlier incarnation of this pid');
 const unrecorded = isSameProcess(process.pid, undefined);
@@ -41,6 +43,12 @@ test('reads this process’s start time through `ps` in the table environment', 
   expect(own).not.toBe('');
   expect(processTableEnvironment()['LC_ALL']).toBe('C');
   expect(goneStart).toBeUndefined();
+});
+
+test('prints the start time in the zone asked for', () => {
+  expect(farWest).toBeString();
+  expect(farEast).toBeString();
+  expect(farWest).not.toBe(farEast);
 });
 
 test('takes a pid for the same process only while its recorded start time matches', () => {
