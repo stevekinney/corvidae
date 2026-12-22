@@ -88,7 +88,10 @@ export interface BureauGoalsDependencies extends GoalControlDependencies {
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
   /** COR-3422 — records who started a goal, once its record is written. Never rejects. */
   readonly recordContributors?:
-    ((goalRunId: string, principal: string) => Promise<void>) | undefined;
+    ((goalRunId: string, principal: string | undefined) => Promise<void>) | undefined;
+  /** COR-3422 — records who changes a goal, before the change is written. Never rejects. */
+  readonly recordEdit?:
+    ((goalRunId: string, editedBy: string | undefined) => Promise<void>) | undefined;
 }
 
 const NO_ENGINE_TO_READ_RUN =
@@ -500,7 +503,11 @@ export function createBureauGoals<TName extends string = string>(
     }
     // COR-3422 — who started the goal, which every attempt of it holds. Before its controller, so
     // no attempt is made without it. `built` was read from the request before the first await.
-    await dependencies.recordContributors?.(goalRunId, ownerOrLocal(built.state.principal));
+    // A plugin's goal may come from within a run that nothing names here: not fully known.
+    await dependencies.recordContributors?.(
+      goalRunId,
+      source === undefined ? ownerOrLocal(built.state.principal) : undefined,
+    );
 
     // The shutdown check at the top of this call was made before the record was
     // written; a shutdown that began since must not get a controller. The goal is
@@ -632,6 +639,8 @@ export function createBureauGoals<TName extends string = string>(
     const supplied: Record<string, unknown> =
       typeof untyped === 'object' && untyped !== null ? (untyped as Record<string, unknown>) : {};
     const { principal, expectedRevision, prompt, agentName, validator, maximumAttempts } = supplied;
+    // COR-3422 — recorded, never authorized with. What is not text names no one.
+    const editedBy = typeof supplied['editedBy'] === 'string' ? supplied['editedBy'] : undefined;
     if (!isOptionalText(principal)) return { outcome: 'not-found' };
     if (
       typeof expectedRevision !== 'number' ||
@@ -678,7 +687,7 @@ export function createBureauGoals<TName extends string = string>(
     const record = await authorized(goalRunId, request);
     return record === undefined
       ? await absent(goalRunId, request)
-      : updateGoal(dependencies, record, request);
+      : updateGoal(dependencies, record, { ...request, editedBy: editedBy ?? request.principal });
   }
 
   async function recover(

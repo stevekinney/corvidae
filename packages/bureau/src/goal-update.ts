@@ -76,6 +76,9 @@ export interface GoalUpdateDependencies {
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
   readonly clock: Pick<RuntimeServices['clock'], 'nowISO'>;
+  /** COR-3422 — records who changes a goal. Never rejects. */
+  readonly recordEdit?:
+    ((goalRunId: string, editedBy: string | undefined) => Promise<void>) | undefined;
 }
 
 /** What each refusal the store decides is answered with. */
@@ -283,6 +286,9 @@ export async function updateGoal(
       : { validatorDefinition: prepared.validatorDefinition }),
     ...(request.maximumAttempts === undefined ? {} : { maximumAttempts: request.maximumAttempts }),
   };
+  // COR-3422 — before the write, so no attempt reads what changed without who changed it. A write
+  // the store then refuses leaves them recorded, which only asks more of the goal's people.
+  await dependencies.recordEdit?.(record.goalRunId, request.editedBy);
   const written = await dependencies.store.updateConfiguration(
     record.goalRunId,
     patch,

@@ -171,6 +171,9 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
         'CONFLICT',
       );
     }
+    // COR-3422 — a signal outside a review decision names no sender, so the run it reaches is not
+    // fully known from here on. A decision's reviewer is not counted.
+    if (signalId === undefined) await core.runContributors.join(runId, undefined);
     await (signalId === undefined
       ? runtime.durable.engine.signal(runId, name, payload)
       : runtime.durable.engine.signal(runId, name, payload, { signalId }));

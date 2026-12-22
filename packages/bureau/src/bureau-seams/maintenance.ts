@@ -29,6 +29,7 @@ import type {
   SessionListOptions,
   SessionStore,
 } from '@lostgradient/operative';
+import { UNSTARTED_RUN_REFERENCE_GRACE_MILLISECONDS } from '../agent-file-runtime';
 import { RunRemovedEvent } from '../events';
 import type { WorkflowState } from '@lostgradient/weft';
 import { serializeUnknownError } from '../serialization';
@@ -428,6 +429,32 @@ export function createMaintenance<D extends AgentDefinitions>(
         return { kind: 'ended', at: new Date(record.updatedAt).toISOString() };
       },
     });
+  }
+
+  /**
+   * COR-3422 — removes the contributor records of runs that are gone, whichever removed them:
+   * task retention, the run retention setting, or the engine's own. A run is there while the
+   * engine, the run store or a task record holds it. A failure here stops no other pass.
+   */
+  async function reconcileRunContributors(): Promise<void> {
+    try {
+      await core.runContributors.reconcile({
+        now: runtimeServices.clock.now(),
+        graceMilliseconds: UNSTARTED_RUN_REFERENCE_GRACE_MILLISECONDS,
+        exists: async (runId) =>
+          store.getRun(runId) !== undefined ||
+          catalogRunIds.has(runId) ||
+          (await runtime.durable?.engine.get(runId)) != null ||
+          (await core.tasks.record(runId)) !== undefined,
+      });
+    } catch (error: unknown) {
+      diagnose({
+        level: 'error',
+        scope: 'durable-maintenance',
+        message: `[bureau] Contributor records could not be reconciled: ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+    }
   }
 
   /**
@@ -1075,6 +1102,7 @@ export function createMaintenance<D extends AgentDefinitions>(
           cause: error,
         });
       }
+      await reconcileRunContributors();
       try {
         await core.runCreationLedger?.prune();
         await core.forkLedger.prune();
@@ -1400,6 +1428,7 @@ export function createMaintenance<D extends AgentDefinitions>(
             cause: error,
           });
         }
+        await reconcileRunContributors();
         // COR-424 — expired run-creation receipts ride the same pass.
         try {
           await core.runCreationLedger?.prune();

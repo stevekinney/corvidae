@@ -44,7 +44,14 @@ describe('the stored form', () => {
     );
     await store.begin('nobody', undefined);
     expect(await kv.get(`${PREFIX}nobody`)).toBe('{"version":1,"state":"unknown","generation":0}');
-    await store.extend('a:b/c', ['api-key:carol']);
+    await store.complete('fired', async () => ['api-key:alice'], {
+      instance: 1_700_000_000_000,
+      createIfAbsent: true,
+    });
+    expect(await kv.get(`${PREFIX}fired`)).toBe(
+      '{"version":1,"state":"complete","people":["api-key:alice"],"generation":0,"instance":1700000000000}',
+    );
+    await store.join('a:b/c', ['api-key:carol']);
     await store.forget('a:b/c');
     expect(await kv.get(`${PREFIX}a%3Ab%2Fc`)).toBe(
       '{"version":1,"state":"removed","generation":1}',
@@ -118,9 +125,9 @@ describe('what a run records', () => {
     expect(await answer(store, 'full')).toMatchObject({ known: true });
     await store.begin('child', ['one-more'], 'full');
     expect(await answer(store, 'child')).toEqual(UNKNOWN);
-    await store.extend('full', ['one-more']);
+    await store.join('full', ['one-more']);
     expect(await answer(store, 'full')).toEqual(UNKNOWN);
-    await store.extend('full', []);
+    await store.join('full', []);
     expect(await answer(store, 'full')).toEqual(UNKNOWN);
   });
 
@@ -130,9 +137,9 @@ describe('what a run records', () => {
     await store.begin('run', ['b']);
     await store.begin('run', []);
     expect(await answer(store, 'run')).toEqual(known('a', 'b'));
-    await store.extend('run', ['c']);
+    await store.join('run', ['c']);
     expect(await answer(store, 'run')).toEqual(known('a', 'b', 'c'));
-    await store.extend('none', ['c']);
+    await store.join('none', ['c']);
     expect(await answer(store, 'none')).toEqual(UNKNOWN);
   });
 
@@ -148,7 +155,9 @@ describe('what a run records', () => {
       await read.promise;
       return commit(...parameters);
     };
-    await Promise.all([store.extend('run', ['b']), store.extend('run', ['c'])]);
+    // Two processes on one store: a single process writes one record one write at a time.
+    const other = createRunContributorStore(kv, () => {});
+    await Promise.all([store.join('run', ['b']), other.join('run', ['c'])]);
     expect(await answer(store, 'run')).toEqual(known('a', 'b', 'c'));
   });
 
@@ -203,7 +212,7 @@ describe('a run another run started', () => {
 
   it('is not fully known once a run far above it is added to, whatever is removed', async () => {
     const { store } = await chain();
-    await store.extend('a', ['dan']);
+    await store.join('a', ['dan']);
     expect(await answer(store, 'b')).toEqual(UNKNOWN);
     expect(await answer(store, 'c')).toEqual(UNKNOWN);
     await store.forget('b');
@@ -270,18 +279,18 @@ describe('a workflow instance’s record', () => {
     expect(await answer(store, 'instance')).toEqual(UNKNOWN);
     await store.begin('instance', ['bob']);
     expect(await answer(store, 'instance')).toEqual(UNKNOWN);
-    await store.complete('instance', async () => ['carol']);
-    await store.complete('instance', async () => ['dan']);
+    await store.complete('instance', async () => ['carol'], { instance: 1 });
+    await store.complete('instance', async () => ['dan'], { instance: 1 });
     expect(await answer(store, 'instance')).toEqual(known('alice', 'bob', 'carol'));
   });
 
   it('holds both of two starts that took the instance for their own, in either order', async () => {
     const { store } = open();
-    await store.beginPending('pending', ['alice']);
-    await store.beginPending('pending', ['dan']);
-    await store.complete('pending', async () => []);
+    await store.beginPending('pending', ['alice'], 1);
+    await store.beginPending('pending', ['dan'], 1);
+    await store.complete('pending', async () => [], { instance: 1 });
     expect(await answer(store, 'pending')).toEqual(known('alice', 'dan'));
-    await store.beginPending('pending', ['eve']);
+    await store.beginPending('pending', ['eve'], 1);
     expect(await answer(store, 'pending')).toEqual(known('alice', 'dan', 'eve'));
   });
 
@@ -301,16 +310,156 @@ describe('a workflow instance’s record', () => {
     const { store } = open();
     await store.begin('parent', ['alice']);
     await store.begin('child', ['bob'], 'parent');
-    await store.extend('parent', ['alice']);
-    await store.extend('parent', []);
+    await store.join('parent', ['alice']);
+    await store.join('parent', []);
     expect(await answer(store, 'child')).toEqual(known('alice', 'bob'));
   });
 
   it('is made by completion only for a run no start recorded', async () => {
     const { store } = open();
-    await store.complete('fired', async () => ['alice']);
+    await store.complete('fired', async () => ['alice'], { instance: 1 });
     expect(await answer(store, 'fired')).toEqual(UNKNOWN);
-    await store.complete('fired', async () => ['alice'], { createIfAbsent: true });
+    await store.complete('fired', async () => ['alice'], { instance: 1, createIfAbsent: true });
     expect(await answer(store, 'fired')).toEqual(known('alice'));
+  });
+});
+
+describe('a second start that adds to a record already complete', () => {
+  it('leaves the run started before then not fully known', async () => {
+    const { kv, store } = open();
+    const other = createRunContributorStore(kv, () => {});
+    const addable = Promise.withResolvers<void>();
+    await store.beginPending('instance', ['alice'], 1);
+    await store.complete('instance', async () => [], { instance: 1 });
+    // The other process's start of the same instance lands after the child has read its parent.
+    const second = addable.promise.then(() => other.beginPending('instance', ['dan'], 1));
+    await store.begin('child', [], 'instance');
+    expect(await answer(store, 'child')).toEqual(known('alice'));
+    addable.resolve();
+    await second;
+    expect(await answer(store, 'instance')).toEqual(known('alice', 'dan'));
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+  });
+
+  it('does the same when the run is begun again, and not when nobody is added', async () => {
+    const { store } = open();
+    await store.begin('run', ['alice']);
+    await store.begin('child', [], 'run');
+    await store.begin('run', ['alice']);
+    expect(await answer(store, 'child')).toEqual(known('alice'));
+    await store.begin('run', ['dan']);
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+  });
+});
+
+describe('an identifier used again', () => {
+  /** An instance `alice` started, finished, and whose record is left behind. */
+  async function leftover() {
+    const opened = open();
+    await opened.store.beginPending('used', ['alice']);
+    await opened.store.complete('used', async () => [], { instance: 1 });
+    await opened.store.begin('child', [], 'used');
+    return opened;
+  }
+
+  it('is not fully known for a start under it, and its old children are not either', async () => {
+    const { store } = await leftover();
+    expect(await store.beginPending('used', ['dan'])).toBe(false);
+    await store.complete('used', async () => ['eve'], { instance: 2 });
+    expect(await answer(store, 'used')).toEqual(UNKNOWN);
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+  });
+
+  it.each([
+    ['a start under a key', true],
+    ['an instance no start recorded', false],
+  ])('starts over, past the old generation, for %s', async (_, keyed) => {
+    const { store } = await leftover();
+    if (keyed) await store.beginPending('used', ['dan'], 2);
+    await store.complete('used', async () => ['eve'], {
+      instance: 2,
+      createIfAbsent: !keyed,
+    });
+    expect(await answer(store, 'used')).toEqual(keyed ? known('dan', 'eve') : known('eve'));
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+  });
+
+  it('never answers from the old record when there is nothing to tell the new one from', async () => {
+    const { store } = await leftover();
+    await store.complete('used', async () => ['eve'], { instance: 2 });
+    expect(await answer(store, 'used')).toEqual(UNKNOWN);
+  });
+});
+
+describe('the records of runs that are gone', () => {
+  const GRACE = 1000;
+
+  /** One pass at `now` with the runs named in `there` still held. */
+  const pass = (store: RunContributorStore, now: number, there: readonly string[] = []) =>
+    store.reconcile({
+      now,
+      graceMilliseconds: GRACE,
+      exists: async (runId) => there.includes(runId),
+    });
+
+  const keys = async (kv: ReturnType<typeof open>['kv']) => {
+    const listed = await kv.list(PREFIX);
+    return listed.map((key) => key.slice(PREFIX.length)).toSorted();
+  };
+
+  it('removes one only after two passes a grace period apart find no run', async () => {
+    const { kv, store } = open();
+    await store.begin('gone', ['alice']);
+    await store.beginGoal('goal', ['alice']);
+    await pass(store, 0);
+    await pass(store, GRACE - 1);
+    expect(await keys(kv)).toEqual(['goal:goal', 'gone']);
+    await pass(store, GRACE);
+    expect(await keys(kv)).toEqual(['goal:goal']);
+  });
+
+  it('keeps one whose run has appeared in between', async () => {
+    const { kv, store } = open();
+    // Its record is made before the run is: a start still under way.
+    await store.begin('starting', ['alice']);
+    await pass(store, 0);
+    await pass(store, GRACE, ['starting']);
+    await pass(store, GRACE + 1);
+    expect(await keys(kv)).toEqual(['starting']);
+  });
+
+  it('keeps one waiting for its instance, and one a run still there was started from', async () => {
+    const { kv, store } = open();
+    await store.beginPending('starting', ['alice']);
+    await store.begin('parent', ['alice']);
+    await store.begin('child', ['bob'], 'parent');
+    await store.join('parent', ['dan']);
+    await pass(store, 0, ['child']);
+    await pass(store, GRACE, ['child']);
+    expect(await keys(kv)).toEqual(['child', 'parent', 'starting']);
+    // Removing the parent's record would have made the child read as fully known.
+    expect(await answer(store, 'child')).toEqual(UNKNOWN);
+  });
+
+  it('leaves a record written after it was read', async () => {
+    const { kv, store } = open();
+    await store.begin('gone', ['alice']);
+    await pass(store, 0);
+    const read = Promise.withResolvers<void>();
+    const written = Promise.withResolvers<void>();
+    const commit = kv.conditionalBatch.bind(kv);
+    kv.conditionalBatch = async (...parameters) => {
+      if (parameters[1].some((operation) => operation.type === 'delete')) {
+        read.resolve();
+        await written.promise;
+      }
+      return commit(...parameters);
+    };
+    const removing = pass(store, GRACE);
+    await read.promise;
+    await store.begin('gone', ['dan']);
+    written.resolve();
+    await removing;
+    expect(await answer(store, 'gone')).toEqual(known('alice', 'dan'));
   });
 });

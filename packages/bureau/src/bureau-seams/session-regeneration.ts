@@ -46,6 +46,8 @@ import {
 import { type AnyToolbox, createToolbox } from 'armorer';
 import { Conversation, getOwn, type Message } from 'conversationalist';
 import { ownerOrLocal } from '../owner-of-record';
+import { combineContributions } from '../run-contributors';
+import { definitionUseOf } from '../run-definition-contributors';
 
 /** The callables session regeneration reads from elsewhere in `constructBureau`. */
 export interface SessionRegenerationPeers {
@@ -249,6 +251,17 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
       return released('aborted', 'The request was aborted before the model was asked.');
     }
     const through = parseStepRowIdentifier(messageId);
+    // COR-3422 — the answer this replaces is its run's: whoever asked for another, and whoever
+    // saved the agent that gives it, join that run before the model is asked.
+    if (through !== undefined) {
+      await core.runContributors.join(
+        through.runId,
+        Promise.all([
+          core.runContributors.changeContribution(identity.callerId, through.runId),
+          core.agentContributors(definitionUseOf(session.agentName, agent), through.runId),
+        ]).then((parts) => combineContributions(...parts)),
+      );
+    }
     // A toolbox that holds no tool: a structural guarantee, not an instruction, that nothing runs.
     const toolbox: AnyToolbox = createToolbox([]);
     // One step's context, shared by its hooks and the call, so what a `prepareStep` hook adds (the

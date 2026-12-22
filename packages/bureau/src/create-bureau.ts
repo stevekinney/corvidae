@@ -3614,6 +3614,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               emitter.dispatch(new TriggerLifecycleEvent(event.kind, event)),
             // COR-3422 — who shaped each instance.
             contributors: runContributors,
+            generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
               diagnose({
                 level: 'error',
@@ -3766,11 +3767,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       // COR-3422 — recovery may resume a code agent on a newer definition than the run began on,
       // so that definition's editors are recorded before it is used, and nobody is taken off. A
       // run that is only starting has no record yet. A file agent resumes on its own snapshot.
-      // A write that fails refuses the resolution: the definition is not used unrecorded.
+      // A write that fails leaves the run not fully known, and the run goes on.
       if (recorded !== undefined && agentBinding === undefined && runId !== '') {
-        await runContributors.extend(
+        await runContributors.join(
           runId,
-          await agentContributors(
+          agentContributors(
             { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
             runId,
           ),
@@ -5147,7 +5148,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     recordContributors: async (goalRunId, principal) =>
       runContributors.beginGoal(
         goalRunId,
-        await runContributors.starterContribution(principal, goalRunId),
+        // No principal here is a goal nobody can name the people of.
+        principal === undefined
+          ? undefined
+          : await runContributors.starterContribution(principal, goalRunId),
+      ),
+    recordEdit: async (goalRunId, editedBy) =>
+      runContributors.joinGoal(
+        goalRunId,
+        await runContributors.changeContribution(editedBy, goalRunId),
       ),
     startAttemptRun: startGoalAttemptRun,
     cancelRun: cancelDurableRun,
@@ -6289,16 +6298,28 @@ async function constructBureau<const D extends AgentDefinitions>(
     // COR-3422 — who shaped the fire, before its services are handed to the engine.
     const fired = fire.definitions;
     if (fired !== undefined) {
-      // A person who started it by hand is not told here, so nobody can name everyone.
-      const schedule = fired.manual
-        ? undefined
-        : await runContributors.editorContribution(
-            [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
-            fire.runId,
-          );
+      const shaped = async () => {
+        // A person who started it by hand is not told here, so nobody can name everyone.
+        const schedule = fired.manual
+          ? undefined
+          : await runContributors.editorContribution(
+              [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
+              fire.runId,
+            );
+        return combineContributions(schedule, await agentContributors(fired.agent, fire.runId));
+      };
+      // A read that fails records the fire as not fully known and changes nothing else about it.
       await runContributors.begin(
         fire.runId,
-        combineContributions(schedule, await agentContributors(fired.agent, fire.runId)),
+        shaped().catch((error: unknown) => {
+          diagnose({
+            level: 'error',
+            scope: 'durable-maintenance',
+            message: `[bureau] Could not read who shaped fire "${fire.runId}": ${serializeUnknownError(error)}`,
+            cause: error,
+          });
+          return undefined;
+        }),
       );
     }
     await registerScheduledFireReviews(fire, services);
