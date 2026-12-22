@@ -39,7 +39,7 @@
 
 <style>
   .block-facts-fixture {
-    inline-size: 20rem;
+    inline-size: calc(var(--cinder-space-8) * 10);
   }
   .fact {
     display: block;

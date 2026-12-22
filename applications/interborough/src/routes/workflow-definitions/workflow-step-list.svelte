@@ -142,7 +142,7 @@
   <div class="weft-step-list__slot-head">
     <div class="weft-step-list__slot-title">{@render heading()}</div>
     {#if !host.locked}
-      <Button variant="ghost" size="sm" iconOnly aria-label={removeLabel} onclick={onRemove}>
+      <Button variant="ghost-danger" size="sm" iconOnly aria-label={removeLabel} onclick={onRemove}>
         <Trash2 aria-hidden="true" />
       </Button>
     {/if}

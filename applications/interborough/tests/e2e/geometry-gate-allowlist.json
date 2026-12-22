@@ -30,13 +30,6 @@
   {
     "route": "/agents/:agent/access",
     "width": 375,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "code.ib-access-row__identifier and span.cinder-breadcrumbs__current"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 375,
     "pointer": "touch",
     "rule": "edge-near-miss",
     "subject": "code.ib-access-row__identifier and span.cinder-breadcrumbs__current"

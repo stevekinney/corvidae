@@ -5,6 +5,7 @@
  * assistant row carries `toolCalls`, and a `tool` row carries the call's result, with its outcome
  * in the `conversationalist:toolResult` metadata.
  */
+import type { ToolMessage } from '@ag-ui/core';
 import { ToolMessageSchema } from '@ag-ui/core/schemas';
 import { fromAGUIToolMessage } from 'conversationalist';
 import { z } from 'zod';
@@ -46,18 +47,15 @@ const toolSchema = z.object({
     .optional(),
 });
 
-function resultOf(row: z.infer<typeof toolSchema> | undefined):
-  | {
-      outcome: 'success' | 'error' | 'action_required';
-      content?: unknown;
-      error?: { message?: string };
-    }
-  | undefined {
+function isToolMessage(value: unknown): value is ToolMessage {
+  return ToolMessageSchema.safeParse(value).success;
+}
+
+function resultOf(row: z.infer<typeof toolSchema> | undefined) {
   if (row === undefined) return undefined;
   const structured = row.metadata?.['conversationalist:toolResult'];
   if (structured !== undefined) return structured;
-  const message = ToolMessageSchema.safeParse(row);
-  return message.success ? fromAGUIToolMessage(message.data) : undefined;
+  return isToolMessage(row) ? fromAGUIToolMessage(row) : undefined;
 }
 
 function parseArguments(text: string | undefined): unknown {
