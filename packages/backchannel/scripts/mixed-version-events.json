@@ -1,0 +1,226 @@
+{
+  "description": "Synthetic model events from a released producer and a candidate producer, and the answers counted by hand. A dispatch is one billable model call. tenant-a makes four: dispatches 1, 2 and 3 of execution-x and dispatch 1 of execution-y. tenant-b makes two: dispatches 1 and 2 of execution-x. Every other row is a retransmission, a provisional phase or a replay under another attempt. Both tenants reuse the same event, execution and dispatch identifiers. Each batch is delivered twice. A reader of revision 1 only sees no revision 2 row, so it counts tenant-a's dispatches 1 and 3 of execution-x and dispatch 1 of execution-y, and tenant-b's dispatch 1.",
+  "runs": {
+    "execution-x": "00000000-0000-4000-8000-000000000001",
+    "execution-y": "00000000-0000-4000-8000-000000000002"
+  },
+  "batches": [
+    {
+      "producer": "prior",
+      "advertised": null,
+      "rows": [
+        {
+          "tenant": "tenant-a",
+          "eventId": "x-1",
+          "execution": "execution-x",
+          "dispatch": "dispatch-1",
+          "phase": "provisional",
+          "attempt": "attempt-1",
+          "sequence": 1
+        },
+        {
+          "tenant": "tenant-a",
+          "eventId": "x-2",
+          "execution": "execution-x",
+          "dispatch": "dispatch-1",
+          "phase": "committed",
+          "attempt": "attempt-1",
+          "sequence": 2
+        },
+        {
+          "tenant": "tenant-b",
+          "eventId": "x-1",
+          "execution": "execution-x",
+          "dispatch": "dispatch-1",
+          "phase": "provisional",
+          "attempt": "attempt-1",
+          "sequence": 1
+        },
+        {
+          "tenant": "tenant-b",
+          "eventId": "x-2",
+          "execution": "execution-x",
+          "dispatch": "dispatch-1",
+          "phase": "committed",
+          "attempt": "attempt-1",
+          "sequence": 2
+        }
+      ]
+    },
+    {
+      "producer": "candidate",
+      "advertised": [1, 2],
+      "rows": [
+        {
+          "tenant": "tenant-a",
+          "eventId": "x-3",
+          "execution": "execution-x",
+          "dispatch": "dispatch-1",
+          "phase": "committed",
+          "attempt": "attempt-2",
+          "sequence": 3
+        },
+        {
+          "tenant": "tenant-a",
+          "eventId": "x-4",
+          "execution": "execution-x",
+          "dispatch": "dispatch-2",
+          "phase": "committed",
+          "attempt": "attempt-1",
+          "sequence": 4
+        },
+        {
+          "tenant": "tenant-a",
+          "eventId": "y-1",
+          "execution": "execution-y",
+          "dispatch": "dispatch-1",
+          "phase": "committed",
+          "attempt": "attempt-1",
+          "sequence": 1
+        },
+        {
+          "tenant": "tenant-b",
+          "eventId": "x-3",
+          "execution": "execution-x",
+          "dispatch": "dispatch-2",
+          "phase": "provisional",
+          "attempt": "attempt-1",
+          "sequence": 3
+        },
+        {
+          "tenant": "tenant-b",
+          "eventId": "x-4",
+          "execution": "execution-x",
+          "dispatch": "dispatch-2",
+          "phase": "committed",
+          "attempt": "attempt-1",
+          "sequence": 4
+        }
+      ]
+    },
+    {
+      "producer": "candidate",
+      "advertised": null,
+      "rows": [
+        {
+          "tenant": "tenant-a",
+          "eventId": "x-5",
+          "execution": "execution-x",
+          "dispatch": "dispatch-3",
+          "phase": "committed",
+          "attempt": "attempt-1",
+          "sequence": 5
+        },
+        {
+          "tenant": "tenant-a",
+          "eventId": "y-2",
+          "execution": "execution-y",
+          "dispatch": "dispatch-1",
+          "phase": "committed",
+          "attempt": "attempt-2",
+          "sequence": 2
+        },
+        {
+          "tenant": "tenant-b",
+          "eventId": "x-5",
+          "execution": "execution-x",
+          "dispatch": "dispatch-1",
+          "phase": "committed",
+          "attempt": "attempt-3",
+          "sequence": 5
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "modelObservationFieldsVersion1Refuses": [
+      "billing",
+      "charge",
+      "connection",
+      "evidence",
+      "modeledRetailValue",
+      "purpose",
+      "quota",
+      "senderClaim",
+      "usage"
+    ],
+    "otherRevisions": {
+      "candidate": [
+        "invalid-event",
+        "unsupported-revision",
+        "malformed-revision",
+        "missing-revision"
+      ],
+      "prior": ["refused", "refused", "refused", "refused"]
+    },
+    "rollback": {
+      "recordedBefore": ["model-event-1", "model-event-2"],
+      "inFlight": [
+        "model-event-3",
+        "model-event-4",
+        "model-event-5",
+        "model-event-6",
+        "model-event-7",
+        "model-event-8",
+        "model-event-12"
+      ],
+      "callsAfterRollForward": 9,
+      "version1Counts": {
+        "model-event-1": { "inputTokens": 1200, "outputTokens": 300 },
+        "model-event-2": {},
+        "model-event-3": { "inputTokens": 1200, "outputTokens": 300 },
+        "model-event-4": {},
+        "model-event-5": { "inputTokens": 1200, "outputTokens": 300 },
+        "model-event-6": {},
+        "model-event-7": { "inputTokens": 1200, "outputTokens": 300 },
+        "model-event-8": {},
+        "model-event-12": {}
+      },
+      "unsupported": {
+        "model-event-1": [
+          "billing",
+          "connection",
+          "evidence",
+          "modeledRetailValue",
+          "purpose",
+          "quota",
+          "senderClaim",
+          "usage.cachedInputTokens",
+          "usage.reasoningTokens"
+        ],
+        "model-event-2": [
+          "billing",
+          "purpose",
+          "senderClaim",
+          "usage.inputTokens",
+          "usage.outputTokens",
+          "usage.reasoningTokens"
+        ]
+      }
+    },
+    "candidate": {
+      "calls": { "tenant-a": 4, "tenant-b": 2 },
+      "accepted": { "revision1": 7, "revision2": 5 },
+      "duplicates": 12,
+      "refused": 0,
+      "conflicts": 0,
+      "streams": {
+        "tenant-a execution-x-model": ["x-1", "x-2", "x-3", "x-4", "x-5"],
+        "tenant-a execution-y-model": ["y-1", "y-2"],
+        "tenant-b execution-x-model": ["x-1", "x-2", "x-3", "x-4", "x-5"]
+      }
+    },
+    "prior": {
+      "calls": { "tenant-a": 3, "tenant-b": 1 },
+      "accepted": { "revision1": 7, "revision2": 0 },
+      "duplicates": 7,
+      "refused": 10,
+      "conflicts": 0,
+      "streams": {
+        "tenant-a execution-x-model": ["x-1", "x-2", "x-5"],
+        "tenant-a execution-y-model": ["y-2"],
+        "tenant-b execution-x-model": ["x-1", "x-2", "x-5"]
+      }
+    }
+  }
+}
