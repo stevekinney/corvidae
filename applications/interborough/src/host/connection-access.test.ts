@@ -375,6 +375,13 @@ describe('use at dispatch', () => {
     expect(await may(home, 'bob')).toBe(false);
   });
 
+  test('takes another owner’s entry, answered for the holder, as no holder', async () => {
+    const home = await sharedWith();
+    const carol = home.directory.get('carol')!;
+    home.lookups.answer = (owner) => (owner === 'team:alice' ? carol : undefined);
+    expect(await may(home, 'bob')).toBe(false);
+  });
+
   test('refuses a grantee the directory now names as a machine', async () => {
     const home = await sharedWith();
     home.directory.set('bob', { ...home.directory.get('bob')!, actorKind: 'service' });

@@ -906,7 +906,6 @@ describe('a connection used for a member (COR-3235)', () => {
     });
     expect(result).toMatchObject({ ok: false, record: { outcome: 'denied' } });
     expect((await bound.admission.admit(bound.connection, bound.request)).ok).toBe(false);
-    expect(bound.notPermitted()).toBe(true);
     expect(sent).toBe(0);
     expect(host.reads).toEqual([]);
     expect(await stillEligible()).toBe(true);
@@ -956,7 +955,6 @@ describe('a connection used for a member (COR-3235)', () => {
     member.allowed = false;
     release.resolve();
     expect(await admitting).toMatchObject({ ok: false, record: { reason: 'not-granted' } });
-    expect(bound.notPermitted()).toBe(true);
     host.grantsGate = undefined;
     expect(await stillEligible()).toBe(true);
   });

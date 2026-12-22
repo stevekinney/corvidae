@@ -344,8 +344,6 @@ export type HostEligibility = {
   ): Promise<
     | {
         readonly ok: true;
-        /** Whether a request was refused because the member may not use the connection. */
-        readonly notPermitted: () => boolean;
         readonly admission: ProviderAdmission;
         readonly connection: ModelConnection;
         readonly request: AdmissionRequest;
@@ -698,7 +696,6 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
       const admission = executionFor(box, permit);
       return {
         ok: true,
-        notPermitted: () => box.notPermitted,
         // `admit` is what each request asks: a refusal there sent nothing.
         admission: {
           dispatch: (connection, request, run) => admission.dispatch(connection, request, run),
