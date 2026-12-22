@@ -103,6 +103,20 @@ test.describe('enlarged text', () => {
     expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(900);
   });
 
+  test('the collapsed Motion picker keeps the page within the screen and restores its choices', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 320, height: 900 });
+    const enlarged = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const motion = page.getByRole('combobox', { name: 'Motion', exact: true });
+    await expect(motion).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await enlarged.evaluate((style) => style.remove());
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByRole('radiogroup', { name: 'Motion', exact: true })).toBeVisible();
+    await expect(motion).toHaveCount(0);
+  });
+
   test('1280px at 200% text: the theme name in the app bar is not cut through its letters', async ({
     page,
   }) => {

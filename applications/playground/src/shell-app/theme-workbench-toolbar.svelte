@@ -426,7 +426,7 @@
     }
     .app-bar :global([data-testid='open-export']),
     .app-bar :global([data-testid='open-checks']) {
-      padding-inline: var(--cinder-space-2);
+      padding-inline: 8px;
     }
     /*
      * The issue count hangs off the Checks button's corner rather than widening it: inline, it
@@ -440,7 +440,7 @@
        toward the start, and the count sits in the top-end corner, over the button's edge and the
        bar's padding, clear of the label and of Export. */
     .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
-      padding-inline: 0.25em 1.6em;
+      padding-inline: 0 1.6em;
     }
     .app-bar :global([data-testid='open-checks'] .app-bar__count) {
       position: absolute;
@@ -462,6 +462,12 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  /* At double text size, keep More on the same row as Checks and Export. */
+  @media (max-width: 359.98px) {
+    .app-bar {
+      padding-inline: 8px;
     }
   }
 </style>

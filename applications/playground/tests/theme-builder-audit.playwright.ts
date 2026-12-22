@@ -517,6 +517,10 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
   await resizeAndSettle(page, { width: 320, height: 812 });
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   expect(await covered()).toEqual([]);
+  // Even with a count and enlarged text, More stays beside Export on the actions row.
+  const more = await page.getByRole('button', { name: 'More actions' }).boundingBox();
+  const exportButton = await page.getByTestId('open-export').boundingBox();
+  expect(more!.y).toBe(exportButton!.y);
   await page.evaluate(() => (document.documentElement.style.fontSize = ''));
   await resizeAndSettle(page, { width: 375, height: 812 });
   await openChecks(page);

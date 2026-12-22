@@ -73,7 +73,9 @@
   .cinder-segmented-control-container[data-cinder-overflowing] {
     position: relative;
     inline-size: calc(100% + 2 * var(--_cinder-segmented-control-ring-room));
-    overflow: visible;
+    /* Keep the hidden strip at its natural width for ResizeObserver without letting it widen
+       the page. The container's ring padding still leaves room for the Select's focus ring. */
+    overflow: clip;
   }
 
   .cinder-segmented-control[data-cinder-measuring] {
