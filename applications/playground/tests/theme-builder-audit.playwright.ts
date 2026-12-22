@@ -403,6 +403,15 @@ test('B11, B14 and C4: search every category, select with the arrows, open on wh
   );
   expect(focused).not.toBe('radius.medium');
   await expect(page.getByTestId('selected-token-path')).toHaveText(focused!);
+  // The row can sit flush against the scrollport. Both ring layers must stay inside it.
+  const selected = list.locator('[data-token-row-button]:focus-visible');
+  await expect(selected).toHaveCSS('box-shadow', /inset/);
+  expect(
+    await selected.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    }),
+  ).toBeLessThanOrEqual(0);
 
   // A search lists matches from the other categories under this one's.
   await page.locator('#theme-builder-token-filter').fill('button');

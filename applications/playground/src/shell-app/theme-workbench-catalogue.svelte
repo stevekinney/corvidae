@@ -631,8 +631,10 @@
     font-weight: var(--cinder-font-semibold);
   }
   .row:focus-visible {
+    /* Like a tab at the end of a strip, a row can sit flush with the scrolling edge. */
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    outline-offset: calc(var(--cinder-ring-width) * -1);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   /* The name keeps the room it needs; the value takes the rest of the row, not a fixed share. */
   .row__name {
@@ -725,7 +727,6 @@
   @media (forced-colors: active) {
     .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: -2px;
     }
     .row[aria-current='true'] {
       outline: 2px solid Highlight;
