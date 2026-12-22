@@ -16,8 +16,8 @@
    * `design/README.md`, which is that file's own paraphrase but is actually
    * the *Schedule* list's grid (`Weft UI.dc.html` line ~931); the
    * `.dc.html` markup is PROJECT-BRIEF's pixel-fidelity source of truth.
-   * `<colgroup>` + `table-layout:fixed` reproduces the same fixed/flexible
-   * column split for a real `<table>` (Type is the flexible column). The
+   * Cinder sizes status, revision and updated by their content while Type and
+   * Workflow ID share the remaining space. The
    * table fits its container at every width (Cinder's `fit`), and below its
    * stack width each row stacks as flat lines: the workflow's name leads (the
    * row header, a link to the run), its status and age follow, and the run
@@ -124,21 +124,13 @@
      would otherwise gain the checkbox column's width with no checkbox cell in it. -->
 {#key selectionEnabled}
   <Table caption="Workflows" selectable={selectionEnabled} fit class="weft-workflows-table">
-    <colgroup>
-      {#if selectionEnabled}<col style="width: 36px" />{/if}
-      <col style="width: 7rem" />
-      <col />
-      <col style="width: 10.25rem" />
-      <col style="width: max(6.625rem, 12ch)" />
-      <col style="width: max(6rem, 12ch)" />
-    </colgroup>
     <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
       <Table.Row>
-        <Table.HeaderCell label="Status">Status</Table.HeaderCell>
+        <Table.HeaderCell label="Status" sizing="content">Status</Table.HeaderCell>
         <Table.HeaderCell label="Type">Type</Table.HeaderCell>
         <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
-        <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
-        <Table.HeaderCell label="Updated" align="right">Updated</Table.HeaderCell>
+        <Table.HeaderCell label="Revision" sizing="content">Revision</Table.HeaderCell>
+        <Table.HeaderCell label="Updated" align="right" sizing="content">Updated</Table.HeaderCell>
       </Table.Row>
     </Table.Header>
     <Table.Body>
