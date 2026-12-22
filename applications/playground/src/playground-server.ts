@@ -55,6 +55,7 @@ import {
   isGuidanceSource,
   isTokenSource,
   seedTypeSourceSnapshots,
+  setExampleMetadataCheck,
   setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
@@ -596,8 +597,9 @@ async function loadExampleMetadata(componentName: string) {
     !hasPendingRebuild()
   ) {
     liveExamples.metadata.set(componentName, result);
-    for (const [scenario, source] of sources)
+    for (const [scenario, source] of sources) {
       liveExamples.sources.set(`${componentName}/${scenario}`, source);
+    }
   }
   return result;
 }
@@ -1104,6 +1106,7 @@ async function initializeComponentIndex(read: ReturnType<typeof createPreparedFa
 /** Start the playground server on the given port. Returns a handle with dispose() to stop everything. */
 export async function startServer(port: number = PORT): Promise<PlaygroundServer> {
   startupReady = false;
+  setExampleMetadataCheck(nativeDocuments.canUpdateExampleMetadata);
   const playgroundHttpServer = createHttpServerOnAvailablePort(port, handleRequest);
   const { port: actualPort, server } = playgroundHttpServer;
 
@@ -1112,6 +1115,7 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
   const dispose = createSharedDisposer(async () => {
     viewEpoch += 1;
     setViewRefresher(null);
+    setExampleMetadataCheck(undefined);
     liveSchemas.clear();
     liveVariables.clear();
     liveExamples.documents.clear();

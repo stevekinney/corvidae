@@ -64,6 +64,7 @@ export type ProductionGraphOptions = {
   runtime?: ServerRuntime | undefined;
   hotUpdates?: { compileCache: CompileCache } | undefined;
   compileCache?: CompileCache | undefined;
+  observeComponentSource?: ((target: "browser" | "server", path: string, source: string) => void) | undefined;
 };
 /** Where the server graph runs: Bun or Node through a Fetch host, or Cloudflare Workers. */
 export type ServerRuntime = "bun" | "workers";

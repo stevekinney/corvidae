@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { buildProduction } from '@lostgradient/velveteen/build';
 import type { CompileCache } from '@lostgradient/velveteen/compiler';
@@ -9,6 +9,7 @@ import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
+import { exampleMetadataOnlyEdit } from './live-examples.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 import { documentHead, type DocumentServices } from './native-document-data.ts';
 import {
@@ -73,6 +74,13 @@ export function createNativeDocuments(
       exampleLoaderPlugin(loaderOptions),
       shippedThemeValuesPlugin(loaderOptions?.themeValues),
     ]);
+    let metadataOnlyExamples = new Set<string>();
+    const sources = { browser: new Map<string, string>(), server: new Map<string, string>() };
+    const inconsistentSources = new Set<string>();
+    const mode =
+      prerendering || readEnvironmentConfiguration().nodeEnv === 'production'
+        ? 'production'
+        : 'development';
     const generation = await buildProduction({
       projectDirectory: PLAYGROUND_ROOT,
       browserPlugins: [
@@ -89,7 +97,36 @@ export function createNativeDocuments(
       ],
       optimizeImports: PLAYGROUND_IMPORT_OPTIMIZATION,
       componentCss: 'injected',
-      compileCache,
+      ...(mode === 'development' ? { compileCache } : {}),
+      observeComponentSource(target, path, source) {
+        if (!path.endsWith('.example.svelte')) return;
+        const previous = sources[target].get(path);
+        if (previous !== undefined && previous !== source) inconsistentSources.add(path);
+        sources[target].set(path, source);
+      },
+      onBuildMetadata({ browser, server }) {
+        const eligible = (metadata: Bun.BuildMetafile) => {
+          const importers = new Map<string, Set<string>>();
+          for (const [input, details] of Object.entries(metadata.inputs)) {
+            for (const dependency of details.imports) {
+              const target = dependency.entryPoint ?? dependency.path;
+              if (!target.endsWith('.example.svelte')) continue;
+              const path = resolve(target);
+              const owners = importers.get(path) ?? new Set<string>();
+              owners.add(resolve(input));
+              importers.set(path, owners);
+            }
+          }
+          const loader = join(PLAYGROUND_ROOT, 'src/example-loaders.ts');
+          return new Set(
+            [...importers]
+              .filter(([, owners]) => owners.size === 1 && owners.has(loader))
+              .map(([path]) => path),
+          );
+        };
+        const client = eligible(browser);
+        metadataOnlyExamples = new Set([...eligible(server)].filter((path) => client.has(path)));
+      },
       componentFilename: repositoryRelativePath,
       // Bun's preload table lists every lazy example dependency on the first visit.
       browserModulePreload: false,
@@ -100,10 +137,7 @@ export function createNativeDocuments(
         String(process.pid),
         prerendering ? 'static' : 'server',
       ),
-      mode:
-        prerendering || readEnvironmentConfiguration().nodeEnv === 'production'
-          ? 'production'
-          : 'development',
+      mode,
     });
     const hooks: ServerHooks = {
       handle({ event, resolve }) {
@@ -132,6 +166,12 @@ export function createNativeDocuments(
       fetch: (request: Request) => application.fetch(request),
       assetRoutes: new Map(Object.entries(application.routes)),
       assets: new Set(generation.manifest.assets.map(({ url }) => url)),
+      metadataOnlyExamples,
+      exampleSources: new Map(
+        [...sources.browser].filter(
+          ([path, source]) => !inconsistentSources.has(path) && sources.server.get(path) === source,
+        ),
+      ),
       async dispose() {
         await application.dispose();
       },
@@ -193,5 +233,19 @@ export function createNativeDocuments(
     previous = undefined;
   }
 
-  return { get, fetchAsset, dispose, stage };
+  return {
+    get,
+    fetchAsset,
+    dispose,
+    stage,
+    canUpdateExampleMetadata: (path: string, source: string) => {
+      const documents = current?.documents;
+      const previous = documents?.exampleSources.get(path);
+      return (
+        previous !== undefined &&
+        documents.metadataOnlyExamples.has(path) &&
+        exampleMetadataOnlyEdit(previous, source)
+      );
+    },
+  };
 }

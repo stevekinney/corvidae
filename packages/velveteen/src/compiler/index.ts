@@ -115,6 +115,7 @@ type VirtualStyle = {
 };
 
 export type SvelteCompilerPluginOptions = {
+  observeSource?: ((path: string, source: string) => void) | undefined;
   development?: boolean;
   target?: CompilationTarget;
   css?: "external" | "injected";
@@ -184,6 +185,7 @@ export function createSveltePlugin(options: SvelteCompilerPluginOptions = {}) {
       );
       build.onLoad({ filter: /\.svelte$/ }, async (args) => {
         const source = await Bun.file(args.path).text();
+        options.observeSource?.(args.path, source);
         if (
           options.allowStyleBlock &&
           hasAuthoredStyleBlock(source) &&

@@ -112,6 +112,13 @@ let unsettledUnknown = false;
 let unsettledDocumentChange = false;
 const activeRefreshes = new Set<Promise<void>>();
 const typeSourceSnapshots = new Map<string, string>();
+let canUpdateExampleMetadata: ((path: string, source: string) => boolean) | undefined;
+
+export function setExampleMetadataCheck(
+  check: ((path: string, source: string) => boolean) | undefined,
+): void {
+  canUpdateExampleMetadata = check;
+}
 const typeTranspiler = new Bun.Transpiler({ loader: 'ts', minifyWhitespace: true });
 
 /** Seed pre-edit source bytes so removing a runtime export is never mistaken for a type-only edit. */
@@ -135,6 +142,15 @@ function preservesDocumentBuild(change: InvalidatedChange): boolean {
   let equivalent = change.paths.size > 0;
   for (const path of change.paths) {
     if (isGuidanceSource(path) || isDecisionsSource(path)) continue;
+    if (path.endsWith('.example.svelte')) {
+      try {
+        const current = readFileSync(path, 'utf8');
+        if (!canUpdateExampleMetadata?.(path, current)) equivalent = false;
+      } catch {
+        equivalent = false;
+      }
+      continue;
+    }
     if (!path.endsWith('.types.ts')) {
       equivalent = false;
       continue;
@@ -230,7 +246,12 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
         ) {
           unsettledPaths.clear();
           unsettledUnknown = false;
-          invalidateDerivedBuilds();
+          const metadataOnly =
+            !unsettledDocumentChange &&
+            !snapshot.unknown &&
+            snapshot.paths.size > 0 &&
+            [...snapshot.paths].every((path) => path.endsWith('.example.svelte'));
+          if (!metadataOnly) invalidateDerivedBuilds();
           if (unsettledDocumentChange || staged) incrementDocumentGeneration();
           const retired = staged?.publish();
           unsettledDocumentChange = false;
