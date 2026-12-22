@@ -991,8 +991,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     await settle(page, pattern, 1280);
     const table = page.locator('table.weft-workflows-table');
     await expect(table.locator('tbody time').first()).toBeVisible();
-    await table.evaluate((element) => {
-      const elements = [element, ...element.querySelectorAll('*')];
+    await page.evaluate(() => {
+      const elements = [...document.querySelectorAll('body *')];
       const sizes = elements.map((item) => Number.parseFloat(getComputedStyle(item).fontSize));
       elements.forEach((item, index) => {
         if (item instanceof HTMLElement) item.style.fontSize = `${(sizes[index] ?? 0) * 2}px`;
@@ -1035,6 +1035,24 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     expect(result.headersFit).toBe(true);
     expect(result.statusesFit).toBe(true);
     expect(result.timesFit).toBe(true);
+    if (pattern === '/workflows/:workflow/runs') {
+      await expect(page.locator('.weft-shell-outlet')).toHaveAttribute('data-width', 'content');
+      await expect(page.locator('.weft-workflow-list__snapshot')).toContainText(
+        'start. Open the workflow',
+      );
+      const search = page.getByRole('searchbox', { name: 'Filter by workflow ID prefix' });
+      await expect(search).toBeVisible();
+      const placeholderFits = await search.evaluate((element) => {
+        if (!(element instanceof HTMLInputElement)) return false;
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (context === null) return false;
+        const style = getComputedStyle(element);
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        return context.measureText(element.placeholder).width <= element.clientWidth;
+      });
+      expect(placeholderFits).toBe(true);
+    }
   });
 
   test(`${pattern} at 768 pixels: one Updated column, a Type that tells runs apart, one line for the revision`, async ({
