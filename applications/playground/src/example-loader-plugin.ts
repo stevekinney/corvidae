@@ -9,6 +9,7 @@ import {
   type DiscoveredComponent,
 } from './discover.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
+import { humanizeComponentName } from './shell-app/humanize.ts';
 
 export async function exampleLoaderPlugin(
   options: {
@@ -33,6 +34,7 @@ export async function exampleLoaderPlugin(
             : null;
       return {
         kebabName,
+        label: humanizeComponentName(kebabName),
         matrix: JSON.stringify(matrix),
         component: `export { ${options.exportNames?.get(kebabName) ?? componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
@@ -42,6 +44,9 @@ export async function exampleLoaderPlugin(
       };
     }),
   );
+  // The Show picker uses the same order in every frame and on every device.
+  // Sort its labels while building the loader, before the workbench hydrates.
+  entries.sort((first, second) => first.label.localeCompare(second.label, 'en'));
   const byName = new Map(entries.map((entry) => [entry.kebabName, entry.component]));
   return {
     name: 'cinder-playground-examples',
@@ -51,7 +56,8 @@ export async function exampleLoaderPlugin(
         contents: `export const exampleLoaders = {
           ${entries
             .map(
-              ({ kebabName, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {
+              ({ kebabName, label, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {
+              label: ${JSON.stringify(label)},
               component: () => import(${JSON.stringify(`./.example-component/${kebabName}.ts`)}),
               scenarios: { ${scenarios.join(',\n')} },
               matrix: ${matrix},

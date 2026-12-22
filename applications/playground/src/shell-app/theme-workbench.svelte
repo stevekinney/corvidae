@@ -80,7 +80,7 @@
     {controller?.announcement || announcement}
   </div>
 
-  <ThemeWorkbenchToolbar {workbench} {controller} />
+  <ThemeWorkbenchToolbar {workbench} {controller} {layout} />
   <!-- What the page is for and the order to work in, for someone who has never seen it. -->
   <p class="lede" data-testid="theme-builder-lede">
     Every Cinder component is drawn from tokens: named colors, type and spacing. Pick one, change

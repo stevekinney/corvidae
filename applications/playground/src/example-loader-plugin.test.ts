@@ -45,8 +45,19 @@ test('builds a loader from the staged schema instead of stale prepared schema', 
       source,
     };
     const plugin = await exampleLoaderPlugin({
-      definitions: [definition],
-      exportNames: new Map([['alpha', 'Alpha']]),
+      definitions: [
+        {
+          ...definition,
+          name: 'beta',
+          filePath: join(source.componentDirectory('beta'), 'beta.svelte'),
+          importPath: source.importPath('beta'),
+        },
+        definition,
+      ],
+      exportNames: new Map([
+        ['alpha', 'Alpha'],
+        ['beta', 'Beta'],
+      ]),
       schemas: new Map([
         [
           'alpha',
@@ -65,7 +76,11 @@ test('builds a loader from the staged schema instead of stale prepared schema', 
       onResolve() {},
     } as unknown as Bun.PluginBuilder);
     const result = await loads[0]!({ path: join(PLAYGROUND_ROOT, 'src/example-loaders.ts') });
-    expect(result).toMatchObject({ contents: expect.stringContaining('new-choice') });
+    if (typeof result !== 'object' || result === null || !('contents' in result)) {
+      throw new Error('Missing example loader module');
+    }
+    expect(result.contents).toContain('new-choice');
+    expect(result.contents).toMatch(/label: "Alpha".*label: "Beta"/s);
   } finally {
     synthetic.dispose();
   }

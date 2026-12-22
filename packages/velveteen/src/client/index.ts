@@ -236,10 +236,6 @@ export async function startClient(
   let instance: ReturnType<typeof mount>;
   try {
     await ensureStylesheets(initial.stylesheets, initialController.signal);
-    // Keep the styled server document available for paint and input between evaluating
-    // the route modules and attaching all of their listeners. An empty mount has no
-    // document to show yet, so start it immediately.
-    if (shouldHydrate) await globalThis.scheduler?.yield?.();
     instance = shouldHydrate
       ? hydrate(registry.Root, { target, recover: false, props: { state } })
       : mount(registry.Root, { target, props: { state } });
