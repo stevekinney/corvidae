@@ -86,7 +86,10 @@
 .weft-shell-outlet[data-width='reading'] {
   padding-inline-end: max(
     var(--weft-outlet-gutter),
-    calc(100% - var(--weft-outlet-reading-width) - var(--weft-outlet-gutter))
+    calc(
+      100% - var(--weft-outlet-reading-width) - var(--weft-outlet-gutter) -
+        var(--weft-outlet-scrollbar, 0px)
+    )
   );
 }
 
@@ -98,7 +101,10 @@
 .weft-shell-outlet:is([data-width='content'], :has(> .weft-view > .ib-not-found)) {
   padding-inline-end: max(
     var(--weft-outlet-gutter),
-    calc(100% - var(--weft-outlet-content-width) - var(--weft-outlet-gutter))
+    calc(
+      100% - var(--weft-outlet-content-width) - var(--weft-outlet-gutter) -
+        var(--weft-outlet-scrollbar, 0px)
+    )
   );
 }
 

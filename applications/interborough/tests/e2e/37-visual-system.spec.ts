@@ -194,6 +194,17 @@ test.describe('each route says what kind of page it is, and every page has one d
     });
     expect(column).toBeLessThanOrEqual(720);
     expect(column).toBeGreaterThanOrEqual(700);
+    await resizeAndSettle(page, { ...DESKTOP, width: 1920 });
+    const wideColumn = await outlet.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return (
+        element.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight)
+      );
+    });
+    expect(wideColumn).toBe(720);
+    await resizeAndSettle(page, DESKTOP);
     // Settings is a full-width page whose section navigation sits beside one reading column of at
     // most 46rem (design rows 05f and 47a), which the page header and the content share.
     await page.goto('/settings');
