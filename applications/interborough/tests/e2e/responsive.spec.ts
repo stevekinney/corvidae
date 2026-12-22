@@ -1299,7 +1299,7 @@ for (const width of [320, 375]) {
     // of the rows' edge.
     expect(Math.abs(sort.selectRight - (sort.rowsRight - 4))).toBeLessThanOrEqual(1);
     expect(
-      sort.options.filter((option) => / ascending$/.test(option.trim())).length,
+      sort.options.filter((option) => option.trim().endsWith(' ascending')).length,
     ).toBeGreaterThan(0);
   });
 
