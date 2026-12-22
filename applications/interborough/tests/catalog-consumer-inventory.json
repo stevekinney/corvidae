@@ -572,7 +572,11 @@
       "transport": "HTTPS to OpenAI for ChatGPT sign-in and account models",
       "owner": "Interborough host",
       "reason": "The host sends authorized ChatGPT plan requests through its credential manager.",
-      "expressions": ["createChatgptPlan fetch(input, init)"]
+      "expressions": [
+        "createChatgptPlan fetch(input, init)",
+        "planFetch (options.planFetch ?? fetch)(input, init)",
+        "planFetch sha256:aa82eb91f8501775173c4c9196eca0e6ec965817fef186912b1e446c0047223b"
+      ]
     },
     {
       "path": "lib/host-clean-up.ts",
@@ -1418,6 +1422,48 @@
       "protocol": "HTTP",
       "owner": "Interborough Settings host",
       "reason": "Admitted by the private Settings route policy on its own endpoint and served outside the composed Weft and Bureau catalogs."
+    },
+    {
+      "route": "GET /host/connections",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "Member-owned connection listing decided by the host gate and served outside the composed Weft and Bureau catalogs."
+    },
+    {
+      "route": "GET /host/connections/:id",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "One connection's safe summary, decided by the host gate outside the operation catalogs."
+    },
+    {
+      "route": "DELETE /host/connections/:id",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "Disconnects a connection through the host's own credential owners, outside the operation catalogs."
+    },
+    {
+      "route": "POST /host/connections/:id/authorize",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "Starts the host's own plan sign-in, which no operation catalog serves."
+    },
+    {
+      "route": "GET /host/connections/:id/grants",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "Lists a holder's grants from the host's sealed record, outside the operation catalogs."
+    },
+    {
+      "route": "POST /host/connections/:id/grants",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "Writes a holder's grant to the host's sealed record, outside the operation catalogs."
+    },
+    {
+      "route": "DELETE /host/connections/:id/grants/:grantee",
+      "protocol": "HTTP",
+      "owner": "Interborough connection gate",
+      "reason": "Revokes a holder's grant in the host's sealed record, outside the operation catalogs."
     },
     {
       "route": "POST /host/api-keys/jsonrpc",

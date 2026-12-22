@@ -228,6 +228,46 @@ async function call(host: Host, actor: string, method: string, params: unknown) 
   return { status: response.status, text: await response.text() };
 }
 
+test('the connection routes show and change nothing for a caller with no connection of its own', async () => {
+  const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
+  const guessed = '/host/connections/connection-guessed';
+  const routes = [
+    ['GET', '/host/connections'],
+    ['GET', guessed],
+    ['DELETE', guessed],
+    ['POST', `${guessed}/authorize`],
+    ['GET', `${guessed}/grants`],
+    ['POST', `${guessed}/grants`],
+    ['DELETE', `${guessed}/grants/workspace-a%3Abob`],
+  ] as const;
+  expect(
+    a.host.routeInventory.filter((entry) => entry.key.includes(' /host/connections')),
+  ).toHaveLength(routes.length);
+  for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
+    for (const [method, path] of routes) {
+      const response = await fetch(new URL(path, a.host.url), {
+        method,
+        headers: { 'x-api-key': actor, origin: a.host.url.origin },
+        ...(method === 'POST'
+          ? { body: JSON.stringify({ grantee: 'workspace-a:bob', permissions: ['use'] }) }
+          : {}),
+      });
+      const text = await response.text();
+      if (actor === 'foreign' || actor === 'removed') {
+        expect(response.status, `${method} ${path} ${actor}`).toBe(403);
+        expect(text).toBe('Workspace membership required');
+      } else if (path === '/host/connections') {
+        expect(response.status, actor).toBe(200);
+        expect(text).toBe('{"connections":[]}');
+      } else {
+        expect(response.status, `${method} ${path} ${actor}`).toBe(404);
+        expect(text).toBe('{"error":"unknown"}');
+      }
+      expect(text).not.toContain('workspace-a-secret');
+    }
+  }
+});
+
 test('two authenticated workspaces share definition names without sharing private tasks', async () => {
   const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
   const b = await workspace('workspace-b', ['alice', 'admin']);
@@ -493,14 +533,21 @@ test('two authenticated workspaces share definition names without sharing privat
     (entry) => entry.resourceClass === 'private-owned' && !entry.delegated,
   );
   expect(privateRoutes.map((entry) => entry.key).toSorted()).toEqual([
+    'DELETE /host/connections/:id',
+    'DELETE /host/connections/:id/grants/:grantee',
     'GET /api/v1/principal',
     'GET /host/api-keys/access',
     'GET /host/connected-apps/access',
+    'GET /host/connections',
+    'GET /host/connections/:id',
+    'GET /host/connections/:id/grants',
     'GET /settings/api-keys',
     'GET /settings/connected-apps',
     'HEAD /settings/api-keys',
     'HEAD /settings/connected-apps',
     'POST /host/connected-apps/jsonrpc',
+    'POST /host/connections/:id/authorize',
+    'POST /host/connections/:id/grants',
     'POST /host/plugins/:name/apps/:app/tool-calls',
   ]);
   const hostProjectionConformance = new Map<string, string>();
@@ -530,9 +577,11 @@ test('two authenticated workspaces share definition names without sharing privat
       `host:${entry.key}`,
       entry.key.startsWith('GET /settings/') || entry.key.startsWith('HEAD /settings/')
         ? 'the private Settings registrations cannot read a document from the public fixture'
-        : entry.key.includes('/access') || entry.key === 'POST /host/connected-apps/jsonrpc'
-          ? 'six machine credentials receive an opaque denial or are refused'
-          : 'six actors exercise current identity or an owned task through the panel',
+        : entry.key.includes(' /host/connections')
+          ? 'six actors are refused or see nothing in the connection routes own case'
+          : entry.key.includes('/access') || entry.key === 'POST /host/connected-apps/jsonrpc'
+            ? 'six machine credentials receive an opaque denial or are refused'
+            : 'six actors exercise current identity or an owned task through the panel',
     );
   for (const key of publicWitnesses)
     hostProjectionConformance.set(
