@@ -46,8 +46,13 @@ async function openGeneral(page: Page) {
 
 test('the sticky restart notice leaves reverse-tabbed settings visible', async ({ page }) => {
   await openGeneral(page);
-  for (const width of [1280, 375] as const) {
-    await resizeAndSettle(page, { width, height: 640 });
+  for (const { width, height } of [
+    { width: 1280, height: 640 },
+    { width: 375, height: 640 },
+    { width: 320, height: 400 },
+    { width: 320, height: 320 },
+  ]) {
+    await resizeAndSettle(page, { width, height });
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toBeVisible();
     for (const expanded of width < 640 ? [false, true] : [false]) {
@@ -67,15 +72,20 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
         const center = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
         return {
           top: box.top,
+          bottom: box.bottom,
           noticeBottom: noticeBox.bottom,
+          outletBottom: element.closest('.weft-shell-outlet')?.getBoundingClientRect().bottom ?? 0,
           reachable: element.contains(center),
         };
       });
       expect(visibility.top).toBeGreaterThanOrEqual(visibility.noticeBottom);
+      expect(visibility.bottom).toBeLessThanOrEqual(visibility.outletBottom);
       expect(visibility.reachable).toBe(true);
       const label = page.locator('label[for="weft-setting-engine-workflowClaimRenewInterval"]');
       const boxes = await readBoxes(page, { label, banner });
-      expect(boxes.label.y).toBeGreaterThanOrEqual(boxes.banner.y + boxes.banner.height);
+      if (height >= 640) {
+        expect(boxes.label.y).toBeGreaterThanOrEqual(boxes.banner.y + boxes.banner.height);
+      }
       if (width < 640) {
         const covered = await banner.evaluate((element) => {
           const notice = element.closest('.weft-settings-restart');

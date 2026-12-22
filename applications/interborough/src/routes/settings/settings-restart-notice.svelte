@@ -99,18 +99,36 @@
   $effect(() => {
     const outlet = notice?.closest<HTMLElement>('.weft-shell-outlet');
     if (outlet === undefined || outlet === null) return;
+    const scrollOutlet = outlet;
     const previous = outlet.style.scrollPaddingBlockStart;
     outlet.style.scrollPaddingBlockStart = `${noticeHeight}px`;
+    let frame = 0;
     function revealSetting(event: FocusEvent): void {
       if (!(event.target instanceof HTMLElement)) return;
-      const setting = event.target.closest('.weft-setting');
+      const target = event.target;
+      const setting = target.closest('.weft-setting');
       if (setting === null || notice === undefined) return;
-      const overlap = setting.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
-      if (overlap < 0) outlet?.scrollBy({ top: overlap });
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== target || notice === undefined) return;
+        const outletBox = scrollOutlet.getBoundingClientRect();
+        let noticeBottom = notice.getBoundingClientRect().bottom;
+        const targetBox = target.getBoundingClientRect();
+        if (noticeBottom + targetBox.height > outletBox.bottom) {
+          const details = notice.querySelector('details');
+          if (details?.open) details.open = false;
+          noticeBottom = notice.getBoundingClientRect().bottom;
+        }
+        const settingTop = setting.getBoundingClientRect().top;
+        const desired = Math.min(0, settingTop - noticeBottom);
+        const maxScroll = targetBox.bottom - outletBox.bottom;
+        scrollOutlet.scrollBy({ top: Math.max(desired, maxScroll) });
+      });
     }
     outlet.addEventListener('focusin', revealSetting);
     return () => {
       outlet.removeEventListener('focusin', revealSetting);
+      cancelAnimationFrame(frame);
       outlet.style.scrollPaddingBlockStart = previous;
     };
   });
