@@ -1888,7 +1888,17 @@
     "@lostgradient/playground#dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": ["prepare:metadata"]
+      "passThroughEnv": [
+        "TURBO_API",
+        "TURBO_CACHE",
+        "TURBO_CACHE_DIR",
+        "TURBO_FORCE",
+        "TURBO_REMOTE_CACHE_READ_ONLY",
+        "TURBO_REMOTE_ONLY",
+        "TURBO_TEAM",
+        "TURBO_TEAMID",
+        "TURBO_TOKEN"
+      ]
     },
     "@lostgradient/playground#prepare:metadata": {
       "cache": false,

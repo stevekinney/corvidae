@@ -16,6 +16,7 @@ import {
   isTokenSource,
   scheduleRebuild,
   seedTypeSourceSnapshots,
+  setExampleMetadataCheck,
   setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
@@ -34,6 +35,29 @@ afterAll(() => restore());
 const documentedSources = componentSources();
 
 describe('invalidateCachesForChange', () => {
+  it('keeps documents for a proven metadata-only edit and rebuilds for executable references', async () => {
+    const path = join(synthetic.editor.packageRoot, 'watcher.example.svelte');
+    const source = `<script module>export const title = 'Old'; export const description = 'Description';</script><p>Hello</p>`;
+    const builds: boolean[] = [];
+    setExampleMetadataCheck((_path, current) => current === source.replace('Old', 'New'));
+    setViewRefresher(async (_change, _generation, requiresBuild) => {
+      builds.push(requiresBuild);
+    });
+    try {
+      writeFileSync(path, source);
+      writeFileSync(path, source.replace('Old', 'New'));
+      scheduleRebuild({ kind: 'examples', names: new Set(['alpha']) }, path);
+      await waitForPendingRebuild();
+      writeFileSync(path, source.replace('<p>Hello</p>', '<p>{title}</p>'));
+      scheduleRebuild({ kind: 'examples', names: new Set(['alpha']) }, path);
+      await waitForPendingRebuild();
+      expect(builds).toEqual([false, true]);
+    } finally {
+      setViewRefresher(null);
+      setExampleMetadataCheck(undefined);
+      rmSync(path, { force: true });
+    }
+  });
   it('recognizes token, guidance and decision inputs without treating generated output as input', () => {
     expect(
       isTokenSource(join(REPOSITORY_ROOT, 'components/tokens/src/tokens/sets/colors.tokens.json')),

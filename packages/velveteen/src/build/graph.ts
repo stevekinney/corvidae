@@ -243,7 +243,8 @@ export async function buildProductionGraph(
           ? { filename: options.componentFilename }
           : {}),
         development: options.mode === "development",
-        cache: options.hotUpdates?.compileCache,
+        observeSource: (path, source) => options.observeComponentSource?.("browser", path, source),
+        cache: options.hotUpdates?.compileCache ?? options.compileCache,
       }),
       ...(options.browserPlugins ?? []),
     ],
@@ -323,9 +324,10 @@ export async function buildProductionGraph(
           ? { filename: options.componentFilename }
           : {}),
         development: options.mode === "development",
+        observeSource: (path, source) => options.observeComponentSource?.("server", path, source),
         // A hot-updating browser compile renders other block anchors, so the server must match it.
         hmr: options.hotUpdates ? true : options.mode === "development",
-        cache: options.hotUpdates?.compileCache,
+        cache: options.hotUpdates?.compileCache ?? options.compileCache,
       }),
       ...(options.serverPlugins ?? []),
     ],

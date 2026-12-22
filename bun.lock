@@ -179,6 +179,7 @@
         "@shikijs/themes": "catalog:",
         "culori": "catalog:",
         "svelte": "catalog:",
+        "typescript": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -194,7 +195,6 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "svelte-check": "catalog:",
-        "typescript": "catalog:",
       },
     },
     "applications/terminal-example": {

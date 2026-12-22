@@ -6,6 +6,8 @@ import { fixtureRenderMode, type VisualFixture } from '@lostgradient/testing';
 import {
   FIXTURE_BUNDLE_PUBLIC_PATH,
   SHARED_BUILD_OPTIONS,
+  buildInputPaths,
+  buildInputsAffected,
   collectBuildArtifacts,
   coordinatedBuild,
   createSettledBuildCollector,
@@ -24,6 +26,7 @@ const startFixtureBuildMemoryCycle = createSettledBuildCollector(24);
 /** Fixture-bundle entries: keyed by `fixtureEntryKey(...)` → entry artifact path. */
 export const fixtureEntryByKey = new Map<string, string>();
 const fixtureArtifactPathsByEntryKey = new Map<string, ReadonlySet<string>>();
+const fixtureInputsByEntryKey = new Map<string, ReadonlySet<string>>();
 /** Assets returned in fixture HTML remain pinned until their entry is fetched. */
 const pendingFixtureResponseCounts = new Map<string, number>();
 const pendingFixtureLeaseExpirations = new Map<string, number[]>();
@@ -38,9 +41,27 @@ export function clearFixtureBundleCaches(): void {
   fixtureEntryByKey.clear();
   fixtureArtifactByPath.clear();
   fixtureArtifactPathsByEntryKey.clear();
+  fixtureInputsByEntryKey.clear();
   pendingFixtureResponseCounts.clear();
   pendingFixtureLeaseExpirations.clear();
   evictedFixtureArtifactsByEntryKey.clear();
+}
+
+/** Keep unrelated fixture bundles only when every live build recorded its inputs. */
+export function invalidateFixtureBundlesForExamples(paths: ReadonlySet<string>): void {
+  const unknown =
+    fixtureBuildPromiseByKey.size > 0 ||
+    (fixtureArtifactByPath.size > 0 && fixtureEntryByKey.size === 0) ||
+    [...fixtureEntryByKey.keys()].some((key) => !fixtureInputsByEntryKey.has(key));
+  const affected =
+    unknown ||
+    [...fixtureEntryByKey.keys()].some((key) =>
+      buildInputsAffected(fixtureInputsByEntryKey.get(key)!, paths),
+    );
+  if (affected) {
+    clearFixtureBundleCaches();
+    fixtureBuildPromiseByKey.clear();
+  }
 }
 
 /** Resolve a fixture asset from the live cache or bounded post-eviction cache. */
@@ -143,6 +164,7 @@ export function publishFixtureArtifacts(
     const evictedPaths = fixtureArtifactPathsByEntryKey.get(oldestEntryKey);
     fixtureArtifactPathsByEntryKey.delete(oldestEntryKey);
     fixtureEntryByKey.delete(oldestEntryKey);
+    fixtureInputsByEntryKey.delete(oldestEntryKey);
     pendingFixtureResponseCounts.delete(oldestEntryKey);
     pendingFixtureLeaseExpirations.delete(oldestEntryKey);
     if (evictedPaths === undefined) continue;
@@ -190,7 +212,12 @@ async function compileFixtureBundleArtifacts(
   fixture: VisualFixture,
   fixtureContentHash: string,
   componentOrHostPath: string,
-): Promise<{ entryPath: string; entryCode: string; artifacts: Map<string, string> } | null> {
+): Promise<{
+  entryPath: string;
+  entryCode: string;
+  artifacts: Map<string, string>;
+  inputs: Set<string>;
+} | null> {
   const settleBuildMemoryCycle = startFixtureBuildMemoryCycle();
   const entryBasename = fixtureEntryKey(componentName, fixture.name, fixtureContentHash);
   const entryTempDir = join(PLAYGROUND_TEMP_ROOT, randomUUID());
@@ -227,6 +254,7 @@ flushSync();
         entrypoints: [entryTempPath],
         publicPath: FIXTURE_BUNDLE_PUBLIC_PATH,
         ...SHARED_BUILD_OPTIONS,
+        metafile: true,
       }),
     );
 
@@ -246,7 +274,8 @@ flushSync();
       return null;
     }
 
-    return entry;
+    if (!result.metafile) throw new Error('Fixture build did not return dependency metadata');
+    return { ...entry, inputs: buildInputPaths(result.metafile) };
   } finally {
     rmSync(entryTempDir, { recursive: true, force: true });
     settleBuildMemoryCycle();
@@ -299,6 +328,7 @@ export async function buildFixtureBundle(
     // newer invalidation, so a FUTURE lookup by `entryKey` doesn't resolve
     // to this now-superseded build.
     fixtureEntryByKey.set(entryKey, entry.entryPath);
+    fixtureInputsByEntryKey.set(entryKey, entry.inputs);
     return entry.entryPath;
   })();
 
