@@ -1629,7 +1629,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // The Bureau is built after the sources, so the agent files are read through `held`.
       agentToolUse: async () =>
         held.bureau === undefined ? [] : agentToolUseOf(held.bureau.agents)(),
-      origin: () => hostOrigin ?? `http://${LOOPBACK}:${startPort}`,
+      // A hosted administrator's browser can come back to the public origin alone.
+      origin: () => hosted?.publicOrigin.origin ?? hostOrigin ?? `http://${LOOPBACK}:${startPort}`,
       warn: options.warn ?? ((message) => console.warn(message)),
       listings: toolListings,
       ...(options.toolSourceProbeTimeoutMilliseconds === undefined
