@@ -1110,6 +1110,23 @@ describe('AC3: drain, stop and restart', () => {
     });
   });
 
+  test('an adapter that throws instead of rejecting cannot break cancel or drain', async () => {
+    const rig = await createRig();
+    await rig.launch();
+    const running = await rig.running();
+    const thrown = () => {
+      throw new Error('synchronous');
+    };
+    rig.engine.adapter.cancel = thrown;
+    rig.engine.adapter.drain = thrown;
+    rig.host.cancel('operation-1');
+    const stopped = rig.host.drain(5000);
+    running.done.resolve();
+    expect(await stopped).toEqual({ adapter: 'failed' });
+    expect(rig.timers()).toBe(0);
+    expect(rig.host.status()).toMatchObject({ state: 'stopped', inFlight: 0 });
+  });
+
   test('a completion that races the deadline is preserved', async () => {
     const rig = await createRig();
     await rig.launch();

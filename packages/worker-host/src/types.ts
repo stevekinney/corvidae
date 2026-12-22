@@ -219,8 +219,8 @@ export type WorkerDeliveryResult =
   | Readonly<{ outcome: 'cancelled' | 'completed' | 'failed' | 'unknown' }>;
 
 /**
- * What the adapter's `drain` had done when the host stopped. `unfinished` means the deadline or a
- * `stop` ended the wait first.
+ * What the adapter's `drain` had done when the host stopped. `unfinished` means the host stopped
+ * first: at the deadline, on `stop`, or because it lost its authority.
  */
 export type WorkerDrainResult = Readonly<{ adapter: 'drained' | 'failed' | 'unfinished' }>;
 
