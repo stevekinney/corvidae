@@ -72,6 +72,7 @@ export const releaseEntries = {
   credentials: credentials.exports,
   cryptography: cryptography.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
+  // `./worker-testing` imports neither, so a consumer can run it against its own host.
   backchannel: {
     '.': backchannel.exports['.'],
     './client': backchannel.exports['./client'],
@@ -80,6 +81,7 @@ export const releaseEntries = {
     './semantic-events': backchannel.exports['./semantic-events'],
     './semantic-events-v2': backchannel.exports['./semantic-events-v2'],
     './worker-contracts': backchannel.exports['./worker-contracts'],
+    './worker-testing': backchannel.exports['./worker-testing'],
   },
   // `./provider` is a Svelte component with a hand-written declaration, so the manifest's
   // condition object stays as it is.

@@ -17,6 +17,7 @@ Declare `"@lostgradient/backchannel": "workspace:*"` in the consuming workspace'
 - `@lostgradient/backchannel/semantic-events` defines the versioned semantic observation format and producer-scoped event keys. It can be imported independently of the operator catalog, Bureau, or Operative.
 - `@lostgradient/backchannel/semantic-events-v2` defines revision 2 of that format, the reader for both revisions, and how a producer opts in. It imports `zod` and the `semantic-events` entry only.
 - `@lostgradient/backchannel/worker-contracts` defines the versioned Worker registration, capability, heartbeat and session-record shapes that a Weft worker and a Temporal Activity host share, with strict parsers and the generation, sequence and freshness rules. It imports `zod` only. See [Worker contracts](documentation/worker-contracts.md) and the [version 1 Worker pairing fixture](src/__fixtures__/worker-pairing-v1.json).
+- `@lostgradient/backchannel/worker-testing` runs enrollment and dispatch conformance scenarios against a Worker host you supply, and exports sample version 1 payloads. It imports no test runner, engine or database. See [Conformance](documentation/worker-contracts.md#conformance).
 - `@lostgradient/backchannel/testing` is test support shared with the packages that build on the layer.
 
 ## How It Works
