@@ -264,7 +264,8 @@ const bindingRefusals: Record<WorkerBindingCode, string> = {
   already_bound: 'This installation is already paired.',
   awaiting_confirmation:
     'The controller is waiting for the owner to confirm. Confirm there, then run pair again.',
-  bound_elsewhere: 'This installation is paired with another controller. Run unpair first.',
+  bound_elsewhere:
+    'This installation is paired with another controller or scope; pairing status names it. Run unpair first.',
   confirmation_declined: 'Pairing was not confirmed. Nothing was claimed.',
   confirmation_unavailable: 'The confirmation could not be asked.',
   conflict: 'The enrollment changed while it was being worked on. Run the command again.',
@@ -311,16 +312,6 @@ export async function pair(
     throw usage('There is no terminal to confirm at. Pass --yes to approve what is printed.');
 
   const existing = await readEnrollment(home, ports);
-  if (existing !== undefined && existing.binding.state !== 'unpaired') {
-    const { controlPlane, binding } = existing;
-    if (controlPlane.origin !== destination.origin || controlPlane.scopeId !== destination.scopeId)
-      throw refuse(
-        `This installation is paired with ${controlPlane.origin} (scope ${controlPlane.scopeId}). Run unpair first.`,
-      );
-    if (binding.state === 'active') throw refuse(bindingRefusals.already_bound);
-    if (binding.state === 'revoked' || binding.state === 'unpairing')
-      throw refuse(bindingRefusals.unpair_required);
-  }
 
   async function readPairingCode(consequence: string): Promise<string> {
     const code = await readCode(ports, source, 'Pairing code: ', seconds, consequence);
@@ -329,7 +320,8 @@ export async function pair(
   }
 
   // A new attempt needs a code, read before anything is written. A kept attempt needs one only if
-  // the controller never received it, so it is asked for at that point.
+  // the controller never received it, so it is asked for at that point. A binding the host will
+  // refuse to enroll over asks for none, because nothing is sent.
   const kept = existing !== undefined && existing.binding.state !== 'unpaired';
   let code = kept ? undefined : await readPairingCode('Nothing was changed.');
   let unread: CommandFailure | undefined;

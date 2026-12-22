@@ -52,14 +52,14 @@ The origin must be exact: HTTPS, or HTTP for `localhost`, `127.0.0.1` and `[::1]
 | --- | --- | --- |
 | Code expired, already used or unknown | Nothing | Run `pair` with a new code. |
 | You did not type `yes` | Nothing here. The controller keeps the attempt up to five minutes. | Run `pair` with a new code after the time shown. |
-| The confirmation timed out or was interrupted | The attempt | Run `pair` again. It asks about the same attempt. |
-| The claim was sent and saving failed | The confirmed attempt | Run `pair` again. |
+| The confirmation timed out or was interrupted | The attempt | Run `pair` again. It asks about the same attempt, and needs no new code. |
+| The claim was sent and saving failed | The confirmed attempt | Run `pair` again. It needs no new code. |
 
 Pairing with a different controller or scope is refused until `unpair`.
 
 ## Unpairing
 
-`unpair` stops admission, asks the controller to revoke, and deletes the local credentials whether or not the controller answers. Only the owner may revoke, so it asks for an owner revocation code (press Enter if you have none, or supply it with `--code-stdin` or `--code-fd`). It also confirms a revocation the owner already made on the controller. When neither applies, it says **revocation not confirmed** and exits 4; revoke the installation on the controller. `pairing status` keeps reporting that until the installation pairs again.
+`unpair` stops admission, asks the controller to revoke, and deletes the local credentials whether or not the controller answers. Only the owner may revoke, so when it is about to ask the controller it asks you for an owner revocation code (press Enter if you have none, or supply it with `--code-stdin` or `--code-fd`). By then admission has stopped and `unpair` finishes: a prompt that times out, or Ctrl-C there, removes the pairing without the code. It also confirms a revocation the owner already made on the controller. When neither applies, it says **revocation not confirmed** and exits 4. Revoke the installation on the controller before pairing with that controller again, which refuses while it holds the old pairing. `pairing status` keeps reporting the unconfirmed revocation until the installation pairs again.
 
 `pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running.
 

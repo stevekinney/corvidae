@@ -80,8 +80,9 @@ describe('a terminal read', () => {
     const terminal = fakeTerminal();
     const reading = terminal.input.readTerminal('Code: ', false, idle());
     interrupt(terminal);
-    expect(await reasonOf(reading)).toBe('interrupted');
+    // Restored at once, so an unhandled signal fails here rather than at the hang guard.
     expect(terminal.modes).toEqual([true, false]);
+    expect(await reasonOf(reading)).toBe('interrupted');
     expect(terminal.listeners()).toBe(0);
   });
 
@@ -95,16 +96,16 @@ describe('a terminal read', () => {
 
     const already = fakeTerminal();
     const late = already.input.readTerminal('Code: ', false, AbortSignal.abort());
-    expect(await reasonOf(late)).toBe('timed_out');
     expect(already.modes).toEqual([true, false]);
+    expect(await reasonOf(late)).toBe('timed_out');
   });
 
   test('stops at an absurdly long line', async () => {
     const terminal = fakeTerminal();
     const reading = terminal.input.readTerminal('Code: ', false, idle());
     terminal.type('x'.repeat(5000));
-    expect(await reasonOf(reading)).toBe('too_long');
     expect(terminal.modes).toEqual([true, false]);
+    expect(await reasonOf(reading)).toBe('too_long');
   });
 });
 

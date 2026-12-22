@@ -425,7 +425,9 @@ async function onTerminal(world: World, answers: readonly (readonly [string, str
     },
   );
   for (const [prompt, typed] of answers) {
-    await waitUntil(() => screen.includes(prompt), { message: prompt });
+    // A command that stopped short fails on the screen it left rather than waiting for a prompt.
+    await waitUntil(() => screen.includes(prompt) || child.exitCode !== null, { message: prompt });
+    expect(screen).toContain(prompt);
     child.terminal!.write(typed);
   }
   await child.exited;

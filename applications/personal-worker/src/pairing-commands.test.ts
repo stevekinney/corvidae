@@ -616,8 +616,12 @@ describe('unpair', () => {
       return rest;
     };
     const before = stored();
-    await world.run(['pairing', 'status']);
+    const asked = world.controller.requests.length;
+    world.state.offline = true;
+    const status = await world.run(['pairing', 'status']);
     await world.run(['pairing', 'status', '--json']);
+    expect(status.code).toBe(0);
+    expect(world.controller.requests).toHaveLength(asked);
     expect(stored()).toEqual(before);
   });
 
