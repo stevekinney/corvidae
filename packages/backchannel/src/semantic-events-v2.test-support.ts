@@ -189,6 +189,24 @@ export const localHarness = modelEvent(8, 'committed', {
   usage: estimatedUsage,
 });
 
+/** A plan's five-hour window as a harness reads it: a remaining share and when it resets. */
+export const planWindow = modelEvent(12, 'committed', {
+  provider: 'fixture-provider',
+  model: 'fixture-model',
+  outcome: 'succeeded',
+  billing: 'plan',
+  purpose: 'agent-harness',
+  senderClaim: { runtime: 'local' },
+  usage: unknownUsage,
+  quota: {
+    unit: 'percent',
+    remaining: '62.5',
+    window: { minutes: 300 },
+    observedAt: '2026-01-01T00:00:00.000Z',
+    resetsAt: '2026-01-01T05:00:00.000Z',
+  },
+});
+
 export const modelEvents = [
   subscriptionDirect,
   subscriptionHarness,
@@ -229,4 +247,5 @@ export const goldenEvents = [
     kind: 'artifact',
     observation: { artifactId: 'artifact-11', mediaType: 'application/json', byteLength: 64 },
   },
+  planWindow,
 ] satisfies SemanticEventV2[];

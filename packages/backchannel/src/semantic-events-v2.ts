@@ -66,7 +66,8 @@ const usageSchema = z
     ] as const) {
       const part = usage[subset];
       const whole = usage[total];
-      if (part.source === 'unknown' || whole.source === 'unknown') continue;
+      // An estimate is no ground for discarding the other count, so only two reports can conflict.
+      if (part.source !== 'provider-reported' || whole.source !== 'provider-reported') continue;
       if (part.tokens > whole.tokens) {
         context.addIssue({
           code: 'custom',
@@ -89,10 +90,27 @@ const modeledRetailValueSchema = z.strictObject({
   currency: currencySchema,
 });
 
+// The minutes of `minute`, `hour`, `day` and `week`. A month has no fixed length.
+const NAMED_WINDOW_MINUTES: ReadonlySet<number> = new Set([1, 60, 1440, 10_080]);
+
+/** A window by name, or in whole minutes when no name has that length: one form per duration. */
+const quotaWindowSchema = z.union([
+  z.enum(['minute', 'hour', 'day', 'week', 'month', 'billing-period', 'unspecified']),
+  z.strictObject({
+    minutes: z
+      .int()
+      .positive()
+      .refine((minutes) => !NAMED_WINDOW_MINUTES.has(minutes)),
+  }),
+]);
+
 const quotaFields = {
-  window: z.enum(['minute', 'hour', 'day', 'week', 'month', 'billing-period', 'unspecified']),
+  window: quotaWindowSchema,
   observedAt: z.iso.datetime(),
+  resetsAt: z.iso.datetime().optional(),
 };
+
+const percentSchema = z.string().regex(/^(?:100(?:\.0{1,12})?|[1-9]?[0-9](?:\.[0-9]{1,12})?)$/);
 
 const quotaSchema = z.discriminatedUnion('unit', [
   z.strictObject({
@@ -114,6 +132,8 @@ const quotaSchema = z.discriminatedUnion('unit', [
     remaining: decimalSchema,
     limit: decimalSchema.optional(),
   }),
+  // A share of a whole the provider does not size, so there is no limit to state.
+  z.strictObject({ ...quotaFields, unit: z.literal('percent'), remaining: percentSchema }),
 ]);
 
 const senderClaimSchema = z.strictObject({
@@ -139,30 +159,22 @@ const evidenceSchema = z.strictObject({
   reference: referenceSchema,
 });
 
-const modelObservationV2Schema = z
-  .strictObject({
-    provider: labelSchema,
-    model: labelSchema,
-    outcome: modelOutcomeSchema,
-    billing: z.enum(['api-key', 'plan', 'platform', 'none']),
-    purpose: z.enum(['model-inference', 'agent-harness']),
-    connection: referenceSchema.optional(),
-    senderClaim: senderClaimSchema,
-    usage: usageSchema,
-    charge: chargeSchema.optional(),
-    modeledRetailValue: modeledRetailValueSchema.optional(),
-    quota: quotaSchema.optional(),
-    evidence: z.array(evidenceSchema).min(1).max(8).optional(),
-  })
-  .superRefine(({ billing, senderClaim }, context) => {
-    if (billing === 'platform' && senderClaim.runtime === 'local') {
-      context.addIssue({
-        code: 'custom',
-        path: ['billing'],
-        message: 'Platform billing cannot describe a local runtime.',
-      });
-    }
-  });
+// Funding (`billing`) and location (`senderClaim.runtime`) are independent on the wire. Which of
+// them a connection may combine is the connection descriptor's rule.
+const modelObservationV2Schema = z.strictObject({
+  provider: labelSchema,
+  model: labelSchema,
+  outcome: modelOutcomeSchema,
+  billing: z.enum(['api-key', 'plan', 'platform', 'none']),
+  purpose: z.enum(['model-inference', 'agent-harness']),
+  connection: referenceSchema.optional(),
+  senderClaim: senderClaimSchema,
+  usage: usageSchema,
+  charge: chargeSchema.optional(),
+  modeledRetailValue: modeledRetailValueSchema.optional(),
+  quota: quotaSchema.optional(),
+  evidence: z.array(evidenceSchema).min(1).max(8).optional(),
+});
 
 const eventFieldsV2 = { ...envelopeFields, version: z.literal(2) };
 
@@ -321,9 +333,10 @@ export function readSemanticEvent(input: unknown): SemanticEventReadResult {
 
 /**
  * Chooses the revision a producer may send, from the list its receiver advertised over their
- * authenticated channel. A receiver that advertises nothing readable is a revision 1 receiver,
- * because revision 1 receivers predate advertisement. `undefined` means send nothing: the receiver
- * advertised only revisions this module does not write.
+ * authenticated channel. Anything but a list is no advertisement, and such a receiver is a
+ * revision 1 receiver, because those predate advertisement. A list gives 2 when it holds the number
+ * 2, otherwise 1 when it holds the number 1. A list with neither, including an empty one or one of
+ * strings, gives `undefined`: send nothing.
  */
 export function selectSemanticEventRevision(
   advertised: unknown,

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { z } from 'zod';
 
 import {
   compareSemanticEventOrder,
@@ -33,6 +34,7 @@ import {
   goldenEvents,
   localHarness,
   modelEvents,
+  planWindow,
   platformDirect,
   platformHarness,
   subscriptionDirect,
@@ -65,7 +67,13 @@ describe('golden vectors', () => {
         [billing, 'agent-harness'],
       ]),
     );
-    expect(goldenEvents.map(({ kind }) => kind).slice(8)).toEqual(['tool', 'approval', 'artifact']);
+    expect(goldenEvents.map(({ kind }) => kind).slice(8)).toEqual([
+      'tool',
+      'approval',
+      'artifact',
+      'model',
+    ]);
+    expect(goldenEvents[11]).toBe(planWindow);
   });
 
   test('share the version 1 key, order and call identity helpers', () => {
@@ -221,18 +229,33 @@ describe('token counts', () => {
   test.each([
     ['cachedInputTokens', 'inputTokens'],
     ['reasoningTokens', 'outputTokens'],
-  ])('refuses %s larger than %s, whatever their sources', (subset, total) => {
-    for (const [wholeSource, partSource] of [
-      ['provider-reported', 'provider-reported'],
-      ['estimated', 'provider-reported'],
-      ['provider-reported', 'estimated'],
-    ] as const) {
-      const whole = { [total]: counted(wholeSource, 10) };
-      expect(accepts(usage({ ...whole, [subset]: counted(partSource, 11) }))).toBe(false);
-      expect(accepts(usage({ ...whole, [subset]: counted(partSource, 10) }))).toBe(true);
+  ])('refuses %s larger than %s only when both are provider-reported', (subset, total) => {
+    const sources = ['provider-reported', 'estimated', 'unknown'] as const;
+    const count = (source: (typeof sources)[number], tokens: number) =>
+      source === 'unknown' ? { source } : counted(source, tokens);
+    for (const wholeSource of sources) {
+      for (const partSource of sources) {
+        const over = { [total]: count(wholeSource, 10), [subset]: count(partSource, 11) };
+        const refused = wholeSource === 'provider-reported' && partSource === 'provider-reported';
+        expect([wholeSource, partSource, accepts(usage(over))]).toEqual([
+          wholeSource,
+          partSource,
+          !refused,
+        ]);
+        const equal = { [total]: count(wholeSource, 10), [subset]: count(partSource, 10) };
+        expect(accepts(usage(equal))).toBe(true);
+      }
     }
-    const unknownTotal = { [total]: { source: 'unknown' }, [subset]: counted('estimated', 11) };
-    expect(accepts(usage(unknownTotal))).toBe(true);
+  });
+
+  test('keeps a provider-reported cache count beside a lower input estimate', () => {
+    const parsed = SemanticEventV2Schema.parse(
+      usage({
+        inputTokens: counted('estimated', 900),
+        cachedInputTokens: counted('provider-reported', 1000),
+      }),
+    );
+    expect(semanticAuthoritativeTokenUsage(parsed)).toMatchObject({ cachedInputTokens: 1000 });
   });
 
   test.each([
@@ -377,6 +400,166 @@ describe('amounts and quota', () => {
     ]) {
       expect(accepts(observed(byokDirect, { quota: quota(changes) }))).toBe(false);
     }
+  });
+});
+
+const percent = (changes: Json) => quota({ unit: 'percent', remaining: '60', ...changes });
+const withQuota = (value: unknown) => accepts(observed(byokDirect, { quota: value }));
+
+describe('plan quota', () => {
+  test('takes a remaining share from 0 to 100 as an exact decimal string', () => {
+    for (const remaining of ['0', '0.5', '9', '99.999999999999', '100', '100.00']) {
+      expect([remaining, withQuota(percent({ remaining }))]).toEqual([remaining, true]);
+    }
+    for (const remaining of ['100.000000000001', '101', '1000', '-1', '05', '1e1', 50]) {
+      expect([remaining, withQuota(percent({ remaining }))]).toEqual([remaining, false]);
+    }
+  });
+
+  test('has no limit on a percentage, whose whole is always 100', () => {
+    expect(withQuota(percent({ limit: '100' }))).toBe(false);
+  });
+
+  test('states a window as whole minutes when it has no name', () => {
+    for (const minutes of [1 + 1, 59, 61, 300, 1439, 1441, 10_081, 43_200]) {
+      expect([minutes, withQuota(percent({ window: { minutes } }))]).toEqual([minutes, true]);
+    }
+    for (const window of ['minute', 'hour', 'day', 'week', 'month', 'billing-period']) {
+      expect(withQuota(percent({ window }))).toBe(true);
+    }
+  });
+
+  test.each([1, 60, 1440, 10_080])('refuses %d minutes, which has a name', (minutes) => {
+    expect(withQuota(percent({ window: { minutes } }))).toBe(false);
+  });
+
+  test.each([0, -300, 1.5, Number.MAX_SAFE_INTEGER + 1, '300', undefined])(
+    'refuses a window of %p minutes',
+    (minutes) => {
+      expect(withQuota(percent({ window: { minutes } }))).toBe(false);
+    },
+  );
+
+  test('refuses a minute window with any other member', () => {
+    expect(withQuota(percent({ window: { minutes: 300, name: 'day' } }))).toBe(false);
+  });
+
+  test('takes a reset time apart from the observation time, on every unit', () => {
+    const resetsAt = '2026-01-01T05:00:00.000Z';
+    for (const value of [
+      percent({ resetsAt }),
+      quota({ resetsAt }),
+      quota({ unit: 'tokens', resetsAt }),
+      quota({ unit: 'currency', currency: 'USD', resetsAt }),
+    ]) {
+      expect(withQuota(value)).toBe(true);
+    }
+    for (const wrong of ['2026-01-01', 1_767_243_600, null]) {
+      expect(withQuota(percent({ resetsAt: wrong }))).toBe(false);
+    }
+  });
+
+  test('the released plan vector states a five-hour percentage window', () => {
+    expect(planWindow.observation).toMatchObject({
+      billing: 'plan',
+      quota: { unit: 'percent', window: { minutes: 300 } },
+    });
+    expect(accepts(planWindow)).toBe(true);
+  });
+});
+
+/** Every `enum` and `const` of the wire, gathered under the property path that carries it. */
+function enumerations(node: unknown, path = '', found = new Map<string, Set<unknown>>()) {
+  if (node === null || typeof node !== 'object') return found;
+  const schema = node as Json;
+  const values = schema['const'] === undefined ? schema['enum'] : [schema['const']];
+  if (Array.isArray(values)) {
+    found.set(path, new Set([...(found.get(path) ?? []), ...(values as unknown[])]));
+  }
+  for (const [key, child] of Object.entries(schema)) {
+    if (key === 'properties') {
+      for (const [name, property] of Object.entries(child as Json)) {
+        enumerations(property, path === '' ? name : `${path}.${name}`, found);
+      }
+    } else {
+      enumerations(child, path, found);
+    }
+  }
+  return found;
+}
+
+describe('released enumerations', () => {
+  // A published format: adding or removing one of these values is a wire change.
+  const released = {
+    version: [2],
+    kind: ['approval', 'artifact', 'model', 'tool'],
+    phase: ['committed', 'provisional'],
+    'identity.session.kind': ['session'],
+    'identity.run.kind': ['agent-run'],
+    'identity.execution.kind': ['execution'],
+    'identity.execution.engine': ['temporal'],
+    'identity.execution.reference.kind': ['workflow-execution'],
+    'identity.operation.kind': ['operation'],
+    'identity.operation.target.kind': ['agent-run', 'execution'],
+    'identity.operation.target.engine': ['temporal'],
+    'identity.operation.target.reference.kind': ['workflow-execution'],
+    'identity.attempt.kind': ['attempt'],
+    'identity.attempt.execution.kind': ['execution'],
+    'identity.attempt.execution.engine': ['temporal'],
+    'identity.attempt.execution.reference.kind': ['workflow-execution'],
+    'identity.parent.relation': ['agent-child', 'workflow-child'],
+    'identity.parent.reference.kind': ['agent-run', 'execution'],
+    'identity.parent.reference.engine': ['temporal'],
+    'identity.parent.reference.reference.kind': ['workflow-execution'],
+    'observation.outcome': ['canceled', 'denied', 'failed', 'paused', 'started', 'succeeded'],
+    'observation.decision': [
+      'approved',
+      'canceled',
+      'denied',
+      'expired',
+      'rejected',
+      'requested',
+      'revoked',
+      'superseded',
+    ],
+    'observation.billing': ['api-key', 'none', 'plan', 'platform'],
+    'observation.purpose': ['agent-harness', 'model-inference'],
+    'observation.senderClaim.runtime': ['customer-managed', 'hosted', 'local'],
+    'observation.senderClaim.enforcement.boundary': ['gateway', 'host', 'none'],
+    'observation.usage.inputTokens.source': ['estimated', 'provider-reported', 'unknown'],
+    'observation.usage.outputTokens.source': ['estimated', 'provider-reported', 'unknown'],
+    'observation.usage.cachedInputTokens.source': ['estimated', 'provider-reported', 'unknown'],
+    'observation.usage.reasoningTokens.source': ['estimated', 'provider-reported', 'unknown'],
+    'observation.charge.basis': ['authoritative'],
+    'observation.modeledRetailValue.basis': ['modeled'],
+    'observation.quota.unit': ['credits', 'currency', 'percent', 'requests', 'tokens'],
+    'observation.quota.window': [
+      'billing-period',
+      'day',
+      'hour',
+      'minute',
+      'month',
+      'unspecified',
+      'week',
+    ],
+    'observation.evidence.kind': [
+      'gateway-record',
+      'host-meter',
+      'price-catalog',
+      'provider-response',
+      'provider-usage-report',
+    ],
+  };
+
+  test('are exactly the released values', () => {
+    const found = enumerations(z.toJSONSchema(SemanticEventV2Schema, { io: 'output' }));
+    expect(
+      Object.fromEntries([...found].map(([path, values]) => [path, [...values].toSorted()])),
+    ).toEqual(released);
+  });
+
+  test('tool outcomes and model outcomes stay apart', () => {
+    expect(accepts(observed(byokDirect, { outcome: 'paused' }))).toBe(false);
   });
 });
 
@@ -578,7 +761,7 @@ describe('strictness at every level', () => {
   });
 
   test('tool, approval and artifact observations keep their version 1 rules', () => {
-    const [tool, approval, artifact] = goldenEvents.slice(8);
+    const [tool, approval, artifact] = goldenEvents.slice(8, 11);
     for (const [event, observations] of [
       [tool, v1Outcomes.tools],
       [approval, v1Outcomes.approvals],
@@ -688,37 +871,42 @@ describe('the model connection vocabulary', () => {
   const wireRuntimes: Record<Wire['senderClaim']['runtime'], true> = runtimes;
   const wirePurposes: Record<Wire['purpose'], true> = purposes;
 
-  test('matches the connection descriptor, including platform billing on a local runtime', () => {
+  test('uses the descriptor words, and models funding and location separately', () => {
     for (const billing of Object.keys(wireBillings)) {
       for (const runtime of Object.keys(wireRuntimes)) {
         for (const purpose of Object.keys(wirePurposes)) {
-          const descriptor = parseModelConnection({
-            version: 1,
-            id: 'connection',
-            workspace: 'workspace',
-            owner: 'user',
-            ownerId: 'user-1',
-            audience: 'deployment',
-            runtime,
-            auth: billing === 'none' ? 'none' : billing === 'plan' ? 'plan' : 'api-key',
-            billing,
-            purpose,
-            revision: 0,
-          });
-          const event = observed(byokDirect, {
-            billing,
-            purpose,
-            senderClaim: { runtime },
-          });
+          const event = observed(byokDirect, { billing, purpose, senderClaim: { runtime } });
           expect([billing, runtime, purpose, accepts(event)]).toEqual([
             billing,
             runtime,
             purpose,
-            descriptor.ok,
+            true,
           ]);
         }
       }
     }
+    // The descriptor knows each word. Which of them may combine is its own rule, not the wire's.
+    const descriptor = (changes: Json) =>
+      parseModelConnection({
+        version: 1,
+        id: 'connection',
+        workspace: 'workspace',
+        owner: 'user',
+        ownerId: 'user-1',
+        audience: 'deployment',
+        runtime: 'hosted',
+        auth: 'api-key',
+        billing: 'api-key',
+        purpose: 'model-inference',
+        revision: 0,
+        ...changes,
+      }).ok;
+    for (const billing of Object.keys(wireBillings)) {
+      const auth = billing === 'none' || billing === 'plan' ? billing : 'api-key';
+      expect([billing, descriptor({ billing, auth })]).toEqual([billing, true]);
+    }
+    for (const runtime of Object.keys(wireRuntimes)) expect(descriptor({ runtime })).toBe(true);
+    for (const purpose of Object.keys(wirePurposes)) expect(descriptor({ purpose })).toBe(true);
     for (const changes of [
       { billing: 'subscription' },
       { purpose: 'direct' },

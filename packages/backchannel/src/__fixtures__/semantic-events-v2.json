@@ -523,5 +523,55 @@
       "mediaType": "application/json",
       "byteLength": 64
     }
+  },
+  {
+    "version": 2,
+    "streamId": "model-observations",
+    "observedAt": "2026-01-01T00:00:00.000Z",
+    "identity": {
+      "run": {
+        "kind": "agent-run",
+        "scope": "fixture-app",
+        "id": "agent-run-1"
+      }
+    },
+    "eventId": "model-event-12",
+    "observationId": "dispatch-12",
+    "sequence": 12,
+    "phase": "committed",
+    "kind": "model",
+    "observation": {
+      "provider": "fixture-provider",
+      "model": "fixture-model",
+      "outcome": "succeeded",
+      "billing": "plan",
+      "purpose": "agent-harness",
+      "senderClaim": {
+        "runtime": "local"
+      },
+      "usage": {
+        "inputTokens": {
+          "source": "unknown"
+        },
+        "outputTokens": {
+          "source": "unknown"
+        },
+        "cachedInputTokens": {
+          "source": "unknown"
+        },
+        "reasoningTokens": {
+          "source": "unknown"
+        }
+      },
+      "quota": {
+        "unit": "percent",
+        "remaining": "62.5",
+        "window": {
+          "minutes": 300
+        },
+        "observedAt": "2026-01-01T00:00:00.000Z",
+        "resetsAt": "2026-01-01T05:00:00.000Z"
+      }
+    }
   }
 ]
