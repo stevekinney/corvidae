@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 
 /** A facade is emitted into the original graph so replacement modules share its instances. */
@@ -109,4 +109,45 @@ export function exampleFacadeSource(facade: ExampleFacade): string {
   const names = [...exports].toSorted();
   if (names.length > 0) statements.push(`export { ${names.join(', ')} } from ${specifier};`);
   return statements.join('\n');
+}
+
+/** Resolve only facade outputs whose dependency is the one the example graph actually used. */
+export function exampleFacadeOutputs(
+  index: DevelopmentFacades,
+  metadata: Bun.BuildMetafile,
+): Map<string, Map<string, string>> {
+  const inputs = new Map(
+    Object.entries(metadata.inputs).map(([path, value]) => [resolve(path), value]),
+  );
+  const outputs = new Map<string, string>();
+  for (const [output, detail] of Object.entries(metadata.outputs)) {
+    if (detail.entryPoint && output.endsWith('.js'))
+      outputs.set(resolve(detail.entryPoint), output.replace(/^\.\//, ''));
+  }
+  const result = new Map<string, Map<string, string>>();
+  for (const [example, facades] of index.examples) {
+    const original = inputs.get(example);
+    if (!original) continue;
+    const mapped = new Map<string, string>();
+    for (const [specifier, facade] of facades) {
+      const facadeInput = inputs.get(facade.path);
+      const output = outputs.get(facade.path);
+      if (!facadeInput || !output) break;
+      const targets = (input: typeof original) =>
+        input.imports
+          .filter((edge) => edge.original === specifier)
+          .map((edge) => resolve(edge.path))
+          .toSorted();
+      const originalTargets = targets(original);
+      const facadeTargets = targets(facadeInput);
+      if (
+        originalTargets.length === 0 ||
+        JSON.stringify(originalTargets) !== JSON.stringify(facadeTargets)
+      )
+        break;
+      mapped.set(specifier, output);
+    }
+    if (mapped.size === facades.size) result.set(example, mapped);
+  }
+  return result;
 }

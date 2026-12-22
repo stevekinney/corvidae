@@ -7,7 +7,7 @@ import { createApplication, type ServerHooks } from '@lostgradient/velveteen/ser
 import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
 import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
-import type { DevelopmentFacades } from './example-facades.ts';
+import { exampleFacadeOutputs, type DevelopmentFacades } from './example-facades.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
@@ -102,6 +102,9 @@ export function createNativeDocuments(
       shippedThemeValuesPlugin(loaderOptions?.themeValues),
     ]);
     let metadataOnlyExamples = new Set<string>();
+    let facadeOutputs:
+      | { browser: Map<string, Map<string, string>>; server: Map<string, Map<string, string>> }
+      | undefined;
     const sources = { browser: new Map<string, string>(), server: new Map<string, string>() };
     const inconsistentSources = new Set<string>();
     const generation = await buildProduction({
@@ -128,6 +131,12 @@ export function createNativeDocuments(
         sources[target].set(path, source);
       },
       onBuildMetadata({ browser, server }) {
+        if (development) {
+          facadeOutputs = {
+            browser: exampleFacadeOutputs(development.browser, browser),
+            server: exampleFacadeOutputs(development.server, server),
+          };
+        }
         const eligible = (metadata: Bun.BuildMetafile) => {
           const importers = new Map<string, Set<string>>();
           for (const [input, details] of Object.entries(metadata.inputs)) {
@@ -190,6 +199,7 @@ export function createNativeDocuments(
       assetRoutes: new Map(Object.entries(application.routes)),
       assets: new Set(generation.manifest.assets.map(({ url }) => url)),
       metadataOnlyExamples,
+      facadeOutputs,
       exampleSources: new Map(
         [...sources.browser].filter(
           ([path, source]) => !inconsistentSources.has(path) && sources.server.get(path) === source,
