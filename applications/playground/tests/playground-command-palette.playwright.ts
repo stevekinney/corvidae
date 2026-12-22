@@ -542,6 +542,16 @@ test.describe('390px viewport', () => {
     if (panel === null) throw new Error('The palette is not rendered.');
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+    const input = searchInput(page);
+    await input.fill('no such component');
+    const status = palette(page).getByRole('status');
+    await expect(status).toBeInViewport();
+    const field = await input.boundingBox();
+    const message = await status.boundingBox();
+    if (!field || !message)
+      throw new Error('The search field and empty state must both be visible.');
+    expect(message.y).toBeGreaterThanOrEqual(field.y + field.height);
+    expect(message.y - field.y - field.height).toBeLessThanOrEqual(field.height);
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
   });
