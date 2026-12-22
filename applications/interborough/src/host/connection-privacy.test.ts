@@ -79,22 +79,27 @@ async function planOf(
   workspace: Awaited<ReturnType<typeof sharedWorkspace>>,
   actor: string,
 ): Promise<string> {
-  const listed = (await workspace.operation(actor, 'list')).result as {
-    connections: { id: string; kind: string }[];
-  };
+  const answered = await workspace.operation(actor, 'list');
+  const listed = answered.result as { connections: { id: string; kind: string }[] };
   return listed.connections.find((connection) => connection.kind === 'plan')!.id;
 }
 
 describe('a caller without access to the plan', () => {
   test('is not told of a sign-in under way, or that the first model provider arrived', async () => {
     const workspace = await sharedWorkspace();
-    const attention = async () => (await readings(workspace, 'other-admin'))['attention'];
-    const status = async (actor: string) =>
-      (await workspace.call(actor, 'GET', '/host/chatgpt')).text;
+    const attention = async () => {
+      const read = await readings(workspace, 'other-admin');
+      return read['attention'];
+    };
+    const status = async (actor: string) => {
+      const answered = await workspace.call(actor, 'GET', '/host/chatgpt');
+      return answered.text;
+    };
     const before = { attention: await attention(), status: await status('other-admin') };
     expect(JSON.stringify(before.attention)).toContain('no-provider');
 
-    expect((await workspace.call('admin', 'POST', '/host/chatgpt/sign-in')).status).toBe(200);
+    const started = await workspace.call('admin', 'POST', '/host/chatgpt/sign-in');
+    expect(started.status).toBe(200);
     expect(await status('admin')).toContain('"pending":true');
     expect(await status('other-admin')).toBe(before.status);
 
@@ -105,9 +110,8 @@ describe('a caller without access to the plan', () => {
   test('reads the same before and after someone signs it in', async () => {
     const workspace = await sharedWorkspace();
     // A shared key, so that an agent with no list of models has a whole catalog to show.
-    const snapshot = JSON.parse((await workspace.call('admin', 'GET', '/host/providers')).text) as {
-      configurationRevision: string | null;
-    };
+    const answered = await workspace.call('admin', 'GET', '/host/providers');
+    const snapshot = JSON.parse(answered.text) as { configurationRevision: string | null };
     const connected = await workspace.call('admin', 'PUT', '/host/providers/anthropic', {
       apiKey: 'sk-test-connection-privacy',
       operationId: 'connect-privacy',
@@ -136,9 +140,8 @@ describe('a caller without access to the plan', () => {
 
     // The same after the holder disconnects.
     const planId = await planOf(workspace, 'admin');
-    expect(
-      (await workspace.operation('admin', 'disconnect', { connectionId: planId })).fault,
-    ).toBeUndefined();
+    const disconnected = await workspace.operation('admin', 'disconnect', { connectionId: planId });
+    expect(disconnected.fault).toBeUndefined();
     expect({
       administrator: await readings(workspace, 'other-admin'),
       member: await readings(workspace, 'bob'),
@@ -146,17 +149,15 @@ describe('a caller without access to the plan', () => {
     await workspace.signIn('admin');
 
     // An agent that names a plan model still opens for others, its model unavailable.
-    const rpc = async (actor: string, method: string, params: object) =>
-      JSON.parse(
-        (
-          await workspace.call(actor, 'POST', '/bureau/jsonrpc', {
-            jsonrpc: '2.0',
-            id: 1,
-            method,
-            params,
-          })
-        ).text,
-      ) as { result?: Record<string, unknown>; error?: unknown };
+    const rpc = async (actor: string, method: string, params: object) => {
+      const reply = await workspace.call(actor, 'POST', '/bureau/jsonrpc', {
+        jsonrpc: '2.0',
+        id: 1,
+        method,
+        params,
+      });
+      return JSON.parse(reply.text) as { result?: Record<string, unknown>; error?: unknown };
+    };
     // The holder does read it, so the comparison above compared something that changed.
     expect(JSON.stringify(await rpc('admin', 'bureau.agents.catalog', {}))).toContain('gpt-5');
     const written = await rpc('admin', 'bureau.agents.definitions.create', {

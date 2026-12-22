@@ -100,28 +100,31 @@ async function host(shared = true) {
     refuse: () => undefined,
     refuseWrites: () => undefined,
   }) as unknown as Record<string, Record<string, (request: Request) => Promise<Response>>>;
-  const remove = async (actor: string) =>
-    (
-      await routes['/host/chatgpt']!['DELETE']!(
-        new Request('http://127.0.0.1/host/chatgpt', {
-          method: 'DELETE',
-          headers: { 'x-actor': actor },
-        }),
-      )
-    ).status;
+  const remove = async (actor: string) => {
+    const response = await routes['/host/chatgpt']!['DELETE']!(
+      new Request('http://127.0.0.1/host/chatgpt', {
+        method: 'DELETE',
+        headers: { 'x-actor': actor },
+      }),
+    );
+    return response.status;
+  };
   const sharingKey = credentialKeyOf({
     ownerId: HOME,
     workspaceId: WORKSPACE,
     provider: 'connection-sharing',
     connectionId: 'sharing',
   });
-  const record = async () => (await store.read(sharingKey))?.value;
-  const read = async (actor: string) =>
-    (
-      await routes['/host/chatgpt']!['GET']!(
-        new Request('http://127.0.0.1/host/chatgpt', { headers: { 'x-actor': actor } }),
-      )
-    ).json() as Promise<{ signedIn: boolean }>;
+  const record = async () => {
+    const stored = await store.read(sharingKey);
+    return stored?.value;
+  };
+  const read = async (actor: string) => {
+    const response = await routes['/host/chatgpt']!['GET']!(
+      new Request('http://127.0.0.1/host/chatgpt', { headers: { 'x-actor': actor } }),
+    );
+    return response.json() as Promise<{ signedIn: boolean }>;
+  };
   return { connections, store, sharingKey, record, effects, signingOut, remove, read };
 }
 

@@ -13,7 +13,8 @@ describe('a workspace with members', () => {
     const { call, operation, run, responses, signIn } = workspace;
     await signIn('admin');
 
-    const listed = (await operation('admin', 'list')).result as {
+    const answered = await operation('admin', 'list');
+    const listed = answered.result as {
       connections: Array<{ id: string; ownership: string; access: string }>;
     };
     const plan = listed.connections.find((entry) => entry.ownership === 'personal')!;
@@ -22,7 +23,8 @@ describe('a workspace with members', () => {
     for (const actor of ['other-admin', 'bob']) {
       const seen = await operation(actor, 'list');
       expect(seen.text).not.toContain(plan.id);
-      expect((await operation(actor, 'get', { connectionId })).fault).toBe('NotFound');
+      const got = await operation(actor, 'get', { connectionId });
+      expect(got.fault).toBe('NotFound');
     }
     // The settings routes an administrator reaches are the holder's alone too.
     expect(await call('other-admin', 'POST', '/host/chatgpt/sign-in')).toMatchObject({
@@ -37,7 +39,8 @@ describe('a workspace with members', () => {
       status: 200,
       text: '{"available":true,"pending":false,"signedIn":false,"models":[]}',
     });
-    expect((await call('admin', 'GET', '/host/chatgpt')).text).toContain('"signedIn":true');
+    const held = await call('admin', 'GET', '/host/chatgpt');
+    expect(held.text).toContain('"signedIn":true');
     // Codex asks outside any run, so in a shared workspace it is never handed the plan.
     const codex = await call('other-admin', 'GET', '/host/codex');
     expect(codex.status).toBe(200);
@@ -63,8 +66,10 @@ describe('a workspace with members', () => {
     await run('other-admin');
     expect(responses()).toBe(2);
 
-    expect((await operation('bob', 'grants.revoke', toBob)).fault).toBe('Forbidden');
-    expect((await operation('admin', 'grants.revoke', toBob)).result).toEqual({ revoked: true });
+    const refusedRevoke = await operation('bob', 'grants.revoke', toBob);
+    expect(refusedRevoke.fault).toBe('Forbidden');
+    const revoked = await operation('admin', 'grants.revoke', toBob);
+    expect(revoked.result).toEqual({ revoked: true });
     await run('bob');
     expect(responses()).toBe(2);
     // Refusing a member spent nothing of the owner's selection.
@@ -75,31 +80,36 @@ describe('a workspace with members', () => {
     await operation('admin', 'grants.create', { ...toBob, permissions: ['use'] });
     expect(await call('admin', 'DELETE', '/host/chatgpt')).toMatchObject({ status: 200 });
     await signIn('admin');
-    expect((await operation('admin', 'grants.list', { connectionId })).result).toEqual({
-      grants: [],
-    });
+    const remaining = await operation('admin', 'grants.list', { connectionId });
+    expect(remaining.result).toEqual({ grants: [] });
     await run('bob');
     expect(responses()).toBe(3);
 
     // A holder who leaves cannot spend it, and an administrator may then disconnect it.
     workspace.directory.delete('admin');
-    expect((await operation('other-admin', 'disconnect', { connectionId })).result).toEqual({
-      disconnected: true,
-    });
+    const disconnected = await operation('other-admin', 'disconnect', { connectionId });
+    expect(disconnected.result).toEqual({ disconnected: true });
   });
 
   test('a shared key is removed under its remover’s identity, and never removed then refused', async () => {
     const workspace = await sharedWorkspace();
     const { call, operation, directory, lookups } = workspace;
     const remover = directory.get('other-admin')!;
-    const providers = async () =>
-      JSON.parse((await call('admin', 'GET', '/host/providers')).text) as {
+    const providers = async () => {
+      const answered = await call('admin', 'GET', '/host/providers');
+      return JSON.parse(answered.text) as {
         configurationRevision: string | null;
         providers: Array<{ name: string; hasKey: boolean }>;
       };
-    const revision = async () => (await providers()).configurationRevision;
-    const stored = async () =>
-      (await providers()).providers.find((entry) => entry.name === 'openai')!.hasKey;
+    };
+    const revision = async () => {
+      const current = await providers();
+      return current.configurationRevision;
+    };
+    const stored = async () => {
+      const current = await providers();
+      return current.providers.find((entry) => entry.name === 'openai')!.hasKey;
+    };
 
     // The membership ends after `survives` lookups of one removal, at each step of it in turn.
     let refused = 0;
@@ -110,7 +120,8 @@ describe('a workspace with members', () => {
         expectedRevision: await revision(),
       });
       expect(connected.status, connected.text).toBe(200);
-      const listed = (await operation('admin', 'list')).result as {
+      const answered = await operation('admin', 'list');
+      const listed = answered.result as {
         connections: Array<{ id: string; provider: string }>;
       };
       const connectionId = listed.connections.find((entry) => entry.provider === 'openai')!.id;

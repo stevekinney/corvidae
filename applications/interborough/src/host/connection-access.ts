@@ -452,11 +452,11 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     },
     /** The member `actor` is now, or `undefined` when their membership changed or ended. */
     async current(actor: WorkspaceMembership): Promise<WorkspaceMembership | undefined> {
-      const now = await member(actor.owner);
-      return now !== undefined &&
-        now.actorId === actor.actorId &&
-        now.membershipRevision === actor.membershipRevision
-        ? now
+      const live = await member(actor.owner);
+      return live !== undefined &&
+        live.actorId === actor.actorId &&
+        live.membershipRevision === actor.membershipRevision
+        ? live
         : undefined;
     },
     /**

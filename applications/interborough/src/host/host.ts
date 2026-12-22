@@ -1100,6 +1100,18 @@ function bureauAuthenticationOptions(
   };
 }
 
+/** The operations the host adds to the Bureau's: the connections', and an embedder's reviewed ones. */
+function contributedOperations(
+  connections: NonNullable<BureauHandlerOptions['operations']>,
+  reviewed: HostOptions['reviewedOperations'],
+): Pick<BureauHandlerOptions, 'operations' | 'reviewEffects'> {
+  if (reviewed === undefined) return { operations: connections };
+  return {
+    operations: [...connections, ...reviewed.operations],
+    reviewEffects: reviewed.reviewEffects,
+  };
+}
+
 async function attachReviewedWorker(
   held: Held,
   reviewed: HostOptions['reviewedOperations'],
@@ -2460,13 +2472,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     bureauHandler = createBureauHandler(bureau, {
       workspace,
       hiddenModels: connectionGate.hiddenModels,
-      operations: [
-        ...connectionGate.operations(),
-        ...(options.reviewedOperations?.operations ?? []),
-      ],
-      ...(options.reviewedOperations === undefined
-        ? {}
-        : { reviewEffects: options.reviewedOperations.reviewEffects }),
+      ...contributedOperations(connectionGate.operations(), options.reviewedOperations),
       // The local caller, unless the request carries a credential. With an A2A key configured
       // (COR-1904), a credential is checked against it, and A2A's JSON-RPC routes require one.
       ...bureauAuthenticationOptions(

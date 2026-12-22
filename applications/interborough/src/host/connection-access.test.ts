@@ -624,14 +624,14 @@ describe('use at dispatch', () => {
     const alice = home.directory.get('alice')!;
     await home.access.end(alice, home.plan);
     await home.access.end(alice, home.plan);
-    expect(await rejectionOf(home.access.end(home.directory.get('bob')!, home.plan))).toMatchObject(
-      { code: 'unknown' },
-    );
+    expect(await rejectionOf(home.access.end(home.directory.get('bob'), home.plan))).toMatchObject({
+      code: 'unknown',
+    });
   });
 
   test('refuses a run of the holder after a disconnect', async () => {
     const home = await sharedWith();
-    await home.access.end(home.directory.get('alice')!, home.plan);
+    await home.access.end(home.directory.get('alice'), home.plan);
     expect(await may(home, 'alice')).toBe(false);
   });
 
@@ -649,7 +649,7 @@ describe('use at dispatch', () => {
     [
       'a disconnect',
       async (home: Awaited<ReturnType<typeof sharedWith>>) =>
-        home.access.end(home.directory.get('alice')!, home.plan),
+        home.access.end(home.directory.get('alice'), home.plan),
     ],
     [
       'another sign-in',
@@ -758,8 +758,8 @@ describe('the record', () => {
 
       await make(home, 'bob');
       home.fault.write = step;
-      await rejectionOf(home.access.end(home.directory.get('alice')!, home.plan));
-      await home.access.end(home.directory.get('alice')!, home.plan);
+      await rejectionOf(home.access.end(home.directory.get('alice'), home.plan));
+      await home.access.end(home.directory.get('alice'), home.plan);
       await home.access.claim(home.plan, 'team:alice');
       expect(await home.access.mayUse(home.plan, 'team:bob')).toBe(false);
     },
@@ -768,7 +768,7 @@ describe('the record', () => {
   test('a disconnect takes no grant until the next sign-in, which revives none', async () => {
     const home = await workspace();
     await make(home, 'bob');
-    await home.access.end(home.directory.get('alice')!, home.plan);
+    await home.access.end(home.directory.get('alice'), home.plan);
     expect(await rejectionOf(make(home, 'carol'))).toMatchObject({ code: 'unknown' });
     await home.access.claim(home.plan, 'team:alice');
     expect(await home.access.listGrants(await alice(home), home.plan)).toEqual([]);
@@ -890,10 +890,11 @@ describe('the record', () => {
     const home = await workspace();
     const served = serve(home);
     const at = `/host/connections/${home.plan}`;
-    await home.access.end(home.directory.get('alice')!, home.plan);
+    await home.access.end(home.directory.get('alice'), home.plan);
     for (const actor of ['admin', 'bob']) {
       expect(await served.call(actor, 'GET', at), actor).toMatchObject({ status: 404 });
-      expect((await served.call(actor, 'GET', '/host/connections')).text).not.toContain(home.plan);
+      const listed = await served.call(actor, 'GET', '/host/connections');
+      expect(listed.text).not.toContain(home.plan);
     }
     // Disconnecting it answers as for a plan nobody signed in.
     expect(await served.call('admin', 'DELETE', at)).toMatchObject({ status: 404 });
@@ -916,7 +917,7 @@ describe('the record', () => {
       code: 'unreadable',
     });
     expect(
-      await rejectionOf(home.access.end(home.directory.get('alice')!, home.plan)),
+      await rejectionOf(home.access.end(home.directory.get('alice'), home.plan)),
     ).toMatchObject({
       code: 'unreadable',
     });

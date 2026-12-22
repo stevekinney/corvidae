@@ -252,12 +252,12 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
       inputSchema: z.strictObject({ connectionId }),
       outputSchema: z.strictObject({ grants: z.array(grantSummary) }),
       invoke: ({ input, principal }) =>
-        reading(principal, async (actor) => ({
-          grants: (await host().access.listGrants(actor, input.connectionId)).map((grant) => ({
-            ...grant,
-            permissions: [...grant.permissions],
-          })),
-        })),
+        reading(principal, async (actor) => {
+          const grants = await host().access.listGrants(actor, input.connectionId);
+          return {
+            grants: grants.map((grant) => ({ ...grant, permissions: [...grant.permissions] })),
+          };
+        }),
     }),
     defineOperation({
       ...served,

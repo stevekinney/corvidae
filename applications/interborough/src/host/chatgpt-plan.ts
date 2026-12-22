@@ -998,7 +998,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     // failure that spent an earlier choice stays spent until this one.
     try {
       await options.onSignedIn?.(attemptId, async () => {
-        const state = (await loadSession())?.state;
+        const session = await loadSession();
+        const state = session?.state;
         return state === 'signed-in' || state === 'plan-not-granted' || state === 'reauthorize';
       });
       await policy.select(connectionId);
