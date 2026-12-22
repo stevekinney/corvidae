@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3248",
+  "branch": "steve/cor-3248-shared-registry-adoption",
+  "checkedAt": "5c2e42ab9683f3f35dbf68ecfe50b667e7a71ec7",
+  "briefVersion": "f234af5f2672",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "pre-upgrade-home.integration.test.ts: three starts of plan+key, a saved plan selection, key-only, empty, unopenable and remote homes; home-credentials.test.ts interrupts every write and removal before and after"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "chatgpt-plan.test.ts overlapping host operations (COR-3248 AC2), including sign-out over a late renewal and a late list"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "chatgpt-plan.test.ts usage-limit, terminal renewal, policy and refused-before-sent cases with zero key requests; chatgpt-routes.test.ts; stop-line.test.ts; integration refusal and remote 403"
+    }
+  ]
+}

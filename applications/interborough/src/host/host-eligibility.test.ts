@@ -1,7 +1,7 @@
 /**
  * COR-3221: the host's eligibility policy over the shared provider admission. Every cell of the
  * matrix is judged by the status and catalog function (`decide`) and by the final gate
- * (`dispatch`), and the two must agree. Hosted modes here are policy simulations: no tenant, no
+ * (`bind`, then the bound admission's dispatch, as production calls it), and the two must agree. Hosted modes here are policy simulations: no tenant, no
  * network, no provider.
  */
 import type { CredentialStore } from '@lostgradient/chatgpt-sign-in';
@@ -17,6 +17,7 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
+import { callBound } from './host-eligibility.test-support.ts';
 import {
   createCredentialEligibilityStore,
   createHostEligibility,
@@ -329,9 +330,9 @@ async function evaluate(cell: Cell) {
   const decision = await eligibility.decide(cell.connection.id, workload);
   const readsAfterDecision = host.reads.length;
   let providerCalls = 0;
-  const gate = await eligibility.dispatch(cell.connection.id, workload, async (handle) => {
+  const gate = await callBound(eligibility, cell.connection.id, workload, async (credential) => {
     providerCalls += 1;
-    return handle.reveal();
+    return credential;
   });
   return { decision, gate, readsAfterDecision, providerCalls, reads: host.reads.length };
 }
@@ -378,23 +379,14 @@ describe('what the host confirms', () => {
       grants: ['worker-key'],
     });
     await eligibility.select('key');
-    let providerCalls = 0;
 
     const decision = await eligibility.decide('key', 'direct', {
       environment: 'user-installation',
     });
-    const gate = await eligibility.dispatch(
-      'key',
-      'direct',
-      async () => {
-        providerCalls += 1;
-      },
-      { environment: 'user-installation' },
-    );
+    const gate = await eligibility.admit('key', 'direct', { environment: 'user-installation' });
 
     expect(decision).toMatchObject({ eligible: false, reason: 'environment-mismatch' });
     expect(gate).toMatchObject({ ok: false, explanation: 'deployment' });
-    expect(providerCalls).toBe(0);
     expect(host.reads).toEqual([]);
   });
 
@@ -610,7 +602,7 @@ describe('the durable record', () => {
     const store = memoryStore();
     const first = harness(installedPlan, store);
     const spent = await first.eligibility.select('plan');
-    const failed = await first.eligibility.dispatch('plan', 'direct', async () => {
+    const failed = await callBound(first.eligibility, 'plan', 'direct', async () => {
       throw new Error('upstream said something with sk-secret-0123456789');
     });
     expect(failed).toMatchObject({ ok: false, reason: 'provider-failure' });
@@ -618,7 +610,7 @@ describe('the durable record', () => {
     const second = harness(installedPlan, store);
     const afterFailure = await second.eligibility.decide('plan', 'direct');
     let providerCalls = 0;
-    const retried = await second.eligibility.dispatch('plan', 'direct', async () => {
+    const retried = await callBound(second.eligibility, 'plan', 'direct', async () => {
       providerCalls += 1;
     });
     expect(afterFailure).toMatchObject({ eligible: false, reason: 'selection-blocked' });
@@ -638,7 +630,7 @@ describe('the durable record', () => {
     const { eligibility } = harness(installedPlan);
     await eligibility.select('plan');
 
-    const failed = await eligibility.dispatch('plan', 'direct', async () => {
+    const failed = await callBound(eligibility, 'plan', 'direct', async () => {
       throw new Error('Bearer sk-secret-0123456789');
     });
     const next = await eligibility.decide('plan', 'direct');
@@ -669,7 +661,7 @@ describe('the durable record', () => {
     const running = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
 
-    const pending = eligibility.dispatch('plan', 'direct', async () => {
+    const pending = callBound(eligibility, 'plan', 'direct', async () => {
       running.resolve();
       await release.promise;
       throw new Error('failed');
@@ -703,7 +695,7 @@ describe('the durable record', () => {
     };
     const failing = harness(installedPlan, unwritable);
 
-    const failed = await failing.eligibility.dispatch('plan', 'direct', async () => {
+    const failed = await callBound(failing.eligibility, 'plan', 'direct', async () => {
       throw new Error('failed');
     });
 
@@ -737,7 +729,7 @@ describe('removing an entitlement between discovery and dispatch', () => {
     };
     let providerCalls = 0;
 
-    const pending = eligibility.dispatch('key', 'direct', async () => {
+    const pending = callBound(eligibility, 'key', 'direct', async () => {
       providerCalls += 1;
     });
     await lookupStarted.promise;
@@ -757,7 +749,7 @@ describe('removing an entitlement between discovery and dispatch', () => {
     host.gate = () => reading.promise;
     let providerCalls = 0;
 
-    const pending = eligibility.dispatch('key', 'direct', async () => {
+    const pending = callBound(eligibility, 'key', 'direct', async () => {
       providerCalls += 1;
     });
     await waitUntil(() => host.reads.length === 1, { message: 'the credential read to start' });
@@ -778,7 +770,7 @@ describe('removing an entitlement between discovery and dispatch', () => {
     host.gate = () => reading.promise;
     let providerCalls = 0;
 
-    const pending = eligibility.dispatch('key', 'direct', async () => {
+    const pending = callBound(eligibility, 'key', 'direct', async () => {
       providerCalls += 1;
     });
     await waitUntil(() => host.reads.length === 1, { message: 'the credential read to start' });
@@ -800,7 +792,7 @@ describe('removing an entitlement between discovery and dispatch', () => {
     host.gate = () => reading.promise;
     let providerCalls = 0;
 
-    const pending = eligibility.dispatch('plan', 'direct', async () => {
+    const pending = callBound(eligibility, 'plan', 'direct', async () => {
       providerCalls += 1;
     });
     await waitUntil(() => host.reads.length === 1, { message: 'the credential read to start' });
@@ -809,5 +801,74 @@ describe('removing an entitlement between discovery and dispatch', () => {
 
     expect(await pending).toMatchObject({ ok: false, explanation: 'selection' });
     expect(providerCalls).toBe(0);
+  });
+});
+
+describe('a connection whose identifier changed (COR-3248)', () => {
+  const saved = {
+    version: 1,
+    generation: 3,
+    blocked: {},
+    selections: {
+      'chatgpt-plan': {
+        connectionId: 'chatgpt-plan',
+        selectionId: 'chatgpt-plan:3',
+        generation: 3,
+        mode: 'plan' as const,
+        billing: 'plan' as const,
+        accountId: 'account-1',
+      },
+    },
+  };
+
+  test('reads the selection saved under the older identifier as the new one’s, and rewrites nothing on a read', async () => {
+    const values = new Map<string, unknown>([['eligibility-state', saved]]);
+    let writes = 0;
+    const store = createCredentialEligibilityStore(
+      {
+        read: async (key) =>
+          values.has(key) ? { value: values.get(key), revision: 'r1' } : undefined,
+        write: async () => {
+          writes += 1;
+          return { ok: true, revision: 'r2' };
+        },
+      },
+      { renamed: { 'chatgpt-plan': 'connection-new' } },
+    );
+
+    const { state } = await store.read();
+
+    expect([...state.selections.keys()]).toEqual(['connection-new']);
+    expect(state.selections.get('connection-new')).toMatchObject({
+      connectionId: 'connection-new',
+      selectionId: 'connection-new:3',
+      accountId: 'account-1',
+    });
+    expect(writes).toBe(0);
+    expect(values.get('eligibility-state')).toBe(saved);
+  });
+
+  test('keeps a selection already saved under the new identifier', async () => {
+    const current = {
+      ...saved.selections['chatgpt-plan'],
+      connectionId: 'connection-new',
+    };
+    const store = createCredentialEligibilityStore(
+      {
+        read: async () => ({
+          value: {
+            ...saved,
+            selections: { ...saved.selections, 'connection-new': current },
+          },
+          revision: 'r1',
+        }),
+        write: async () => ({ ok: true, revision: 'r2' }),
+      },
+      { renamed: { 'chatgpt-plan': 'connection-new' } },
+    );
+
+    const { state } = await store.read();
+
+    expect(state.selections.get('connection-new')).toEqual(current);
   });
 });

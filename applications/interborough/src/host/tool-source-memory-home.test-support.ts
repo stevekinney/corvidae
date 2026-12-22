@@ -125,6 +125,7 @@ export function memoryHome(mode: 'local' | 'remote' = 'local') {
   const bungalow = {
     mode,
     workspaceId,
+    capabilities: { personalMachine: mode === 'local', sharedBetweenInstances: false },
     secretProvider: fixtureSecretProvider(workspaceId, state, mode === 'local'),
     configurationWriteCapability: mode === 'local' ? ('writable' as const) : ('read-only' as const),
     configurationLocation: '/home/configuration.json',

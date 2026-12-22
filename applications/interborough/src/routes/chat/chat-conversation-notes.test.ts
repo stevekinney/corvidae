@@ -3,6 +3,7 @@
  * says of its last run, what it stored, and what a live run announced, with a link that opens its
  * page inside the application.
  */
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -67,11 +68,11 @@ describe('a chat opened again', () => {
     { id: 'a2', role: 'assistant', content: 'Saved.' },
   ];
 
-  function open() {
+  function open(ended: Partial<typeof task> = {}) {
     restore = bureau(
       {
         'bureau.contexts.get': () => CONTEXT,
-        'bureau.tasks.list': () => ({ tasks: [task], nextPageToken: null }),
+        'bureau.tasks.list': () => ({ tasks: [{ ...task, ...ended }], nextPageToken: null }),
       },
       (url) => {
         if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages });
@@ -95,6 +96,18 @@ describe('a chat opened again', () => {
     expect(line).not.toBeNull();
     expect(line?.textContent).toContain('The reply stopped partway');
     expect(await findByRole('button', { name: 'Retry' })).not.toBeNull();
+  });
+
+  test('offers Retry, and no new sign-in, when the plan could only not be checked just then', async () => {
+    const message = 'Your ChatGPT plan could not be checked just now. Try again.';
+    const { container } = open({ finishReason: 'error', statusMessage: message });
+    const buttons = () =>
+      Array.from(container.querySelectorAll('button'), (button) => button.textContent.trim());
+    // The DOM is read directly: a failed query prints the whole document, which takes minutes here.
+    await waitUntil(() => container.textContent.includes(message));
+
+    expect(buttons()).toContain('Retry');
+    expect(buttons()).not.toContain('Sign in again');
   });
 
   test('says what the agent remembered, and the link opens its memory without leaving the app', async () => {
