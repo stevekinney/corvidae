@@ -26,6 +26,7 @@ import {
 import {
   CHROMA_GRID_STEPS,
   CHROMA_GRID_VERSION,
+  chromaGrid,
   inOutputGamut,
   largestPassingChroma,
   type OutputGamut,
@@ -201,6 +202,8 @@ export type SearchResult =
     };
 
 type Plan = {
+  /** Private scratch map for this synchronous search. Only the foreground changes. */
+  properties: Record<string, string>;
   affected: ContrastPairing[];
   /** Pairings measured before, keyed by id: a review stays a review, a pass must stay one. */
   before: Map<string, PairingResult>;
@@ -221,7 +224,7 @@ function planFor(input: SearchInput): Plan {
       measureAffected(pairing, input.properties, input.theme),
     ]),
   );
-  return { affected, before };
+  return { affected, before, properties: { ...input.properties } };
 }
 
 /** Every affected pairing must pass; an advisory floor only must not regress. */
@@ -250,9 +253,9 @@ function evaluateCandidate(
   candidate: RemediationCandidate,
   collect: PairingResult[] | null,
 ): boolean {
-  const properties = { ...input.properties, [input.property]: candidateCss(candidate) };
+  plan.properties[input.property] = candidateCss(candidate);
   for (const pairing of plan.affected) {
-    const result = measureAffected(pairing, properties, input.theme);
+    const result = measureAffected(pairing, plan.properties, input.theme);
     if (!acceptable(result, plan.before.get(pairing.id), pairing.id === input.findingPairingId)) {
       return false;
     }
@@ -282,8 +285,9 @@ function bestAlone(
 ): Blocker {
   const required = requiredFor(pairing);
   let best: number | null = null;
+  const properties = { ...input.properties };
   for (const candidate of points) {
-    const properties = { ...input.properties, [input.property]: candidateCss(candidate) };
+    properties[input.property] = candidateCss(candidate);
     const result = measureAffected(pairing, properties, input.theme);
     if (result.ratio !== null && (best === null || result.ratio > best)) best = result.ratio;
   }
@@ -310,27 +314,20 @@ export function searchForeground(input: SearchInput): SearchResult {
     };
   }
   const plan = planFor(input);
-  let best: { l: number; c: number; step: number; delta: number } | null = null;
-  for (const l of lightnessOrder(original.l)) {
-    const delta = Math.round(Math.abs(l - original.l) * 1e9);
-    // The color is kept before the lightness: once a candidate keeps the full chroma, nothing
-    // at a larger |ΔL| can beat it.
-    if (best !== null && best.step === CHROMA_GRID_STEPS && delta > best.delta) break;
-    // Only a larger grid step than the best so far can win, so smaller chromas are not measured.
-    const floor = best === null ? -1 : (original.c * best.step) / CHROMA_GRID_STEPS + 1e-12;
-    const found = largestPassingChroma(l, original.h, original.c, input.gamut, (color) => {
-      if (color.c <= floor) return false;
-      if (!inOutputGamut({ l: round(color.l, 5), c: round(color.c, 5), h: color.h }, input.gamut)) {
-        return false;
-      }
-      return evaluateCandidate(input, plan, roundedCandidate(color.l, color.c, original), null);
-    });
-    if (found === null) continue;
-    // Lightness order already puts the smaller |ΔL|, then the lower lightness, first, so at an
-    // equal grid step the first candidate found is the one kept.
-    if (best === null || found.step > best.step) {
-      best = { l, c: found.chroma, step: found.step, delta };
+  const lightnesses = lightnessOrder(original.l);
+  // Visit the unchanged grid in winner order. A full-chroma solution often exists,
+  // so most edits never need to measure the other hundred chroma levels.
+  let best: { l: number; c: number; step: number } | null = null;
+  for (const [index, c] of chromaGrid(original.c).entries()) {
+    for (const l of lightnesses) {
+      if (!inOutputGamut({ l, c, h: original.h }, input.gamut)) continue;
+      const candidate = roundedCandidate(l, c, original);
+      if (!inOutputGamut({ l: candidate.l, c: candidate.c, h: original.h }, input.gamut)) continue;
+      if (!evaluateCandidate(input, plan, candidate, null)) continue;
+      best = { l, c, step: CHROMA_GRID_STEPS - index };
+      break;
     }
+    if (best !== null || original.c === 0) break;
   }
   if (best === null) {
     const points = probePoints(input, original);
