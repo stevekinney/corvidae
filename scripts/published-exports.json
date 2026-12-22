@@ -561,6 +561,10 @@
         "./semantic-events": {
           "types": "./dist/semantic-events.d.ts",
           "default": "./dist/semantic-events.js"
+        },
+        "./worker-contracts": {
+          "types": "./dist/worker-contracts.d.ts",
+          "default": "./dist/worker-contracts.js"
         }
       }
     },
