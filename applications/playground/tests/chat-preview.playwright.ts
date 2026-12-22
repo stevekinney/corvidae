@@ -126,7 +126,11 @@ test('all discovered Chat states render individually at phone width', async ({ p
   const searchLabel = sheet.locator('label[for="chat-state-search"]');
   await expect(searchLabel).toBeVisible();
   const title = sheet.locator('.cinder-popover__sheet-title');
-  expect((await title.boundingBox())?.x).toBe((await searchLabel.boundingBox())?.x);
+  const titleBox = await title.boundingBox();
+  const labelBox = await searchLabel.boundingBox();
+  expect(titleBox).not.toBeNull();
+  expect(labelBox).not.toBeNull();
+  expect(titleBox?.x).toBe(labelBox?.x);
   // The keyboard and pointer journeys above cover the picker. Keep this inventory in
   // the page so tracing does not take a DOM snapshot for every menu selection.
   const results = await page.evaluate(async (ids) => {
