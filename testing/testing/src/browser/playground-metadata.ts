@@ -1,6 +1,5 @@
 import { existsSync, opendirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { browserChildEnvironment } from '../environment-configuration.ts';
 
 /** The real Playground reads generated manifests from its workspace dependency closure. */
 export const PLAYGROUND_METADATA_COMMAND = [
@@ -71,8 +70,9 @@ async function needsBatch(root: string, environment: NodeJS.ProcessEnv): Promise
 /** Batch cold analysis. Turbo still verifies each family and owns cache writes and downstream ordering. */
 export async function preparePlaygroundMetadata(
   repositoryRoot: string,
-  environment: NodeJS.ProcessEnv = browserChildEnvironment(),
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
+  const environment = { ...env };
   const batch = await needsBatch(repositoryRoot, environment);
   if (batch) {
     const generator = Bun.spawn(

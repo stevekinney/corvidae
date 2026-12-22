@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -40,7 +41,8 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     ).json();
     const launcher = 'testing/testing/src/browser/playground-metadata.ts';
     mkdirSync(join(root, 'testing/testing/src/browser'), { recursive: true });
-    symlinkSync(resolve(import.meta.dirname, '..', launcher), join(root, launcher));
+    // A standalone launcher must start without loading the parent workspace’s test configuration.
+    copyFileSync(resolve(import.meta.dirname, '..', launcher), join(root, launcher));
     const typecheck = tasks['@lostgradient/playground#typecheck'] ?? tasks.typecheck;
     writeFileSync(
       join(root, 'turbo.json'),
