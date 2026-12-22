@@ -76,7 +76,7 @@ export async function preparePlaygroundMetadata(
   const batch = await needsBatch(repositoryRoot, environment);
   if (batch) {
     const generator = Bun.spawn(
-      [process.execPath, 'components/core/scripts/ensure-cinder-generated.ts'],
+      [process.execPath, '--no-install', 'components/core/scripts/ensure-cinder-generated.ts'],
       {
         cwd: repositoryRoot,
         env: environment,
