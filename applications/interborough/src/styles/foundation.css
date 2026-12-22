@@ -88,7 +88,7 @@
     var(--weft-outlet-gutter),
     calc(
       100% - var(--weft-outlet-reading-width) - var(--weft-outlet-gutter) -
-        var(--weft-outlet-scrollbar, 0px)
+        var(--weft-outlet-scrollbar, 0rem)
     )
   );
 }
@@ -103,7 +103,7 @@
     var(--weft-outlet-gutter),
     calc(
       100% - var(--weft-outlet-content-width) - var(--weft-outlet-gutter) -
-        var(--weft-outlet-scrollbar, 0px)
+        var(--weft-outlet-scrollbar, 0rem)
     )
   );
 }
