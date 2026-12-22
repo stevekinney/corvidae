@@ -233,6 +233,8 @@
        column instead, so a label that wrapped ran into the next row. */
     flex: none;
     min-block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
+    /* Without block padding, taller system fonts need their full line box to stay in the row. */
+    line-height: normal;
     padding-block: 0;
   }
 

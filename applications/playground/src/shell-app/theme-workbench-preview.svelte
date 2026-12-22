@@ -509,6 +509,7 @@
     position: relative;
   }
   .sr-only {
+    font: inherit;
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
