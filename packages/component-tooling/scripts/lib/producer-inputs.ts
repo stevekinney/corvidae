@@ -257,6 +257,7 @@ export function tokenProducerInputs(
     ...files(join(tokens, 'scripts/tokens'), source, snapshot),
     ...existing(
       [
+        join(tokens, 'src/_internal/own-entry.ts'),
         join(tokens, 'package.json'),
         join(root, 'package.json'),
         join(root, 'bun.lock'),

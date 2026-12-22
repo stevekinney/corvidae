@@ -188,6 +188,7 @@
       "dependsOn": ["^transit"],
       "inputs": [
         "package.json",
+        "src/_internal/own-entry.ts",
         "src/tokens/**",
         "scripts/tokens/**",
         "!**/*.test.ts",

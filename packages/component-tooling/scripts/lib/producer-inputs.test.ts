@@ -159,6 +159,7 @@ test('producer discovery scopes source, examples and outputs to their owners', (
   const component = file('components/button/src/components/button/button.svelte');
   const example = file('components/examples/src/components/button/examples/basic.example.svelte');
   const output = file('components/button/.metadata/button/schema.json');
+  const helper = file('components/tokens/src/_internal/own-entry.ts');
   const token = file('components/tokens/src/tokens/source.json');
   const generated = file('components/tokens/src/tokens/registry.generated.json');
   const guidance = file('components/core/scripts/design-system/assets/brand-book.md');
@@ -170,6 +171,7 @@ test('producer discovery scopes source, examples and outputs to their owners', (
   expect(componentProducerInputs(root, core, true)).toContain(guidance);
   expect(componentProducerInputs(root, core, true)).toContain(archetype);
   expect(metadataOutputs(family)).toEqual([output]);
+  expect(tokenProducerInputs(root, tokens)).toContain(helper);
   expect(tokenProducerInputs(root, tokens)).toContain(token);
   expect(tokenProducerInputs(root, tokens)).not.toContain(generated);
 });

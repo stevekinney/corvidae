@@ -403,8 +403,10 @@ describe('startWatcher with watch events that carry no filename', () => {
   it('invalidates when any watched tree reports a change without naming the file', async () => {
     const { callbacks } = registerFakeWatchers();
     let unknown = false;
+    let tokenChanged = false;
     setViewRefresher(async (change) => {
       unknown = change.unknown;
+      tokenChanged = change.tokenChanged;
     });
     expect(callbacks.length).toBeGreaterThan(0);
 
@@ -415,6 +417,7 @@ describe('startWatcher with watch events that carry no filename', () => {
       expect(after).toBeGreaterThan(before);
       expect(getRebuildGeneration()).toBe(after);
       expect(unknown).toBe(true);
+      expect(tokenChanged).toBe(true);
     }
     setViewRefresher(null);
   });

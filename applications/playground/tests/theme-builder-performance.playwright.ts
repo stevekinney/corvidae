@@ -189,9 +189,9 @@ async function commitEdit(
     const root = pane.querySelector('iframe')!.contentDocument!.documentElement;
     const read = () => root.style.getPropertyValue(property).trim();
     const before = read();
-    const revision = pane.dataset.previewRevision;
+    const revision = pane.dataset['previewRevision'];
     const draft = document.querySelector<HTMLElement>('[data-testid="draft-ready"]')!;
-    const committed = Number(draft.dataset.draftRevision);
+    const committed = Number(draft.dataset['draftRevision']);
     const path = document.querySelector('[data-testid="selected-token-path"]')!.textContent.trim();
     const row = document.querySelector(`[data-token-path="${path}"] [data-testid="row-value"]`)!;
     const input = document.querySelector<HTMLInputElement>(field)!;
@@ -222,15 +222,15 @@ async function commitEdit(
     while (
       !apply.disabled ||
       document.querySelector('[data-testid="palette-drawing"]') ||
-      pane.dataset.previewRevision === revision ||
-      pane.dataset.previewApplied !== 'true' ||
+      pane.dataset['previewRevision'] === revision ||
+      pane.dataset['previewApplied'] !== 'true' ||
       document.querySelector('[data-testid="live-preview"]') ||
-      Number(draft.dataset.draftRevision) !== committed + 1 ||
+      Number(draft.dataset['draftRevision']) !== committed + 1 ||
       row.textContent?.trim() !== read()
     ) {
       if (performance.now() > deadline) {
         throw new Error(
-          `Did not commit ${path} = ${text}: draft ${committed} → ${draft.dataset.draftRevision}, row ${row.textContent}, preview ${read()}`,
+          `Did not commit ${path} = ${text}: draft ${committed} → ${draft.dataset['draftRevision']}, row ${row.textContent}, preview ${read()}`,
         );
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));

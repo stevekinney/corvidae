@@ -5,18 +5,9 @@
  * watcher, prepared metadata, preview fixture compilation and Bun HTTP lifecycle.
  */
 
-import { existsSync, type FSWatcher } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import type { FSWatcher } from 'node:fs';
+import { dirname, join } from 'node:path';
 
-import {
-  exampleCodeFromSource,
-  readExecutableExamples,
-} from '@lostgradient/component-tooling/scripts/lib/component-example-code.ts';
-import {
-  extractExampleMetadataFromSource,
-  readExampleMetadata,
-  requireExampleMetadata,
-} from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
 import { analyzeSharedComponent } from '@lostgradient/component-tooling/scripts/lib/shared-component-analysis.ts';
 import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import {
@@ -37,8 +28,6 @@ import {
 import { componentMatrix } from './component-matrix-axes.ts';
 import {
   CINDER_COMPONENT_SOURCE,
-  documentationComponentStylesheetUrl,
-  documentationExampleStylesheetUrls,
   examplePath,
   setComponentManifestOverride,
 } from './component-sources.ts';
@@ -48,10 +37,9 @@ import {
   discoverComponentDefinitions,
   discoverComponents,
   discoverExampleOwner,
-  discoverExamples,
   discoverSidebarComponents,
   invalidateDiscoveryCache,
-  scanComponentDefinitions,
+  refreshedComponentDefinitions,
   type DiscoveredComponent,
 } from './discover.ts';
 import {
@@ -69,10 +57,16 @@ import {
   setViewRefresher,
   startWatcher,
   waitForPendingRebuild,
+  type ViewChange,
 } from './file-watcher.ts';
 import { buildFixtureBundle, findFixtureArtifact } from './fixture-bundle.ts';
 import { findFixture, loadFixtureFile } from './fixture-loader.ts';
 import { notFound } from './http-responses.ts';
+import {
+  loadExampleMetadataUncached,
+  prepareLiveExamples,
+  type LiveExamples,
+} from './live-examples.ts';
 import {
   componentManifestCache,
   liveGeneratedFiles,
@@ -130,16 +124,11 @@ export const PORT = resolvePreferredPort();
 let startupReady = true;
 const liveSchemas = new Map<string, JsonValue>();
 const liveVariables = new Map<string, JsonValue>();
-const liveExamples = new Map<string, JsonValue>();
-const liveExampleSources = new Map<string, string>();
+let liveExamples: LiveExamples = { documents: new Map(), sources: new Map(), metadata: new Map() };
 const liveManifests = new Map<string, ComponentManifest>();
 let livePackageManifest:
   Awaited<ReturnType<typeof loadPackageManifestForDocumentation>> | undefined;
 let liveShippedThemeValues: Record<string, Record<string, string>> | undefined;
-const liveExampleMetadata = new Map<
-  string,
-  Awaited<ReturnType<typeof loadExampleMetadataUncached>>
->();
 let dependencyIndex: Map<string, Set<string>> | null = null;
 let tokenTypeSurfaces = new Map<string, string>();
 let refreshQueue: Promise<void> = Promise.resolve();
@@ -179,7 +168,7 @@ function tokenVariablesByOwner(registry: unknown): Map<string, string> {
 }
 
 function refreshChangedViews(
-  change: { paths: ReadonlySet<string>; unknown: boolean },
+  change: ViewChange,
   generation: number,
   requiresDocumentBuild: boolean,
 ) {
@@ -206,24 +195,6 @@ async function changedTokenSurfaces(
     else next.delete(path);
   }
   return { next, changed: tokenTypeInputs(paths, index, tokenTypeSurfaces, next) };
-}
-
-function hasStructuralChange(
-  paths: ReadonlySet<string>,
-  index: ReadonlyMap<string, ReadonlySet<string>>,
-  roots: readonly string[],
-): boolean {
-  return [...paths].some(
-    (path) =>
-      path.endsWith('.meta.json') ||
-      path.endsWith('/package.json') ||
-      (path.endsWith('.svelte') &&
-        (!index.has(path) || !existsSync(path)) &&
-        roots.some((root) => {
-          const parts = relative(root, path).split(sep);
-          return parts.length === 2 && parts[0] !== '..' && basename(path) === `${parts[0]}.svelte`;
-        })),
-  );
 }
 
 async function validateChangedSources(paths: ReadonlySet<string>): Promise<void> {
@@ -288,21 +259,20 @@ async function prepareTokenCandidate(tokenChanged: boolean, generation: number) 
 }
 
 async function performRefreshChangedViews(
-  change: { paths: ReadonlySet<string>; unknown: boolean },
+  change: ViewChange,
   generation: number,
   epoch: number,
   requiresDocumentBuild: boolean,
 ) {
-  let definitions = await discoverComponentDefinitions();
-  dependencyIndex ??= await componentDependencyIndex(definitions, REPOSITORY_ROOT);
-  const sources = [...new Set(definitions.map((definition) => definition.source))];
+  const currentDefinitions = await discoverComponentDefinitions();
+  dependencyIndex ??= await componentDependencyIndex(currentDefinitions, REPOSITORY_ROOT);
+  const sources = [...new Set(currentDefinitions.map((definition) => definition.source))];
   const roots = [...new Set(sources.flatMap((source) => source.exampleRoots()))];
-  const tokenChanged = [...change.paths].some(isTokenSource);
-  const tokenPaths = new Set([...change.paths].filter(isTokenSource));
-  const { next: nextTokenSurfaces, changed: changedTokenTypes } = await changedTokenSurfaces(
-    tokenPaths,
-    dependencyIndex,
-  );
+  const { tokenChanged } = change;
+  // A full refresh repopulates the surfaces from the new dependency index below.
+  const { next: nextTokenSurfaces, changed: changedTokenTypes } = change.unknown
+    ? { next: new Map<string, string>(), changed: new Set<string>() }
+    : await changedTokenSurfaces(new Set([...change.paths].filter(isTokenSource)), dependencyIndex);
   const analysisPaths = new Set(
     [...change.paths].filter(
       (path) =>
@@ -316,9 +286,12 @@ async function performRefreshChangedViews(
   const { generated, shippedThemeValues, registryOverride, changedTokenOwners } =
     await prepareTokenCandidate(tokenChanged, generation);
   let packageManifest = livePackageManifest;
-  const componentRoots = [...new Set(sources.flatMap((source) => source.componentRoots()))];
-  const structural = hasStructuralChange(change.paths, dependencyIndex, componentRoots);
-  if (structural) definitions = await scanComponentDefinitions();
+  const definitions = await refreshedComponentDefinitions(
+    currentDefinitions,
+    change,
+    dependencyIndex,
+  );
+  const structural = definitions !== currentDefinitions;
   if (structural) {
     const { buildManifest } =
       await import('@lostgradient/component-tooling/scripts/generate-manifest.ts');
@@ -345,12 +318,16 @@ async function performRefreshChangedViews(
   const schemas = new Map(liveSchemas);
   let matrixChanged = false;
   const variables = new Map(liveVariables);
-  const variableOwners = affectedVariableOwners(definitions, change.paths);
+  const variableOwners = change.unknown
+    ? new Set(names)
+    : affectedVariableOwners(definitions, change.paths);
   for (const owner of changedTokenOwners) variableOwners.add(owner);
-  const examples = new Map(liveExamples);
-  const exampleSources = new Map(liveExampleSources);
-  const exampleMetadata = new Map(liveExampleMetadata);
-  if ([...affected.other].some((path) => path.endsWith('.css'))) exampleMetadata.clear();
+  const nextExamples = await prepareLiveExamples(
+    liveExamples,
+    definitions,
+    affected,
+    requiresDocumentBuild,
+  );
   const updated = new Map<string, ComponentManifest>();
   const nextIndex = new Map([...dependencyIndex].map(([path, owners]) => [path, new Set(owners)]));
   if (structural) {
@@ -361,10 +338,12 @@ async function performRefreshChangedViews(
     }
     for (const name of schemas.keys()) if (!active.has(name)) schemas.delete(name);
     for (const name of variables.keys()) if (!active.has(name)) variables.delete(name);
-    for (const name of examples.keys()) if (!active.has(name)) examples.delete(name);
-    for (const name of exampleMetadata.keys()) if (!active.has(name)) exampleMetadata.delete(name);
-    for (const key of exampleSources.keys())
-      if (!active.has(key.split('/')[0]!)) exampleSources.delete(key);
+    for (const name of nextExamples.documents.keys())
+      if (!active.has(name)) nextExamples.documents.delete(name);
+    for (const name of nextExamples.metadata.keys())
+      if (!active.has(name)) nextExamples.metadata.delete(name);
+    for (const key of nextExamples.sources.keys())
+      if (!active.has(key.split('/')[0]!)) nextExamples.sources.delete(key);
   }
   for (const name of names) {
     const definition = definitions.find((entry) => entry.name === name);
@@ -411,104 +390,6 @@ async function performRefreshChangedViews(
       variables.set(name, result.variables);
     }
   }
-  for (const [name, scenarios] of affected.examples) {
-    const definition = definitions.find((entry) => entry.name === name);
-    if (!definition) {
-      throw new Error(`Unknown example owner ${name}`);
-    }
-    for (const scenario of scenarios) {
-      const file = Bun.file(examplePath(definition.source, name, scenario));
-      const key = `${name}/${scenario}`;
-      if (await file.exists()) exampleSources.set(key, await file.text());
-      else exampleSources.delete(key);
-    }
-    const previousMetadata = exampleMetadata.get(name);
-    if (previousMetadata) {
-      const allScenarios = await discoverExamples(name);
-      const entries = new Map(
-        previousMetadata.examples.map((example) => [example.scenario, example]),
-      );
-      for (const scenario of scenarios) {
-        if (!allScenarios.includes(scenario)) entries.delete(scenario);
-        else
-          entries.set(scenario, {
-            scenario,
-            ...extractExampleMetadataFromSource(exampleSources.get(`${name}/${scenario}`)!),
-          });
-      }
-      const componentStylesheetUrl = documentationComponentStylesheetUrl(definition.source, name);
-      const componentStylesheetUrls = [
-        ...documentationExampleStylesheetUrls(definition.source, name, allScenarios),
-        ...(componentStylesheetUrl === null ? [] : [componentStylesheetUrl]),
-      ].filter((url, index, urls) => urls.indexOf(url) === index);
-      exampleMetadata.set(name, {
-        componentStylesheetUrls,
-        examples: allScenarios.map((scenario) => {
-          const entry = entries.get(scenario);
-          if (!entry) throw new Error(`Missing example metadata for ${name}/${scenario}`);
-          return entry;
-        }),
-      });
-    }
-    const path = join(dirname(definition.source.manifestPath), name, 'examples.json');
-    const stored = Bun.file(path);
-    const current = examples.has(name)
-      ? examples.get(name)
-      : (await stored.exists())
-        ? await stored.json()
-        : null;
-    if (current === null) {
-      const value =
-        readExecutableExamples(
-          dirname(definition.filePath),
-          name,
-          definition.importPath,
-          '../../../../packages/component-tooling/src/schemas/examples.schema.json',
-          dirname(examplePath(definition.source, name, [...scenarios][0]!)),
-        ) ?? null;
-      if (!isJsonValue(value)) throw new Error(`Invalid examples for ${name}`);
-      examples.set(name, value);
-      continue;
-    }
-    if (
-      !isJsonValue(current) ||
-      !current ||
-      Array.isArray(current) ||
-      typeof current !== 'object' ||
-      !Array.isArray(current['examples']) ||
-      typeof current['$schema'] !== 'string'
-    )
-      throw new Error(`Invalid examples for ${name}`);
-    const entries = [...current['examples']];
-    let scenarioStructureChanged = false;
-    for (const scenario of scenarios) {
-      const source = exampleSources.get(`${name}/${scenario}`);
-      const position = entries.findIndex(
-        (entry) =>
-          entry && typeof entry === 'object' && !Array.isArray(entry) && entry['id'] === scenario,
-      );
-      if (position < 0 || source === undefined) {
-        scenarioStructureChanged = true;
-        break;
-      }
-      entries[position] = {
-        id: scenario,
-        ...requireExampleMetadata(source, `${name}/${scenario}`),
-        code: exampleCodeFromSource(source, `${name}/${scenario}`),
-      };
-    }
-    const value = scenarioStructureChanged
-      ? (readExecutableExamples(
-          dirname(definition.filePath),
-          name,
-          definition.importPath,
-          current['$schema'],
-          dirname(examplePath(definition.source, name, [...scenarios][0]!)),
-        ) ?? null)
-      : { ...current, examples: entries };
-    if (!isJsonValue(value)) throw new Error(`Invalid examples for ${name}`);
-    examples.set(name, value);
-  }
   const exportNames = new Map(
     packageManifest?.components.map((entry) => [entry.id, entry.exportName]) ?? [],
   );
@@ -550,12 +431,7 @@ async function performRefreshChangedViews(
   livePackageManifest = packageManifest;
   if (packageManifest !== undefined)
     setComponentManifestOverride(CINDER_COMPONENT_SOURCE, packageManifest);
-  liveExamples.clear();
-  for (const [name, value] of examples) liveExamples.set(name, value);
-  liveExampleSources.clear();
-  for (const [name, value] of exampleSources) liveExampleSources.set(name, value);
-  liveExampleMetadata.clear();
-  for (const [name, value] of exampleMetadata) liveExampleMetadata.set(name, value);
+  liveExamples = nextExamples;
   if (manifestCache !== null) {
     const active = new Set(definitions.map((definition) => definition.name));
     const manifests = manifestCache
@@ -697,9 +573,11 @@ async function getStandaloneManifests(): Promise<ComponentManifest[]> {
 
 async function loadExampleMetadata(componentName: string) {
   if (!isLiveReloadAdvertised()) return loadExampleMetadataUncached(componentName);
-  const cached = liveExampleMetadata.get(componentName);
+  const cached = liveExamples.metadata.get(componentName);
   if (cached) return cached;
   const generation = getRebuildGeneration();
+  const cache = liveExamples;
+  const epoch = viewEpoch;
   const result = await loadExampleMetadataUncached(componentName);
   const definition = await discoverComponentDefinition(componentName);
   const sources =
@@ -714,42 +592,17 @@ async function loadExampleMetadata(componentName: string) {
               ] as const,
           ),
         );
-  if (generation === getRebuildGeneration() && !hasPendingRebuild()) {
-    liveExampleMetadata.set(componentName, result);
+  if (
+    cache === liveExamples &&
+    epoch === viewEpoch &&
+    generation === getRebuildGeneration() &&
+    !hasPendingRebuild()
+  ) {
+    liveExamples.metadata.set(componentName, result);
     for (const [scenario, source] of sources)
-      liveExampleSources.set(`${componentName}/${scenario}`, source);
+      liveExamples.sources.set(`${componentName}/${scenario}`, source);
   }
   return result;
-}
-
-async function loadExampleMetadataUncached(componentName: string) {
-  const componentDefinition = await discoverComponentDefinition(componentName);
-  const scenarios = await discoverExamples(componentName);
-  const componentStylesheetUrl =
-    componentDefinition === undefined
-      ? null
-      : documentationComponentStylesheetUrl(componentDefinition.source, componentName);
-  // Every example lives in the shared playground tree, including extracted
-  // Chat and Editor pages, so its Cinder imports need opt-in sidecars too.
-  // The documented package's own stylesheet remains additive.
-  const componentStylesheetUrls = [
-    ...(componentDefinition === undefined
-      ? []
-      : documentationExampleStylesheetUrls(componentDefinition.source, componentName, scenarios)),
-    ...(componentStylesheetUrl === null ? [] : [componentStylesheetUrl]),
-  ].filter((stylesheetUrl, index, urls) => urls.indexOf(stylesheetUrl) === index);
-  const examples =
-    componentDefinition === undefined
-      ? []
-      : await Promise.all(
-          scenarios.map(async (scenario) => {
-            const filePath = examplePath(componentDefinition.source, componentName, scenario);
-            const meta = await readExampleMetadata(filePath);
-            return { scenario, ...meta };
-          }),
-        );
-
-  return { componentStylesheetUrls, examples };
 }
 
 async function loadNativeComponent(
@@ -806,7 +659,7 @@ async function buildValidatedComponentDocumentation(
     {
       schema: liveSchemas.get(componentName),
       variables: liveVariables.get(componentName),
-      examples: liveExamples.get(componentName),
+      examples: liveExamples.documents.get(componentName),
     },
   );
   const validationErrors = validateComponentDocumentationPayload(documentation);
@@ -1050,7 +903,7 @@ async function handleFixturePageRoute(url: URL, componentName: string): Promise<
 async function handleExampleSrcRoute(componentName: string, scenario: string): Promise<Response> {
   if (!isSafeSegment(componentName) || !isSafeSegment(scenario)) return notFound();
   const cachedSource = isLiveReloadAdvertised()
-    ? liveExampleSources.get(`${componentName}/${scenario}`)
+    ? liveExamples.sources.get(`${componentName}/${scenario}`)
     : undefined;
   if (cachedSource !== undefined)
     return exampleSnippetResponse(cachedSource, `${componentName}/${scenario}`);
@@ -1250,11 +1103,11 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
     setViewRefresher(null);
     liveSchemas.clear();
     liveVariables.clear();
-    liveExamples.clear();
-    liveExampleSources.clear();
+    liveExamples.documents.clear();
+    liveExamples.sources.clear();
     liveManifests.clear();
     liveGeneratedFiles.clear();
-    liveExampleMetadata.clear();
+    liveExamples.metadata.clear();
     dependencyIndex = null;
     tokenTypeSurfaces.clear();
     livePackageManifest = undefined;

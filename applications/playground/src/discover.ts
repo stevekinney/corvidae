@@ -7,7 +7,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 
 import { componentSources, exampleDirectory, type ComponentSource } from './component-sources.ts';
 /**
@@ -140,6 +140,36 @@ export async function scanComponentDefinitions(): Promise<DiscoveredComponent[]>
 
   assertUniqueComponentSlugs(definitions);
   return definitions.toSorted((left, right) => left.name.localeCompare(right.name));
+}
+
+function hasStructuralChange(
+  paths: ReadonlySet<string>,
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+  roots: readonly string[],
+): boolean {
+  return [...paths].some(
+    (path) =>
+      path.endsWith('.meta.json') ||
+      path.endsWith('/package.json') ||
+      (path.endsWith('.svelte') &&
+        (!index.has(path) || !existsSync(path)) &&
+        roots.some((root) => {
+          const parts = relative(root, path).split(sep);
+          return parts.length === 2 && parts[0] !== '..' && basename(path) === `${parts[0]}.svelte`;
+        })),
+  );
+}
+
+/** Scan a candidate inventory without invalidating the published one until refresh succeeds. */
+export async function refreshedComponentDefinitions(
+  current: DiscoveredComponent[],
+  change: { paths: ReadonlySet<string>; unknown: boolean },
+  index: ReadonlyMap<string, ReadonlySet<string>>,
+): Promise<DiscoveredComponent[]> {
+  const roots = componentSources().flatMap((source) => source.componentRoots());
+  return change.unknown || hasStructuralChange(change.paths, index, roots)
+    ? scanComponentDefinitions()
+    : current;
 }
 
 /** Return every component together with the package that owns it. */

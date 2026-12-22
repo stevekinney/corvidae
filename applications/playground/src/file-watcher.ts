@@ -69,6 +69,7 @@ const pendingExampleNames = new Set<string>();
 const pendingPaths = new Set<string>();
 let pendingUnknownChange = false;
 type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
+export type ViewChange = InvalidatedChange & { tokenChanged: boolean };
 const tokenRoot = join(REPOSITORY_ROOT, 'components/tokens');
 const tokenSources = join(tokenRoot, 'src/tokens');
 const tokenOutputs = new Set(tokenProducerOutputs(tokenRoot));
@@ -100,7 +101,7 @@ export function isDecisionsSource(path: string): boolean {
 type StagedDocuments = { publish: () => Promise<void> | undefined; discard: () => Promise<void> };
 let refreshViews:
   | ((
-      change: InvalidatedChange,
+      change: ViewChange,
       generation: number,
       requiresDocumentBuild: boolean,
     ) => Promise<StagedDocuments | void>)
@@ -211,7 +212,12 @@ export function scheduleRebuild(scope: ChangeScope, path?: string): void {
     for (const changedPath of change.paths) unsettledPaths.add(changedPath);
     unsettledUnknown ||= change.unknown;
     const generation = getRebuildGeneration();
-    const snapshot = { paths: new Set(unsettledPaths), unknown: unsettledUnknown };
+    const snapshot: ViewChange = {
+      paths: new Set(unsettledPaths),
+      unknown: unsettledUnknown,
+      // An unnamed event can come from the token tree, including during a failed refresh.
+      tokenChanged: unsettledUnknown || [...unsettledPaths].some(isTokenSource),
+    };
     const refresher = refreshViews;
     const revision = refresherRevision;
     const refresh = (async () => {

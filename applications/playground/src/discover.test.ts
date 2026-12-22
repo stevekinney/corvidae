@@ -21,6 +21,7 @@ import {
   discoverExamples,
   discoverSidebarComponents,
   invalidateDiscoveryCache,
+  refreshedComponentDefinitions,
   scanComponentDefinitions,
 } from './discover.ts';
 import { readPreparedComponentFacts } from './prepared-component-facts.ts';
@@ -28,6 +29,7 @@ import {
   SYNTHETIC_COMPONENT_NAMES,
   SYNTHETIC_COMPONENTS,
   useSyntheticSources,
+  withSourceFiles,
   type SyntheticSources,
 } from './synthetic-component-sources.test-support.ts';
 
@@ -181,6 +183,20 @@ describe('discoverSidebarComponents', () => {
 // ---------------------------------------------------------------------------
 
 describe('scanComponentDefinitions', () => {
+  it('stages additions and removals after an unnamed edit while keeping the current inventory intact', async () => {
+    const current = await discoverComponentDefinitions();
+    const change = { paths: new Set<string>(), unknown: true };
+    const added = await withSourceFiles(
+      synthetic.cinder,
+      { 'added/added.svelte': '<p>New</p>' },
+      () => refreshedComponentDefinitions(current, change, new Map()),
+    );
+    expect(added.map(({ name }) => name)).toContain('added');
+    expect(await discoverComponentDefinitions()).toBe(current);
+    const removed = await refreshedComponentDefinitions(added, change, new Map());
+    expect(removed).toEqual(current);
+  });
+
   async function coreFilePaths(): Promise<string[]> {
     const definitions = await scanComponentDefinitions();
     return definitions
@@ -207,7 +223,7 @@ describe('scanComponentDefinitions', () => {
           component.source.id === 'cinder' && component.filePath.startsWith(synthetic.coreRoot),
       )
       .map((component) => component.name);
-    expect(namesFromPaths).toEqual(SYNTHETIC_COMPONENTS.cinder);
+    expect(namesFromPaths).toEqual([...SYNTHETIC_COMPONENTS.cinder]);
     expect(namesFromPaths).toEqual(ownComponents);
   });
 

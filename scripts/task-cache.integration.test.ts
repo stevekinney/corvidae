@@ -1241,6 +1241,7 @@ function droppedGenericInputs(tasks: TaskInputs): Record<string, string[]> {
     const generic = distinctTokenProducer
       ? [
           'package.json',
+          'src/_internal/own-entry.ts',
           'src/tokens/**',
           'scripts/tokens/**',
           '$TURBO_ROOT$/packages/component-tooling/scripts/lib/prettier-resolution.ts',
