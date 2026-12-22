@@ -88,7 +88,9 @@ export function revalidateAfterBody(request: Request, revalidate: () => Promise<
       },
     }),
   );
-  return new Request(request, { method: request.method, body });
+  // A runtime that follows the Fetch Standard refuses a stream body without `duplex`.
+  const init = { method: request.method, body, duplex: 'half' as const };
+  return new Request(request, init);
 }
 
 /**

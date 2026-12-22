@@ -62,7 +62,10 @@ describe("a hosted caller's panel tool call", () => {
         body: list,
       });
       written.push(await response.text());
-      written.push(JSON.stringify(await host.bureau.internals.auditTrail?.query({})));
+      const records = await host.bureau.internals.auditTrail?.query({});
+      expect(records).not.toEqual([]);
+      expect(records).toBeDefined();
+      written.push(JSON.stringify(records));
       expect(written.join('\n')).not.toContain(assertion.split('.')[2]!);
     } finally {
       for (const spy of spies) spy.mockRestore();
