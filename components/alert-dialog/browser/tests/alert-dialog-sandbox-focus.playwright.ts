@@ -20,7 +20,7 @@ for (const framed of [true, false]) {
     page.on('console', (message) => {
       if (/autofocus/i.test(message.text())) diagnostics.push(message.text());
     });
-    const route = fixtureRoute('alert-dialog');
+    const route = `${fixtureRoute('alert-dialog')}&destructive`;
     let target: Frame = page.mainFrame();
     if (framed) target = await sandboxedFixtureFrame(page, new URL(route, baseURL).href);
     else await page.goto(route, { waitUntil: 'load' });

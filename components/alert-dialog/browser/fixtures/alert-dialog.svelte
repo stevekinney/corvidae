@@ -5,6 +5,8 @@
   let open = $state(false);
   let destructiveOpen = $state(false);
   let lastAction = $state('');
+  // Opt-in by query, so the default fixture and its baselines stay as they are (COR-3353).
+  const showDestructive = new URLSearchParams(globalThis.location.search).has('destructive');
 </script>
 
 <Button onclick={() => (open = true)}>Open alert dialog</Button>
@@ -17,8 +19,10 @@
   onAcknowledge={() => {}}
 />
 
-<Button variant="danger" onclick={() => (destructiveOpen = true)}>Delete project</Button>
-<p data-testid="alert-last-action">{lastAction}</p>
+{#if showDestructive}
+  <Button variant="danger" onclick={() => (destructiveOpen = true)}>Delete project</Button>
+  <p data-testid="alert-last-action">{lastAction}</p>
+{/if}
 
 <AlertDialog
   bind:open={destructiveOpen}
