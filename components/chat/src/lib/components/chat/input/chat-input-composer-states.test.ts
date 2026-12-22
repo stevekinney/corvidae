@@ -71,10 +71,10 @@ describe('empty and ready (C1, C2)', () => {
 
   test('the elevated box and the quiet empty Send are drawn by the composer styles', async () => {
     const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
-    // COR-2327 AC2: a shadow, a large radius and no outline; a ready draft fills Send, and the box's
-    // edge says nothing of it.
+    // The empty composer needs the standard field edge even against a matching surface.
+    // The shadow and large radius retain the elevated treatment.
     expect(source).toMatch(
-      /\.chat-input\s*\{[^}]*border: 1px solid transparent;[^}]*border-radius: var\(--_chat-input-radius\);[^}]*box-shadow: var\(--cinder-shadow-md\);/,
+      /\.chat-input\s*\{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-control-border\);[^}]*border-radius: var\(--_chat-input-radius\);[^}]*box-shadow: var\(--cinder-shadow-md\);/,
     );
     expect(source).toContain('--_chat-input-radius: calc(var(--cinder-radius-lg) * 2);');
     // C2 (COR-2724) replaces that for a ready draft only: the accent border and a ring of one and a
