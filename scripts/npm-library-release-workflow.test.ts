@@ -278,18 +278,18 @@ test('a later dispatch on an older commit cannot displace a newer green commit',
 
 test('the same selected revision supplies packing, consumer testing and registry verification', () => {
   const selected = '${{ needs.source.outputs.sha }}';
-  expect(jobs.source.outputs?.sha).toBe('${{ steps.select.outputs.sha }}');
+  expect(jobs.source.outputs?.['sha']).toBe('${{ steps.select.outputs.sha }}');
   expect(jobs.source.permissions).toEqual({ contents: 'read', actions: 'read' });
   for (const stage of [jobs.package, jobs['test-package'], jobs.verify]) {
     expect(stage.needs).toContain('source');
-    expect(stage.steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.ref).toBe(
-      selected,
-    );
+    expect(
+      stage.steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.['ref'],
+    ).toBe(selected);
   }
   expect(jobs.publish.needs).toContain('source');
-  expect(jobs.publish.env?.RELEASE_SOURCE).toBe(selected);
-  expect(jobs.package.env?.RELEASE_SOURCE).toBe(selected);
+  expect(jobs.publish.env?.['RELEASE_SOURCE']).toBe(selected);
+  expect(jobs.package.env?.['RELEASE_SOURCE']).toBe(selected);
   expect(
-    jobs.publish.steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.ref,
+    jobs.publish.steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.['ref'],
   ).toBe('${{ github.sha }}');
 });
