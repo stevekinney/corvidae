@@ -680,12 +680,14 @@ export function focusDialogBodyUnlessAutofocused(options: {
       rootNode instanceof Document || rootNode instanceof ShadowRoot
         ? rootNode.activeElement
         : document.activeElement;
+    // A consumer's `autofocus` wins over `data-cinder-initial-focus`, which the dialog presets
+    // use because a browser blocks `autofocus` in a cross-origin frame and says so (COR-3353).
     const autofocusTarget =
       dialogElement.querySelector<HTMLElement>('[autofocus]') ??
       Array.from(dialogElement.querySelectorAll<HTMLElement>('*')).find(
         (element) => element.autofocus,
       ) ??
-      null;
+      dialogElement.querySelector<HTMLElement>('[data-cinder-initial-focus]');
     if (autofocusTarget) {
       // Fresh open: `showModal()` already honoured the autofocused child, and
       // anything focused INSIDE the dialog since then is legitimate — never

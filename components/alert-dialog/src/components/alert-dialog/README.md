@@ -25,7 +25,7 @@ The key distinction between AlertDialog and ConfirmDialog is _who initiates_ the
 
 ## Choosing something else
 
-- User-initiated destructive actions (including high-impact ones like "Delete workspace" or "Remove all collaborators") — use [`ConfirmDialog`](../../../../confirm-dialog/src/components/confirm-dialog/README.md). Even when the action is irreversible or affects other people, Escape is a valid "never mind" because the _user_ chose to open the dialog. ConfirmDialog's cancel-button autofocus is the right affordance.
+- User-initiated destructive actions (including high-impact ones like "Delete workspace" or "Remove all collaborators") — use [`ConfirmDialog`](../../../../confirm-dialog/src/components/confirm-dialog/README.md). Even when the action is irreversible or affects other people, Escape is a valid "never mind" because the _user_ chose to open the dialog. ConfirmDialog's first focus on Cancel is the right affordance.
 - Rich body content (markup, lists, multiple paragraphs) — `description` is a plain-text string. For rich body, compose [`Modal`](../../../../modal/src/components/modal/README.md) with `role="alertdialog"` directly (see Modal's `role` prop documentation for the required companion props).
 - Non-blocking notifications — use a toast or inline alert that does not interrupt the flow.
 
