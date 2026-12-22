@@ -1046,12 +1046,51 @@ try {
     await $`node ${workerVerificationFile}`.cwd(consumer);
     await $`bun ${workerVerificationFile}`.cwd(consumer);
 
+    const accountingSpecifier = packageName + '/accounting';
+    const accountingImports = new Bun.Transpiler({ loader: 'js' }).scanImports(
+      await Bun.file(join(consumer, 'node_modules', packageName, 'dist/accounting.js')).text(),
+    );
+    if (accountingImports.some(({ path }) => !path.startsWith('./accounting-'))) {
+      throw new Error('The installed accounting entry must depend only on its own siblings');
+    }
+    const accountingVerificationFile = join(consumer, 'verify-accounting.mjs');
+    await Bun.write(
+      accountingVerificationFile,
+      `
+      import { deepStrictEqual, ok } from 'node:assert';
+      import { readFile } from 'node:fs/promises';
+      import {
+        accountingVectors,
+        expectedAccountingSteps,
+        replayAccountingVector,
+      } from ${JSON.stringify(accountingSpecifier + '-testing')};
+
+      const packageDirectory = new URL('./node_modules/' + ${JSON.stringify(packageName)} + '/', import.meta.url);
+      const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+      for (const name of ['budget-transition-vectors-v1', 'accounting-extension-vectors-v1']) {
+        const path = 'src/__fixtures__/' + name + '.json';
+        ok(readme.includes('](' + path + ')'), 'Missing installed README fixture link to ' + path);
+        const { vectors } = JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+        const exported = accountingVectors.filter((vector) => vector.source === name);
+        deepStrictEqual(exported.map(({ id }) => id), vectors.map(({ id }) => id));
+      }
+      for (const vector of accountingVectors) {
+        deepStrictEqual(replayAccountingVector(vector), expectedAccountingSteps(vector), vector.id);
+      }
+      console.log('Installed accounting entries replayed every packaged vector.');
+    `,
+    );
+    await $`node ${accountingVerificationFile}`.cwd(consumer);
+    await $`bun ${accountingVerificationFile}`.cwd(consumer);
+
     for (const browserSpecifier of [
       packageName,
       packageName + '/client',
       semanticSpecifier,
       revision2Specifier,
       workerSpecifier,
+      accountingSpecifier,
+      accountingSpecifier + '-testing',
     ]) {
       const browserEntry = join(consumer, 'browser.js');
       await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);

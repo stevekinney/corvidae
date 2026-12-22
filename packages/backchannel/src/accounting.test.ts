@@ -250,7 +250,7 @@ describe('refusals', () => {
       { balance: { held: MAXIMUM_ACCOUNTING_AMOUNT, debited: MAXIMUM_ACCOUNTING_AMOUNT } },
     ],
   ] as const)('%s for %o, with nothing to write', (reason, overrides) => {
-    const result = applyReservationTransition(input(overrides as Partial<AccountingInput>));
+    const result = applyReservationTransition(input(overrides));
     expect(result).toMatchObject({
       outcome: 'refused',
       reason,

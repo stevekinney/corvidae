@@ -18,11 +18,70 @@ Declare `"@lostgradient/backchannel": "workspace:*"` in the consuming workspace'
 - `@lostgradient/backchannel/semantic-events-v2` defines revision 2 of that format, the reader for both revisions, and how a producer opts in. It imports `zod` and the `semantic-events` entry only.
 - `@lostgradient/backchannel/worker-contracts` defines the versioned Worker registration, capability, heartbeat and session-record shapes that a Weft worker and a Temporal Activity host share, with strict parsers and the generation, sequence and freshness rules. It imports `zod` only. See [Worker contracts](documentation/worker-contracts.md) and the [version 1 Worker pairing fixture](src/__fixtures__/worker-pairing-v1.json).
 - `@lostgradient/backchannel/worker-testing` runs enrollment and dispatch conformance scenarios against a Worker host you supply, and exports sample version 1 payloads. It imports no test runner, engine or database. See [Conformance](documentation/worker-contracts.md#conformance).
+- `@lostgradient/backchannel/accounting` is one pure function that decides a budget reservation transition for any ledger. It imports `zod` and its sibling modules only. See [Reservation accounting](#reservation-accounting).
+- `@lostgradient/backchannel/accounting-testing` holds the public conformance vectors of the accounting entry and a helper that replays them. It imports no test runner.
 - `@lostgradient/backchannel/testing` is test support shared with the packages that build on the layer.
 
 ## How It Works
 
 `defineOperation` builds an operation from a Zod input and output schema. `createOperationHandler` takes a list of operations and the `host` they read, and returns a fetch handler with `upgrade` and `websocket` properties for a host that can accept a WebSocket. The handler owns authentication, access policy, fault mapping, cursor replay, CORS and the discovery documents. The host supplies what the layer does not know: a `FaultPolicy` for its own error classes and its strict-fault setting, the title and version of its documents, and an encoder if it serves MessagePack.
+
+## Reservation accounting
+
+`applyReservationTransition` takes the prior state and one command and returns the next state with the signed change of the held and debited totals, or a refusal. It reads no clock, storage, network or credential and changes no argument. A consumer stores what an `applied` result returns:
+
+```ts
+import {
+  applyReservationTransition,
+  type AccountingBalance,
+  type AccountingCommand,
+  type AccountingEvidence,
+  type AccountingReceipt,
+  type AccountingReservation,
+} from '@lostgradient/backchannel/accounting';
+
+type Stored = {
+  balance: AccountingBalance;
+  reservation: AccountingReservation | null;
+  priorReceipt: AccountingReceipt | null;
+};
+
+export function decide(stored: Stored, command: AccountingCommand, evidence: AccountingEvidence) {
+  const result = applyReservationTransition({
+    policy: 'terminal-release',
+    limit: '1000000',
+    unit: { kind: 'tokens' },
+    ...stored,
+    command,
+    evidence,
+  });
+  // Commit `balance`, `reservation` and `receipt` in one conditional write; otherwise write nothing.
+  return result;
+}
+```
+
+The caller keeps every duty the function cannot do:
+
+- Authenticate the request, and judge its receipt or override. `evidence` is the caller's own verdict, `verified-by-authority` or `claimed-by-request`, and is never read from the request. A no-charge receipt must also rule out a later dispatch.
+- Scope the reservation and balance to the right tenant and budget, and keep reservation identifiers unique. Pass the reservation found by the command's reservation or request identifier.
+- Store each `receipt` under its (`requestId`, `transitionId`) and pass the one stored under the command's identity as `priorReceipt`, not the latest one. Without it a repeat is refused, never charged again.
+- Commit the new balance, reservation and receipt atomically, conditional on what was read, and retry from a fresh read.
+
+A command is `reserve`, `mark-uncertain`, `settle` or `release`. Its whole content is the identity of its transition; for a reservation, put whatever else identifies the request in `binding`. Every amount is a decimal string of at most 38 digits with no sign, padding, fraction or exponent, and no total may pass 38 nines. A missing usage is not zero usage: `settle` requires `debit`.
+
+The `policy` has no default. Under `terminal-release`, settled and released are final, so usage that arrives after a release is refused. `late-settlement` also lets a verified `settle` apply to a released reservation: it charges once, sets `late` and leaves the held total unchanged. `overrun` is how far a charge passes the reserved amount, including a late one.
+
+| Command | No reservation | `reserved` | `uncertain` | `settled` | `released` |
+| --- | --- | --- | --- | --- | --- |
+| `reserve` | `reserved`, or `capacity` | `identity-conflict` | `identity-conflict` | `identity-conflict` | `identity-conflict` |
+| `mark-uncertain` | `unknown-reservation` | `uncertain` | `invalid-state` | `invalid-state` | `invalid-state` |
+| `settle`, `terminal-release` | `unknown-reservation` | `settled` | `settled` | `invalid-state` | `invalid-state` |
+| `settle`, `late-settlement` | `unknown-reservation` | `settled` | `settled` | `invalid-state` | `settled`, late |
+| `release` | `unknown-reservation` | `released` | `released` | `invalid-state` | `invalid-state` |
+
+A repeat of a stored transition identity with the same content is `replayed`: the original decision with no change, even though the revision has moved on. Different content under that identity is `identity-conflict`. Otherwise a wrong `expectedRevision` is `stale-revision`, judged before the state. `settle` and `release` without verified evidence are `unverified-evidence`, and an override without it is `override-not-authorized`. The other refusals are `invalid-input`, `invalid-amount`, `amount-out-of-range`, `unit-mismatch` and `inconsistent-state`, the last when the held total is smaller than the reservation's own hold.
+
+Expiry, billing periods, budget hierarchies, caps on reservations in flight and usage without a reservation belong to the host. The public vectors are [the shared budget vectors](src/__fixtures__/budget-transition-vectors-v1.json) and [the late settlement and malformed input vectors](src/__fixtures__/accounting-extension-vectors-v1.json). `accounting-testing` exports both with `replayAccountingVector` and `expectedAccountingSteps`.
 
 ## Semantic events
 
