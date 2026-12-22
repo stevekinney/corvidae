@@ -149,7 +149,7 @@
 >
   {#each renderGroups as group (group.key)}
     {#each group.entries as renderEntry (renderEntry.entry.id)}
-      {@const entry = renderEntry.entry}
+      {const entry = $derived(renderEntry.entry)}
       {#snippet markerContent()}
         {#if customMarker}
           {@render customMarker(entry)}

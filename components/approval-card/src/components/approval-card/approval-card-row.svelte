@@ -262,7 +262,9 @@
         {/if}
       </div>
       {#if !collapsed}
-        {@const hasToolFact = facts.some((fact) => fact.label.trim().toLowerCase() === 'tool')}
+        {const hasToolFact = $derived(
+          facts.some((fact) => fact.label.trim().toLowerCase() === 'tool'),
+        )}
         <p class="cinder-approval-card__line">
           <span class="cinder-approval-card__line-tool">
             <span class="cinder-approval-card__line-facts"

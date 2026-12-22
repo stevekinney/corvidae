@@ -210,8 +210,8 @@
           {:else if typeof item.definition === 'function'}
             {@render item.definition()}
           {:else if item.definition.type === 'editable'}
-            {@const editable = item.definition}
-            {@const rowKey = item.id ?? item.term}
+            {const editable = $derived(item.definition)}
+            {const rowKey = $derived(item.id ?? item.term)}
             {#if openKey === rowKey}
               <!-- The editor is a group named for the term; Escape closes it through the Escape stack. -->
               <div
@@ -242,10 +242,12 @@
               </button>
             {/if}
           {:else if item.definition.type === 'timestamp'}
-            {@const timestamp = readTimestamp(
-              item.definition.value,
-              item.definition.locale ?? 'en-US',
-              item.definition.timeZone ?? 'UTC',
+            {const timestamp = $derived(
+              readTimestamp(
+                item.definition.value,
+                item.definition.locale ?? 'en-US',
+                item.definition.timeZone ?? 'UTC',
+              ),
             )}
             {#if timestamp.valid}
               <time
@@ -274,7 +276,7 @@
               />
             </span>
           {:else}
-            {@const tags = item.definition}
+            {const tags = $derived(item.definition)}
             <span class="cinder-description-list__tags">
               {#if tags.tags.length > 0}
                 <ul class="cinder-description-list__tag-list" aria-label={item.term}>

@@ -135,8 +135,8 @@
       </p>
     {/if}
     {#if missing && chosen !== undefined}
-      {@const sentence = copy.missing(chosen.key)}
-      {@const parts = splitAroundKey(sentence, chosen.key)}
+      {const sentence = $derived(copy.missing(chosen.key))}
+      {const parts = $derived(splitAroundKey(sentence, chosen.key))}
       <p class="cinder-schema-form__secret-warning" role="status">
         {#if parts === undefined}
           {sentence}

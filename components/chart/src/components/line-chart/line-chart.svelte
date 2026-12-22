@@ -238,10 +238,11 @@
         <title id="{rootId}-svg-title">{label}</title>
         <g transform={`translate(${model.geometry.marginLeft}, ${model.geometry.marginTop})`}>
           {#each model.yTicks as tick, index (tick)}
-            {@const tickY =
+            {const tickY = $derived(
               model.geometry.plotHeight -
-              ((tick - model.yDomain[0]) / (model.yDomain[1] - model.yDomain[0])) *
-                model.geometry.plotHeight}
+                ((tick - model.yDomain[0]) / (model.yDomain[1] - model.yDomain[0])) *
+                  model.geometry.plotHeight,
+            )}
             <line
               class="cinder-line-chart__gridline"
               x1="0"
@@ -291,7 +292,9 @@
           {#if mark}
             {#each model.normalizedSeries as item (item.id)}
               {#if !hiddenSeriesIds.includes(item.id)}
-                {@const sourceSeries = series.find((candidate) => candidate.id === item.id)}
+                {const sourceSeries = $derived(
+                  series.find((candidate) => candidate.id === item.id),
+                )}
                 {#if sourceSeries}
                   {@render mark({
                     series: sourceSeries,

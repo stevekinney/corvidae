@@ -1880,8 +1880,8 @@
     {@attach observeHeaderSize}
   >
     {#each renderedColumns as column (column.key)}
-      {@const sortItem = getColumnSortModelItem(column.key)}
-      {@const sortPriority = getColumnSortPriority(column.key)}
+      {const sortItem = $derived(getColumnSortModelItem(column.key))}
+      {const sortPriority = $derived(getColumnSortPriority(column.key))}
       <div
         id={getHeaderCellId(column.key)}
         class="cinder-data-grid__header-cell"
@@ -1982,11 +1982,11 @@
     {@attach delegateBodyEvents}
   >
     {#each renderedRows as renderedRow (renderedRow.keyedRow.rowKey)}
-      {@const keyedRow = renderedRow.keyedRow}
-      {@const row = keyedRow.row}
-      {@const rowId = keyedRow.rowId}
-      {@const rowDomId = keyedRow.rowDomId}
-      {@const rowIndex = renderedRow.visualRowIndex}
+      {const keyedRow = $derived(renderedRow.keyedRow)}
+      {const row = $derived(keyedRow.row)}
+      {const rowId = $derived(keyedRow.rowId)}
+      {const rowDomId = $derived(keyedRow.rowDomId)}
+      {const rowIndex = $derived(renderedRow.visualRowIndex)}
       <div
         class={classNames('cinder-data-grid__row', getRowClass(row, rowIndex))}
         role="row"
@@ -1998,17 +1998,19 @@
         style={getRowStyle(renderedRow)}
       >
         {#each renderedColumns as column (column.key)}
-          {@const value = getDataGridColumnValue(row, column)}
-          {@const cellId = getCellId(rowDomId, column.key)}
-          {@const cellCoordinates = { rowId: rowDomId, columnKey: column.key }}
-          {@const isSelectedCell = selectionState.isCellSelected(cellCoordinates)}
-          {@const isAnchorCell = selectionState.isAnchorCell(cellCoordinates)}
-          {@const editCellIdentity = { rowKey: rowDomId, columnKey: column.key }}
-          {@const isEditingCell = editModel.isEditing(editCellIdentity)}
-          {@const isSearchMatchCell =
-            search && searchMatchKeys.has(getCellCoordinateKey(cellCoordinates))}
-          {@const isCurrentSearchMatchCell =
-            search && currentSearchMatchKey === getCellCoordinateKey(cellCoordinates)}
+          {const value = $derived(getDataGridColumnValue(row, column))}
+          {const cellId = $derived(getCellId(rowDomId, column.key))}
+          {const cellCoordinates = $derived({ rowId: rowDomId, columnKey: column.key })}
+          {const isSelectedCell = $derived(selectionState.isCellSelected(cellCoordinates))}
+          {const isAnchorCell = $derived(selectionState.isAnchorCell(cellCoordinates))}
+          {const editCellIdentity = $derived({ rowKey: rowDomId, columnKey: column.key })}
+          {const isEditingCell = $derived(editModel.isEditing(editCellIdentity))}
+          {const isSearchMatchCell = $derived(
+            search && searchMatchKeys.has(getCellCoordinateKey(cellCoordinates)),
+          )}
+          {const isCurrentSearchMatchCell = $derived(
+            search && currentSearchMatchKey === getCellCoordinateKey(cellCoordinates),
+          )}
           <div
             id={cellId}
             class={classNames(
@@ -2037,7 +2039,9 @@
             style={getCellStyle(column)}
           >
             {#if isEditingCell && !column.cell}
-              {@const editType = resolveDataGridEditType(column.editType, editModel.originalValue)}
+              {const editType = $derived(
+                resolveDataGridEditType(column.editType, editModel.originalValue),
+              )}
               <Input
                 id={getEditingInputId(editCellIdentity)}
                 type={editType}

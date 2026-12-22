@@ -401,7 +401,7 @@
 
   <div bind:this={columnsElement} class="cinder-kanban-board__columns" role="list">
     {#each visualColumns as column, columnIndex (invalidKeys ? `${column.id}-${columnIndex}` : column.id)}
-      {@const columnContext = makeColumnContext(column, columnIndex)}
+      {const columnContext = $derived(makeColumnContext(column, columnIndex))}
       <section
         class="cinder-kanban-board__column"
         role="listitem"
@@ -478,19 +478,24 @@
               {#if shouldRenderCrossColumnPlaceholder(columnIndex, cardIndex)}
                 {@render dropPlaceholder()}
               {/if}
-              {@const cardKey = getCardKey(currentCard)}
-              {@const original = cardLocations.get(cardKey) ?? null}
-              {@const itemLabel = getCardLabel(
-                currentCard,
-                original?.column ?? column,
-                original?.cardIndex ?? cardIndex,
+              {const cardKey = $derived(getCardKey(currentCard))}
+              {const original = $derived(cardLocations.get(cardKey) ?? null)}
+              {const itemLabel = $derived(
+                getCardLabel(
+                  currentCard,
+                  original?.column ?? column,
+                  original?.cardIndex ?? cardIndex,
+                ),
               )}
-              {@const isLifted =
-                cardController.phase === 'lifted' && cardController.liftedKey === cardKey}
-              {@const isDropTarget = Boolean(
-                cardTarget &&
-                cardTarget.columnIndex === columnIndex &&
-                cardTarget.cardIndex === cardIndex,
+              {const isLifted = $derived(
+                cardController.phase === 'lifted' && cardController.liftedKey === cardKey,
+              )}
+              {const isDropTarget = $derived(
+                Boolean(
+                  cardTarget &&
+                  cardTarget.columnIndex === columnIndex &&
+                  cardTarget.cardIndex === cardIndex,
+                ),
               )}
               <SortableItem
                 item={currentCard}
@@ -503,12 +508,8 @@
                 class="cinder-kanban-board__card"
               >
                 {#snippet children()}
-                  {@const cardContext = makeCardContext(
-                    column,
-                    columnIndex,
-                    cardIndex,
-                    isLifted,
-                    isDropTarget,
+                  {const cardContext = $derived(
+                    makeCardContext(column, columnIndex, cardIndex, isLifted, isDropTarget),
                   )}
                   <div
                     class="cinder-kanban-board__card-content"
