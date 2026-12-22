@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { MemoryStorage } from '@lostgradient/storage';
 import { encode, KEYS } from '@lostgradient/weft';
 
 import { HOOK_KEY_PREFIX } from './hooks/hook-store.ts';
@@ -15,6 +16,7 @@ import {
   ALICE,
   BOB,
   DEPLOYMENT,
+  EDITOR_KEYS,
   type EditorWorld,
   openEditorWorld,
   person,
@@ -181,6 +183,86 @@ describe('a workflow file’s schedule', () => {
     const state = await storedScheduleState(engine, id);
     await engine.storage.put(KEYS.schedule(id), encode({ ...state, ...change }));
     expect(await world.editorOf({ kind: 'schedule', id })).toEqual(UNKNOWN);
+  });
+});
+
+/** A source that reports, at each delete, the editor records still stored; it can refuse one. */
+function watched<TKind extends 'agent' | 'workflow'>(kind: TKind, stored: () => Promise<string[]>) {
+  const memory = createMemoryDefinitionSource(kind, kind === 'agent' ? { tools: {} } : {});
+  const deletes: string[][] = [];
+  let refusing = false;
+  const source: typeof memory.source = {
+    ...memory.source,
+    delete: async (...parameters: Parameters<typeof memory.source.delete>) => {
+      deletes.push(await stored());
+      if (refusing) {
+        refusing = false;
+        throw new Error('the delete failed');
+      }
+      return memory.source.delete(...parameters);
+    },
+  };
+  return { ...memory, source, deletes, refuseNext: () => (refusing = true) };
+}
+
+describe('deleting a file', () => {
+  const stored = (kind: string) => (storage: MemoryStorage) => () =>
+    Array.fromAsync(storage.scan(`${EDITOR_KEYS}${kind}:`), ([key]) => key);
+
+  it('drops an agent’s editor before the file goes, and keeps it when it stays', async () => {
+    const storage = new MemoryStorage();
+    const agentSource = watched('agent', stored('agent')(storage));
+    const world = await start({ storage, agentSource });
+    const { agents } = world.bureau;
+    await agents.create('researcher', agentDefinition(), { savedBy: ALICE });
+    const expectedHash = (await agents.detail('researcher'))!.definitionHash!;
+    agentSource.refuseNext();
+    const refused = await rejectionOf(agents.delete('researcher', { expectedHash }));
+    expect(refused).toBeInstanceOf(Error);
+    expect(await world.editorOf({ kind: 'agent', id: 'researcher' })).toEqual(person(ALICE));
+    await agents.delete('researcher', { expectedHash });
+    expect(agentSource.deletes).toEqual([[], []]);
+  });
+
+  it('drops a workflow’s editor before the file goes, and keeps it when it stays', async () => {
+    const storage = new MemoryStorage();
+    const workflowSource = watched('workflow', stored('workflow')(storage));
+    const world = await start({ storage, workflowSource });
+    const workflows = world.bureau.workflows!;
+    await workflows.create('digest', workflowDefinition('digest'), { actor: ALICE });
+    const expectedHash = (await workflows.get('digest'))!.hash!;
+    workflowSource.refuseNext();
+    const refused = await rejectionOf(workflows.delete('digest', { expectedHash }));
+    expect(refused).toBeInstanceOf(Error);
+    expect(await world.editorOf({ kind: 'workflow', id: 'digest' })).toEqual(person(ALICE));
+    await workflows.delete('digest', { expectedHash });
+    expect(workflowSource.deletes).toEqual([[], []]);
+  });
+});
+
+describe('content changed back after stops', () => {
+  it('names nobody for a schedule', async () => {
+    const world = await start();
+    const { schedules } = world.bureau;
+    const bob = { actor: { principal: BOB } };
+    const summary = await schedules.create(
+      { agentName: 'writer', input: 'x', spec: '1h' },
+      { actor: { principal: ALICE } },
+    );
+    world.stopRecording();
+    await schedules.update(summary!.id, { spec: '2h' }, bob);
+    await schedules.update(summary!.id, { spec: '1h' }, bob);
+    expect(await world.editorOf({ kind: 'schedule', id: summary!.id })).toEqual(UNKNOWN);
+  });
+
+  it('names nobody for a hook', async () => {
+    const world = await start();
+    const hooks = world.bureau.hooks!;
+    const hook = await hooks.create({ ...hookInput, principal: ALICE });
+    world.stopRecording();
+    await hooks.update(hook.id, { events: ['run.error'], principal: BOB });
+    await hooks.update(hook.id, { events: hookInput.events, principal: BOB });
+    expect(await world.editorOf({ kind: 'hook', id: hook.id })).toEqual(UNKNOWN);
   });
 });
 
