@@ -51,7 +51,12 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
           transit: tasks.transit,
           types: tasks.types,
           '@lostgradient/playground#typecheck': typecheck,
-          '@lostgradient/playground#dev': tasks['@lostgradient/playground#dev'],
+          // The fixture's dev command checks the manifest and exits. Keep the real task's
+          // prerequisites and cache policy without reserving a server slot in serial CI.
+          '@lostgradient/playground#dev': {
+            ...tasks['@lostgradient/playground#dev'],
+            persistent: false,
+          },
           '@lostgradient/playground#prepare:metadata':
             tasks['@lostgradient/playground#prepare:metadata'],
           metadata: {
