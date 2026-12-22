@@ -347,7 +347,7 @@
     <SearchField
       id="theme-builder-token-filter"
       aria-labelledby="theme-builder-token-filter-label"
-      placeholder="Search by name or property"
+      placeholder="Name or CSS property"
       size="sm"
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}

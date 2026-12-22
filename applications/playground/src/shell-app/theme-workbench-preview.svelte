@@ -249,24 +249,26 @@
         <Segment value="light">Light</Segment>
         <Segment value="dark">Dark</Segment>
       </SegmentedControl>
-      <SegmentedControl
-        id="theme-builder-motion"
-        label="Motion"
-        selectionMode="single"
-        density="toolbar"
-        spacing="compact"
-        overflow="select"
-        value={workbench.requestedContext.motion}
-        onValueChange={(next) =>
-          workbench.setContext({
-            colorMode: workbench.requestedContext.colorMode,
-            motion: next as ThemePreviewMotion,
-          })}
-      >
-        {#each THEME_PREVIEW_MOTIONS as motion (motion)}
-          <Segment value={motion}>{MOTION_LABELS[motion]}</Segment>
-        {/each}
-      </SegmentedControl>
+      <div class="preview__motion">
+        <SegmentedControl
+          id="theme-builder-motion"
+          label="Motion"
+          selectionMode="single"
+          density="toolbar"
+          spacing="compact"
+          overflow="select"
+          value={workbench.requestedContext.motion}
+          onValueChange={(next) =>
+            workbench.setContext({
+              colorMode: workbench.requestedContext.colorMode,
+              motion: next as ThemePreviewMotion,
+            })}
+        >
+          {#each THEME_PREVIEW_MOTIONS as motion (motion)}
+            <Segment value={motion}>{MOTION_LABELS[motion]}</Segment>
+          {/each}
+        </SegmentedControl>
+      </div>
     </div>
   </div>
   {#snippet findToggle()}
@@ -398,6 +400,13 @@
     align-items: start;
     gap: 8px;
   }
+  /* Motion measures its parent to choose between segments and a select. Give it only the
+     space left beside Color mode, and the full width when it wraps onto a row of its own. */
+  .preview__motion {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
   @media (min-width: 768px) and (max-width: 1199.98px) and (max-height: 680px) {
     .preview__bar {
       padding: 12px;
@@ -408,8 +417,10 @@
     }
     .preview__context {
       flex: 1 1 100%;
-      flex-wrap: wrap;
       min-width: 0;
+    }
+    .preview__motion {
+      flex-basis: 8rem;
     }
     .preview__stage .preview__frame {
       min-height: 8rem;
