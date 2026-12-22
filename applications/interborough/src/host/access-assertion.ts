@@ -66,6 +66,7 @@ type AccessKeyLookup =
 
 /** The team's signing keys, by key identifier. */
 export type AccessSigningKeys = {
+  /** Looks up a signing key and distinguishes an unknown identifier from an unavailable key set. */
   find(keyIdentifier: string): Promise<AccessKeyLookup>;
 };
 
