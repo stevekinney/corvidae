@@ -9,13 +9,13 @@
 import { createPublicKey, verify as verifySignature, type KeyObject } from 'node:crypto';
 
 /** How long a fetched key set is trusted before it is fetched again. */
-export const ACCESS_KEYS_MAXIMUM_AGE_MILLISECONDS = 60 * 60 * 1000;
+const ACCESS_KEYS_MAXIMUM_AGE_MILLISECONDS = 60 * 60 * 1000;
 
 /**
  * The least time between two fetches of the key set. A token naming an unknown key forces a fetch,
  * and anybody can write such a token, so this bounds what a caller can make the host send.
  */
-export const ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS = 30 * 1000;
+const ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS = 30 * 1000;
 
 /** The longest one fetch of the key set may take before it counts as failed. */
 const ACCESS_KEYS_FETCH_TIMEOUT_MILLISECONDS = 10 * 1000;

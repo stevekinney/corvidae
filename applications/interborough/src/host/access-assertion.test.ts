@@ -1,8 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 
 import {
-  ACCESS_KEYS_MAXIMUM_AGE_MILLISECONDS,
-  ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS,
   accessIssuer,
   createAccessSigningKeys,
   verifyAccessAssertion,
@@ -165,6 +163,10 @@ describe('an Access token', () => {
     expect(server.calls).toHaveLength(0);
   });
 });
+
+/** A held key set is trusted for an hour, and a missing key forces a fetch each half minute. */
+const ACCESS_KEYS_MAXIMUM_AGE_MILLISECONDS = 60 * 60 * 1000;
+const ACCESS_KEYS_MINIMUM_FETCH_INTERVAL_MILLISECONDS = 30 * 1000;
 
 describe("the team's key set", () => {
   const clocked = (keys: readonly SigningKey[] = [key]) => {

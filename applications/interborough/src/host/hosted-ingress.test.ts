@@ -3,6 +3,7 @@
  * administrator and revoked cases over HTTP and on reconnect are in `host-remote.test.ts`, and the
  * refusals to start are in `workspace-transports.test.ts`.
  */
+import type { WorkspaceCredential } from '@lostgradient/bureau';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
@@ -25,7 +26,6 @@ import {
   startHostedHost,
   statusOf,
 } from './hosted-access.test-support.ts';
-import { REFUSED_IDENTITY_HEADERS } from './hosted-ingress.ts';
 
 afterEach(closeHostedFixtures);
 
@@ -239,7 +239,16 @@ describe('the request a token arrives on', () => {
   test('is refused with any header claiming an identity, in any letter case', async () => {
     const { request, token } = await startHostedHost();
     const assertion = await token();
-    for (const name of REFUSED_IDENTITY_HEADERS.flatMap((name) => [name, name.toUpperCase()])) {
+    // One from each family of proxy that forwards an identity of its own.
+    for (const name of [
+      'Cf-Access-Authenticated-User-Id',
+      'X-Forwarded-User',
+      'X-AUTH-REQUEST-EMAIL',
+      'Remote-User',
+      'x-amzn-oidc-identity',
+      'X-Goog-Authenticated-User-Email',
+      'X-Interborough-Actor',
+    ]) {
       const answered = request('/api/v1/principal', assertion, { headers: { [name]: 'member' } });
       expect({ name, status: await statusOf(answered) }).toEqual({ name, status: 403 });
     }
@@ -316,6 +325,40 @@ describe('the member a token maps to', () => {
         },
       });
       expect(response.status).toBe(200);
+    } finally {
+      await host.close();
+    }
+  });
+
+  test('may come from a directory that is an instance of a class', async () => {
+    const { home, workspaceId } = await fixtureHome();
+    const key = await signingKey('current');
+    class Directory {
+      readonly workspaceId = workspaceId;
+      readonly #members = hostedMembers(workspaceId);
+      async resolveMembership(credential: WorkspaceCredential) {
+        return this.#members.get(credential.subject) ?? null;
+      }
+    }
+    const host = await startHost({
+      workspaceAuthentication: {
+        ...hostedAuthentication(workspaceId, new Map()),
+        workspace: new Directory(),
+      },
+      environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+      workspaceId,
+      port: 0,
+      plugins: [],
+      accessIdentity: { now: () => NOW, fetch: keyServer([key]).fetch },
+    });
+    try {
+      const answered = fetch(new URL('/api/v1/principal', host.url), {
+        headers: {
+          host: new URL(PUBLIC_ORIGIN).host,
+          'cf-access-jwt-assertion': await signToken(key, claims()),
+        },
+      });
+      expect(await statusOf(answered)).toBe(200);
     } finally {
       await host.close();
     }

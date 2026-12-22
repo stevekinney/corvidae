@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { parseAccessActors, readAccessActors } from './access-actors.ts';
+import { readAccessActors } from './access-actors.ts';
 import {
   actorsDocument,
   actorsFile,
@@ -44,10 +44,11 @@ describe('the Access actors file', () => {
     ],
     ['another issuer', file({ ...entry, issuer: 'https://other.cloudflareaccess.com' })],
     ['a repeated identity', file(entry, { ...entry, actorId: 'SECRET-OTHER' })],
-  ])('is refused with %s, quoting nothing from it', (_name, source) => {
+  ])('is refused with %s, quoting nothing from it', async (_name, source) => {
+    const path = await actorsFile(source);
     let message = '';
     try {
-      parseAccessActors(source, ISSUER);
+      readAccessActors(path, ISSUER);
     } catch (error) {
       const { message: reason, cause } = error as Error;
       message = `${reason} ${Bun.inspect(cause)}`;

@@ -35,7 +35,7 @@ const ACCESS_EMAIL_HEADER = 'cf-access-authenticated-user-email';
  * one, rather than ignoring it, so a proxy or a caller that relies on it is found at once. The
  * address Access itself sends is checked against the verified token instead.
  */
-export const REFUSED_IDENTITY_HEADERS = [
+const REFUSED_IDENTITY_HEADERS = [
   'cf-access-authenticated-user-id',
   'remote-email',
   'remote-user',
@@ -141,7 +141,8 @@ export function createHostedIngress(options: {
   readonly warn?: ((message: string) => void) | undefined;
 }): HostedIngress {
   const { settings, scopes, now } = options;
-  const workspace = { ...options.workspace };
+  // The object itself, not a copy, which would drop the methods of a directory that is a class.
+  const { workspace } = options;
   const directory = hostedWorkspaceDirectory(workspace);
   const issuer = accessIssuer(settings.team);
   const actors = readAccessActors(settings.actorsPath, issuer);

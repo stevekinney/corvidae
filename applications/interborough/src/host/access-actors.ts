@@ -47,7 +47,7 @@ function text(value: unknown): string | undefined {
 }
 
 /** Parse the file's text strictly; every issuer must be `issuer`. */
-export function parseAccessActors(source: string, issuer: string): AccessActors {
+function parseAccessActors(source: string, issuer: string): AccessActors {
   let document: unknown;
   try {
     document = JSON.parse(source);
