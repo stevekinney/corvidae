@@ -128,8 +128,10 @@ const ringRoom = async (page: Page, id: string) => {
     `.cinder-markdown-field-field:has(#${id}) .cinder-markdown-field__toggle`,
   );
   await toggle.focus();
-  await page.keyboard.press('Shift+Tab');
+  // Away and back by keyboard, so the ring shows. Forward first: an editor before the toggle would
+  // keep the Tab that should return from it.
   await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
   return toggle.evaluate((element) => {
     const style = getComputedStyle(element);
     const reach = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
@@ -171,7 +173,10 @@ for (const width of [1280, 320]) {
         // Fields stacked 12px apart keep the ring off the one above.
         expect(ring.aboveField, name).toBeLessThan(12);
       }
-      expect((await placement(page, 'state-error')).toggleHeight).toBeCloseTo(28, 0);
+      const ownRow = await page
+        .locator('.cinder-markdown-field-field:has(#state-error) .cinder-markdown-field__toggle')
+        .boundingBox();
+      expect(ownRow!.height, direction).toBeCloseTo(28, 0);
     }
   });
 }
