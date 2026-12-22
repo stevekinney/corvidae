@@ -31,5 +31,11 @@ for (const framed of [true, false]) {
     }
     await expect(target.getByText('Last action:')).toContainText('cancelled');
     expect(diagnostics).toEqual([]);
+
+    // Opened by pointer, Cancel still draws the ring that says where Enter will go.
+    await trigger.click();
+    const cancel = target.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancel).toBeFocused();
+    expect(await cancel.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
   });
 }
