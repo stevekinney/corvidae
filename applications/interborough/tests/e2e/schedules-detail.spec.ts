@@ -900,6 +900,11 @@ for (const width of WIDTHS) {
       'font-family',
       /mono|Menlo|Courier/i,
     );
+    const identifierSize = await chip.getByTestId('schedule-file-path').evaluate((element) => ({
+      identifier: parseFloat(getComputedStyle(element).fontSize),
+      surrounding: parseFloat(getComputedStyle(element.parentElement!).fontSize),
+    }));
+    expect(identifierSize.identifier).toBeGreaterThanOrEqual(identifierSize.surrounding);
     await expect(main.locator('.cinder-callout')).toHaveCount(0);
     // The only actions: Open file and Run now, both secondary.
     await expect(main.getByRole('link', { name: 'Open file' })).toBeVisible();

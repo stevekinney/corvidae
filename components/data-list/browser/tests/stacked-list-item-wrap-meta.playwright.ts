@@ -8,6 +8,13 @@ test('block facts stay inside their row and above the next activation area', asy
   await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'wrap-meta' }));
   const rows = page.locator('[data-testid="wrap-meta-blocks"] .cinder-stacked-list-item');
   await expect(rows).toHaveCount(2);
+  await expect(rows.first().locator('.cinder-stacked-list-item__meta')).toHaveCSS(
+    '-webkit-line-clamp',
+    'none',
+  );
+  await expect(
+    page.locator('[data-testid="clamped-meta"] .cinder-stacked-list-item__meta'),
+  ).toHaveCSS('-webkit-line-clamp', '2');
   const first = await rows.nth(0).boundingBox();
   const fact = await rows.nth(0).locator('.fact').last().boundingBox();
   const next = await rows.nth(1).boundingBox();

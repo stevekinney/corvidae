@@ -431,7 +431,7 @@
                 <div
                   class="cinder-stacked-list-item__meta"
                   data-cinder-meta-compact={lineMeta === metaCompact ? '' : undefined}
-                  data-cinder-meta-lines={metaLines === 2 ? '2' : undefined}
+                  data-cinder-meta-lines={!wrapMeta && metaLines === 2 ? '2' : undefined}
                   {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
                 >
                   {@render lineMeta()}

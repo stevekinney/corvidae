@@ -419,14 +419,25 @@ test.describe('the bell keeps what is read in the Bureau', () => {
 
   for (const width of [320, 640]) {
     test(`notification links stay reachable on a short ${width}px screen`, async ({ page }) => {
-      await resizeAndSettle(page, { width, height: 256 });
+      await resizeAndSettle(
+        page,
+        width === 320 ? { width: 1280, height: 900 } : { width, height: 256 },
+      );
       await page.goto('/agents');
       await bell(page, /^Notifications/).click();
+      if (width === 320) await resizeAndSettle(page, { width, height: 256 });
       const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
+      await expect(links.getByRole('link')).toHaveCount(2);
+      const focusableCount = await page
+        .locator('a[href], button, input, select, textarea, [tabindex]')
+        .count();
       for (const link of await links.getByRole('link').all()) {
-        await link.focus();
+        for (let index = 0; index <= focusableCount; index += 1) {
+          if (await link.evaluate((element) => element === document.activeElement)) break;
+          await page.keyboard.press('Tab');
+        }
         await expect(link).toBeFocused();
-        await expect(link).toBeInViewport();
+        await expect(link).toBeInViewport({ ratio: 1 });
       }
     });
   }

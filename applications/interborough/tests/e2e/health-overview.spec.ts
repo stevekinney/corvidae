@@ -307,6 +307,10 @@ test.describe('the sample world', () => {
       await expect(main.getByRole('heading', { level: 2, name: /^Recent activity/ })).toHaveText(
         'Recent activity',
       );
+      const activityHeadingSize = await main
+        .getByRole('heading', { level: 2, name: /^Recent activity/ })
+        .evaluate((element) => getComputedStyle(element).fontSize);
+      await expect(attention.locator('h2')).toHaveCSS('font-size', activityHeadingSize);
       await expect(main.getByTestId('recent-activity-zone')).toContainText(
         await page.evaluate(
           () =>
@@ -348,6 +352,9 @@ test.describe('the sample world', () => {
         'Runs started',
         'Time to finish',
       ]);
+      for (const heading of await main.getByTestId('metric-cards').locator('h2').all()) {
+        await expect(heading).toHaveCSS('font-size', activityHeadingSize);
+      }
 
       // 76o: Advanced is collapsed at the foot, and holds no Diagnostics tab.
       const advanced = main.getByTestId('advanced-diagnostics');

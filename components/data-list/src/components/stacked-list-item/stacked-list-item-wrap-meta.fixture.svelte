@@ -75,6 +75,18 @@
   </DataList>
 </div>
 
+<div class="stacked-list-item-wrap-meta-fixture" data-testid="clamped-meta">
+  <DataList items={rows} key={(row) => row.id}>
+    {#snippet children(row)}
+      <StackedListItem href="#clamped" metaLines={2}>
+        {#snippet status()}<StatusDot word="Scheduled" size="sm" />{/snippet}
+        {#snippet title()}{row.title}{/snippet}
+        {#snippet meta()}{row.line}{/snippet}
+      </StackedListItem>
+    {/snippet}
+  </DataList>
+</div>
+
 <style>
   .stacked-list-item-wrap-meta-fixture {
     inline-size: 20rem;

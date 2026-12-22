@@ -537,11 +537,16 @@
   }
 
   /* `wrapMeta`: line two carries a control, so it wraps and nothing on it is cut. */
-  .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta
-    .cinder-stacked-list-item__meta {
+  .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta:not(
+      .cinder-stacked-list-item--band
+    )
+    :is(.cinder-stacked-list-item__meta, .cinder-stacked-list-item__description) {
+    display: block;
     overflow: visible;
     text-overflow: clip;
     white-space: normal;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
   }
 
   /* On a phone a `wrapMeta` row's line two is one run of text: the dot, the word, then the meta,
@@ -583,8 +588,8 @@
     color: var(--cinder-text-subtle);
   }
 
-  .cinder-stacked-list-item--wrap-meta.cinder-stacked-list-item--status-inline
-    .cinder-stacked-list-item__meta {
+  .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta.cinder-stacked-list-item--status-inline
+    :is(.cinder-stacked-list-item__meta, .cinder-stacked-list-item__description) {
     display: contents;
   }
 
