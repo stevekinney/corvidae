@@ -331,9 +331,14 @@ test('the preview stays at reading size and variant rows keep space between cont
     await expect(actions.getByRole('button', { name: 'Primary' })).toBeVisible();
     for (const component of ['chip', 'badge', 'button']) {
       const row = actions.locator(`[data-example="${component}/variants"] .example-preview-row`);
-      const collisions = await row.evaluate((element) => {
+      const { collisions, rowSizes } = await row.evaluate((element) => {
         const boxes = [...element.children].map((node) => node.getBoundingClientRect());
-        return boxes.flatMap((box, index) =>
+        const rows = new Map<number, number>();
+        for (const { top } of boxes) {
+          const y = Math.round(top);
+          rows.set(y, (rows.get(y) ?? 0) + 1);
+        }
+        const collisions = boxes.flatMap((box, index) =>
           boxes
             .slice(index + 1)
             .filter(
@@ -346,8 +351,10 @@ test('the preview stays at reading size and variant rows keep space between cont
                 ) < 4,
             ),
         );
+        return { collisions, rowSizes: [...rows.values()] };
       });
       expect(collisions, `${component} at ${width}px`).toEqual([]);
+      expect(rowSizes, `${component} at ${width}px`).not.toContain(1);
     }
     const status = await actions.locator('[data-example="segmented-control/counts"]').boundingBox();
     const group = await actions.locator('[data-example="button-group/basic"]').boundingBox();

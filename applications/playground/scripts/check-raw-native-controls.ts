@@ -634,7 +634,7 @@ const SOURCE_CEILINGS: Readonly<Record<string, number>> = {
   'chat/chat/container/chat-search-bar.svelte': 4,
   'chat/chat/container/chat.svelte': 1,
   'chat/chat/input/chat-attachment-preview.svelte': 1,
-  'chat/chat/input/chat-input.svelte': 4,
+  'chat/chat/input/chat-input.svelte': 3,
   'chat/chat/message/chat-message.svelte': 7,
   'chat/chat/message/image-lightbox.svelte': 3,
   'chat/chat/message/message-attachments.svelte': 1,

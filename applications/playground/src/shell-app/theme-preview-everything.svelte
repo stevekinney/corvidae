@@ -335,6 +335,7 @@
     color: var(--cinder-text-muted);
   }
   .everything__flow {
+    container: variant-flow / inline-size;
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-4);
@@ -345,6 +346,18 @@
   .everything__flow > :global(.example) {
     flex: 0 0 auto;
     max-width: 100%;
+  }
+  /* Keep the last variant with its peers on phones. In very narrow frames
+     or with enlarged text, let the examples wrap to the space they have. */
+  @container variant-flow (13rem <= width < 23rem) {
+    .everything__flow :global(.example .example-preview-row) {
+      display: grid;
+      grid-template-columns: repeat(3, max-content);
+      justify-items: start;
+    }
+    .everything__flow :global(.example .example-preview-row:has(> .cinder-button)) {
+      grid-template-columns: repeat(2, max-content);
+    }
   }
   @media (min-width: 640px) {
     .everything__grid {
