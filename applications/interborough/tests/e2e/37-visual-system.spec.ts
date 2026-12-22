@@ -7,10 +7,11 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { routes } from '~/src/application/routes.ts';
 import { pageWidth, VIEW_NAMES } from '~/src/application/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
-import { E2E_BUREAU_URL } from './e2e-constants.ts';
+import { E2E_BUREAU_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -89,6 +90,37 @@ const PAGES = [
   '/goals',
   '/health',
 ] as const;
+
+test('nested panes keep their reading width when a scrollbar is needed', async ({ page }) => {
+  await resizeAndSettle(page, DESKTOP);
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const examples = [
+    ['/agents/new', '.chat-timeline'],
+    [E2E_SHOWCASE_URL + '/reviews', '.cinder-list-detail__rows'],
+    [E2E_SHOWCASE_URL + '/capabilities', '.cinder-list-detail__detail-body'],
+    [E2E_SHOWCASE_URL + '/runs/' + encodeURIComponent(world.runs.waiting), '.ib-steps-frame'],
+  ] as const;
+  for (const [path, selector] of examples) {
+    await page.goto(path);
+    const pane = page.locator(selector).first();
+    await expect(pane).toBeVisible();
+    const widths = await pane.evaluate((element) => {
+      const original = element.getAttribute('style');
+      try {
+        element.style.overflowY = 'hidden';
+        const short = element.clientWidth;
+        // Reserve the width of a classic scrollbar even in headless browsers that hide it.
+        element.style.overflowY = 'scroll';
+        element.style.scrollbarGutter = 'stable';
+        return { short, long: element.clientWidth };
+      } finally {
+        if (original === null) element.removeAttribute('style');
+        else element.setAttribute('style', original);
+      }
+    });
+    expect(widths.short, selector).toBe(widths.long);
+  }
+});
 
 test.describe('the outlet pads a page and nothing else does', () => {
   for (const path of PAGES) {
