@@ -285,8 +285,11 @@ export function createControlPlane(clock: () => number, origin = ORIGIN) {
 export type ControlPlane = ReturnType<typeof createControlPlane>;
 
 /** One installation: its own storage and secret store, which survive a restarted host. */
-export function createInstallation(plane?: ControlPlane) {
-  const time = { now: START };
+export function createInstallation(
+  plane?: ControlPlane,
+  /** A test that drives timers passes its runtime's clock, so there is only one. */
+  time: { now: number } = { now: START },
+) {
   const control = plane ?? createControlPlane(() => time.now);
   const faults = createFaults();
   const base = new MemoryStorage();
