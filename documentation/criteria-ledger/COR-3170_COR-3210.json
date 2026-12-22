@@ -1,7 +1,7 @@
 {
   "issue": "COR-3170_COR-3210",
   "branch": "HEAD",
-  "checkedAt": "6e721568060dac655cfc8cc48a2877530399bd94",
+  "checkedAt": "f6604ed64f17716dde28a98f8b4053987cb491c2",
   "briefVersion": "8e1301742d6a",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "COR-3170 AC4",
       "status": "met-on-branch",
-      "evidence": "native hidden input; unit rows, server-render test and browser/tests/markdown-field.playwright.ts on a Sprite at 6e72156806; required blocks an empty field"
+      "evidence": "native hidden input; unit rows, server-render test and browser/tests/markdown-field.playwright.ts on a Sprite at f6604ed64f; required blocks an empty field"
     },
     {
       "id": "COR-3170 AC5",
       "status": "met-on-branch",
-      "evidence": "unit and browser toggle tests, including toolbarVisible false"
+      "evidence": "unit and browser toggle tests, including toolbarVisible false; quiet face in both states, on the label row"
     },
     {
       "id": "COR-3170 AC6",
@@ -53,7 +53,7 @@
     {
       "id": "COR-3170 AC10",
       "status": "met-on-branch",
-      "evidence": "direct tests green; PR CI on 6e72156806 is read by the coordinator and was not verified by the worker"
+      "evidence": "focused checks, editor and markdown-view package tests, 154/154 editor browser tests on a Sprite at f6604ed64f; pull request CI is read by the coordinator"
     },
     {
       "id": "COR-3210 AC1",
@@ -63,7 +63,7 @@
     {
       "id": "COR-3210 AC2",
       "status": "met-on-main",
-      "evidence": "same run exited 0; test:production on the pushed head not run by this worker"
+      "evidence": "test:production on a Sprite at f6604ed64f: 549/549, exit 0"
     }
   ]
 }
