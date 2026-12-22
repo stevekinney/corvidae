@@ -23,6 +23,7 @@ import {
   type SourceFile,
   SymbolFlags,
   SyntaxKind,
+  ts,
   type Symbol as TsSymbol,
   type Type,
   type TypeNode,
@@ -1073,6 +1074,22 @@ function getSharedProject(packageRoot: string): Project {
       // `@types` package. The override merges over the tsconfig: `lib` (ESNext and DOM) and
       // `customConditions` still apply.
       compilerOptions: { types: [] },
+      // Analyze workspace source consistently: a prior declarations build must not make the
+      // checker prefer an exports.types path while the alias reader above still reads source.
+      resolutionHost: (host, compilerOptions) => ({
+        resolveModuleNames: (moduleNames, containingFile) =>
+          moduleNames.map((moduleSpecifier) => {
+            const sourcePath = isSourceTypeModule(moduleSpecifier)
+              ? resolveRelativeTypeModule(containingFile, moduleSpecifier)
+              : undefined;
+            return ts.resolveModuleName(
+              sourcePath ?? moduleSpecifier,
+              containingFile,
+              compilerOptions(),
+              host,
+            ).resolvedModule;
+          }),
+      }),
     });
     sharedProjects.set(packageRoot, project);
     projectCreationCount += 1;
