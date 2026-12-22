@@ -21,7 +21,7 @@ export type MarkdownFieldProps = Omit<
   error?: string | undefined;
   /** Hint text shown while the field is empty. There is none unless it is given. */
   placeholder?: string | undefined;
-  /** Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `8`. */
+  /** Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `4`. */
   rows?: number | undefined;
   /** Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. */
   required?: boolean | undefined;

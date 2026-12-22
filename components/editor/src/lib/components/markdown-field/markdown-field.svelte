@@ -26,7 +26,7 @@
     description,
     error,
     placeholder,
-    rows = 8,
+    rows = 4,
     required,
     optional = false,
     readonly = false,
@@ -304,6 +304,9 @@
      face a pressed Button otherwise wears. These rules are unlayered, so they replace that face's
      hover, focus and forced-colors rules too, and restate the ghost ones. */
   :global(.cinder-button.cinder-markdown-field__toggle) {
+    /* Its words end on the field's edge: Button's `flush` pull, taken at the end instead of the
+       start. The auto margin keeps it at the end when a long label wraps it onto its own line. */
+    margin-inline: auto calc(-1 * (var(--cinder-button-padding-x-sm) + 1px));
     background: transparent;
     border-color: transparent;
     color: var(--cinder-text-muted);

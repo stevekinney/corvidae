@@ -48,7 +48,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns the Milkdown
 | `placeholder` | `string` | no | — | Hint text shown while the field is empty. There is none unless it is given. |
 | `readonly` | `boolean` | no | — | Makes the surface read-only. The formatting toolbar is hidden with it. |
 | `required` | `boolean` | no | — | Marks the field as required: an empty field blocks its form's submission, as a `textarea` does. |
-| `rows` | `number` | no | — | Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `8`. |
+| `rows` | `number` | no | — | Least height of the editable surface, in lines of its text. It grows with its content. Defaults to `4`. |
 | `toolbarVisible` | `boolean` | no | — | Whether the formatting toolbar shows. Bindable. Defaults to `true`. |
 | `value` | `string` | no | — | Bound Markdown source. Rich-text edits write Markdown here, and setting it renders it formatted. |
 | `onValueChange` | `(opaque)` | no | — | Called with the Markdown after each rich-text edit settles. Not expressible in JSON Schema; see the component types for the signature. |
@@ -77,7 +77,7 @@ Inside a `FormField` the field reads its label, description, error, `required` a
 
 The field draws the frame other Cinder text fields draw: the control edge, one focus ring, the invalid edge and ring for `error` or a refused empty field, a dashed edge when disabled, and a recessed fill with a dashed edge when read-only. Its text is at least 16px on a touch screen.
 
-`rows` is the least height of the editable surface, in lines of its text (`8` by default). The surface grows with its content. No placeholder shows unless `placeholder` is given.
+`rows` is the least height of the editable surface, in lines of its text (`4` by default, as `Textarea`). The surface grows with its content. No placeholder shows unless `placeholder` is given.
 
 ## The formatting toolbar
 
