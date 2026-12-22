@@ -1,5 +1,9 @@
 /** A route is committed only after its stylesheets can be applied. Existing document links are reused. */
-export async function ensureStylesheets(urls: string[], signal: AbortSignal) {
+export async function ensureStylesheets(
+  urls: string[],
+  signal: AbortSignal,
+  before: string[] = [],
+) {
   const links = new Map(
     [
       ...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
@@ -42,8 +46,10 @@ export async function ensureStylesheets(urls: string[], signal: AbortSignal) {
           link.rel = "stylesheet";
           link.href = url;
           // A child may introduce a shared sheet ahead of an already loaded layout.
+          // A later lazy sheet may already be present from a different feature.
           const next = absolute
             .slice(index + 1)
+            .concat(before.map((href) => new URL(href, location.href).href))
             .map((href) => links.get(href))
             .find(Boolean);
           if (next) next.before(link);

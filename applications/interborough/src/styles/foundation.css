@@ -171,6 +171,24 @@
   padding: 0;
 }
 
+/* The panes are a column with a definite height, each scrolling its own content, so at ordinary
+ * heights the outlet has nothing of its own to scroll. The spacer after the page overflowed it all
+ * the same, and a `scrollIntoView` on the last row (the stopped notice at the end of a Codex chat)
+ * scrolled the whole page by that much, half-hiding the title and the list's header under the top
+ * bar (COR-3318). The spacer takes no height of its own here, and keeps the toast reserve. The
+ * outlet stays a scroller: in a window shorter than the chat's least height it is the only way to
+ * the composer. */
+.weft-shell-outlet[data-width='panes']:not(:has([data-chat-first-use]))::after {
+  block-size: 0;
+}
+
+/* A view whose refresh failed says so above its page. The panes take the room left under that
+ * notice (`chat.css`), where their full height below it would scroll the page again. */
+.weft-shell-outlet[data-width='panes']:has(> .weft-view > .weft-view__refresh-error) {
+  display: flex;
+  flex-direction: column;
+}
+
 .weft-shell-outlet__skeleton {
   display: flex;
   flex-direction: column;

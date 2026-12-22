@@ -5,7 +5,7 @@
  */
 
 import { cinderThemeBase } from './theme-builder-base.ts';
-import type { JsonObject, ThemeDraft, ThemeEnvelope } from './theme-draft-types.ts';
+import type { JsonObject, JsonValue, ThemeDraft, ThemeEnvelope } from './theme-draft-types.ts';
 import { createDraft } from './theme-draft.ts';
 import { createEnvelope } from './theme-envelope.ts';
 
@@ -96,4 +96,43 @@ export function fixtureEnvelope(
 
 export function fixtureDraft(source: JsonObject = SOURCE_TOKENS, id = 'fixture'): ThemeDraft {
   return createDraft(fixtureEnvelope(source, id));
+}
+
+/** The real six-context resolver over a small corpus, for projection-cache boundary cases. */
+export function compactProjectionDraft(): ThemeDraft {
+  const envelope = fixtureEnvelope();
+  const documents: Record<string, JsonValue> = Object.fromEntries(
+    Object.keys(envelope.base.documents).map((path) => [path, {}]),
+  );
+  const color = (channel: number) => ({
+    colorSpace: 'srgb',
+    components: [channel, channel, channel],
+  });
+  const publicValue = (property: string) => ({
+    'com.lostgradient.cinder': { cssProperty: property, public: true, category: 'color' },
+  });
+  documents['sets/semantic.tokens.json'] = {
+    surface: {
+      $type: 'color',
+      base: { $value: color(1), $extensions: publicValue('--cinder-surface-base') },
+      canvas: { $value: '{surface.base}', $extensions: publicValue('--cinder-surface-canvas') },
+    },
+    motion: {
+      $type: 'number',
+      speed: { $value: 1, $extensions: publicValue('--cinder-fixture-motion-speed') },
+    },
+  };
+  documents['themes/light.tokens.json'] = { surface: { base: { $value: color(1) } } };
+  documents['themes/dark.tokens.json'] = { surface: { base: { $value: color(0) } } };
+  for (const [name, speed] of [
+    ['default', 1],
+    ['reduced', 0.5],
+    ['forced-reduced', 0],
+  ] as const) {
+    documents[`modes/motion-${name}.tokens.json`] = { motion: { speed: { $value: speed } } };
+  }
+  return createDraft({
+    ...envelope,
+    base: { ...envelope.base, sourceDigest: 'sha256:projection-fixture', documents },
+  });
 }

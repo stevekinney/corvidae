@@ -31,12 +31,16 @@ const defaultOptions = [
 function readSelectStyles(): string {
   // Strip the @layer wrapper: happy-dom does not apply layer-nested rules to
   // getComputedStyle. Inner declarations are unchanged.
-  return stripCinderComponentsLayer(
-    readFileSync(
-      new URL('../../../../select/src/components/select/select.css', import.meta.url),
-      'utf8',
-    ),
-  );
+  return ['native-select', 'select']
+    .map((name) =>
+      stripCinderComponentsLayer(
+        readFileSync(
+          new URL(`../../../../select/src/components/select/${name}.css`, import.meta.url),
+          'utf8',
+        ),
+      ),
+    )
+    .join('\n');
 }
 
 function idsIn(container: Element): string[] {

@@ -1279,17 +1279,35 @@ if (CAPTURING) {
       });
     });
 
-    function firstApprovalQuestionClearsTheFade(page: Page): Promise<boolean> {
+    /**
+     * `clear` once the first approval row's question rests below the end of the transcript's top
+     * fade; otherwise the geometry that says why, so a failure names the numbers (COR-3328): which
+     * element was missing, or by how far the question sits under the fade and where the transcript
+     * rests (its scroll position, its height, and the viewport it was read at).
+     */
+    function firstApprovalQuestionFadeReading(page: Page): Promise<string> {
       return page.evaluate(() => {
         const timeline = document.querySelector<HTMLElement>('.chat-timeline-mask-fade');
-        const question = timeline?.querySelector(
+        if (!timeline) return 'missing: .chat-timeline-mask-fade';
+        const question = timeline.querySelector(
           '.cinder-approval-group .cinder-approval-card__row-question',
         );
-        if (!timeline || !question) return false;
+        if (!question) return 'missing: the first approval row question';
+        const timelineBox = timeline.getBoundingClientRect();
         const fadeEnd =
-          timeline.getBoundingClientRect().top +
-          Number.parseFloat(getComputedStyle(timeline).paddingBlockStart);
-        return question.getBoundingClientRect().top >= fadeEnd;
+          timelineBox.top + Number.parseFloat(getComputedStyle(timeline).paddingBlockStart);
+        const questionTop = question.getBoundingClientRect().top;
+        if (questionTop >= fadeEnd) return 'clear';
+        return JSON.stringify({
+          questionTop,
+          fadeEnd,
+          timelineTop: timelineBox.top,
+          timelineBottom: timelineBox.bottom,
+          scrollTop: timeline.scrollTop,
+          scrollHeight: timeline.scrollHeight,
+          clientHeight: timeline.clientHeight,
+          viewport: { width: innerWidth, height: innerHeight },
+        });
       });
     }
 
@@ -1334,7 +1352,7 @@ if (CAPTURING) {
         ready: async (shown) => {
           await expectApprovalGroup(shown);
           if ((shown.viewportSize()?.width ?? 0) <= 375) {
-            await expect.poll(() => firstApprovalQuestionClearsTheFade(shown)).toBe(true);
+            await expect.poll(() => firstApprovalQuestionFadeReading(shown)).toBe('clear');
           }
         },
       });
