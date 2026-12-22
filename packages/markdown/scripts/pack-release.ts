@@ -1,12 +1,13 @@
 import { $ } from 'bun';
-import { copyFile, mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import repositoryManifest from '../../../package.json';
 import publishedSurfaces from '../../../scripts/published-exports.json';
 import sourceManifest from '../package.json';
+import { bundledPackageRoot } from './bundled-package.ts';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
 const workspaceDirectory = 'packages/markdown';
@@ -119,13 +120,7 @@ try {
   for (const build of builds) {
     for (const input of Object.keys(build.metafile!.inputs)) {
       if (resolve(repositoryRoot, input).startsWith(`${workspaceRoot}/src/`)) continue;
-      let directory = dirname(resolve(repositoryRoot, input));
-      while (!(await Bun.file(join(directory, 'package.json')).exists())) {
-        const parent = dirname(directory);
-        if (parent === directory) throw new Error(`No package manifest for bundled input ${input}`);
-        directory = parent;
-      }
-      packageRoots.add(await realpath(directory));
+      packageRoots.add(await bundledPackageRoot(resolve(repositoryRoot, input)));
     }
   }
   const notices: { name: string; version: string; content: string }[] = [];
