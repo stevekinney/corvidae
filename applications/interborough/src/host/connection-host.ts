@@ -104,7 +104,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
         access,
         planId,
         member,
-        startSignIn: signIns.start,
+        startSignIn: (owner: string) => signIns.start(owner),
         disconnectPlan,
         disconnectProvider: parts.disconnectProvider,
         refuse,

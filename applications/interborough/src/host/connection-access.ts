@@ -230,7 +230,8 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     connectionId: string,
     operation: ConnectionOperation,
   ) {
-    const connection = (await connections()).find((entry) => entry.id === connectionId);
+    const held = await connections();
+    const connection = held.find((entry) => entry.id === connectionId);
     if (connection === undefined) throw new ConnectionRefusedError('unknown');
     const judged = await judge(sharing, actor, connection, operation);
     if (judged.decision !== 'allowed') throw new ConnectionRefusedError(judged.decision);
@@ -273,7 +274,8 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     ) {
       person(actor);
       const { sharing } = await load();
-      return (await allowed(sharing, actor, connectionId, operation)).connection;
+      const { connection } = await allowed(sharing, actor, connectionId, operation);
+      return connection;
     },
     async list(actor: WorkspaceMembership): Promise<readonly ConnectionSummary[]> {
       person(actor);
@@ -400,7 +402,8 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      */
     async mayUse(connectionId: string, runOwner: string | undefined): Promise<boolean> {
       if (runOwner === undefined) return false;
-      const holder = ownershipOf((await load()).sharing, connectionId)?.owner;
+      const before = await load();
+      const holder = ownershipOf(before.sharing, connectionId)?.owner;
       if (holder === undefined) return false;
       const [actor, owner] = await Promise.all([member(runOwner), member(holder)]);
       if (actor === undefined || actor.actorKind === 'service' || owner === undefined) return false;

@@ -1302,7 +1302,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       shared: options.workspaceAuthentication !== undefined,
       directory: () =>
         hostWorkspaceWithA2a(bungalow.workspaceId, options.workspaceAuthentication?.workspace),
-      runOwner: async (runId) => (await held.bureau?.tasks.get(runId))?.owner,
+      runOwner: async (runId) => {
+        const task = await held.bureau?.tasks.get(runId);
+        return task?.owner;
+      },
       plan: () => chatgptPlan,
     });
     const chatgptPlan: ChatgptPlan = createChatgptPlan({

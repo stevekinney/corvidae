@@ -190,7 +190,8 @@ describe('a workspace with members', () => {
     const { call, run, responses, signIn } = workspace;
     await signIn('admin');
 
-    const listed = JSON.parse((await call('admin', 'GET', '/host/connections')).text) as {
+    const answered = await call('admin', 'GET', '/host/connections');
+    const listed = JSON.parse(answered.text) as {
       connections: Array<{ id: string; ownership: string; access: string }>;
     };
     const plan = listed.connections.find((entry) => entry.ownership === 'personal')!;
@@ -198,7 +199,9 @@ describe('a workspace with members', () => {
     for (const actor of ['other-admin', 'bob']) {
       const seen = await call(actor, 'GET', '/host/connections');
       expect(seen.text).not.toContain(plan.id);
-      expect((await call(actor, 'GET', `/host/connections/${plan.id}`)).status).toBe(404);
+      expect(await call(actor, 'GET', `/host/connections/${plan.id}`)).toMatchObject({
+        status: 404,
+      });
     }
     // The settings routes an administrator reaches are the holder's alone too.
     for (const [method, path] of [
@@ -207,15 +210,19 @@ describe('a workspace with members', () => {
       ['POST', '/host/chatgpt/sign-in'],
       ['DELETE', '/host/chatgpt/sign-in'],
     ] as const)
-      expect((await call('other-admin', method, path)).status, `${method} ${path}`).toBe(403);
-    expect((await call('admin', 'GET', '/host/chatgpt')).status).toBe(200);
+      expect(await call('other-admin', method, path), `${method} ${path}`).toMatchObject({
+        status: 403,
+      });
+    expect(await call('admin', 'GET', '/host/chatgpt')).toMatchObject({ status: 200 });
     // Codex asks outside any run, so in a shared workspace it is never handed the plan.
     const codex = await call('other-admin', 'GET', '/host/codex');
     expect(codex.status).toBe(200);
     expect(JSON.parse(codex.text)).not.toHaveProperty('billing');
     // Another administrator's reload asks the plan nothing.
     const asked = workspace.requests.length;
-    expect((await call('other-admin', 'POST', '/host/providers/reload')).status).toBe(200);
+    expect(await call('other-admin', 'POST', '/host/providers/reload')).toMatchObject({
+      status: 200,
+    });
     expect(workspace.requests).toHaveLength(asked);
 
     await run('bob');
@@ -235,8 +242,8 @@ describe('a workspace with members', () => {
     await run('other-admin');
     expect(responses()).toBe(2);
 
-    expect((await call('bob', 'DELETE', `${grants}/team%3Abob`)).status).toBe(403);
-    expect((await call('admin', 'DELETE', `${grants}/team%3Abob`)).status).toBe(200);
+    expect(await call('bob', 'DELETE', `${grants}/team%3Abob`)).toMatchObject({ status: 403 });
+    expect(await call('admin', 'DELETE', `${grants}/team%3Abob`)).toMatchObject({ status: 200 });
     await run('bob');
     expect(responses()).toBe(2);
     // Refusing a member spent nothing of the owner's selection.
@@ -245,14 +252,16 @@ describe('a workspace with members', () => {
 
     // A disconnect ends the grants, and signing in again revives none.
     await call('admin', 'POST', grants, { grantee: 'team:bob', permissions: ['use'] });
-    expect((await call('admin', 'DELETE', '/host/chatgpt')).status).toBe(200);
+    expect(await call('admin', 'DELETE', '/host/chatgpt')).toMatchObject({ status: 200 });
     await signIn('admin');
-    expect(JSON.parse((await call('admin', 'GET', grants)).text)).toEqual({ grants: [] });
+    expect(await call('admin', 'GET', grants)).toMatchObject({ text: '{"grants":[]}' });
     await run('bob');
     expect(responses()).toBe(3);
 
     // A holder who leaves cannot spend it, and an administrator may then disconnect it.
     workspace.directory.delete('admin');
-    expect((await call('other-admin', 'DELETE', `/host/connections/${plan.id}`)).status).toBe(200);
+    expect(await call('other-admin', 'DELETE', `/host/connections/${plan.id}`)).toMatchObject({
+      status: 200,
+    });
   });
 });

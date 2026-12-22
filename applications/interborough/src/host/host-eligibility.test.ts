@@ -891,8 +891,10 @@ describe('a connection used for a member (COR-3235)', () => {
       if (!bound.ok) throw new Error(bound.reason);
       return bound;
     };
-    const stillEligible = async () =>
-      (await built.eligibility.decide(planConnection.id, 'direct')).eligible;
+    const stillEligible = async () => {
+      const decision = await built.eligibility.decide(planConnection.id, 'direct');
+      return decision.eligible;
+    };
     return { ...built, member, bind, stillEligible };
   };
 
@@ -905,7 +907,9 @@ describe('a connection used for a member (COR-3235)', () => {
       sent += 1;
     });
     expect(result).toMatchObject({ ok: false, record: { outcome: 'denied' } });
-    expect((await bound.admission.admit(bound.connection, bound.request)).ok).toBe(false);
+    expect(await bound.admission.admit(bound.connection, bound.request)).toMatchObject({
+      ok: false,
+    });
     expect(sent).toBe(0);
     expect(host.reads).toEqual([]);
     expect(await stillEligible()).toBe(true);
@@ -917,7 +921,9 @@ describe('a connection used for a member (COR-3235)', () => {
       throw new Error('the directory is down');
     });
     if (!bound.ok) throw new Error(bound.reason);
-    expect((await bound.admission.admit(bound.connection, bound.request)).ok).toBe(false);
+    expect(await bound.admission.admit(bound.connection, bound.request)).toMatchObject({
+      ok: false,
+    });
     expect(host.reads).toEqual([]);
   });
 
@@ -934,7 +940,7 @@ describe('a connection used for a member (COR-3235)', () => {
     await reading.promise;
     member.allowed = false;
     release.resolve();
-    expect((await admitting).ok).toBe(false);
+    expect(await admitting).toMatchObject({ ok: false });
   });
 
   test('a grant that ends during the last judgement, after its own read, sends nothing and spends nothing', async () => {

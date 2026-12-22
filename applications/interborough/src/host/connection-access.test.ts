@@ -70,11 +70,14 @@ async function workspace(options: { shared?: boolean; workspaceId?: string } = {
     ownerId: HOME,
     audience: 'deployment-1',
   });
-  const plan = (
-    await registry.ensure({ provider: 'chatgpt', kind: 'plan', reference: 'chatgpt-account' })
-  ).connection.id;
-  const key = (await registry.ensure({ provider: 'openai', kind: 'api-key', reference: CANARY }))
-    .connection.id;
+  const signedIn = await registry.ensure({
+    provider: 'chatgpt',
+    kind: 'plan',
+    reference: 'chatgpt-account',
+  });
+  const keyed = await registry.ensure({ provider: 'openai', kind: 'api-key', reference: CANARY });
+  const plan = signedIn.connection.id;
+  const key = keyed.connection.id;
   const directory = new Map(
     [
       person('alice', ['workspace:use'], workspaceId),
@@ -183,8 +186,10 @@ const grant = (grantee: string, permissions: ('use' | 'view')[] = ['use'], extra
   permissions,
   ...extra,
 });
-const stored = async (home: Awaited<ReturnType<typeof workspace>>) =>
-  (await home.store.read(home.sharingKey))?.value;
+const stored = async (home: Awaited<ReturnType<typeof workspace>>) => {
+  const held = await home.store.read(home.sharingKey);
+  return held?.value;
+};
 
 describe('caller by operation', () => {
   /** list, detail, authorize, disconnect, grant.create, grant.list, grant.revoke. */
@@ -205,8 +210,10 @@ describe('caller by operation', () => {
       ['POST', `${at}/grants`, grant('carol', ['view'])],
       ['GET', `${at}/grants`],
       ['DELETE', `${at}/grants/team%3Acarol`],
-    ] as const)
-      statuses.push((await served.call(actor, method, path, body)).status);
+    ] as const) {
+      const answer = await served.call(actor, method, path, body);
+      statuses.push(answer.status);
+    }
     return statuses.join(' ');
   };
 
@@ -233,7 +240,9 @@ describe('caller by operation', () => {
         ['DELETE', '/host/chatgpt'],
         ['POST', '/host/chatgpt/sign-in'],
       ] as const)
-        expect((await served.call(actor, method, path)).status, `${actor} ${method}`).toBe(403);
+        expect(await served.call(actor, method, path), `${actor} ${method}`).toMatchObject({
+          status: 403,
+        });
     }
     // Denied cells: no sign-in, no sign-out, no provider request and no write.
     expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
@@ -257,14 +266,19 @@ describe('caller by operation', () => {
     const home = await workspace();
     const served = serve(home);
     const at = `/host/connections/${home.plan}`;
-    expect((await served.call('alice', 'GET', at)).text).toContain('"access":"owner"');
-    expect((await served.call('alice', 'POST', `${at}/authorize`)).status).toBe(200);
-    expect((await served.call('alice', 'POST', `${at}/grants`, grant('bob'))).status).toBe(200);
-    expect((await served.call('alice', 'GET', `${at}/grants`)).text).toContain('team:bob');
-    expect((await served.call('alice', 'DELETE', `${at}/grants/team%3Abob`)).status).toBe(200);
-    expect((await served.call('alice', 'GET', '/host/chatgpt')).status).toBe(200);
-    expect((await served.call('alice', 'POST', '/host/chatgpt/sign-in')).status).toBe(200);
-    expect((await served.call('alice', 'DELETE', at)).status).toBe(200);
+    const ok = { status: 200 };
+    expect(await served.call('alice', 'GET', at)).toMatchObject({
+      text: expect.stringContaining('"access":"owner"'),
+    });
+    expect(await served.call('alice', 'POST', `${at}/authorize`)).toMatchObject(ok);
+    expect(await served.call('alice', 'POST', `${at}/grants`, grant('bob'))).toMatchObject(ok);
+    expect(await served.call('alice', 'GET', `${at}/grants`)).toMatchObject({
+      text: expect.stringContaining('team:bob'),
+    });
+    expect(await served.call('alice', 'DELETE', `${at}/grants/team%3Abob`)).toMatchObject(ok);
+    expect(await served.call('alice', 'GET', '/host/chatgpt')).toMatchObject(ok);
+    expect(await served.call('alice', 'POST', '/host/chatgpt/sign-in')).toMatchObject(ok);
+    expect(await served.call('alice', 'DELETE', at)).toMatchObject(ok);
     expect(served.effects).toEqual({ signIns: 2, signOuts: 1, providerDisconnects: 0 });
   });
 
@@ -283,8 +297,11 @@ describe('caller by operation', () => {
     expect(second.plan).not.toBe(first.plan);
     const served = serve(second);
     for (const actor of ['alice', 'admin']) {
-      expect((await served.call(actor, 'GET', `/host/connections/${first.plan}`)).status).toBe(404);
-      expect((await served.call(actor, 'GET', '/host/connections')).text).not.toContain(first.plan);
+      expect(await served.call(actor, 'GET', `/host/connections/${first.plan}`)).toMatchObject({
+        status: 404,
+      });
+      const listed = await served.call(actor, 'GET', '/host/connections');
+      expect(listed.text).not.toContain(first.plan);
     }
     // The other workspace's member is not a member here, whatever their label.
     const foreign = first.directory.get('alice')!;
@@ -314,9 +331,9 @@ describe('caller by operation', () => {
     home.directory.delete('alice');
     const served = serve(home);
     const at = `/host/connections/${home.plan}`;
-    expect((await served.call('bob', 'GET', at)).status).toBe(404);
+    expect(await served.call('bob', 'GET', at)).toMatchObject({ status: 404 });
     expect(await home.access.mayUse(home.plan, 'team:admin')).toBe(false);
-    expect((await served.call('admin', 'DELETE', at)).status).toBe(200);
+    expect(await served.call('admin', 'DELETE', at)).toMatchObject({ status: 200 });
     expect(served.effects.signOuts).toBe(1);
   });
 });
@@ -408,10 +425,11 @@ describe('use at dispatch', () => {
 
   test('lets an unshared home signed in before there was a record sign out and in again', async () => {
     const home = await workspace({ shared: false });
+    const held = await home.store.read(home.sharingKey);
     await home.store.write(
       home.sharingKey,
       { version: 1, sequence: 0, owners: [], grants: [] },
-      (await home.store.read(home.sharingKey))?.revision,
+      held?.revision,
     );
     await home.access.end(home.plan, HOME);
     await home.access.claim(home.plan, HOME);
@@ -591,7 +609,7 @@ describe('the record', () => {
         home.directory.set('alice', { ...home.directory.get('alice')!, membershipRevision: 'r2' });
       };
       const path = `/host/connections/${home.plan}${suffix}`;
-      expect((await served.call('alice', method, path)).status).toBe(403);
+      expect(await served.call('alice', method, path)).toMatchObject({ status: 403 });
       expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
     },
   );
@@ -613,7 +631,7 @@ describe('the record', () => {
     home.directory.delete('alice');
     const served = serve(home);
     served.session.reading = () => home.access.claim(home.plan, 'team:bob');
-    expect((await served.call('admin', 'GET', '/host/chatgpt')).status).toBe(403);
+    expect(await served.call('admin', 'GET', '/host/chatgpt')).toMatchObject({ status: 403 });
   });
 
   test.each([
@@ -635,7 +653,7 @@ describe('the record', () => {
       code: 'unreadable',
     });
     const served = serve(home);
-    expect((await served.call('alice', 'GET', '/host/connections')).status).toBe(503);
+    expect(await served.call('alice', 'GET', '/host/connections')).toMatchObject({ status: 503 });
     expect(home.fault.writes).toBe(0);
     expect(await stored(home)).toEqual(value);
   });
@@ -670,6 +688,6 @@ describe('the record', () => {
     const served = serve(home);
     const at = `/host/connections/${home.plan}/grants`;
     for (const body of [{}, grant('bob', []), { ...grant('bob'), owner: 'team:carol' }, 'text'])
-      expect((await served.call('alice', 'POST', at, body)).status).toBe(400);
+      expect(await served.call('alice', 'POST', at, body)).toMatchObject({ status: 400 });
   });
 });
