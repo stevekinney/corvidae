@@ -1357,7 +1357,13 @@
               {/if}
             </div>
             {#if componentName !== 'chat'}
-              <aside class="dx-playground__panel" aria-label="Props">
+              <aside
+                class={[
+                  'dx-playground__panel',
+                  canGenerateFromProps && 'dx-playground__panel--interactive',
+                ]}
+                aria-label="Props"
+              >
                 <!-- The snippet is the one piece a synthesis failure really
                          does invalidate: with an unsatisfiable required prop it
                          would not compile if pasted. Withhold IT, and say why
@@ -2680,24 +2686,25 @@
     min-width: 0;
   }
   .dx-playground__panel {
-    position: sticky;
-    top: calc(var(--dx-topbar-h) + 1.5rem);
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
-    max-height: calc(100vh - var(--dx-topbar-h) - 3rem);
-    overflow: auto;
-    overscroll-behavior: contain;
     min-width: 0;
+  }
+  /* A note alone belongs in the page flow. Fractional line boxes can otherwise
+     create a separate scroll region with no keyboard target. */
+  @media (width > 1000px) {
+    .dx-playground__panel--interactive {
+      position: sticky;
+      top: calc(var(--dx-topbar-h) + 1.5rem);
+      max-height: calc(100vh - var(--dx-topbar-h) - 3rem);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
   }
   @media (max-width: 1000px) {
     .dx-playground {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .dx-playground__panel {
-      position: static;
-      max-height: none;
-      overflow: visible;
     }
   }
   .dx-toc {
@@ -2900,6 +2907,7 @@
      show, rather than standing in for the section. */
   .dx-play__note {
     margin: 0;
+    overflow-wrap: anywhere;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: 1.5;

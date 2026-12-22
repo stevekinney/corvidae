@@ -169,6 +169,24 @@ test.describe('component pages at phone width', () => {
   }
 });
 
+test('a Props note scrolls with the page while a long editor keeps its own scroll region', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  const props = page.getByRole('complementary', { name: 'Props' });
+  await openDocumentation(page, '/page/action-row');
+  await expect(props).toContainText('No generated snippet');
+  await expect(props).toHaveCSS('overflow-y', 'visible');
+
+  await openDocumentation(page, '/page/button');
+  await expect(props.getByRole('button').first()).toBeVisible();
+  const scrollTop = await props.evaluate((panel) => {
+    panel.scrollTop = panel.scrollHeight;
+    return panel.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(0);
+});
+
 test.describe('import control at phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
