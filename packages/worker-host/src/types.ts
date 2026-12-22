@@ -218,6 +218,12 @@ export type WorkerDeliveryResult =
   | Readonly<{ outcome: 'refused'; refusal: WorkerRefusal }>
   | Readonly<{ outcome: 'cancelled' | 'completed' | 'failed' | 'unknown' }>;
 
+/**
+ * What the adapter's `drain` had done when the host stopped. `unfinished` means the deadline or a
+ * `stop` ended the wait first.
+ */
+export type WorkerDrainResult = Readonly<{ adapter: 'drained' | 'failed' | 'unfinished' }>;
+
 export type WorkerHostStatus = Readonly<{
   state: WorkerHostState;
   /** Not stopped, and the adapter's last registration or heartbeat callback succeeded. */

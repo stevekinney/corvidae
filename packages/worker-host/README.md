@@ -33,10 +33,16 @@ Every operation returns a closed code and is safe to call again. Replacing the c
 - `start()` opens one session, registers the Activities the adapter hosts that `configuration.activities` also permits, and takes work once a heartbeat is accepted. A stopped host never starts again, so a restart asks for new authority.
 - `deliver(request, attempt)` checks the request, holds one of at most `slots` slots, asks the adapter to admit it, reads authority again and then calls `start`. The promise `start` returns is the attempt: the slot is held until it settles. A repeat delivery of a live attempt returns the same result.
 - `cancel(operationId)` stops an admission before it runs, or aborts a running Activity's signal.
-- `drain(milliseconds)` refuses new and pending work, lets running Activities finish, and at the deadline aborts the rest. `stop()` does that at once.
+- `drain(milliseconds)` refuses new and pending work, lets running Activities and the adapter's `drain` finish, and at the deadline aborts the rest. It resolves with `adapter: 'drained'`, `'failed'` or `'unfinished'`. `stop()` aborts at once and waits for nothing.
 - `status()` reports the state (`connecting`, `registered`, `admitting`, `draining`, `stopped`) with health and readiness kept apart.
 
-A delivery ends `refused`, `cancelled`, `completed`, `failed` or `unknown`. `unknown` means the Activity was invoked and then aborted or abandoned, so it may have taken effect. Revocation, a replaced session or registration, a refused registration and an expired grant stop the host. A lost link or heartbeat does not: it reconnects with a doubling delay up to a bound, and running Activities keep their slots. The host calls the adapter's `drain` once, as its stop.
+A delivery ends `refused`, `cancelled`, `completed`, `failed` or `unknown`. `unknown` means the Activity was invoked and then aborted or abandoned, so it may have taken effect. Revocation, a replaced session or registration, a refused registration and an expired grant stop the host. A lost link or heartbeat does not: it reconnects with a doubling delay up to a bound, which an accepted heartbeat resets, and running Activities keep their slots. The host calls the adapter's `drain` once, as its stop.
+
+Known limits:
+
+- A registration the control plane applies only after the host has retried supersedes the retry's, so the host fences itself and stops.
+- A `not_active` heartbeat answer covers a removed registration as well as a replaced one. The contract cannot tell them apart, so the host stops for both.
+- Only one `binding.open()` runs at a time, so an open that never settles leaves the host `connecting` until it is stopped.
 
 Each heartbeat also revalidates the session, so `maximumHeartbeatMilliseconds` (30 seconds by default) caps the gap however long an interval the control plane assigns. Keep it below the binding's `revalidationWindowMilliseconds`.
 

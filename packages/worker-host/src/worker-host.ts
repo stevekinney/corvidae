@@ -30,6 +30,7 @@ import { z } from 'zod';
 import type {
   WorkerControlConnection,
   WorkerDeliveryResult,
+  WorkerDrainResult,
   WorkerHostConfiguration,
   WorkerHostPorts,
   WorkerHostSession,
@@ -107,6 +108,9 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
   let failures = 0;
   let healthy = true;
   let adapterReleased = false;
+  let adapterDrain: WorkerDrainResult['adapter'] = 'unfinished';
+  /** The one `binding.open()` in flight: a second would fence whichever the host adopted. */
+  let opening: Promise<WorkerAuthorityCheck> | undefined;
   let session: WorkerHostSession | undefined;
   let identity: Identity | undefined;
   let connection: WorkerControlConnection | undefined;
@@ -117,7 +121,7 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
   const attempts = new Map<string, Attempt>();
   const armed = new Map<Timer, unknown>();
   const shutdown = new AbortController();
-  const drained = Promise.withResolvers<void>();
+  const drained = Promise.withResolvers<WorkerDrainResult>();
 
   function disarm(timer: Timer): void {
     const handle = armed.get(timer);
@@ -138,22 +142,41 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
       ended || !session ? { ok: false, ...stoppedRefusal } : session.currentAuthority(),
   };
 
+  /** A registration or heartbeat callback. An answer from an ended epoch says nothing of health. */
   async function observed<Value>(call: () => Promise<Value>): Promise<Value> {
+    const mine = epoch;
+    let succeeded = false;
     try {
       const value = await call();
-      healthy = true;
+      succeeded = true;
       return value;
-    } catch (error) {
-      healthy = false;
-      throw error;
+    } finally {
+      if (mine === epoch) healthy = succeeded;
     }
+  }
+
+  /**
+   * A drain ends once no attempt holds a slot and the adapter's own drain has settled. The adapter
+   * is drained only by a drain or a stop, so an outcome means the host is one of the two.
+   */
+  function settleDrain(): void {
+    if (attempts.size === 0 && adapterDrain !== 'unfinished') halt();
   }
 
   /** `drain` is the adapter's one stop operation, so it is called once for the host's life. */
   function releaseAdapter(): void {
     if (adapterReleased) return;
     adapterReleased = true;
-    void observed(async () => adapter.drain(hostContext)).catch(() => undefined);
+    void (async () => adapter.drain(hostContext))().then(
+      () => {
+        adapterDrain = 'drained';
+        return settleDrain();
+      },
+      () => {
+        adapterDrain = 'failed';
+        return settleDrain();
+      },
+    );
   }
 
   /** Ends the current epoch: its link closes and nothing it still answers is applied. */
@@ -175,7 +198,7 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     if (attempts.get(attempt.operationId) !== attempt) return;
     attempts.delete(attempt.operationId);
     attempt.resolve(result);
-    if (state === 'draining' && attempts.size === 0) halt();
+    settleDrain();
   }
 
   /** Aborts an attempt and frees its slot without waiting for the adapter to answer. */
@@ -197,7 +220,7 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     for (const attempt of attempts.values()) abandon(attempt, stoppedRefusal);
     releaseAdapter();
     shutdown.abort();
-    drained.resolve();
+    drained.resolve({ adapter: adapterDrain });
   }
 
   /** Drops the link and, unless draining, tries again after a bounded delay. */
@@ -214,16 +237,23 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
   }
 
   /** Opens the one session on the first attempt, and revalidates it on every later one. */
-  async function freshAuthority(mine: number): Promise<WorkerAuthorityCheck> {
+  function freshAuthority(): Promise<WorkerAuthorityCheck> {
     if (session) return session.revalidate();
+    // An attempt that timed out left its open running, so the next one waits for that same answer.
+    opening ??= openSession().finally(() => {
+      opening = undefined;
+    });
+    return opening;
+  }
+
+  async function openSession(): Promise<WorkerAuthorityCheck> {
     const opened = await binding.open();
     if (!opened.ok) {
       if (RETRYABLE_OPEN.has(opened.code)) return { ok: false, ...notHeardRefusal };
       return { ok: false, ...refusal('revoked', 'grant_revoked') };
     }
     const bound = await binding.status();
-    // A late answer must not replace the session a newer attempt opened.
-    if (mine !== epoch || !bound.ok || !bound.installationId || !bound.principalId) {
+    if (!bound.ok || !bound.installationId || !bound.principalId) {
       return { ok: false, ...notHeardRefusal };
     }
     identity = { installationId: bound.installationId, principalId: bound.principalId };
@@ -251,7 +281,7 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     const mine = epoch;
     arm('deadline', config.acknowledgementTimeoutMilliseconds, reconnect);
     try {
-      const authority = await freshAuthority(mine);
+      const authority = await freshAuthority();
       if (mine !== epoch) return;
       if (isFinal(authority)) return halt();
       if (!authority.ok) return reconnect();
@@ -294,7 +324,6 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     };
     if (response.generation !== generation) sequence = 0;
     generation = response.generation;
-    failures = 0;
     state = 'registered';
     expectHeartbeat(response);
     void beat(response);
@@ -357,12 +386,15 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
   ): void {
     if (answer.outcome === 'accepted') {
       if (answer.sequence !== sent) return;
+      // Registration alone proves too little: a control plane may then reject every heartbeat.
+      failures = 0;
       if (state === 'registered') state = 'admitting';
       expectHeartbeat(accepted);
       return;
     }
     if (answer.code === 'stale_sequence') return;
-    // A newer registration replaced this one; registering again would only fence it.
+    // A newer registration replaced this one; registering again would only fence it. `not_active`
+    // also covers a removed record, which the contract does not tell apart.
     if (answer.code === 'stale_generation' || answer.code === 'not_active') return halt();
     reconnect();
   }
@@ -495,7 +527,8 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     if (!attempt || attempt.controller.signal.aborted) return;
     attempt.controller.abort();
     if (!attempt.invoked) return finish(attempt, { outcome: 'cancelled' });
-    void observed(async () => adapter.cancel(operationId, hostContext)).catch(() => undefined);
+    // The signal already carries the cancellation, so a failed call changes nothing here.
+    void (async () => adapter.cancel(operationId, hostContext))().catch(() => undefined);
   }
 
   function start(): void {
@@ -506,12 +539,11 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
   }
 
   /**
-   * Refuses new and pending work, lets invoked Activities finish, and after the deadline aborts
-   * the rest as `unknown`. Resolves once the host is stopped.
+   * Refuses new and pending work, lets invoked Activities and the adapter's drain finish, and after
+   * the deadline aborts the rest as `unknown`. Resolves once the host is stopped.
    */
-  function drain(deadlineMilliseconds: number): Promise<void> {
-    // A drain after a stop finds nothing to do and resolves with the same promise.
-    if (state === 'draining') return drained.promise;
+  function drain(deadlineMilliseconds: number): Promise<WorkerDrainResult> {
+    if (ended || state === 'draining') return drained.promise;
     const deadline = delay.parse(deadlineMilliseconds);
     // A connection that never registered has nothing to report while draining.
     if (!registration) dropConnection();
@@ -522,7 +554,6 @@ export function createWorkerHost(configuration: WorkerHostConfiguration, ports: 
     for (const attempt of attempts.values()) {
       if (!attempt.invoked) abandon(attempt, refusal('unavailable', 'worker_draining'));
     }
-    if (attempts.size === 0) halt();
     return drained.promise;
   }
 
