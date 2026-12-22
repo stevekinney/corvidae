@@ -162,9 +162,25 @@ test('enlarged Chat messages keep list items, step titles and suggested replies 
   await expectTextToFit('.message-content-preview ol li');
   await chooseState(page, 'With reasoning and steps');
   await expectTextToFit('.chat-step-body');
+  await expectTextToFit('.chat-reasoning-label');
   await chooseState(page, 'With suggested replies');
   await expectTextToFit('.chat-suggestion-chip');
   await expectTextToFit('.message-content-preview ul li');
+  const lastItem = chat.locator('.message-content-preview ul li').last();
+  const splitWords = await lastItem.evaluate((item) => {
+    const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+    const split: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? '').matchAll(/\S+/g)) {
+        const word = document.createRange();
+        word.setStart(node, match.index);
+        word.setEnd(node, match.index + match[0].length);
+        if (word.getClientRects().length > 1) split.push(match[0]);
+      }
+    }
+    return split;
+  });
+  expect(splitWords).toEqual([]);
 });
 
 test('tool steps and file names leave room for their actions with enlarged text', async ({

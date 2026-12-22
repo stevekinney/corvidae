@@ -2263,8 +2263,12 @@
 
   /* Keep some reading width for indented lists when text is enlarged. */
   @container (width < 13rem) {
+    .chat-message-wrapper {
+      max-width: min(100%, var(--cinder-chat-message-max-width, 48rem));
+    }
+
     .chat-message {
-      padding-inline: min(var(--cinder-space-3), 5%);
+      padding-inline: var(--cinder-space-1);
     }
   }
 

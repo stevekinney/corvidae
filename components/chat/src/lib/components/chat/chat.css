@@ -64,6 +64,12 @@
     max-width: 100%;
   }
 
+  @container (width < 13rem) {
+    .cinder-chat .message-content-preview > ul {
+      padding-inline-start: var(--cinder-space-3-5);
+    }
+  }
+
   @container (max-width: 48rem) {
     .cinder-chat .message-content-wide,
     .cinder-chat :where(.message-content-preview) [data-cinder-markdown-node] {
