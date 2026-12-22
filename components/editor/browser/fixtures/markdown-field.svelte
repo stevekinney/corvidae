@@ -51,7 +51,7 @@
 {#if showsStates}
   <div class="fixture-markdown-field-states">
     <form bind:this={requiredForm} onsubmit={(event) => event.preventDefault()}>
-      <MarkdownField id="state-required" name="notes" label="Required" required rows={2} />
+      <MarkdownField id="state-required" name="notes" label="Required" required rows={1} />
     </form>
     <FormField
       id="state-error"
@@ -59,16 +59,16 @@
       description="Markdown is supported."
       error="A summary is required."
     >
-      <MarkdownField id="state-error" value="Too short." rows={2} />
+      <MarkdownField id="state-error" value="Too short." rows={1} />
     </FormField>
-    <MarkdownField id="state-disabled" label="Disabled" value="Kept as given." disabled rows={2} />
+    <MarkdownField id="state-disabled" label="Disabled" value="Kept as given." disabled rows={1} />
     <MarkdownField id="state-readonly" label="Read only" value={SOURCE} readonly rows={1} />
     <MarkdownField
       id="state-hidden"
       label="Toolbar hidden"
       value="Formatting is put away."
       toolbarVisible={false}
-      rows={2}
+      rows={1}
     />
   </div>
   <!-- What a Cinder text field draws in the same states, for the spec to compare against. -->

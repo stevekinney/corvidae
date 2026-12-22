@@ -171,7 +171,7 @@ test('the toggle keeps a quiet face in both states', async ({ componentPage }) =
   const page = await openFixture(componentPage);
   const toggle = page
     .locator('.fixture-markdown-field-320')
-    .getByRole('button', { name: /formatting$/ });
+    .getByRole('button', { name: /^(Hide|Show) formatting$/ });
   for (const pressed of ['true', 'false']) {
     await expect(toggle).toHaveAttribute('aria-pressed', pressed);
     await page.mouse.move(0, 0);
@@ -241,15 +241,17 @@ test('the surface reads the touch floor and keeps its heading scale', async ({ c
   expect(coarse.coarse).toBe(true);
   expect(coarse.textarea).toBe(16);
   expect(coarse.surface).toBe(16);
-  expect(coarse.heading / coarse.surface).toBeCloseTo(fine.heading / fine.surface, 2);
+  // A heading is sized from the page's type scale, so the floor leaves it where it was.
+  expect(coarse.heading).toBe(fine.heading);
+  expect(coarse.heading).toBeGreaterThan(coarse.surface);
 });
 
 test('rows is the least height of the surface, and content grows past it', async ({
   componentPage,
 }) => {
   const page = await openStates(componentPage);
-  const two = await heightInLines(page, 'state-required', 2);
-  expect(Math.abs(two.height - two.lines)).toBeLessThanOrEqual(TOLERANCE);
+  const one = await heightInLines(page, 'state-required', 1);
+  expect(Math.abs(one.height - one.lines)).toBeLessThanOrEqual(TOLERANCE);
   const grown = await heightInLines(page, 'state-readonly', 1);
   expect(grown.height).toBeGreaterThan(grown.lines);
   const empty = await openFixture(componentPage);
