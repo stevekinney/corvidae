@@ -86,7 +86,7 @@ export function rejected(
 }
 
 /** The control plane's side of one connection, with everything the host sent on it. */
-export type FakeConnection = {
+type FakeConnection = {
   readonly events: WorkerControlEvents;
   readonly registrations: WorkerRegistrationRequest[];
   readonly heartbeats: WorkerHeartbeat[];
@@ -164,7 +164,7 @@ export const claim = {
   ],
 } as const satisfies WorkerRegistrationRequest;
 
-export type Started = Readonly<{
+type Started = Readonly<{
   request: WorkerActivityRequest;
   attempt: WorkerActivityAttempt;
   context: WorkerAdapterContext;
