@@ -75,7 +75,7 @@ test('at twice the text size the search action stays on one line and the page cl
     .getByRole('navigation', { name: 'Components' })
     .getByRole('button', { name: 'Search components', exact: true });
   for (const width of [320, 375, 720, 768, 1280]) {
-    await resizeAndSettle(page, { width, height: 812 });
+    await resizeAndSettle(page, { width, height: 568 });
     await expect(search).toBeInViewport({ ratio: 1 });
     const metrics = await search.evaluate((button) => {
       const navigation = button.closest('nav')!;
@@ -96,6 +96,10 @@ test('at twice the text size the search action stays on one line and the page cl
         dockOverflow: dock.scrollWidth - dock.clientWidth,
         buttonOverflow: button.scrollWidth - button.clientWidth,
         navigationHeight: navigation.offsetHeight,
+        viewportHeight: window.innerHeight,
+        rowInset:
+          navigation.querySelector('.dx-nav__action svg')!.getBoundingClientRect().left -
+          navigation.querySelector('.dx-nav__brand')!.getBoundingClientRect().left,
         reserved: parseFloat(getComputedStyle(document.querySelector('.dx')!).paddingBottom),
       };
     });
@@ -104,7 +108,11 @@ test('at twice the text size the search action stays on one line and the page cl
     expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
     expect(metrics.dockOverflow).toBeLessThanOrEqual(0);
     expect(metrics.buttonOverflow).toBeLessThanOrEqual(0);
-    if (width <= 720) expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
+    if (width <= 720) {
+      expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
+      expect(metrics.navigationHeight).toBeLessThanOrEqual(metrics.viewportHeight / 4);
+    }
+    if (width <= 375) expect(Math.abs(metrics.rowInset)).toBeLessThanOrEqual(1);
   }
 });
 

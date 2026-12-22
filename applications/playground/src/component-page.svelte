@@ -2403,14 +2403,15 @@
       inset-inline: 0;
       width: auto;
       flex-direction: row;
-      /* At a large text size the controls no longer fit one row; they wrap onto more rows
-         instead of squeezing the search button's label to a column of single letters. */
+      /* Keep room for two rows at enlarged text sizes. Scale the text and controls,
+         but cap the empty space so the fixed bar leaves the document readable. */
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--cinder-space-4) var(--cinder-space-2);
+      gap: min(12px, var(--cinder-space-4)) min(8px, var(--cinder-space-2));
       overflow: visible;
-      padding: var(--cinder-space-2) var(--cinder-space-3)
-        calc(var(--cinder-space-2) + env(safe-area-inset-bottom));
+      --bar-padding: min(8px, var(--cinder-space-2));
+      padding: var(--bar-padding) min(12px, var(--cinder-space-3))
+        calc(var(--bar-padding) + env(safe-area-inset-bottom));
       border-inline-end: 0;
       border-block-start: 1px solid var(--cinder-border);
     }
@@ -2420,7 +2421,8 @@
     }
 
     .dx-nav :global(.dx-nav__search) {
-      flex: 1 0 10.5rem;
+      /* Leave the wordmark on the search row when the trigger uses its short label. */
+      flex: 1 0 min(10.5rem, 168px);
       max-inline-size: 100%;
       padding: 0;
     }
@@ -2466,11 +2468,18 @@
       white-space: nowrap;
     }
 
-    @container (min-width: 17rem) {
-      /* Align the first visible glyph with the brand above. */
+    /* The icon aligns with the brand even when the text beside it no longer fits. */
+    @container (min-width: 272px) {
       .dx-nav__action {
         padding: var(--cinder-space-1) 0;
       }
+      .dx-nav__action :global(svg) {
+        width: max(16px, 1em);
+        height: max(16px, 1em);
+      }
+    }
+
+    @container (min-width: 17rem) {
       .dx-nav__action-label {
         position: static;
         width: auto;
