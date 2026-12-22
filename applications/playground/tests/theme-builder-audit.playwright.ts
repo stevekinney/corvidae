@@ -238,6 +238,11 @@ test('enlarged text leaves the focused value clear of the pinned actions in a sh
   await value.press('Tab');
   await expect(page.getByLabel('Apply to', { exact: true })).toBeFocused();
   await expect(page.getByLabel('Apply to', { exact: true })).toBeInViewport({ ratio: 1 });
+  await resizeAndSettle(page, { width: 768, height: 450 });
+  await page.keyboard.press('Shift+Tab');
+  await expect(value).toBeFocused();
+  await expect.poll(() => valueFieldClear(page)).toBe(true);
+  await expect(value).toBeInViewport({ ratio: 1 });
 });
 
 for (const width of [768, 800]) {

@@ -667,6 +667,7 @@
   /* A control scrolled into view to be edited, or reached with Tab, stops above the pinned row
      instead of under it: fields, selects and buttons alike. */
   .color-editor :global(:is(a[href], button, input, select, textarea)) {
+    scroll-margin-block-start: var(--cinder-space-2);
     scroll-margin-block-end: calc(var(--_theme-actions-height) + var(--cinder-space-2));
   }
 </style>
