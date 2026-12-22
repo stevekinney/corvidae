@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3222",
+  "branch": "steve/cor-3222-portable-accounting",
+  "checkedAt": "674c78b2e51f2df4d17b1739dfcd1857e60f0750",
+  "briefVersion": "90f561ff9221",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3222 AC1",
+      "status": "met-on-branch",
+      "evidence": "accounting.test.ts replays all 18 shared vectors with their file unchanged; the replay block shows a repeat returns the original decision with zero change and changed content under the same identity is identity-conflict."
+    },
+    {
+      "id": "COR-3222 AC2",
+      "status": "met-on-branch",
+      "evidence": "accounting.test.ts and accounting-extension-vectors-v1.json: negative, signed, padded, fractional, exponent, empty, over-long, past-maximum and cross-unit inputs are refused with a zero change; 38-digit amounts round-trip; the overrun is returned with signed changes."
+    },
+    {
+      "id": "COR-3222 AC3",
+      "status": "met-on-branch",
+      "evidence": "Release and settle without verified evidence are unverified-evidence; late usage after a release is refused under terminal-release (shared vector) and charged once with late set under late-settlement (extension vectors)."
+    },
+    {
+      "id": "COR-3222 AC4",
+      "status": "met-on-branch",
+      "evidence": "Import scan tests pin accounting to zod and its two siblings with no testing import; the release verifier and accounting-package.integration.test.ts replay every vector from the packed tarball on Node and Bun."
+    }
+  ]
+}
