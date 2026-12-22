@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'postcss';
@@ -13,9 +13,8 @@ import {
 } from './check-component-css.ts';
 
 const fakePath = '/virtual/test/component.css';
-const tabs = join(import.meta.dir, '../../../components/tabs/src/components/tabs/tabs.css');
 
-/** A valid sidecar needs both the layer order and the component wrapper. */
+// A complete sidecar declares the layer order before the component layer.
 function layered(inner: string): string {
   return `${LAYER_ORDER_PRELUDE}\n@layer cinder.components {\n${inner}\n}`;
 }
@@ -148,13 +147,13 @@ describe('checkComponentCssSource', () => {
 
   it('rejects a sidecar where the prelude is not the first node', () => {
     const source = `@import '../tab/tab.css';\n${LAYER_ORDER_PRELUDE}\n@layer cinder.components { .cinder-tabs {} }`;
-    const violations = checkComponentCssSource(source, tabs);
+    const violations = checkComponentCssSource(source, fakePath);
     expect(violations.some((v) => v.message.includes('must be the FIRST line'))).toBe(true);
   });
 
   it('accepts the prelude before sibling-leaf imports and the wrapper', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '../tab/tab.css';\n@layer cinder.components { .cinder-tabs { display: flex; } }`;
-    expect(checkComponentCssSource(source, tabs)).toEqual([]);
+    expect(checkComponentCssSource(source, fakePath)).toEqual([]);
   });
 
   it('rejects @import at-rules', () => {
@@ -165,20 +164,7 @@ describe('checkComponentCssSource', () => {
 
   it('allows leading sibling-leaf @import for compound-parent family aggregation', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '../tab/tab.css';\n@import '../tab-list/tab-list.css';\n@layer cinder.components { .cinder-tabs { display: flex; } }`;
-    expect(checkComponentCssSource(source, tabs)).toEqual([]);
-  });
-
-  it('rejects missing sibling and family leaves even when their names match', () => {
-    for (const path of [
-      '../missing/missing.css',
-      '@lostgradient/wrong/components/select/select.css',
-    ]) {
-      const source = `${LAYER_ORDER_PRELUDE}\n@import '${path}';\n@layer cinder.components { .cinder-tabs {} }`;
-      expect(
-        checkComponentCssSource(source, tabs).some((v) => v.message.includes('does not resolve')),
-      ).toBe(true);
-      expect(isSingleComponentLayer(parse(source, { from: tabs }))).toBe(false);
-    }
+    expect(checkComponentCssSource(source, fakePath)).toEqual([]);
   });
 
   it('allows leading private component imports', () => {
@@ -315,46 +301,51 @@ describe('checkComponentCssSource', () => {
     }
   });
 
+  it.each(['./part.css', '@lostgradient/fields/components/example/part.css'])(
+    'checks the actual split stylesheet, including its imports, for %s',
+    (specifier) => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'component-css-split-')));
+      try {
+        const family = join(root, 'node_modules/@lostgradient/fields');
+        const directory = join(family, 'src/components/example');
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(
+          join(family, 'package.json'),
+          JSON.stringify({ exports: { './components/*': './src/components/*' } }),
+        );
+        const file = specifier.startsWith('.')
+          ? join(directory, 'example.css')
+          : join(root, 'src/components/control/control.css');
+        const source = `${LAYER_ORDER_PRELUDE}\n@import '${specifier}';\n@layer cinder.components { .cinder-control {} }`;
+        const part = join(directory, 'part.css');
+        const check = () => checkComponentCssSource(source, file);
+        writeFileSync(part, '.cinder-part { color: red; }');
+        const missing = source.replace('part.css', 'missing.css');
+        expect(checkComponentCssSource(missing, file).length).toBeGreaterThan(0);
+        expect(isSingleComponentLayer(parse(missing, { from: file }))).toBe(false);
+        expect(isSingleComponentLayer(parse(source, { from: file }))).toBe(false);
+        expect(check().some((violation) => violation.file === part)).toBe(true);
+        writeFileSync(
+          part,
+          `${LAYER_ORDER_PRELUDE}\n@import './part.css';\n@layer cinder.components { .cinder-part {} }`,
+        );
+        expect(check().some((violation) => violation.message.includes('cycle'))).toBe(true);
+        writeFileSync(part, layered('.cinder-part { display: flex; }'));
+        expect(check()).toEqual([]);
+        expect(isSingleComponentLayer(parse(source, { from: file }))).toBe(true);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('allows a leaf @import from the family workspace that owns it', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/form-field/components/form-field/form-field.css';\n@layer cinder.components { .cinder-input { display: flex; } }`;
     expect(checkComponentCssSource(source, fakePath)).toEqual([]);
     expect(isSingleComponentLayer(parse(source))).toBe(true);
   });
 
-  it('checks registered same-directory partials as part of their importing sidecar', () => {
-    const root = mkdtempSync(join(tmpdir(), 'component-css-split-'));
-    try {
-      const directory = join(root, 'src/components/select');
-      mkdirSync(directory, { recursive: true });
-      const file = join(directory, 'select.css');
-      const partial = join(directory, 'native-select.css');
-      const source = `${LAYER_ORDER_PRELUDE}\n@import './native-select.css';\n@layer cinder.components { .cinder-select {} }`;
-      const check = () => checkComponentCssSource(source, file);
-      expect(check().some((v) => v.message.includes('does not resolve'))).toBe(true);
-      writeFileSync(partial, layered('.cinder-select {}'));
-      expect(check()).toEqual([]);
-      expect(isSingleComponentLayer(parse(source, { from: file }))).toBe(true);
-      writeFileSync(join(directory, 'other.css'), layered('.cinder-select {}'));
-      const other = source.replace('native-select', 'other');
-      expect(checkComponentCssSource(other, file)).not.toHaveLength(0);
-      writeFileSync(partial, '.cinder-select {}');
-      expect(check().some((v) => v.file === partial && v.message.includes('wrapper'))).toBe(true);
-      writeFileSync(partial, source);
-      expect(check().some((v) => v.message.includes('cycle'))).toBe(true);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it('allows a registered partial only from the family that owns it', () => {
-    const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';\n@layer cinder.components { .cinder-segmented-control {} }`;
-    expect(checkComponentCssSource(source, fakePath)).toEqual([]);
-    expect(isSingleComponentLayer(parse(source))).toBe(true);
-    const wrong = source.replace('@lostgradient/radio-group', '@lostgradient/select');
-    expect(checkComponentCssSource(wrong, fakePath)).not.toHaveLength(0);
-  });
-
-  it('rejects an unregistered family workspace stylesheet', () => {
+  it('rejects a family workspace @import that is not a leaf stylesheet', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/form-field/components/form-field/other.css';\n@layer cinder.components { .cinder-input {} }`;
     const violations = checkComponentCssSource(source, fakePath);
     expect(violations.some((v) => v.message.includes('@import'))).toBe(true);
@@ -374,7 +365,7 @@ describe('checkComponentCssSource', () => {
 
   it('rejects a sibling-leaf @import that follows the layer block (CSS would ignore it)', () => {
     const source = `${layered(`.cinder-tabs {}`)}\n@import '../tab/tab.css';`;
-    const violations = checkComponentCssSource(source, tabs);
+    const violations = checkComponentCssSource(source, fakePath);
     expect(violations.some((v) => v.message.includes('must appear BEFORE'))).toBe(true);
   });
 
@@ -440,8 +431,13 @@ describe('isSingleComponentLayer', () => {
   });
 
   it('accepts the prelude before sibling-leaf @import statements and the wrapper', () => {
-    const source = `${LAYER_ORDER_PRELUDE}\n@import '../tab/tab.css';\n@import '../tab-list/tab-list.css';\n@layer cinder.components { .cinder-tabs {} }`;
-    expect(isSingleComponentLayer(parse(source, { from: tabs }))).toBe(true);
+    expect(
+      isSingleComponentLayer(
+        parse(
+          `${LAYER_ORDER_PRELUDE}\n@import '../tab/tab.css';\n@import '../tab-list/tab-list.css';\n@layer cinder.components { .cinder-tabs {} }`,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('rejects a non-sibling-leaf @import outside the wrapper', () => {

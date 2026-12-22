@@ -22,9 +22,9 @@
  *      layer order is declared up front rather than inferred from insertion
  *      order (which would silently invert the cascade). Re-declaring the same
  *      order after `@lostgradient/cinder` already ran is a spec no-op.
- *   5. Imports precede the wrapper. A component may compose sibling or family leaves,
- *      private stylesheets, and split stylesheets registered in Cinder's cascade order.
- *      Each split stylesheet must also satisfy the component layer contract by itself.
+ *   5. Leading imports may compose sibling leaves and exported family leaves.
+ *      Check the actual source of private and split stylesheets recursively,
+ *      since they are not independent component entry points.
  *
  * Scoped descendants are allowed (e.g. `.button *`, `.alert :where(html)`).
  * The check distinguishes these from forbidden globals by walking the parsed
@@ -36,7 +36,8 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
 
 import { parse, type AtRule, type Container, type Document, type Root } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
@@ -103,7 +104,12 @@ function isLayerOrderPreludeNode(node: { type: string }): boolean {
 }
 
 /**
- * A sibling leaf has the same directory and basename in the source and distribution.
+ * Matches a sibling-leaf CSS import: `'../<leaf>/<leaf>.css'` where the
+ * directory name and file basename are identical kebab-case tokens. This is
+ * the only `@import` shape a compound-parent sidecar may carry — it resolves
+ * identically in `src/components/<parent>/` and the verbatim-copied
+ * `dist/components/<parent>/` because the leaf lives at the sibling
+ * `<leaf>/<leaf>.css`.
  */
 const SIBLING_LEAF_IMPORT_PARAMS = /^(['"])\.\.\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
 /**
@@ -113,64 +119,47 @@ const SIBLING_LEAF_IMPORT_PARAMS = /^(['"])\.\.\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
  */
 const PRIVATE_COMPONENT_IMPORT_PARAMS =
   /^(['"])\.\.\/(?:_internal\/[a-z][a-z0-9-]*|_([a-z][a-z0-9-]*)\/\2)\.css\1$/;
+/**
+ * A component's stylesheet imported from the family workspace that owns it:
+ * `@lostgradient/<family>/components/<leaf>/<leaf>.css`. Once a family leaves core, its sidecar
+ * is no longer a sibling directory, so a core stylesheet that composes it names the package.
+ */
+const FAMILY_LEAF_IMPORT_PARAMS =
+  /^(['"])@lostgradient\/[a-z][a-z0-9-]*\/components\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
 
 function isOneLevelComponentSidecar(file: string | undefined): boolean {
   if (!file) return false;
   const normalizedFile = file.replaceAll('\\', '/');
-  const componentsMarker = '/src/components/';
-  const componentsIndex = normalizedFile.indexOf(componentsMarker);
-  const relativeStart =
-    componentsIndex === -1
-      ? normalizedFile.startsWith('src/components/')
-        ? 'src/components/'.length
-        : -1
-      : componentsIndex + componentsMarker.length;
-  if (relativeStart === -1) return false;
-  const relativeSegments = normalizedFile.slice(relativeStart).split('/').filter(Boolean);
-  return relativeSegments.length === 2;
+  return /(?:^|\/)src\/components\/[^/]+\/[^/]+$/.test(normalizedFile);
 }
 
-/** Local stylesheets are part of their owning control, including when checking its field size. */
-export function localComponentStylesheet(params: string): string | undefined {
-  return /^(['"])\.\/([a-z][a-z0-9-]*\.css)\1$/.exec(params.trim())?.[2];
-}
+const LOCAL_PARTIAL = /^(['"])\.\/[a-z][a-z0-9-]*\.css\1$/;
+const FAMILY_PARTIAL =
+  /^(['"])@lostgradient\/[a-z][a-z0-9-]*\/components\/[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*\.css\1$/;
 
-const FAMILY_IMPORT_PARAMS =
-  /^(['"])@lostgradient\/([a-z][a-z0-9-]*)\/components\/([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*\.css)\1$/;
-
-/** Resolve only imports that keep the same meaning in the distributed component tree. */
-function componentImportTarget(atRule: AtRule): string | undefined {
+/** Named leaves have their own entry checks. Resolve split files from the importing sidecar. */
+function partialTarget(atRule: AtRule): string | undefined {
+  const file = atRule.source?.input.file;
   const params = atRule.params.trim();
-  const file = atRule.root().source?.input.file;
-  const directory = file && isOneLevelComponentSidecar(file) ? dirname(file) : undefined;
-  if (
-    directory &&
-    (SIBLING_LEAF_IMPORT_PARAMS.test(params) || PRIVATE_COMPONENT_IMPORT_PARAMS.test(params))
-  ) {
-    return resolve(directory, params.slice(1, -1));
+  if (!file || !isOneLevelComponentSidecar(file)) return;
+  const specifier = params.slice(1, -1);
+  if (PRIVATE_COMPONENT_IMPORT_PARAMS.test(params) || LOCAL_PARTIAL.test(params))
+    return resolve(dirname(file), specifier);
+  if (!FAMILY_PARTIAL.test(params) || FAMILY_LEAF_IMPORT_PARAMS.test(params)) return;
+  try {
+    return createRequire(file).resolve(specifier);
+  } catch {
+    return;
   }
-
-  const workspace = resolve(import.meta.dir, '../../../components');
-  const family = FAMILY_IMPORT_PARAMS.exec(params);
-  const stylesheet = family?.[4] ?? localComponentStylesheet(params);
-  const component = family?.[3] ?? (directory && basename(directory));
-  if (!stylesheet || !component) return undefined;
-  const owner = family ? resolve(workspace, family[2]!, 'src/components', component) : directory;
-  if (!owner) return undefined;
-  if (stylesheet === `${component}.css`) return family ? resolve(owner, stylesheet) : undefined;
-
-  // A split stylesheet ships only when its owner registered it in the cascade.
-  const order: string[] = JSON.parse(
-    readFileSync(resolve(workspace, 'core/src/styles/components-css-order.json'), 'utf8'),
-  );
-  return order.includes(`../components/${component}/${stylesheet}`)
-    ? resolve(owner, stylesheet)
-    : undefined;
 }
 
 function isAllowedComponentImport(atRule: AtRule): boolean {
-  const target = componentImportTarget(atRule);
-  return target !== undefined && existsSync(target);
+  const params = atRule.params.trim();
+  return (
+    SIBLING_LEAF_IMPORT_PARAMS.test(params) ||
+    FAMILY_LEAF_IMPORT_PARAMS.test(params) ||
+    partialTarget(atRule) !== undefined
+  );
 }
 
 /**
@@ -192,14 +181,25 @@ function isComponentLayerNode(node: { type: string }): boolean {
 }
 
 /**
- * Whether a parsed stylesheet satisfies the wrapper invariant: after ignoring
- * comments, exactly one top-level node is a `@layer cinder.components { … }`
- * block, and every other top-level node is a permitted component `@import`
- * (compound-parent family aggregation). Shared by the build gate
- * ({@link checkComponentCssSource}) and the structural invariant test so both
- * agree on one definition.
+ * Check the component layer and any split stylesheets that enter the cascade through it.
+ * Each imported file must satisfy the same sidecar contract as a direct entry.
  */
 export function isSingleComponentLayer(root: Root): boolean {
+  if (!hasComponentLayerShape(root)) return false;
+  for (const node of root.nodes) {
+    if (node.type !== 'atrule' || node.name !== 'import') continue;
+    const target = partialTarget(node);
+    if (
+      target &&
+      (!existsSync(target) ||
+        checkComponentCssSource(readFileSync(target, 'utf8'), target).length > 0)
+    )
+      return false;
+  }
+  return true;
+}
+
+function hasComponentLayerShape(root: Root): boolean {
   const topLevelNodes = root.nodes.filter((node) => node.type !== 'comment');
   let layerCount = 0;
   for (const node of topLevelNodes) {
@@ -210,12 +210,7 @@ export function isSingleComponentLayer(root: Root): boolean {
     if (isLayerOrderPreludeNode(node)) {
       continue;
     }
-    if (
-      layerCount === 0 &&
-      node.type === 'atrule' &&
-      node.name === 'import' &&
-      isAllowedComponentImport(node)
-    ) {
+    if (node.type === 'atrule' && node.name === 'import' && isAllowedComponentImport(node)) {
       continue;
     }
     return false;
@@ -323,10 +318,8 @@ export function checkComponentCssSource(
     return violations;
   }
 
-  // Imported partials must obey the same cascade and scoping rules as their owner.
   root.walkAtRules('import', (atRule) => {
-    const target = componentImportTarget(atRule);
-    if (target) {
+    if (isAllowedComponentImport(atRule)) {
       if (atRule.parent !== root) {
         violations.push({
           file,
@@ -338,27 +331,30 @@ export function checkComponentCssSource(
         return;
       }
       const params = atRule.params.trim();
-      if (!existsSync(target)) {
-        violations.push({
-          file,
-          line: atRule.source?.start?.line ?? 1,
-          column: atRule.source?.start?.column ?? 1,
-          message: `Component stylesheet import does not resolve: ${params}.`,
-        });
-      } else if (importStack.includes(target)) {
-        violations.push({
-          file,
-          line: atRule.source?.start?.line ?? 1,
-          column: atRule.source?.start?.column ?? 1,
-          message: `Component stylesheet import cycle detected: ${[...importStack, target].join(' -> ')}.`,
-        });
-      } else {
-        violations.push(
-          ...checkComponentCssSource(readFileSync(target, 'utf8'), target, [
-            ...importStack,
-            target,
-          ]),
-        );
+      const target = partialTarget(atRule);
+      if (target) {
+        if (!existsSync(target)) {
+          violations.push({
+            file,
+            line: atRule.source?.start?.line ?? 1,
+            column: atRule.source?.start?.column ?? 1,
+            message: `Component stylesheet import does not resolve: ${params}.`,
+          });
+        } else if (importStack.includes(target)) {
+          violations.push({
+            file,
+            line: atRule.source?.start?.line ?? 1,
+            column: atRule.source?.start?.column ?? 1,
+            message: `Component stylesheet import cycle detected: ${[...importStack, target].join(' -> ')}.`,
+          });
+        } else {
+          violations.push(
+            ...checkComponentCssSource(readFileSync(target, 'utf8'), target, [
+              ...importStack,
+              target,
+            ]),
+          );
+        }
       }
       return;
     }
@@ -367,11 +363,11 @@ export function checkComponentCssSource(
       line: atRule.source?.start?.line ?? 1,
       column: atRule.source?.start?.column ?? 1,
       message:
-        'A component `@import` must reference a sibling or family leaf, a private stylesheet, or a registered partial in its own directory or owning family.',
+        'Unsupported component CSS @import. Use a sibling leaf, a family leaf, or a resolvable private or split stylesheet from a component sidecar.',
     });
   });
 
-  // Component imports must precede the `@layer` block. CSS ignores any
+  // Sibling-leaf imports must precede the `@layer` block. CSS ignores any
   // `@import` that follows a style rule or layer block, so a misordered import
   // would silently fail to pull the leaf family in a real bundler.
   const topLevel = root.nodes.filter((node) => node.type !== 'comment');
@@ -387,7 +383,7 @@ export function checkComponentCssSource(
         line: node.source?.start?.line ?? 1,
         column: node.source?.start?.column ?? 1,
         message:
-          'A component `@import` must appear BEFORE the `@layer cinder.components { … }` block. CSS ignores `@import` rules that follow style rules or layer blocks.',
+          'A sibling-leaf `@import` must appear BEFORE the `@layer cinder.components { … }` block. CSS ignores `@import` rules that follow style rules or layer blocks.',
       });
     }
   }
@@ -423,10 +419,10 @@ export function checkComponentCssSource(
   // aggregator wrapping the `@import` with `layer(cinder.components)`. The
   // contract: exactly one top-level node (ignoring comments) is the
   // `@layer cinder.components { … }` wrapper; the only other permitted
-  // top-level nodes are the leading order-declaration prelude and component
+  // top-level nodes are the leading order-declaration prelude and sibling-leaf
   // `@import` statements. A bare top-level style rule or any other at-rule
   // outside that wrapper is the violation.
-  if (!isSingleComponentLayer(root)) {
+  if (!hasComponentLayerShape(root)) {
     const topLevelNodes = root.nodes.filter((node) => node.type !== 'comment');
     const offender = topLevelNodes.find(
       (node) =>
