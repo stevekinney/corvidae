@@ -80,10 +80,12 @@ export function assertPackagePath(subject: string, path: string): void {
 /**
  * The editor's workspace entries, read from its published exports snapshot. A source-bearing entry
  * names its `svelte` target and any other its `default`; each resolves to the workspace source
- * whether the snapshot holds the earlier `./src` targets or the packed `./lib` ones.
+ * whether the snapshot holds the earlier `./src` targets or the packed `./lib` ones. Current
+ * source-bearing workspace exports add or replace entries without altering the release snapshot.
  */
 export function editorEntries(
   published: Record<string, string | Record<string, string | undefined>>,
+  workspaceExports: Readonly<Record<string, unknown>> = {},
 ): Map<string, string> {
   const result = new Map<string, string>();
   for (const [key, value] of Object.entries(published)) {
@@ -91,6 +93,10 @@ export function editorEntries(
     const target = value['svelte'] ?? value['default']?.replace('./dist/', './src/lib/');
     if (target === undefined) throw new Error(`Published editor export ${key} has no target`);
     result.set(key, publishedSourcePath(target));
+  }
+  for (const [key, value] of Object.entries(workspaceExports)) {
+    const source = exportSourceTarget(value);
+    if (source?.startsWith('./src/')) result.set(key, source);
   }
   result.set('.', './src/index.ts');
   return result;

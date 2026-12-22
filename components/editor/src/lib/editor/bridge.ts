@@ -14,7 +14,7 @@
  */
 
 import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
-import type { EditorSelection, SourcePosition } from './types.js';
+import type { EditorSelection, SourcePosition } from './selection-types.ts';
 
 // ============================================================================
 // Text Offset <-> ProseMirror Position Mapping

@@ -48,12 +48,17 @@ export function mergeAndExpandExtends(
   const groups = new Map<string, TokenGroup>();
   const lookupGroups = new Map<string, TokenGroup>();
   const ownGroups = new Map<string, TokenGroup>();
-  if (lookupDocuments !== documents) {
+  collectGroups(merged, '', ownGroups);
+  // External groups are only read while expanding an authored $extends.
+  // Ordinary documents need no merged copy of the broader lookup corpus.
+  if (
+    lookupDocuments !== documents &&
+    [...ownGroups.values()].some((group) => Boolean(group.$extends))
+  ) {
     const lookupMerged = mergeDocuments(lookupDocuments, extensionOrigins);
     collectGroups(lookupMerged, '', lookupGroups);
     collectGroups(lookupMerged, '', groups);
   }
-  collectGroups(merged, '', ownGroups);
   for (const [groupPath, group] of ownGroups) groups.set(groupPath, group);
   // Resolve only groups contributed by the authored documents. Lookup groups
   // remain indexed so an authored `$extends` can resolve forward, but an

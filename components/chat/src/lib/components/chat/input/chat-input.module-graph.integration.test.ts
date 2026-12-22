@@ -70,14 +70,27 @@ const [entryModules, serverModules, engineModules] = await Promise.all([
   modulesLoaded(
     'client',
     `
-      const { render } = await import('@testing-library/svelte');
+      const { render, fireEvent } = await import('@testing-library/svelte');
+      const { tick } = await import('svelte');
+      const { commandModifier, pressKey, replaceTextIn, selectAllIn } = await import('@lostgradient/testing/content-editable');
       const { default: Chat } = await import(${JSON.stringify(chatPath)});
       const { createConversation } = await import(${JSON.stringify(buildersPath)});
       const { composerEditor } = await import(${JSON.stringify(composerSupportPath)});
       const { container } = render(Chat, {
         id: 'mounted', conversation: createConversation({ id: 'mounted' }),
       });
-      await composerEditor(container);
+      const editor = await composerEditor(container);
+      await replaceTextIn(editor, 'word');
+      await selectAllIn(editor);
+      await pressKey(editor, 'k', { ...commandModifier(), shiftKey: true });
+      const url = document.querySelector('input[type="url"]');
+      if (url === null) throw new Error('The mounted composer opened no link popover');
+      await fireEvent.input(url, { target: { value: 'https://example.com' } });
+      await fireEvent.keyDown(url, { key: 'Enter' });
+      await tick();
+      if (editor.querySelector('a')?.getAttribute('href') !== 'https://example.com') {
+        throw new Error('The composer link popover did not insert a link');
+      }
     `,
   ),
 ]);
@@ -94,6 +107,14 @@ describe('the composer editor engine loads only in a mounted browser composer', 
   });
 
   it('positive control: mounting the composer loads Milkdown and ProseMirror without unrelated editors', () => {
+    expect(engineModules.some((path) => path.endsWith('/editor/src/lib/editor/composer.ts'))).toBe(
+      true,
+    );
+    expect(
+      engineModules.some((path) =>
+        path.endsWith('/markdown-editor/editor-toolbar/link-popover.svelte'),
+      ),
+    ).toBe(true);
     expect(engineModules.some((path) => /\/node_modules\/@milkdown\//.test(path))).toBe(true);
     expect(engineModules.some((path) => /\/node_modules\/prosemirror-/.test(path))).toBe(true);
     expect(
@@ -101,6 +122,13 @@ describe('the composer editor engine loads only in a mounted browser composer', 
         /\/editor\/src\/lib\/(?:session|diff-review-state|components\/(?:diff-review|diff-viewer|review-editor|diff-review-comments))\//.test(
           path,
         ),
+      ),
+    ).toEqual([]);
+    expect(
+      engineModules.filter(
+        (path) =>
+          /\/editor\/src\/lib\/components\/markdown-editor\/.*\.svelte$/.test(path) &&
+          !path.endsWith('/editor-toolbar/link-popover.svelte'),
       ),
     ).toEqual([]);
   });
