@@ -40,5 +40,11 @@ for (const framed of [true, false]) {
     }
     await expect(target.getByTestId('alert-last-action')).toHaveText('kept');
     expect(diagnostics).toEqual([]);
+
+    // Opened by pointer, the safe action still draws the ring that says where Enter will go.
+    await target.getByRole('button', { name: 'Delete project' }).click();
+    const keep = target.getByRole('button', { name: 'Keep', exact: true });
+    await expect(keep).toBeFocused();
+    expect(await keep.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
   });
 }
