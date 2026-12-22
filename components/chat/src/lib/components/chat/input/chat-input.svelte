@@ -256,7 +256,11 @@
   } from '@lostgradient/cinder';
   import { composerShortcutFormat } from './composer-markdown.ts';
   // Types only: the engine itself is imported when the composer mounts (see the editor below).
-  import type { ComposerAnchor, ComposerLinkState, RichComposer } from '@lostgradient/editor';
+  import type {
+    ComposerAnchor,
+    ComposerLinkState,
+    RichComposer,
+  } from '@lostgradient/editor/composer';
   import { composerControlsFold } from './composer-controls.ts';
   import {
     COMPOSER_DISCARD_DRAFT_LABEL,
@@ -480,7 +484,7 @@
   /** The mounted editor, once its engine has loaded in the browser. */
   let composer = $state.raw<RichComposer | null>(null);
   /** The loaded engine module, for the link popover it draws. */
-  let richComposerModule = $state.raw<typeof import('@lostgradient/editor') | null>(null);
+  let richComposerModule = $state.raw<typeof import('@lostgradient/editor/composer') | null>(null);
   /** A focus request made before the editor was ready, applied once it is. */
   let focusWhenReady = false;
   /** The Markdown the editor last held, to tell the host's changes of `value` from its own. */
@@ -495,7 +499,7 @@
     if (host === null) return undefined;
     let disposed = false;
     let mounted: RichComposer | null = null;
-    void import('@lostgradient/editor')
+    void import('@lostgradient/editor/composer')
       .then(async (module) => {
         if (disposed) return undefined;
         const created = await module.createRichComposer(host, {
@@ -2092,6 +2096,9 @@
                     title={failureLineParts.name}>{failureLineParts.name}</span
                   >{failureLineParts.after}{:else}{failureLineText}{/if}</span
               >
+              {#if failureLine.type === 'many' && failureLine.reasons.length > 1}
+                <span>{labels.attachmentFailureDetailsHint}</span>
+              {/if}
               {#snippet action()}
                 {#if failureLine.type !== 'many' && (failureLine.action === 'retry' || failureLine.action === 'remove')}
                   <!-- One file, one obvious act: a glyph says it, the way the chip's own remove does.
@@ -2116,14 +2123,11 @@
                     {/if}
                   </Button>
                 {:else if failureLine.type === 'many'}
-                  <!-- Several files: the action is its words, drawn as every notice's worded
-                       action is, a compact secondary button. It offers only what can work: Retry
-                       all when every file can be tried again, Retry N with Remove failed for the
-                       rest when only some can, and Remove all failed when none can. -->
+                  <!-- Keep retrying a file visually distinct from removing it from the draft. -->
                   {#if failureLine.action === 'retry-some'}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="soft-danger"
                       size="sm"
                       class="chat-input-attachment-reason-action"
                       label={labels.removeFailedAttachments}
@@ -2147,7 +2151,7 @@
                   {:else}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="soft-danger"
                       size="sm"
                       class="chat-input-attachment-reason-action"
                       label={labels.removeAllFailedAttachments}
@@ -2626,9 +2630,9 @@
     display: flex;
     flex: none;
     min-inline-size: 0;
-    /* A chip is never wider than 14rem or 70% of the strip, whichever is less: a long name
-     * ellipsizes sooner, and two short chips can share a row. */
-    max-inline-size: min(70%, 14rem);
+    /* Let a narrow strip use the whole row when 70% would leave no room for
+     * the file name between the glyph and the remove button. */
+    max-inline-size: min(100%, clamp(8rem, 70%, 14rem));
   }
 
   /* The failure is Cinder's danger Callout: its box, glyph, tone and action slot are the notice's
@@ -2720,6 +2724,8 @@
 
   .chat-input-editor :global(.ProseMirror) {
     display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     min-block-size: var(--_chat-input-row-height);
     max-block-size: min(12rem, 35dvh);
     overflow-y: auto;

@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3337_COR-3176_COR-3209",
+  "branch": "HEAD",
+  "checkedAt": "b902462355e5b384ecc20b52675e9d8f5abb23e9",
+  "briefVersion": "67af1fd02675",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3337 AC1 zero horizontal overflow at 320, 375 and 1280 through opening and closing, including an intermediate rotation",
+      "status": "met-on-branch",
+      "evidence": "At 94717bb20b the spec pauses the component's own transition at 45 degrees, opening and closing: 4 passed with the branch stylesheet; with main's collapsible.css it fails at all three widths with document 4, trigger 4, reach 4. Those files are unchanged since."
+    },
+    {
+      "id": "COR-3337 AC2 flush label, complete focus ring, keyboard activation and reduced motion preserved",
+      "status": "met-on-branch",
+      "evidence": "The resting-trigger and focus-ring browser test passes; trigger, ring and label rules untouched; reduced-motion rule retargeted to the path; unit tests pass. Keyboard activation has no new browser assertion."
+    },
+    {
+      "id": "COR-3176 AC1 design-system:build exits 0 on a checkout with metadata generated",
+      "status": "met-on-branch",
+      "evidence": "Coordinator's run: design-system:build exit 0 on a Sprite at cf6d5df22f (p3-design6). The later changes are links back to the home page, their tests and the ledger."
+    },
+    {
+      "id": "COR-3176 AC2 VideoPlayer preview loads no missing resource",
+      "status": "met-on-branch",
+      "evidence": "Coordinator's run: the design-system build loads the VideoPlayer preview with no missing resource (p3-design6); on the playground page at 4bf5736eec no request failed at 390 or 1440 wide (p3-poster9)."
+    },
+    {
+      "id": "COR-3176 AC3 playground VideoPlayer example still shows its poster",
+      "status": "met-on-branch",
+      "evidence": "Coordinator's run: on /page/video-player of the static export at 4bf5736eec the inline poster decoded at 760 pixels wide at both widths (p3-poster9); the three VideoPlayer browser tests passed at cf6d5df22f (p3-media6)."
+    },
+    {
+      "id": "COR-3209 AC1 test:browser asserts no wall-clock duration; targets become a bench",
+      "status": "met-on-branch",
+      "evidence": "theme-builder-performance.playwright.ts and the long-task bounds are gone; targets live in theme-builder-input-to-render.bench.ts. The filter test asserts a smaller, non-zero count and the original count after clearing."
+    },
+    {
+      "id": "COR-3209 AC2 playground test:browser exits 0 off-host",
+      "status": "met-on-branch",
+      "evidence": "Sprites at ff300bca39: shard 1/3 exit 0 (141 passed), 2/3 exit 0 (95 passed), 3/3 exit 0 (89 passed). The head differs from it only in a unit test and this ledger."
+    },
+    {
+      "id": "COR-3209 AC3 wall-clock guard covers *.playwright.ts",
+      "status": "met-on-branch",
+      "evidence": "collectTestFiles collects *.playwright.ts; its test fails without the suffix and passes with it; the guard header names the page.evaluate blind spot."
+    }
+  ]
+}

@@ -43,7 +43,7 @@ There is no Escape, no backdrop dismiss, no close-X.
 
 ## Default Focus
 
-When `cancelLabel` is absent (acknowledge-only mode), the acknowledge button carries `autofocus`. When both buttons are present _and_ `destructive={true}`, the cancel button carries `autofocus` — the same conservative guard ConfirmDialog uses. In the non-destructive two-button variant, the acknowledge button gets autofocus.
+When `cancelLabel` is absent (acknowledge-only mode), the acknowledge button takes the first focus. When both buttons are present _and_ `destructive={true}`, the cancel button takes it — the same conservative guard ConfirmDialog uses. In the non-destructive two-button variant, the acknowledge button takes it. The button is marked `data-cinder-initial-focus`, not `autofocus`, which a browser blocks in a cross-origin frame.
 
 | Mode                                   | Autofocus target   |
 | -------------------------------------- | ------------------ |

@@ -2008,10 +2008,11 @@ describe('createBureau', () => {
   // COR-1421: boots Bureau B over the SQLite file a never-disposed Bureau A
   // left behind, so B recovers A's parked runs through a boot tail that awaits
   // (see `createTailDelayedStorage`), asserting that the recovered run stepped
-  // before `createBureau` returned. The recovered runs take `recoveredToolSteps`
-  // further tool-calling steps before they end.
+  // before `createBureau` returned. Generate the recovered calls together on
+  // the first resumed step. One step per call would hit the agent's step
+  // limit before the run could finish successfully.
   async function bootRecoveredBureauWithDelayedTail(
-    recoveredToolSteps: number,
+    recoveredToolCalls: number,
     runCount = 1,
     onEvent?: (event: { type: string; runId?: string }) => void,
   ) {
@@ -2057,7 +2058,13 @@ describe('createBureau', () => {
             delayed.releaseTail();
             return {
               content: `B recovered step ${step}`,
-              toolCalls: step <= recoveredToolSteps ? [{ name: 'next', arguments: {} }] : [],
+              toolCalls:
+                step === 1
+                  ? Array.from({ length: recoveredToolCalls }, () => ({
+                      name: 'next',
+                      arguments: {},
+                    }))
+                  : [],
             };
           },
           toolbox: createToolbox([createNextTool()]),
@@ -2342,14 +2349,20 @@ describe('createBureau', () => {
   });
 
   it('evicts the oldest boot frames at overflow so the newest history survives (COR-1421)', async () => {
+    let actions = 0;
     const { bureau, runIds, runsSettled, cleanup } = await bootRecoveredBureauWithDelayedTail(
       100,
       3,
+      (event) => {
+        if (event.type === 'action') actions++;
+      },
     );
     try {
       // Nobody subscribes until the recovered runs have finished, so their
       // frames overflow the 1024-frame boot buffer.
       expect(await pollUntil(() => runsSettled())).toBe(true);
+      for (const id of runIds) expect(bureau.tasks.detail(id)?.status).toBe('completed');
+      expect(actions).toBeGreaterThan(1024);
       const frames: ServerFrame[] = [];
       bureau.frames((frame) => {
         frames.push(frame);

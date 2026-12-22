@@ -207,6 +207,7 @@
     fields = committedFields ?? blankFields(kind);
     controller.clearInputBuffer(key);
   }
+  const applyDisabled = $derived(!editable || !drafted);
 </script>
 
 {#if mode === 'css-only'}
@@ -302,13 +303,23 @@
       onValueChange={(next) => void controller.setLocked(row.path, next)}
     />
 
+    {#if applyDisabled}
+      <p class="note" id={`${idBase}-apply-reason`}>
+        {locked
+          ? 'Turn off Protect this value to edit it.'
+          : !editable
+            ? 'Detach this value to edit it.'
+            : 'Change the value to enable Apply.'}
+      </p>
+    {/if}
     <div class="actions">
       <!-- Apply waits for something typed: an unchanged value has nothing to keep (UX audit B10),
            while invalid text still answers Apply with its error. -->
       <Button
         label="Apply"
         variant="primary"
-        disabled={!editable || !drafted}
+        disabled={applyDisabled}
+        aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
         onclick={() => void apply()}
       />
       <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's

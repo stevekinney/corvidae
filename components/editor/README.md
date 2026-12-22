@@ -24,6 +24,7 @@ Import components by name. The root entry loads the required Cinder and editor s
 ## Components
 
 - `MarkdownEditor` provides rich Markdown editing.
+- `MarkdownField` is a labelled form field over `MarkdownEditor`: one rich-text surface whose value is Markdown, with a formatting toolbar the person can hide. It moved here from `@lostgradient/cinder` (COR-3170), because it needs the editor engine and the editor package depends on Cinder.
 - `ReviewEditor` composes editing, threaded comments, front matter, and export.
 - `DiffViewer` provides Markdown diffs, front matter, and revert controls.
 - `DiffReview` provides aggregate single- and multi-target diff review: a file list with Reviewed checkboxes, the diff surface for the selected target, comment creation, a drafts inventory, and Markdown and JSON export.

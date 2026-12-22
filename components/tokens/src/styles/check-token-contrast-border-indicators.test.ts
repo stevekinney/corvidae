@@ -129,7 +129,10 @@ describe('CIN-603: previously diluted border-tier indicators now clear the funct
     },
     {
       name: 'Select empty-state border',
-      body: ruleBody(readComponentCss('select', 'select.css'), "[data-cinder-empty='true'] {"),
+      body: ruleBody(
+        readComponentCss('select', 'native-select.css'),
+        "[data-cinder-empty='true'] {",
+      ),
       tierOverride: borderControl,
       controlEdge: true,
     },

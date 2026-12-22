@@ -5,6 +5,7 @@ import { createAgent } from '@lostgradient/operative';
 import * as weft from '@lostgradient/weft';
 import { AUTHORIZATION_SCOPES, MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,8 +15,32 @@ import { startOAuthMcpServer } from './tool-source-servers.test-support.ts';
 import type { ApiPrincipal } from './api-routes.ts';
 import { composeOperationNames } from './composed-json-rpc.ts';
 
-import { startHost, type Host } from './host.ts';
+import { startHost, type Host, type HostOptions } from './host.ts';
+import {
+  actorsFile,
+  closeHostedFixtures,
+  fixtureHome,
+  hostedAuthentication,
+  hostedMembers,
+  hostedVariables,
+} from './hosted-access.test-support.ts';
+import type { SharedBrowserSignInOptions } from './shared-browser-sign-in.ts';
 import { provisionA2aKey } from './workspace-home.test-support.ts';
+
+const sharedSignIn: SharedBrowserSignInOptions = {
+  origin: 'https://settings.example',
+  provider: new Promise<never>(() => {}),
+  resolveAccount: async () => null,
+  scopes: async () => [],
+  oauth: {
+    resourcePath: '/bureau/mcp',
+    scopes: ['reviews:read'],
+    startingScopes: ['reviews:read'],
+    scopeDescriptions: { 'reviews:read': 'Read reviews' },
+    delegableScopes: async () => [],
+    operationScopes: {},
+  },
+};
 
 const hosts: Host[] = [];
 const homes: string[] = [];
@@ -112,6 +137,170 @@ function request(host: Host, path: string, actor: string, init: RequestInit = {}
     headers: { ...Object.fromEntries(new Headers(init.headers)), 'x-api-key': actor },
   });
 }
+
+describe('hosted mode refuses to listen (COR-2273)', () => {
+  afterEach(closeHostedFixtures);
+
+  /** A free loopback port: bound and released, so a listener that started on it would hold it. */
+  async function freePort(): Promise<number> {
+    const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
+    const { port } = probe;
+    await probe.stop(true);
+    if (port === undefined) throw new Error('The probe listener has no port.');
+    return port;
+  }
+
+  /** Start a host that must not start, and prove that nothing was bound. */
+  async function refusal(options: HostOptions, port: number): Promise<string> {
+    const serve = spyOn(Bun, 'serve');
+    let message = '';
+    try {
+      hosts.push(await startHost({ ...options, port }));
+    } catch (error) {
+      message = (error as Error).message;
+    } finally {
+      expect(serve).not.toHaveBeenCalled();
+      serve.mockRestore();
+    }
+    const listener = Bun.serve({ hostname: '127.0.0.1', port, fetch: () => new Response() });
+    await listener.stop(true);
+    return message;
+  }
+
+  const unset = (variable: string) => (variables: Record<string, string>) => {
+    delete variables[variable];
+  };
+  const set =
+    (variable: string, value: string) =>
+    (variables: Record<string, string>): void => {
+      variables[variable] = value;
+    };
+
+  test.each([
+    ['no public origin', unset('INTERBOROUGH_HOSTED_ORIGIN'), 'INTERBOROUGH_HOSTED_ORIGIN'],
+    [
+      'a plain HTTP origin',
+      set('INTERBOROUGH_HOSTED_ORIGIN', 'http://agents.example.com'),
+      'https',
+    ],
+    [
+      'an origin with a path',
+      set('INTERBOROUGH_HOSTED_ORIGIN', 'https://agents.example.com/app'),
+      'https',
+    ],
+    ['no team domain', unset('INTERBOROUGH_ACCESS_TEAM_DOMAIN'), 'TEAM_DOMAIN'],
+    ['a team domain that is a URL', set('INTERBOROUGH_ACCESS_TEAM_DOMAIN', 'https://x'), 'team'],
+    ['no audience', unset('INTERBOROUGH_ACCESS_AUDIENCE'), 'INTERBOROUGH_ACCESS_AUDIENCE'],
+    ['an audience with a space', set('INTERBOROUGH_ACCESS_AUDIENCE', 'two tags'), 'whitespace'],
+    ['no actors file', unset('INTERBOROUGH_ACCESS_ACTORS'), 'INTERBOROUGH_ACCESS_ACTORS'],
+    ['an actors file that is missing', set('INTERBOROUGH_ACCESS_ACTORS', '/missing'), 'read'],
+    ['a mistyped switch', set('INTERBOROUGH_HOSTED', 'true'), 'INTERBOROUGH_HOSTED'],
+    [
+      'an A2A public origin as well',
+      set('INTERBOROUGH_PUBLIC_ORIGIN', 'https://a2a.example.com'),
+      'one origin',
+    ],
+  ])('with %s, before opening the home', async (_name, change, expected) => {
+    const directory = await mkdtemp(join(tmpdir(), 'interborough-hosted-refused-'));
+    homes.push(directory);
+    const home = join(directory, 'home');
+    const variables = hostedVariables(await actorsFile());
+    change(variables);
+    const message = await refusal(
+      {
+        environment: { INTERBOROUGH_HOME: home, ...variables },
+        plugins: [],
+        workspaceAuthentication: hostedAuthentication('unopened', new Map()),
+      },
+      await freePort(),
+    );
+    expect(message).toContain(expected);
+    expect(existsSync(home)).toBe(false);
+  });
+
+  const configured = hostedAuthentication('unopened', new Map());
+  test.each<[string, Partial<HostOptions>, string]>([
+    ['no workspace directory', {}, 'workspace directory'],
+    [
+      'no scopes',
+      { workspaceAuthentication: { workspace: configured.workspace } },
+      'workspace directory and scopes',
+    ],
+    [
+      'API keys as well',
+      {
+        workspaceAuthentication: {
+          ...configured,
+          authentication: { resolveApiKeyPrincipal: async () => null },
+        },
+      },
+      'no other authentication',
+    ],
+    [
+      'shared browser sign-in as well',
+      { workspaceAuthentication: configured, sharedBrowserSignIn: sharedSignIn },
+      'shared browser sign-in',
+    ],
+  ])('with %s, before opening the home', async (_name, options, expected) => {
+    const directory = await mkdtemp(join(tmpdir(), 'interborough-hosted-refused-'));
+    homes.push(directory);
+    const home = join(directory, 'home');
+    const message = await refusal(
+      {
+        environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+        plugins: [],
+        ...options,
+      },
+      await freePort(),
+    );
+    expect(message).toContain(expected);
+    expect(existsSync(home)).toBe(false);
+  });
+
+  test.each([
+    ['unknown to the directory', undefined],
+    ['of another workspace', { workspaceId: 'another-workspace' }],
+    ['a service', { actorKind: 'service' as const }],
+    ['answered for by another member', { actorId: 'administrator' }],
+  ])('when the actors file names an actor that is %s', async (_name, change) => {
+    const { home, workspaceId } = await fixtureHome();
+    const members = hostedMembers(workspaceId);
+    if (change === undefined) members.delete('member');
+    else members.set('member', { ...members.get('member')!, ...change });
+    const message = await refusal(
+      {
+        environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+        workspaceId,
+        plugins: [],
+        workspaceAuthentication: hostedAuthentication(workspaceId, members),
+      },
+      await freePort(),
+    );
+    expect(message).toContain('does not know');
+    expect(message).not.toContain('subject-of');
+  });
+
+  test('and listens with everything in place, a revoked actor included', async () => {
+    const { home, workspaceId } = await fixtureHome();
+    const members = hostedMembers(workspaceId);
+    members.set('member', { ...members.get('member')!, capabilities: [] });
+    const host = await startHost({
+      environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+      workspaceId,
+      port: 0,
+      plugins: [],
+      workspaceAuthentication: hostedAuthentication(workspaceId, members),
+    });
+    // Closed here: this group's cleanup removes the home before the file's own closes its hosts.
+    try {
+      expect(host.url.hostname).toBe('127.0.0.1');
+      const answered = await fetch(host.url);
+      expect(answered.status).toBe(403);
+    } finally {
+      await host.close();
+    }
+  });
+});
 
 describe('injected workspace transport authority', () => {
   test('projects memory-sharing availability without exposing a recipient', async () => {

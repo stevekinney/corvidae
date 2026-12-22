@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import editorManifest from '../components/editor/package.json';
 import {
   rejectionOf,
   throwingRejectionOf,
@@ -33,6 +34,7 @@ import {
   workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
+import publishedSurfaces from './published-exports.json';
 
 const scratches: string[] = [];
 
@@ -197,6 +199,35 @@ describe('the exports map of a packed release', () => {
 });
 
 describe('the editor entries of a packed release', () => {
+  test('the reference chip stylesheet resolves through the same Cinder entry in a workspace consumer', async () => {
+    const editorStylesheet = join(
+      import.meta.dir,
+      '../components/editor/src/lib/components/markdown-editor/prosemirror.css',
+    );
+    const styles = workspaceSpecifiersIn(
+      await Bun.file(editorStylesheet).text(),
+      editorStylesheet,
+      '@lostgradient/cinder',
+    ).filter((specifier) => specifier.endsWith('/styles'));
+    expect(styles).toHaveLength(1);
+    const stylesheet = styles[0];
+    if (stylesheet === undefined)
+      throw new Error('MarkdownEditor must import its reference chip stylesheet');
+    const resolved = Bun.resolveSync(stylesheet, dirname(editorStylesheet));
+    expect(resolved).toEndWith('.css');
+    const result = await Bun.build({ entrypoints: [editorStylesheet], target: 'browser' });
+    expect(result.success).toBe(true);
+    const stylesheets = await Promise.all(
+      result.outputs
+        .filter((output) => output.path.endsWith('.css'))
+        .map((output) => output.text()),
+    );
+    const css = stylesheets.join('\n');
+    expect(css).toMatch(/\.cinder-chip\s*\{/);
+    expect(css).toMatch(/display:\s*inline-flex/);
+    expect(css).toMatch(/\.ProseMirror\s*\{/);
+  });
+
   const oldShape = {
     '.': { types: './dist/index.d.ts', bun: './src/lib/index.ts', svelte: './src/lib/index.ts' },
     './package.json': './package.json',
@@ -235,6 +266,24 @@ describe('the editor entries of a packed release', () => {
   test('names the workspace source of a packed target', () => {
     expect(publishedSourcePath('./lib/lib/a.svelte.js')).toBe('./src/lib/a.svelte.ts');
     expect(publishedSourcePath('./src/lib/a.ts')).toBe('./src/lib/a.ts');
+  });
+
+  test('adds the current composer API to the released entries without requiring a published snapshot update', () => {
+    const published = publishedSurfaces.packages['@lostgradient/editor'].exports;
+    const entries = editorEntries(published, editorManifest.exports);
+    // The published snapshot remains release history; the workspace declares the new API.
+    expect(entries.get('./composer')).toBe('./src/lib/editor/composer.ts');
+    expect([...entries.keys()]).toEqual(
+      expect.arrayContaining([...editorEntries(published).keys()]),
+    );
+    expect(releaseExportTarget(entries.get('./composer')!)).toEqual({
+      types: './.types/src/lib/editor/composer.d.ts',
+      browser: './lib/lib/editor/composer.js',
+      svelte: './lib/lib/editor/composer.js',
+      default: './dist/lib/editor/composer.js',
+    });
+    expect(entries.has('./manifest')).toBe(false);
+    expect(entries.has('./*/schema')).toBe(false);
   });
 });
 

@@ -287,7 +287,7 @@ describe('SegmentedControl falls back when its options do not fit (COR-2448 AC3)
     );
     // The stylesheet takes the radio's own styles rather than drawing a third one.
     expect(css).toContain(
-      "@import '@lostgradient/radio-group/components/radio-group/radio-group.css';",
+      "@import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';",
     );
   });
 

@@ -28,7 +28,7 @@ if (typeof HTMLDialogElement !== 'undefined') {
   }
 }
 
-const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
+const { render, fireEvent, cleanup, waitFor } = await import('@testing-library/svelte');
 const { createRawSnippet, tick } = await import('svelte');
 const { default: ConfirmDialog } = await import('./confirm-dialog.svelte');
 const modalStylesheet = readFileSync(
@@ -421,21 +421,8 @@ describe('ConfirmDialog failure', () => {
         options: html('<input aria-label="Signal name" autofocus />'),
       },
     });
-    const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
     const field = requiredInstance(container.querySelector('input'), HTMLInputElement);
-    const [cancel] = footerButtons(container);
-    if (!cancel) throw new Error('Expected a Cancel button.');
-    // Cancel still asks for focus, and the field comes before it in the dialog...
-    expect(cancel.autofocus).toBe(true);
-    expect(field.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    // ...so the first control that asks, the one the native dialog and Modal's own initial focus
-    // pick, is the field.
-    const first = Array.from(dialog.querySelectorAll<HTMLElement>('*')).find(
-      (element) => element.autofocus,
-    );
-    expect(first).toBe(field);
+    await waitFor(() => expect(document.activeElement === field).toBe(true));
   });
 
   test('the alert region is mounted before the failure and empty without one', async () => {

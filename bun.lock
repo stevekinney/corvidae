@@ -131,6 +131,24 @@
         "typescript": "catalog:",
       },
     },
+    "applications/personal-worker": {
+      "name": "@lostgradient/personal-worker",
+      "version": "0.0.0",
+      "bin": {
+        "corvidae-worker": "src/main.ts",
+      },
+      "dependencies": {
+        "@lostgradient/process-lease": "workspace:*",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "applications/playground": {
       "name": "@lostgradient/playground",
       "dependencies": {
@@ -278,6 +296,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -3029,19 +3048,13 @@
     "components/markdown-view": {
       "name": "@lostgradient/markdown-view",
       "dependencies": {
-        "@lostgradient/button": "workspace:*",
         "@lostgradient/code-block": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
-        "@lostgradient/segmented-control": "workspace:*",
-        "@lostgradient/textarea": "workspace:*",
-        "@lostgradient/toolbar": "workspace:*",
-        "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/form-field": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@testing-library/svelte": "catalog:",
@@ -5166,6 +5179,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/node-host": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/testing": "workspace:*",
@@ -5697,6 +5711,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/backchannel": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
@@ -6055,6 +6070,22 @@
       "optionalPeers": [
         "@a2a-js/sdk",
       ],
+    },
+    "packages/worker-host": {
+      "name": "@lostgradient/worker-host",
+      "dependencies": {
+        "@lostgradient/backchannel": "workspace:*",
+        "@lostgradient/lifecycle": "workspace:*",
+        "@lostgradient/storage": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
     },
     "plugins/anthropic": {
       "name": "@lostgradient/plugin-anthropic",
@@ -7177,6 +7208,8 @@
 
     "@lostgradient/person-card": ["@lostgradient/person-card@workspace:components/person-card"],
 
+    "@lostgradient/personal-worker": ["@lostgradient/personal-worker@workspace:applications/personal-worker"],
+
     "@lostgradient/phone-input": ["@lostgradient/phone-input@workspace:components/phone-input"],
 
     "@lostgradient/pin-input": ["@lostgradient/pin-input@workspace:components/pin-input"],
@@ -7398,6 +7431,8 @@
     "@lostgradient/weft-cloudflare-testing": ["@lostgradient/weft-cloudflare-testing@workspace:testing/weft-cloudflare"],
 
     "@lostgradient/weft-postgres-testing": ["@lostgradient/weft-postgres-testing@workspace:testing/weft-postgres"],
+
+    "@lostgradient/worker-host": ["@lostgradient/worker-host@workspace:packages/worker-host"],
 
     "@lostgradient/workerd-testing": ["@lostgradient/workerd-testing@workspace:testing/workerd"],
 

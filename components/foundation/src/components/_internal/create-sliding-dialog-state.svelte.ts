@@ -669,40 +669,51 @@ export function focusDialogBodyUnlessAutofocused(options: {
   getDialogElement: () => HTMLDialogElement | undefined;
   getBodyElement: () => HTMLElement | undefined;
 }): void {
+  // Called as the dialog opens, so this is what `showModal()` picked. It reads only `autofocus`:
+  // with content already in place, that is the first focusable element, not the marked one.
+  // Inside a shadow root, `document.activeElement` is the shadow HOST, not the focused
+  // descendant — read from the dialog's own root node so the checks below stay correct there.
+  const activeElementIn = (element: Element): Element | null => {
+    const rootNode = element.getRootNode();
+    return rootNode instanceof Document || rootNode instanceof ShadowRoot
+      ? rootNode.activeElement
+      : document.activeElement;
+  };
+  const openingDialog = options.getDialogElement();
+  const browserPick = openingDialog ? activeElementIn(openingDialog) : null;
   const applyInitialFocusPolicy = (): void => {
     const dialogElement = options.getDialogElement();
     if (!options.getOpen() || !dialogElement?.open) return;
-    // Inside a shadow root, `document.activeElement` is the shadow HOST, not
-    // the focused descendant — read from the dialog's own root node so the
-    // inside-the-dialog and did-focus-move checks below stay correct there.
-    const rootNode = dialogElement.getRootNode();
-    const activeElementInRoot = (): Element | null =>
-      rootNode instanceof Document || rootNode instanceof ShadowRoot
-        ? rootNode.activeElement
-        : document.activeElement;
+    // A consumer's `autofocus` wins over `data-cinder-initial-focus`, which the dialog presets
+    // use because a browser blocks `autofocus` in a cross-origin frame and says so (COR-3353).
     const autofocusTarget =
       dialogElement.querySelector<HTMLElement>('[autofocus]') ??
       Array.from(dialogElement.querySelectorAll<HTMLElement>('*')).find(
         (element) => element.autofocus,
       ) ??
-      null;
+      dialogElement.querySelector<HTMLElement>('[data-cinder-initial-focus]');
     if (autofocusTarget) {
       // Fresh open: `showModal()` already honoured the autofocused child, and
       // anything focused INSIDE the dialog since then is legitimate — never
       // yank it back. Quick reopen: `showModal()` never re-ran and the
       // closing panel's `inert` blurred focus OUT to `document.body` —
       // re-place it on the autofocused child.
-      const active = activeElementInRoot();
+      const active = activeElementIn(dialogElement);
       // The dialog element itself does not count: a browser that sees the DOM property and no
       // attribute focuses the dialog, not the child that asked for focus.
       const focusInsideDialog =
         active instanceof HTMLElement && active !== dialogElement && dialogElement.contains(active);
-      if (!focusInsideDialog) {
-        autofocusTarget.focus();
+      // A disabled target cannot take focus, so whatever holds it keeps it.
+      const marked = autofocusTarget.hasAttribute('data-cinder-initial-focus');
+      const stillOnBrowserPick =
+        marked && !autofocusTarget.matches(':disabled') && active === browserPick;
+      if (!focusInsideDialog || stillOnBrowserPick) {
+        // Draw the ring `autofocus` drew: script focus after a pointer press shows none.
+        autofocusTarget.focus(marked ? { focusVisible: true } : undefined);
         // An unfocusable autofocus target (disabled, hidden) makes focus()
         // a no-op — fall through to the body fallback rather than stranding
         // focus on document.body outside the open dialog.
-        if (activeElementInRoot() === autofocusTarget) return;
+        if (activeElementIn(dialogElement) === autofocusTarget) return;
       } else {
         return;
       }

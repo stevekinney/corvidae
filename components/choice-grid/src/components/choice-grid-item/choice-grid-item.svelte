@@ -134,7 +134,11 @@
   onkeydown={handleKeydown}
 >
   {#if isCard}
-    <span class="cinder-choice-grid-item__indicator" aria-hidden="true"></span>
+    <span class="cinder-choice-grid-item__indicator" aria-hidden="true">
+      {#if isSelected}
+        {@render mark(context.multiple ? 'check' : 'dot')}
+      {/if}
+    </span>
     <span class="cinder-choice-grid-item__card">
       <span class="cinder-choice-grid-item__heading">
         {#if icon}
@@ -155,5 +159,37 @@
     <span class="cinder-sr-only"
       >{FEEDBACK_LABELS[feedbackState as keyof typeof FEEDBACK_LABELS]}</span
     >
+    {#if context.variant !== 'row'}
+      {@render mark(feedbackState as keyof typeof FEEDBACK_LABELS)}
+    {/if}
+  {:else if isSelected && !isCard}
+    {@render mark('check')}
   {/if}
 </div>
+
+<!-- Inline, so a mark loads no image: a policy of `default-src 'none'` blocks a `data:` URL mask. -->
+{#snippet mark(shape: 'check' | 'dot' | 'correct' | 'incorrect' | 'pending')}
+  <svg
+    class="cinder-choice-grid-item__mark"
+    data-cinder-mark={shape}
+    viewBox="0 0 16 16"
+    fill={shape === 'dot' ? 'currentColor' : 'none'}
+    stroke={shape === 'dot' ? 'none' : 'currentColor'}
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    {#if shape === 'dot'}
+      <circle cx="8" cy="8" r="3.5" />
+    {:else if shape === 'incorrect'}
+      <path d="M4 4 12 12M12 4 4 12" />
+    {:else if shape === 'pending'}
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 5v3l2 1.5" />
+    {:else}
+      <path d="M3.5 8.5 6.5 11.5 12.5 5" />
+    {/if}
+  </svg>
+{/snippet}

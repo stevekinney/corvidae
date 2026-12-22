@@ -15,12 +15,12 @@ import type {
   FlowControlPolicy,
   FreshAttemptSourceResolver,
   HumanInputSchema,
-  PeerCallJournal,
   ProviderConfigurationBase,
   SemanticEventExporter,
   Store,
   Validator,
 } from '@lostgradient/operative';
+import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { SkillCatalogRevision } from '../skills';
 import type { ToolPolicy } from 'armorer/protocol';
 import type { BureauAttentionItem } from '../attention-feed';

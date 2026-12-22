@@ -11,7 +11,7 @@
 
 {#if visible}
   <Banner variant="info" onDismiss={() => (visible = false)}>
-    Scheduled maintenance is planned for Sunday at 2:00 AM UTC.
+    Scheduled maintenance is planned for Sunday at 2:00&nbsp;AM UTC.
   </Banner>
 {:else}
   <p style="color: var(--cinder-text-muted);">Banner dismissed.</p>

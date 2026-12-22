@@ -490,12 +490,12 @@ describe('Collapsible variant', () => {
     // Closed it points right, and opened it points down.
     const closed = declarationsFor(
       css,
-      ".cinder-collapsible[data-cinder-chevron='start'] > .cinder-collapsible__trigger > .cinder-collapsible__chevron",
+      ".cinder-collapsible[data-cinder-chevron='start'] > .cinder-collapsible__trigger > .cinder-collapsible__chevron > path",
     );
     expect(closed.get('transform')).toBe('rotate(-90deg)');
     const opened = declarationsFor(
       css,
-      ".cinder-collapsible[data-cinder-chevron='start'][data-cinder-expanded] > .cinder-collapsible__trigger > .cinder-collapsible__chevron",
+      ".cinder-collapsible[data-cinder-chevron='start'][data-cinder-expanded] > .cinder-collapsible__trigger > .cinder-collapsible__chevron > path",
     );
     expect(opened.get('transform')).toBe('rotate(0deg)');
     await fireEvent.click(row);

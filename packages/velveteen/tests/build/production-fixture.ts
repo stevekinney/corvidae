@@ -28,3 +28,51 @@ export async function writeProductionFixture(project: string) {
     staticDirectory: join(project, "static"),
   };
 }
+
+export async function writeLazyStylesFixture(project: string) {
+  const { routesDirectory } = await writeProductionFixture(project);
+  await Bun.write(
+    join(routesDirectory, "+page.svelte"),
+    '<script>import "./base.css";</script><button onclick={() => import("./panel.svelte")}>Open</button><button onclick={() => import("lazy-picker")}>Pick</button>',
+  );
+  await Bun.write(
+    join(routesDirectory, "declared.css"),
+    ".declared { display: flex }",
+  );
+  const picker = join(project, "node_modules/lazy-picker");
+  await Bun.write(
+    join(picker, "package.json"),
+    JSON.stringify({
+      name: "lazy-picker",
+      main: "index.js",
+      type: "module",
+      sideEffects: ["**/*.css"],
+    }),
+  );
+  await Bun.write(
+    join(picker, "index.js"),
+    'import "./picker.css";export const label="picker";',
+  );
+  await Bun.write(join(picker, "picker.css"), ".lazy-picker { display: grid }");
+  await Bun.write(
+    join(routesDirectory, "base.css"),
+    ".always-visible { color: red }",
+  );
+  await Bun.write(
+    join(routesDirectory, "panel.css"),
+    '.lazy-panel { background: url("../assets/background.svg") }',
+  );
+  await Bun.write(
+    join(routesDirectory, "common.css"),
+    ".module-dependency { margin: 2px }",
+  );
+  await Bun.write(
+    join(routesDirectory, "panel.module.css"),
+    '@import "./common.css"; .card { color: blue }',
+  );
+  await Bun.write(
+    join(routesDirectory, "panel.svelte"),
+    '<script>import "./base.css"; import "./declared.css"; import "./panel.css"; import "./common.css"; import classes from "./panel.module.css";</script><div class="lazy-panel" class:card={classes.card}>Panel</div><style>.lazy-panel { padding: 23px }</style>',
+  );
+  return routesDirectory;
+}

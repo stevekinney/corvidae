@@ -4,6 +4,7 @@
  * given, and an empty value counts as unset. The host with a database and two hosts at once are in
  * `remote-host.slow.test.ts` and `remote-overlap.slow.test.ts`.
  */
+import type { WorkspaceMembership } from '@lostgradient/bureau';
 import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -11,6 +12,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { startHost, type Host } from './host.ts';
+import {
+  closeHostedFixtures,
+  PRIVATE_SENTINEL,
+  startHostedHost,
+  statusOf,
+} from './hosted-access.test-support.ts';
 import { TEST_ANSWER_ENCRYPTION_KEY } from './remote-backends.test-support.ts';
 
 const directories: string[] = [];
@@ -200,6 +207,100 @@ describe('local mode', () => {
     );
     expect(stored).toMatchObject({ outcome: 'applied' });
   });
+});
+
+describe('a hosted member, administrator and revoked identity (COR-2273)', () => {
+  afterEach(closeHostedFixtures);
+
+  const workspaceActor = async (response: Response) => {
+    const { workspace } = (await response.json()) as { workspace: { actorId: string } };
+    return workspace.actorId;
+  };
+
+  test('serves a member its own principal and refuses administration, over HTTP', async () => {
+    const { request, token } = await startHostedHost();
+    const principal = await request('/api/v1/principal', await token('member'));
+    expect(principal.status).toBe(200);
+    expect(await workspaceActor(principal)).toBe('member');
+    expect(await statusOf(request('/host/providers', await token('member')))).toBe(403);
+  });
+
+  test('serves an administrator both, and stops at the request after its role is removed', async () => {
+    const { request, token, members } = await startHostedHost();
+    const assertion = await token('administrator');
+    expect(await workspaceActor(await request('/api/v1/principal', assertion))).toBe(
+      'administrator',
+    );
+    expect(await statusOf(request('/host/providers', assertion))).toBe(200);
+    members.set('administrator', {
+      ...members.get('administrator')!,
+      capabilities: ['workspace:use'],
+    });
+    expect(await statusOf(request('/host/providers', assertion))).toBe(403);
+  });
+
+  const revocations = [
+    ['removed', (members: Map<string, WorkspaceMembership>) => members.delete('member')],
+    [
+      'marked revoked',
+      (members: Map<string, WorkspaceMembership>) =>
+        members.set('member', { ...members.get('member')!, capabilities: [] }),
+    ],
+  ] as const;
+
+  test.each(revocations)('refuses a member who is %s, over HTTP', async (_name, revoke) => {
+    const { request, token, members } = await startHostedHost();
+    const assertion = await token('member');
+    expect(await statusOf(request('/api/v1/principal', assertion))).toBe(200);
+    revoke(members);
+    expect(await statusOf(request('/api/v1/principal', assertion))).toBe(403);
+  });
+
+  test.each(['member', 'administrator'] as const)(
+    'lets the %s open its stream again',
+    async (actorId) => {
+      const { token, run } = await startHostedHost();
+      const stream = await run(actorId);
+      try {
+        // A client resumes a stream it held with the last event it saw (COR-1727).
+        for (const resume of [{}, { 'last-event-id': '1' }]) {
+          const response = await stream.attach(await token(actorId), resume);
+          expect(response.status).toBe(200);
+          await response.body!.cancel();
+        }
+      } finally {
+        await stream.finish();
+      }
+    },
+  );
+
+  test.each(revocations)(
+    'does not let a member who is %s while its stream is open reconnect, or receive on it',
+    async (_name, revoke) => {
+      const { token, run, members } = await startHostedHost();
+      const stream = await run('member');
+      try {
+        const assertion = await token('member');
+        const open = await stream.attach(assertion);
+        expect(open.status).toBe(200);
+        const reader = open.body!.getReader();
+        await reader.read();
+        revoke(members);
+        expect(await statusOf(stream.attach(assertion, { 'last-event-id': '1' }))).toBe(403);
+        await stream.finish();
+        const decoder = new TextDecoder();
+        let after = '';
+        for (;;) {
+          const part = await reader.read();
+          if (part.done) break;
+          after += decoder.decode(part.value, { stream: true });
+        }
+        expect(after).not.toContain(PRIVATE_SENTINEL);
+      } finally {
+        await stream.finish();
+      }
+    },
+  );
 });
 
 describe('the bucket the host is pointed at', () => {

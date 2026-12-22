@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { Alert } from '@lostgradient/cinder';
-  import { Rocket } from '@lucide/svelte';
+  import Rocket from '@lucide/svelte/icons/rocket';
 </script>
 
 <Alert variant="success">

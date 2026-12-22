@@ -1266,7 +1266,7 @@ export type {
 export { default as SegmentedControl } from '@lostgradient/segmented-control/components/segmented-control/index.ts';
 export type { SegmentedControlProps } from '@lostgradient/segmented-control/components/segmented-control/index.ts';
 
-export { default as Select } from '@lostgradient/select/components/select/index.ts';
+export { NativeSelect, default as Select } from '@lostgradient/select/components/select/index.ts';
 export type {
   SelectGroup,
   SelectOption,
@@ -1845,12 +1845,6 @@ export type {
 
 export { default as ZoomPanViewer } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
-
-export { default as MarkdownField } from '@lostgradient/markdown-view/components/markdown-field/index.ts';
-export type {
-  MarkdownFieldMode,
-  MarkdownFieldProps,
-} from '@lostgradient/markdown-view/components/markdown-field/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.

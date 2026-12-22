@@ -1,0 +1,10 @@
+{
+  "extends": "@lostgradient/typescript/library.json",
+  "include": ["src"],
+  "exclude": ["node_modules", "coverage"],
+  "references": [
+    { "path": "../backchannel/tsconfig.source.json" },
+    { "path": "../lifecycle/tsconfig.source.json" },
+    { "path": "../storage/tsconfig.source.json" }
+  ]
+}

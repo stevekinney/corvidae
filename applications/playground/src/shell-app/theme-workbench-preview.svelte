@@ -10,14 +10,7 @@
    * revision and nothing else; it never touches the selected token. The section carries the
    * latest revision and whether the frame has applied it, for anything that waits on the frame.
    */
-  import {
-    Button,
-    Callout,
-    Combobox,
-    Segment,
-    SegmentedControl,
-    Select,
-  } from '@lostgradient/cinder';
+  import { Button, Callout, Combobox, Segment, SegmentedControl } from '@lostgradient/cinder';
   import Crosshair from '@lucide/svelte/icons/crosshair';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
@@ -60,15 +53,10 @@
   const sizeBar = $derived(layout === 'mobile' || !mounted);
 
   const MOTION_LABELS: Record<ThemePreviewMotion, string> = {
-    default: 'Default motion',
-    reduced: 'Reduced motion',
-    'forced-reduced-motion': 'Forced reduced motion',
+    default: 'Default',
+    reduced: 'Reduced',
+    'forced-reduced-motion': 'Forced reduced',
   };
-  const motionOptions = THEME_PREVIEW_MOTIONS.map((value) => ({
-    value,
-    label: MOTION_LABELS[value],
-  }));
-
   // Everything, then the scenes the checks use, then every component that has examples.
   const showOptions = previewOptions();
 
@@ -212,7 +200,7 @@
 >
   <div class="preview__bar">
     <h2 id="preview-heading" class="sr-only">Preview</h2>
-    <div class="preview__field preview__field--wide">
+    <div class="preview__field">
       <Combobox
         id="theme-builder-preview-show"
         label="Show"
@@ -232,30 +220,34 @@
       <SegmentedControl
         id="theme-builder-color-mode"
         label="Color mode"
-        labelVisible={false}
         selectionMode="single"
-        size="sm"
+        density="toolbar"
+        spacing="compact"
+        overflow="select"
         value={workbench.requestedContext.colorMode}
         onValueChange={(next) => setColorMode(next as ThemePreviewColorMode)}
       >
         <Segment value="light">Light</Segment>
         <Segment value="dark">Dark</Segment>
       </SegmentedControl>
-      <div class="preview__field">
-        <Select
-          id="theme-builder-motion"
-          label="Motion"
-          labelVisible={false}
-          size="sm"
-          options={motionOptions}
-          value={workbench.requestedContext.motion}
-          onchange={(event) =>
-            workbench.setContext({
-              colorMode: workbench.requestedContext.colorMode,
-              motion: event.currentTarget.value as ThemePreviewMotion,
-            })}
-        />
-      </div>
+      <SegmentedControl
+        id="theme-builder-motion"
+        label="Motion"
+        selectionMode="single"
+        density="toolbar"
+        spacing="compact"
+        overflow="select"
+        value={workbench.requestedContext.motion}
+        onValueChange={(next) =>
+          workbench.setContext({
+            colorMode: workbench.requestedContext.colorMode,
+            motion: next as ThemePreviewMotion,
+          })}
+      >
+        {#each THEME_PREVIEW_MOTIONS as motion (motion)}
+          <Segment value={motion}>{MOTION_LABELS[motion]}</Segment>
+        {/each}
+      </SegmentedControl>
     </div>
     <!--
       Its own item in the bar, so it wraps to a row of its own rather than squeeze Motion. On a
@@ -381,16 +373,15 @@
     background: var(--cinder-surface-raised);
   }
   .preview__field {
-    flex: 0 1 11rem;
+    flex: 1 1 11rem;
     min-width: 8rem;
-  }
-  .preview__field--wide {
-    flex-basis: 14rem;
   }
   /* When the bar wraps, this group starts its row at the same edge as the fields above it. */
   .preview__context {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    align-items: start;
     gap: 8px;
   }
   .preview__notes {
@@ -464,30 +455,14 @@
     .preview {
       height: auto;
     }
-    .preview__bar {
-      padding: 8px;
-    }
-    /*
-     * A native select cannot wrap its choice, and a percentage-wide select adds nothing to its
-     * field's minimum width, so the fields keep their 8rem floor and wrap onto rows of their
-     * own rather than shrink. An example's name is the longest choice, so it always has a row.
-     */
     .preview__field {
-      flex: 1 1 9rem;
-      max-width: 100%;
-    }
-    .preview__field--wide {
       flex-basis: 100%;
-    }
-    .preview__context {
-      flex-wrap: wrap;
       max-width: 100%;
     }
     .preview__find {
       display: none;
     }
     .preview__frame {
-      /* The strip sets the frame's size, and the scaled frame below relies on it exactly. */
       flex: none;
       height: 11rem;
       min-height: 0;
@@ -496,7 +471,7 @@
       height: 70dvh;
     }
     .preview__stage {
-      padding: 8px;
+      padding-block: 8px;
     }
     /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
     .preview :global(.preview__stale) {
@@ -510,36 +485,20 @@
       font-size: var(--cinder-text-xs);
       text-align: start;
     }
-    /*
-     * At real size the strip shows only the top of a scene, often a form with no accent in
-     * view, so an edit seemed to change nothing. Collapsed, it shows the scene at half scale:
-     * twice the width and height laid out, drawn into the same strip, so the scene's controls
-     * are in view. Full preview shows it at real size.
-     */
-    .preview:not([data-expanded='true']) .preview__stage {
-      height: calc(11rem + 16px);
-      overflow: clip;
-    }
-    .preview:not([data-expanded='true']) .preview__frame {
-      width: 200%;
-      height: 22rem;
-      transform: scale(0.5);
-      transform-origin: 0 0;
-    }
     /* The strip is pinned over the token list, so every part of it paints, this row included. */
     .preview__size {
       display: flex;
       align-items: center;
-      justify-content: center;
+      flex-wrap: wrap;
       gap: 8px;
-      padding: 0 8px 8px;
+      padding: 0 12px 8px;
       border-block-end: 1px solid var(--cinder-border);
       background: var(--cinder-surface-inset);
     }
     .preview__context {
       margin-inline-start: 0;
       flex: 1 1 100%;
-      justify-content: space-between;
+      justify-content: start;
     }
   }
   /*
@@ -550,6 +509,7 @@
     position: relative;
   }
   .sr-only {
+    font: inherit;
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;

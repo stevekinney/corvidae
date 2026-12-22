@@ -141,7 +141,7 @@
   <Button
     variant="secondary"
     size="sm"
-    label={COMPONENT_SEARCH_LABEL}
+    aria-label={COMPONENT_SEARCH_LABEL}
     aria-haspopup="dialog"
     aria-keyshortcuts="Meta+K Control+K"
     {...{ [COMPONENT_SEARCH_TRIGGER_ATTRIBUTE]: '' }}
@@ -152,6 +152,7 @@
     {#snippet leadingIcon()}
       <Search size={15} strokeWidth={1.75} aria-hidden="true" />
     {/snippet}
+    <span>Search<span class="search-context">{' components'}</span></span>
   </Button>
 </div>
 
@@ -161,7 +162,15 @@
 
 <style>
   .dx-nav__search {
+    container-type: inline-size;
     padding: 0 var(--cinder-space-4) var(--cinder-space-2);
+  }
+
+  /* At large text sizes retain the action and its full accessible name. */
+  @container (width < 10.5rem) {
+    .search-context {
+      display: none;
+    }
   }
 
   .dx-nav__search :global(.cinder-button) {

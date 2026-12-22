@@ -348,6 +348,63 @@ describe('EditorToolbar lifecycle', () => {
     await unmount(view);
   });
 
+  test('keeps Bold and Italic inline when the rest of the text formatting does not fit', async () => {
+    const view = render(EditorToolbar, { props: toolbarProps('toolbar-split') });
+    await tick();
+    const toolbar = toolbarElement('toolbar-split');
+    // Each group is 80 wide, the text group's last two buttons 28 each, and the trigger 24.
+    configureMeasurements(toolbar, 130);
+    for (const name of ['code', 'strikethrough'])
+      setMeasuredWidth(toolbar.querySelector(`[data-testid="toolbar-${name}"]`), 28);
+    const record = observedToolbar();
+    const inline = (name: string) =>
+      toolbar.querySelector(`[data-testid="toolbar-${name}"]`) !== null;
+
+    emitResize(record, toolbar, 130);
+    await tick();
+    // Booleans, so a failure does not print the whole document.
+    expect(['bold', 'italic', 'code', 'strikethrough', 'link'].map(inline)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+
+    requiredElement(
+      toolbar.querySelector<HTMLButtonElement>('button[aria-label="More formatting"]'),
+    ).click();
+    await tick();
+    const panel = requiredElement(document.body.querySelector('.cinder-popover'));
+    expect(panel.querySelector('[data-testid="toolbar-code"]')).not.toBeNull();
+    expect(panel.querySelector('[data-testid="toolbar-strikethrough"]')).not.toBeNull();
+    expect(panel.querySelector('[data-testid="toolbar-bold"]')).toBeNull();
+    await unmount(view);
+  });
+
+  test('splits the text group without moving the width at which everything fits', async () => {
+    const view = render(EditorToolbar, { props: toolbarProps('toolbar-exact-fit') });
+    await tick();
+    const toolbar = toolbarElement('toolbar-exact-fit');
+    configureMeasurements(toolbar, 1000);
+    for (const name of ['code', 'strikethrough'])
+      setMeasuredWidth(toolbar.querySelector(`[data-testid="toolbar-${name}"]`), 28);
+    const record = observedToolbar();
+    const overflows = () => toolbar.querySelector('button[aria-label="More formatting"]') !== null;
+    // Five groups of 80, with no gap in happy-dom.
+    emitResize(record, toolbar, 400);
+    await tick();
+    expect(overflows()).toBe(false);
+    const groups = toolbar.querySelectorAll('[role="group"][aria-label="Text formatting"]');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.querySelectorAll('button')).toHaveLength(4);
+
+    emitResize(record, toolbar, 399);
+    await tick();
+    expect(overflows()).toBe(true);
+    await unmount(view);
+  });
+
   test('keeps focus pinning isolated between two mounted toolbar instances', async () => {
     const first = render(EditorToolbar, { props: toolbarProps('toolbar-one') });
     const second = render(EditorToolbar, { props: toolbarProps('toolbar-two') });

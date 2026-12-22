@@ -1426,6 +1426,8 @@
     const failure = chatgptRunFailure(cause);
     if (failure === undefined || readOnly) return undefined;
     const failureTitle = CHATGPT_RUN_FAILURE[failure];
+    // Nothing is wrong with the account: the plain Retry is the whole recovery.
+    if (failure === 'try-again') return { title: failureTitle };
     if (failure === 'usage-limit')
       return {
         title: failureTitle,
@@ -3912,6 +3914,26 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: var(--cinder-space-2);
+  }
+
+  /* On a narrow column the badge, the sentence and Continue no longer share one row: the sentence
+   * took the sliver between the badge and the button and wrapped to four lines (COR-3317). The
+   * notice stacks, the sentence wraps across the whole column under the badge, and Continue keeps
+   * the inline end on its own row. */
+  @container weft-chat-route (max-width: 480px) {
+    .weft-chat-codex-stop {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+
+    .weft-chat-codex-stop__status {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+
+    .weft-chat-codex-stop > :global(button) {
+      justify-self: end;
+    }
   }
 
   .weft-chat-live-follow-up {

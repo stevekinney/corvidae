@@ -105,6 +105,22 @@ function orderedBinding(binding: CredentialBinding): CredentialBinding {
 }
 
 /**
+ * The store key of `binding`, the inverse of {@link parseCredentialKey}:
+ * `outbound-credentials:<owner>:<workspace>:<provider>:<connection>`, each part percent-encoded.
+ */
+export function credentialKeyOf(binding: CredentialBinding): string {
+  return [
+    OUTBOUND_KEY_PREFIX,
+    binding.ownerId,
+    binding.workspaceId,
+    binding.provider,
+    binding.connectionId,
+  ]
+    .map(encodeURIComponent)
+    .join(':');
+}
+
+/**
  * The binding of a store key in the shape `@lostgradient/credentials/outbound` uses:
  * `outbound-credentials:<owner>:<workspace>:<provider>:<connection>`, each part percent-encoded.
  * Anything else, including an empty part, extra parts, or a part that does not re-encode to itself,

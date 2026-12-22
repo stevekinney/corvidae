@@ -51,6 +51,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
+import packageJson from '../package.json' with { type: 'json' };
 
 /** The model providers whose files are owned by path. */
 export const PROVIDERS = ['anthropic', 'openai', 'gemini'] as const;
@@ -255,20 +256,13 @@ function firstQualifier(name: ts.EntityName): string {
   return current.text;
 }
 
-/**
- * The package's own entry points by specifier, so `import … from '@lostgradient/operative/x'` is
- * read like the file it names. A test pins this to the `exports` field of `package.json`.
- */
-export const SELF_ENTRY_POINTS: Readonly<Record<string, string>> = {
-  '@lostgradient/operative': 'src/index.ts',
-  '@lostgradient/operative/human-wait-parks': 'src/human-wait-parks.ts',
-  '@lostgradient/operative/message-identifiers': 'src/message-identifiers.ts',
-  '@lostgradient/operative/testing': 'src/testing/index.ts',
-  '@lostgradient/operative/decision-testing': 'src/decision-testing.ts',
-  '@lostgradient/operative/provider-kit': 'src/provider-kit.ts',
-  '@lostgradient/operative/provider-testing': 'src/provider-testing.ts',
-  '@lostgradient/operative/run-engine-workflow-types': 'src/durable/run-engine-workflow-types.ts',
-};
+/** Resolve self-imports through every public entry declared by the package. */
+export const SELF_ENTRY_POINTS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(packageJson.exports).map(([subpath, source]) => [
+    packageJson.name + subpath.slice(1),
+    source.slice(2),
+  ]),
+);
 
 /** The source files of a package, keyed by package-relative path. */
 export type SourceFiles = ReadonlyMap<string, string>;

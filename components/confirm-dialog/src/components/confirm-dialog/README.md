@@ -100,7 +100,7 @@ Put what each choice does in `options`. A plain `<ul>` as a direct child is draw
 </ConfirmDialog>
 ```
 
-Cancel keeps the first focus. The exception is a form in `options` that the person fills in before anything can be confirmed: put `autofocus` on its first field and that field, which comes before Cancel in the dialog, takes the first focus instead.
+Cancel keeps the first focus. The exception is a form in `options` that the person fills in before anything can be confirmed: put `data-cinder-initial-focus` on its first field and that field, which comes before Cancel in the dialog, takes the first focus instead. `autofocus` does the same, but a browser blocks it in a cross-origin frame.
 
 ## Waiting for the answer: `pending`
 
@@ -175,7 +175,7 @@ By default a failure keeps the confirm button armed, so pressing it again is the
 | `onCancel` | `(opaque)` | no | — | Called when the user cancels (cancel button, Escape, or backdrop per the dialog's policy). Not expressible in JSON Schema; see the component types for the signature. |
 | `onConfirm` | `(opaque)` | yes | — | Fired when the user activates the confirm button. Required. The component closes itself after, unless `closeOnConfirm` is `false`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onExitComplete` | `(opaque)` | no | — | Fired once the underlying modal's exit transition has completed. Not expressible in JSON Schema; see the component types for the signature. |
-| `options` | `(opaque)` | no | — | Content rendered below the description and above the typed confirmation: a checkbox that changes what the confirmation does, or the exact command about to run in a code block. The description says what the dialog does; the options say what each choice does. Keep the description short, and keep controls here labelled. Cancel keeps the first focus unless a control here carries `autofocus`: it comes before Cancel in the dialog, so it takes the first focus instead. Use that for a form the person fills in before anything can be confirmed. Not expressible in JSON Schema; see the component types for the signature. |
+| `options` | `(opaque)` | no | — | Content rendered below the description and above the typed confirmation: a checkbox that changes what the confirmation does, or the exact command about to run in a code block. The description says what the dialog does; the options say what each choice does. Keep the description short, and keep controls here labelled. Cancel keeps the first focus unless a control here carries `data-cinder-initial-focus`: it comes before Cancel in the dialog, so it takes the first focus instead. Use that for a form the person fills in before anything can be confirmed. `autofocus` does the same, but a cross-origin frame blocks it. Not expressible in JSON Schema; see the component types for the signature. |
 | `triggerRef` | `(opaque)` | no | — | Forwarded to <Modal>; focus is restored here on close. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

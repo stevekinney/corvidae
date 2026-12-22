@@ -1,0 +1,53 @@
+# Worker Host
+
+The host side of one personal Worker installation. It enrolls the installation with one control plane against the [version 1 pairing contract](../backchannel/README.md), keeps that binding across restarts and fences replaced sessions. It is a library: it has no cloud routes, prompts or provider token storage.
+
+## Ports
+
+`createWorkerBinding(configuration, ports)` takes an exact `origin` and a `scopeId`, and these injected parts:
+
+| Port | What it must do |
+| --- | --- |
+| `storage` | A Storage adapter with `conditionalBatch`, durable across restarts. |
+| `secrets` | `put`, `get` and `delete` by opaque reference. Deleting a missing entry succeeds. |
+| `controller` | Transport, proof of possession and owner authentication for revocation. |
+| `createCredential` | A new key handle (a UUID) and its secret. |
+| `now` | Epoch milliseconds. |
+
+## Operations
+
+- `enroll({ confirm })` enrolls or resumes. Nothing is claimed until `confirm` answers `true` for the principal the controller reports.
+- `open()` revalidates with the controller and returns a session. A newer session supersedes every older one. It answers `conflict` while a `rotate()` or `unpair()` of the same host is running or started during the call.
+- A host closes its session as soon as it reads or commits a record that replaces it, or hears from the controller that the binding is revoked, superseded or another principal's.
+- `session.currentAuthority()` answers at once, in the shape of an engine adapter's `currentAuthority` callback. It refuses at the grant's expiry instant, after local supersession, and once the last successful `session.revalidate()` is a full window old (one minute by default). A replacement made by another process is seen at the next revalidation, so the window bounds it.
+- `rotate()` replaces the machine key and generation. A retry sends the same replacement key.
+- `unpair()` removes the binding and local secrets, and reports whether the controller confirmed revocation. It revokes only a generation an admitted binding reached or the controller shows as this host's key.
+- `status()` reports the binding without key handles or secret references.
+
+Every operation returns a closed code and is safe to call again. Replacing the control plane or principal needs `unpair()` and then a new, approved enrollment.
+
+## Running the Worker
+
+`createWorkerHost(configuration, ports)` runs one enrolled Worker over the binding above, an engine's [`WorkerEngineAdapter`](../backchannel/documentation/worker-contracts.md), a `WorkerControlLink` that carries registration and heartbeats, and injected timers. It persists nothing and keeps no task ledger.
+
+- `start()` opens one session, registers the Activities the adapter hosts that `configuration.activities` also permits, and takes work once a heartbeat is accepted. A stopped host never starts again, so a restart asks for new authority.
+- `deliver(request, attempt)` checks the request, holds one of at most `slots` slots, asks the adapter to admit it, reads authority again and then calls `start`. The promise `start` returns is the attempt: the slot is held until it settles. A repeat delivery of a live attempt returns the same result.
+- `cancel(operationId)` stops an admission before it runs, or aborts a running Activity's signal.
+- `drain(milliseconds)` refuses new and pending work, lets running Activities and the adapter's `drain` finish, and at the deadline aborts the rest. It resolves with `adapter: 'drained'`, `'failed'` or `'unfinished'`. `stop()` aborts at once and waits for nothing.
+- `status()` reports the state (`connecting`, `registered`, `admitting`, `draining`, `stopped`) with health and readiness kept apart.
+
+A delivery ends `refused`, `cancelled`, `completed`, `failed` or `unknown`. `unknown` means the Activity was invoked and then aborted or abandoned, so it may have taken effect. Revocation, a replaced session or registration, a refused registration and an expired grant stop the host. A lost link or heartbeat does not: it reconnects with a doubling delay up to a bound, which an accepted heartbeat resets, and running Activities keep their slots. The host calls the adapter's `drain` once, as its stop.
+
+Known limits:
+
+- A registration the control plane applies only after the host has retried supersedes the retry's, so the host fences itself and stops.
+- A `not_active` heartbeat answer covers a removed registration as well as a replaced one. The contract cannot tell them apart, so the host stops for both.
+- Only one `binding.open()` runs at a time, so an open that never settles leaves the host `connecting` until it is stopped.
+
+Each heartbeat also revalidates the session, so `maximumHeartbeatMilliseconds` (30 seconds by default) caps the gap however long an interval the control plane assigns. Keep it below the binding's `revalidationWindowMilliseconds`.
+
+## The stored record
+
+One record, under `worker-host:enrollment`, is a persisted format with `version: 1`. It holds no secret, only opaque references. A record from a newer version, or one that is not the canonical encoding, is refused by every operation and never overwritten. Every write is conditional on the exact bytes that were read, and a reference is written before its secret, so an interrupted operation leaves its secret named. A writer whose put or following write fails deletes the secret unless the record still names it. A reference leaves the record only in a later operation than the one that discarded it; if another host sweeps a reference while its put is still running and that writer then stops before it can clean up, the secret is left unnamed.
+
+`unpairedRevocation` holds what the last completed unpair learned (`confirmed` or `unconfirmed`), so a retry reports it. It is removed when a new binding becomes active.

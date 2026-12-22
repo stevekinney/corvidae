@@ -201,17 +201,18 @@
         activityActive &&
         presentation?.tense === 'present' &&
         (!pair.result || (status === 'approved' && facts?.status === 'approved'));
+      const title = presentation
+        ? formatToolCallProse(presentation)
+        : fallbackTitle(status, pair.call.name);
       return {
         key: `${index}:${pair.call.id}`,
         detailsId: `${instanceId}-${index}-${pair.call.id}-details`,
         pair,
         presentation,
-        prose: presentation ? formatToolCallProse(presentation) : undefined,
+        prose: presentation ? title : undefined,
         // The row's sentence: the host's, else one the page words from the call's state, so a
         // step still to run, waiting or denied never leaves its glyph alone on a line.
-        title: presentation
-          ? formatToolCallProse(presentation)
-          : fallbackTitle(status, pair.call.name),
+        title,
         status,
         // The host worded this call's state itself (a receipt it draws says the rest).
         hostSaid: facts?.status !== undefined,
@@ -219,7 +220,7 @@
         statusLabel: facts?.statusLabel,
         deniedApproval: status === 'denied' && pair.result?.action?.type === 'approval',
         active,
-        keyArgument: toolCallKeyArgument(pair.call.arguments),
+        keyArgument: toolCallKeyArgument(pair.call.arguments, title?.toLowerCase()),
         resultLine: facts?.resultLine ?? toolCallResultLine(pair),
         resultHref: facts?.resultHref,
         // What the host draws under a row, or links from it, stays in view: the group opens on it.
@@ -809,7 +810,7 @@
 
 {#snippet entryContent(timelineEntry: TimelineEntry)}
   <!-- Looked up as a list of none or one, which an each block reads in step with the entries. -->
-  {#each entryFor(timelineEntry.id) as entry (timelineEntry.id)}
+  {#each entryFor(timelineEntry.id) as entry (entryKey(entry))}
     {#if entry.kind === 'narration'}
       <!-- What the agent said before the next step: muted, one step smaller than the answer, and on
            the steps' text edge. Its entry is a list item so a screen reader meets it in order. -->
@@ -1148,7 +1149,6 @@
 
   /* The running call's sentence is the host's own words and wraps like any sentence; only these
    * phrases are held to one line. */
-  .chat-tool-call-summary-count,
   .chat-tool-call-summary-description,
   .chat-tool-call-summary-segment,
   .chat-tool-call-summary-duration {
@@ -1160,13 +1160,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* Keep the count together unless a translated count exceeds the entire row. */
   .chat-tool-call-summary-count {
     color: var(--cinder-text-default);
-  }
-
-  /* The count is never shrunk or cut: the description and the tool name yield first. */
-  .chat-tool-call-summary-count {
     flex: 0 0 auto;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .chat-tool-call-summary-description {
@@ -1478,6 +1478,28 @@
     .chat-tool-call-status
     + .chat-tool-call-duration {
     margin-inline-start: 0;
+  }
+
+  /* At larger text sizes the status alone can consume the whole row. Give it
+   * its own line, aligned under the title, before the title column collapses. */
+  @container (max-width: 14rem) {
+    .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-row {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .chat-tool-call-timeline:not([data-restrained='true'])
+      .chat-tool-call-row
+      :is(.chat-tool-call-status, .chat-tool-call-duration) {
+      grid-column: 2;
+      grid-row: auto;
+      margin-inline-start: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-tool-call-label {
+      overflow-wrap: anywhere;
+    }
   }
 
   /* The time is a fact about the step, not part of its answer: muted, and set well apart from it,

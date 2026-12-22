@@ -14,6 +14,12 @@ A layout and its pages can import the same component styles through different mo
 
 Choose only unconditional global files that can safely load together before all local styles. Use project-relative paths or package exports that resolve directly to plain CSS. Keep scoped styles, CSS Modules, plugin transforms and imports qualified by media, supports or layer local. Only the listed files move. If a dependency is also imported independently, list it explicitly to share it. Development and hot updates keep the original imports.
 
+## Styles for lazy features
+
+Set `deferStylesheets: true` on `buildProduction` to group plain and Svelte-scoped styles used only by dynamic imports. The browser waits for each group before the import resolves. Handle a failed import in the feature’s loading state. A stylesheet used by a static entry stays in the route cascade. CSS Modules, development builds and hot updates keep their existing behavior.
+
+The option adds a browser graph analysis pass. Use it for features rendered on demand in the browser. Keep styles for server-rendered content in static imports. Static exporters must copy the manifest’s `_assets/deferred/` assets alongside the JavaScript chunks, without linking or preloading them in the document.
+
 ## Document template
 
 `createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.

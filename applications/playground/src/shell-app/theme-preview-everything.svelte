@@ -8,7 +8,7 @@
     // The page header is composed below: each page-header example shows several headers.
     header: ['navigation-bar/basic'],
     overview: ['banner/basic', 'statistic-group/cards-variant', 'tabs/with-count'],
-    activity: ['line-chart/multi-series', 'data-table/roster', 'pagination/with-total'],
+    activity: ['line-chart/multi-series', 'data-table/roster'],
     // The details list and the meter are composed below: the examples show a run's identifiers
     // and dates, or bars with no visible label, which read as a demo beside a dashboard.
     aside: ['status-dot/statuses', 'avatar-group/basic'],
@@ -27,12 +27,13 @@
       'chip/variants',
       'badge/variants',
     ],
+    compactControls: ['button-group/vertical'],
+    chat: ['chat/basic'],
     feedback: [
       'callout/variants',
       'progress/with-label',
       'steps/status',
       'skeleton/lines-and-card',
-      'empty-state/basic',
     ],
     // Not text/variants: its three heading steps alone would put the page over UI-024's
     // budget of 11 size and weight pairs; the page header and statistics already set headings.
@@ -54,6 +55,7 @@
     Breadcrumbs,
     Button,
     DescriptionList,
+    EmptyState,
     Input,
     Kbd,
     Link,
@@ -63,7 +65,12 @@
     Slider,
   } from '@lostgradient/cinder';
 
+  import type { Snippet } from 'svelte';
+
   import Example from './theme-preview-example.svelte';
+
+  let { chat }: { chat: Snippet } = $props();
+  let filtered = $state(true);
 
   const prefixOf = (exampleId: string): string => `everything-${exampleId.replace('/', '-')}`;
 </script>
@@ -116,9 +123,9 @@
       />
       <div class="usage">
         <p class="usage__label" id="everything-storage">
-          Storage <span class="usage__value">38 of 50 GB</span>
+          Storage <span class="usage__value">64 of 80 GB</span>
         </p>
-        <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+        <Meter value={64} max={80} high={72} ariaLabelledby="everything-storage" />
       </div>
       {@render examples(EVERYTHING_EXAMPLES.aside)}
     </div>
@@ -139,6 +146,8 @@
           value="us-east"
           options={[
             { value: 'us-east', label: 'United States, east' },
+            { value: 'us-west', label: 'United States, west' },
+            { value: 'ca-central', label: 'Canada, central' },
             { value: 'eu-west', label: 'Europe, west' },
             { value: 'ap-south', label: 'Asia Pacific, south' },
           ]}
@@ -155,7 +164,12 @@
   <section class="everything__section" aria-labelledby="everything-controls">
     <h2 id="everything-controls">Actions</h2>
     <div class="everything__flow">
-      {@render examples(EVERYTHING_EXAMPLES.controls)}
+      {@render examples(EVERYTHING_EXAMPLES.controls.slice(0, 2))}
+      {@render examples(EVERYTHING_EXAMPLES.compactControls)}
+    </div>
+    {@render examples(EVERYTHING_EXAMPLES.controls.slice(2, 3))}
+    <div class="everything__flow">
+      {@render examples(EVERYTHING_EXAMPLES.controls.slice(3))}
     </div>
   </section>
 
@@ -172,7 +186,34 @@
         {@render examples(EVERYTHING_EXAMPLES.feedback.slice(1, 3))}
       </div>
       {@render examples(EVERYTHING_EXAMPLES.feedback.slice(3))}
+      {#if filtered}
+        <EmptyState
+          kind="filtered"
+          title="No failed deployments"
+          description="Clear the status filter to see all deployments."
+          onClearFilters={() => (filtered = false)}
+        />
+      {:else}
+        <div class="everything__stack">
+          <DescriptionList
+            items={[
+              { term: 'Production', definition: 'Deployed' },
+              { term: 'Staging', definition: 'In progress' },
+            ]}
+          />
+          <Button
+            variant="secondary"
+            label="Show failed deployments"
+            onclick={() => (filtered = true)}
+          />
+        </div>
+      {/if}
     </div>
+  </section>
+
+  <section class="everything__section" aria-labelledby="everything-chat">
+    <h2 id="everything-chat">Chat</h2>
+    <div>{@render chat()}</div>
   </section>
 
   <section class="everything__section" aria-labelledby="everything-overlays">
@@ -223,6 +264,9 @@
     gap: var(--cinder-space-6);
     min-width: 0;
     padding: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
+    padding-inline: calc(
+      var(--cinder-ring-width) + var(--cinder-ring-offset) + var(--cinder-space-1)
+    );
     color: var(--cinder-text-default);
   }
   .everything__header,
@@ -234,6 +278,9 @@
     align-content: start;
     min-width: 0;
   }
+  .everything__band {
+    --cinder-statistic-value-font-size: var(--cinder-text-page-title);
+  }
   .everything__columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -241,6 +288,7 @@
   }
   .everything__section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-3);
     min-width: 0;
     padding-block-start: var(--cinder-space-4);
@@ -287,6 +335,7 @@
     color: var(--cinder-text-muted);
   }
   .everything__flow {
+    container: variant-flow / inline-size;
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-4);
@@ -297,6 +346,38 @@
   .everything__flow > :global(.example) {
     flex: 0 0 auto;
     max-width: 100%;
+  }
+  /* Let ButtonGroup own the joined borders in both orientations. */
+  @container variant-flow (width < 15rem) {
+    .everything__flow > :global([data-example='button-group/basic']) {
+      display: none;
+    }
+  }
+  @container variant-flow (width >= 15rem) {
+    .everything__flow > :global([data-example='button-group/vertical']) {
+      display: none;
+    }
+  }
+  /* When pairs no longer fit, compare variants down the column. Matching
+     row heights align chips and badges when both columns fit side by side. */
+  @container variant-flow (width < 13rem) {
+    .everything__flow :global(.example .example-preview-row) {
+      display: grid;
+      grid-auto-rows: minmax(var(--cinder-control-height-xs), auto);
+      align-items: center;
+      justify-items: start;
+    }
+  }
+  /* Keep the last variant with its peers on phones. */
+  @container variant-flow (13rem <= width < 23rem) {
+    .everything__flow :global(.example .example-preview-row) {
+      display: grid;
+      grid-template-columns: repeat(3, max-content);
+      justify-items: start;
+    }
+    .everything__flow :global(.example .example-preview-row:has(> .cinder-button)) {
+      grid-template-columns: repeat(2, max-content);
+    }
   }
   @media (min-width: 640px) {
     .everything__grid {
@@ -315,7 +396,9 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-6);
     align-items: start;
-    padding: var(--cinder-space-5);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    padding: min(4%, var(--cinder-space-5));
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-overlay-backdrop);
   }
@@ -328,10 +411,12 @@
   }
   .overlay--dialog {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: var(--cinder-space-3);
     flex: 1 1 16rem;
     max-width: 22rem;
-    padding: var(--cinder-overlay-padding);
+    padding: min(6%, var(--cinder-overlay-padding));
     border-radius: var(--cinder-overlay-radius);
   }
   .overlay__title {
@@ -346,26 +431,31 @@
   }
   .overlay__actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--cinder-space-2);
   }
   .overlay-stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    inline-size: min(100%, 12rem);
     gap: var(--cinder-space-4);
     justify-items: start;
   }
   .overlay--menu {
     display: grid;
-    min-width: 12rem;
+    inline-size: 100%;
     padding: var(--cinder-space-1);
     border-radius: var(--cinder-radius-md);
     list-style: none;
   }
   .menu__item {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: var(--cinder-space-4);
+    gap: var(--cinder-space-1);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     border-radius: var(--cinder-radius-sm);
     font-size: var(--cinder-text-sm);

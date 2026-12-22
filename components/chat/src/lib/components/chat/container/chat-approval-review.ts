@@ -234,13 +234,56 @@ export function approvalPlacementShift(transcript: HTMLElement, card: HTMLElemen
       : { ...unit, bottom: Math.max(unit.top, actionRow.getBoundingClientRect().bottom) };
   if (placementUnit.bottom - placementUnit.top <= 0 || box.bottom - box.top <= 0) return null;
   const toEnd = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop;
-  return approvalArrivalRestShift(
+  const shift = approvalArrivalRestShift(
     placementUnit,
     box,
     toEnd,
     APPROVAL_BOTTOM_CLEARANCE,
     approvalOverlayCovered(transcript) > 0,
   );
+  if (shift === null || placementUnit === unit || actionRow === null) return shift;
+  return keepFirstQuestionClear(transcript, card, actionRow, box, shift);
+}
+
+/** The text a pending approval row asks, which the person reads before deciding. */
+const APPROVAL_QUESTION_SELECTOR = '.cinder-approval-card__row-question';
+
+/**
+ * Where the placement rests when it is judged by the decision row alone (the card is taller than
+ * the box), kept from hiding the card's first question under the header. Resting the decision row
+ * on the end fade's clearance can leave the question a few pixels under the top edge of the box,
+ * where the header's fade washes it out: at 320 by 640 the first of two approvals rested with its
+ * question 8.5px above the box (COR-3328). The question is the one line the person must read, and
+ * the decision row needs only its normal clearance under it, so the shift is cut to bring the
+ * question to the box's top where the row then still clears the box's end by
+ * {@link APPROVAL_BOTTOM_CLEARANCE}; where it would not, the question and the row cannot both show
+ * and the shift stands. A card with no question, or no shift, is left as it was.
+ *
+ * A browser can round a scroll position to a whole pixel, either way. A shift that rested the
+ * question exactly on the box's top then left it half a pixel above, so the shift ends on the last
+ * whole scroll position that still has the question clear.
+ */
+function keepFirstQuestionClear(
+  transcript: HTMLElement,
+  card: HTMLElement,
+  actionRow: HTMLElement,
+  box: Pick<DOMRectReadOnly, 'top' | 'bottom'>,
+  shift: number,
+): number {
+  if (shift === 0) return shift;
+  const question = card.querySelector<HTMLElement>(APPROVAL_QUESTION_SELECTOR);
+  if (question === null) return shift;
+  // The shift that rests the question on the box's top, that shift cut to a whole scroll position,
+  // and the least the row can be shifted and still clear the box's end by the normal clearance.
+  const questionShift = question.getBoundingClientRect().top - box.top;
+  const { scrollTop } = transcript;
+  const clearShift = Math.floor(scrollTop + questionShift) - scrollTop;
+  if (clearShift >= shift) return shift;
+  const rowFloorShift =
+    actionRow.getBoundingClientRect().bottom - (box.bottom - APPROVAL_BOTTOM_CLEARANCE);
+  // Where the question and the decision row cannot both be shown, cutting the shift would only drop
+  // the row into the end fade with the question still hidden.
+  return rowFloorShift <= questionShift ? clearShift : shift;
 }
 
 /**

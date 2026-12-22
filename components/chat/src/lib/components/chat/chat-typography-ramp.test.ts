@@ -17,9 +17,12 @@ describe('Chat scoped typography ramp', () => {
     // `--cinder-chat-message-max-width` is the shared transcript readability
     // cap, added when the grouped tool-call row was brought under the same
     // measure as every other row.
+    // The CodeBlock variables set the fill and edge of expanded tool output.
     expect(variables).toEqual([
       '--cinder-chat-font-size',
       '--cinder-chat-message-max-width',
+      '--cinder-code-block-background',
+      '--cinder-code-block-edge',
       '--cinder-text-base',
       '--cinder-text-lg',
       '--cinder-text-sm',

@@ -335,6 +335,10 @@
       "entry": ["**/*.test.ts", "**/*.integration.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
     },
+    "packages/worker-host": {
+      "entry": ["**/*.test.ts"],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
+    },
     "packages/operative-openai": {
       "entry": [
         "**/*.test.ts",
@@ -602,6 +606,7 @@
         "!src/**/*.bench.ts!",
         "!src/authentication/credential-stores.test-d.ts!",
         "!src/worker-contracts.test-d.ts!",
+        "!src/semantic-events-v2.test-support.ts!",
         "!src/worker-contracts.test-support.ts!",
         "!src/worker-eligibility.test-support.ts!",
         "!src/client/__fixtures__/remote-client-entry.ts!",
@@ -797,6 +802,15 @@
         "!src/**/*.bench.ts!",
         "!src/routes/chat/chat-session-registry.test-support.svelte.ts!"
       ]
+    },
+    "applications/personal-worker": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/guard-holder.test-support.ts",
+        "src/main.ts!"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
     },
     "applications/playground": {
       "entry": [

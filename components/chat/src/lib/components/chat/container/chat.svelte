@@ -1048,16 +1048,12 @@
     onRollback?.(rollbackMessageId);
     rollbackMessageId = null;
   }
-  let hasMounted = $state(false);
-  $effect(() => {
-    hasMounted = true;
-  });
-
-  const isVirtualized = $derived(virtualized && hasMounted && messages.length > 0);
+  // Estimated sizes and the initial viewport height give SSR and the first client render the
+  // same bounded window. Measurements refine it after mount without rendering every row first.
+  const isVirtualized = $derived(virtualized && messages.length > 0);
   const timelineResetIdentity = $derived(
     `${conversationId}:${isVirtualized ? 'virtualized' : 'full'}`,
   );
-  const staticRowsResetIdentity = $derived(messages[0]?.id ?? '');
 
   function describeToolCallSafely(
     call: import('../conversation-model.ts').ToolCall,
@@ -3328,8 +3324,7 @@
         {@attach timelineScrollFadeAttachment}
       >
         <span class="chat-timeline-focus-label" data-label={chatLabels.messages} aria-hidden="true"
-          >{chatLabels.messages}</span
-        >
+        ></span>
         {#if showHistoryTrigger}
           <ChatHistoryTrigger
             bind:this={historyTriggerRef}
@@ -3379,11 +3374,9 @@
             {/each}
           </div>
         {:else}
-          {#key staticRowsResetIdentity}
-            {#each renderRows as renderRow (chatRenderRowKey(renderRow))}
-              {@render renderChatRow(renderRow)}
-            {/each}
-          {/key}
+          {#each renderRows as renderRow (chatRenderRowKey(renderRow))}
+            {@render renderChatRow(renderRow)}
+          {/each}
         {/if}
 
         <!-- Per-participant typing indicator: above the bottom sentinel.
@@ -4507,6 +4500,14 @@
         var(--cinder-chat-narrow-padding) +
           var(--_cinder-chat-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
       );
+    }
+  }
+
+  /* At high text zoom, keep both gutters proportional to the space left for words. */
+  @container (width < 13rem) {
+    .chat-timeline,
+    .chat-input-area {
+      padding-inline: min(var(--cinder-chat-narrow-padding), 4%);
     }
   }
 

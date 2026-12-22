@@ -178,6 +178,23 @@ describe('checkProviderImports', () => {
     ]);
   });
 
+  it('follows provider re-exports through the optional peer entry', () => {
+    const violations = checkProviderImports(
+      files({
+        ...CLEAN,
+        'src/create-peer-call-tool.ts': `export { make } from './providers/anthropic.ts';`,
+        'src/run.ts': `import { make } from '@lostgradient/operative/a2a';`,
+      }),
+    );
+
+    expect(violations).toContainEqual(
+      expect.objectContaining({
+        file: 'src/run.ts',
+        message: expect.stringContaining('imports make through src/create-peer-call-tool.ts'),
+      }),
+    );
+  });
+
   it('keeps SELF_ENTRY_POINTS equal to the exports field of package.json', () => {
     const exported = Object.fromEntries(
       Object.entries(packageJson.exports).map(([key, value]) => [

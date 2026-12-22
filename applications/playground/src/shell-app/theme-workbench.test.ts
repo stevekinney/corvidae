@@ -93,6 +93,16 @@ describe('the workbench shell', () => {
     expect(bar).not.toBeNull();
     expect(bar?.querySelector('h1')?.textContent).toBe('Theme builder');
     expect(byTestId('back-to-components')?.getAttribute('href')).toBe('/');
+    // A document navigation: a client-side one paints the next page before its stylesheet.
+    expect(byTestId('back-to-components')?.hasAttribute('data-velveteen-reload')).toBe(true);
+    // A phone reaches the same way back through the menu, which renders its items once open.
+    bar!.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!.click();
+    flushSync();
+    await tick();
+    const inMenu = [...document.querySelectorAll('a[role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === 'Back to the components',
+    );
+    expect(inMenu?.hasAttribute('data-velveteen-reload')).toBe(true);
     expect(byTestId('open-checks')?.textContent?.trim()).toBe('Checks');
     const exportButton = [...bar!.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Export',
@@ -152,15 +162,12 @@ describe('the workbench shell', () => {
 
   test('the preview has its own color mode and motion controls that drive the context', async () => {
     const workbench = await render();
-    const motion = target.querySelector<HTMLSelectElement>('#theme-builder-motion')!;
-    expect([...motion.options].map((option) => option.value)).toEqual([
-      'default',
-      'reduced',
-      'forced-reduced-motion',
-    ]);
+    expect(radio('theme-builder-motion', 'Default').getAttribute('aria-checked')).toBe('true');
     radio('theme-builder-color-mode', 'Dark').click();
-    motion.value = 'reduced';
-    motion.dispatchEvent(new Event('change', { bubbles: true }));
+    radio('theme-builder-motion', 'Forced reduced').click();
+    flushSync();
+    expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'forced-reduced-motion' });
+    radio('theme-builder-motion', 'Reduced').click();
     flushSync();
     expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'reduced' });
   });

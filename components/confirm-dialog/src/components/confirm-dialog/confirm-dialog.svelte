@@ -216,7 +216,7 @@
         <Button
           variant="secondary"
           class="cinder-confirm-dialog__cancel"
-          autofocus
+          data-cinder-initial-focus
           aria-disabled={busy ? 'true' : undefined}
           onclick={handleCancel}>{cancelLabel}</Button
         >

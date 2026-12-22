@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
+  "branch": "steve/chef-chat-stopped-codex-captures",
+  "checkedAt": "24c433b2229122e25478ccbacd289c28ad630f8c",
+  "briefVersion": "110a9ec59d15",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3317/AC1",
+      "status": "met-on-branch",
+      "evidence": "container-query stack in chat-conversation.svelte; round 1 review of comparison 50890045979 at 6f30aedf6c matched at 320 and 375"
+    },
+    {
+      "id": "COR-3317/AC2",
+      "status": "met-on-branch",
+      "evidence": "wide layout CSS unchanged; round 1 review matched at 1280 and 1920"
+    },
+    {
+      "id": "COR-3317/AC3",
+      "status": "met-on-branch",
+      "evidence": "expectStoppedNoticeLayout in chat-tool-call-turn.spec.ts; fails with the change reverted at fdb4c0679a (Sprite run p1-layout-no3317: stop sentence 58.5px, expected at most 40) and passes at the branch head"
+    },
+    {
+      "id": "COR-3317/AC4",
+      "status": "met-on-branch",
+      "evidence": "comparison 50890045979 at 6f30aedf6c, reviewed in round 1; the approach has not changed since"
+    },
+    {
+      "id": "COR-3318/AC1",
+      "status": "met-on-branch",
+      "evidence": "the outlet scrolled by its trailing spacer (20px at 375x900, 24px at 1280x900) and, under a failed-refresh notice on a new chat, by the notice (117px on the branch, 141px on main 5d7e5fdf98); both removed"
+    },
+    {
+      "id": "COR-3318/AC2",
+      "status": "met-on-branch",
+      "evidence": "outlet stays a scroller; its spacer has no height on the panes and they are laid out under a refresh notice. Where the transcript rests is the code of main 7766c3c8f1. The hosted capture step, run on the 375 Codex delegation case at 24c433b222 and on the same source before its tests (18 light and 18 dark), rested at the end with Review whole every time, frames byte-identical to main; the head before it, c57c4b4d78 merged with the same main, hid Review at 320 in 21 of 24. Outside a capture the same case, resized 60 times, still rests at the start at 320 in a few runs on both trees (5 of 60 here, one of which recovered, and 3 of 60 on main): a race on main that this branch leaves as it is"
+    },
+    {
+      "id": "COR-3318/AC3",
+      "status": "met-on-branch",
+      "evidence": "the header against top bar assertion in expectStoppedNoticeLayout; fails with the change reverted at fdb4c0679a (Sprite run p1-layout-no3318, 375 and 1280: header at 40, expected at least 51.5) and passes at the branch head"
+    },
+    {
+      "id": "COR-3318/AC4",
+      "status": "not-met",
+      "evidence": "needs a chat-tool-call-turn comparison at this head; the finished-turn rest added in round 2 has had no capture"
+    },
+    {
+      "id": "COR-3319/AC1",
+      "status": "not-met",
+      "evidence": "deferred: COR-3319 is delivered from its own branch"
+    },
+    {
+      "id": "COR-3319/AC2",
+      "status": "not-met",
+      "evidence": "deferred: COR-3319 is delivered from its own branch"
+    },
+    {
+      "id": "COR-3319/AC3",
+      "status": "not-met",
+      "evidence": "deferred: COR-3319 is delivered from its own branch"
+    },
+    {
+      "id": "COR-3328/AC1",
+      "status": "not-met",
+      "evidence": "needs the A3 capture of chat-states.spec.ts at this head; the A3 test is skipped outside a capture"
+    },
+    {
+      "id": "COR-3328/AC2",
+      "status": "met-on-branch",
+      "evidence": "question rests clear (cdcc503362); 07eca0831d keeps the old shift where question and decision row cannot both show, unit test fails at fdb4c0679a (167, expected 187) and passes at head"
+    }
+  ]
+}

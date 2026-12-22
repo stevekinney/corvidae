@@ -43,7 +43,7 @@ function flatten(path: string): string {
 
 const inputCss = flatten('../../../input/src/components/input/input.css');
 const textareaCss = flatten('../../../textarea/src/components/textarea/textarea.css');
-const selectCss = flatten('../../../select/src/components/select/select.css');
+const selectCss = flatten('../../../select/src/components/select/native-select.css');
 const comboboxCss = flatten('../../../combobox/src/components/combobox/combobox.css');
 const multiSelectCss = flatten(
   '../../../multi-select/src/components/multi-select/multi-select.css',

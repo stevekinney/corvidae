@@ -4,7 +4,10 @@ import { tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { createSlidingDialogState } from './create-sliding-dialog-state.svelte.ts';
+import {
+  createSlidingDialogState,
+  focusDialogBodyUnlessAutofocused,
+} from './create-sliding-dialog-state.svelte.ts';
 
 setupHappyDom();
 
@@ -951,5 +954,31 @@ describe('createSlidingDialogState', () => {
     expect(queuedTaskHadRunWhenReported.current).toBe(true);
     await tick();
     expect(closedCount).toBe(1);
+  });
+});
+
+describe('focusDialogBodyUnlessAutofocused', () => {
+  test('moves focus from the field showModal picked to the marked action', async () => {
+    const dialog = document.createElement('dialog');
+    const field = document.createElement('textarea');
+    const action = document.createElement('button');
+    action.setAttribute('data-cinder-initial-focus', '');
+    dialog.append(field, action);
+    document.body.append(dialog);
+    dialog.setAttribute('open', '');
+    field.focus();
+
+    try {
+      focusDialogBodyUnlessAutofocused({
+        getOpen: () => true,
+        getDialogElement: () => dialog,
+        getBodyElement: () => undefined,
+      });
+      await tick();
+      await tick();
+      expect(document.activeElement === action).toBe(true);
+    } finally {
+      dialog.remove();
+    }
   });
 });

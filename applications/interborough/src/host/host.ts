@@ -115,6 +115,7 @@ import {
 import type { Tool } from 'armorer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import type { AccessKeysFetch } from './access-assertion.ts';
 import {
   combineHostAuthentication,
   createHostAuthority,
@@ -122,6 +123,12 @@ import {
   type HostAuthority,
   type HostWorkspaceAuthentication,
 } from './host-authority.ts';
+import {
+  createHostedIngress,
+  gateRoutes,
+  hostedAdmission,
+  type HostedIngress,
+} from './hosted-ingress.ts';
 
 import { createScopeVocabulary, unauthenticatedLocalAuthContext } from '@lostgradient/backchannel';
 
@@ -154,10 +161,10 @@ import type { SkillCatalogChange } from '@lostgradient/bureau/skills';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import {
   type GenerateFunction,
-  type PeerCallJournal,
   type RuntimeServices,
   type Validator,
 } from '@lostgradient/operative';
+import { type PeerCallJournal } from '@lostgradient/operative/a2a';
 import { DEMO_AGENT_NAMES } from '@lostgradient/plugin-demo';
 import { type Storage } from '@lostgradient/storage';
 import {
@@ -171,6 +178,10 @@ import {
 import { createEgressPolicy, type A2APeerUpdate, type EgressPolicy } from '@lostgradient/weft/a2a';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
+import {
+  connectionForChoice,
+  type RegisteredConnection,
+} from '@lostgradient/model-connections/sign-in-store';
 import { HOST_PATHS_ROUTE } from '~/src/lib/host-paths.ts';
 import { HOST_STORAGE_ROUTE, HOST_STORAGE_SUMMARY_ROUTE } from '~/src/lib/host-storage.ts';
 import { A2A_API_KEY_SECRET_KEY, resolveA2aExposure } from './a2a-authentication.ts';
@@ -187,7 +198,6 @@ import {
 } from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
@@ -214,6 +224,8 @@ import {
 import {
   DEFAULT_BUILD_DIRECTORY,
   processEnvironment,
+  PUBLIC_ORIGIN_VARIABLE,
+  resolveHostedSettings,
   resolvePort,
   resolvePublicOrigin,
 } from './environment-configuration.ts';
@@ -223,6 +235,7 @@ import {
   PLUGIN_FOLDER_NAME,
   PLUGIN_RUNTIME_DIRECTORY_VARIABLE,
 } from './folder-plugins.ts';
+import { createHomeCredentials, PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
 import {
@@ -489,6 +502,15 @@ export type HostOptions = {
   readonly workspaceId?: string;
   /** Inject verified credentials and a directory for this exact workspace; no listener expansion. */
   readonly workspaceAuthentication?: HostWorkspaceAuthentication;
+  /**
+   * The clock and HTTP client hosted mode verifies Access tokens with (COR-2273), for tests that
+   * sign their own tokens. A person's host passes neither: the clock is `Date.now`, not the
+   * runtime's, because a token's lifetime is real time.
+   */
+  readonly accessIdentity?: {
+    readonly now?: () => number;
+    readonly fetch?: AccessKeysFetch;
+  };
   /** Explicit HTTPS browser origin and trusted identity and delegation policy. */
   readonly sharedBrowserSignIn?: SharedBrowserSignInOptions;
   /** Trusted provider factory; browser payloads cannot select it. */
@@ -604,7 +626,8 @@ export type HostOptions = {
    * What the ChatGPT plan reaches (COR-3127): the issuer, the plan endpoint and the callback
    * listener, with the clock. For tests that stand fakes in for them; a person's host passes none.
    */
-  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'available' | 'store'>;
+  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'available' | 'store' | 'eligibility'> &
+    Partial<Pick<ChatgptPlanOptions, 'eligibility'>>;
   /** Receives the host's startup warnings. Defaults to `console.warn`. */
   readonly warn?: (message: string) => void;
   /**
@@ -734,6 +757,11 @@ export type Host = {
    * not hold.
    */
   generateFor(selection: ModelSelection): GenerateFunction;
+  /**
+   * The connection a saved model choice (`provider/model`) names: the same identifier on every
+   * start. `undefined` when the home holds no plan or key for the provider.
+   */
+  connectionForChoice(choice: string): Promise<RegisteredConnection | undefined>;
   /**
    * Change the model providers without a restart: connect one with its key, edit the catalog, or
    * read the configuration again. A remote host refuses a change with
@@ -871,11 +899,91 @@ function publicOriginGuards(
   };
 }
 
-function validateWorkspaceConfiguration(options: HostOptions, workspaceId: string): void {
+/**
+ * Hosted mode's checks (COR-2273), or `undefined` when it is off. A missing or unusable setting,
+ * a second way to sign in, or no member directory throws here, before anything is opened.
+ */
+function hostedIngressForHost(
+  options: HostOptions,
+  environment: BungalowEnvironment,
+  a2aOrigin: URL | undefined,
+): HostedIngress | undefined {
+  const settings = resolveHostedSettings(environment);
+  if (settings === undefined) return undefined;
+  if (a2aOrigin !== undefined)
+    throw new Error(
+      `Hosted mode serves one origin: unset ${PUBLIC_ORIGIN_VARIABLE} (--a2a-public-origin).`,
+    );
+  if (options.sharedBrowserSignIn !== undefined)
+    throw new Error('Hosted mode and shared browser sign-in cannot both be configured.');
+  const configured = options.workspaceAuthentication;
+  if (
+    configured?.workspace === undefined ||
+    typeof configured.scopes !== 'function' ||
+    configured.authentication !== undefined
+  )
+    throw new Error(
+      'Hosted mode needs workspaceAuthentication with a workspace directory and scopes, and no other authentication (INTERBOROUGH_HOST_CONFIGURATION).',
+    );
+  return createHostedIngress({
+    settings,
+    workspace: configured.workspace,
+    scopes: configured.scopes,
+    now: options.accessIdentity?.now ?? Date.now,
+    fetch: options.accessIdentity?.fetch,
+    warn: options.warn ?? ((message) => console.warn(message)),
+  });
+}
+
+/** The operator's member directory: in hosted mode, the one read before the host opened. */
+function directoryOption(
+  options: HostOptions,
+  hosted: HostedIngress | undefined,
+): { readonly workspace?: WorkspaceMembershipOptions } {
+  const workspace = hosted?.workspace ?? options.workspaceAuthentication?.workspace;
+  return workspace === undefined ? {} : { workspace };
+}
+
+/**
+ * Who the public listener admits: the host's authority over its configured credentials. Hosted
+ * mode admits an Access token and nothing else, the A2A key included.
+ */
+async function createListenerAuthority(listener: {
+  readonly options: HostOptions;
+  readonly workspace: WorkspaceMembershipOptions;
+  readonly hosted: HostedIngress | undefined;
+  readonly sharedBrowser: ReturnType<typeof createSharedBrowserSignIn> | undefined;
+  readonly a2a: Parameters<typeof createHostAuthority>[1];
+  readonly managedA2aKeys: { hasIssued(): Promise<boolean> };
+}) {
+  const { options, workspace, hosted, sharedBrowser, a2a, managedA2aKeys } = listener;
+  const sharedWeb = options.sharedBrowserSignIn !== undefined;
+  const injected = options.workspaceAuthentication;
+  const authentication = hosted
+    ? undefined
+    : await combineHostAuthentication(injected?.authentication, sharedWeb ? undefined : a2a);
+  const authority = await createHostAuthority(
+    workspace,
+    authentication,
+    injected === undefined,
+    hosted ?? sharedBrowser,
+    sharedWeb ? a2a : undefined,
+    !sharedWeb && injected === undefined
+      ? async () => !(await managedA2aKeys.hasIssued())
+      : undefined,
+  );
+  return { authentication, authority };
+}
+
+function validateWorkspaceConfiguration(
+  options: HostOptions,
+  workspaceId: string,
+  hosted: boolean,
+): void {
   const configured = options.workspaceAuthentication;
   if (
     configured !== undefined &&
-    ((!configured.authentication && !options.sharedBrowserSignIn) ||
+    ((!hosted && !configured.authentication && !options.sharedBrowserSignIn) ||
       configured.workspace?.workspaceId !== workspaceId)
   )
     throw new Error('Workspace authentication requires credentials and this workspace directory.');
@@ -917,7 +1025,11 @@ function hostRequestGuards(
   a2aOrigin: URL | undefined,
   browser: ReturnType<typeof createSharedBrowserSignIn> | undefined,
   browserOrigin: string | undefined,
+  hosted: HostedIngress | undefined,
 ) {
+  // Hosted mode has one origin and one rule for every route; no loopback or public exception.
+  if (hosted !== undefined)
+    return { refuse: hosted.refuse, refuseBureau: hosted.refuse, refuseTrigger: hosted.refuse };
   const loopback = createRequestGuard(port);
   const refuse = browserOrigin ? createSharedWebGuard(new URL(browserOrigin), loopback) : loopback;
   const { bureau: a2a, trigger } = publicOriginGuards(port, a2aOrigin, loopback);
@@ -964,7 +1076,8 @@ const localBureauScopes = createScopeVocabulary([
 ]);
 
 function bureauAuthenticationOptions(
-  browser: ReturnType<typeof createSharedBrowserSignIn> | undefined,
+  /** Set for a host whose credentials only the host's authority can verify. */
+  browser: object | undefined,
   configured: HostWorkspaceAuthentication | undefined,
   authentication: Parameters<typeof createHostAuthority>[1],
   authority: HostAuthority,
@@ -1215,6 +1328,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   // change, and a malformed one, or the name it had before it was renamed, stops the host before
   // anything opens.
   const a2aPublicOrigin = resolvePublicOrigin(environment);
+  // Hosted mode (COR-2273) is checked next, and reads the actors file, before anything opens.
+  const hosted = hostedIngressForHost(options, environment, a2aPublicOrigin);
   // The tables are copied before the first await, like the other caller-owned options, so a later
   // change to the caller's objects cannot reach a lookup. The claimed Postgres storage below still
   // comes from the built-in Postgres factory, as the callback always did.
@@ -1260,7 +1375,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   };
   try {
     // No engine, plugin or listener may start before the workspace is bound and secrets validate.
-    validateWorkspaceConfiguration(options, bungalow.workspaceId);
+    validateWorkspaceConfiguration(options, bungalow.workspaceId, hosted !== undefined);
+    await hosted?.requireKnownActors();
     const database = redactDatabase(bungalow.database, databaseKinds);
     const stateDescription = describeDatabaseState(bungalow.database, databaseKinds);
     const workspaceSecrets = createWorkspaceSecrets(bungalow);
@@ -1269,17 +1385,29 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const delegation = await delegationSecret(bungalow);
     // The key secret answers are sealed with (COR-1920), read or created the same way and as early.
     const answerKeys = await answerEncryptionKeys(bungalow);
-    // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
-    // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
-    const chatgptStore = createChatgptCredentialStore({
+    // The ChatGPT plan (COR-3127, COR-3248): the credential is the host's, sealed with the answer
+    // key in the home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees
+    // a token. The connection's identifier is the registry's, the same on every start.
+    const credentials = createHomeCredentials({
       bungalow,
       keys: answerKeys,
-      workspaceSecrets,
+      ownerId: ANONYMOUS_LOCAL_OWNER,
+      audience: bungalow.deploymentId,
     });
+    const chatgptStore = credentials.signInStore;
     const localCredentialStorage = canStoreLocalCredential(bungalow, databaseKinds);
+    // Derived, so it is the same on every start whether or not the registry names it yet.
+    const planConnection = {
+      ...PLAN_CONNECTION_SOURCE,
+      id: credentials.registry.idOf(PLAN_CONNECTION_SOURCE),
+    };
     const chatgptPlan = createChatgptPlan({
       available: localCredentialStorage,
       store: chatgptStore,
+      removeSupersededRecords: () => credentials.removeSupersededRecords(),
+      scope: { owner: ANONYMOUS_LOCAL_OWNER, installation: bungalow.deploymentId },
+      connectionId: planConnection.id,
+      describeConnection: (revision) => credentials.registry.describe(planConnection, revision),
       // The eligibility policy (COR-3221): the environment and the credential location are the
       // host's own, and the durable record lives beside the credential it governs.
       eligibility: (binding) =>
@@ -1295,10 +1423,12 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             principal: ANONYMOUS_LOCAL_OWNER,
             workspace: bungalow.deploymentId,
             deployment: bungalow.deploymentId,
-            state: createCredentialEligibilityStore(chatgptStore),
+            state: createCredentialEligibilityStore(chatgptStore, {
+              renamed: { [CHATGPT_CONNECTION_ID]: planConnection.id },
+            }),
           },
           binding,
-          CHATGPT_CONNECTION_ID,
+          planConnection.id,
         ),
       // Who started a call is the host's own record of the run, read by the id the generate
       // context carries; a call with no run is a direct one.
@@ -1306,6 +1436,21 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...options.chatgptPlan,
     });
     held.chatgptPlan = chatgptPlan;
+    /**
+     * The home's connections (COR-3248), as the registry names them now. A key stays where it is:
+     * the connection's reference names the secret, and nothing is copied. A registry that cannot be
+     * written is tried again at the next change, and the identifiers are derived either way.
+     */
+    const connectionsOfHome = async (): Promise<readonly RegisteredConnection[]> => {
+      const { connections, failed } = await credentials.reconcileConnections(
+        providers.current().providers,
+      );
+      for (const name of failed)
+        (options.warn ?? ((message) => console.warn(message)))(
+          `The connection of "${name}" could not be recorded; it is tried again.`,
+        );
+      return connections;
+    };
     const codex = createCodexHost({
       home: localDatabaseHome(bungalow.database, databaseKinds),
       plan: chatgptPlan,
@@ -1441,6 +1586,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         options.resolveProviderGenerateFor?.(agentOfRun) ??
         options.resolveProviderGenerate ??
         resolveProviderGenerate,
+      // A key connected or removed while the host runs, and a completed sign-in, reach the
+      // registry at once.
+      onApplied: () => connectionsOfHome(),
       // The Bureau is built after the providers, so the trail is read through `held`.
       audit: async (entry) => {
         await held.bureau?.internals.auditTrail?.record(entry);
@@ -1449,6 +1597,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     held.providers = providers;
     // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
     chatgptPlan.attach(() => providers.reload());
+    // An older record a newer one superseded is removed, finishing a removal that was interrupted.
+    // It never keeps the host from starting: the next start and the next sign-out try again.
+    await credentials.removeSupersededRecords().catch(() => {
+      (options.warn ?? ((message) => console.warn(message)))(
+        'An older ChatGPT sign-in record could not be removed; it is tried again.',
+      );
+    });
     // When signed in, the plan's models are listed before the catalog is first built; signed out,
     // this makes no request. A failed list is not a reason to stop the host.
     await chatgptPlan.refresh();
@@ -1461,11 +1616,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // it fills the redirect URL of a source that already holds tokens, which starts no sign-in.
     let hostOrigin: string | undefined;
     const startPort = options.port ?? resolvePort(environment);
+    const directory = directoryOption(options, hosted);
     const toolSources = createToolSourceManager({
       workspaceSecrets,
-      ...(options.workspaceAuthentication === undefined
-        ? {}
-        : { workspace: options.workspaceAuthentication.workspace }),
+      ...directory,
       bungalow,
       keys: answerKeys,
       configurationQueue,
@@ -1475,7 +1629,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // The Bureau is built after the sources, so the agent files are read through `held`.
       agentToolUse: async () =>
         held.bureau === undefined ? [] : agentToolUseOf(held.bureau.agents)(),
-      origin: () => hostOrigin ?? `http://${LOOPBACK}:${startPort}`,
+      // A hosted administrator's browser can come back to the public origin alone.
+      origin: () => hosted?.publicOrigin.origin ?? hostOrigin ?? `http://${LOOPBACK}:${startPort}`,
       warn: options.warn ?? ((message) => console.warn(message)),
       listings: toolListings,
       ...(options.toolSourceProbeTimeoutMilliseconds === undefined
@@ -1576,31 +1731,22 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     }
     const sharedWeb = options.sharedBrowserSignIn !== undefined;
     const memorySharingAvailable = memorySharingAvailableOf(options);
-    const baseWorkspace = hostWorkspaceWithA2a(
-      bungalow.workspaceId,
-      options.workspaceAuthentication?.workspace,
-    );
+    const baseWorkspace = hostWorkspaceWithA2a(bungalow.workspaceId, directory.workspace);
     const workspace = sharedConnectorDirectory(baseWorkspace, sharedWeb);
-    const authentication = await combineHostAuthentication(
-      options.workspaceAuthentication?.authentication,
-      sharedWeb ? undefined : a2aExposure.authentication,
-    );
     const sharedBrowser = sharedBrowserForHost(
       options,
       workspace,
       storage,
       a2aExposure.publicOrigin,
     );
-    const authority = await createHostAuthority(
+    const { authentication, authority } = await createListenerAuthority({
+      options,
       workspace,
-      authentication,
-      options.workspaceAuthentication === undefined,
+      hosted,
       sharedBrowser,
-      sharedWeb ? a2aExposure.authentication : undefined,
-      !sharedWeb && options.workspaceAuthentication === undefined
-        ? async () => !(await managedA2aKeys.hasIssued())
-        : undefined,
-    );
+      a2a: a2aExposure.authentication,
+      managedA2aKeys,
+    });
     const bureau = await createBureau({
       // A local Bungalow holds the kernel home lock from before this host
       // starts until after Bureau shuts down. A crashed holder loses it, so a
@@ -1634,7 +1780,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // A file's `model` is a row of this catalog, so it runs with the key in the secrets.
       // The catalog is built once the plugins have been set up, from the providers they contribute.
       models: {
-        catalog: (contributions) => providers.adopt(contributedProviders(contributions)),
+        catalog: async (contributions) => {
+          const adopted = await providers.adopt(contributedProviders(contributions));
+          await connectionsOfHome();
+          return adopted;
+        },
         // A stored allowlist the provider's rows do not match skips its plugin and starts the host.
         checkProviders: (check) => providers.checkProviders(check),
         generate: (row) => generateFor({ provider: row.provider, model: row.model }),
@@ -1892,6 +2042,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       a2aExposure.publicOrigin,
       sharedBrowser,
       options.sharedBrowserSignIn?.origin,
+      hosted,
     );
     // Who a request to Interborough's own operations acts as: the local person, holding every scope
     // of Interborough's API, unless the host was started with another (`scope-gate.ts`).
@@ -2096,6 +2247,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             bureau.internals.reviewPolicy?.mayDecide(review, principal) ?? false,
         }),
         sharedPanelBrowserCredentials(authority.authenticate, sharedBrowser),
+        hosted?.signInHeaders,
       ),
       ...skillRoutes(skills, refuse, authority, log),
       ...toolSourceRoutes(
@@ -2161,7 +2313,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
               // the address a caller reaches: the public origin when one is set (COR-1904,
               // COR-2169), else this host's own.
               reachableAddresses(
-                a2aExposure.publicOrigin?.origin ?? hostOrigin ?? `http://${LOOPBACK}:${startPort}`,
+                (hosted?.publicOrigin ?? a2aExposure.publicOrigin)?.origin ??
+                  hostOrigin ??
+                  `http://${LOOPBACK}:${startPort}`,
               ),
               { database: databaseKinds, content: contentKinds },
             ),
@@ -2169,6 +2323,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
     };
     inventoryHostRoutes(publicRoutes);
+    // Hosted mode puts identity and membership in front of every route and every unmatched path.
+    const admit = hosted === undefined ? undefined : hostedAdmission(hosted, authority);
+    const guardedRoutes = authorizeHostRoutes(publicRoutes, authority, refuse, refuseTrigger);
     const publicServer = Bun.serve<HostSocketData>({
       hostname: LOOPBACK,
       port: options.port ?? resolvePort(environment),
@@ -2186,9 +2343,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       idleTimeout: 0,
       // A route admitted as `trigger-receive` is checked by the guard that also admits the public
       // origin's `Host`; every other route, and every path no route names, by the loopback one.
-      routes: authorizeHostRoutes(publicRoutes, authority, refuse, refuseTrigger),
+      routes: admit === undefined ? guardedRoutes : gateRoutes(guardedRoutes, admit),
       async fetch(request, listener) {
-        const refusal = refuse(request);
+        const refusal = admit === undefined ? refuse(request) : await admit(request);
         if (refusal !== undefined) return refusal;
         if (!isEngineRequestPath(new URL(request.url).pathname)) {
           // The document bootstrap must use the guarded browser origin when TLS ends at the proxy.
@@ -2290,7 +2447,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // The local caller, unless the request carries a credential. With an A2A key configured
       // (COR-1904), a credential is checked against it, and A2A's JSON-RPC routes require one.
       ...bureauAuthenticationOptions(
-        sharedBrowser,
+        hosted ?? sharedBrowser,
         options.workspaceAuthentication,
         authentication,
         authority,
@@ -2320,7 +2477,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // cards name it, because that is the address a remote caller reaches.
       ...(a2aEnabled
         ? {
-            publicUrl: `${a2aExposure.publicOrigin?.origin ?? publicOrigin}${BUREAU_PATH_PREFIX}`,
+            publicUrl: `${(hosted?.publicOrigin ?? a2aExposure.publicOrigin)?.origin ?? publicOrigin}${BUREAU_PATH_PREFIX}`,
             ...(a2aAgents === undefined ? {} : { a2aAgents }),
           }
         : {}),
@@ -2393,6 +2550,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       database,
       stateDescription,
       generateFor,
+      connectionForChoice: async (choice) => connectionForChoice(await connectionsOfHome(), choice),
       configurationQueue,
       toolSources: {
         probe: (request, mutation) => toolSources.probe(request, mutation),

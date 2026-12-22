@@ -21,6 +21,10 @@ Option group headings follow Cinder’s [group label pattern](../../../../core/d
 <Select id="plan" bind:value={plan} {options} label="Plan" />
 ```
 
+### Native presentation
+
+Import `NativeSelect` from `@lostgradient/cinder/native-select` when the field always uses the platform picker. It shares Select’s native field, validation and value binding, and lets bundlers omit the custom listbox, its overlays and their styles.
+
 ### Ghost variant
 
 Inside a bordered container (a composer, an inline toolbar) use `variant="ghost"`: no border or fill at rest, a neutral tint on hover and while open, the focus ring around the whole control, the chevron kept. Set `flush` on a ghost select that leads its row under text: it is pulled back by its own padding and border, so its text starts at the field edge, on the text above it; only its hover tint and ring reach past. Bordered selects remain for forms and filter bars. `valuePrefix` draws a muted word before the value.

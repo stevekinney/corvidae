@@ -257,13 +257,8 @@ export function findUnknownConstraintProps(
   return [...new Set(names)].filter((name) => !knownProps.has(name)).toSorted();
 }
 
-/**
- * Every prop of a component: the properties of the `<Pascal>Props` type its `<name>.types.ts`
- * exports, with the HTML attributes it extends and the snippets it takes.
- */
-export function componentPropNames(directory: string, name: string): Set<string> {
-  const typesPath = join(directory, `${name}.types.ts`);
-  const program = ts.createProgram([typesPath], {
+function componentProgram(paths: string[]): ts.Program {
+  return ts.createProgram(paths, {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -272,6 +267,18 @@ export function componentPropNames(directory: string, name: string): Set<string>
     skipLibCheck: true,
     strict: true,
   });
+}
+
+/**
+ * Every prop of a component: the properties of the `<Pascal>Props` type its `<name>.types.ts`
+ * exports, with the HTML attributes it extends and the snippets it takes.
+ */
+export function componentPropNames(directory: string, name: string): Set<string> {
+  const typesPath = join(directory, `${name}.types.ts`);
+  return propNamesFromProgram(componentProgram([typesPath]), typesPath, name);
+}
+
+function propNamesFromProgram(program: ts.Program, typesPath: string, name: string): Set<string> {
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(typesPath);
   const module = source === undefined ? undefined : checker.getSymbolAtLocation(source);
@@ -330,14 +337,20 @@ export async function checkComponentConstraints(packageRoot?: string): Promise<C
     packageRoot === undefined
       ? discoverCinderComponentDirectories()
       : declaredComponentDirectories(packageRoot);
-  for (const component of components) {
-    const file = `${component.name}.constraints.json`;
-    const path = join(component.directory, file);
-    if (!existsSync(path)) continue;
-    const knownProps = componentPropNames(component.directory, component.name);
+  const documents = components.flatMap(({ directory, name }) => {
+    const file = `${name}.constraints.json`;
+    const path = join(directory, file);
+    if (!existsSync(path)) return [];
+    return [{ name, file, path, typesPath: join(directory, `${name}.types.ts`) }];
+  });
+  if (documents.length === 0) return issues;
+  // Resolve shared HTML and Svelte declarations just once per scan, including union and alias props.
+  const program = componentProgram(documents.map(({ typesPath }) => typesPath));
+  for (const { name, file, path, typesPath } of documents) {
+    const knownProps = propNamesFromProgram(program, typesPath, name);
     const value: unknown = await Bun.file(path).json();
-    for (const reason of checkConstraintsDocument(value, component.name, knownProps)) {
-      issues.push({ name: component.name, file, reason });
+    for (const reason of checkConstraintsDocument(value, name, knownProps)) {
+      issues.push({ name, file, reason });
     }
   }
   return issues;
