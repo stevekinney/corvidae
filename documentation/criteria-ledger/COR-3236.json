@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3236",
+  "branch": "steve/cor-3236-worker-conformance",
+  "checkedAt": "e4288e918f56147916fcdfd6f4c5a36bc04d97c8",
+  "briefVersion": "86fe469292fe",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "workerConformanceScenarios names each final state, effect count and refusal; simultaneous claims race through beforePairingCommit; the backchannel suite passes."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "accepts-old-generation, executes-after-revocation and ignores-admission-refusal fail their named steps; the conforming adapter and the real Worker host pass every scenario in both orders, twice."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-testing-package.integration.test.ts passes: the packed tarball and zod alone, outside any node_modules, on Node and Bun, with an absent-package control."
+    }
+  ]
+}
