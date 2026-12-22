@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
 const root = join(import.meta.dir, '..');
@@ -418,9 +419,10 @@ const declarationRestoration = await outcomeOf(async () => {
       '--filter=@lostgradient/terminal-testing',
       '--filter=@lostgradient/workerd-testing',
     ];
+    const inherited = rootScriptEnvironment();
     const environment = {
-      ...process.env,
-      PATH: `${join(root, 'node_modules/.bin')}:${process.env.PATH ?? ''}`,
+      ...inherited,
+      PATH: `${join(root, 'node_modules/.bin')}:${inherited['PATH'] ?? ''}`,
     };
     await run(directory, command, environment);
     const outputs = new Map<string, string>();
