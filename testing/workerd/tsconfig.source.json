@@ -6,8 +6,8 @@
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,
-    "outDir": "./.types",
-    "tsBuildInfoFile": "./.types/tsconfig.source.tsbuildinfo"
+    "outDir": ".types",
+    "tsBuildInfoFile": ".types/tsconfig.source.tsbuildinfo"
   },
   "exclude": ["src/**/*.test.ts", "src/**/*.integration.test.ts"]
 }
