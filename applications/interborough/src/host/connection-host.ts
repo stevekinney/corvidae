@@ -35,9 +35,6 @@ export type HostConnectionsOptions = {
   readonly plan: () => ChatgptPlan;
 };
 
-/** What the gate gives the host. */
-export type HostConnections = ReturnType<typeof createHostConnections>;
-
 /** A plan that reads as signed out: what a runtime that cannot say whose work it is gets. */
 const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
   status: () =>
