@@ -112,7 +112,9 @@ test.describe('enlarged text', () => {
     const motion = page.getByRole('combobox', { name: 'Motion', exact: true });
     await expect(motion).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
-    await enlarged.evaluate((style) => style.remove());
+    await enlarged.evaluate((style) => {
+      document.head.removeChild(style);
+    });
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await expect(page.getByRole('radiogroup', { name: 'Motion', exact: true })).toBeVisible();
     await expect(motion).toHaveCount(0);
