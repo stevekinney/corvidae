@@ -14,7 +14,6 @@ import {
   isDecisionsSource,
   isGuidanceSource,
   isTokenSource,
-  preservesDocumentBuild,
   scheduleRebuild,
   seedTypeSourceSnapshots,
   setViewRefresher,
@@ -54,22 +53,31 @@ describe('invalidateCachesForChange', () => {
     ).toBe(true);
     expect(isDecisionsSource(join(REPOSITORY_ROOT, 'components/ui.decisions.json'))).toBe(true);
   });
-  it('preserves document builds only when the emitted runtime code is unchanged', () => {
+  it('preserves document builds only when the emitted runtime code is unchanged', async () => {
     const path = join(synthetic.editor.packageRoot, 'watcher-types-fixture.types.ts');
     try {
       writeFileSync(path, 'export const value = 1; export type Label = string;');
       seedTypeSourceSnapshots([path]);
       writeFileSync(path, 'export const value = 1; export type Label = number;');
-      expect(preservesDocumentBuild({ paths: new Set([path]), unknown: false })).toBe(true);
+      const initial = getDocumentGeneration();
+      scheduleRebuild({ kind: 'components' }, path);
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial);
+
       writeFileSync(path, 'export type Label = number;');
-      expect(preservesDocumentBuild({ paths: new Set([path]), unknown: false })).toBe(false);
-      expect(
-        preservesDocumentBuild({
-          paths: new Set([path, join(synthetic.editor.packageRoot, 'view.svelte')]),
-          unknown: false,
-        }),
-      ).toBe(false);
-      expect(preservesDocumentBuild({ paths: new Set([path]), unknown: true })).toBe(false);
+      scheduleRebuild({ kind: 'components' }, path);
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial + 1);
+
+      scheduleRebuild({ kind: 'components' }, path);
+      scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'view.svelte'));
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial + 2);
+
+      scheduleRebuild({ kind: 'components' }, path);
+      scheduleRebuild({ kind: 'components' });
+      await waitForPendingRebuild();
+      expect(getDocumentGeneration()).toBe(initial + 3);
     } finally {
       rmSync(path, { force: true });
       seedTypeSourceSnapshots([]);

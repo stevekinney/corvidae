@@ -10,18 +10,18 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 
 import { examplePath } from './component-sources.ts';
 import {
   assertUniqueComponentSlugs,
   discoverAll,
   discoverComponentDefinitions,
-  discoverComponentFilePaths,
   discoverComponents,
   discoverExamples,
   discoverSidebarComponents,
   invalidateDiscoveryCache,
+  scanComponentDefinitions,
 } from './discover.ts';
 import { readPreparedComponentFacts } from './prepared-component-facts.ts';
 import {
@@ -180,9 +180,16 @@ describe('discoverSidebarComponents', () => {
 // discovery and the prepared component view. These tests keep the views aligned.
 // ---------------------------------------------------------------------------
 
-describe('discoverComponentFilePaths', () => {
+describe('scanComponentDefinitions', () => {
+  async function coreFilePaths(): Promise<string[]> {
+    const definitions = await scanComponentDefinitions();
+    return definitions
+      .map((component) => component.filePath)
+      .filter((path) => path.startsWith(synthetic.cinder.componentsRoot + sep));
+  }
+
   it('returns absolute .svelte file paths', async () => {
-    const filePaths = await discoverComponentFilePaths(synthetic.cinder.componentsRoot);
+    const filePaths = await coreFilePaths();
     expect(filePaths.length).toBeGreaterThan(0);
     for (const filePath of filePaths) {
       expect(filePath.startsWith('/')).toBe(true);
@@ -191,7 +198,7 @@ describe('discoverComponentFilePaths', () => {
   });
 
   it('yields the exact same name set as package-aware discovery', async () => {
-    const filePaths = await discoverComponentFilePaths(synthetic.cinder.componentsRoot);
+    const filePaths = await coreFilePaths();
     const namesFromPaths = [...new Set(filePaths.map((p) => basename(p, '.svelte')))].toSorted();
     const definitions = await discoverComponentDefinitions();
     const ownComponents = definitions
@@ -200,6 +207,7 @@ describe('discoverComponentFilePaths', () => {
           component.source.id === 'cinder' && component.filePath.startsWith(synthetic.coreRoot),
       )
       .map((component) => component.name);
+    expect(namesFromPaths).toEqual(SYNTHETIC_COMPONENTS.cinder);
     expect(namesFromPaths).toEqual(ownComponents);
   });
 
@@ -209,7 +217,7 @@ describe('discoverComponentFilePaths', () => {
       mkdirSync(join(componentsRoot, name), { recursive: true });
       writeFileSync(join(componentsRoot, name, `${name}.svelte`), '<div></div>\n');
     }
-    const filePaths = await discoverComponentFilePaths(componentsRoot);
+    const filePaths = await coreFilePaths();
     expect(filePaths.length).toBeGreaterThan(0);
     for (const filePath of filePaths) {
       expect(basename(filePath).startsWith('_')).toBe(false);
@@ -221,7 +229,7 @@ describe('discoverComponentFilePaths', () => {
     const componentsRoot = synthetic.cinder.componentsRoot;
     mkdirSync(join(componentsRoot, 'stray'), { recursive: true });
     writeFileSync(join(componentsRoot, 'stray', 'other.svelte'), '<div></div>\n');
-    const filePaths = await discoverComponentFilePaths(componentsRoot);
+    const filePaths = await coreFilePaths();
     expect(filePaths.map((path) => basename(path, '.svelte'))).not.toContain('stray');
   });
 

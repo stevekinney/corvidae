@@ -13,7 +13,6 @@ import {
 } from './theme-runtime-evaluator.ts';
 import {
   createWorkerEvaluator,
-  type EvaluationRequest,
   type EvaluationResponse,
   type EvaluationWorker,
   type WorkerRequest,
@@ -26,7 +25,7 @@ import { createEvaluationHandler } from './theme-worker-handler.ts';
  */
 class FakeWorker implements EvaluationWorker {
   static created: FakeWorker[] = [];
-  requests: EvaluationRequest[] = [];
+  requests: Extract<WorkerRequest, { baseId: number }>[] = [];
   terminated = false;
   #message: Array<(event: { data: EvaluationResponse }) => void> = [];
   #error: Array<(event: { message?: string }) => void> = [];

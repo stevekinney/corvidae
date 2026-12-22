@@ -19,7 +19,7 @@ import type { SearchInput, SearchResult } from './theme-remediation.ts';
  * edit would cost more than the edit's evaluation. It travels once per worker, in `base`, and
  * the worker looks it up by `baseId` afterwards.
  */
-export type EvaluationRequest = {
+type EvaluationRequest = {
   id: number;
   baseId: number;
   base?: ThemeBase;

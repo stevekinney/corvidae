@@ -68,7 +68,7 @@ let pendingComponentsChanged = false;
 const pendingExampleNames = new Set<string>();
 const pendingPaths = new Set<string>();
 let pendingUnknownChange = false;
-export type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
+type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
 const tokenRoot = join(REPOSITORY_ROOT, 'components/tokens');
 const tokenSources = join(tokenRoot, 'src/tokens');
 const tokenOutputs = new Set(tokenProducerOutputs(tokenRoot));
@@ -126,7 +126,7 @@ export function seedTypeSourceSnapshots(paths: Iterable<string>): void {
   }
 }
 
-export function preservesDocumentBuild(change: InvalidatedChange): boolean {
+function preservesDocumentBuild(change: InvalidatedChange): boolean {
   if (change.unknown) {
     typeSourceSnapshots.clear();
     return false;

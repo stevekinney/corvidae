@@ -43,7 +43,7 @@ export type DiscoveredComponent = {
  * This is the single source of truth shared by {@link discoverComponents}
  * (which derives kebab names) and prepared-manifest loading. Returned paths are deduplicated but unsorted.
  */
-export async function discoverComponentFilePaths(root: string): Promise<string[]> {
+async function discoverComponentFilePaths(root: string): Promise<string[]> {
   const filePaths = new Set<string>();
 
   for await (const dir of new Bun.Glob('*/').scan({ cwd: root, onlyFiles: false })) {

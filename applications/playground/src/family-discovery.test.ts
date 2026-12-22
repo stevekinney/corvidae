@@ -11,20 +11,23 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 
 import { documentationComponentStylesheetUrl, exampleDirectory } from './component-sources.ts';
-import { discoverComponentFilePaths } from './discover.ts';
+import { scanComponentDefinitions } from './discover.ts';
 import {
-  createSyntheticSources,
+  useSyntheticSources,
   type SyntheticSources,
 } from './synthetic-component-sources.test-support.ts';
 import { allowedSourceRoots } from './traversal-guard.ts';
 
 let synthetic: SyntheticSources;
+let restoreSources: () => void;
 
 beforeAll(async () => {
-  synthetic = await createSyntheticSources();
+  const used = await useSyntheticSources();
+  synthetic = used.synthetic;
+  restoreSources = used.restore;
 });
 
-afterAll(() => synthetic.dispose());
+afterAll(() => restoreSources());
 
 describe('playground discovery from core manifest', () => {
   it('reflects a family added to and removed from core dependencies without regenerating metadata', async () => {
@@ -43,7 +46,8 @@ describe('playground discovery from core manifest', () => {
       manifest.dependencies['@lostgradient/new-family'] = 'workspace:*';
       writeFileSync(manifestPath, JSON.stringify(manifest));
       expect(synthetic.cinder.componentRoots()).toContain(componentRoot);
-      expect(await discoverComponentFilePaths(componentRoot)).toContain(
+      const definitions = await scanComponentDefinitions();
+      expect(definitions.map((component) => component.filePath)).toContain(
         join(componentRoot, 'new-thing/new-thing.svelte'),
       );
       expect(synthetic.cinder.componentDirectory('new-thing')).toBe(
@@ -57,12 +61,10 @@ describe('playground discovery from core manifest', () => {
     }
   });
   it('discovers a core component and a family component once each', async () => {
-    const source = synthetic.cinder;
-
-    const filePathsByRoot = await Promise.all(
-      source.componentRoots().map((root) => discoverComponentFilePaths(root)),
-    );
-    const filePaths = filePathsByRoot.flat();
+    const definitions = await scanComponentDefinitions();
+    const filePaths = definitions
+      .filter((component) => component.source.id === synthetic.cinder.id)
+      .map((component) => component.filePath);
 
     expect(filePaths.map((path) => basename(path, '.svelte')).toSorted()).toEqual([
       'alpha',
