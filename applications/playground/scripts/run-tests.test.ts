@@ -30,8 +30,14 @@ describe('playground test process isolation', () => {
       "import { buildDocumentationStylesheet } from './documentation-styles.ts';",
     ],
     ['src/direct-build.test.ts', 'await Bun.build(options);'],
-    ['src/analyzer.test.ts', "import { analyzeComponent } from './analyze.ts';"],
-    ['src/late-analyzer.test.ts', "const analyzer = await import('./analyze.ts');"],
+    [
+      'src/analyzer.test.ts',
+      "import { analyzeSharedComponent } from '@lostgradient/component-tooling/scripts/lib/shared-component-analysis.ts';",
+    ],
+    [
+      'src/late-analyzer.test.ts',
+      "const analyzer = await import('@lostgradient/component-tooling/scripts/lib/shared-component-analysis.ts');",
+    ],
     ['src/gallery.test.ts', 'await import(exampleFilePath(component, scenario));'],
     ['src/matrix.test.ts', 'await import(definition.filePath);'],
     ['scripts/spawns.test.ts', "const child = Bun.spawn(['true']);"],

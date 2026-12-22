@@ -161,13 +161,13 @@ export function selectLaneFiles<T extends { path: string }>(files: T[], lane: Te
  * that every playground module that calls `Bun.build` is listed here.
  */
 export const BUILD_PIPELINE_MODULE_NAMES = [
-  'analyze.ts',
   'build-artifacts-shared.ts',
   'documentation-styles.ts',
   'file-watcher.ts',
   'fixture-bundle.ts',
   'native-documents.ts',
   'playground-server.ts',
+  'shared-component-analysis.ts',
   'static-asset-fingerprints.ts',
   'static-export.ts',
   'theme-builder-bundle.ts',
