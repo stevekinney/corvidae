@@ -935,8 +935,13 @@ test.describe('Health › Storage writes and states', () => {
     await request.put(valueAddress(BANNER), { data: BANNER_VALUE });
   });
 
-  test.afterEach(async ({ request }) => {
-    await request.delete(valueAddress(BANNER));
+  test.afterEach(async ({ page, request }) => {
+    // A save refreshes the selected key. Retire its reader before removing the fixture.
+    try {
+      await page.close();
+    } finally {
+      await request.delete(valueAddress(BANNER));
+    }
   });
 
   /** Opens the banner key's pane. */
@@ -1076,6 +1081,9 @@ test.describe('Health › Storage writes and states', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(pane.getByTestId('storage-save-failed')).toHaveCount(0);
     await expect(pane.getByRole('textbox', { name: 'Value' })).toHaveCount(0);
+    const saved = pane.getByRole('group', { name: 'Value' });
+    await expect(saved.getByText('Dismissed', { exact: true })).toBeVisible();
+    await expect(saved.getByText('No', { exact: true })).toBeVisible();
   });
 
   test('the app rewrites the key while it is edited: a warning with three ways on, the draft kept, and nothing overwritten', async ({
