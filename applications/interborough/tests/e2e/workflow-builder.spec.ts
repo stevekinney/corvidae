@@ -113,9 +113,7 @@ test.describe('a workflow built from cards', () => {
     const remove = root.getByRole('button', { name: BUILDER.remove(step(1)) });
     const later = root.getByRole('button', { name: BUILDER.moveLater(step(1)) });
     const { removeBox, laterBox } = await readBoxes(page, { removeBox: remove, laterBox: later });
-    expect(removeBox).not.toBeNull();
-    expect(laterBox).not.toBeNull();
-    expect(removeBox!.x - (laterBox!.x + laterBox!.width)).toBeGreaterThanOrEqual(8);
+    expect(removeBox.x - (laterBox.x + laterBox.width)).toBeGreaterThanOrEqual(8);
     const colors = await Promise.all(
       [remove, later].map((button) =>
         button.evaluate((element) => {
