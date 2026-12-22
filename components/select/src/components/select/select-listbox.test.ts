@@ -55,7 +55,13 @@ function renderListbox(props: Record<string, unknown> = {}) {
 for (const presentation of ['native', 'listbox'] as const) {
   test(`Select keeps the consumer class on the ${presentation} field`, () => {
     const { container } = render(Select, {
-      props: { label: 'Agent', options: agents, presentation, class: 'consumer-field' },
+      props: {
+        id: 'agent',
+        label: 'Agent',
+        options: agents,
+        presentation,
+        class: 'consumer-field',
+      },
     });
     expect(container.querySelector('.cinder-select-field')).toHaveClass('consumer-field');
   });
