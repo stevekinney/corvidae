@@ -333,6 +333,17 @@
     }
   }
 
+  /* The toggle takes no height from its label's row, so the field lines up with its neighbours. Not
+     with a coarse pointer: a 44px target does not fit in the aligned row. */
+  @media not (any-pointer: coarse) {
+    :global(.cinder-form-field__label-row > .cinder-button.cinder-markdown-field__toggle) {
+      min-height: 0;
+      block-size: 1.25rem;
+      padding-block: 0;
+      margin-block: -0.1875rem;
+    }
+  }
+
   /* The frame hugs its content, and the surface holds the least height, in its own lines. */
   .cinder-markdown-field :global(.markdown-editor-wrapper) {
     min-height: 0;

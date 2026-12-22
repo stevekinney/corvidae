@@ -106,6 +106,109 @@ const toggleGap = (page: Page, id: string) =>
       : frameBox.right - box.right;
   });
 
+/** Where a field's label and frame start within it, and how tall its toggle is. */
+const placement = (page: Page, id: string) =>
+  page.locator(`#${id}`).evaluate((surfaceElement) => {
+    const field = surfaceElement.closest('.cinder-markdown-field-field')!;
+    const top = field.getBoundingClientRect().top;
+    const topOf = (selector: string) =>
+      field.querySelector(selector)!.getBoundingClientRect().top - top;
+    const toggle = field.querySelector('.cinder-markdown-field__toggle');
+    return {
+      label: topOf('.cinder-markdown-field-label'),
+      frame: topOf('.markdown-editor-wrapper'),
+      pageTop: top,
+      toggleHeight: toggle?.getBoundingClientRect().height,
+    };
+  });
+
+/** How much room the focused toggle's ring leaves to what is above and below it. */
+const ringRoom = async (page: Page, id: string) => {
+  const toggle = page.locator(
+    `.cinder-markdown-field-field:has(#${id}) .cinder-markdown-field__toggle`,
+  );
+  await toggle.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  return toggle.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const reach = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+    const box = element.getBoundingClientRect();
+    const field = element.closest('.cinder-markdown-field-field')!;
+    const frameTop = field.querySelector('.markdown-editor-wrapper')!.getBoundingClientRect().top;
+    const label = field.querySelector('.cinder-markdown-field-label')!.getBoundingClientRect();
+    return {
+      focused: element.matches(':focus-visible') && style.outlineStyle !== 'none',
+      reach,
+      toFrame: frameTop - (box.bottom + reach),
+      aboveField: field.getBoundingClientRect().top - (box.top - reach),
+      toLabel: box.top - reach - label.bottom,
+    };
+  });
+};
+
+// With no coarse pointer the toggle takes no height from its label's row. `state-disabled` is the
+// same field without a toggle, and `state-error` has the toggle on a row of its own.
+for (const width of [1280, 320]) {
+  test(`a field with the toggle lines up with a disabled one at ${width}px`, async ({
+    componentPage,
+  }) => {
+    const page = await openStates(componentPage, false, { ...VIEWPORT, width });
+    for (const direction of ['ltr', 'rtl']) {
+      await page.evaluate((value) => (document.documentElement.dir = value), direction);
+      const disabled = await placement(page, 'state-disabled');
+      for (const id of ['state-required', 'state-hidden']) {
+        const field = await placement(page, id);
+        const name = `${id} ${direction}`;
+        expect(Math.abs(field.label - disabled.label), name).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs(field.frame - disabled.frame), name).toBeLessThanOrEqual(TOLERANCE);
+        // The first row of a wide page holds both, so their tops compare on the page too.
+        if (width === 1280 && id === 'state-required')
+          expect(Math.abs(field.pageTop - disabled.pageTop)).toBeLessThanOrEqual(TOLERANCE);
+        const ring = await ringRoom(page, id);
+        expect(ring.focused, name).toBe(true);
+        expect(ring.toFrame, name).toBeGreaterThan(0);
+        // Fields stacked 12px apart keep the ring off the one above.
+        expect(ring.aboveField, name).toBeLessThan(12);
+      }
+      expect((await placement(page, 'state-error')).toggleHeight).toBeCloseTo(28, 0);
+    }
+  });
+}
+
+test('with a coarse pointer the toggle keeps a 44px target off the first control', async ({
+  componentPage,
+}) => {
+  const page = await openStates(componentPage, true, { ...VIEWPORT, width: 320 });
+  const metrics = await page
+    .locator('.cinder-markdown-field-field:has(#state-required)')
+    .evaluate((field) => {
+      field.scrollIntoView({ block: 'center' });
+      const toggle = field.querySelector<HTMLElement>('.cinder-markdown-field__toggle')!;
+      const target = getComputedStyle(toggle, '::before');
+      const border = Number.parseFloat(getComputedStyle(toggle).borderTopWidth);
+      const control = field.querySelector('[role="toolbar"] button')!;
+      const box = control.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return {
+        coarse: matchMedia('(pointer: coarse)').matches,
+        face: toggle.getBoundingClientRect().height,
+        target:
+          toggle.getBoundingClientRect().height -
+          2 * border -
+          Number.parseFloat(target.top) -
+          Number.parseFloat(target.bottom),
+        takesOwnHit: [box.top + 1, box.top + box.height / 2].map((y) =>
+          control.contains(document.elementFromPoint(x, y)),
+        ),
+      };
+    });
+  expect(metrics.coarse).toBe(true);
+  expect(metrics.face).toBeCloseTo(28, 0);
+  expect(metrics.target).toBeGreaterThanOrEqual(44);
+  expect(metrics.takesOwnHit).toEqual([true, true]);
+});
+
 /** The surface's height, and the height its `lines` of text plus its padding would take. */
 const heightInLines = (page: Page, id: string, lines: number) =>
   page.locator(`#${id}`).evaluate((element, count) => {
@@ -199,7 +302,7 @@ test('the toggle keeps a quiet face in both states', async ({ componentPage }) =
 
 // `state-hidden` has the toggle on its label's row, and `state-error`, inside a FormField, on a row
 // of its own. A field may sit flush in its container, so nothing of it reaches past its own box.
-for (const width of [390, 320]) {
+for (const width of [1280, 390, 320, 240]) {
   test(`the toggle's box ends on the field's end edge at ${width}px`, async ({ componentPage }) => {
     const page = await openStates(componentPage, false, { ...VIEWPORT, width });
     for (const direction of ['ltr', 'rtl']) {
@@ -231,6 +334,10 @@ test('a toggle wrapped under a long label stays on the end edge', async ({ compo
     );
     expect(wrapped, direction).toBe(true);
     expect(Math.abs(await toggleGap(page, 'narrow')), direction).toBeLessThanOrEqual(TOLERANCE);
+    const ring = await ringRoom(page, 'narrow');
+    expect(ring.focused, direction).toBe(true);
+    expect(ring.toFrame, direction).toBeGreaterThan(0);
+    expect(ring.toLabel, direction).toBeGreaterThan(0);
   }
 });
 

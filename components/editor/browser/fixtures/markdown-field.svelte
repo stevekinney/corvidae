@@ -153,7 +153,7 @@
 <style>
   .fixture-markdown-field-states {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
     align-items: start;
     gap: var(--cinder-space-3);
   }
