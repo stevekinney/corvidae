@@ -250,6 +250,34 @@ describe('assertions the guard accepts', () => {
   });
 });
 
+describe('a Playwright file', () => {
+  test('is collected, and a bounded duration in it is reported', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'wall-clock-playwright-'));
+    try {
+      const path = join(directory, 'applications/playground/tests/budget.playwright.ts');
+      mkdirSync(dirname(path), { recursive: true });
+      const source =
+        "import { expect, test } from '@playwright/test';\n" +
+        "test('commits quickly', async ({ page }) => {\n" +
+        '  const start = performance.now();\n' +
+        "  await page.getByRole('button').click();\n" +
+        '  const elapsed = performance.now() - start;\n' +
+        '  expect(elapsed).toBeLessThanOrEqual(200);\n' +
+        '});\n';
+      writeFileSync(path, source);
+      const paths: string[] = [];
+      collectTestFiles(directory, paths);
+      expect(paths).toEqual([path]);
+      const parsed = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+      expect(
+        findWallClockAssertionViolations(parsed).map((violation) => violation.matcher),
+      ).toEqual(['toBeLessThanOrEqual']);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('test file discovery', () => {
   test('scans test files, including those under scripts/benchmarks, and skips bench files and generated output', () => {
     const directory = mkdtempSync(join(tmpdir(), 'wall-clock-scan-'));

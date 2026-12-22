@@ -9,7 +9,8 @@
  * rules that a wall-clock target belongs outside the gate: in a `*.bench.ts`
  * file, which Bun's default discovery skips, run by the owning package's
  * `test:benchmarks`. This guard enforces that rule for every default-suite
- * `*.test.ts` and `*.test-support.ts`, wherever it lives. A directory of benchmarks earns no
+ * `*.test.ts`, `*.test-support.ts` and Playwright `*.playwright.ts` file (COR-3209: a browser
+ * test's 200 ms bound failed `test:browser` on main), wherever it lives. A directory of benchmarks earns no
  * exemption: what makes a file a benchmark is its name, so a `.test.ts` under
  * `scripts/benchmarks/` is a default-suite test and is scanned like any other.
  *
@@ -63,6 +64,12 @@
  *     polling deadline is a hang guard;
  *   - a bound that lives outside the file, or a clock read inside a helper in
  *     another file.
+ *
+ * A Playwright file's durations mostly reach the assertion through `page.evaluate` or a helper
+ * (the theme builder's p95 over returned samples, a `longtask` entry's `duration`), which the
+ * guard cannot follow; the extension to `*.playwright.ts` catches only a clock subtracted in the
+ * file itself, so a browser test's duration target is kept out by review and by this blind spot
+ * being named here.
  *
  * One property-held site known at the time of writing is such a blind spot:
  * `packages/operative/test/generate-events.test.ts` asserts
@@ -404,7 +411,9 @@ export function collectTestFiles(directory: string, paths: string[]): void {
       collectTestFiles(path, paths);
     } else if (
       entry.isFile() &&
-      (entry.name.endsWith('.test.ts') || entry.name.endsWith('.test-support.ts'))
+      (entry.name.endsWith('.test.ts') ||
+        entry.name.endsWith('.test-support.ts') ||
+        entry.name.endsWith('.playwright.ts'))
     ) {
       paths.push(path);
     }

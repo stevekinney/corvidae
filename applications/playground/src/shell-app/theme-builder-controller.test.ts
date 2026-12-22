@@ -63,6 +63,24 @@ describe('starting', () => {
     expect(controller.evaluationError).toBeNull();
   });
 
+  test('a commit still being checked reads as not saved until it lands and is written', async () => {
+    const { controller, workbench } = tab(memoryThemeStore());
+    await controller.start();
+    await controller.flush();
+    expect(workbench.saveStatus).toBe('saved');
+
+    // Nothing of the commit is in the draft yet, so a reload here would lose it.
+    const committing = controller.commit(setRadius(3));
+    expect(workbench.saveStatus).toBe('unsaved');
+    await committing;
+    await controller.flush();
+    expect(workbench.saveStatus).toBe('saved');
+
+    // A commit that changes nothing leaves nothing waiting.
+    await controller.commit(setRadius(3));
+    expect(workbench.saveStatus).toBe('saved');
+  });
+
   test('creates a default theme, saves it, and a second start restores it', async () => {
     const store = memoryThemeStore();
     const first = tab(store);

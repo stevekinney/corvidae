@@ -14,10 +14,10 @@ import type { GovernedMemory } from '@lostgradient/memory';
 import type {
   AgentRunEventRegistry,
   ChildApprovalGate,
-  PeerCallJournal,
   SessionStore,
   Store,
 } from '@lostgradient/operative';
+import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { TaskRegistry } from '../task-registry';
 import type { InteractiveSurfaces } from '../interactive-surface/store';
 import type { BureauAttention } from '../attention-feed';

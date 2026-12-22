@@ -43,12 +43,10 @@ async function signUpBackground(page: Page): Promise<string> {
     .evaluate((element) => getComputedStyle(element).backgroundColor);
 }
 
-test('loads Cinder styles before the first contentful paint of a builder document', async ({
-  page,
-}) => {
-  const problems = trackConsoleProblems(page);
-  await page.goto('/theme-builder?filter=color');
-  await expect(page.getByTestId('draft-ready')).toBeAttached();
+async function expectStyledFirstPaint(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint', 'paint').length > 0,
+  );
   const order = await page.evaluate(() => {
     const [paint] = performance.getEntriesByName('first-contentful-paint', 'paint');
     const stylesheet = performance
@@ -65,10 +63,21 @@ test('loads Cinder styles before the first contentful paint of a builder documen
   });
   expect(order.loadedBeforePaint).toBe(true);
   expect(order.token).not.toBe('');
+}
+
+test('loads Cinder styles before the first contentful paint of a builder document', async ({
+  page,
+}) => {
+  const problems = trackConsoleProblems(page);
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  await expectStyledFirstPaint(page);
   expect(problems).toEqual([]);
 });
 
-test('waits for theme styles before navigating to the builder', async ({ page }) => {
+test('keeps the builder unpainted until its stylesheet arrives after a link click', async ({
+  page,
+}) => {
   let releaseStyles!: () => void;
   const stylesReleased = new Promise<void>((resolve) => {
     releaseStyles = resolve;
@@ -79,20 +88,34 @@ test('waits for theme styles before navigating to the builder', async ({ page })
     await route.continue();
   });
   await page.goto('/');
-  // Before hydration a click loads a new document. Exercise the in-app navigator here.
   await expect(page.locator('#svelte-announcer')).toBeAttached();
+  const link = page.getByRole('link', { name: 'Edit color tokens', exact: true });
+  await expect(link).toHaveAttribute('data-velveteen-reload');
+  // Observe the new document from outside its render-blocking stylesheet.
+  const session = await page.context().newCDPSession(page);
+  await session.send('Page.enable');
+  await session.send('Page.setLifecycleEventsEnabled', { enabled: true });
+  const painted = new Set<string>();
+  session.on('Page.lifecycleEvent', ({ name, loaderId }) => {
+    if (name === 'firstContentfulPaint') painted.add(loaderId);
+  });
   const stylesheet = page.waitForRequest('**/playground-styles/theme-builder.css');
-  const navigation = page.getByRole('link', { name: 'Edit color tokens', exact: true }).click();
+  const navigation = link.click();
   try {
     await stylesheet;
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId('theme-workbench')).toHaveCount(0);
+    const {
+      frameTree: { frame },
+    } = await session.send('Page.getFrameTree');
+    expect(new URL(frame.url).pathname).toBe('/theme-builder');
+    expect(painted.has(frame.loaderId)).toBe(false);
   } finally {
     releaseStyles();
   }
   await navigation;
   await expect(page).toHaveURL(/\/theme-builder\?filter=color$/);
   await expect(page.getByTestId('draft-ready')).toBeAttached();
+  await expectStyledFirstPaint(page);
+  await session.detach();
   expect(problems).toEqual([]);
 });
 

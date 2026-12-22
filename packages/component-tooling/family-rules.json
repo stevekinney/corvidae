@@ -275,7 +275,7 @@
         "src/token-root-exports.test.ts",
         "src/token-runtime.ts",
         "src/token-registry.ts",
-        "src/styles/token-utilities-entry.css",
+        "src/styles/*-entry.css",
         "src/styles/token-utilities-entry.test.ts",
         "src/styles/json-highlight.css",
         "src/components/svg-data-uri-color-literals.slow.test.ts",
@@ -287,7 +287,7 @@
         "src/browser-source-array-helpers.test.ts"
       ],
       "target": "core",
-      "note": "shell.css aggregates component stylesheets like components.css; it and the four files after it: coordinator, 2026-11-17. src/panel (the panel kit, COR-2215) imports src/styles/index.css, so it sits with core (worker, assumed, 2026-11-17). src/exports-surface.test.ts (COR-2078) tests the root barrel, so it is core's too. src/browser-source-array-helpers.test.ts reads source across every Cinder workspace (COR-2088)."
+      "note": "Public stylesheet entries belong to core because they can import a family stylesheet. shell.css aggregates component stylesheets like components.css; it and the four files after it: coordinator, 2026-11-17. src/panel (the panel kit, COR-2215) imports src/styles/index.css, so it sits with core (worker, assumed, 2026-11-17). src/exports-surface.test.ts (COR-2078) tests the root barrel, so it is core's too. src/browser-source-array-helpers.test.ts reads source across every Cinder workspace (COR-2088)."
     },
     {
       "patterns": [

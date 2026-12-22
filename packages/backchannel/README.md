@@ -15,6 +15,7 @@ Declare `"@lostgradient/backchannel": "workspace:*"` in the consuming workspace'
 - `@lostgradient/backchannel/generator` generates a typed client for any operation catalog: `createOperationClientSources(snapshot, options)` returns the files as a map from file name to source, and the caller passes its own formatter. It may import `node:` modules; the other entries may not.
 - `@lostgradient/backchannel/internals` is the plumbing a host needs: the dispatch pipeline, the transport sessions and the route model. It is unstable. A name there may change or move without notice.
 - `@lostgradient/backchannel/semantic-events` defines the versioned semantic observation format and producer-scoped event keys. It can be imported independently of the operator catalog, Bureau, or Operative.
+- `@lostgradient/backchannel/semantic-events-v2` defines revision 2 of that format, the reader for both revisions, and how a producer opts in. It imports `zod` and the `semantic-events` entry only.
 - `@lostgradient/backchannel/worker-contracts` defines the versioned Worker registration, capability, heartbeat and session-record shapes that a Weft worker and a Temporal Activity host share, with strict parsers and the generation, sequence and freshness rules. It imports `zod` only. See [Worker contracts](documentation/worker-contracts.md) and the [version 1 Worker pairing fixture](src/__fixtures__/worker-pairing-v1.json).
 - `@lostgradient/backchannel/testing` is test support shared with the packages that build on the layer.
 
@@ -33,6 +34,38 @@ A provisional event describes an observation that may change. A committed event 
 The [outcome fixtures](src/__fixtures__/semantic-event-outcomes-v1.json) distinguish tool execution failures from policy denials, cancellation, and pauses. Approval observations keep denial and rejection distinct, and preserve cancellation on run abort, revocation on deletion, expiry, and supersession. Use `canceled` on the wire.
 
 Version 1 carries an explicit metadata allowlist. Its validators reject extra fields, including raw prompts, tool inputs and outputs, approval text, artifact bytes, and credentials. Producers must supply opaque identifiers and scrub configured labels before validation. The contract includes no mechanism to submit raw application content. A shape change that would fail the version 1 parser needs a new version. Use explicit version negotiation before a producer sends a newer version.
+
+## Semantic events revision 2
+
+`SemanticEventV2Schema` adds metadata to model events. Tool, approval and artifact observations are those of version 1. The [revision 2 fixtures](src/__fixtures__/semantic-events-v2.json) cover each funding source with direct and harness execution.
+
+A model observation names its funding source in `billing`: `plan` is a subscription, `api-key` is a person's own key, `platform` is platform billing and `none` is a local model. `purpose` is `model-inference` for a direct call and `agent-harness` for a harness. These are the words of the model connection descriptor. The wire records funding and location separately and accepts any pairing; which pairings a connection may use is the descriptor's rule.
+
+- `usage` always states four counts, each `provider-reported`, `estimated` or `unknown`. Cached input tokens are part of input tokens, and reasoning tokens are part of output tokens, so neither is added to a total. A part larger than its total is refused only when both are provider-reported, so an estimate never discards a provider's count.
+- `charge` is what was actually charged and `modeledRetailValue` is a modeled price. Both are decimal strings with a three-letter currency, with at most 15 integer and 12 fraction digits and no sign or exponent.
+- `quota` states a remaining quantity, a unit, a window, when it was observed and optionally when it resets (`resetsAt`). `requests` and `tokens` are whole numbers, `credits` and `currency` are decimal strings, and each of those may state a `limit`. `percent` is a remaining share from `"0"` to `"100"` and has no `limit`.
+- A quota `window` is `minute`, `hour`, `day`, `week`, `month`, `billing-period` or `unspecified`, or `{ "minutes": n }` for a whole number of minutes that no name covers. 1, 60, 1440 and 10080 minutes must use their names.
+- An absent `charge`, `modeledRetailValue` or `quota` is unknown, never zero. A measured zero is written as `"0"`.
+- `senderClaim` holds where the sender says the call ran, the boundary it says enforced policy and its Worker reference. Nothing in an event is verified. A receiver passes the gateway identity its own authentication established to `verifySemanticGatewayClaim`.
+
+`semanticAuthoritativeTokenUsage` returns only the provider-reported counts of a committed event. Committing an estimate does not make it a fact.
+
+A producer keeps sending version 1 until its receiver advertises the revisions it reads over their authenticated channel. Pass that list to `selectSemanticEventRevision`: it returns 1 when the argument is not a list, 2 when the list holds the number 2, otherwise 1 when it holds the number 1, and `undefined` for any other list, including `[]` and `["2"]`.
+
+A receiver that accepts both uses `readSemanticEvent` on the decoded JSON. The revision is the `version` number that every released version 1 event already carries. A missing, malformed or unsupported `version` is refused and never read as version 1.
+
+| Payload | `SemanticEventSchema` (version 1) | `readSemanticEvent` |
+| --- | --- | --- |
+| Version 1 event | accepts | revision 1 |
+| Revision 2 event | refuses | revision 2 |
+| Version 1 event with a new field | refuses | `invalid-event` |
+| Payload labelled with the other revision | refuses | `invalid-event` |
+| No `version` | refuses | `missing-revision` |
+| Inherited `version` (never from JSON) | accepts | `missing-revision` |
+| `"2"`, `1.5`, `0` or `null` as `version` | refuses | `malformed-revision` |
+| `version: 3` | refuses | `unsupported-revision` |
+
+A refusal from `readSemanticEvent` carries codes and schema paths only, so it is safe to log. A raw `SemanticEventV2Schema` error can name an unknown key, though never its value.
 
 ## Example
 

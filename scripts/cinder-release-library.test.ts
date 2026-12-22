@@ -202,6 +202,35 @@ describe('the exports map of a packed release', () => {
 });
 
 describe('the editor entries of a packed release', () => {
+  test('the reference chip stylesheet resolves through the same Cinder entry in a workspace consumer', async () => {
+    const editorStylesheet = join(
+      import.meta.dir,
+      '../components/editor/src/lib/components/markdown-editor/prosemirror.css',
+    );
+    const styles = workspaceSpecifiersIn(
+      await Bun.file(editorStylesheet).text(),
+      editorStylesheet,
+      '@lostgradient/cinder',
+    ).filter((specifier) => specifier.endsWith('/styles'));
+    expect(styles).toHaveLength(1);
+    const stylesheet = styles[0];
+    if (stylesheet === undefined)
+      throw new Error('MarkdownEditor must import its reference chip stylesheet');
+    const resolved = Bun.resolveSync(stylesheet, dirname(editorStylesheet));
+    expect(resolved).toEndWith('.css');
+    const result = await Bun.build({ entrypoints: [editorStylesheet], target: 'browser' });
+    expect(result.success).toBe(true);
+    const stylesheets = await Promise.all(
+      result.outputs
+        .filter((output) => output.path.endsWith('.css'))
+        .map((output) => output.text()),
+    );
+    const css = stylesheets.join('\n');
+    expect(css).toMatch(/\.cinder-chip\s*\{/);
+    expect(css).toMatch(/display:\s*inline-flex/);
+    expect(css).toMatch(/\.ProseMirror\s*\{/);
+  });
+
   const oldShape = {
     '.': { types: './dist/index.d.ts', bun: './src/lib/index.ts', svelte: './src/lib/index.ts' },
     './package.json': './package.json',

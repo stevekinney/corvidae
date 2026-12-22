@@ -6,6 +6,9 @@
  * upstream CSS import is removed elsewhere.
  */
 
+/* Reference chips use Cinder's Chip markup without importing the component. */
+@import '@lostgradient/cinder/chip/styles';
+
 @layer cinder.components {
   .ProseMirror {
     position: relative;

@@ -81,9 +81,12 @@
   let message = $state<string | null>(null);
 
   const envelope = $derived(controller.draft?.envelope ?? null);
+  // While the field has focus it is the person's: a commit landing between selecting its text and
+  // typing over it would rewrite the value, drop the selection and leave both colors in the field.
+  let seedFocused = $state(false);
   // The family's main color as it stands, in light mode, the mode the palette is drawn from.
   $effect(() => {
-    if (seedChosen || envelope === null) return;
+    if (seedChosen || seedFocused || envelope === null) return;
     const anchor = familyMembers(family).find((member) => member.anchor);
     const current = anchor === undefined ? null : colorsByMode(envelope, anchor.path).light;
     if (current !== null) seed = displayText(current);
@@ -249,6 +252,8 @@
         value={seed}
         {...seedError === undefined ? {} : { error: seedError }}
         onValueChange={chooseSeed}
+        onfocus={() => (seedFocused = true)}
+        onblur={() => (seedFocused = false)}
       />
       <Select
         id="palette-family"
