@@ -23,6 +23,15 @@
     block-size: 100%;
   }
 
+  /* The flat selected fill and both kinds of divider share the list's edges. */
+  .cinder-chat-conversation-list__rows
+    .cinder-data-list-group__header.cinder-group-label--ruled::after,
+  .cinder-chat-conversation-list__rows
+    .cinder-data-list-group__items
+    > .cinder-stacked-list-item::after {
+    inset-inline: 0;
+  }
+
   .cinder-chat-conversation-list__items {
     display: flex;
     flex-direction: column;

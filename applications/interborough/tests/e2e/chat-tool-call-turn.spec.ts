@@ -609,8 +609,30 @@ for (const width of [375, 1280]) {
     await expect(completedCommand).toContainText('3.0s');
     const commandOutput = transcript.getByText('Fixture command output', { exact: true });
     await expect(commandOutput).toBeHidden();
+    await completedCommand.evaluate((node) => {
+      const timeline = node.closest<HTMLElement>('.chat-timeline')!;
+      timeline.scrollBy({
+        top: 32 - (timeline.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom),
+        behavior: 'instant',
+      });
+    });
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
+    await expect
+      .poll(() =>
+        commandOutput.evaluate((node) => {
+          const timeline = node.closest<HTMLElement>('.chat-timeline')!;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const line = range.getClientRects()[0]!;
+          return (
+            line.bottom <=
+            timeline.getBoundingClientRect().bottom -
+              parseFloat(getComputedStyle(timeline).scrollPaddingBottom)
+          );
+        }),
+      )
+      .toBe(true);
     const startupRecovery = transcript.getByText(
       'Check the command and working folder, then ask Codex to try again.',
       { exact: true },
@@ -650,6 +672,14 @@ for (const width of [375, 1280]) {
       state: 'direct codex delivered follow-up',
       source: SOURCE,
     });
+    // Revisit the completed command in history: opening it must not move the reader.
+    await completedCommand.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await completedCommand.click({});
+    await expect(commandOutput).toBeHidden();
+    const historyPosition = await transcript.evaluate((node) => node.scrollTop);
+    await completedCommand.click({});
+    await expect(commandOutput).toBeVisible();
+    await expect.poll(() => transcript.evaluate((node) => node.scrollTop)).toBe(historyPosition);
 
     await expect(stop).toBeHidden();
     await send('hold');

@@ -210,6 +210,7 @@ export function keepPinnedThroughResize(
   let toEnd = false;
   // The disclosure a person pressed, until they scroll or the page rests the transcript again.
   let opened: Element | null = null;
+  let revealFrame = 0;
   const personInput = (event: Event): void => {
     touched = true;
     if (event.type === 'pointerdown' && event.target !== transcript) return;
@@ -219,6 +220,7 @@ export function keepPinnedThroughResize(
     }
     input = true;
     opened = null;
+    cancelAnimationFrame(revealFrame);
   };
   // A person pressing a disclosure in the transcript (a row that expands, a summary that opens) is
   // reading what is there: the rows it grows are theirs, and the control they pressed stays under
@@ -231,6 +233,25 @@ export function keepPinnedThroughResize(
     following = false;
     toEnd = false;
     opened = control;
+    if (!control.matches('.chat-tool-call-row[aria-controls]')) return;
+    const box = transcriptReadingBox(transcript);
+    const controlBox = control.getBoundingClientRect();
+    if (controlBox.bottom < box.bottom - controlBox.height || controlBox.top > box.bottom) return;
+    cancelAnimationFrame(revealFrame);
+    revealFrame = requestAnimationFrame(() => {
+      revealFrame = 0;
+      if (opened !== control || control.getAttribute('aria-expanded') !== 'true') return;
+      const id = control.getAttribute('aria-controls');
+      const details = id === null ? null : transcript.ownerDocument.getElementById(id);
+      const code = details?.querySelector('.cinder-code-block__pre code');
+      if (!code || !transcript.contains(code)) return;
+      const range = transcript.ownerDocument.createRange();
+      range.selectNodeContents(code);
+      const firstLine = range.getClientRects()[0];
+      if (!firstLine) return;
+      const hidden = firstLine.bottom - transcriptReadingBox(transcript).bottom;
+      if (hidden > 0) transcript.scrollTop += Math.ceil(hidden);
+    });
   };
   // How far below the reading box what the last row draws now is.
   const hiddenBelow = (): number => {
@@ -319,6 +340,7 @@ export function keepPinnedThroughResize(
       opened = null;
     },
     stop: () => {
+      cancelAnimationFrame(revealFrame);
       layout.disconnect();
       rows?.disconnect();
       transcript.removeEventListener('scroll', heard);
