@@ -697,11 +697,34 @@
       "classification": "boundary",
       "transport": "Native application documents and published assets",
       "owner": "Interborough host",
-      "reason": "The host forwards unclaimed document and asset reads to the published application after its private and API boundaries.",
+      "reason": "The host forwards unclaimed document and asset reads to the published application after its private and API boundaries, and passes hosted mode's injected client to its Access token verification.",
       "expressions": [
         "openHostDocuments application?.fetch(request)",
         "openHostDocuments application.fetch(request)",
-        "unclaimed application.fetch(request)"
+        "unclaimed application.fetch(request)",
+        "hostedIngressForHost sha256:2cc00973128251f0ed7d7346f75e632e632529421571ead27c8c3f8e1f8485ab"
+      ]
+    },
+    {
+      "path": "host/access-assertion.ts",
+      "classification": "boundary",
+      "transport": "Cloudflare Access key retrieval",
+      "owner": "Interborough hosted ingress",
+      "reason": "The Access token verifier reads the team's public signing keys over HTTPS.",
+      "expressions": [
+        "createAccessSigningKeys sha256:1f83d79ccf1a7d80753aa788695607a95ddd6f7b346e3cd64c996ba5dcaf9000",
+        "createAccessSigningKeys fetch(url, init)",
+        "refresh send(address, { redirect: 'error', signal: AbortSignal.timeout(ACCESS_KEYS_FETCH_TIMEOUT_MILLISECONDS), })"
+      ]
+    },
+    {
+      "path": "host/hosted-ingress.ts",
+      "classification": "boundary",
+      "transport": "Cloudflare Access key retrieval",
+      "owner": "Interborough hosted ingress",
+      "reason": "Hosted mode passes its injected client to the Access token verifier.",
+      "expressions": [
+        "createHostedIngress sha256:cafdc51ed29877d9c5e8eaa86a33e04b76073df408e69df487e8ea801ab0f295"
       ]
     },
     {
