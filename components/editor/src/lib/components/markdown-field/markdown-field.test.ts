@@ -60,11 +60,11 @@ async function mount(props: Props = {}) {
     bold: async () => {
       await fireEvent.click(result.getByRole('button', { name: /^Bold/ }));
     },
-    submitted: () => new FormData(form).getAll('notes'),
-    native: () =>
-      result.container.querySelector<HTMLInputElement>(
-        'input[name="notes"][type="hidden"]:not([value="other"])',
-      )?.value,
+    submitted: (): string[] =>
+      new FormData(form).getAll('notes').map((entry) => {
+        if (typeof entry !== 'string') throw new Error('The field submitted a file, not text.');
+        return entry;
+      }),
   };
 }
 
@@ -250,7 +250,7 @@ describe('MarkdownField with a native form', () => {
     expect(field.submitted()).toEqual(['other', 'word']);
     await field.selectAll();
     await field.bold();
-    expect(field.submitted().map((entry) => String(entry).trim())).toEqual(['other', '**word**']);
+    expect(field.submitted().map((entry) => entry.trim())).toEqual(['other', '**word**']);
   });
 
   test('a disabled field is omitted', async () => {
