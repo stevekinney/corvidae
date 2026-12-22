@@ -93,6 +93,18 @@
   const collapsedLayout = $derived(
     phoneViewport.current && flow.phase !== 'back' && flow.phase !== 'unconfirmed',
   );
+
+  let notice: HTMLDivElement | undefined = $state();
+  let noticeHeight = $state(0);
+  $effect(() => {
+    const outlet = notice?.closest<HTMLElement>('.weft-shell-outlet');
+    if (outlet === undefined || outlet === null) return;
+    const previous = outlet.style.scrollPaddingBlockStart;
+    outlet.style.scrollPaddingBlockStart = `${noticeHeight}px`;
+    return () => {
+      outlet.style.scrollPaddingBlockStart = previous;
+    };
+  });
 </script>
 
 {#snippet message()}
@@ -125,6 +137,8 @@
 
 {#if flow.phase === 'back' || flow.phase === 'unconfirmed' || labels.length > 0}
   <div
+    bind:this={notice}
+    bind:clientHeight={noticeHeight}
     class="weft-settings-restart"
     data-compact={collapsedLayout ? '' : undefined}
     data-testid="settings-banner"
@@ -200,6 +214,15 @@
      makes up the section gap the expanded notice has, so the next heading is never flush. */
   .weft-settings-restart[data-compact] {
     margin-block: 0 var(--cinder-space-2);
+  }
+
+  .weft-settings-restart[data-compact]::before {
+    position: absolute;
+    inset-block: calc(-1 * var(--cinder-space-4)) 100%;
+    inset-inline: 0;
+    background: var(--cinder-surface-canvas);
+    content: '';
+    pointer-events: none;
   }
 
   .weft-settings-restart__disclosure {

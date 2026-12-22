@@ -44,6 +44,55 @@ async function openGeneral(page: Page) {
   await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
 }
 
+test('the sticky restart notice leaves reverse-tabbed settings visible', async ({ page }) => {
+  await openGeneral(page);
+  for (const width of [1280, 375] as const) {
+    await resizeAndSettle(page, { width, height: 640 });
+    const banner = page.getByTestId('settings-restart-summary');
+    await expect(banner).toBeVisible();
+    for (const expanded of width === 375 ? [false, true] : [false]) {
+      if (expanded) await banner.locator('summary').click();
+      const embedder = page.locator('#weft-setting-memory-embedder');
+      await embedder.scrollIntoViewIfNeeded();
+      await embedder.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Shift+Tab');
+      const input = page.locator('#weft-setting-engine-workflowClaimRenewInterval');
+      await expect(input).toBeFocused();
+      const visibility = await input.evaluate((element) => {
+        const notice = document.querySelector('[data-testid="settings-restart-summary"]');
+        if (!(notice instanceof HTMLElement)) throw new Error('Restart notice is missing');
+        const box = element.getBoundingClientRect();
+        const noticeBox = notice.getBoundingClientRect();
+        const center = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return {
+          top: box.top,
+          noticeBottom: noticeBox.bottom,
+          reachable: element.contains(center),
+        };
+      });
+      expect(visibility.top).toBeGreaterThanOrEqual(visibility.noticeBottom);
+      expect(visibility.reachable).toBe(true);
+      if (width === 375) {
+        const covered = await banner.evaluate((element) => {
+          const notice = element.closest('.weft-settings-restart');
+          const outlet = element.closest('.weft-shell-outlet');
+          if (notice === null || outlet === null) throw new Error('Settings frame is missing');
+          const noticeBox = element.getBoundingClientRect();
+          const top = outlet.getBoundingClientRect().top;
+          if (noticeBox.top <= top + 1) return true;
+          const point = document.elementFromPoint(
+            noticeBox.x + noticeBox.width / 2,
+            (top + noticeBox.top) / 2,
+          );
+          return notice.contains(point);
+        });
+        expect(covered).toBe(true);
+      }
+    }
+  }
+});
+
 test('the desktop Settings breadcrumb has room for its keyboard focus ring', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await resizeAndSettle(page, { width: 1280, height: 900 });
