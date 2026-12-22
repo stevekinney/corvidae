@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3253",
+  "branch": "steve/cor-3253-worker-runtime",
+  "checkedAt": "5d8aca1e11b87fa8977a48eb87ee09b23a8de40e",
+  "briefVersion": "818d35632cd9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-host.test.ts, describe 'AC1: nothing is invoked without an acknowledged registration and current authority'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-host.test.ts, 'AC2: slots', 'AC2: an old connection cannot disturb its replacement', 'one enrollment session is opened at a time', late adapter failure test"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-host.test.ts, describe 'AC3: drain, stop and restart' including 'the adapter drain'"
+    }
+  ]
+}
