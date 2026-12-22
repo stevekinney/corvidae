@@ -1135,7 +1135,7 @@
                the stage; the documentation follows below it at full width. A
                38rem rail pinned beside the prose starved both, so the two stack
                rather than sit side by side. -->
-          <div class="dx-playground" role="region" aria-label="Playground">
+          <div class="dx-playground" role={isFocusMode ? 'main' : 'region'} aria-label="Playground">
             <div
               class="dx-playground__stage"
               style:--dx-stage-w={previewWidth === null ? undefined : `${previewWidth}px`}

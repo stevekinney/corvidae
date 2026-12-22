@@ -2626,9 +2626,9 @@
     display: flex;
     flex: none;
     min-inline-size: 0;
-    /* A chip is never wider than 14rem or 70% of the strip, whichever is less: a long name
-     * ellipsizes sooner, and two short chips can share a row. */
-    max-inline-size: min(70%, 14rem);
+    /* Let a narrow strip use the whole row when 70% would leave no room for
+     * the file name between the glyph and the remove button. */
+    max-inline-size: min(100%, clamp(8rem, 70%, 14rem));
   }
 
   /* The failure is Cinder's danger Callout: its box, glyph, tone and action slot are the notice's

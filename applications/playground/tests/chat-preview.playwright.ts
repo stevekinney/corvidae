@@ -123,11 +123,43 @@ test('all discovered Chat states render individually at phone width', async ({ p
   }
 });
 
+test('tool steps and file names leave room for their actions with enlarged text', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await page.goto('/theme-builder/preview?scene=component:chat');
+  await chooseState(page, 'With tool approval');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const row = page.locator('.chat-tool-call-row');
+  await expect(row).toBeVisible();
+  const title = row.locator('.chat-tool-call-label');
+  await expect(title).toHaveText('Using deploy to production');
+  expect(await title.evaluate((node) => node.clientWidth)).toBeGreaterThan(0);
+  expect(await row.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  await chooseState(page, 'Composer with attachment errors');
+  const files = page.locator('button.chat-attachment-preview-main');
+  await expect(files.first()).toBeVisible();
+  await expect
+    .poll(() =>
+      files.evaluateAll((buttons) =>
+        buttons.every(
+          (button) =>
+            button.scrollWidth <= button.clientWidth + 1 &&
+            button.querySelector('.chat-attachment-preview-stem')!.clientWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
+});
+
 test('expanded preview remains scrollable at 200% text in landscape', async ({ page }) => {
   await resizeAndSettle(page, { width: 812, height: 375 });
   await page.goto('/page/chat?focus=1');
   await expect(page.locator('.dx-playground .cinder-chat')).toBeVisible();
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expect(
+    page.getByRole('main', { name: 'Playground' }).locator('.cinder-chat'),
+  ).toBeVisible();
   const stage = page.locator('.dx-playground .dx-stage');
   expect(await stage.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(
     1,
