@@ -1,0 +1,575 @@
+/**
+ * COR-3235: the connection authorization suite. The real gate and routes over the real sealed store
+ * and registry of `@lostgradient/model-connections`, with a member directory and a plan that counts
+ * what reaches them. The record is a one-way door, so its failure cases run here too.
+ */
+import type { WorkspaceMembership } from '@lostgradient/bureau';
+import { generateEncryptionKey } from '@lostgradient/cryptography';
+import {
+  createSealedCredentialStore,
+  credentialKeyOf,
+  type SealedRecordStore,
+} from '@lostgradient/model-connections/credential-store';
+import { createFakeRecordStore } from '@lostgradient/model-connections/credential-store/testing';
+import { createConnectionRegistry } from '@lostgradient/model-connections/sign-in-store';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { createConnectionAccess, type ConnectionAccess } from './connection-access.ts';
+import { connectionRoutes, guardPlanRoutes } from './connection-routes.ts';
+
+const WORKSPACE = 'workspace-1';
+const HOME = 'anonymous:local';
+/** A planted secret: it is in the plan's answers and every reference, and in no response. */
+const CANARY = 'sk-canary-5e1f0c';
+
+const servers: Array<{ stop(force?: boolean): unknown }> = [];
+afterEach(async () => {
+  for (const server of servers.splice(0)) await server.stop(true);
+});
+
+const person = (
+  actorId: string,
+  capabilities: WorkspaceMembership['capabilities'] = ['workspace:use'],
+  workspaceId = WORKSPACE,
+): WorkspaceMembership =>
+  ({
+    version: 1,
+    workspaceId,
+    actorId,
+    actorKind: actorId === 'machine' ? 'service' : 'user',
+    owner: `team:${actorId}`,
+    membershipRevision: 'revision-1',
+    capabilities,
+  }) satisfies WorkspaceMembership;
+
+type Fault = 'before' | 'after' | undefined;
+
+/** One workspace's home, with alice (who holds the plan), bob, carol, an admin and a machine. */
+async function workspace(options: { shared?: boolean; workspaceId?: string } = {}) {
+  const { shared = true, workspaceId = WORKSPACE } = options;
+  const fake = createFakeRecordStore('versioned');
+  const fault: { write: Fault; writes: number } = { write: undefined, writes: 0 };
+  const records: SealedRecordStore = {
+    ...fake.records,
+    async write(name, text, expected) {
+      fault.writes += 1;
+      const step = fault.write;
+      fault.write = undefined;
+      if (step === 'before') throw new Error(`interrupted ${CANARY}`);
+      const result = await fake.records.write(name, text, expected);
+      if (step === 'after') throw new Error(`interrupted ${CANARY}`);
+      return result;
+    },
+  };
+  const keys = { current: await generateEncryptionKey() };
+  const store = createSealedCredentialStore({ records, keys, workspaceId });
+  const registry = createConnectionRegistry({
+    store,
+    workspaceId,
+    ownerId: HOME,
+    audience: 'deployment-1',
+  });
+  const plan = (
+    await registry.ensure({ provider: 'chatgpt', kind: 'plan', reference: 'chatgpt-account' })
+  ).connection.id;
+  const key = (await registry.ensure({ provider: 'openai', kind: 'api-key', reference: CANARY }))
+    .connection.id;
+  const directory = new Map(
+    [
+      person('alice', ['workspace:use'], workspaceId),
+      person('bob', ['workspace:use'], workspaceId),
+      person('carol', ['workspace:use'], workspaceId),
+      person('admin', ['workspace:use', 'workspace:manage'], workspaceId),
+      person('machine', ['workspace:use'], workspaceId),
+    ].map((member) => [member.actorId, member]),
+  );
+  const clock = { now: 1_000 };
+  const lookups: { hold: ((owner: string) => Promise<void>) | undefined } = { hold: undefined };
+  const access = createConnectionAccess({
+    store,
+    workspaceId,
+    homeOwner: HOME,
+    shared,
+    connections: () => registry.list(),
+    member: async (owner) => {
+      await lookups.hold?.(owner);
+      return [...directory.values()].find((member) => member.owner === owner) ?? null;
+    },
+    now: () => clock.now,
+  });
+  await access.claim(plan, shared ? 'team:alice' : HOME);
+  fault.writes = 0;
+  const sharingKey = credentialKeyOf({
+    ownerId: HOME,
+    workspaceId,
+    provider: 'connection-sharing',
+    connectionId: 'sharing',
+  });
+  return { access, store, plan, key, directory, clock, fault, lookups, sharingKey, registry };
+}
+
+/** The routes over one workspace, counting what reaches the plan and the providers. */
+function serve(home: Awaited<ReturnType<typeof workspace>>) {
+  const effects = { signIns: 0, signOuts: 0, providerDisconnects: 0 };
+  const session: { after: (() => void) | undefined } = { after: undefined };
+  const member = async (request: Request) => {
+    const found = home.directory.get(request.headers.get('x-actor') ?? '');
+    // Whatever changes a session does so after the request was first identified.
+    session.after?.();
+    return found ?? new Response('Workspace membership required', { status: 403 });
+  };
+  const refuse = () => undefined;
+  const options = {
+    access: home.access,
+    planId: home.plan,
+    member,
+    startSignIn: async () => {
+      effects.signIns += 1;
+      return { authorizationUrl: 'https://issuer.example/authorize', attemptId: 'attempt-1' };
+    },
+    disconnectPlan: async () => {
+      await home.access.end(home.plan, HOME);
+      effects.signOuts += 1;
+      return { clearedLocally: true, revocation: 'confirmed' as const };
+    },
+    disconnectProvider: async () => {
+      effects.providerDisconnects += 1;
+    },
+    refuse,
+    refuseWrites: refuse,
+  };
+  const settings = {
+    '/host/chatgpt': {
+      GET: () => Response.json({ signedIn: true }),
+      DELETE: () => Response.json({}),
+    },
+    '/host/chatgpt/sign-in': { POST: () => Response.json({}) },
+  };
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    routes: { ...connectionRoutes(options), ...guardPlanRoutes(settings, options) },
+  });
+  servers.push(server);
+  const call = async (actor: string, method: string, path: string, body?: unknown) => {
+    const response = await fetch(new URL(path, server.url), {
+      method,
+      headers: { 'x-actor': actor },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    expect(text, `${method} ${path} ${actor}`).not.toContain(CANARY);
+    return { status: response.status, text };
+  };
+  return { call, effects, session };
+}
+
+const grant = (grantee: string, permissions: ('use' | 'view')[] = ['use'], extra = {}) => ({
+  grantee: `team:${grantee}`,
+  permissions,
+  ...extra,
+});
+const stored = async (home: Awaited<ReturnType<typeof workspace>>) =>
+  (await home.store.read(home.sharingKey))?.value;
+
+describe('caller by operation', () => {
+  /** list, detail, authorize, disconnect, grant.create, grant.list, grant.revoke. */
+  const cells = async (
+    served: ReturnType<typeof serve>,
+    actor: string,
+    connection: string,
+  ): Promise<string> => {
+    const at = `/host/connections/${connection}`;
+    const listed = await served.call(actor, 'GET', '/host/connections');
+    const statuses = [
+      listed.status === 200 ? (listed.text.includes(connection) ? 200 : 'hidden') : listed.status,
+    ];
+    for (const [method, path, body] of [
+      ['GET', at],
+      ['POST', `${at}/authorize`],
+      ['DELETE', at],
+      ['POST', `${at}/grants`, grant('carol', ['view'])],
+      ['GET', `${at}/grants`],
+      ['DELETE', `${at}/grants/team%3Acarol`],
+    ] as const)
+      statuses.push((await served.call(actor, method, path, body)).status);
+    return statuses.join(' ');
+  };
+
+  test('over the personal plan, with every denied cell counted', async () => {
+    const home = await workspace();
+    await home.access.createGrant(
+      home.directory.get('alice')!,
+      home.plan,
+      { grantee: 'team:bob', permissions: ['view'], expiresAt: null, expectedRevision: null },
+      async () => true,
+    );
+    const served = serve(home);
+    home.fault.writes = 0;
+    const before = JSON.stringify(await stored(home));
+
+    expect(await cells(served, 'bob', home.plan)).toBe('200 200 403 403 403 403 403');
+    for (const actor of ['carol', 'admin'])
+      expect(await cells(served, actor, home.plan), actor).toBe('hidden 404 404 404 404 404 404');
+    expect(await cells(served, 'machine', home.plan)).toBe('403 403 403 403 403 403 403');
+    expect(await cells(served, 'removed', home.plan)).toBe('403 403 403 403 403 403 403');
+    for (const actor of ['bob', 'carol', 'admin', 'machine', 'removed']) {
+      for (const [method, path] of [
+        ['GET', '/host/chatgpt'],
+        ['DELETE', '/host/chatgpt'],
+        ['POST', '/host/chatgpt/sign-in'],
+      ] as const)
+        expect((await served.call(actor, method, path)).status, `${actor} ${method}`).toBe(403);
+    }
+    // Denied cells: no sign-in, no sign-out, no provider request and no write.
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    expect(home.fault.writes).toBe(0);
+    expect(JSON.stringify(await stored(home))).toBe(before);
+  });
+
+  test('over the shared key: every member sees it, an administrator manages it', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    home.fault.writes = 0;
+    for (const actor of ['alice', 'bob', 'carol'])
+      expect(await cells(served, actor, home.key), actor).toBe('200 200 403 403 403 403 403');
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
+    expect(await cells(served, 'admin', home.key)).toBe('200 200 409 200 409 409 409');
+    expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 1 });
+    expect(home.fault.writes).toBe(0);
+  });
+
+  test('the owner of the plan does every operation', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    const at = `/host/connections/${home.plan}`;
+    expect((await served.call('alice', 'GET', at)).text).toContain('"access":"owner"');
+    expect((await served.call('alice', 'POST', `${at}/authorize`)).status).toBe(200);
+    expect((await served.call('alice', 'POST', `${at}/grants`, grant('bob'))).status).toBe(200);
+    expect((await served.call('alice', 'GET', `${at}/grants`)).text).toContain('team:bob');
+    expect((await served.call('alice', 'DELETE', `${at}/grants/team%3Abob`)).status).toBe(200);
+    expect((await served.call('alice', 'GET', '/host/chatgpt')).status).toBe(200);
+    expect((await served.call('alice', 'POST', '/host/chatgpt/sign-in')).status).toBe(200);
+    expect((await served.call('alice', 'DELETE', at)).status).toBe(200);
+    expect(served.effects).toEqual({ signIns: 2, signOuts: 1, providerDisconnects: 0 });
+  });
+
+  test('a guessed identifier and one that names nothing answer alike', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    const guessed = await served.call('carol', 'GET', `/host/connections/${home.plan}`);
+    const nothing = await served.call('carol', 'GET', '/host/connections/connection-0000');
+    expect(guessed).toEqual(nothing);
+    expect(nothing.status).toBe(404);
+  });
+
+  test('two workspaces with the same labels share no identifier and no record', async () => {
+    const first = await workspace();
+    const second = await workspace({ workspaceId: 'workspace-2' });
+    expect(second.plan).not.toBe(first.plan);
+    const served = serve(second);
+    for (const actor of ['alice', 'admin']) {
+      expect((await served.call(actor, 'GET', `/host/connections/${first.plan}`)).status).toBe(404);
+      expect((await served.call(actor, 'GET', '/host/connections')).text).not.toContain(first.plan);
+    }
+    // The other workspace's member is not a member here, whatever their label.
+    const foreign = first.directory.get('alice')!;
+    expect(
+      await rejectionOf(
+        second.access.list(foreign).then(() => second.access.require(foreign, first.plan, 'use')),
+      ),
+    ).toMatchObject({ code: 'unknown' });
+    expect(await second.access.mayUse(second.plan, 'team:stranger')).toBe(false);
+  });
+
+  test('a one-person home holds the plan without a record of anyone', async () => {
+    const home = await workspace({ shared: false });
+    const local = {
+      ...person('local'),
+      owner: HOME,
+      actorKind: 'local',
+      capabilities: ['workspace:use', 'workspace:manage'],
+    } satisfies WorkspaceMembership;
+    expect(await home.access.require(local, home.plan, 'disconnect')).toMatchObject({
+      id: home.plan,
+    });
+  });
+
+  test('a plan nobody holds is managed by administrators and used by nobody', async () => {
+    const home = await workspace();
+    home.directory.delete('alice');
+    const served = serve(home);
+    const at = `/host/connections/${home.plan}`;
+    expect((await served.call('bob', 'GET', at)).status).toBe(404);
+    expect(await home.access.mayUse(home.plan, 'team:admin')).toBe(false);
+    expect((await served.call('admin', 'DELETE', at)).status).toBe(200);
+    expect(served.effects.signOuts).toBe(1);
+  });
+});
+
+describe('use at dispatch', () => {
+  const sharedWith = async (
+    permissions: ('use' | 'view')[] = ['use'],
+    expiresAt: number | null = null,
+  ) => {
+    const home = await workspace();
+    await home.access.createGrant(
+      home.directory.get('alice')!,
+      home.plan,
+      { grantee: 'team:bob', permissions, expiresAt, expectedRevision: null },
+      async () => true,
+    );
+    return home;
+  };
+  const may = (home: { access: ConnectionAccess; plan: string }, actor: string | undefined) =>
+    home.access.mayUse(home.plan, actor === undefined ? undefined : `team:${actor}`);
+
+  test('is the holder’s and a current use grantee’s alone', async () => {
+    const home = await sharedWith();
+    expect(await may(home, 'alice')).toBe(true);
+    expect(await may(home, 'bob')).toBe(true);
+    for (const actor of ['carol', 'admin', 'machine', 'removed', undefined])
+      expect(await may(home, actor), `${actor}`).toBe(false);
+    expect(await may(await sharedWith(['view']), 'bob')).toBe(false);
+  });
+
+  test('stops at the millisecond the grant expires', async () => {
+    const home = await sharedWith(['use'], 2_000);
+    home.clock.now = 1_999;
+    expect(await may(home, 'bob')).toBe(true);
+    home.clock.now = 2_000;
+    expect(await may(home, 'bob')).toBe(false);
+  });
+
+  test('stops when the grantee or the holder leaves', async () => {
+    const grantee = await sharedWith();
+    grantee.directory.delete('bob');
+    expect(await may(grantee, 'bob')).toBe(false);
+    const holder = await sharedWith();
+    holder.directory.delete('alice');
+    expect(await may(holder, 'bob')).toBe(false);
+  });
+
+  test.each([
+    [
+      'a revocation',
+      async (home: Awaited<ReturnType<typeof sharedWith>>) =>
+        home.access.revokeGrant(
+          home.directory.get('alice')!,
+          home.plan,
+          'team:bob',
+          async () => true,
+        ),
+    ],
+    [
+      'a disconnect',
+      async (home: Awaited<ReturnType<typeof sharedWith>>) => home.access.end(home.plan, HOME),
+    ],
+    [
+      'another sign-in',
+      async (home: Awaited<ReturnType<typeof sharedWith>>) =>
+        home.access.claim(home.plan, 'team:carol'),
+    ],
+  ])('sees %s that lands while the directory answers', async (_name, change) => {
+    const home = await sharedWith();
+    const asked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    home.lookups.hold = async (owner) => {
+      if (owner !== 'team:bob') return;
+      home.lookups.hold = undefined;
+      asked.resolve();
+      await release.promise;
+    };
+    const judging = may(home, 'bob');
+    await asked.promise;
+    await change(home);
+    release.resolve();
+    expect(await judging).toBe(false);
+  });
+});
+
+describe('the record', () => {
+  const alice = async (home: Awaited<ReturnType<typeof workspace>>) => home.directory.get('alice')!;
+  const make = (
+    home: Awaited<ReturnType<typeof workspace>>,
+    grantee: string,
+    expectedRevision: number | null = null,
+    current: () => Promise<boolean> = async () => true,
+  ) =>
+    home.access.createGrant(
+      home.directory.get('alice')!,
+      home.plan,
+      { grantee: `team:${grantee}`, permissions: ['use'], expiresAt: null, expectedRevision },
+      current,
+    );
+
+  test('two grants made at once are both kept', async () => {
+    const home = await workspace();
+    await Promise.all([make(home, 'bob'), make(home, 'carol')]);
+    expect(await home.access.listGrants(await alice(home), home.plan)).toHaveLength(2);
+  });
+
+  test('a revocation that lands during a replacement is not undone', async () => {
+    const home = await workspace();
+    const first = await make(home, 'bob');
+    const judged = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let asked = 0;
+    const replacing = home.access.createGrant(
+      await alice(home),
+      home.plan,
+      {
+        grantee: 'team:bob',
+        permissions: ['view'],
+        expiresAt: null,
+        expectedRevision: first.revision,
+      },
+      async () => {
+        asked += 1;
+        if (asked === 1) {
+          judged.resolve();
+          await release.promise;
+        }
+        return true;
+      },
+    );
+    await judged.promise;
+    await home.access.revokeGrant(await alice(home), home.plan, 'team:bob', async () => true);
+    release.resolve();
+    expect(await rejectionOf(replacing)).toMatchObject({ code: 'conflict' });
+    expect(await home.access.mayUse(home.plan, 'team:bob')).toBe(false);
+  });
+
+  test.each(['before', 'after'] as const)(
+    'a write that fails %s it lands is safe to repeat',
+    async (step) => {
+      const home = await workspace();
+      home.fault.write = step;
+      await rejectionOf(make(home, 'bob'));
+      await make(home, 'bob');
+      expect(await home.access.listGrants(await alice(home), home.plan)).toHaveLength(1);
+
+      home.fault.write = step;
+      await rejectionOf(
+        home.access.revokeGrant(await alice(home), home.plan, 'team:bob', async () => true),
+      );
+      await home.access.revokeGrant(await alice(home), home.plan, 'team:bob', async () => true);
+      expect(await home.access.mayUse(home.plan, 'team:bob')).toBe(false);
+
+      await make(home, 'bob');
+      home.fault.write = step;
+      await rejectionOf(home.access.end(home.plan, HOME));
+      await home.access.end(home.plan, HOME);
+      await home.access.claim(home.plan, 'team:alice');
+      expect(await home.access.mayUse(home.plan, 'team:bob')).toBe(false);
+    },
+  );
+
+  test('a disconnect takes no grant until the next sign-in, which revives none', async () => {
+    const home = await workspace();
+    await make(home, 'bob');
+    await home.access.end(home.plan, HOME);
+    expect(await rejectionOf(make(home, 'carol'))).toMatchObject({ code: 'unknown' });
+    await home.access.claim(home.plan, 'team:alice');
+    expect(await home.access.listGrants(await alice(home), home.plan)).toEqual([]);
+  });
+
+  test('a grant names a current person other than the holder', async () => {
+    const home = await workspace();
+    for (const grantee of ['alice', 'machine', 'stranger'])
+      expect(await rejectionOf(make(home, grantee)), grantee).toMatchObject({
+        code: 'unknown-member',
+      });
+  });
+
+  test('a session that changes during a grant or a read discards it', async () => {
+    const home = await workspace();
+    home.fault.writes = 0;
+    expect(await rejectionOf(make(home, 'bob', null, async () => false))).toMatchObject({
+      code: 'identity-changed',
+    });
+    expect(home.fault.writes).toBe(0);
+
+    const served = serve(home);
+    const at = `/host/connections/${home.plan}`;
+    // Every identification after the request's first answers another revision.
+    served.session.after = () => {
+      served.session.after = undefined;
+      home.directory.set('alice', { ...home.directory.get('alice')!, membershipRevision: 'r2' });
+    };
+    const read = await served.call('alice', 'GET', at);
+    expect(read.status).toBe(403);
+    expect(read.text).not.toContain(home.plan);
+  });
+
+  test('a membership that changes during a management request signs nothing out', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    served.session.after = () => {
+      served.session.after = undefined;
+      home.directory.set('alice', { ...home.directory.get('alice')!, membershipRevision: 'r2' });
+    };
+    expect((await served.call('alice', 'DELETE', `/host/connections/${home.plan}`)).status).toBe(
+      403,
+    );
+    expect(served.effects.signOuts).toBe(0);
+  });
+
+  test.each([
+    ['damaged', { version: 1, sequence: 0, owners: [], grants: [], extra: true }],
+    ['newer', { version: 2, grants: 'anything' }],
+  ])('a %s record grants nothing and is left as it is', async (_name, value) => {
+    const home = await workspace();
+    const held = await home.store.read(home.sharingKey);
+    await home.store.write(home.sharingKey, value, held?.revision);
+    home.fault.writes = 0;
+    expect(await rejectionOf(make(home, 'bob'))).toMatchObject({ code: 'unreadable' });
+    expect(await rejectionOf(home.access.claim(home.plan, 'team:bob'))).toMatchObject({
+      code: 'unreadable',
+    });
+    expect(await rejectionOf(home.access.end(home.plan, HOME))).toMatchObject({
+      code: 'unreadable',
+    });
+    expect(await rejectionOf(home.access.mayUse(home.plan, 'team:alice'))).toMatchObject({
+      code: 'unreadable',
+    });
+    const served = serve(home);
+    expect((await served.call('alice', 'GET', '/host/connections')).status).toBe(503);
+    expect(home.fault.writes).toBe(0);
+    expect(await stored(home)).toEqual(value);
+  });
+
+  test('holds identities and permissions, and no reference, key or address', async () => {
+    const home = await workspace();
+    await make(home, 'bob');
+    expect(JSON.stringify(await stored(home))).not.toContain(CANARY);
+    expect(Object.keys((await stored(home)) as object)).toEqual([
+      'version',
+      'sequence',
+      'owners',
+      'grants',
+    ]);
+  });
+
+  test('a failed write answers without the cause’s text', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    home.fault.write = 'before';
+    const failed = await served.call(
+      'alice',
+      'POST',
+      `/host/connections/${home.plan}/grants`,
+      grant('bob'),
+    );
+    expect(failed.status).toBe(500);
+  });
+
+  test('refuses a grant request it cannot read', async () => {
+    const home = await workspace();
+    const served = serve(home);
+    const at = `/host/connections/${home.plan}/grants`;
+    for (const body of [{}, grant('bob', []), { ...grant('bob'), owner: 'team:carol' }, 'text'])
+      expect((await served.call('alice', 'POST', at, body)).status).toBe(400);
+  });
+});
