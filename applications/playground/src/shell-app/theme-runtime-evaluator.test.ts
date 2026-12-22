@@ -2,11 +2,19 @@ import { buildThemeSources } from '@lostgradient/cinder/tokens/runtime';
 import { describe, expect, it } from 'bun:test';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
+import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { EvaluationGate } from './theme-draft-evaluation.ts';
-import type { ThemeContextId, ThemeEnvelope } from './theme-draft-types.ts';
+import {
+  editableState,
+  OVERRIDE_DOCUMENTS,
+  type ThemeContextId,
+  type ThemeEnvelope,
+} from './theme-draft-types.ts';
 import { applyEdit, createDraft, type DraftEdit } from './theme-draft.ts';
 import { createEnvelope } from './theme-envelope.ts';
+import { trustedThemeSources } from './theme-recipe-trust.ts';
 import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
+import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
 const ms = (value: number) => ({ $type: 'duration', $value: { value, unit: 'ms' } });
@@ -33,6 +41,33 @@ async function property(
 }
 
 describe('buildThemeSources', () => {
+  it('reuses immutable empty override documents per scope without sharing edited content', () => {
+    const first = envelopeWith();
+    const second = envelopeWith();
+    const initial = trustedThemeSources(first, 1);
+    const repeated = trustedThemeSources(second, 2);
+    const documents = Object.values(OVERRIDE_DOCUMENTS);
+    for (const path of documents) {
+      expect(repeated.documents[path]).toBe(initial.documents[path]);
+      expect(Object.isFrozen(initial.documents[path])).toBe(true);
+    }
+    expect(new Set(documents.map((path) => initial.documents[path])).size).toBe(documents.length);
+    expect(repeated.revision).toBe(2);
+    expect(repeated.resolver).toEqual(buildThemeSources(second, 2).resolver);
+    expect(repeated.documents).toEqual(buildThemeSources(second, 2).documents);
+    const edited = envelopeWith({
+      kind: 'set-override',
+      scope: 'light',
+      path: 'radius.medium',
+      node: px(3),
+    });
+    const editedSources = trustedThemeSources(edited, 3);
+    expect(editedSources.documents[OVERRIDE_DOCUMENTS.light]).toBe(edited.overrides.light);
+    expect(initial.documents[OVERRIDE_DOCUMENTS.light]).toEqual({});
+    expect(first.overrides.light).toEqual({});
+    expect(second.overrides.light).toEqual({});
+  });
+
   it('inserts each override document after the layer it overrides', () => {
     const sources = buildThemeSources(envelopeWith(), 4);
     const resolver = sources.resolver as {
@@ -178,4 +213,54 @@ describe('the runtime evaluator', () => {
     expect(accepted?.ok).toBe(true);
     expect(accepted?.revision).toBe(2);
   });
+});
+
+it('reuses the real proposal evaluation when applying and restoring the committed preview', async () => {
+  const runtime = createRuntimeEvaluator();
+  let evaluations = 0;
+  const controller = new ThemeBuilderController({
+    workbench: new ThemeWorkbenchState(),
+    persistence: null,
+    evaluator: {
+      evaluate(source, revision, context) {
+        if (source.id !== 'shipped') evaluations += 1;
+        return runtime.evaluate(source, revision, context);
+      },
+    },
+  });
+  try {
+    await controller.start();
+    const state = editableState(
+      envelopeWith({
+        kind: 'set-override',
+        scope: 'shared',
+        path: 'radius.medium',
+        node: px(9),
+      }),
+    );
+    evaluations = 0;
+    expect(await controller.previewState(state)).toBe(true);
+    expect(evaluations).toBe(1);
+    expect(await controller.commit({ kind: 'edit', label: 'Apply proposal', state })).toEqual({
+      ok: true,
+      changed: true,
+    });
+    expect(await controller.previewState(null)).toBe(true);
+    expect(evaluations).toBe(1);
+    expect(controller.draftValues.get('--cinder-radius-md')).toBe('9px');
+    expect(await controller.previewState(state)).toBe(true);
+    expect(evaluations).toBe(1);
+    const changed = editableState(
+      envelopeWith({
+        kind: 'set-override',
+        scope: 'shared',
+        path: 'radius.medium',
+        node: px(11),
+      }),
+    );
+    expect(await controller.previewState(changed)).toBe(true);
+    expect(evaluations).toBe(2);
+  } finally {
+    controller.stop();
+  }
 });

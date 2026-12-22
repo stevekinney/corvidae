@@ -19,7 +19,7 @@
       "id": "neutral-with-action",
       "title": "Neutral note with an action",
       "description": "A plain note that explains a state, with an icon and one link under the message.",
-      "code": "<script lang=\"ts\">\n  import { Callout, Link } from '@lostgradient/cinder';\n  import { Info } from '@lucide/svelte';\n</script>\n\n<Callout variant=\"neutral\" semantic=\"note\">\n  {#snippet icon()}\n    <Info size={16} />\n  {/snippet}\n  Gave up after 5 attempts. The check was never met.\n  {#snippet action()}\n    <Link href=\"/goals/draft-release-notes/attempts/5\">Open attempt 5</Link>\n  {/snippet}\n</Callout>\n"
+      "code": "<script lang=\"ts\">\n  import { Callout, Link } from '@lostgradient/cinder';\n  import Info from '@lucide/svelte/icons/info';\n</script>\n\n<Callout variant=\"neutral\" semantic=\"note\">\n  {#snippet icon()}\n    <Info size={16} />\n  {/snippet}\n  Gave up after 5 attempts. The check was never met.\n  {#snippet action()}\n    <Link href=\"/goals/draft-release-notes/attempts/5\">Open attempt 5</Link>\n  {/snippet}\n</Callout>\n"
     },
     {
       "id": "title-snippet",

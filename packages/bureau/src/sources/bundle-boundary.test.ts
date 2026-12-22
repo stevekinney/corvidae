@@ -14,25 +14,9 @@ import ts from 'typescript';
 const SOURCES_DIRECTORY = import.meta.dir;
 const ENTRY = resolvePath(SOURCES_DIRECTORY, '..', 'index.ts');
 
-function specifiersOf(filePath: string, source: string): string[] {
-  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
-  const specifiers: string[] = [];
-  function visit(node: ts.Node): void {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier !== undefined &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      specifiers.push(node.moduleSpecifier.text);
-    }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const argument = node.arguments[0];
-      if (argument !== undefined && ts.isStringLiteral(argument)) specifiers.push(argument.text);
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
-  return specifiers;
+function specifiersOf(source: string): string[] {
+  // The scanner includes type imports and dynamic imports without constructing a syntax tree.
+  return ts.preProcessFile(source, true, true).importedFiles.map(({ fileName }) => fileName);
 }
 
 /** The TypeScript file a relative specifier names, or `undefined` for a JSON or asset import. */
@@ -53,7 +37,7 @@ async function importClosure(entry: string): Promise<Set<string>> {
     const filePath = pending.pop();
     if (filePath === undefined || files.has(filePath)) continue;
     files.add(filePath);
-    for (const specifier of specifiersOf(filePath, await Bun.file(filePath).text())) {
+    for (const specifier of specifiersOf(await Bun.file(filePath).text())) {
       if (!specifier.startsWith('.')) continue;
       const resolved = await resolveLocal(filePath, specifier);
       if (resolved !== undefined) pending.push(resolved);
@@ -79,6 +63,17 @@ const BROWSER_EXCLUDED_SOURCES = [
 ] as const;
 
 describe('Bureau main entry — sources bundle boundary', () => {
+  test('follows runtime and type dependencies without treating comments as imports', () => {
+    const specifiers = specifiersOf(`
+      import type { Schema } from './schema';
+      export { load } from './loader';
+      type Source = import('./contract').Source;
+      const open = () => import('./dynamic');
+      // import './not-a-dependency';
+    `);
+    expect(specifiers).toEqual(['./schema', './loader', './contract', './dynamic']);
+  });
+
   test('reaches the contract types and SourceConflictError, and no directory or object source', async () => {
     const closure = await importClosure(ENTRY);
     expect(closure).toContain(ENTRY);

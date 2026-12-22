@@ -103,20 +103,19 @@ export function readersOf(
   properties: Readonly<Record<string, string>>,
   property: string,
 ): ReadonlySet<string> {
-  const closure = new Set<string>([property]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [name, value] of Object.entries(properties)) {
-      if (closure.has(name)) continue;
-      for (const match of value.matchAll(VARIABLE_READ)) {
-        if (closure.has(match[1]!)) {
-          closure.add(name);
-          grew = true;
-          break;
-        }
-      }
+  const readers = new Map<string, Set<string>>();
+  for (const [name, value] of Object.entries(properties)) {
+    for (const match of value.matchAll(VARIABLE_READ)) {
+      const referenced = match[1]!;
+      const dependents = readers.get(referenced) ?? new Set<string>();
+      dependents.add(name);
+      readers.set(referenced, dependents);
     }
+  }
+  const closure = new Set<string>([property]);
+  // Set iteration visits newly added readers too, once each, including cyclic references.
+  for (const referenced of closure) {
+    for (const reader of readers.get(referenced) ?? []) closure.add(reader);
   }
   return closure;
 }
@@ -204,6 +203,8 @@ type Plan = {
   affected: ContrastPairing[];
   /** Pairings measured before, keyed by id: a review stays a review, a pass must stay one. */
   before: Map<string, PairingResult>;
+  /** One search-local copy; candidates replace only their foreground property. */
+  properties: Record<string, string>;
 };
 
 function planFor(input: SearchInput): Plan {
@@ -221,7 +222,7 @@ function planFor(input: SearchInput): Plan {
       measureAffected(pairing, input.properties, input.theme),
     ]),
   );
-  return { affected, before };
+  return { affected, before, properties: { ...input.properties } };
 }
 
 /** Every affected pairing must pass; an advisory floor only must not regress. */
@@ -250,7 +251,8 @@ function evaluateCandidate(
   candidate: RemediationCandidate,
   collect: PairingResult[] | null,
 ): boolean {
-  const properties = { ...input.properties, [input.property]: candidateCss(candidate) };
+  const properties = plan.properties;
+  properties[input.property] = candidateCss(candidate);
   for (const pairing of plan.affected) {
     const result = measureAffected(pairing, properties, input.theme);
     if (!acceptable(result, plan.before.get(pairing.id), pairing.id === input.findingPairingId)) {
@@ -279,11 +281,12 @@ function bestAlone(
   input: SearchInput,
   points: readonly RemediationCandidate[],
   pairing: ContrastPairing,
+  properties: Record<string, string>,
 ): Blocker {
   const required = requiredFor(pairing);
   let best: number | null = null;
   for (const candidate of points) {
-    const properties = { ...input.properties, [input.property]: candidateCss(candidate) };
+    properties[input.property] = candidateCss(candidate);
     const result = measureAffected(pairing, properties, input.theme);
     if (result.ratio !== null && (best === null || result.ratio > best)) best = result.ratio;
   }
@@ -334,7 +337,9 @@ export function searchForeground(input: SearchInput): SearchResult {
   }
   if (best === null) {
     const points = probePoints(input, original);
-    const blockers = plan.affected.map((pairing) => bestAlone(input, points, pairing));
+    const blockers = plan.affected.map((pairing) =>
+      bestAlone(input, points, pairing, plan.properties),
+    );
     return {
       ok: false,
       reason: 'no-candidate',

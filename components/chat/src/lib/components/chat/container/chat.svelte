@@ -1048,12 +1048,9 @@
     onRollback?.(rollbackMessageId);
     rollbackMessageId = null;
   }
-  let hasMounted = $state(false);
-  $effect(() => {
-    hasMounted = true;
-  });
-
-  const isVirtualized = $derived(virtualized && hasMounted && messages.length > 0);
+  // Estimated sizes and the initial viewport height give SSR and the first client render the
+  // same bounded window. Measurements refine it after mount without rendering every row first.
+  const isVirtualized = $derived(virtualized && messages.length > 0);
   const timelineResetIdentity = $derived(
     `${conversationId}:${isVirtualized ? 'virtualized' : 'full'}`,
   );
