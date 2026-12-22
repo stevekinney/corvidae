@@ -77,7 +77,7 @@ export const subscriptionDirect = modelEvent(1, 'committed', {
 });
 
 /** A subscription through a harness: the harness gave estimates and no quota. */
-export const subscriptionHarness = modelEvent(2, 'committed', {
+const subscriptionHarness = modelEvent(2, 'committed', {
   provider: 'fixture-provider',
   model: 'fixture-model',
   outcome: 'succeeded',
@@ -115,7 +115,7 @@ export const byokDirect = modelEvent(3, 'committed', {
 });
 
 /** A person's own key through a harness, before the call finished. */
-export const byokHarness = modelEvent(4, 'provisional', {
+const byokHarness = modelEvent(4, 'provisional', {
   provider: 'fixture-provider',
   model: 'fixture-model',
   outcome: 'started',
@@ -168,7 +168,7 @@ export const platformHarness = modelEvent(6, 'committed', {
 });
 
 /** A local model, called directly: nothing is billed. */
-export const localDirect = modelEvent(7, 'committed', {
+const localDirect = modelEvent(7, 'committed', {
   provider: 'fixture-local',
   model: 'fixture-model',
   outcome: 'succeeded',
