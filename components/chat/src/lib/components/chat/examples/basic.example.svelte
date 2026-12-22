@@ -12,16 +12,17 @@
     createConversation,
   } from '@lostgradient/chat';
 
-  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  let { mountIdPrefix, loading = false }: { mountIdPrefix?: string; loading?: boolean } = $props();
   const uid = $props.id();
   let chatId = $derived(`${mountIdPrefix ?? uid}-chat`);
 
   // `id` below is the conversation snapshot's data key — it never reaches a DOM
   // element id (Chat derives every rendered id from its `id` prop, scoped above
   // as `chatId`), so it needs no mount-prefix scoping.
+  const empty = createConversation({ id: 'basic-chat' });
   let conversation = $state(
     appendAssistantMessage(
-      appendUserMessage(createConversation({ id: 'basic-chat' }), 'Can you summarize this plan?'),
+      appendUserMessage(empty, 'Can you summarize this plan?'),
       `The plan is ready to implement.
 
 1. Port the component surface.
@@ -36,5 +37,10 @@
 </script>
 
 <div style="height: 34rem;">
-  <Chat id={chatId} {conversation} capabilities={{ attachments: false }} onSubmit={handleSubmit} />
+  <Chat
+    id={chatId}
+    conversation={loading ? empty : conversation}
+    capabilities={{ attachments: false }}
+    onSubmit={handleSubmit}
+  />
 </div>

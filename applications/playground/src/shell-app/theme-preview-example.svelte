@@ -13,20 +13,22 @@
     prefix: string;
     /** Show the example's own title above it, as a component's list of examples does. */
     titled?: boolean;
+    /** An example can mount its controls before displaying its data. */
+    loading?: boolean;
   };
-  let { id, prefix, titled = false }: Props = $props();
+  let { id, prefix, titled = false, loading }: Props = $props();
 
-  const loading = $derived(loadPreviewExample(id));
+  const example = $derived(loadPreviewExample(id));
 </script>
 
 <div class="example" data-example={id}>
-  {#await loading then loaded}
+  {#await example then loaded}
     {@const Example = loaded.component}
     {#if titled}
       <h2 class="example__title">{loaded.title ?? id}</h2>
     {/if}
     <svelte:boundary>
-      <Example mountIdPrefix={prefix} />
+      <Example mountIdPrefix={prefix} {...loading ? { loading } : {}} />
       {#snippet failed()}
         <p class="example__problem" role="alert">The {id} example could not be shown.</p>
       {/snippet}

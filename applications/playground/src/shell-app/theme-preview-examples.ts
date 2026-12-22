@@ -17,7 +17,7 @@ import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
  * Each import is its own chunk, fetched when an example is first shown.
  */
 
-type PreviewExample = Component<{ mountIdPrefix?: string }>;
+type PreviewExample = Component<{ mountIdPrefix?: string; loading?: boolean }>;
 
 export type PreviewExampleComponent = {
   /** Kebab-case component name, as in `components/<name>/`. */

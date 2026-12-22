@@ -93,11 +93,15 @@
   });
 </script>
 
-{#snippet chat(showExample: boolean)}
+{#snippet chat(phase: 'picker' | 'composer' | 'conversation')}
   <ChatPreview examples={chatStates}>
     {#snippet children(scenario)}
-      {#if showExample}
-        <Example id={`chat/${scenario}`} prefix={`preview-chat-${scenario}`} />
+      {#if phase !== 'picker'}
+        <Example
+          id={`chat/${scenario}`}
+          prefix={`preview-chat-${scenario}`}
+          loading={phase === 'composer'}
+        />
       {/if}
     {/snippet}
   </ChatPreview>
@@ -113,7 +117,7 @@
     {:else}
       <h1 class="scene-title">{selection.title}</h1>
       {#if selection.id === 'component:chat'}
-        {@render chat(true)}
+        {@render chat('conversation')}
       {:else if selection.kind === 'component'}
         {#if matrix !== null}
           <Matrix

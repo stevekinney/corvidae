@@ -69,15 +69,21 @@
 
   import Example from './theme-preview-example.svelte';
 
-  let { chat, onShown }: { chat: Snippet<[boolean]>; onShown?: (() => void) | undefined } =
-    $props();
+  let {
+    chat,
+    onShown,
+  }: {
+    chat: Snippet<['picker' | 'composer' | 'conversation']>;
+    onShown?: (() => void) | undefined;
+  } = $props();
   let filtered = $state(true);
 
-  const lastStage = 10;
+  const lastStage = 11;
   let stage = $state(0);
   onMount(() => {
     let active = true;
     void (async () => {
+      // The picker, composer, and history each get a separate turn before dashboard layout.
       for (let next = 1; next <= lastStage; next += 1) {
         if (!active) return;
         stage = next;
@@ -125,21 +131,21 @@
     </div>
   {/if}
 
-  {#if stage >= 3}
+  {#if stage >= 4}
     <div class="everything__band">
       {@render examples(EVERYTHING_EXAMPLES.overview)}
     </div>
   {/if}
 
-  {#if stage >= 4}
+  {#if stage >= 5}
     <div class="everything__columns">
       <div class="everything__main">
         {@render examples(EVERYTHING_EXAMPLES.activity.slice(0, 1))}
-        {#if stage >= 5}
+        {#if stage >= 6}
           {@render examples(EVERYTHING_EXAMPLES.activity.slice(1))}
         {/if}
       </div>
-      {#if stage >= 5}
+      {#if stage >= 6}
         <div class="everything__aside">
           <DescriptionList
             items={[
@@ -160,7 +166,7 @@
     </div>
   {/if}
 
-  {#if stage >= 6}
+  {#if stage >= 7}
     <section class="everything__section" aria-labelledby="everything-settings">
       <h2 id="everything-settings">Settings</h2>
       <!--
@@ -192,7 +198,7 @@
     </section>
   {/if}
 
-  {#if stage >= 7}
+  {#if stage >= 8}
     <section class="everything__section" aria-labelledby="everything-controls">
       <h2 id="everything-controls">Actions</h2>
       <div class="everything__flow">
@@ -206,7 +212,7 @@
     </section>
   {/if}
 
-  {#if stage >= 8}
+  {#if stage >= 9}
     <section class="everything__section" aria-labelledby="everything-feedback">
       <!-- Not "Status": the segmented control above already carries that word as its label. -->
       <h2 id="everything-feedback">Messages and progress</h2>
@@ -246,16 +252,15 @@
     </section>
   {/if}
 
-  <!-- Start Chat with the header. The transcript measures its own scroll position on mount,
-       so give it the next turn before the rest of the page needs layout. -->
+  <!-- The transcript measures its own scroll position when its messages arrive. -->
   {#if stage >= 1}
     <section class="everything__section" aria-labelledby="everything-chat">
       <h2 id="everything-chat">Chat</h2>
-      <div>{@render chat(stage >= 2)}</div>
+      <div>{@render chat(stage === 1 ? 'picker' : stage === 2 ? 'composer' : 'conversation')}</div>
     </section>
   {/if}
 
-  {#if stage >= 9}
+  {#if stage >= 10}
     <section class="everything__section" aria-labelledby="everything-overlays">
       <h2 id="everything-overlays">Overlays, shown open</h2>
       <div class="overlays" inert data-testid="everything-overlays">
@@ -282,7 +287,7 @@
     </section>
   {/if}
 
-  {#if stage >= 10}
+  {#if stage >= 11}
     <section class="everything__section" aria-labelledby="everything-writing">
       <h2 id="everything-writing">Writing</h2>
       <div class="everything__grid">

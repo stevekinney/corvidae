@@ -141,12 +141,17 @@ test.describe('loading the theme builder', () => {
     // Record the page at the moment the cover goes, before any later frame could fill it in.
     await page.addInitScript(() => {
       if (!location.pathname.endsWith('/theme-builder/preview')) return;
-      const record = window as unknown as { __atReveal?: unknown[] };
+      const record = window as unknown as { __atReveal?: unknown[]; chatRolesAtReveal?: string[] };
       const observer = new MutationObserver(() => {
         if (document.querySelector('[data-testid="preview-cover"]') !== null) return;
         if (document.querySelector('main.stage') === null) return;
         observer.disconnect();
         const examples = [...document.querySelectorAll<HTMLElement>('.example')];
+        record.chatRolesAtReveal = [
+          ...document.querySelectorAll<HTMLElement>(
+            '.cinder-chat .chat-message-wrapper[data-role]',
+          ),
+        ].map((message) => message.dataset['role']!);
         record.__atReveal = examples.map((example) => ({
           id: example.dataset['example'],
           drawn: example.childElementCount > 0,
@@ -168,6 +173,11 @@ test.describe('loading the theme builder', () => {
     const shown = await page.locator('.example').count();
     expect(atReveal!.length).toBe(shown);
     expect(atReveal!.filter((example) => !example.drawn).map((example) => example.id)).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { chatRolesAtReveal: string[] }).chatRolesAtReveal,
+      ),
+    ).toEqual(['user', 'assistant']);
   });
 
   for (const width of [1280, 375, 320]) {
