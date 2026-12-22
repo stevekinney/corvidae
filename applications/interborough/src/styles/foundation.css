@@ -653,7 +653,7 @@
 .weft-notification-panel__item-title {
   display: block;
   font-size: var(--cinder-text-base);
-  line-height: 20px;
+  line-height: max(20px, 1.4em);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -666,7 +666,7 @@
 .weft-notification-panel__item-detail {
   display: block;
   font-size: var(--cinder-text-xs);
-  line-height: 18px;
+  line-height: max(18px, 1.4em);
   color: var(--cinder-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -674,7 +674,7 @@
 .weft-notification-panel__item-time {
   flex: none;
   font-size: var(--cinder-text-xs);
-  line-height: 20px;
+  line-height: max(20px, 1.4em);
   color: var(--cinder-text-secondary);
   white-space: nowrap;
 }
