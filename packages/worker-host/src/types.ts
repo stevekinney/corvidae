@@ -1,8 +1,13 @@
 import type {
   WorkerAuthorityCheck,
+  WorkerEngineAdapter,
+  WorkerHeartbeat,
   WorkerPairingCommand,
   WorkerPairingStatus,
+  WorkerRefusal,
+  WorkerRegistrationRequest,
 } from '@lostgradient/backchannel/worker-contracts';
+import type { RuntimeTimers } from '@lostgradient/lifecycle';
 import type { Storage } from '@lostgradient/storage';
 
 /** A machine credential. `keyId` is a public handle; `secret` never leaves the two ports below. */
@@ -150,4 +155,86 @@ export type WorkerHostSession = Readonly<{
   currentAuthority(): WorkerHostAuthority;
   /** Reads storage and the controller again, then answers. */
   revalidate(): Promise<WorkerHostAuthority>;
+}>;
+
+/** What the control link tells the host between its answers. */
+export type WorkerControlEvents = Readonly<{
+  /** This connection is gone. A closed or replaced connection's report is ignored. */
+  disconnected(): void;
+}>;
+
+/** One open connection to the control plane. Every answer is untrusted and parsed by the host. */
+export type WorkerControlConnection = Readonly<{
+  register(request: WorkerRegistrationRequest): Promise<unknown>;
+  heartbeat(report: WorkerHeartbeat): Promise<unknown>;
+  close(): void;
+}>;
+
+/** How registration and heartbeats travel. It carries no task: delivery is `host.deliver`. */
+export type WorkerControlLink = Readonly<{
+  connect(events: WorkerControlEvents): Promise<WorkerControlConnection>;
+}>;
+
+export type WorkerHostConfiguration = Readonly<{
+  /** The most Activities that run at once. The control plane may assign fewer. */
+  slots: number;
+  /** The Activity names this installation permits. Only those the adapter also hosts register. */
+  activities: readonly string[];
+  /** The first reconnect delay; each failure doubles it. Defaults to one second. */
+  reconnectBaseMilliseconds?: number;
+  /** The longest reconnect delay. Defaults to 30 seconds. */
+  reconnectMaximumMilliseconds?: number;
+  /** How long one connect and registration may take. Defaults to 30 seconds. */
+  acknowledgementTimeoutMilliseconds?: number;
+  /**
+   * The longest gap between heartbeats, whatever the control plane assigns. Keep it below the
+   * binding's revalidation window. Defaults to 30 seconds.
+   */
+  maximumHeartbeatMilliseconds?: number;
+}>;
+
+export type WorkerHostPorts = Readonly<{
+  /** The enrollment binding. The host opens one session for its whole life. */
+  binding: Readonly<{
+    open(): Promise<WorkerBindingRefusal | Readonly<{ ok: true; session: WorkerHostSession }>>;
+    status(): Promise<WorkerBindingStatus>;
+  }>;
+  adapter: WorkerEngineAdapter;
+  link: WorkerControlLink;
+  timers: RuntimeTimers;
+}>;
+
+/**
+ * `connecting` has no acknowledged registration, `registered` has one but no current heartbeat,
+ * and only `admitting` takes work.
+ */
+export type WorkerHostState = 'connecting' | 'registered' | 'admitting' | 'draining' | 'stopped';
+
+/**
+ * How one delivery ended. `refused` and `cancelled` never invoked the Activity. `unknown` was
+ * invoked and abandoned or aborted, so it may or may not have taken effect.
+ */
+export type WorkerDeliveryResult =
+  | Readonly<{ outcome: 'refused'; refusal: WorkerRefusal }>
+  | Readonly<{ outcome: 'cancelled' | 'completed' | 'failed' | 'unknown' }>;
+
+/**
+ * What the adapter's `drain` had done when the host stopped. `unfinished` means the host stopped
+ * first: at the deadline, on `stop`, or because it lost its authority.
+ */
+export type WorkerDrainResult = Readonly<{ adapter: 'drained' | 'failed' | 'unfinished' }>;
+
+export type WorkerHostStatus = Readonly<{
+  state: WorkerHostState;
+  /** Not stopped, and the adapter's last registration or heartbeat callback succeeded. */
+  healthy: boolean;
+  /** Would take new work now, if a slot is free. */
+  ready: boolean;
+  /** Installed, permitted and accepted by the control plane. */
+  activities: readonly string[];
+  /** Declared by the adapter and granted by the control plane. */
+  capabilities: readonly string[];
+  /** Slots held, by admissions in progress and running Activities. */
+  inFlight: number;
+  slots: number;
 }>;

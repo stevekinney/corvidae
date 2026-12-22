@@ -31,6 +31,11 @@ export type HostWorkspaceAuthentication = {
   /** Resolve current members in the one workspace bound to this host's storage. */
   readonly workspace: WorkspaceMembershipOptions;
   /**
+   * The scopes a member holds in hosted mode (`--hosted`, COR-2273), which needs it, as shared
+   * browser sign-in needs its own. Unused otherwise.
+   */
+  readonly scopes?: ((membership: WorkspaceMembership) => Promise<readonly string[]>) | undefined;
+  /**
    * Whether this member can share memory with another eligible owner. The directory keeps owner
    * identities private; a missing or failed answer hides the action.
    */

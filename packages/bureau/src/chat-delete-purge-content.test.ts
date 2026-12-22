@@ -28,7 +28,7 @@ import { createMockEmbedder, createTestEmbedders } from '@lostgradient/memory/te
 import { createBureau } from './create-bureau';
 import { notificationOutboxKey } from './notifications/notification-outbox';
 import { createDurableAssetStorage } from './assets/storage';
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { createBureauHandler } from './http/create-bureau-handler.ts';
@@ -108,10 +108,13 @@ const OPERATOR = 'api-key:operator';
 const disposables: Bureau[] = [];
 const fixtures: BureauStorageFixture[] = [];
 
-afterEach(async () => {
-  for (const bureau of disposables.splice(0)) await bureau.dispose();
-  for (const fixture of fixtures.splice(0)) await fixture.dispose();
-});
+async function disposeWorlds() {
+  try {
+    for (const bureau of disposables.splice(0)) await bureau.dispose();
+  } finally {
+    for (const fixture of fixtures.splice(0)) await fixture.dispose();
+  }
+}
 
 /** Every key of the store with its value read as text, so a sentinel is found anywhere. */
 async function scan(fixture: BureauStorageFixture): Promise<Map<string, string>> {
@@ -697,7 +700,12 @@ function allSentinels(...chats: Sentinels[]): [name: string, value: string][] {
 }
 
 describe('contexts.delete purges every content-bearing feature of a chat (COR-1934)', () => {
-  it('leaves none of the deleted chats’ sentinels anywhere in the store, and every one of another chat’s', async () => {
+  afterAll(disposeWorlds);
+
+  const secretKeys = (entries: Map<string, string>) =>
+    [...entries.keys()].filter((key) => key.startsWith('bureau-secret-answer:v1:'));
+
+  async function populate() {
     const world = await openWorld();
     const doomed: Chat[] = [
       await useEveryFeature(world, 'approval', 'DoomedA'),
@@ -762,8 +770,6 @@ describe('contexts.delete purges every content-bearing feature of a chat (COR-19
 
     // The sealed answers of the two question chats are stored, one record each, and the plaintext
     // of neither is anywhere.
-    const secretKeys = (entries: Map<string, string>) =>
-      [...entries.keys()].filter((key) => key.startsWith('bureau-secret-answer:v1:'));
     expect(secretKeys(before)).toHaveLength(2);
     expect(holding(before, secretOf('DoomedQ'))).toEqual([]);
     expect(holding(before, secretOf('KeptQ'))).toEqual([]);
@@ -771,6 +777,22 @@ describe('contexts.delete purges every content-bearing feature of a chat (COR-19
     // The file only the second doomed chat held: its record is all that remains of it afterwards.
     const [unsharedAssetId] = assetIdsHolding(before, doomed[1]!.sentinels['fileBytes']!);
     expect(unsharedAssetId).toBeDefined();
+
+    return { world, doomed, kept, before, sharedAssetId };
+  }
+
+  // The first case to run pays for the real sends and checks every precondition. The snapshot
+  // is independent of the live store, so the population check also works after deletion.
+  let populated: ReturnType<typeof populate> | undefined;
+  const populatedWorld = () => (populated ??= populate());
+
+  it('populates every content-bearing feature across six distinct chats', async () => {
+    const { doomed, kept } = await populatedWorld();
+    expect(new Set([...doomed, ...kept].map((chat) => chat.ids.contextId)).size).toBe(6);
+  });
+
+  it('leaves none of the deleted chats’ sentinels anywhere in the store, and every one of another chat’s', async () => {
+    const { world, doomed, kept, before, sharedAssetId } = await populatedWorld();
 
     for (const chat of doomed) await world.bureau.contexts.delete(chat.task.contextId);
     await world.bureau.maintain();
@@ -834,6 +856,8 @@ describe('contexts.delete purges every content-bearing feature of a chat (COR-19
 });
 
 describe('what a chat delete leaves to others (COR-1934)', () => {
+  afterEach(disposeWorlds);
+
   it('never deletes an asset another principal owns that the chat only read', async () => {
     const world = await openWorld();
     const assets = world.bureau.assets!;
@@ -904,6 +928,8 @@ describe('what a chat delete leaves to others (COR-1934)', () => {
 });
 
 describe('the hook deliveries and owner notifications of a deleted chat (COR-1953)', () => {
+  afterEach(disposeWorlds);
+
   it('cancels a delivery still to be sent, so the deleted chat’s events are not delivered afterwards', async () => {
     // Every request is refused, so each delivery waits for its retry: pending, with an attempt made.
     const backoff = createManualSleep();
