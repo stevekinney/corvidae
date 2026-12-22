@@ -31,6 +31,22 @@ import {
 
 const homes = useThrowawayHomes();
 
+describe('the Bungalow adapters without a home (COR-3240)', () => {
+  // A host that loads Bungalow optionally and finds it absent has no home to pass.
+  const absent = undefined as unknown as BungalowCredentialHome;
+
+  test('refuse at construction, naming the package that opens a home', () => {
+    for (const build of [
+      () => createBungalowRecordStore(absent),
+      () => createBungalowLegacyReader(absent, LEGACY),
+    ]) {
+      expect(build).toThrow(
+        'This adapter needs an open home from the optional @lostgradient/bungalow package. Install it and pass the home it opens.',
+      );
+    }
+  });
+});
+
 const OWNER = 'original-owner';
 /** The one connection the old fixture held, with the host's attestation that the old store is quiet. */
 const LEGACY = {
