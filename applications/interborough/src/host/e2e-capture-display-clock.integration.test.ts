@@ -57,11 +57,7 @@ test('a refund approval and a delegation to Codex show only the held time', asyn
       port: 0,
       extraAgents: {
         agents: {
-          [CODEX_DELEGATION_AGENT]: codexDelegationAgent(
-            () => started.bureau,
-            root,
-            displayClock,
-          ),
+          [CODEX_DELEGATION_AGENT]: codexDelegationAgent(() => started.bureau, root, displayClock),
         },
       },
     });

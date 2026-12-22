@@ -20,7 +20,7 @@ async function member(browser: Browser, key: string): Promise<BrowserContext> {
     baseURL: E2E_CHAT_SHARING_URL,
     extraHTTPHeaders: { 'x-api-key': key },
     reducedMotion: 'reduce',
-    timezoneId: clock?.timeZone,
+    ...(clock === undefined ? {} : { timezoneId: clock.timeZone }),
   });
   if (clock !== undefined) await context.clock.setFixedTime(clock.now);
   return context;
