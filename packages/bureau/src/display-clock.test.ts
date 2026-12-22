@@ -656,7 +656,8 @@ describe('a review on a display clock', () => {
       try {
         const { review } = await askToCharge(world);
         const readAt = world.runtime.clock.now();
-        expect((await peer.bureau.reviews.get(review.id))?.status).toBe('pending');
+        const read = await peer.bureau.reviews.get(review.id);
+        expect(read?.status).toBe('pending');
         world.runtime.setTime(readAt + 30_000);
         await peer.bureau.reviews.resolve({
           id: review.id,
