@@ -228,40 +228,37 @@ async function call(host: Host, actor: string, method: string, params: unknown) 
   return { status: response.status, text: await response.text() };
 }
 
-test('the connection routes show and change nothing for a caller with no connection of its own', async () => {
+/** The operations this host contributes to the Bureau's catalog, each with params naming nothing. */
+const connectionId = 'connection-guessed';
+const grantee = 'workspace-a:bob';
+const CONNECTION_OPERATIONS = [
+  ['interborough.connections.list', {}],
+  ['interborough.connections.get', { connectionId }],
+  ['interborough.connections.authorize', { connectionId }],
+  [
+    'interborough.connections.disconnect',
+    { connectionId, operationId: 'guessed', expectedRevision: null },
+  ],
+  ['interborough.connections.grants.list', { connectionId }],
+  ['interborough.connections.grants.create', { connectionId, grantee, permissions: ['use'] }],
+  ['interborough.connections.grants.revoke', { connectionId, grantee }],
+] as const;
+
+test('the connection operations show and change nothing for a caller with no connection of its own', async () => {
   const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
-  const guessed = '/host/connections/connection-guessed';
-  const routes = [
-    ['GET', '/host/connections'],
-    ['GET', guessed],
-    ['DELETE', guessed],
-    ['POST', `${guessed}/authorize`],
-    ['GET', `${guessed}/grants`],
-    ['POST', `${guessed}/grants`],
-    ['DELETE', `${guessed}/grants/workspace-a%3Abob`],
-  ] as const;
-  expect(
-    a.host.routeInventory.filter((entry) => entry.key.includes(' /host/connections')),
-  ).toHaveLength(routes.length);
   for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
-    for (const [method, path] of routes) {
-      const response = await fetch(new URL(path, a.host.url), {
-        method,
-        headers: { 'x-api-key': actor, origin: a.host.url.origin },
-        ...(method === 'POST'
-          ? { body: JSON.stringify({ grantee: 'workspace-a:bob', permissions: ['use'] }) }
-          : {}),
-      });
-      const text = await response.text();
+    for (const [method, params] of CONNECTION_OPERATIONS) {
+      const { status, text } = await call(a.host, actor, method, params);
+      const cell = `${method} ${actor}`;
       if (actor === 'foreign' || actor === 'removed') {
-        expect(response.status, `${method} ${path} ${actor}`).toBe(403);
+        expect(status, cell).toBe(403);
         expect(text).toBe('Workspace membership required');
-      } else if (path === '/host/connections') {
-        expect(response.status, actor).toBe(200);
-        expect(text).toBe('{"connections":[]}');
+      } else if (method === 'interborough.connections.list') {
+        expect(JSON.parse(text), cell).toMatchObject({ result: { connections: [] } });
       } else {
-        expect(response.status, `${method} ${path} ${actor}`).toBe(404);
-        expect(text).toBe('{"error":"unknown"}');
+        expect(JSON.parse(text), cell).toMatchObject({
+          error: { data: { weftCode: 'NotFound' } },
+        });
       }
       expect(text).not.toContain('workspace-a-secret');
     }
@@ -281,9 +278,10 @@ test('two authenticated workspaces share definition names without sharing privat
   expect(new Set(aRoutes.map((entry) => entry.key)).size).toBe(aRoutes.length);
   const bureau = aRoutes.find((entry) => entry.key === '* /bureau/*');
   if (bureau?.children === undefined) throw new Error('Bureau inventory is missing');
-  const operations = WORKSPACE_CONFORMANCE_GROUPS.flatMap((group) =>
-    group.operations.map(([name]) => name),
-  );
+  const operations: string[] = [
+    ...WORKSPACE_CONFORMANCE_GROUPS.flatMap((group) => group.operations.map(([name]) => name)),
+    ...CONNECTION_OPERATIONS.map(([name]) => name),
+  ];
   expect(
     bureau.children
       .filter((entry) => entry.kind === 'operation')
@@ -533,21 +531,14 @@ test('two authenticated workspaces share definition names without sharing privat
     (entry) => entry.resourceClass === 'private-owned' && !entry.delegated,
   );
   expect(privateRoutes.map((entry) => entry.key).toSorted()).toEqual([
-    'DELETE /host/connections/:id',
-    'DELETE /host/connections/:id/grants/:grantee',
     'GET /api/v1/principal',
     'GET /host/api-keys/access',
     'GET /host/connected-apps/access',
-    'GET /host/connections',
-    'GET /host/connections/:id',
-    'GET /host/connections/:id/grants',
     'GET /settings/api-keys',
     'GET /settings/connected-apps',
     'HEAD /settings/api-keys',
     'HEAD /settings/connected-apps',
     'POST /host/connected-apps/jsonrpc',
-    'POST /host/connections/:id/authorize',
-    'POST /host/connections/:id/grants',
     'POST /host/plugins/:name/apps/:app/tool-calls',
   ]);
   const hostProjectionConformance = new Map<string, string>();

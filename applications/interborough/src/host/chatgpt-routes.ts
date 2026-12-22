@@ -25,6 +25,8 @@ import {
   ChatgptUnavailableError,
   type ChatgptPlan,
 } from './chatgpt-plan.ts';
+import { ConnectionRefusedError } from './connection-access.ts';
+import { refusal } from './connection-routes.ts';
 import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 
 /** The route that reports the plan and signs out of it. */
@@ -45,6 +47,8 @@ async function respond(
   try {
     return Response.json(await work(), { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
+    // The connection gate judges a sign-out again as it writes (`connection-access.ts`).
+    if (error instanceof ConnectionRefusedError) return refusal(error.code);
     if (error instanceof ChatgptUnavailableError) {
       return Response.json(
         { error: 'locked', reason: error.reason, message: error.message },
@@ -94,7 +98,10 @@ async function respond(
 
 /** The routes to merge into the host's `routes`. Each runs the guard first. */
 export function chatgptRoutes(
-  plan: Pick<ChatgptPlan, 'status' | 'startSignIn' | 'signInPage' | 'cancelSignIn' | 'signOut'>,
+  plan: Pick<ChatgptPlan, 'status' | 'startSignIn' | 'signInPage' | 'cancelSignIn'> & {
+    /** Told which request asked, for a host that judges its caller. */
+    readonly signOut: (request: Request) => ReturnType<ChatgptPlan['signOut']>;
+  },
   refuse: Refuse,
   log?: (message: string) => void,
 ) {
@@ -103,7 +110,7 @@ export function chatgptRoutes(
       GET: (request: Request) =>
         refuse(request) ?? respond(() => plan.status(), 'GET', HOST_CHATGPT_ROUTE, log),
       DELETE: (request: Request) =>
-        refuse(request) ?? respond(() => plan.signOut(), 'DELETE', HOST_CHATGPT_ROUTE, log),
+        refuse(request) ?? respond(() => plan.signOut(request), 'DELETE', HOST_CHATGPT_ROUTE, log),
     },
     [HOST_CHATGPT_SIGN_IN_ROUTE]: {
       GET: (request: Request) =>

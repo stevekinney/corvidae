@@ -3,6 +3,7 @@
  * and registry of `@lostgradient/model-connections`, with a member directory and a plan that counts
  * what reaches them. The record is a one-way door, so its failure cases run here too.
  */
+import { createOperationHandler, principalFromApiKey } from '@lostgradient/backchannel';
 import type { WorkspaceMembership } from '@lostgradient/bureau';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
@@ -16,7 +17,8 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { createConnectionAccess, type ConnectionAccess } from './connection-access.ts';
-import { connectionRoutes, guardPlanRoutes } from './connection-routes.ts';
+import { connectionOperations } from './connection-operations.ts';
+import { guardPlanRoutes } from './connection-routes.ts';
 
 const WORKSPACE = 'workspace-1';
 const HOME = 'anonymous:local';
@@ -119,42 +121,100 @@ async function workspace(options: { shared?: boolean; workspaceId?: string } = {
   return { access, store, plan, key, directory, clock, fault, lookups, sharingKey, registry };
 }
 
-/** The routes over one workspace, counting what reaches the plan and the providers. */
+/**
+ * What a test's `METHOD path` shorthand calls: the connection operation and its input, or
+ * `undefined` for a plan settings route.
+ */
+function operationOf(method: string, path: string, body: unknown) {
+  const [, , collection, id, part, grantee] = path.split('/');
+  if (collection !== 'connections') return undefined;
+  const connectionId = id;
+  const name = (suffix: string) => `interborough.connections.${suffix}`;
+  if (id === undefined) return { method: name('list'), params: {} };
+  if (part === 'authorize') return { method: name('authorize'), params: { connectionId } };
+  if (part === 'grants' && grantee !== undefined)
+    return {
+      method: name('grants.revoke'),
+      params: { connectionId, grantee: decodeURIComponent(grantee) },
+    };
+  if (part === 'grants')
+    return method === 'GET'
+      ? { method: name('grants.list'), params: { connectionId } }
+      : {
+          method: name('grants.create'),
+          params: typeof body === 'object' ? { ...body, connectionId } : body,
+        };
+  return method === 'GET'
+    ? { method: name('get'), params: { connectionId } }
+    : {
+        method: name('disconnect'),
+        params: { connectionId, operationId: 'operation-1', expectedRevision: 'revision-1' },
+      };
+}
+
+const FAULT_STATUSES: Readonly<Record<string, number>> = {
+  InvalidParams: 400,
+  Forbidden: 403,
+  NotFound: 404,
+  Conflict: 409,
+  Unavailable: 503,
+};
+
+/**
+ * The connection operations on a catalog handler and the guarded plan routes, over one workspace,
+ * counting what reaches the plan and the providers.
+ */
 function serve(
   home: Awaited<ReturnType<typeof workspace>>,
-  guards: { refuse?: () => Response; refuseWrites?: () => Response } = {},
+  guards: { refuseWrites?: () => Response } = {},
 ) {
   const effects = { signIns: 0, signOuts: 0, providerDisconnects: 0 };
+  const removedBy: string[] = [];
   const session: {
     after: (() => void) | undefined;
     reading: (() => Promise<void>) | undefined;
   } = { after: undefined, reading: undefined };
-  const member = async (request: Request) => {
+  const identified = (request: Request) => {
     const found = home.directory.get(request.headers.get('x-actor') ?? '');
     // Whatever changes a session does so after the request was first identified.
     session.after?.();
-    return found ?? new Response('Workspace membership required', { status: 403 });
+    return found;
   };
-  const refuse = () => undefined;
-  const options = {
-    access: home.access,
-    planId: home.plan,
-    member,
-    startSignIn: async () => {
-      effects.signIns += 1;
-      return { authorizationUrl: 'https://issuer.example/authorize', attemptId: 'attempt-1' };
-    },
-    disconnectPlan: async () => {
-      await home.access.end(home.plan, HOME);
-      effects.signOuts += 1;
-      return { clearedLocally: true, revocation: 'confirmed' as const };
-    },
-    disconnectProvider: async () => {
-      effects.providerDisconnects += 1;
-    },
-    refuse: guards.refuse ?? refuse,
-    refuseWrites: guards.refuseWrites ?? refuse,
+  const member = async (request: Request) =>
+    identified(request) ?? new Response('Workspace membership required', { status: 403 });
+  const startSignIn = async () => {
+    effects.signIns += 1;
+    return { authorizationUrl: 'https://issuer.example/authorize', attemptId: 'attempt-1' };
   };
+  const operations = createOperationHandler({
+    operations: connectionOperations(() => ({
+      access: home.access,
+      planId: home.plan,
+      startSignIn,
+      disconnectPlan: async (actor) => {
+        await home.access.end(actor, home.plan);
+        effects.signOuts += 1;
+        return { clearedLocally: true, revocation: 'confirmed' as const };
+      },
+      disconnectProvider: async (_provider, context) => {
+        effects.providerDisconnects += 1;
+        removedBy.push(context.owner);
+      },
+      current: (actor) => home.access.current(actor),
+    })),
+    host: {},
+    authenticate: async (request) => {
+      const found = identified(request);
+      if (found === undefined) return new Response('Membership required', { status: 403 });
+      return {
+        method: 'api-key',
+        principal: {
+          ...principalFromApiKey({ subject: found.owner, scopes: [] }),
+          workspace: found,
+        },
+      };
+    },
+  });
   const settings = {
     '/host/chatgpt': {
       GET: async () => {
@@ -168,20 +228,52 @@ function serve(
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
-    routes: { ...connectionRoutes(options), ...guardPlanRoutes(settings, options) },
+    routes: guardPlanRoutes(settings, {
+      access: home.access,
+      planId: home.plan,
+      member,
+      startSignIn,
+      refuseWrites: guards.refuseWrites ?? (() => undefined),
+    }),
+    fetch: () => new Response('Not found', { status: 404 }),
   });
   servers.push(server);
-  const call = async (actor: string, method: string, path: string, body?: unknown) => {
-    const response = await fetch(new URL(path, server.url), {
-      method,
-      headers: { 'x-actor': actor },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+  const send = async (actor: string, method: string, path: string, body: unknown) => {
+    const operation = operationOf(method, path, body);
+    if (operation === undefined) {
+      const response = await fetch(new URL(path, server.url), {
+        method,
+        headers: { 'x-actor': actor },
+      });
+      return { status: response.status, text: await response.text() };
+    }
+    const response = await operations(
+      new Request('http://127.0.0.1/jsonrpc', {
+        method: 'POST',
+        headers: { 'x-actor': actor, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, ...operation }),
+      }),
+    );
     const text = await response.text();
-    expect(text, `${method} ${path} ${actor}`).not.toContain(CANARY);
-    return { status: response.status, text };
+    if (response.status !== 200) return { status: response.status, text };
+    const answer = JSON.parse(text) as {
+      result?: unknown;
+      error?: { code?: number; data?: { weftCode?: string } };
+    };
+    if (answer.error === undefined) return { status: 200, text: JSON.stringify(answer.result) };
+    // Params that are not an object are refused by the protocol, before any operation.
+    const status =
+      answer.error.code === -32600
+        ? 400
+        : (FAULT_STATUSES[answer.error.data?.weftCode ?? ''] ?? 500);
+    return { status, text };
   };
-  return { call, effects, session };
+  const call = async (actor: string, method: string, path: string, body?: unknown) => {
+    const answered = await send(actor, method, path, body);
+    expect(answered.text, `${method} ${path} ${actor}`).not.toContain(CANARY);
+    return answered;
+  };
+  return { call, effects, session, removedBy };
 }
 
 const grant = (grantee: string, permissions: ('use' | 'view')[] = ['use'], extra = {}) => ({
@@ -434,16 +526,63 @@ describe('use at dispatch', () => {
       { version: 1, sequence: 0, owners: [], grants: [] },
       held?.revision,
     );
-    await home.access.end(home.plan, HOME);
+    await home.access.end(undefined, home.plan);
     await home.access.claim(home.plan, HOME);
     expect(await stored(home)).toMatchObject({
       owners: [{ connectionId: home.plan, owner: HOME, ended: false }],
     });
   });
 
+  test('judges a disconnect by the record its write replaces', async () => {
+    const home = await workspace();
+    // Nobody holds the plan, so an administrator may disconnect it.
+    home.directory.delete('alice');
+    const admin = home.directory.get('admin')!;
+    const asked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    home.lookups.hold = async (owner) => {
+      if (owner !== admin.owner) return;
+      home.lookups.hold = undefined;
+      asked.resolve();
+      await release.promise;
+    };
+    const ending = home.access.end(admin, home.plan);
+    await asked.promise;
+    await home.access.claim(home.plan, 'team:bob');
+    release.resolve();
+    expect(await rejectionOf(ending)).toMatchObject({ code: 'unknown' });
+    expect(await stored(home)).toMatchObject({
+      owners: [{ owner: 'team:bob', ended: false }],
+    });
+  });
+
+  test('refuses a disconnect by a membership that changed, and writes nothing', async () => {
+    const home = await sharedWith();
+    const alice = home.directory.get('alice')!;
+    home.directory.set('alice', { ...alice, membershipRevision: 'r2' });
+    home.fault.writes = 0;
+    expect(await rejectionOf(home.access.end(alice, home.plan))).toMatchObject({
+      code: 'identity-changed',
+    });
+    expect(await rejectionOf(home.access.end(undefined, home.plan))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(home.fault.writes).toBe(0);
+  });
+
+  test('lets the holder repeat a disconnect that ended the grants, and no one else', async () => {
+    const home = await sharedWith();
+    const alice = home.directory.get('alice')!;
+    await home.access.end(alice, home.plan);
+    await home.access.end(alice, home.plan);
+    expect(await rejectionOf(home.access.end(home.directory.get('bob')!, home.plan))).toMatchObject(
+      { code: 'unknown' },
+    );
+  });
+
   test('refuses a run of the holder after a disconnect', async () => {
     const home = await sharedWith();
-    await home.access.end(home.plan, HOME);
+    await home.access.end(home.directory.get('alice')!, home.plan);
     expect(await may(home, 'alice')).toBe(false);
   });
 
@@ -460,7 +599,8 @@ describe('use at dispatch', () => {
     ],
     [
       'a disconnect',
-      async (home: Awaited<ReturnType<typeof sharedWith>>) => home.access.end(home.plan, HOME),
+      async (home: Awaited<ReturnType<typeof sharedWith>>) =>
+        home.access.end(home.directory.get('alice')!, home.plan),
     ],
     [
       'another sign-in',
@@ -569,8 +709,8 @@ describe('the record', () => {
 
       await make(home, 'bob');
       home.fault.write = step;
-      await rejectionOf(home.access.end(home.plan, HOME));
-      await home.access.end(home.plan, HOME);
+      await rejectionOf(home.access.end(home.directory.get('alice')!, home.plan));
+      await home.access.end(home.directory.get('alice')!, home.plan);
       await home.access.claim(home.plan, 'team:alice');
       expect(await home.access.mayUse(home.plan, 'team:bob')).toBe(false);
     },
@@ -579,7 +719,7 @@ describe('the record', () => {
   test('a disconnect takes no grant until the next sign-in, which revives none', async () => {
     const home = await workspace();
     await make(home, 'bob');
-    await home.access.end(home.plan, HOME);
+    await home.access.end(home.directory.get('alice')!, home.plan);
     expect(await rejectionOf(make(home, 'carol'))).toMatchObject({ code: 'unknown' });
     await home.access.claim(home.plan, 'team:alice');
     expect(await home.access.listGrants(await alice(home), home.plan)).toEqual([]);
@@ -623,23 +763,13 @@ describe('the record', () => {
 
   test('a request the host’s guards refuse reaches nothing', async () => {
     const home = await workspace();
-    const refused = () => new Response('refused', { status: 418 });
-    const served = serve(home, { refuse: refused, refuseWrites: refused });
-    const at = `/host/connections/${home.plan}`;
+    const served = serve(home, {
+      refuseWrites: () => new Response('refused', { status: 418 }),
+    });
     home.fault.writes = 0;
-    for (const [method, path] of [
-      ['GET', '/host/connections'],
-      ['GET', at],
-      ['DELETE', at],
-      ['POST', `${at}/authorize`],
-      ['GET', `${at}/grants`],
-      ['POST', `${at}/grants`],
-      ['DELETE', `${at}/grants/team%3Abob`],
-      ['POST', '/host/chatgpt/sign-in'],
-    ] as const)
-      expect(await served.call('alice', method, path), `${method} ${path}`).toMatchObject({
-        status: 418,
-      });
+    expect(await served.call('alice', 'POST', '/host/chatgpt/sign-in')).toMatchObject({
+      status: 418,
+    });
     expect(served.effects).toEqual({ signIns: 0, signOuts: 0, providerDisconnects: 0 });
     expect(home.fault.writes).toBe(0);
   });
@@ -694,7 +824,9 @@ describe('the record', () => {
     expect(await rejectionOf(home.access.claim(home.plan, 'team:bob'))).toMatchObject({
       code: 'unreadable',
     });
-    expect(await rejectionOf(home.access.end(home.plan, HOME))).toMatchObject({
+    expect(
+      await rejectionOf(home.access.end(home.directory.get('alice')!, home.plan)),
+    ).toMatchObject({
       code: 'unreadable',
     });
     expect(await rejectionOf(home.access.mayUse(home.plan, 'team:alice'))).toMatchObject({

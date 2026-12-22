@@ -1,0 +1,174 @@
+/**
+ * COR-3235: how the host takes the plan's disconnect in turn with the record of who signed in, and
+ * what a sharing record it cannot read holds up. The real gate over the real sealed store, with a
+ * plan whose status and sign-out the test controls.
+ */
+import type { WorkspaceMembership } from '@lostgradient/bureau';
+import { generateEncryptionKey } from '@lostgradient/cryptography';
+import {
+  createSealedCredentialStore,
+  credentialKeyOf,
+} from '@lostgradient/model-connections/credential-store';
+import { createFakeRecordStore } from '@lostgradient/model-connections/credential-store/testing';
+import { createConnectionRegistry } from '@lostgradient/model-connections/sign-in-store';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { describe, expect, test } from 'bun:test';
+
+import type { ChatgptPlan } from './chatgpt-plan.ts';
+import { createHostConnections } from './connection-host.ts';
+
+const WORKSPACE = 'workspace-1';
+const HOME = 'anonymous:local';
+
+const person = (actorId: string, capabilities: WorkspaceMembership['capabilities']) =>
+  ({
+    version: 1,
+    workspaceId: WORKSPACE,
+    actorId,
+    actorKind: 'user',
+    owner: `team:${actorId}`,
+    membershipRevision: 'revision-1',
+    capabilities,
+  }) satisfies WorkspaceMembership;
+
+const members = [
+  person('admin', ['workspace:use', 'workspace:manage']),
+  person('bob', ['workspace:use']),
+];
+
+async function host(shared = true) {
+  const keys = { current: await generateEncryptionKey() };
+  const store = createSealedCredentialStore({
+    records: createFakeRecordStore('versioned').records,
+    keys,
+    workspaceId: WORKSPACE,
+  });
+  const registry = createConnectionRegistry({
+    store,
+    workspaceId: WORKSPACE,
+    ownerId: HOME,
+    audience: 'deployment-1',
+  });
+  const effects = { signOuts: 0 };
+  const signingOut: { hold: (() => Promise<void>) | undefined } = { hold: undefined };
+  const plan = {
+    status: () => Promise.resolve({ available: true, pending: false, signedIn: true, models: [] }),
+    startSignIn: () => Promise.reject(new Error('unused')),
+    signInPage: () => null,
+    cancelSignIn: () => Promise.resolve(),
+  } satisfies Partial<ChatgptPlan>;
+  const signOut = async () => {
+    await signingOut.hold?.();
+    effects.signOuts += 1;
+    return { clearedLocally: true, revocation: 'confirmed' as const };
+  };
+  const connections = createHostConnections({
+    credentials: { registry, sharingStore: store },
+    workspaceId: WORKSPACE,
+    shared,
+    directory: () => ({
+      workspaceId: WORKSPACE,
+      resolveMembership: async () => null,
+      resolveOwnerMembership: async (owner) =>
+        members.find((member) => member.owner === owner) ?? null,
+    }),
+    runOwner: async () => undefined,
+    plan: () => plan as unknown as ChatgptPlan,
+  });
+  const routes = connections.routes({
+    authority: {
+      authenticate: async (request) => {
+        const workspace = members.find(
+          (member) => member.actorId === request.headers.get('x-actor'),
+        );
+        return {
+          method: 'api-key',
+          principal: { workspace },
+        } as unknown as Awaited<
+          ReturnType<Parameters<typeof connections.routes>[0]['authority']['authenticate']>
+        >;
+      },
+    },
+    signOut,
+    disconnectProvider: async () => undefined,
+    refuse: () => undefined,
+    refuseWrites: () => undefined,
+  }) as unknown as Record<string, Record<string, (request: Request) => Promise<Response>>>;
+  const remove = async (actor: string) =>
+    (
+      await routes['/host/chatgpt']!['DELETE']!(
+        new Request('http://127.0.0.1/host/chatgpt', {
+          method: 'DELETE',
+          headers: { 'x-actor': actor },
+        }),
+      )
+    ).status;
+  const sharingKey = credentialKeyOf({
+    ownerId: HOME,
+    workspaceId: WORKSPACE,
+    provider: 'connection-sharing',
+    connectionId: 'sharing',
+  });
+  const record = async () => (await store.read(sharingKey))?.value;
+  return { connections, store, sharingKey, record, effects, signingOut, remove };
+}
+
+describe('the plan’s disconnect', () => {
+  test('takes its turn before a sign-in that lands during it, which is then not recorded', async () => {
+    const home = await host();
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    home.signingOut.hold = async () => {
+      reached.resolve();
+      await release.promise;
+    };
+    const removing = home.remove('admin');
+    await reached.promise;
+    const before = await home.record();
+    const asked: number[] = [];
+    // The sign-in saved its credential after the grants ended: the sign-out under way removes it.
+    const claiming = home.connections.planOptions.onSignedIn!('attempt-1', async () => {
+      asked.push(home.effects.signOuts);
+      return home.effects.signOuts === 0;
+    });
+    expect(asked).toEqual([]);
+    release.resolve();
+    expect(await removing).toBe(200);
+    expect(await rejectionOf(claiming)).toMatchObject({ code: 'ended' });
+    expect(asked).toEqual([1]);
+    expect(await home.record()).toEqual(before);
+  });
+
+  test('records a sign-in whose credential is still held', async () => {
+    const home = await host();
+    await home.connections.planOptions.onSignedIn!('attempt-1', async () => true);
+    expect(await home.record()).toMatchObject({ owners: [{ owner: HOME, ended: false }] });
+  });
+
+  test.each([
+    ['damaged', { version: 1, sequence: 0, owners: [], grants: [], extra: true }],
+    ['newer', { version: 2, grants: 'anything' }],
+  ])(
+    'removes the credential over a %s record for an administrator, and leaves the record',
+    async (_name, value) => {
+      const home = await host();
+      await home.store.write(home.sharingKey, value, undefined);
+      expect(await home.remove('bob')).toBe(503);
+      expect(home.effects.signOuts).toBe(0);
+      expect(await home.remove('admin')).toBe(200);
+      expect(home.effects.signOuts).toBe(1);
+      expect(await home.record()).toEqual(value);
+      // Sharing stays refused.
+      expect(
+        await rejectionOf(home.connections.planOptions.onSignedIn!('attempt-1', async () => true)),
+      ).toMatchObject({ code: 'unreadable' });
+    },
+  );
+
+  test('removes the credential over an unreadable record on a one-person home', async () => {
+    const home = await host(false);
+    await home.store.write(home.sharingKey, { version: 2 }, undefined);
+    expect(await home.remove('admin')).toBe(200);
+    expect(home.effects.signOuts).toBe(1);
+  });
+});

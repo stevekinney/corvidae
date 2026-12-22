@@ -258,9 +258,10 @@ export type ChatgptPlanOptions = {
   readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
   /**
    * Records whose sign-in this attempt was, before the account is used. A rejection revokes and
-   * clears the sign-in, as a selection that could not be recorded does.
+   * clears the sign-in, as a selection that could not be recorded does. `saved` reads whether the
+   * credential this attempt saved is still held.
    */
-  readonly onSignedIn?: (attemptId: string) => Promise<void>;
+  readonly onSignedIn?: (attemptId: string, saved: () => Promise<boolean>) => Promise<void>;
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
@@ -991,7 +992,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     // Signing in is the person's explicit choice of the plan: the host numbers it, and a
     // failure that spent an earlier choice stays spent until this one.
     try {
-      await options.onSignedIn?.(attemptId);
+      await options.onSignedIn?.(attemptId, async () => {
+        const state = (await loadSession())?.state;
+        return state === 'signed-in' || state === 'plan-not-granted' || state === 'reauthorize';
+      });
       await policy.select(connectionId);
     } catch (error) {
       // No selection was recorded, so the credential just saved could never be used: revoke

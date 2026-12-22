@@ -110,7 +110,17 @@ export type ConnectionAccessOptions = {
 /** The gate. */
 export type ConnectionAccess = ReturnType<typeof createConnectionAccess>;
 
-const administers = (actor: WorkspaceMembership) => actor.capabilities.includes('workspace:manage');
+/** Whether `actor` administers the workspace. */
+export const administers = (actor: WorkspaceMembership) =>
+  actor.capabilities.includes('workspace:manage');
+
+/** The signed-in plan's connection, judged whether or not the registry names it yet. */
+const planConnection = (id: string): RegisteredConnection => ({
+  id,
+  provider: 'chatgpt',
+  kind: 'plan',
+  reference: '',
+});
 
 /** Creates the gate of one home. */
 export function createConnectionAccess(options: ConnectionAccessOptions) {
@@ -368,12 +378,7 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     async requirePlanManagement(actor: WorkspaceMembership, planId: string): Promise<void> {
       person(actor);
       const { sharing } = await load();
-      const standing = await standingOf(sharing, {
-        id: planId,
-        provider: 'chatgpt',
-        kind: 'plan',
-        reference: '',
-      });
+      const standing = await standingOf(sharing, planConnection(planId));
       if (
         standing.ownership === 'personal' &&
         standing.owner !== undefined &&
@@ -388,12 +393,38 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
         value: undefined,
       }));
     },
-    /** Ends every grant of a connection, before its credential is removed. */
-    async end(connectionId: string, owner: string): Promise<void> {
-      await update(async (sharing) => ({
-        next: endConnection(sharing, connectionId, owner),
-        value: undefined,
-      }));
+    /**
+     * Ends every grant of the signed-in plan, before its credential is removed. In a workspace with
+     * members `actor` is judged inside the conditional write, so a sign-in recorded since they asked
+     * refuses them. A one-person home has nobody to judge and passes none.
+     */
+    async end(actor: WorkspaceMembership | undefined, planId: string): Promise<void> {
+      if (actor !== undefined) person(actor);
+      await update(async (sharing) => {
+        if (shared) {
+          if (actor === undefined) throw new ConnectionRefusedError('forbidden');
+          if ((await this.current(actor)) === undefined)
+            throw new ConnectionRefusedError('identity-changed');
+          // The one whose disconnect already ended the grants may repeat it: the sign-out that
+          // follows may not have happened.
+          const held = ownershipOf(sharing, planId);
+          if (!(held?.ended && held.owner === actor.owner)) {
+            const { decision } = await judge(sharing, actor, planConnection(planId), 'disconnect');
+            if (decision !== 'allowed') throw new ConnectionRefusedError(decision);
+          }
+        }
+        const owner = actor?.owner ?? homeOwner;
+        return { next: endConnection(sharing, planId, owner), value: undefined };
+      });
+    },
+    /** The member `actor` is now, or `undefined` when their membership changed or ended. */
+    async current(actor: WorkspaceMembership): Promise<WorkspaceMembership | undefined> {
+      const now = await member(actor.owner);
+      return now !== undefined &&
+        now.actorId === actor.actorId &&
+        now.membershipRevision === actor.membershipRevision
+        ? now
+        : undefined;
     },
     /**
      * Whether a run of `runOwner` may use the personal connection now, in a workspace with members.

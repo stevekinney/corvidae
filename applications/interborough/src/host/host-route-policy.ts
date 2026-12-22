@@ -89,13 +89,6 @@ const routeClasses: Readonly<Record<string, WorkspaceOperationClass>> = {
   'DELETE /host/chatgpt/sign-in': 'administrator-shared',
   'POST /host/chatgpt/sign-in': 'administrator-shared',
   // Model connections (COR-3235): any member reaches them and `connection-access.ts` decides.
-  'GET /host/connections': 'private-owned',
-  'GET /host/connections/:id': 'private-owned',
-  'DELETE /host/connections/:id': 'private-owned',
-  'POST /host/connections/:id/authorize': 'private-owned',
-  'GET /host/connections/:id/grants': 'private-owned',
-  'POST /host/connections/:id/grants': 'private-owned',
-  'DELETE /host/connections/:id/grants/:grantee': 'private-owned',
   'GET /host/codex/models': 'administrator-shared',
   'GET /host/codex': 'administrator-shared',
   'POST /host/codex/install': 'administrator-shared',
@@ -202,6 +195,30 @@ export function authorizeHostRoutes(
   return guarded;
 }
 
+/**
+ * The classes of the operations this host contributes to the Bureau's catalog, which the Bureau's
+ * own operation map does not name: the class each one's `authorize` enforces.
+ */
+const contributedOperationClasses: ReadonlyMap<
+  string,
+  BureauResourceInventoryEntry['workspaceClass']
+> = new Map(
+  [
+    'interborough.connections.list',
+    'interborough.connections.get',
+    'interborough.connections.authorize',
+    'interborough.connections.disconnect',
+    'interborough.connections.grants.list',
+    'interborough.connections.grants.create',
+    'interborough.connections.grants.revoke',
+  ].map((name) => [name, 'private-owned']),
+);
+
+const classified = (entry: BureauResourceInventoryEntry): BureauResourceInventoryEntry => {
+  const workspaceClass = contributedOperationClasses.get(entry.key);
+  return workspaceClass === undefined ? entry : Object.freeze({ ...entry, workspaceClass });
+};
+
 /** Capture the exact object passed to Bun; a new route or method must explicitly declare policy. */
 export function inventoryHostRoutes(
   routes: Readonly<Record<string, unknown>>,
@@ -214,7 +231,7 @@ export function inventoryHostRoutes(
       entries.push({
         key: '* /bureau/*',
         resourceClass: null,
-        children: bureauChildren,
+        children: bureauChildren.map(classified),
         delegated: true,
         transports: ['http', 'sse', 'websocket'],
       });

@@ -2130,7 +2130,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...connectionGate.routes({
         authority,
         signOut: () => codex.disconnectPlan(() => chatgptPlan.signOut()),
-        disconnectProvider: (provider) => providers.disconnect(provider),
+        disconnectProvider: (provider, context) => providers.disconnect(provider, context),
         refuse,
         refuseWrites: refuseSettingsWrites,
         log,
@@ -2350,12 +2350,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     bureauHandler = createBureauHandler(bureau, {
       workspace,
+      operations: [
+        ...connectionGate.operations(),
+        ...(options.reviewedOperations?.operations ?? []),
+      ],
       ...(options.reviewedOperations === undefined
         ? {}
-        : {
-            operations: options.reviewedOperations.operations,
-            reviewEffects: options.reviewedOperations.reviewEffects,
-          }),
+        : { reviewEffects: options.reviewedOperations.reviewEffects }),
       // The local caller, unless the request carries a credential. With an A2A key configured
       // (COR-1904), a credential is checked against it, and A2A's JSON-RPC routes require one.
       ...bureauAuthenticationOptions(

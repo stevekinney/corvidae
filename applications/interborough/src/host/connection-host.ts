@@ -1,7 +1,11 @@
 /**
- * The host's composition of the connection gate (COR-3235): what `host.ts` hands the plan, Codex and
- * its route table. A host with no member directory has one person, so only the record of who signed
- * in and the grant routes are added there and nothing that worked before is gated.
+ * The host's composition of the connection gate (COR-3235): what `host.ts` hands the plan, Codex,
+ * its route table and the Bureau's operation catalog. A host with no member directory has one
+ * person, so only the record of who signed in and the grant operations are added there and nothing
+ * that worked before is gated.
+ *
+ * A disconnect and the record of who signed in take turns, so a sign-in that lands while the plan is
+ * being disconnected is never recorded for a credential the sign-out then removes.
  *
  * @module connection-host
  */
@@ -13,11 +17,17 @@ import {
 } from '@lostgradient/bureau';
 import type { ChatgptPlan, ChatgptPlanOptions } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
-import { createConnectionAccess } from './connection-access.ts';
-import { connectionRoutes, createPlanSignIns, guardPlanRoutes } from './connection-routes.ts';
+import {
+  administers,
+  ConnectionRefusedError,
+  createConnectionAccess,
+} from './connection-access.ts';
+import { connectionOperations, type ConnectionOperationsHost } from './connection-operations.ts';
+import { createPlanSignIns, guardPlanRoutes } from './connection-routes.ts';
 import type { HomeCredentials } from './home-credentials.ts';
 import { PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import type { HostAuthority } from './host-authority.ts';
+import type { HostMutationContext } from './host-mutation-context.ts';
 
 type Refuse = (request: Request) => Response | undefined;
 
@@ -56,9 +66,20 @@ export function createHostConnections(options: HostConnectionsOptions) {
   });
   const signIns = createPlanSignIns(() => plan().startSignIn());
 
+  let line: Promise<unknown> = Promise.resolve();
+  const inTurn = <Value>(work: () => Promise<Value>): Promise<Value> => {
+    const next = line.then(work, work);
+    line = next.catch(() => undefined);
+    return next;
+  };
+
   const planOptions: Pick<ChatgptPlanOptions, 'onSignedIn' | 'mayUse'> = {
-    onSignedIn: (attemptId) =>
-      access.claim(planId, signIns.ownerOf(attemptId) ?? ANONYMOUS_LOCAL_OWNER),
+    onSignedIn: (attemptId, saved) =>
+      inTurn(async () => {
+        // A disconnect took its turn first and removed what this sign-in saved.
+        if (!(await saved())) throw new ConnectionRefusedError('ended');
+        await access.claim(planId, signIns.ownerOf(attemptId) ?? ANONYMOUS_LOCAL_OWNER);
+      }),
     ...(shared
       ? {
           mayUse: async (runId: string | undefined) =>
@@ -66,6 +87,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
         }
       : {}),
   };
+
+  let served: ConnectionOperationsHost | undefined;
 
   return {
     access,
@@ -75,52 +98,83 @@ export function createHostConnections(options: HostConnectionsOptions) {
      * members nothing says whose work it is, and it uses an API key or nothing.
      */
     codexPlan: (): Pick<ChatgptPlan, 'status' | 'accessToken'> => (shared ? NO_PLAN : plan()),
-    /** The plan's settings routes and the connection routes. */
+    /** The connection operations. They answer once {@link routes} has bound what they act on. */
+    operations: () =>
+      connectionOperations(() => {
+        if (served === undefined) throw new ConnectionRefusedError('unreadable');
+        return served;
+      }),
+    /** The plan's settings routes, and binds what the connection operations act on. */
     routes(parts: {
       readonly authority: Pick<HostAuthority, 'authenticate'>;
       readonly signOut: () => ReturnType<ChatgptPlan['signOut']>;
-      readonly disconnectProvider: (provider: string) => Promise<unknown>;
+      readonly disconnectProvider: (
+        provider: string,
+        context: HostMutationContext,
+      ) => Promise<unknown>;
       readonly refuse: Refuse;
       readonly refuseWrites: Refuse;
       readonly log?: ((message: string) => void) | undefined;
     }) {
-      const { authority, refuse, refuseWrites, log } = parts;
+      const { authority, refuseWrites, log } = parts;
       const member = async (request: Request): Promise<WorkspaceMembership | Response> => {
         const context = await authority.authenticate(request);
         if (context instanceof Response) return context;
         return context.principal?.workspace ?? new Response('Forbidden', { status: 403 });
       };
-      /** Every grant ends before the credential goes: a failure here leaves the sign-in as it was. */
-      const disconnectPlan = async () => {
-        // A home the plan is not offered on refuses the sign-out itself and has no grant to end.
-        const { available } = await plan().status();
-        if (available) await access.end(planId, ANONYMOUS_LOCAL_OWNER);
-        return parts.signOut();
-      };
-      const connection = {
+      /**
+       * Every grant ends before the credential goes, and `actor` is judged by the same write. A
+       * record this host cannot read is left as it is and holds up no removal by an administrator.
+       */
+      const disconnectPlan = (actor: WorkspaceMembership | undefined) =>
+        inTurn(async () => {
+          // A home the plan is not offered on refuses the sign-out itself and has no grant to end.
+          const { available } = await plan().status();
+          if (available) {
+            try {
+              await access.end(actor, planId);
+            } catch (error) {
+              const unreadable =
+                error instanceof ConnectionRefusedError && error.code === 'unreadable';
+              if (!unreadable || (shared && !(actor !== undefined && administers(actor))))
+                throw error;
+            }
+          }
+          return parts.signOut();
+        });
+      served = {
         access,
         planId,
-        member,
-        startSignIn: (owner: string) => signIns.start(owner),
+        startSignIn: (owner) => signIns.start(owner),
         disconnectPlan,
         disconnectProvider: parts.disconnectProvider,
-        refuse,
-        refuseWrites,
-        log,
+        current: (actor) => access.current(actor),
       };
       const settings = chatgptRoutes(
         {
           ...plan(),
           startSignIn: () => signIns.start(ANONYMOUS_LOCAL_OWNER),
-          signOut: disconnectPlan,
+          // A home with one person has nobody to judge.
+          signOut: async (request) => {
+            if (!shared) return disconnectPlan(undefined);
+            const actor = await member(request);
+            if (actor instanceof Response) throw new ConnectionRefusedError('forbidden');
+            return disconnectPlan(actor);
+          },
         },
         refuseWrites,
         log,
       );
-      return {
-        ...(shared ? guardPlanRoutes(settings, connection) : settings),
-        ...connectionRoutes(connection),
-      };
+      return shared
+        ? guardPlanRoutes(settings, {
+            access,
+            planId,
+            member,
+            startSignIn: (owner) => signIns.start(owner),
+            refuseWrites,
+            log,
+          })
+        : settings;
     },
   };
 }

@@ -96,6 +96,8 @@ async function sharedWorkspace() {
       },
     ]),
   );
+  /** Runs before each lookup of an owner identity, for a change that lands during one request. */
+  const lookups: { before: ((owner: string) => void) | undefined } = { before: undefined };
   const planAgent: { host?: Host } = {};
   const host = await startHost({
     environment: { INTERBOROUGH_HOME: home },
@@ -129,8 +131,10 @@ async function sharedWorkspace() {
       workspace: {
         workspaceId,
         resolveMembership: async ({ subject }) => directory.get(subject ?? '') ?? null,
-        resolveOwnerMembership: async (owner) =>
-          [...directory.values()].find((entry) => entry.owner === owner) ?? null,
+        resolveOwnerMembership: async (owner) => {
+          lookups.before?.(owner);
+          return [...directory.values()].find((entry) => entry.owner === owner) ?? null;
+        },
       },
     },
   });
@@ -144,6 +148,27 @@ async function sharedWorkspace() {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     return { status: response.status, text: await response.text() };
+  };
+  /** One connection operation, as its caller's JSON-RPC request. */
+  const operation = async (actor: string, name: string, params: object = {}) => {
+    const answered = await call(actor, 'POST', '/bureau/jsonrpc', {
+      jsonrpc: '2.0',
+      id: 1,
+      method: `interborough.connections.${name}`,
+      params,
+    });
+    // A caller with no membership is refused before the request is read as JSON-RPC.
+    if (answered.status !== 200)
+      return { result: undefined, fault: String(answered.status), text: answered.text };
+    const body = JSON.parse(answered.text) as {
+      result?: unknown;
+      error?: { data?: { weftCode?: string } };
+    };
+    return {
+      result: body.result,
+      fault: body.error === undefined ? undefined : body.error.data?.weftCode,
+      text: answered.text,
+    };
   };
   const run = async (actor: string) => {
     const response = await fetch(new URL('/bureau/ag-ui/agents/planner/run', host.url), {
@@ -181,27 +206,25 @@ async function sharedWorkspace() {
     );
   };
   const responses = () => requests.filter((path) => path.endsWith('/responses')).length;
-  return { host, issuer, requests, responses, directory, call, run, signIn };
+  return { host, issuer, requests, responses, directory, call, operation, run, signIn, lookups };
 }
 
 describe('a workspace with members', () => {
   test('the plan is its signer’s: others neither manage nor spend it without a grant', async () => {
     const workspace = await sharedWorkspace();
-    const { call, run, responses, signIn } = workspace;
+    const { call, operation, run, responses, signIn } = workspace;
     await signIn('admin');
 
-    const answered = await call('admin', 'GET', '/host/connections');
-    const listed = JSON.parse(answered.text) as {
+    const listed = (await operation('admin', 'list')).result as {
       connections: Array<{ id: string; ownership: string; access: string }>;
     };
     const plan = listed.connections.find((entry) => entry.ownership === 'personal')!;
     expect(plan.access).toBe('owner');
+    const connectionId = plan.id;
     for (const actor of ['other-admin', 'bob']) {
-      const seen = await call(actor, 'GET', '/host/connections');
+      const seen = await operation(actor, 'list');
       expect(seen.text).not.toContain(plan.id);
-      expect(await call(actor, 'GET', `/host/connections/${plan.id}`)).toMatchObject({
-        status: 404,
-      });
+      expect((await operation(actor, 'get', { connectionId })).fault).toBe('NotFound');
     }
     // The settings routes an administrator reaches are the holder's alone too.
     for (const [method, path] of [
@@ -231,19 +254,16 @@ describe('a workspace with members', () => {
     await run('admin');
     expect(responses()).toBe(1);
 
-    const grants = `/host/connections/${plan.id}/grants`;
-    const made = await call('admin', 'POST', grants, {
-      grantee: 'team:bob',
-      permissions: ['use'],
-    });
-    expect(made.status, made.text).toBe(200);
+    const toBob = { connectionId, grantee: 'team:bob' };
+    const made = await operation('admin', 'grants.create', { ...toBob, permissions: ['use'] });
+    expect(made.fault, made.text).toBeUndefined();
     await run('bob');
     expect(responses()).toBe(2);
     await run('other-admin');
     expect(responses()).toBe(2);
 
-    expect(await call('bob', 'DELETE', `${grants}/team%3Abob`)).toMatchObject({ status: 403 });
-    expect(await call('admin', 'DELETE', `${grants}/team%3Abob`)).toMatchObject({ status: 200 });
+    expect((await operation('bob', 'grants.revoke', toBob)).fault).toBe('Forbidden');
+    expect((await operation('admin', 'grants.revoke', toBob)).result).toEqual({ revoked: true });
     await run('bob');
     expect(responses()).toBe(2);
     // Refusing a member spent nothing of the owner's selection.
@@ -251,17 +271,70 @@ describe('a workspace with members', () => {
     expect(responses()).toBe(3);
 
     // A disconnect ends the grants, and signing in again revives none.
-    await call('admin', 'POST', grants, { grantee: 'team:bob', permissions: ['use'] });
+    await operation('admin', 'grants.create', { ...toBob, permissions: ['use'] });
     expect(await call('admin', 'DELETE', '/host/chatgpt')).toMatchObject({ status: 200 });
     await signIn('admin');
-    expect(await call('admin', 'GET', grants)).toMatchObject({ text: '{"grants":[]}' });
+    expect((await operation('admin', 'grants.list', { connectionId })).result).toEqual({
+      grants: [],
+    });
     await run('bob');
     expect(responses()).toBe(3);
 
     // A holder who leaves cannot spend it, and an administrator may then disconnect it.
     workspace.directory.delete('admin');
-    expect(await call('other-admin', 'DELETE', `/host/connections/${plan.id}`)).toMatchObject({
-      status: 200,
+    expect((await operation('other-admin', 'disconnect', { connectionId })).result).toEqual({
+      disconnected: true,
     });
+  });
+
+  test('a shared key is removed under its remover’s identity, and never removed then refused', async () => {
+    const workspace = await sharedWorkspace();
+    const { call, operation, directory, lookups } = workspace;
+    const remover = directory.get('other-admin')!;
+    const providers = async () =>
+      JSON.parse((await call('admin', 'GET', '/host/providers')).text) as {
+        configurationRevision: string | null;
+        providers: Array<{ name: string; hasKey: boolean }>;
+      };
+    const revision = async () => (await providers()).configurationRevision;
+    const stored = async () =>
+      (await providers()).providers.find((entry) => entry.name === 'openai')!.hasKey;
+
+    // The membership ends after `survives` lookups of one removal, at each step of it in turn.
+    let refused = 0;
+    for (let survives = 0; ; survives += 1) {
+      const connected = await call('admin', 'PUT', '/host/providers/openai', {
+        apiKey: 'sk-test-connection-removal',
+        operationId: `connect-${survives}`,
+        expectedRevision: await revision(),
+      });
+      expect(connected.status, connected.text).toBe(200);
+      const listed = (await operation('admin', 'list')).result as {
+        connections: Array<{ id: string; provider: string }>;
+      };
+      const connectionId = listed.connections.find((entry) => entry.provider === 'openai')!.id;
+      const expectedRevision = await revision();
+      let asked = 0;
+      lookups.before = (owner) => {
+        if (owner === remover.owner && ++asked > survives) directory.delete('other-admin');
+      };
+      const removed = await operation('other-admin', 'disconnect', {
+        connectionId,
+        operationId: `remove-${survives}`,
+        expectedRevision,
+      });
+      lookups.before = undefined;
+      const ended = !directory.has('other-admin');
+      directory.set('other-admin', remover);
+      expect(await stored(), removed.text).toBe(removed.fault !== undefined);
+      if (removed.fault !== undefined) refused += 1;
+      if (!ended) break;
+    }
+    expect(refused).toBeGreaterThan(0);
+    const audit = await workspace.host.bureau.audit.query({
+      type: 'provider.disconnected',
+      limit: 100,
+    });
+    expect([...new Set(audit.records.map((record) => record.principal))]).toEqual([remover.owner]);
   });
 });
