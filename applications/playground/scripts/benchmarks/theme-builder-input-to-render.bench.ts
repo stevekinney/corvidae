@@ -90,6 +90,19 @@ export async function startPlayground(
   throw new Error('The playground never answered /ready.');
 }
 
+async function waitForPaintedPreview(page: Page): Promise<void> {
+  // A theme acknowledgement can arrive while the example components are still loading.
+  const preview = page.getByTestId('theme-preview-frame').contentFrame();
+  const revealed = preview.locator('#theme-preview-root[aria-busy="false"]');
+  await revealed.waitFor({ state: 'visible' });
+  await revealed.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
 async function openBuilder(page: Page, origin: string): Promise<void> {
   await resizeAndSettle(page, { width: 1440, height: 900 });
   await page.goto(`${origin}/theme-builder`);
@@ -99,6 +112,7 @@ async function openBuilder(page: Page, origin: string): Promise<void> {
   await page
     .locator('[data-testid="preview-pane"][data-preview-applied="true"]')
     .waitFor({ state: 'attached' });
+  await waitForPaintedPreview(page);
 }
 
 async function chooseCategory(page: Page, category: string): Promise<void> {
@@ -269,9 +283,16 @@ async function longestColdStartTask(
   await page
     .locator('[data-testid="export-readiness"][data-readiness="ready"]')
     .waitFor({ state: 'attached', timeout: 120_000 });
-  const longTasks = await page.evaluate(
-    () => (window as unknown as { recordedLongTasks: number[] }).recordedLongTasks,
-  );
+  await waitForPaintedPreview(page);
+  // addInitScript registers the observer in both documents. Keep the longest task
+  // from either, including work done before the preview's first visible frame.
+  const longTasks = await page
+    .getByTestId('theme-preview-frame')
+    .evaluate((frame: HTMLIFrameElement) => {
+      const read = (source: Window) =>
+        (source as unknown as { recordedLongTasks: number[] }).recordedLongTasks;
+      return [...read(window), ...read(frame.contentWindow!)];
+    });
   await page.close();
   return Math.max(0, ...longTasks);
 }
