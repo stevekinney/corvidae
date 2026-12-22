@@ -113,9 +113,10 @@ export async function runWorkerConformance(
     if (!definition) throw new Error(`Unknown Worker conformance scenario: ${name}`);
     return definition;
   });
+  const { signal } = options;
   const results: WorkerConformanceResult[] = [];
   for (const definition of selected) {
-    results.push(await runScenario(create, definition, options.signal));
+    results.push(await runScenario(create, definition, signal));
   }
   return results;
 }

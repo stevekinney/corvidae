@@ -149,6 +149,70 @@ const breaks: Readonly<Record<Defect, Failures>> = {
   'heartbeat-response-extra-field': everyScenario('heartbeat-response-shape'),
 };
 
+/** A conforming subject whose `nth` call of one method refuses, or throws where it cannot. */
+function refusing(
+  subject: WorkerConformanceSubject,
+  method: keyof WorkerConformanceSubject,
+  nth: number,
+): WorkerConformanceSubject {
+  let calls = 0;
+  const answers: Partial<Record<keyof WorkerConformanceSubject, unknown>> = {
+    pair: { ok: false, code: 'state' },
+    register: {
+      version: 1,
+      kind: 'worker-registration-response',
+      outcome: 'rejected',
+      code: 'generation_conflict',
+    },
+    heartbeat: {
+      version: 1,
+      kind: 'worker-heartbeat-response',
+      outcome: 'rejected',
+      code: 'not_active',
+    },
+    dispatch: { dispatched: false, outcome: 'unavailable', reason: 'no_candidates' },
+  };
+  const real = subject[method] as (...values: unknown[]) => Promise<unknown>;
+  return {
+    ...subject,
+    [method]: (...values: unknown[]) => {
+      calls += 1;
+      if (calls !== nth) return real(...values);
+      const answer = answers[method];
+      return answer ? Promise.resolve(answer) : Promise.reject(new Error('refused'));
+    },
+  };
+}
+
+/** Each step that requires a call to succeed: the call to refuse and the scenario that makes it. */
+const refusals: ReadonlyArray<
+  readonly [step: string, method: keyof WorkerConformanceSubject, nth: number, scenario: string]
+> = [
+  ['start-accepted', 'pair', 1, 'pairing-once'],
+  ['confirm-accepted', 'pair', 2, 'pairing-once'],
+  ['claim-accepted', 'pair', 3, 'pairing-once'],
+  ['registration-accepted', 'register', 1, 'pairing-once'],
+  ['paired-dispatch-accepted', 'dispatch', 1, 'pairing-once'],
+  ['replacement-accepted', 'register', 2, 'session-replacement'],
+  ['replacement-heartbeat-accepted', 'heartbeat', 4, 'session-replacement'],
+  ['current-generation-dispatch-accepted', 'dispatch', 2, 'session-replacement'],
+  ['second-heartbeat-accepted', 'heartbeat', 2, 'stale-heartbeat'],
+  ['late-heartbeat-accepted', 'heartbeat', 5, 'stale-heartbeat'],
+  ['revived-dispatch-accepted', 'dispatch', 2, 'stale-heartbeat'],
+  ['retried-registration-accepted', 'register', 2, 'lost-response'],
+  ['next-heartbeat-accepted', 'heartbeat', 3, 'lost-response'],
+  ['resume-accepted', 'register', 2, 'transient-disconnection'],
+  ['resumed-heartbeat-accepted', 'heartbeat', 3, 'transient-disconnection'],
+  ['resumed-dispatch-accepted', 'dispatch', 2, 'transient-disconnection'],
+  ['other-worker-accepted', 'register', 2, 'exact-reconnection-identity'],
+  ['returning-worker-accepted', 'register', 3, 'exact-reconnection-identity'],
+  ['exact-resume-accepted', 'register', 4, 'exact-reconnection-identity'],
+  ['revoke-accepted', 'pair', 4, 'revocation-during-admission'],
+  ['own-dispatch-accepted', 'dispatch', 3, 'cross-principal-refusal'],
+  ['public-record-read', 'publicRecord', 1, 'redaction'],
+  ['subject-disposed', 'dispose', 1, 'pairing-once'],
+];
+
 describe('the Worker conformance kit', () => {
   test('passes the conforming adapter in both orders, twice', async () => {
     const orders = [names, names.toReversed(), names, names.toReversed()];
@@ -166,18 +230,31 @@ describe('the Worker conformance kit', () => {
     },
   );
 
-  test('gives every scenario a break that fails it', () => {
-    const caught = new Set(Object.values(breaks).flatMap((failures) => Object.keys(failures)));
+  test('gives every scenario a break of its own, not only breaks that fail everything', () => {
+    const caught = new Set(
+      Object.values(breaks)
+        .map((failures) => Object.keys(failures))
+        .filter((failed) => failed.length < names.length)
+        .flat(),
+    );
     expect(names.filter((name) => !caught.has(name))).toEqual([]);
   });
 
-  test('keeps the two breaks of the acceptance criteria apart, in either order', async () => {
-    const pair: readonly Defect[] = ['accepts-old-generation', 'executes-after-revocation'];
-    for (const order of [pair, pair.toReversed()]) {
+  test('gives the same results with the adapters run in reversed order', async () => {
+    const adapters = [undefined, 'accepts-old-generation', 'executes-after-revocation'] as const;
+    for (const order of [adapters, adapters.toReversed()]) {
       for (const defect of order) {
-        expect(await failuresOf(defect, names.toReversed())).toEqual(breaks[defect]);
+        expect(await failuresOf(defect)).toEqual(defect ? breaks[defect] : {});
       }
     }
+  });
+
+  test.each(refusals)('names %s when %s refuses call %i of %s', async (step, method, nth, name) => {
+    const [result] = await runWorkerConformance(
+      (environment) => refusing(createMemorySubject(environment), method, nth),
+      { scenarios: [name] },
+    );
+    expect(result).toMatchObject({ scenario: name, passed: false, step });
   });
 
   test('reports a call that never settles by name once the caller aborts', async () => {
@@ -236,7 +313,8 @@ describe('the Worker conformance kit', () => {
   });
 
   test('refuses a scenario name it does not have', async () => {
-    await expect(run(undefined, ['pairing-twice'])).rejects.toThrow('pairing-twice');
+    const error = await run(undefined, ['pairing-twice']).catch((thrown: unknown) => thrown);
+    expect(String(error)).toContain('pairing-twice');
   });
 });
 
