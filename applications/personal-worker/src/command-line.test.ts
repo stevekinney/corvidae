@@ -50,11 +50,14 @@ describe('help and version', () => {
   test('help lists only the commands that work, and version names the package version', async () => {
     const help = await invoke(['help']);
     const listed = help.output.split('Commands:\n')[1]!.split('\n\n')[0]!.split('\n');
-    expect(listed.map((line) => line.trim().split(' ')[0])).toEqual([
+    expect(listed.map((line) => line.trim().split(/ {2,}/)[0])).toEqual([
       'help',
       'version',
       'init',
       'status',
+      'pair',
+      'pairing status',
+      'unpair',
     ]);
     const version = await invoke(['version']);
     expect(version.output).toBe(`corvidae-worker ${manifest.version}\n`);
@@ -128,7 +131,7 @@ describe('status', () => {
     const report = { version: 1, installationId, state: 'stopped' } satisfies StatusReport;
     expect(json.output).toBe(`${JSON.stringify(report)}\n`);
     expect(text.output).toBe(
-      `Installation: ${installationId}\nHome: ${home}\nWorker: stopped\nEnrollment: not enrolled (enrollment is not available in this version)\n`,
+      `Installation: ${installationId}\nHome: ${home}\nWorker: stopped\nEnrollment: run corvidae-worker pairing status\n`,
     );
     expect(snapshot(home)).toEqual(before);
   });
