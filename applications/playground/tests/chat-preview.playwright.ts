@@ -111,6 +111,53 @@ test('the Chat Playground can search, switch and restart a working example by ke
   await expect(playground).not.toContainText('Please summarize this order.');
 });
 
+test('interrupted tools follow their request and leave room for recovery', async ({ page }) => {
+  await page.goto('/theme-builder/preview?scene=component:chat');
+  for (const kind of ['changing', 'reading']) {
+    await chooseState(page, `Transcript: interrupted while a ${kind} tool ran`);
+    const chat = page.locator('.cinder-chat');
+    const rail = chat.locator('.cinder-tool-call-rail');
+    const reason = chat.locator('.chat-note__reason');
+    const retry = chat.getByRole('button', { name: 'Retry', exact: true });
+    await expect(rail).toBeVisible();
+    await expect(reason).toContainText(
+      kind === 'changing' ? 'may have run' : 'nothing was changed',
+    );
+    for (const width of [1280, 320]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      const layout = await chat.evaluate((element) => {
+        const bounds = (selector: string) =>
+          element.querySelector(selector)!.getBoundingClientRect();
+        const request = bounds('.chat-message-wrapper[data-role="user"] .chat-message-body');
+        const call = bounds('.cinder-tool-call-rail');
+        const note = bounds('.chat-note__reason');
+        const action = bounds('.chat-note__action');
+        return {
+          afterRequest: call.top >= request.bottom,
+          afterCall: note.top >= call.bottom,
+          belowNote: action.top >= note.bottom,
+        };
+      });
+      expect(layout.afterRequest).toBe(true);
+      expect(layout.afterCall).toBe(true);
+      if (width === 320) expect(layout.belowNote).toBe(true);
+    }
+    await retry.click();
+    if (kind === 'changing') {
+      const approve = page.getByRole('button', { name: 'Approve retry' });
+      await expect(approve).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(retry).toBeVisible();
+      await retry.click();
+      await approve.click();
+      await expect(chat).toContainText('You approved another refund attempt');
+    } else {
+      await expect(chat).toContainText('Order 4471 was delivered Monday');
+    }
+    await expect(retry).toHaveCount(0);
+  }
+});
+
 test('all discovered Chat states render individually at phone width', async ({ page }) => {
   await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto('/theme-builder/preview?scene=component:chat');

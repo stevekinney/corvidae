@@ -108,6 +108,8 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     const manifest = join(terminal, '.metadata/components.json');
     const environment = {
       ...process.env,
+      // The CI job's limit of one task is for the outer run. Turbo refuses a persistent task under it.
+      TURBO_CONCURRENCY: undefined,
       TURBO_API: remoteUrl,
       TURBO_TOKEN: 'fixture-cache-token',
       TURBO_TEAM: 'team_fixture',

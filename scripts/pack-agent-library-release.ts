@@ -51,6 +51,7 @@ const library = z
     'cryptography',
     'hoard',
     'mcp',
+    'model-connections',
     'operative',
     'operative-anthropic',
     'operative-openai',
@@ -570,6 +571,8 @@ if (library === 'velveteen') {
                 : {
                     node:
                       library === 'cryptography' ||
+                      // Its inlined Cryptography hashes synchronously in the credential store.
+                      library === 'model-connections' ||
                       library === 'operative' ||
                       library === 'operative-anthropic'
                         ? '>=22.3'
