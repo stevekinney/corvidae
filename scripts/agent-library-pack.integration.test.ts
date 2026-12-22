@@ -2,7 +2,8 @@
  * Packs the libraries the ChatGPT sign-in release needs through the release packer, as
  * `cinder-npm-release.yml` does, and reads each packed manifest. Packing `operative` fails when the
  * packer leaves a private workspace import (such as Backchannel's semantic events) uninlined, and
- * `chatgpt-sign-in` and `codex-app-server` fail without their `types` script.
+ * `chatgpt-sign-in` and `codex-app-server` fail without their `types` script. Workerd's pack reads
+ * its declaration-only `.types` output and publishes both its host and in-isolate declarations.
  *
  * Tarballs are written under the repository's ignored `tmp/`. The packs are the behavior under
  * test, so they run once at module scope, off Bun's per-test clock; the tests assert on the results.
@@ -31,6 +32,11 @@ const packs = [
   {
     library: 'codex-app-server',
     tarball: `lostgradient-codex-app-server-${version}.tgz`,
+    flags: [],
+  },
+  {
+    library: 'workerd-testing',
+    tarball: `lostgradient-workerd-testing-${version}.tgz`,
     flags: [],
   },
   {
@@ -92,10 +98,20 @@ for (const { library, tarball, flags } of packs) {
     pack.exitCode === 0
       ? await run(['tar', '-xOzf', join(output, tarball), 'package/package.json'])
       : undefined;
-  results.push({ library, pack, manifest });
+  const declarations =
+    pack.exitCode === 0 && library === 'workerd-testing'
+      ? await run([
+          'tar',
+          '-xOzf',
+          join(output, tarball),
+          'package/dist/index.d.ts',
+          'package/dist/runtime.d.ts',
+        ])
+      : undefined;
+  results.push({ library, pack, manifest, declarations });
 }
 
-for (const { library, pack, manifest } of results) {
+for (const { library, pack, manifest, declarations } of results) {
   test(`packs ${library} with no workspace, catalog or private testing dependency`, () => {
     expect(pack.exitCode, pack.stderr).toBe(0);
     const text = manifest?.stdout ?? '';
@@ -105,6 +121,11 @@ for (const { library, pack, manifest } of results) {
       for (const name of Object.keys(parsed[field] ?? {})) {
         expect(forbiddenDependencies, `${field}.${name}`).not.toContain(name);
       }
+    }
+    if (library === 'workerd-testing') {
+      expect(declarations?.exitCode, declarations?.stderr).toBe(0);
+      expect(declarations?.stdout).toContain('withWorker');
+      expect(declarations?.stdout).toContain('runInDurableObject');
     }
   });
 }
