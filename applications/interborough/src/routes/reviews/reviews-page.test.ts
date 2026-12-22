@@ -11,6 +11,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { invalidateForBureauEvent } from '~/src/application/bureau-event-queries.ts';
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
@@ -21,6 +22,7 @@ import {
   type BureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import { BUREAU_RESYNC_KIND } from '~/src/lib/live-source/bureau-event-frame.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
   AUTHORIZATION_SCOPES,
@@ -829,6 +831,39 @@ describe('the approval’s details', () => {
 
     await fireEvent.click(getByRole('button', { name: 'Show the whole diff' }));
     await waitFor(() => expect(viewer.textContent).toContain('line-1500'));
+  });
+});
+
+describe('a review event', () => {
+  test('shows the first review of an empty inbox after an event that changed nothing', async () => {
+    const world = emptyBureauWorld();
+    stub = installBureauWorld(world);
+    router.navigate('/reviews', { replace: true });
+    const clients: QueryClient[] = [];
+    const { container } = render(Harness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: AUTHORIZATION_SCOPES,
+        onQueryClient: (client: QueryClient) => clients.push(client),
+      },
+    } as never);
+    const queryClient = clients[0]!;
+    const quiet = async () => {
+      await quietFor(50);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    };
+    await quiet();
+
+    // The feed's catch-up asks the lists again, and the Bureau answers with what is already shown.
+    const before = stub.callsTo('bureau.reviews.list').length;
+    invalidateForBureauEvent(queryClient, { kind: BUREAU_RESYNC_KIND });
+    await quiet();
+    expect(stub.callsTo('bureau.reviews.list')).toHaveLength(before + 2);
+
+    world.reviews = [APPROVAL];
+    invalidateForBureauEvent(queryClient, { kind: 'review.requested' });
+    await quiet();
+    expect(rows(container)).toHaveLength(1);
   });
 });
 
