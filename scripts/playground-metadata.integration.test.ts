@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -35,6 +36,13 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     // Exercise the actual task edge. The MCP server imports each package's generated
     // manifest, so even a typecheck run by itself must prepare those dependencies.
     const { tasks } = await Bun.file(resolve(import.meta.dirname, '../turbo.json')).json();
+    const { scripts } = await Bun.file(
+      resolve(import.meta.dirname, '../applications/playground/package.json'),
+    ).json();
+    const launcher = 'testing/testing/src/browser/playground-metadata.ts';
+    mkdirSync(join(root, 'testing/testing/src/browser'), { recursive: true });
+    // A standalone launcher must start without loading the parent workspace’s test configuration.
+    copyFileSync(resolve(import.meta.dirname, '..', launcher), join(root, launcher));
     const typecheck = tasks['@lostgradient/playground#typecheck'] ?? tasks.typecheck;
     writeFileSync(
       join(root, 'turbo.json'),
@@ -43,6 +51,9 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
           transit: tasks.transit,
           types: tasks.types,
           '@lostgradient/playground#typecheck': typecheck,
+          '@lostgradient/playground#dev': tasks['@lostgradient/playground#dev'],
+          '@lostgradient/playground#prepare:metadata':
+            tasks['@lostgradient/playground#prepare:metadata'],
           metadata: {
             dependsOn: ['^metadata'],
             inputs: ['package.json', 'generate.ts'],
@@ -62,7 +73,11 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
       join(playground, 'package.json'),
       JSON.stringify({
         name: '@lostgradient/playground',
-        scripts: { typecheck: 'bun scripts/verify-manifest.ts' },
+        scripts: {
+          typecheck: 'bun scripts/verify-manifest.ts',
+          dev: 'bun scripts/verify-manifest.ts',
+          'prepare:metadata': scripts['prepare:metadata'],
+        },
         dependencies: { '@lostgradient/terminal': 'workspace:*' },
       }),
     );
@@ -90,6 +105,8 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     const manifest = join(terminal, '.metadata/components.json');
     const environment = {
       ...process.env,
+      // The CI job's limit of one task is for the outer run. Turbo refuses a persistent task under it.
+      TURBO_CONCURRENCY: undefined,
       TURBO_API: remoteUrl,
       TURBO_TOKEN: 'fixture-cache-token',
       TURBO_TEAM: 'team_fixture',
@@ -98,6 +115,7 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     };
     expect(existsSync(manifest)).toBe(false);
     for (const command of [
+      '../../node_modules/.bin/turbo run dev --filter=@lostgradient/playground',
       '../../node_modules/.bin/turbo run typecheck --filter=@lostgradient/playground',
       ...commands,
     ]) {
@@ -140,6 +158,27 @@ async function checkIsolatedRepository(remoteUrl: string, commands: string[]): P
     expect(benchmark.exitCode, benchmark.stderr.toString()).toBe(0);
     expect(existsSync(manifest)).toBe(true);
     expect(readFileSync(join(root, 'runs'), 'utf8')).toBe('run\n');
+
+    // A failed dependency must stop even a previously prepared app before its dev command runs.
+    // Nested Turbo may close its log stream before forwarding the failing process's stderr.
+    // Record both commands in the fixture so even a dev process that immediately exits is visible.
+    writeFileSync(
+      join(terminal, 'generate.ts'),
+      "import { appendFileSync } from 'node:fs'; appendFileSync('../../runs', 'expected metadata failure\\n'); throw Error('expected metadata failure');",
+    );
+    writeFileSync(
+      join(playground, 'scripts/verify-manifest.ts'),
+      "import { appendFileSync } from 'node:fs'; appendFileSync('../../runs', 'dev started\\n');\n" +
+        verifyMetadata,
+    );
+    const failed = await runWithHangGuard(
+      ['../../node_modules/.bin/turbo', 'run', 'dev', '--filter=@lostgradient/playground'],
+      { cwd: playground, env: environment, outputIsProgress: true },
+    );
+    expect(failed.exitCode).not.toBe(0);
+    const log = failed.stdout.toString() + failed.stderr.toString();
+    expect(readFileSync(join(root, 'runs'), 'utf8'), log).toBe('run\nexpected metadata failure\n');
+    expect(log).not.toContain('metadata ready');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

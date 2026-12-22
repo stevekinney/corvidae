@@ -41,9 +41,13 @@ export type ResolvedComponent = {
  * dependency of the package at `coreRoot` that sits beside it under `components/` and owns at least
  * one component directory.
  */
-export function familyPackageRoots(coreRoot: string, candidate?: string): string[] {
+export function familyPackageRoots(
+  coreRoot: string,
+  candidate?: string,
+  readManifest: (path: string) => unknown = (path) => JSON.parse(readFileSync(path, 'utf8')),
+): string[] {
   const root = realpathSync(coreRoot);
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+  const manifest = readManifest(join(root, 'package.json')) as {
     dependencies?: Record<string, string>;
   };
   const roots: string[] = [];
@@ -55,9 +59,9 @@ export function familyPackageRoots(coreRoot: string, candidate?: string): string
     const packageRoot = join(dirname(root), name.slice('@lostgradient/'.length));
     if (candidate !== undefined && packageRoot !== candidate) continue;
     if (packageRoot === root || !existsSync(join(packageRoot, 'package.json'))) continue;
-    const { name: packageName } = JSON.parse(
-      readFileSync(join(packageRoot, 'package.json'), 'utf8'),
-    ) as { name?: string };
+    const { name: packageName } = readManifest(join(packageRoot, 'package.json')) as {
+      name?: string;
+    };
     if (packageName !== name) continue;
     // Foundation and tokens are dependencies of the same kind that own no component of their own.
     // Judged by name and directory, never by the family map, which `derive-families.ts` derives

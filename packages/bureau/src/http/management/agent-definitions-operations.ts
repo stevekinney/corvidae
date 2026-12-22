@@ -854,8 +854,10 @@ const agentDefinitionsRenameOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireWritableAgent(host, principal, input.id);
     try {
+      const actor = ownerOfPrincipal(principal);
       const result = await definitions.agents.rename(input.id, input.to, {
         expectedHash: input.expectedHash,
+        ...(actor === undefined ? {} : { actor }),
         ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
         ...(input.referenceDocuments === undefined
           ? {}

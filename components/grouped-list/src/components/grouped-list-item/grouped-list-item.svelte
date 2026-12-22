@@ -170,11 +170,13 @@
     {/if}
     {#if hasActions && actions}
       <div
-        class="cinder-grouped-list-item__actions"
-        class:cinder-grouped-list-item__actions--together={actionsTogether}
+        class={classNames(
+          'cinder-grouped-list-item__actions',
+          actionsTogether && 'cinder-grouped-list-item__actions--together',
+        )}
       >
         {#each actions as item, index (index)}
-          {@const reasonId = `${generatedId}-action-${index}-reason`}
+          {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
           {#if item.href !== undefined}
             <Button
               variant={item.variant ?? 'secondary'}

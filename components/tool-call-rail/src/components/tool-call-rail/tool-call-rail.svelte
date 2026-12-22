@@ -318,7 +318,7 @@
 <!-- A result a link points at: the arrow and the words are one link. It sits above the button that
      covers a selectable row, so it is its own click target (`data-cinder-linked`). -->
 {#snippet resultCell(call: ToolCallRailCall)}
-  {@const text = resultText(call)}
+  {const text = $derived(resultText(call))}
   {#if linksResult(call)}
     <a class="cinder-tool-call-rail__result-link" href={call.resultHref}>{text}</a>
   {:else}
@@ -332,7 +332,7 @@
        waits on a person, and a neutral one once it no longer does ("Approval expired", or the
        host's words for an approval nothing waits on any more). The Badge says it, so no hidden
        status word goes before the name. -->
-  {@const badged = call.status === 'waiting' || call.status === 'expired'}
+  {const badged = $derived(call.status === 'waiting' || call.status === 'expired')}
   <span class="cinder-tool-call-rail__name" data-cinder-badged={badged || undefined}>
     <span class="cinder-tool-call-rail__name-text"
       >{#if !badged && statusWord(call) !== ''}<span class="cinder-sr-only"
@@ -356,7 +356,7 @@
 {/snippet}
 
 {#snippet callRow(call: ToolCallRailCall)}
-  {@const selected = selectedId === call.id}
+  {const selected = $derived(selectedId === call.id)}
   <div
     class="cinder-tool-call-rail__item"
     data-cinder-status={call.status}

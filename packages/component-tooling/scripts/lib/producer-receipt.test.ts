@@ -1,10 +1,20 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { createProducerSnapshot } from './producer-inputs.ts';
 import {
   captureProducerFiles,
   captureStagedProducerFiles,
+  collectionProofFast,
   collectionProofFresh,
   invalidateProducerReceipt,
   producerReceiptFresh,
@@ -49,6 +59,40 @@ test('a collection proof binds membership, contents and the core receipt', () =>
   writeFileSync(join(root, 'input'), 'first');
   rmSync(join(root, 'output'));
   expect(collectionProofFresh(root, receipt, paths)).toBe(false);
+});
+
+test('fast proof rejects duplicate, unsafe and changed file evidence', async () => {
+  const { root, receipt, publish } = fixture();
+  publish();
+  writeCollectionProof(root, receipt, ['input', 'output']);
+  const original = readFileSync(receipt, 'utf8');
+  expect(await collectionProofFast(root, receipt, {})).toBe(true);
+  const corrupt = (change: (files: Array<{ path: string; hash: string }>) => void) => {
+    const value = JSON.parse(original);
+    const { proof } = value;
+    change(proof.files);
+    const content = {
+      receiptHash: proof.receiptHash,
+      files: proof.files,
+      discovery: proof.discovery,
+    };
+    proof.proofHash = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+    writeFileSync(receipt, JSON.stringify(value));
+  };
+  corrupt((files) => files.push({ ...files[0]! }));
+  expect(await collectionProofFast(root, receipt, {})).toBe(false);
+  corrupt((files) => {
+    files[0]!.path = '../input';
+  });
+  expect(await collectionProofFast(root, receipt, {})).toBe(false);
+  symlinkSync(join(root, 'input'), join(root, 'link'));
+  corrupt((files) => {
+    files[0]!.path = 'link';
+  });
+  expect(await collectionProofFast(root, receipt, {})).toBe(false);
+  writeFileSync(receipt, original);
+  writeFileSync(join(root, 'input'), 'changed');
+  expect(await collectionProofFast(root, receipt, {})).toBe(false);
 });
 
 test('freshness follows bytes and inventory instead of timestamps', () => {

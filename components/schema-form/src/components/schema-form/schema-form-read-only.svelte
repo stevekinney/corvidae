@@ -79,7 +79,7 @@
 
 {#snippet shown(target: SchemaFormField, current: unknown)}
   {#if target.kind === 'secret'}
-    {@const key = secretKeyOf(current)}
+    {const key = $derived(secretKeyOf(current))}
     {#if key === undefined}
       <span class="cinder-schema-form__read-only-empty">{copy.notChosen}</span>
     {:else}
@@ -105,7 +105,7 @@
   {:else if target.kind === 'object'}
     {@render entries(target.fields, current)}
   {:else if target.kind === 'choice'}
-    {@const branch = choiceBranchForValue(target, current)}
+    {const branch = $derived(choiceBranchForValue(target, current))}
     {#if branch.kind === 'object'}
       {@render entries(branch.fields, current)}
     {:else}
@@ -131,7 +131,7 @@
       {/each}
     </dl>
   {:else}
-    {@const text = plainText(target, current)}
+    {const text = $derived(plainText(target, current))}
     {#if text === EMPTY}
       <span class="cinder-schema-form__read-only-empty">{EMPTY}</span>
     {:else}

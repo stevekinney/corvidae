@@ -80,6 +80,26 @@ test.describe('Select width (computed style)', () => {
     expect(autoLarge.control.height).toBeGreaterThan(auto.control.height);
   });
 
+  test('text-only zoom leaves room for the selected value without relying on root zoom', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage);
+    for (const id of ['width-fill', 'width-auto', 'width-fill-lg']) {
+      const control = page.locator('select#' + id);
+      const measurements = await control.evaluate((element) => {
+        element.style.fontSize = parseFloat(getComputedStyle(element).fontSize) * 2 + 'px';
+        const style = getComputedStyle(element);
+        return {
+          font: parseFloat(style.fontSize),
+          line: parseFloat(style.lineHeight),
+          clipped: element.scrollHeight - element.clientHeight,
+        };
+      });
+      expect(measurements.line, id).toBeGreaterThanOrEqual(measurements.font);
+      expect(measurements.clipped, id).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('auto keeps the bordered look of the default variant', async ({ componentPage }) => {
     const page = await openFixture(componentPage);
     const border = (id: string) =>

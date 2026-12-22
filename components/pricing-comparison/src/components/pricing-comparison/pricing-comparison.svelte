@@ -208,7 +208,7 @@
                 {/if}
               </th>
               {#each renderableTiers as tier (tier.id)}
-                {@const value = valueFor(feature, tier.id)}
+                {const value = $derived(valueFor(feature, tier.id))}
                 <td data-cinder-featured={tier.featured ? '' : undefined}>
                   {#if typeof value === 'string' && value !== ''}
                     {value}
@@ -232,7 +232,7 @@
 
     <div class="cinder-pricing-comparison__stacked" role="group" aria-label={caption}>
       {#each renderableTiers as tier (tier.id)}
-        {@const headingId = `${uid}-${tier.id}`}
+        {const headingId = $derived(`${uid}-${tier.id}`)}
         <section
           class="cinder-pricing-comparison__tier"
           data-cinder-featured={tier.featured ? '' : undefined}
@@ -250,7 +250,7 @@
             {@render tierAction(tier)}
           </div>
           {#each stackedGroups(tier.id) as group (group.id)}
-            {@const groupId = `${headingId}-${group.id}`}
+            {const groupId = $derived(`${headingId}-${group.id}`)}
             <div role="group" aria-labelledby={groupId} class="cinder-pricing-comparison__group">
               <p id={groupId} class="cinder-pricing-comparison__group-label">{group.label}</p>
               <ul class="cinder-pricing-comparison__included">
