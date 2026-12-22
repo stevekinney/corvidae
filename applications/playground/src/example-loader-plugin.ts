@@ -8,6 +8,13 @@ import {
   discoverExamplesForDefinition,
   type DiscoveredComponent,
 } from './discover.ts';
+import {
+  exampleFacadeSource,
+  exampleImports,
+  registerExampleFacade,
+  type DevelopmentFacades,
+  type ExampleFacade,
+} from './example-facades.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
 
@@ -16,6 +23,7 @@ export async function exampleLoaderPlugin(
     definitions?: readonly DiscoveredComponent[];
     schemas?: ReadonlyMap<string, unknown>;
     exportNames?: ReadonlyMap<string, string>;
+    developmentFacades?: DevelopmentFacades;
   } = {},
 ): Promise<Bun.BunPlugin> {
   const definitions = options.definitions ?? (await discoverComponentDefinitions());
@@ -37,16 +45,49 @@ export async function exampleLoaderPlugin(
         label: humanizeComponentName(kebabName),
         matrix: JSON.stringify(matrix),
         component: `export { ${options.exportNames?.get(kebabName) ?? componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
-        scenarios: scenarios.map(
-          (scenario) =>
-            `${JSON.stringify(scenario)}: () => import(${JSON.stringify(examplePath(source, kebabName, scenario))})`,
-        ),
+        scenarios: scenarios.map((scenario) => ({
+          scenario,
+          path: examplePath(source, kebabName, scenario),
+        })),
       };
     }),
   );
   // The Show picker uses the same order in every frame and on every device.
   // Sort its labels while building the loader, before the workbench hydrates.
   entries.sort((first, second) => first.label.localeCompare(second.label, 'en'));
+  const development = options.developmentFacades;
+  if (development) {
+    const files = entries.flatMap((entry) => entry.scenarios.map(({ path }) => path)).toSorted();
+    const sources = await Promise.all(
+      files.map(async (path) => [path, await Bun.file(path).text()] as const),
+    );
+    for (const [path, source] of sources) {
+      const imports = exampleImports(source);
+      if (imports === null) continue;
+      const runtime =
+        development.target === 'browser'
+          ? [
+              'svelte/internal/init-operations',
+              'svelte/internal/disclose-version',
+              'svelte/internal/flags/legacy',
+              'svelte/internal/client',
+            ]
+          : ['svelte/internal/server'];
+      for (const specifier of runtime)
+        imports.set(specifier, { names: new Set(), namespace: true, defaultExport: false });
+      const mapped = new Map<string, ExampleFacade>();
+      let supported = true;
+      for (const [specifier, imported] of imports) {
+        const facade = registerExampleFacade(development.facades, path, specifier, imported);
+        if (!facade) {
+          supported = false;
+          break;
+        }
+        mapped.set(specifier, facade);
+      }
+      if (supported) development.examples.set(path, mapped);
+    }
+  }
   const byName = new Map(entries.map((entry) => [entry.kebabName, entry.component]));
   return {
     name: 'cinder-playground-examples',
@@ -59,13 +100,32 @@ export async function exampleLoaderPlugin(
               ({ kebabName, label, scenarios, matrix }) => `${JSON.stringify(kebabName)}: {
               label: ${JSON.stringify(label)},
               component: () => import(${JSON.stringify(`./.example-component/${kebabName}.ts`)}),
-              scenarios: { ${scenarios.join(',\n')} },
+              scenarios: { ${scenarios.map(({ scenario, path }) => `${JSON.stringify(scenario)}: () => import(${JSON.stringify(path)})`).join(',\n')} },
+              ${development ? `facades: [${[...new Set(scenarios.flatMap(({ path }) => [...(development.examples.get(path)?.values() ?? [])].map((facade) => facade.path)))].map((path) => `() => import(${JSON.stringify(`cinder-facade:${path}`)})`).join(',')}],` : ''}
               matrix: ${matrix},
             }`,
             )
             .join(',\n')}
         };`,
       }));
+      if (development) {
+        const byPath = new Map(
+          [...development.facades.values()].map((facade) => [facade.path, facade]),
+        );
+        build.onResolve({ filter: /^cinder-facade:/ }, ({ path }) => ({
+          path: path.slice('cinder-facade:'.length),
+          namespace: 'file',
+        }));
+        build.onLoad({ filter: /[/\\]\.example-facade-[a-f0-9]+\.js$/ }, ({ path }) => {
+          const facade = byPath.get(path);
+          if (!facade) return undefined;
+          return {
+            loader: 'js',
+            contents: exampleFacadeSource(facade),
+            resolveDir: dirname(facade.importer),
+          };
+        });
+      }
       build.onResolve({ filter: /^\.\/\.example-component\// }, ({ path }) => ({
         path: join(PLAYGROUND_ROOT, 'src', path),
         namespace: 'file',

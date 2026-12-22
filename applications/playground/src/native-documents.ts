@@ -7,6 +7,7 @@ import { createApplication, type ServerHooks } from '@lostgradient/velveteen/ser
 import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
 import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
+import type { DevelopmentFacades } from './example-facades.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
@@ -71,28 +72,49 @@ export function createNativeDocuments(
     themeValues?: Record<string, Record<string, string>>;
   };
   async function buildDocuments(loaderOptions?: StageOptions) {
-    const [loaders, shippedValues] = await Promise.all([
-      exampleLoaderPlugin(loaderOptions),
+    const mode =
+      prerendering || readEnvironmentConfiguration().nodeEnv === 'production'
+        ? 'production'
+        : 'development';
+    const development =
+      mode === 'development'
+        ? {
+            browser: {
+              target: 'browser',
+              facades: new Map(),
+              examples: new Map(),
+            } satisfies DevelopmentFacades,
+            server: {
+              target: 'server',
+              facades: new Map(),
+              examples: new Map(),
+            } satisfies DevelopmentFacades,
+          }
+        : undefined;
+    const [browserLoaders, serverLoaders, shippedValues] = await Promise.all([
+      exampleLoaderPlugin({
+        ...loaderOptions,
+        ...(development ? { developmentFacades: development.browser } : {}),
+      }),
+      development
+        ? exampleLoaderPlugin({ ...loaderOptions, developmentFacades: development.server })
+        : undefined,
       shippedThemeValuesPlugin(loaderOptions?.themeValues),
     ]);
     let metadataOnlyExamples = new Set<string>();
     const sources = { browser: new Map<string, string>(), server: new Map<string, string>() };
     const inconsistentSources = new Set<string>();
-    const mode =
-      prerendering || readEnvironmentConfiguration().nodeEnv === 'production'
-        ? 'production'
-        : 'development';
     const generation = await buildProduction({
       projectDirectory: PLAYGROUND_ROOT,
       browserPlugins: [
         generatedFilesPlugin(loaderOptions?.generatedFiles ?? liveGeneratedFiles),
-        loaders,
+        browserLoaders,
         shippedValues,
         routeStylesPlugin,
       ],
       serverPlugins: [
         generatedFilesPlugin(loaderOptions?.generatedFiles ?? liveGeneratedFiles),
-        loaders,
+        serverLoaders ?? browserLoaders,
         shippedValues,
         routeStylesPlugin,
       ],
