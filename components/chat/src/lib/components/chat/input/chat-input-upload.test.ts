@@ -616,6 +616,9 @@ describe('the failure line under the strip', () => {
     const several =
       '1 file didn’t upload. Check your connection. 1 file is over the 1\u00a0KB limit. 1 file didn’t upload.';
     expect(lineText(target)).toBe(several);
+    const notice = () => target.querySelector('[data-chat-attachment-failure]')?.textContent;
+    const hint = 'Select a failed file to see why.';
+    expect(notice()).toContain(hint);
     expect(lineActions(target).map((action) => action.text)).toEqual(['Remove failed', 'Retry 2']);
     // Activating a failed chip makes the line speak of that file alone, and again goes back.
     const chips = [...target.querySelectorAll<HTMLElement>('.chat-attachment-preview')];
@@ -626,10 +629,12 @@ describe('the failure line under the strip', () => {
     await fireEvent.click(second);
     await tick();
     expect(lineText(target)).toBe('file-2.png is over the 1\u00a0KB limit.');
+    expect(notice()).not.toContain(hint);
     expectGlyphAction(target, 'Remove file-2.png');
     await fireEvent.click(second);
     await tick();
     expect(lineText(target)).toBe(several);
+    expect(notice()).toContain(hint);
 
     const retryTwo = [
       ...target.querySelectorAll<HTMLButtonElement>('.chat-input-attachment-reason button'),

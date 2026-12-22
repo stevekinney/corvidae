@@ -153,6 +153,8 @@ export type ChatLabels = {
   attachmentFailureUnsupportedMany: (count: number) => string;
   /** Host-overridable text, built from its argument. */
   attachmentFailureUnknownMany: (count: number) => string;
+  /** Explains how to inspect each file when the failures have different causes. */
+  attachmentFailureDetailsHint: string;
   /** The action when every failed file can be tried again. Default `Retry all`. */
   retryAllAttachments: string;
   /** The action that tries again the `count` failed files that can be, while others cannot. Default `Retry 2`. */
@@ -325,6 +327,7 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
     `${count} ${count === 1 ? 'file' : 'files'} can’t be attached.`,
   attachmentFailureUnknownMany: (count) =>
     `${count} ${count === 1 ? 'file' : 'files'} didn’t upload.`,
+  attachmentFailureDetailsHint: 'Select a failed file to see why.',
   retryAllAttachments: 'Retry all',
   retryAttachments: (count) => `Retry ${count}`,
   retryAttachmentsAccessible: (count) => `Retry ${count} failed ${count === 1 ? 'file' : 'files'}`,

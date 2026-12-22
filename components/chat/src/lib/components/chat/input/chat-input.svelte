@@ -2092,6 +2092,9 @@
                     title={failureLineParts.name}>{failureLineParts.name}</span
                   >{failureLineParts.after}{:else}{failureLineText}{/if}</span
               >
+              {#if failureLine.type === 'many' && failureLine.reasons.length > 1}
+                <span>{labels.attachmentFailureDetailsHint}</span>
+              {/if}
               {#snippet action()}
                 {#if failureLine.type !== 'many' && (failureLine.action === 'retry' || failureLine.action === 'remove')}
                   <!-- One file, one obvious act: a glyph says it, the way the chip's own remove does.
