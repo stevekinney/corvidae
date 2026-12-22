@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { bundledPackageRoot } from '../packages/markdown/scripts/bundled-package.ts';
 import { releaseManifest } from './package-release-manifest.ts';
 
 test('binds the packaged bytes to the build and rejects an altered tarball', async () => {
@@ -39,5 +40,29 @@ test('binds the packaged bytes to the build and rejects an altered tarball', asy
     );
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('bundled notices belong to the installed package, even under a module-only manifest', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'bundled-notices-'));
+  try {
+    const owner = join(root, 'node_modules', 'parser');
+    const nested = join(owner, 'node_modules', '@scope', 'entities');
+    for (const [directory, name] of [
+      [owner, 'parser'],
+      [nested, '@scope/entities'],
+    ] as const) {
+      await Bun.write(join(directory, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
+      await Bun.write(join(directory, 'dist/esm/package.json'), '{"type":"module"}');
+      const expected = await realpath(directory);
+      expect(await bundledPackageRoot(join(directory, 'index.js'))).toBe(expected);
+      expect(await bundledPackageRoot(join(directory, 'dist/esm/decode.js'))).toBe(expected);
+    }
+    await Bun.write(join(nested, 'package.json'), '{"name":"@scope/entities"}');
+    await assert.rejects(bundledPackageRoot(join(nested, 'index.js')), /package identity/);
+    await rm(join(nested, 'package.json'));
+    await assert.rejects(bundledPackageRoot(join(nested, 'index.js')), /package manifest/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
