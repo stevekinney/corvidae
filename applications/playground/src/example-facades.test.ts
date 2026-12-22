@@ -55,3 +55,28 @@ test('accepts a facade only when its graph dependency matches the example', () =
   metadata.inputs[facade.path]!.imports[0]!.path = '/project/other.js';
   expect(exampleFacadeOutputs(index, metadata).has(example)).toBe(false);
 });
+
+test('omits an unused implicit runtime import while retaining other facades', () => {
+  const example = '/project/example.svelte';
+  const facade = {
+    path: '/project/runtime.js',
+    importer: example,
+    specifier: 'svelte/internal/flags/legacy',
+    names: new Set<string>(),
+    namespace: true,
+    defaultExport: false,
+  };
+  const index = {
+    target: 'browser' as const,
+    examples: new Map([[example, new Map([[facade.specifier, facade]])]]),
+    facades: new Map([[facade.specifier, facade]]),
+  };
+  const metadata = {
+    inputs: {
+      [example]: { imports: [] },
+      [facade.path]: { imports: [{ path: '/project/legacy.js', original: facade.specifier }] },
+    },
+    outputs: { './chunks/runtime.js': { entryPoint: facade.path } },
+  } as unknown as Bun.BuildMetafile;
+  expect(exampleFacadeOutputs(index, metadata).get(example)?.size).toBe(0);
+});

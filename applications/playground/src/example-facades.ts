@@ -129,10 +129,14 @@ export function exampleFacadeOutputs(
     const original = inputs.get(example);
     if (!original) continue;
     const mapped = new Map<string, string>();
+    let supported = true;
     for (const [specifier, facade] of facades) {
       const facadeInput = inputs.get(facade.path);
       const output = outputs.get(facade.path);
-      if (!facadeInput || !output) break;
+      if (!facadeInput || !output) {
+        supported = false;
+        break;
+      }
       const targets = (input: typeof original) =>
         input.imports
           .filter((edge) => edge.original === specifier)
@@ -140,14 +144,17 @@ export function exampleFacadeOutputs(
           .toSorted();
       const originalTargets = targets(original);
       const facadeTargets = targets(facadeInput);
+      if (originalTargets.length === 0 && specifier.startsWith('svelte/internal/')) continue;
       if (
         originalTargets.length === 0 ||
         JSON.stringify(originalTargets) !== JSON.stringify(facadeTargets)
-      )
+      ) {
+        supported = false;
         break;
+      }
       mapped.set(specifier, output);
     }
-    if (mapped.size === facades.size) result.set(example, mapped);
+    if (supported) result.set(example, mapped);
   }
   return result;
 }
