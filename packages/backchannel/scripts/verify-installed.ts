@@ -510,7 +510,7 @@ async function typeCheck(directory: string, source: string): Promise<void> {
 }
 
 /** What one reader made of the deliveries. */
-export interface ReaderReport {
+interface ReaderReport {
   readonly calls: Record<string, number>;
   readonly accepted: { readonly revision1: number; readonly revision2: number };
   readonly duplicates: number;
