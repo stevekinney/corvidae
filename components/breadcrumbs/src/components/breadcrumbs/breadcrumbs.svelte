@@ -20,7 +20,8 @@
     items,
     separator = '/',
     label = 'Breadcrumb',
-    collapseBelow = PHONE_VIEWPORT_BREAKPOINT,
+    overflow = 'truncate',
+    collapseBelow,
     phoneLayout = 'inline',
     backLabel = 'Back to {label}',
     maxVisible,
@@ -36,7 +37,11 @@
   // `display: none`, so the accessibility tree holds one form at a time. The default length's rules
   // are in `breadcrumbs.css`; any other length brings the same rules in a `<style>` of its own.
   const phoneBelow = $derived(
-    readViewportBreakpoint(collapseBelow, 'Breadcrumbs', 'collapseBelow'),
+    readViewportBreakpoint(
+      collapseBelow ?? (overflow === 'wrap' ? false : PHONE_VIEWPORT_BREAKPOINT),
+      'Breadcrumbs',
+      'collapseBelow',
+    ),
   );
   const phoneFormCss = $derived(
     phoneBelow === undefined || phoneBelow === PHONE_VIEWPORT_BREAKPOINT
@@ -67,7 +72,7 @@
       // The ancestors that fold away are the earliest ones: the nearest keep their place.
       return Math.max(0, ancestors - Math.min(maxVisible, ancestors));
     }
-    return Math.max(0, Math.min(measuredFold, ancestors));
+    return overflow === 'wrap' ? 0 : Math.max(0, Math.min(measuredFold, ancestors));
   });
   const hiddenItems = $derived(items.slice(0, hiddenCount));
   const visibleItems = $derived(items.slice(hiddenCount));
@@ -79,7 +84,7 @@
 
   $effect(() => {
     const trail = list;
-    if (trail === null || maxVisible !== undefined) return;
+    if (trail === null || maxVisible !== undefined || overflow === 'wrap') return;
     const key = `${trailWidth}:${items.map((item) => item.label).join('\u0000')}`;
     if (key !== fitKey) {
       fitKey = key;
@@ -141,6 +146,7 @@
   {...rest}
   class={classNames('cinder-breadcrumbs', className)}
   aria-label={label}
+  data-cinder-overflow={overflow === 'wrap' ? overflow : undefined}
   data-cinder-phone-below={phoneBelow}
   data-cinder-phone-layout={phoneLayout}
   bind:clientWidth={trailWidth}
@@ -227,8 +233,7 @@
       {@const isLast = index === visibleItems.length - 1}
       <li class="cinder-breadcrumbs__item">
         {#if isLast && item.popover !== undefined}
-          <!-- Current page with a popover: the label truncates inside the button, so the full
-             text lives in the popover. -->
+          <!-- Current page with a popover: the full label is also available in the popover. -->
           <button
             type="button"
             bind:this={triggerElement}

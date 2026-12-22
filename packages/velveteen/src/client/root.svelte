@@ -10,6 +10,7 @@
   setContext(navigationContextKey, () => applicationState.navigation);
   setContext(navigationStateContextKey, () => applicationState);
 
+  const nodes = $derived(applicationState.page.branch);
   let mounted = $state(false);
   let navigated = $state(false);
   let title = $state("");
@@ -24,24 +25,22 @@
   });
 </script>
 
-{#snippet branch(nodes: RenderNode[], index: number)}
-  {@const node = nodes[index]}
+{#snippet branch(node: RenderNode | undefined, index: number)}
   {#if node}
     {#if node.component}
-      {@const Component = node.component}
-      {#key index === nodes.length - 1 ? (applicationState.pageKey ?? Component) : Component}
+      {#key index === nodes.length - 1 ? (applicationState.pageKey ?? node.component) : node.component}
         <svelte:boundary
           onerror={(error) => applicationState.onError?.(error, index)}
         >
-          <Component
+          <node.component
             data={node.data}
             form={applicationState.page.payload.form ?? null}
             params={applicationState.page.payload.params}
             error={applicationState.page.payload.error}
             status={applicationState.page.payload.status}
           >
-            {@render branch(nodes, index + 1)}
-          </Component>
+            {@render branch(nodes[index + 1], index + 1)}
+          </node.component>
           {#snippet failed()}<p data-velveteen-error>
               Internal Error
             </p>{/snippet}
@@ -55,7 +54,7 @@
     {/if}
   {/if}
 {/snippet}
-{@render branch(applicationState.page.branch, 0)}
+{@render branch(nodes[0], 0)}
 
 {#if mounted}
   <div
