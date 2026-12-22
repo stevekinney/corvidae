@@ -27,6 +27,7 @@
       'chip/variants',
       'badge/variants',
     ],
+    compactControls: ['button-group/vertical'],
     chat: ['chat/basic'],
     feedback: [
       'callout/variants',
@@ -164,6 +165,7 @@
     <h2 id="everything-controls">Actions</h2>
     <div class="everything__flow">
       {@render examples(EVERYTHING_EXAMPLES.controls.slice(0, 2))}
+      {@render examples(EVERYTHING_EXAMPLES.compactControls)}
     </div>
     {@render examples(EVERYTHING_EXAMPLES.controls.slice(2, 3))}
     <div class="everything__flow">
@@ -286,6 +288,7 @@
   }
   .everything__section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-3);
     min-width: 0;
     padding-block-start: var(--cinder-space-4);
@@ -344,6 +347,17 @@
     flex: 0 0 auto;
     max-width: 100%;
   }
+  /* Let ButtonGroup own the joined borders in both orientations. */
+  @container variant-flow (width < 15rem) {
+    .everything__flow > :global([data-example='button-group/basic']) {
+      display: none;
+    }
+  }
+  @container variant-flow (width >= 15rem) {
+    .everything__flow > :global([data-example='button-group/vertical']) {
+      display: none;
+    }
+  }
   /* Keep the last variant with its peers on phones. In very narrow frames
      or with enlarged text, let the examples wrap to the space they have. */
   @container variant-flow (13rem <= width < 23rem) {
@@ -373,7 +387,9 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-6);
     align-items: start;
-    padding: var(--cinder-space-5);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    padding: min(4%, var(--cinder-space-5));
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-overlay-backdrop);
   }
@@ -386,10 +402,12 @@
   }
   .overlay--dialog {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: var(--cinder-space-3);
     flex: 1 1 16rem;
     max-width: 22rem;
-    padding: var(--cinder-overlay-padding);
+    padding: min(6%, var(--cinder-overlay-padding));
     border-radius: var(--cinder-overlay-radius);
   }
   .overlay__title {
@@ -404,26 +422,31 @@
   }
   .overlay__actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--cinder-space-2);
   }
   .overlay-stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    inline-size: min(100%, 12rem);
     gap: var(--cinder-space-4);
     justify-items: start;
   }
   .overlay--menu {
     display: grid;
-    min-width: 12rem;
+    inline-size: 100%;
     padding: var(--cinder-space-1);
     border-radius: var(--cinder-radius-md);
     list-style: none;
   }
   .menu__item {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: var(--cinder-space-4);
+    gap: var(--cinder-space-1);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     border-radius: var(--cinder-radius-sm);
     font-size: var(--cinder-text-sm);

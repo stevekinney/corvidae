@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const viewports = [
@@ -172,7 +173,7 @@ test.describe('component pages at phone width', () => {
 test('a Props note scrolls with the page while a long editor keeps its own scroll region', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 600 });
+  await resizeAndSettle(page, { width: 1440, height: 600 });
   const props = page.getByRole('complementary', { name: 'Props' });
   await openDocumentation(page, '/page/action-row');
   await expect(props).toContainText('No generated snippet');

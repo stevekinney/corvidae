@@ -389,10 +389,25 @@ test('the preview stays at reading size and variant rows keep space between cont
     const status = await actions.locator('[data-example="segmented-control/counts"]').boundingBox();
     const group = await actions.locator('[data-example="button-group/basic"]').boundingBox();
     expect(status!.y).toBeGreaterThanOrEqual(group!.y + group!.height);
-    if (width === 320) {
+    if (width <= 375) {
       const banner = page.locator('[data-example="banner/basic"] .cinder-banner');
       for (const size of ['100%', '200%']) {
         await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+        const signup = page.getByRole('button', { name: 'Sign up', exact: true });
+        const archive = actions.getByRole('button', { name: 'Archive', exact: true });
+        const pager = page.locator('.cinder-pagination__step').last();
+        for (const control of [signup, archive, pager]) {
+          await expect(control).toBeVisible();
+          const fits = await control.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const frame = element.closest('[data-example]')!.getBoundingClientRect();
+            return bounds.left >= frame.left - 1 && bounds.right <= frame.right + 1;
+          });
+          expect(fits, `${control} at ${width}px and ${size}`).toBe(true);
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        ).toBeLessThanOrEqual(0);
         const message = banner.locator('.cinder-banner__content');
         const lines = await message.evaluate((element) => {
           const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);

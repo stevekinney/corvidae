@@ -275,6 +275,24 @@
  * completely unaffected at every viewport.
  * ---------------------------------------- */
 
+  .cinder-navigation-bar[data-collapsible='true'] {
+    flex-wrap: wrap;
+    column-gap: min(6%, var(--cinder-space-6));
+    row-gap: var(--cinder-space-2);
+  }
+
+  @container cinder-navigation-bar (width < 12.5rem) {
+    .cinder-navigation-bar[data-collapsible='true'] .cinder-navigation-bar__actions {
+      flex-basis: 100%;
+      flex-wrap: wrap;
+      padding-block-end: var(--cinder-space-2);
+    }
+
+    .cinder-navigation-bar[data-collapsible='true'] .cinder-navigation-bar__actions > :only-child {
+      flex-grow: 1;
+    }
+  }
+
   @container cinder-navigation-bar (max-width: 47.99rem) {
     .cinder-navigation-bar[data-collapsible='true'] .cinder-navigation-bar__menu-toggle {
       display: inline-flex;

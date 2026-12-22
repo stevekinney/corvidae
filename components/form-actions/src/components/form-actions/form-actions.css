@@ -114,6 +114,7 @@
 
     .cinder-form-actions__end {
       flex: 1 1 auto;
+      flex-wrap: wrap;
       justify-content: flex-end;
     }
   }
