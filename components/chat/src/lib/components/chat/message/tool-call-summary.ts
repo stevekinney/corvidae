@@ -122,12 +122,19 @@ function oneLine(text: string): string {
   return `${head.trimEnd()}…`;
 }
 
-/** The first scalar argument, which usually names what the call acted on. */
-export function toolCallKeyArgument(argumentsValue: unknown): string | undefined {
-  if (typeof argumentsValue === 'string') return oneLine(argumentsValue) || undefined;
-  if (typeof argumentsValue !== 'object' || argumentsValue === null) return undefined;
-  for (const value of Object.values(argumentsValue)) {
-    if (typeof value === 'string' && value.trim() !== '') return oneLine(value);
+/** Show the first detail the tool label does not already name. */
+export function toolCallKeyArgument(argumentsValue: unknown, label = ''): string | undefined {
+  const values =
+    typeof argumentsValue === 'string'
+      ? [argumentsValue]
+      : typeof argumentsValue === 'object' && argumentsValue !== null
+        ? Object.values(argumentsValue)
+        : [];
+  for (const value of values) {
+    if (typeof value === 'string') {
+      const detail = oneLine(value);
+      if (detail && !` ${label} `.includes(` ${detail.toLowerCase()} `)) return detail;
+    }
     if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   }
   return undefined;

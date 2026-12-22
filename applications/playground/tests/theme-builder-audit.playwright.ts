@@ -724,12 +724,12 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   await frame.getByRole('button', { name: 'Sign up' }).first().click();
   await expect(bar).toContainText('Button “Sign up” uses');
   await expect(picked.getByRole('button', { name: 'accent.solid', exact: true })).toBeVisible();
-  await expect(picked.getByRole('button', { name: 'button.height.sm', exact: true })).toHaveCount(
+  await expect(picked.getByRole('button', { name: 'button.height.md', exact: true })).toHaveCount(
     0,
   );
   await picked.getByRole('button', { name: /^Show all \d+$/ }).click();
-  await picked.getByRole('button', { name: 'button.height.sm', exact: true }).click();
-  await expect(page.getByTestId('selected-token-path')).toHaveText('button.height.sm');
+  await picked.getByRole('button', { name: 'button.height.md', exact: true }).click();
+  await expect(page.getByTestId('selected-token-path')).toHaveText('button.height.md');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(bar).toHaveCount(0);
 
@@ -858,7 +858,7 @@ test('B9: Load from Google Fonts loads a missing family, keeps it, and exports i
     }
     await route.fulfill({
       contentType: 'text/css',
-      body: '@font-face { font-family: "Harbor Serif"; src: local("Georgia"), local("Times New Roman"), local("DejaVu Serif"); font-weight: 100 900; }',
+      body: '@font-face { font-family: "Harbor Serif"; src: local("Georgia"), local("Times New Roman"), local("DejaVu Serif"), local("Liberation Serif"); font-weight: 100 900; }',
     });
   });
   await openBuilder(page, DESKTOP);

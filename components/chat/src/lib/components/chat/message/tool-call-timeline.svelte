@@ -201,17 +201,18 @@
         activityActive &&
         presentation?.tense === 'present' &&
         (!pair.result || (status === 'approved' && facts?.status === 'approved'));
+      const title = presentation
+        ? formatToolCallProse(presentation)
+        : fallbackTitle(status, pair.call.name);
       return {
         key: `${index}:${pair.call.id}`,
         detailsId: `${instanceId}-${index}-${pair.call.id}-details`,
         pair,
         presentation,
-        prose: presentation ? formatToolCallProse(presentation) : undefined,
+        prose: presentation ? title : undefined,
         // The row's sentence: the host's, else one the page words from the call's state, so a
         // step still to run, waiting or denied never leaves its glyph alone on a line.
-        title: presentation
-          ? formatToolCallProse(presentation)
-          : fallbackTitle(status, pair.call.name),
+        title,
         status,
         // The host worded this call's state itself (a receipt it draws says the rest).
         hostSaid: facts?.status !== undefined,
@@ -219,7 +220,7 @@
         statusLabel: facts?.statusLabel,
         deniedApproval: status === 'denied' && pair.result?.action?.type === 'approval',
         active,
-        keyArgument: toolCallKeyArgument(pair.call.arguments),
+        keyArgument: toolCallKeyArgument(pair.call.arguments, title?.toLowerCase()),
         resultLine: facts?.resultLine ?? toolCallResultLine(pair),
         resultHref: facts?.resultHref,
         // What the host draws under a row, or links from it, stays in view: the group opens on it.

@@ -2159,7 +2159,7 @@
 {/snippet}
 
 <style>
-  :global(html:has(.dx-shell)) {
+  :global(html:has(.dx-shell):not(:has(dialog:modal))) {
     scrollbar-gutter: stable;
   }
   /* Page surface: pure white in light mode, the system surface in dark. Set

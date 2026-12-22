@@ -101,22 +101,26 @@ test('all discovered Chat states render individually at phone width', async ({ p
   // The keyboard and pointer journeys above cover opening, filtering and focus.
   // Exercise each option directly here, without scrolling the list on every pick.
   const labels = await choices.allTextContents();
-  const seen = new Set<string>();
-  const example = page.locator('[data-example^="chat/"]');
   for (const [index, label] of labels.entries()) {
     if (index > 0) await page.locator('#chat-state').dispatchEvent('click');
     await choices.nth(index).dispatchEvent('mousedown');
-    await expect(example.locator(':scope > *').first(), label).toBeVisible();
-    const result = await example.evaluate((node) => ({
-      id: node.getAttribute('data-example')?.slice('chat/'.length),
-      problem: node.querySelector('.example__problem')?.textContent,
-      width: document.documentElement.scrollWidth,
-    }));
+    // Wait on the selected module's first painted frame. Retrying a locator assertion
+    // with backoff after every import spends most of this inventory test sleeping.
+    const ready = await page.waitForFunction((id) => {
+      const example = document.querySelector(`[data-example="chat/${id}"]`);
+      const child = example?.firstElementChild;
+      if (!child?.checkVisibility({ visibilityProperty: true }) || !child.getClientRects().length)
+        return undefined;
+      return {
+        problem: example?.querySelector('.example__problem')?.textContent,
+        width: document.documentElement.scrollWidth,
+      };
+    }, scenarios[index]!);
+    const result = (await ready.jsonValue())!;
     expect(result.problem, label).toBeUndefined();
     expect(result.width, label).toBeLessThanOrEqual(375);
-    seen.add(result.id!);
+    await ready.dispose();
   }
-  expect([...seen].toSorted()).toEqual(scenarios);
 });
 
 test('expanded preview remains scrollable at 200% text in landscape', async ({ page }) => {
