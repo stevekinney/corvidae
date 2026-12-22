@@ -556,6 +556,9 @@ describe('the list of agents, and the agent editor', () => {
     await findByText(AGENT_EDITOR_COPY.invalidBadge);
     const row = container.querySelector('[data-agent="broken"]');
     expect(row?.getAttribute('data-state')).toBe('invalid');
+    expect(row?.querySelector('a.cinder-stacked-list-item__title-link')?.getAttribute('href')).toBe(
+      '/agents/broken/edit',
+    );
     expect(row?.textContent).toContain('unknown-model');
     // The row says what to do, not the raw error, and never a path: the agent's name links to its
     // editor, which names the file (owner, 2026-11-19, 2026-12-02).

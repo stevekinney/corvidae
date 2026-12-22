@@ -524,17 +524,17 @@
             aria-label={AGENTS_COPY.invalidListLabel}
           >
             {#snippet children({ item: entry })}
-              <StackedListItem data-agent={entry.id} data-state="invalid">
+              <StackedListItem
+                href={router.href(agentEditPath(entry.id))}
+                data-agent={entry.id}
+                data-state="invalid"
+              >
                 {#snippet title()}
-                  <span class="ib-agent-row__title">
-                    <a
-                      class="ib-agent-name"
-                      data-identifier
-                      href={router.href(agentEditPath(entry.id))}>{entry.id}</a
-                    >
-                    <Badge variant="danger" size="sm">{AGENT_EDITOR_COPY.invalidBadge}</Badge>
-                  </span>
+                  <span class="ib-agent-name" data-identifier>{entry.id}</span>
                 {/snippet}
+                {#snippet badge()}<Badge variant="danger" size="sm"
+                    >{AGENT_EDITOR_COPY.invalidBadge}</Badge
+                  >{/snippet}
                 {#snippet description()}
                   {#if entry.problem}
                     <span class="ib-agent-row__description" data-testid="agent-problem">

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 test('block facts stay inside their row and above the next activation area', async ({ page }) => {
   await resizeAndSettle(page, { width: 375, height: 800 });
-  await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'wrap-meta' }));
+  await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'block-facts' }));
   const rows = page.locator('[data-testid="wrap-meta-blocks"] .cinder-stacked-list-item');
   await expect(rows).toHaveCount(2);
   await expect(rows.first().locator('.cinder-stacked-list-item__meta')).toHaveCSS(
