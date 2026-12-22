@@ -44,6 +44,11 @@ export interface AgentIdRenameRecord {
     readonly referenceDocuments: readonly { readonly path: string; readonly text: string }[];
   };
   readonly phase: AgentIdRenamePhase;
+  /**
+   * Who asked for the change (COR-3421), as they were named then, so that a resumed change can name
+   * them. A value that is not text is kept as it is and names nobody.
+   */
+  readonly renamer?: unknown;
 }
 
 /** A schedule registration which has passed admission but has not committed its engine record. */
@@ -73,6 +78,7 @@ const recordSchema = z.object({
     })
     .optional(),
   phase: z.enum(agentIdRenamePhases),
+  renamer: z.unknown().optional(),
 });
 
 function agentIdRenameKey(id: string): string {
@@ -125,8 +131,16 @@ function parse(text: string | null): AgentIdRenameRecord | undefined {
   try {
     const parsed = recordSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return undefined;
-    const { target, ...record } = parsed.data;
-    return { ...record, ...(target === undefined ? {} : { target }) };
+    const { from, to, sourceHash, target, phase, renamer } = parsed.data;
+    // The order `reserve` writes: each conditional write compares the record's text.
+    return {
+      from,
+      to,
+      sourceHash,
+      ...(target === undefined ? {} : { target }),
+      phase,
+      ...(renamer === undefined ? {} : { renamer }),
+    };
   } catch {
     return undefined;
   }
@@ -198,6 +212,7 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
         sourceHash: input.sourceHash,
         ...(input.target === undefined ? {} : { target: input.target }),
         phase: 'prepared',
+        ...(input.renamer === undefined ? {} : { renamer: input.renamer }),
       };
       if (record.from === record.to)
         throw new Error('An agent identifier change needs two identifiers.');

@@ -289,6 +289,7 @@ type TopLevelMembers =
   | 'surfaces'
   // The renamed top-level operations.
   | 'ownerOf'
+  | 'editorOf'
   | 'recovery'
   | 'maintain'
   | 'frames'

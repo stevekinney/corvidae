@@ -1,0 +1,488 @@
+/**
+ * COR-3421 — who last edited a hook, an agent and a workflow, one row for each write path.
+ */
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { definitionEditorKey } from './definition-editor.ts';
+import { HOOK_KEY_PREFIX } from './hooks/hook-store.ts';
+import { agentFileDirectory } from './sources/agent-file-directory.ts';
+import { layeredAgentSource } from './sources/layered-source.ts';
+import { pluginLayer } from './sources/plugin-layer.ts';
+import { createMemoryDefinitionSource } from './testing/memory-definition-source.test-support.ts';
+import {
+  agentDefinition,
+  ALICE,
+  BOB,
+  DEPLOYMENT,
+  type EditorWorld,
+  openEditorWorld,
+  person,
+  UNKNOWN,
+  workflowDefinition,
+} from './testing/definition-editor-bureau.test-support.ts';
+
+const worlds: EditorWorld[] = [];
+const directories: string[] = [];
+async function start(...options: Parameters<typeof openEditorWorld>) {
+  const world = await openEditorWorld(...options);
+  worlds.push(world);
+  return world;
+}
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.dispose();
+  for (const directory of directories.splice(0)) {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+const hookInput = {
+  action: { type: 'webhook' as const, url: 'https://receiver.example/hook' },
+  events: ['run.settled'],
+};
+
+describe('each write path of a hook', () => {
+  const editorOf = (world: EditorWorld, id: string) => world.editorOf({ kind: 'hook', id });
+  const create = (world: EditorWorld, principal?: string) =>
+    world.bureau.hooks!.create({
+      ...hookInput,
+      ...(principal === undefined ? {} : { principal }),
+    });
+
+  it('names the caller who created it', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    expect(await editorOf(world, hook.id)).toEqual(person(ALICE));
+  });
+
+  it('reads unknown when nobody in particular created it', async () => {
+    const world = await start();
+    expect(await editorOf(world, (await create(world)).id)).toEqual(UNKNOWN);
+    expect(await editorOf(world, 'none')).toEqual(UNKNOWN);
+  });
+
+  it('takes nothing a caller puts in the body for the editor', async () => {
+    const world = await start();
+    const hook = await world.bureau.hooks!.create({
+      ...hookInput,
+      name: 'mine',
+      ...{ editor: person(BOB), savedBy: BOB },
+    });
+    expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
+  });
+
+  it('names whoever changed what it does, and keeps them through a label or a switch', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    await world.bureau.hooks!.update(hook.id, { name: 'label', principal: BOB });
+    await world.bureau.hooks!.update(hook.id, { enabled: false, principal: BOB });
+    expect(await editorOf(world, hook.id)).toEqual(person(ALICE));
+    await world.bureau.hooks!.update(hook.id, { events: ['run.error'], principal: BOB });
+    expect(await editorOf(world, hook.id)).toEqual(person(BOB));
+  });
+
+  it('names the duplicator of a copy', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    const copy = await world.bureau.hooks!.duplicate(hook.id, { principal: BOB });
+    expect(await editorOf(world, copy!.id)).toEqual(person(BOB));
+    expect(await editorOf(world, hook.id)).toEqual(person(ALICE));
+  });
+
+  it('answers for a revision only while it is the hook’s', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    const pinned = () => world.editorOf({ kind: 'hook', id: hook.id, revision: hook.revision });
+    expect(await pinned()).toEqual(person(ALICE));
+    await world.bureau.hooks!.update(hook.id, { events: ['run.error'], principal: BOB });
+    expect(await pinned()).toEqual(UNKNOWN);
+  });
+
+  it('forgets a deleted hook', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    await world.bureau.hooks!.delete(hook.id);
+    expect(await world.storage.get(definitionEditorKey('hook', hook.id))).toBeNull();
+    expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
+  });
+
+  it('keeps the editor when a newer release’s field is carried forward, and drops it on a changed action', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    const key = `${HOOK_KEY_PREFIX}${hook.id}`;
+    const stored = JSON.parse(new TextDecoder().decode((await world.storage.get(key))!)) as Record<
+      string,
+      unknown
+    >;
+    const put = (record: unknown) =>
+      world.storage.put(key, new TextEncoder().encode(JSON.stringify(record)));
+    await put({ ...stored, revision: hook.revision + 1 });
+    expect(await editorOf(world, hook.id)).toEqual(person(ALICE));
+    const elsewhere = 'https://elsewhere.example/';
+    await put({ ...stored, url: elsewhere, action: { type: 'webhook', url: elsewhere } });
+    expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
+    // A field this release does not know may decide what it does.
+    await put({ ...stored, addedLater: true });
+    expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
+  });
+
+  it('leaves no editor when it stops between the hook’s write and the editor’s', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    world.stopRecording();
+    await world.bureau.hooks!.update(hook.id, { events: ['run.error'], principal: BOB });
+    expect(await editorOf(world, hook.id)).toEqual(UNKNOWN);
+    const made = await create(world, BOB);
+    expect(await editorOf(world, made.id)).toEqual(UNKNOWN);
+  });
+
+  it('keeps the editor of a hook whose update was refused', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    await expect(
+      world.bureau.hooks!.update(hook.id, {
+        events: ['run.error'],
+        expectedRevision: 99,
+        principal: BOB,
+      }),
+    ).rejects.toThrow();
+    expect(await editorOf(world, hook.id)).toEqual(person(ALICE));
+  });
+
+  it('leaves the editor of whichever of two edits committed', async () => {
+    const world = await start();
+    const hook = await create(world, ALICE);
+    await Promise.allSettled([
+      world.bureau.hooks!.update(hook.id, { events: ['run.error'], principal: ALICE }),
+      world.bureau.hooks!.update(hook.id, { events: ['run.completed'], principal: BOB }),
+    ]);
+    const current = await world.bureau.hooks!.get(hook.id);
+    const winner = current!.events.includes('run.error') ? ALICE : BOB;
+    expect(await editorOf(world, hook.id)).toEqual(person(winner));
+  });
+});
+
+describe('each write path of a file agent', () => {
+  const editorOf = (world: EditorWorld, id = 'researcher') => world.editorOf({ kind: 'agent', id });
+  const hashOf = async (world: EditorWorld, id = 'researcher') =>
+    (await world.bureau.agents.detail(id))!.definitionHash!;
+  const create = (world: EditorWorld, savedBy?: string, id = 'researcher') =>
+    world.bureau.agents.create(id, agentDefinition(), { ...(savedBy ? { savedBy } : {}) });
+
+  it('names the caller who created it', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    expect(await editorOf(world)).toEqual(person(ALICE));
+  });
+
+  it('names the run whose tool wrote it', async () => {
+    const world = await start();
+    await create(world, 'agent-run:run-7');
+    expect(await editorOf(world)).toEqual({ by: 'agent-run', runId: 'run-7' });
+  });
+
+  it('reads unknown when written by nobody in particular', async () => {
+    const world = await start();
+    await create(world);
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+    expect(await editorOf(world, 'none')).toEqual(UNKNOWN);
+  });
+
+  it('takes nothing from the file’s front matter', async () => {
+    const world = await start();
+    world.agentSource.set(
+      'researcher',
+      `---\nmodel: ${agentDefinition().model}\nsavedBy: ${BOB}\neditor: ${BOB}\n---\nHi.\n`,
+    );
+    await world.bureau.agents.refresh();
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('names whoever updated it, and keeps them through an update that changes nothing', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    await world.bureau.agents.update('researcher', agentDefinition('Be bold.\n'), {
+      expectedHash: await hashOf(world),
+      savedBy: BOB,
+    });
+    expect(await editorOf(world)).toEqual(person(BOB));
+    await world.bureau.agents.update('researcher', agentDefinition('Be bold.\n'), {
+      expectedHash: await hashOf(world),
+      savedBy: ALICE,
+    });
+    expect(await editorOf(world)).toEqual(person(BOB));
+  });
+
+  it('reads unknown after the file is changed on disk', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    world.agentSource.set('researcher', `${world.agentSource.text('researcher')!}More.\n`);
+    await world.bureau.agents.refresh();
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('answers for an earlier revision', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const first = (await world.bureau.agents.detail('researcher'))!.definitionRevision!;
+    await world.bureau.agents.update('researcher', agentDefinition('Be bold.\n'), {
+      expectedHash: await hashOf(world),
+      savedBy: BOB,
+    });
+    const answer = await world.editorOf({ kind: 'agent', id: 'researcher', revision: first });
+    expect(answer).toEqual(person(ALICE));
+    expect(
+      await world.editorOf({ kind: 'agent', id: 'researcher', revision: first, hash: 'other' }),
+    ).toEqual(UNKNOWN);
+  });
+
+  it('reads a plugin’s agent as the deployment’s, and its copy as the duplicator’s', async () => {
+    const owner = createMemoryDefinitionSource('agent', { tools: {} });
+    const plugin = createMemoryDefinitionSource('agent', { tools: {} });
+    plugin.set('triager', `---\nmodel: ${agentDefinition().model}\n---\nSort them.\n`);
+    const source = layeredAgentSource([owner.source, pluginLayer(plugin.source, 'linear')]);
+    const world = await start({ agentSource: { ...owner, source } });
+    expect(await editorOf(world, 'linear:triager')).toEqual(DEPLOYMENT);
+    const copy = await world.bureau.agents.duplicate('linear:triager', { savedBy: BOB });
+    expect(await editorOf(world, copy.id)).toEqual(person(BOB));
+  });
+
+  it('names whoever added a reference', async () => {
+    // Only the directory source writes a reference document.
+    const directory = await mkdtemp(join(tmpdir(), 'bureau-editor-'));
+    directories.push(directory);
+    const memory = createMemoryDefinitionSource('agent', { tools: {} });
+    const source = agentFileDirectory(directory, { tools: {} });
+    const world = await start({ agentSource: { ...memory, source } });
+    await create(world, ALICE);
+    await world.bureau.agents.addReference('researcher', 'style.md', 'Be brief.\n', {
+      expectedHash: await hashOf(world),
+      savedBy: BOB,
+    });
+    expect(await editorOf(world)).toEqual(person(BOB));
+  });
+
+  it('reads unknown after a referenced document changes under it', async () => {
+    const world = await start();
+    world.agentSource.setSibling('style.md', 'Be brief.\n');
+    await world.bureau.agents.create(
+      'researcher',
+      { ...agentDefinition(), references: ['style.md'] },
+      { savedBy: ALICE },
+    );
+    expect(await editorOf(world)).toEqual(person(ALICE));
+    world.agentSource.setSibling('style.md', 'Be long.\n');
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('names whoever restored a version', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const first = (await world.bureau.agents.detail('researcher'))!.definitionRevision!;
+    await world.bureau.agents.update('researcher', agentDefinition('Be bold.\n'), {
+      expectedHash: await hashOf(world),
+      savedBy: ALICE,
+    });
+    await world.bureau.agents.versions.restore('researcher', first, {
+      expectedHash: await hashOf(world),
+      savedBy: BOB,
+    });
+    expect(await editorOf(world)).toEqual(person(BOB));
+  });
+
+  it('names the second creator of identical content made again', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    await world.bureau.agents.delete('researcher', { expectedHash: await hashOf(world) });
+    await create(world, BOB);
+    expect(await editorOf(world)).toEqual(person(BOB));
+  });
+
+  it('forgets a file removed by hand, so the same content put back is nobody’s', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const text = world.agentSource.text('researcher')!;
+    world.agentSource.remove('researcher');
+    await world.bureau.agents.refresh();
+    await waitUntil(
+      async () => (await world.storage.get(definitionEditorKey('agent', 'researcher', 1))) === null,
+    );
+    world.agentSource.set('researcher', text);
+    await world.bureau.agents.refresh();
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('leaves no editor when it stops between the file’s write and the editor’s', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    world.stopRecording();
+    await world.bureau.agents.update('researcher', agentDefinition('Be bold.\n'), {
+      expectedHash: await hashOf(world),
+      savedBy: BOB,
+    });
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('keeps the winner of two saves at once', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const expectedHash = await hashOf(world);
+    const results = await Promise.allSettled(
+      [ALICE, BOB].map((savedBy) =>
+        world.bureau.agents.update('researcher', agentDefinition(`By ${savedBy}.\n`), {
+          expectedHash,
+          savedBy,
+        }),
+      ),
+    );
+    expect(results.some((result) => result.status === 'fulfilled')).toBe(true);
+    const winner = world.agentSource.text('researcher')!.includes(`By ${ALICE}.`) ? ALICE : BOB;
+    expect(await editorOf(world)).toEqual(person(winner));
+  });
+});
+
+describe('each write path of a code agent', () => {
+  const editorOf = (world: EditorWorld) => world.editorOf({ kind: 'agent', id: 'writer' });
+  const current = async (world: EditorWorld) =>
+    (await world.bureau.agents.overrides.get('writer'))!;
+  const save = async (world: EditorWorld, instructions: string, savedBy?: string) =>
+    world.bureau.agents.overrides.save(
+      'writer',
+      { instructions },
+      { expectedHash: (await current(world)).hash, ...(savedBy ? { savedBy } : {}) },
+    );
+
+  it('is the deployment’s until somebody changes it', async () => {
+    const world = await start();
+    expect(await editorOf(world)).toEqual(DEPLOYMENT);
+  });
+
+  it('names whoever overrode it, and keeps them through a save that changes nothing', async () => {
+    const world = await start();
+    await save(world, 'Be bold.', ALICE);
+    await save(world, 'Be bold.', BOB);
+    expect(await editorOf(world)).toEqual(person(ALICE));
+  });
+
+  it('names whoever restored a version', async () => {
+    const world = await start();
+    const first = await save(world, 'One.', ALICE);
+    await save(world, 'Two.', ALICE);
+    await world.bureau.agents.overrides.restore('writer', first.version!, {
+      expectedHash: (await current(world)).hash,
+      savedBy: BOB,
+    });
+    expect(await editorOf(world)).toEqual(person(BOB));
+    const pinned = await world.editorOf({ kind: 'agent', id: 'writer', revision: first.version! });
+    expect(pinned).toEqual(person(ALICE));
+  });
+
+  it('reads unknown when nobody in particular overrode it', async () => {
+    const world = await start();
+    await save(world, 'Be bold.');
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+});
+
+describe('each write path of a workflow', () => {
+  const editorOf = (world: EditorWorld, id = 'digest') => world.editorOf({ kind: 'workflow', id });
+  const create = (world: EditorWorld, actor?: string, message?: string) =>
+    world.bureau.workflows!.create('digest', workflowDefinition('digest', message), { actor });
+  const hashOf = async (world: EditorWorld) => (await world.bureau.workflows!.get('digest'))!.hash!;
+  const update = async (world: EditorWorld, message: string, actor?: string) =>
+    world.bureau.workflows!.update('digest', workflowDefinition('digest', message), {
+      expectedHash: await hashOf(world),
+      actor,
+    });
+
+  it('names the caller who created it', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    expect(await editorOf(world)).toEqual(person(ALICE));
+  });
+
+  it('names the run whose tool wrote it', async () => {
+    const world = await start();
+    await create(world, 'agent-run:run-7');
+    expect(await editorOf(world)).toEqual({ by: 'agent-run', runId: 'run-7' });
+  });
+
+  it('reads unknown when written by nobody in particular, or not there', async () => {
+    const world = await start();
+    await create(world);
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+    expect(await editorOf(world, 'none')).toEqual(UNKNOWN);
+  });
+
+  it('names whoever updated it, and keeps them through pause, resume and no change', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    await update(world, 'Another message', BOB);
+    expect(await editorOf(world)).toEqual(person(BOB));
+    await update(world, 'Another message', ALICE);
+    await world.bureau.workflows!.pause('digest', {
+      expectedHash: await hashOf(world),
+      actor: ALICE,
+    });
+    await world.bureau.workflows!.resume('digest', {
+      expectedHash: await hashOf(world),
+      actor: ALICE,
+    });
+    expect(await editorOf(world)).toEqual(person(BOB));
+  });
+
+  it('gives the schedule a workflow file owns that workflow’s editor', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const page = await world.bureau.schedules.list();
+    const schedule = page!.items.find((item) => item.id.startsWith('bureau-workflow-schedule:'));
+    expect(schedule).toBeDefined();
+    const answer = await world.editorOf({ kind: 'schedule', id: schedule!.id });
+    expect(answer).toEqual(person(ALICE));
+  });
+
+  it('reads unknown after the file is changed on disk', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const text = world.workflowSource.text('digest')!;
+    world.workflowSource.set('digest', text.replace('Write the digest', 'Do other things'));
+    await world.bureau.workflows!.refresh();
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('names the second creator of identical content made again', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    await world.bureau.workflows!.delete('digest', { expectedHash: await hashOf(world) });
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+    await create(world, BOB);
+    expect(await editorOf(world)).toEqual(person(BOB));
+  });
+
+  it('leaves no editor when it stops between the file’s write and the editor’s', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    world.stopRecording();
+    await update(world, 'Another message', BOB);
+    expect(await editorOf(world)).toEqual(UNKNOWN);
+  });
+
+  it('keeps the winner of two saves at once', async () => {
+    const world = await start();
+    await create(world, ALICE);
+    const expectedHash = await hashOf(world);
+    await Promise.allSettled(
+      [ALICE, BOB].map((actor) =>
+        world.bureau.workflows!.update('digest', workflowDefinition('digest', `By ${actor}`), {
+          expectedHash,
+          actor,
+        }),
+      ),
+    );
+    const winner = world.workflowSource.text('digest')!.includes(`By ${ALICE}`) ? ALICE : BOB;
+    expect(await editorOf(world)).toEqual(person(winner));
+  });
+});

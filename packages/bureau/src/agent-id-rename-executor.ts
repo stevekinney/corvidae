@@ -34,6 +34,8 @@ export interface AgentIdRenameExecutor {
     to: string,
     expectedHash: string,
     target?: AgentIdRenameRecord['target'],
+    /** Who asks, journaled with a new request; a resumed one keeps the first. */
+    renamer?: string,
   ): Promise<AgentIdRenameRecord>;
 }
 
@@ -42,7 +44,7 @@ export function createAgentIdRenameExecutor(
   adapter: AgentIdRenameAdapter,
 ): AgentIdRenameExecutor {
   return {
-    async rename(from, to, expectedHash, target) {
+    async rename(from, to, expectedHash, target, renamer) {
       const completed = await store.completed(from, to);
       if (completed !== undefined) {
         if (completed.sourceHash !== expectedHash)
@@ -73,6 +75,7 @@ export function createAgentIdRenameExecutor(
         to,
         sourceHash: expectedHash,
         ...(target === undefined ? {} : { target }),
+        ...(renamer === undefined ? {} : { renamer }),
       });
       if (record.phase === 'prepared') {
         try {

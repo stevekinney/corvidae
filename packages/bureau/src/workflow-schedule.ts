@@ -130,6 +130,36 @@ export function workflowScheduleBinding(
   };
 }
 
+/**
+ * COR-3421 — whether the stored state of schedule `scheduleId` is the one `want`, the file of
+ * workflow `identifier`, asks for in everything that decides what runs and when. A schedule changed
+ * any other way, by a direct Weft update, is not the file's, so it has no editor.
+ */
+export function workflowScheduleMatches(
+  scheduleId: string,
+  identifier: string,
+  state: { readonly [field: string]: unknown },
+  want: DesiredWorkflowSchedule,
+): boolean {
+  if (state['workflowType'] !== weftNameOf(identifier)) return false;
+  const stored = state['input'];
+  if (typeof stored !== 'object' || stored === null) return false;
+  const {
+    workspaceAuthority: _authority,
+    authorityHold: _hold,
+    ...trigger
+  } = stored as Partial<WorkflowScheduleTrigger>;
+  if (!isDeepStrictEqual(trigger, scheduleTrigger(scheduleId, want.input))) return false;
+  const wanted = normalizeScheduleSpec(toScheduleSpec(want.spec));
+  return (
+    state['overlap'] === want.overlap &&
+    state['backfill'] === want.backfill &&
+    (wanted.kind === 'cron'
+      ? state['cronExpression'] === wanted.cronExpression && state['timeZone'] === want.timeZone
+      : state['intervalMs'] === wanted.intervalMs)
+  );
+}
+
 /** The type an agent schedule runs: every fire starts the Bureau's own `agentRun` workflow. */
 export const AGENT_SCHEDULE_WORKFLOW_TYPE = 'agentRun';
 

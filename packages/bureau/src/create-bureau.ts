@@ -88,6 +88,7 @@ import {
   type AgentNames,
   createAgentCatalog,
   type CreateAgentCatalogOptions,
+  type AgentEditorRead,
 } from './agent-catalog';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
@@ -252,6 +253,7 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
+import { createDefinitionEditorStore, UNKNOWN_EDITOR } from './definition-editor';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -1644,7 +1646,13 @@ async function constructBureau<const D extends AgentDefinitions>(
    * only record of the commands it ended.
    */
   const expiredSteeringTransitions = new Map<string, readonly SteeringGateTransition[]>();
+  // COR-3421 — who last edited each definition, for Bureau's own reads only.
+  const definitionEditors = createDefinitionEditorStore(
+    runtime.kv ?? textValueStore(new MemoryStorage()),
+    (message, cause) => diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
+  );
   const core: BureauCore<D> = {
+    definitionEditors,
     terminalReviewReleases: composedPlugins.terminalReviewReleases,
     options,
     workspace,
@@ -2585,6 +2593,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     updateSchedule,
     rewriteRenamedAgentSchedule,
     engineScheduleRecords,
+    editorOfSchedule,
   } = createScheduleOperations<D>(core, peers);
   const {
     deliverHumanWaitDecision,
@@ -2867,6 +2876,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   /** COR-1911 — the agents being tried, held in memory for the contexts that started them. */
   const tryAgents = createTryAgents();
   let agentCatalog: ReturnType<typeof createAgentCatalog<D>>;
+  /** COR-3421 — who last edited an agent; the catalog hands this over as it is built. */
+  let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;
   let agentIdRenames: ReturnType<typeof createAgentIdRenameStore>;
   const savedAgentRenameAdmissionEnabled =
     options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true;
@@ -2877,6 +2888,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         expectedHash: string,
         definition?: AgentFileDefinitionInput,
         referenceDocuments?: readonly AgentReferenceDocument[],
+        actor?: string,
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -3300,6 +3312,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             files: createAgentFileCatalog({
               source: options.agentSource,
               codexFileAgent: options.codexFileAgent,
+              definitionEditors,
               reservedIdentifiers: new Set(Object.keys(agentsSnapshot)),
               tools: agentToolCatalog,
               bureauToolNames,
@@ -3399,15 +3412,19 @@ async function constructBureau<const D extends AgentDefinitions>(
       selectorAvailable: true,
       addTools: addHostTools,
       files: fileAgents?.files,
+      definitionEditors,
+      publishEditorOf: (read) => {
+        editorOfAgent = read;
+      },
       supportsSavedAgentRename:
         options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true,
-      rename: async (from, to, expectedHash, definition, referenceDocuments) => {
+      rename: async (from, to, expectedHash, definition, referenceDocuments, actor) => {
         if (renameSavedAgent === undefined)
           throw new BureauError(
             'Saved-agent identifier changes are unavailable during startup.',
             'CONFLICT',
           );
-        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments);
+        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments, actor);
       },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,
@@ -3593,6 +3610,8 @@ async function constructBureau<const D extends AgentDefinitions>(
             // The trail is built later in construction; a write only happens after it exists.
             audit: async (entry) => auditTrailInstance?.record(entry),
             hookOrigins: scheduleHookOrigins,
+            definitionEditors,
+            keepsEditor: (context) => renameDependentWrites.has(context),
           });
     workflowFileTypes.current = workflowRuntime?.isRegisteredType;
   } catch (error) {
@@ -5180,7 +5199,14 @@ async function constructBureau<const D extends AgentDefinitions>(
   );
   const schedules = routedSchedules.schedules;
 
-  renameSavedAgent = async (from, to, expectedHash, targetDefinition, referenceDocuments) => {
+  renameSavedAgent = async (
+    from,
+    to,
+    expectedHash,
+    targetDefinition,
+    referenceDocuments,
+    actor,
+  ) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
         'Saved-agent identifier changes require an exclusive source and schedule owner.',
@@ -5329,12 +5355,19 @@ async function constructBureau<const D extends AgentDefinitions>(
         // A delete can commit before its refresh reports an interruption. The active exact
         // cutover journal authorizes treating an absent source as that delete's replay; any
         // present source still goes through the writer's hash fence.
+        // COR-3421: the renamer is the editor of the agent under its new identifier, stamped here
+        // so that a resumed change names the one the journal holds.
+        await fileAgents?.files.recordRenamer(
+          record.to,
+          record.target?.hash ?? record.sourceHash,
+          typeof record.renamer === 'string' ? record.renamer : undefined,
+        );
         if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
           expectedHash: record.sourceHash,
         });
       },
-    }).rename(from, to, expectedHash, target);
+    }).rename(from, to, expectedHash, target, actor);
   };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
@@ -5722,6 +5755,23 @@ async function constructBureau<const D extends AgentDefinitions>(
       if (resource.kind === 'audit') return auditOwnerOf(resource.runId, resource.detail);
       return ownerOf(resource);
     },
+    editorOf: async (reference) => {
+      switch (reference.kind) {
+        case 'agent':
+          return editorOfAgent(reference.id, reference.revision, reference.hash);
+        case 'workflow':
+          return (
+            (await workflowRuntime?.editorOf(reference.id, reference.workflowVersion)) ??
+            UNKNOWN_EDITOR
+          );
+        case 'schedule':
+          return editorOfSchedule(reference.id, reference.firedInput);
+        case 'hook':
+          return (
+            (await hooksInstance?.editorOf(reference.id, reference.revision)) ?? UNKNOWN_EDITOR
+          );
+      }
+    },
     durableEngine,
     maintain,
     removeExpiredRecords,
@@ -5965,6 +6015,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     publish: (event) => emitter.dispatch(event),
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
     declaredEvents: () => pluginRegistry.plugins.events(),
+    definitionEditors,
+    keepsEditor: (input) => renameDependentWrites.has(input),
     admitAgentScopeWrite: (scope, input) =>
       !renameDependentWrites.has(input) && savedAgentRenameAdmissionEnabled
         ? admitSavedAgentHookWrite(agentIdRenames, scope, () =>

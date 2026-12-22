@@ -78,6 +78,13 @@ export interface AgentFileWriterDependencies {
    * writer makes once the write has settled, whatever its outcome.
    */
   expectSave?(id: string, hash: string, savedBy: string | undefined): () => void;
+  /**
+   * COR-3421 — called once the catalog reflects a write, with the hash now on disk and who saved
+   * it, so the revision it made names its editor. Never rejects.
+   */
+  recordEditor?(id: string, hash: string, savedBy: string | undefined): Promise<void>;
+  /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
+  forgetEditor?(id: string): Promise<void>;
 }
 
 /** Who is saving a write, for the version it produces. */
@@ -260,6 +267,10 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
     try {
+      // A file made again with the content of one that is gone is its maker's, not the last one's.
+      if (expectedHash === null && !cutoverWrite && (await dependencies.read(id)) === undefined) {
+        await dependencies.forgetEditor?.(id);
+      }
       const written = await throughSource(() =>
         source.write(id, bytes, {
           expectedHash,
@@ -268,6 +279,8 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       );
       confirmed?.();
       await dependencies.refresh();
+      // A rename cutover records its editor when it retires the source.
+      if (!cutoverWrite) await dependencies.recordEditor?.(id, written.hash, savedBy);
       return { id, hash: written.hash };
     } finally {
       endSave?.();
@@ -613,6 +626,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         const releaseAdmission = await dependencies.admitSourceWrite?.(id);
         try {
           await throughSource(() => source.delete(id, { expectedHash }));
+          await dependencies.forgetEditor?.(id);
           await dependencies.refresh();
           return { id, hash: expectedHash };
         } finally {
@@ -677,6 +691,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       return exclusive(async () => {
         checkIdentifier(id);
         await throughSource(() => source.delete(id, { expectedHash }));
+        await dependencies.forgetEditor?.(id);
         await dependencies.refresh();
         return { id, hash: expectedHash };
       });

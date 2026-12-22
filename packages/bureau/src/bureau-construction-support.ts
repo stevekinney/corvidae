@@ -458,6 +458,8 @@ export function composeHooks(input: {
   /** The event kinds running plugins declare, each at its version, which a hook may list (COR-2226). */
   readonly declaredEvents?: HooksDependencies['declaredEvents'];
   readonly admitAgentScopeWrite?: HooksDependencies['admitAgentScopeWrite'];
+  readonly definitionEditors?: HooksDependencies['definitionEditors'];
+  readonly keepsEditor?: HooksDependencies['keepsEditor'];
 }): CreatedHooks | undefined {
   const { options, engine, kv, diagnose } = input;
   if (options === undefined || engine === undefined || kv === undefined) return undefined;
@@ -476,6 +478,8 @@ export function composeHooks(input: {
     actionKinds: options.actionKinds,
     declaredEvents: input.declaredEvents,
     admitAgentScopeWrite: input.admitAgentScopeWrite,
+    definitionEditors: input.definitionEditors,
+    keepsEditor: input.keepsEditor,
     workflows: input.workflows,
     notifications: input.notifications,
     startedByHook: input.startedByHook,

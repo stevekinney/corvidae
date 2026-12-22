@@ -91,6 +91,17 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { sha256HexSync } from '@lostgradient/cryptography';
 
+import {
+  createDefinitionEditorStore,
+  type DefinitionEditor,
+  type DefinitionEditorStore,
+  definitionEditorKey,
+  DEPLOYMENT_EDITOR,
+  editorOfActor,
+  type StoredDefinitionEditor,
+  UNKNOWN_EDITOR,
+} from '../definition-editor.ts';
+import { hookDigest } from './hook-editor.ts';
 import type { HookDeliveryFailedEvent, HookDeliveryGaveUpEvent } from '../events.ts';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record.ts';
 import type { BureauNotifications } from '../notifications/notification-types.ts';
@@ -474,6 +485,10 @@ export interface HooksDependencies {
     | undefined;
   /** The Bureau's key-value store. */
   readonly kv: ConditionalTextValueStore;
+  /** Where the last editor of each hook is kept (COR-3421). Omit for one kept in `kv`. */
+  readonly definitionEditors?: DefinitionEditorStore | undefined;
+  /** Whether a write leaves the editor the hook had: a rename cutover rewriting its scope. */
+  readonly keepsEditor?: ((input: object) => boolean) | undefined;
   /** Admits an ordinary hook write against a saved-ID reservation until it settles. */
   readonly admitAgentScopeWrite?:
     ((scope: HookScope | undefined, input: object) => Promise<() => Promise<void>>) | undefined;
@@ -566,6 +581,8 @@ export interface HooksDependencies {
 export interface CreatedHooks {
   /** `Bureau.hooks`. */
   readonly hooks: BureauHooks;
+  /** COR-3421 — who last edited the hook, or the revision of it `revision` names. */
+  editorOf(hookId: string, revision?: number): Promise<DefinitionEditor>;
   /**
    * Delivers a published event to every enabled hook that lists its kind and whose scope, if it has
    * one, is the event's subject. Never throws. Until
@@ -1165,6 +1182,22 @@ function declarationIsCurrent(before: HookRecord, declared: CheckedDeclaration):
 export function createHooks(dependencies: HooksDependencies): CreatedHooks {
   const { engine, kv } = dependencies;
   const store: HookStore = createHookStore(kv);
+  const editors =
+    dependencies.definitionEditors ?? createDefinitionEditorStore(kv, dependencies.diagnose);
+  const editorKeyOf = (hookId: string): string => definitionEditorKey('hook', hookId);
+
+  /** COR-3421 — records the writer of the revision just committed, and of no later one. */
+  async function recordEditor(
+    hookId: string,
+    revision: number,
+    editorFor: (digest: string) => StoredDefinitionEditor | undefined,
+  ): Promise<void> {
+    // The write committed: a read that fails now loses only its editor, never the write.
+    const stored = await store.getHook(hookId).catch(() => undefined);
+    if (stored?.record.revision !== revision) return;
+    const digest = hookDigest(stored.record);
+    await editors.record(editorKeyOf(hookId), digest, editorFor(digest));
+  }
   const secrets = dependencies.secrets ?? createKvHookSecretStore(kv);
   const urlPolicy = dependencies.urlPolicy ?? {};
   const actionKinds = actionKindsOf(dependencies.actionKinds);
@@ -1651,6 +1684,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       }
       const name = input.name === undefined ? undefined : checkedName(input.name);
       const owner = ownerFromPrincipal(input.principal, (message) => invalid('principal', message));
+      const editor = editorOfActor(input.principal);
       const enabled = input.enabled ?? true;
       assertNoNotificationLoop(action, events);
       assertNoOwnPluginEvents(action, events);
@@ -1690,6 +1724,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
             await secrets.delete(record.id).catch(() => undefined);
         }
         if (!created) throw new Error(`Hook id "${record.id}" is already in use`);
+        await recordEditor(record.id, record.revision, () => editor);
         // The creator is the owner, so the owner is also the actor.
         recordChange('hook.created', record, owner);
         return generated === undefined
@@ -1741,6 +1776,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
       const enabled = input.enabled;
       const expectedRevision = input.expectedRevision;
       const actor = input.principal;
+      const keeps = dependencies.keepsEditor?.(input) === true;
       // The fields that change a hook, in the order a refusal names them (COR-2179).
       const changed = (
         [
@@ -1837,7 +1873,22 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         const releaseAdmission = await dependencies.admitAgentScopeWrite?.(nextScope, input);
         try {
           const sealed = secret === undefined ? undefined : await sealSecret(hookId, secret);
-          if (!(await store.replaceHook(stored, after))) {
+          const beforeDigest = hookDigest(before);
+          const previous = await editors.read(editorKeyOf(hookId), beforeDigest);
+          // Removed first, so a process that stops between the write and its record leaves none.
+          await editors.forget(editorKeyOf(hookId));
+          let committed = false;
+          try {
+            committed = await store.replaceHook(stored, after);
+          } finally {
+            if (!committed) await editors.record(editorKeyOf(hookId), beforeDigest, previous);
+          }
+          if (committed) {
+            // A write that leaves what the hook does as it was keeps its editor.
+            await recordEditor(hookId, after.revision, (digest) =>
+              keeps || digest === beforeDigest ? previous : editorOfActor(actor),
+            );
+          } else {
             const current = await store.getHook(hookId);
             if (current === undefined) return undefined;
             throw new HookError('stale-revision', 'The hook has changed since it was read', {
@@ -1861,6 +1912,11 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         // Nothing is written, aborted or audited: the plugin's hook stays, and the owner turns it off.
         assertHookDeletable(stored.record);
         if (!(await store.deleteHook(stored))) return false;
+        await editors
+          .forget(editorKeyOf(hookId))
+          .catch((cause: unknown) =>
+            dependencies.diagnose('Failed to remove a hook’s editor', cause),
+          );
         deliveries.abortHook(hookId);
         if (stored.record.action.type === 'webhook') {
           await secrets
@@ -2428,6 +2484,15 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
 
   return {
     hooks,
+    async editorOf(hookId, revision) {
+      const stored = await store.getHook(hookId);
+      if (stored === undefined) return UNKNOWN_EDITOR;
+      const { record } = stored;
+      if (revision !== undefined && revision !== record.revision) return UNKNOWN_EDITOR;
+      // Only its plugin writes what a default hook does.
+      if (record.declaredBy !== undefined) return DEPLOYMENT_EDITOR;
+      return (await editors.read(editorKeyOf(hookId), hookDigest(record))) ?? UNKNOWN_EDITOR;
+    },
     dispatch,
     async resume() {
       // Opened first, so an event published while the held ones are dispatched is not held behind them.

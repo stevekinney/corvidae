@@ -1,0 +1,185 @@
+/**
+ * Who last edited each schedule, hook, agent and workflow definition (COR-3421), for Bureau's own
+ * use: nothing here is served over HTTP, JSON-RPC, MCP, A2A, AG-UI, events or the audit trail.
+ *
+ * An editor is whoever last changed what the definition does or when it runs. It is read from the
+ * caller's own credential, or from the run whose tool made the write, and never from anything a
+ * caller can put in a definition. It is kept in a key family of its own, so no stored form of a
+ * definition changes and a release that predates it neither reads nor writes it:
+ * `bureau-definition-editor:v1:<kind>:<encoded id>[:<revision>]` holds
+ * `{"version":1,"digest":"…","editor":{"by":"person","principal":"…"}}`, or an
+ * `{"by":"agent-run","runId":"…"}` editor. `digest` names the content the editor wrote, so a
+ * definition changed by any other hand reads as unknown. A record that is absent, unreadable, of
+ * another version, or for other content reads as unknown too.
+ *
+ * @module definition-editor
+ */
+
+import { sha256HexSync } from '@lostgradient/cryptography';
+import type { TextValueStore } from '@lostgradient/storage';
+
+/** Where the records live. */
+export const DEFINITION_EDITOR_KEY_PREFIX = 'bureau-definition-editor:v1:';
+
+/** An editor Bureau stores: one a write can name. */
+export type StoredDefinitionEditor =
+  | { readonly by: 'person'; readonly principal: string }
+  | { readonly by: 'agent-run'; readonly runId: string };
+
+/** The answer for a definition. `deployment` is the host's own code and plugins, never stored. */
+export type DefinitionEditor =
+  StoredDefinitionEditor | { readonly by: 'deployment' } | { readonly by: 'unknown' };
+
+export const DEPLOYMENT_EDITOR: DefinitionEditor = { by: 'deployment' };
+export const UNKNOWN_EDITOR: DefinitionEditor = { by: 'unknown' };
+
+/**
+ * The definition asked about. A pin asks about the revision a run is starting on, which need not be
+ * the newest; a pin that cannot be answered reads as unknown.
+ */
+export type DefinitionReference =
+  | {
+      readonly kind: 'agent';
+      readonly id: string;
+      /** The definition revision (for a code agent, its override version) and identity hash. */
+      readonly revision?: number;
+      readonly hash?: string;
+    }
+  | {
+      readonly kind: 'workflow';
+      readonly id: string;
+      /** The Weft `workflowVersion` the run is pinned to. */
+      readonly workflowVersion?: string;
+    }
+  | {
+      readonly kind: 'schedule';
+      readonly id: string;
+      /** The input the fire received: a schedule whose input has changed since reads as unknown. */
+      readonly firedInput?: unknown;
+    }
+  | { readonly kind: 'hook'; readonly id: string; readonly revision?: number };
+
+const AGENT_RUN_PREFIX = 'agent-run:';
+
+/**
+ * The editor an actor string names, or `undefined` for one that is nobody in particular: no actor,
+ * the uncredentialed local caller, or one of Bureau's own service principals.
+ */
+export function editorOfActor(actor: string | undefined): StoredDefinitionEditor | undefined {
+  if (actor === undefined || actor === '') return undefined;
+  if (actor.startsWith(AGENT_RUN_PREFIX)) {
+    const runId = actor.slice(AGENT_RUN_PREFIX.length);
+    return runId === '' ? undefined : { by: 'agent-run', runId };
+  }
+  if (actor.startsWith('anonymous:') || actor.startsWith('system:')) return undefined;
+  return { by: 'person', principal: actor };
+}
+
+/** JSON with every object's keys sorted, so equal values always have the same text. */
+export function canonicalJson(value: unknown): string {
+  if (value instanceof Uint8Array) return `bytes:${JSON.stringify(Array.from(value))}`;
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value)
+      .filter(([, item]) => item !== undefined)
+      .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** The digest of the content an editor wrote. */
+export function definitionDigest(value: unknown): string {
+  return sha256HexSync(canonicalJson(value));
+}
+
+/** The key of `id`'s editor, or of one revision of it. */
+export function definitionEditorKey(
+  kind: 'agent' | 'override' | 'workflow' | 'schedule' | 'hook',
+  id: string,
+  revision?: number,
+): string {
+  const key = `${DEFINITION_EDITOR_KEY_PREFIX}${kind}:${encodeURIComponent(id)}`;
+  return revision === undefined ? key : `${key}:${String(revision)}`;
+}
+
+export function encodeDefinitionEditor(digest: string, editor: StoredDefinitionEditor): string {
+  return JSON.stringify({
+    version: 1,
+    digest,
+    editor:
+      editor.by === 'person'
+        ? { by: editor.by, principal: editor.principal }
+        : { by: editor.by, runId: editor.runId },
+  });
+}
+
+/** An own data property of `value`, so nothing inherited or computed is read. */
+function own(value: unknown, key: string): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+
+/** A stored record, or `undefined` when `text` is not one this release reads. */
+export function parseDefinitionEditor(
+  text: string | null,
+): { readonly digest: string; readonly editor: StoredDefinitionEditor } | undefined {
+  if (text === null) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const digest = own(value, 'digest');
+  if (own(value, 'version') !== 1 || typeof digest !== 'string') return undefined;
+  const editor = own(value, 'editor');
+  const by = own(editor, 'by');
+  const principal = own(editor, 'principal');
+  const runId = own(editor, 'runId');
+  if (by === 'person' && typeof principal === 'string' && principal !== '') {
+    return { digest, editor: { by, principal } };
+  }
+  if (by === 'agent-run' && typeof runId === 'string' && runId !== '') {
+    return { digest, editor: { by, runId } };
+  }
+  return undefined;
+}
+
+/** The editor records of one Bureau. */
+export interface DefinitionEditorStore {
+  /** The editor of the content `digest` names, or `undefined`. Omit `digest` to accept any. */
+  read(key: string, digest?: string): Promise<StoredDefinitionEditor | undefined>;
+  /**
+   * Records who wrote the content `digest` names, or removes the record for a writer who is nobody.
+   * Call it after the definition's own write committed. A failure is reported and never fails that
+   * write: the record then describes other content, or is absent, and reads as unknown.
+   */
+  record(key: string, digest: string, editor: StoredDefinitionEditor | undefined): Promise<void>;
+  /** Removes the record. Rejects when it cannot, so a caller can stop before it writes. */
+  forget(key: string): Promise<void>;
+}
+
+export function createDefinitionEditorStore(
+  store: TextValueStore,
+  diagnose: (message: string, cause: unknown) => void,
+): DefinitionEditorStore {
+  return {
+    async read(key, digest) {
+      const record = parseDefinitionEditor(await store.get(key));
+      if (record === undefined) return undefined;
+      return digest === undefined || record.digest === digest ? record.editor : undefined;
+    },
+    async record(key, digest, editor) {
+      try {
+        if (editor === undefined) await store.delete(key);
+        else await store.set(key, encodeDefinitionEditor(digest, editor));
+      } catch (error) {
+        diagnose('Could not record who edited a definition; it reads as unknown.', error);
+      }
+    },
+    async forget(key) {
+      await store.delete(key);
+    },
+  };
+}
