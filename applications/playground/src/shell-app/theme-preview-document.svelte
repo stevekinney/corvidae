@@ -7,13 +7,13 @@
    */
   import { tick } from 'svelte';
 
-  import { chatStates } from '../example-loaders.ts';
   import ChatPreview from './chat-preview.svelte';
   import Example from './theme-preview-example.svelte';
   import Everything, { EVERYTHING_EXAMPLES } from './theme-preview-everything.svelte';
   import {
     loadPreviewComponent,
     loadPreviewExample,
+    loadExampleDescriptions,
     previewComponentMatrix,
   } from './theme-preview-examples.ts';
   import Matrix from './theme-preview-matrix.svelte';
@@ -67,10 +67,16 @@
   const matrix = $derived(
     selection.kind === 'component' ? previewComponentMatrix(selection.component.name) : null,
   );
+  const chatStates = $derived(
+    exampleIds.some((id) => id.startsWith('chat/'))
+      ? loadExampleDescriptions('chat')
+      : Promise.resolve([]),
+  );
   // Settled, not all: an example that fails shows its own one-line problem in place.
   const loaded = $derived(
     Promise.allSettled([
       ...exampleIds.map(loadPreviewExample),
+      chatStates,
       ...(matrix !== null && selection.kind === 'component'
         ? [loadPreviewComponent(selection.component.name)]
         : []),
@@ -94,17 +100,21 @@
 </script>
 
 {#snippet chat(phase: 'picker' | 'composer' | 'conversation')}
-  <ChatPreview examples={chatStates}>
-    {#snippet children(scenario)}
-      {#if phase !== 'picker'}
-        <Example
-          id={`chat/${scenario}`}
-          prefix={`preview-chat-${scenario}`}
-          loading={phase === 'composer'}
-        />
-      {/if}
-    {/snippet}
-  </ChatPreview>
+  {#await chatStates then states}
+    <ChatPreview examples={states}>
+      {#snippet children(scenario)}
+        {#if phase !== 'picker'}
+          <Example
+            id={`chat/${scenario}`}
+            prefix={`preview-chat-${scenario}`}
+            loading={phase === 'composer'}
+          />
+        {/if}
+      {/snippet}
+    </ChatPreview>
+  {:catch}
+    <p role="alert">Chat examples could not be loaded.</p>
+  {/await}
 {/snippet}
 
 <main class="stage" data-scene={selection.id} data-category={category}>

@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 
 import { discoverExamples } from '../discover.ts';
 import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
-import { exampleComponentsIn, exampleLoaderIn } from './theme-preview-examples.ts';
+import {
+  exampleComponentsIn,
+  exampleLoaderIn,
+  loadExampleDescriptions,
+} from './theme-preview-examples.ts';
 import { THEME_PREVIEW_SCENES } from './theme-preview-scenes.ts';
 import { resolvePreviewSelection } from './theme-preview-selection.ts';
 
@@ -12,6 +16,27 @@ const TABLE = {
 };
 
 describe('the examples the theme builder can load', () => {
+  it('reads example titles and order from the documentation data', async () => {
+    const request = spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        examples: {
+          examples: [
+            { id: 'second', title: 'New title' },
+            { id: 'first', title: 'First' },
+          ],
+        },
+      }),
+    );
+    try {
+      expect(await loadExampleDescriptions('metadata-probe')).toEqual([
+        { scenario: 'second', title: 'New title' },
+        { scenario: 'first', title: 'First' },
+      ]);
+      expect(request).toHaveBeenCalledWith('/api/documentation/metadata-probe');
+    } finally {
+      request.mockRestore();
+    }
+  });
   it('finds a registered example by its component and scenario', () => {
     expect(exampleLoaderIn(TABLE, 'button/variants')).toBe(load);
   });

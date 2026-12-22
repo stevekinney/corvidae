@@ -28,7 +28,42 @@ export type PreviewExampleComponent = {
   scenarios: readonly string[];
 };
 
-type ExampleModule = { default: unknown; title?: unknown };
+type ExampleModule = { default: unknown };
+
+const exampleDescriptions = new Map<
+  string,
+  Promise<readonly { scenario: string; title: string }[]>
+>();
+
+/** Read the same authored example metadata the documentation page uses. */
+export function loadExampleDescriptions(
+  component: string,
+): Promise<readonly { scenario: string; title: string }[]> {
+  let pending = exampleDescriptions.get(component);
+  if (pending === undefined) {
+    pending = (async () => {
+      const response = await fetch(`/api/documentation/${encodeURIComponent(component)}`);
+      if (!response.ok) throw new Error(`Could not load examples for ${component}`);
+      const payload: unknown = await response.json();
+      const document =
+        payload && typeof payload === 'object' ? Reflect.get(payload, 'examples') : null;
+      const entries =
+        document && typeof document === 'object' ? Reflect.get(document, 'examples') : null;
+      if (!Array.isArray(entries)) throw new Error(`Invalid examples for ${component}`);
+      return entries.map((entry: unknown) => {
+        if (!entry || typeof entry !== 'object')
+          throw new Error(`Invalid example for ${component}`);
+        const scenario: unknown = Reflect.get(entry, 'id');
+        const title: unknown = Reflect.get(entry, 'title');
+        if (typeof scenario !== 'string' || typeof title !== 'string')
+          throw new Error(`Invalid example for ${component}`);
+        return { scenario, title };
+      });
+    })();
+    exampleDescriptions.set(component, pending);
+  }
+  return pending;
+}
 
 /**
  * The loader `table` holds for `<component>/<scenario>`, read through own keys only: an id such
@@ -116,10 +151,13 @@ export function loadPreviewExample(id: string): Promise<LoadedPreviewExample> {
   const loading = (async () => {
     const load = scenarioLoader(id);
     if (load === undefined) throw new Error(`No example is registered for ${id}.`);
-    const module = (await load()) as ExampleModule;
+    const [module, descriptions] = await Promise.all([
+      load() as Promise<ExampleModule>,
+      loadExampleDescriptions(id.split('/')[0]!),
+    ]);
     return {
       component: module.default as PreviewExample,
-      title: typeof module.title === 'string' ? module.title : undefined,
+      title: descriptions.find(({ scenario }) => id.endsWith(`/${scenario}`))?.title,
     };
   })();
   loadingExamples.set(id, loading);

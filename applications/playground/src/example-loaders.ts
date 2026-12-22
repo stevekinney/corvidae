@@ -1,7 +1,5 @@
 import type { ComponentMatrix } from './component-matrix-axes.ts';
 
-export const chatStates: readonly { scenario: string; title: string }[] = [];
-
 type ExampleModuleLoaders = {
   label: string;
   component: () => Promise<unknown>;
