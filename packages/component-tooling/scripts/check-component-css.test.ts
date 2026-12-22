@@ -344,6 +344,26 @@ describe('checkComponentCssSource', () => {
     },
   );
 
+  it('checks a named leaf’s layer without applying its consumer’s selector policy', () => {
+    const root = mkdtempSync(join(tmpdir(), 'component-css-leaf-'));
+    try {
+      const file = join(root, 'src/components/card/card.css');
+      const directory = join(root, 'src/components/link');
+      mkdirSync(directory, { recursive: true });
+      const leaf = join(directory, 'link.css');
+      const source = `${LAYER_ORDER_PRELUDE}\n@import '../link/link.css';\n@layer cinder.components { .cinder-card {} }`;
+      const valid = () => isSingleComponentLayer(parse(source, { from: file }));
+      writeFileSync(leaf, '.cinder-link {}');
+      expect(valid()).toBe(false);
+      expect(checkComponentCssSource(source, file)).not.toHaveLength(0);
+      writeFileSync(leaf, layered(':where(p) a.cinder-link { z-index: 1; }'));
+      expect(valid()).toBe(true);
+      expect(checkComponentCssSource(source, file)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('rejects missing sibling and family leaves even when their names match', () => {
     for (const path of [
       '../missing/missing.css',

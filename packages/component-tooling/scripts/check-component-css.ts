@@ -194,7 +194,7 @@ export function isSingleComponentLayer(root: Root): boolean {
     if (
       target &&
       (!existsSync(target) ||
-        checkComponentCssSource(readFileSync(target, 'utf8'), target).length > 0)
+        inspectComponentCss(readFileSync(target, 'utf8'), target, [target], node).length > 0)
     )
       return false;
   }
@@ -305,10 +305,15 @@ export async function checkComponentCss(file: string): Promise<CssViolation[]> {
   return checkComponentCssSource(source, file);
 }
 
-export function checkComponentCssSource(
+export function checkComponentCssSource(source: string, file: string): CssViolation[] {
+  return inspectComponentCss(source, file, [resolve(file)]);
+}
+
+function inspectComponentCss(
   source: string,
   file: string,
-  importStack: readonly string[] = [resolve(file)],
+  importStack: readonly string[],
+  importedBy?: AtRule,
 ): CssViolation[] {
   const violations: CssViolation[] = [];
 
@@ -355,10 +360,12 @@ export function checkComponentCssSource(
         });
       } else {
         violations.push(
-          ...checkComponentCssSource(readFileSync(target, 'utf8'), target, [
-            ...importStack,
+          ...inspectComponentCss(
+            readFileSync(target, 'utf8'),
             target,
-          ]),
+            [...importStack, target],
+            atRule,
+          ),
         );
       }
       return;
@@ -393,14 +400,7 @@ export function checkComponentCssSource(
     }
   }
 
-  // The `@layer` order-declaration prelude must be the FIRST non-comment node,
-  // so that a sidecar loaded BEFORE `@lostgradient/cinder` still establishes the
-  // correct cascade-layer order instead of letting the layers be created in
-  // insertion order (which silently inverts cascade priority). Re-declaring the
-  // same order after `@lostgradient/cinder` already ran is a spec no-op. CSS requires
-  // `@layer` statements (and `@import`) to precede style rules, and permits a
-  // `@layer` name-list statement before `@import`, so prelude → imports → block
-  // is valid ordering.
+  // Declare the layer order first, even when this sheet loads before the aggregator.
   if (!topLevel.some(isLayerOrderPreludeNode)) {
     const target = topLevel[0] ?? root;
     violations.push({
@@ -419,14 +419,7 @@ export function checkComponentCssSource(
     });
   }
 
-  // Layer assignment must be intrinsic to the sidecar so it survives a direct
-  // subpath import (`@lostgradient/cinder/<name>/styles`) rather than relying on the
-  // aggregator wrapping the `@import` with `layer(cinder.components)`. The
-  // contract: exactly one top-level node (ignoring comments) is the
-  // `@layer cinder.components { … }` wrapper; the only other permitted
-  // top-level nodes are the leading order-declaration prelude and sibling-leaf
-  // `@import` statements. A bare top-level style rule or any other at-rule
-  // outside that wrapper is the violation.
+  // Direct subpath imports must keep their layer even without the Cinder aggregator.
   if (!hasComponentLayerShape(root)) {
     const topLevelNodes = root.nodes.filter((node) => node.type !== 'comment');
     const offender = topLevelNodes.find(
@@ -442,6 +435,16 @@ export function checkComponentCssSource(
       column: target.source?.start?.column ?? 1,
       message: `Component CSS sidecar rules must live inside a single top-level \`@layer ${COMPONENT_LAYER_NAME} { … }\` wrapper so the layer assignment survives a direct subpath import. Wrap the file contents in \`@layer ${COMPONENT_LAYER_NAME} { … }\`.`,
     });
+  }
+
+  // Named leaves own their selectors. A consumer needs their layer and imports checked,
+  // while private and split files contribute selectors directly to that consumer.
+  const params = importedBy?.params.trim();
+  if (
+    params &&
+    (SIBLING_LEAF_IMPORT_PARAMS.test(params) || FAMILY_LEAF_IMPORT_PARAMS.test(params))
+  ) {
+    return violations;
   }
 
   root.walkRules((rule) => {
