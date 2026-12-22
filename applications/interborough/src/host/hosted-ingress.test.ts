@@ -345,7 +345,7 @@ describe('the member a token maps to', () => {
       readonly workspaceId = workspaceId;
       readonly #members = hostedMembers(workspaceId);
       async resolveMembership(credential: WorkspaceCredential) {
-        return this.#members.get(credential.subject) ?? null;
+        return this.#members.get(credential.subject ?? '') ?? null;
       }
     }
     const host = await startHost({

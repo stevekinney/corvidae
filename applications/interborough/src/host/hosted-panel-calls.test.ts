@@ -9,8 +9,12 @@ import {
   PUBLIC_ORIGIN,
   startHostedHost,
 } from './hosted-access.test-support.ts';
+import { workspacePlugins } from './plugins.ts';
 
 afterEach(closeHostedFixtures);
+
+// The shipped plugins, whose panels the calls below go through.
+const startWithPanels = () => startHostedHost({ plugins: workspacePlugins() });
 
 const HEADERS = { origin: PUBLIC_ORIGIN, 'content-type': 'application/json' };
 const CALL = '/host/plugins/inspectors/apps/pending-review/tool-calls';
@@ -18,7 +22,7 @@ const list = JSON.stringify({ name: 'bureau.reviews.list', arguments: {} });
 
 describe("a hosted caller's panel tool call", () => {
   test.each(['member', 'administrator'] as const)('is answered for the %s', async (actorId) => {
-    const { request, token } = await startHostedHost({ plugins: undefined });
+    const { request, token } = await startWithPanels();
     const assertion = await token(actorId);
     const response = await request(CALL, assertion, {
       method: 'POST',
@@ -30,7 +34,7 @@ describe("a hosted caller's panel tool call", () => {
   });
 
   test('is refused once the member is removed', async () => {
-    const { request, token, members } = await startHostedHost({ plugins: undefined });
+    const { request, token, members } = await startWithPanels();
     const assertion = await token('member');
     members.delete('member');
     const response = await request(CALL, assertion, {
@@ -50,7 +54,7 @@ describe("a hosted caller's panel tool call", () => {
       }),
     );
     try {
-      const { request, token, host } = await startHostedHost({ plugins: undefined });
+      const { request, token, host } = await startWithPanels();
       const assertion = await token('member');
       const response = await request(CALL, assertion, {
         method: 'POST',

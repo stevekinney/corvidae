@@ -31,7 +31,7 @@ async function sharedHost() {
   const authority = await createHostAuthority(
     {
       workspaceId: 'workspace',
-      resolveMembership: async ({ subject }) => members.get(subject) ?? null,
+      resolveMembership: async ({ subject }) => members.get(subject ?? '') ?? null,
     },
     undefined,
     false,
