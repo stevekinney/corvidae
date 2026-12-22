@@ -1526,8 +1526,10 @@
     contain-intrinsic-size: auto 180px;
   }
 
-  /* Virtual rows already bind mounted content to the visible window, so they
-   * must measure their real message height instead of an intrinsic fallback. */
+  /* The newest exchange determines whether the transcript rests at its end. An offscreen
+   * pair of short messages would otherwise reserve two estimated heights and scroll an
+   * empty strip until the chat comes into view. Virtual rows also need real heights. */
+  .chat-message-wrapper:nth-last-child(-n + 2 of .chat-message-wrapper) .chat-message,
   :global(.chat-virtual-row) .chat-message {
     content-visibility: visible;
   }
