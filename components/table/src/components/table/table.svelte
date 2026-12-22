@@ -251,7 +251,7 @@
       ]),
   );
   // The control shows the sort that is applied, however it was set (the `sort` prop, a header
-  // button while wide, or the control itself), and "Sort by" while none of its options is.
+  // button while wide, or the control itself), and "Unsorted" while none of its options is.
   const selectedSort = $derived.by(() => {
     if (!sort) return '';
     const applied = `${sort.direction}:${sort.column}`;
@@ -502,17 +502,9 @@
         <Select
           id={sortSelectId}
           label="Sort by"
-          labelVisible={false}
           size="sm"
-          variant="ghost"
           presentation="native"
-          options={[
-            // A native select shows its selected option, and with no sort applied that is this
-            // one: the control says "Sort by" from the server's HTML on, never a sort that is not
-            // applied, and every real option can be chosen (design review, round 2).
-            { value: '', label: 'Sort by', disabled: true },
-            ...sortOptions.map((option) => ({ ...option, label: `Sort: ${option.label}` })),
-          ]}
+          options={[{ value: '', label: 'Unsorted', disabled: true }, ...sortOptions]}
           value={selectedSort}
           disabled={sortOptions.length === 0}
           onValueChange={chooseSort}

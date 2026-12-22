@@ -392,6 +392,7 @@
       <div
         class="cinder-tool-call-rail__row"
         data-cinder-tool-call-row={call.id}
+        role="group"
         tabindex="0"
         {@attach trackRow(call.id)}
       >
@@ -511,7 +512,7 @@
   {#each callsFor(entry.id) as call (call.id)}
     {@render callRow(call)}
   {/each}
-  {#each groupsFor(entry.id) as items (entry.id)}
+  {#each groupsFor(entry.id) as items (items[0]?.id)}
     {@render foldedGroup(items)}
   {/each}
 {/snippet}

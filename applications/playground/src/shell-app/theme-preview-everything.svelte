@@ -117,9 +117,9 @@
         {#snippet breadcrumbs()}
           <Breadcrumbs
             items={[
-              { label: 'Home', href: '#' },
-              { label: 'Projects', href: '#' },
-              { label: 'Acme' },
+              { label: 'Home', href: '/' },
+              { label: 'Theme builder', href: '/theme-builder' },
+              { label: 'Preview' },
             ]}
           />
         {/snippet}
@@ -308,6 +308,8 @@
      negative margin (Breadcrumbs, SegmentedControl, the example wrapper). The padding keeps that
      reach inside the page instead of past the edge of the frame. */
   .everything {
+    --cinder-code-block-edge: var(--cinder-border-strong);
+
     display: grid;
     gap: var(--cinder-space-6);
     min-width: 0;
@@ -505,7 +507,10 @@
     align-items: center;
     gap: var(--cinder-space-1);
     padding: var(--cinder-space-1) var(--cinder-space-2);
-    border-radius: var(--cinder-radius-sm);
+    border-radius: max(
+      0px,
+      calc(var(--cinder-radius-md) - var(--cinder-space-1) - var(--cinder-border-width))
+    );
     font-size: var(--cinder-text-sm);
   }
   .menu__item--active {

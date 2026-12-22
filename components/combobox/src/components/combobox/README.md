@@ -148,7 +148,7 @@ The options list stays anchored to the field at every viewport width inside an o
 | `placeholder` | `string` | no | — | Placeholder when no value is selected. |
 | `presentation` | `"input"` \| `"picker"` | no | `"input"` | `input` types into the closed field; `picker` is a button that opens a panel with its own search field. See `ComboboxPresentation`. `customValueAllowed` has no effect on a picker, which has no text of its own to commit. |
 | `required` | `boolean` | no | — | Marks the field required: renders the required marker on the label and sets `aria-required` on the input. Inherited from a wrapping FormField when unset. |
-| `searchPlaceholder` | `string` | no | `"Search"` | Picker only: placeholder, and accessible name, of the search field in the open panel ("Search workflows"). |
+| `searchPlaceholder` | `string` | no | `"Search"` | Picker only: persistent label and accessible name of the search field in the open panel ("Search workflows"). |
 | `selectedIndicator` | `"start"` \| `"end"` | no | `"end"` | Where the check on the chosen option sits: after the text (`end`) or before it (`start`). |
 | `sheetBelow` | `string` \| `false` | no | — | Viewport width below which the options panel docks to the bottom edge as a sheet (Popover's `sheetBelow`, with focus kept in the input), instead of anchoring to the input. A simple CSS length such as `'640px'`, or `false` to always anchor. Default `'640px'` for `presentation="picker"` and `false` for a typed `input`, whose list stays anchored under the field at every width. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px, `lg` 40px, the same heights as a Button of that size. |
