@@ -29,7 +29,7 @@ const attempt = {
 const staged = z.strictObject(credentialHandle);
 
 /** The lifecycle of the one binding an installation may hold. */
-export const EnrollmentBindingSchema = z.discriminatedUnion('state', [
+const EnrollmentBindingSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('unpaired') }),
   z.strictObject({ state: z.literal('pairing'), ...attempt }),
   z.strictObject({ state: z.literal('confirmed'), ...attempt, principalId: identifier }),
@@ -55,7 +55,7 @@ export const EnrollmentBindingSchema = z.discriminatedUnion('state', [
 ]);
 export type EnrollmentBinding = z.infer<typeof EnrollmentBindingSchema>;
 
-export const EnrollmentRecordSchema = z.strictObject({
+const EnrollmentRecordSchema = z.strictObject({
   version: z.literal(ENROLLMENT_RECORD_VERSION),
   /** Grows with every write, so no two writes ever produce the same bytes. */
   revision: counter,

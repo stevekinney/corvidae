@@ -103,7 +103,7 @@ export function createFaults() {
 
 export type Faults = ReturnType<typeof createFaults>;
 
-export function faultStorage(base: MemoryStorage, faults: Faults): Storage {
+function faultStorage(base: MemoryStorage, faults: Faults): Storage {
   return {
     capabilities: () => base.capabilities(),
     get: (key) => faults.run('read', () => base.get(key)),
