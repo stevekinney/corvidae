@@ -482,6 +482,41 @@ function implementationDependencies(
   }
 }
 
+function includeCinderDependencies(
+  cinderSource: ComponentSource,
+  cinderDependencyNames: Set<string>,
+): void {
+  // The workbench or an example can import a Cinder component whose implementation composes more
+  // primitives. Iterating the growing Set follows that complete graph instead
+  // of stopping at the example's direct import (for example, ConfirmDialog →
+  // Modal on Card's danger-zone examples).
+  const visitedImplementationPaths = new Set<string>();
+  const cinderRoots = cinderSource.componentRoots();
+  for (const dependencyName of cinderDependencyNames) {
+    implementationDependencies(
+      cinderRoots,
+      true,
+      join(cinderSource.componentDirectory(dependencyName), `${dependencyName}.svelte`),
+      cinderDependencyNames,
+      visitedImplementationPaths,
+    );
+  }
+}
+
+/** Follow the editor's imports, including dialogs and composed controls. Its iframe has its own document. */
+export function themeBuilderStylesheetComponents(): string[] {
+  const shell = join(import.meta.dirname, 'shell-app');
+  const dependencies = new Set<string>();
+  implementationDependencies([shell], false, join(shell, 'theme-workbench.svelte'), dependencies);
+  includeCinderDependencies(CINDER_COMPONENT_SOURCE, dependencies);
+  const owners = new Set([...dependencies].map(stylesheetOwner));
+  return [...owners]
+    .filter((owner) =>
+      existsSync(join(CINDER_COMPONENT_SOURCE.componentDirectory(owner), `${owner}.css`)),
+    )
+    .toSorted();
+}
+
 /** What a package component's implementation graph brings onto its documentation page. */
 type ImplementationGraphStyles = {
   /** Side-effect stylesheets that are not a component's own `<name>/<name>.css` sidecar. */
@@ -639,21 +674,7 @@ export function documentationExampleStylesheetUrls(
     cinderDependencyNames.add(cinderName);
   }
 
-  // Examples can import a Cinder component whose implementation composes more
-  // primitives. Iterating the growing Set follows that complete graph instead
-  // of stopping at the example's direct import (for example, ConfirmDialog →
-  // Modal on Card's danger-zone examples).
-  const visitedImplementationPaths = new Set<string>();
-  const cinderRoots = cinderSource.componentRoots();
-  for (const dependencyName of cinderDependencyNames) {
-    implementationDependencies(
-      cinderRoots,
-      true,
-      join(cinderSource.componentDirectory(dependencyName), `${dependencyName}.svelte`),
-      cinderDependencyNames,
-      visitedImplementationPaths,
-    );
-  }
+  includeCinderDependencies(cinderSource, cinderDependencyNames);
 
   const cinderStylesheetUrls = [...cinderDependencyNames]
     .toSorted()

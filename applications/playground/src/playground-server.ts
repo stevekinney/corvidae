@@ -43,6 +43,7 @@ import {
   type DiscoveredComponent,
 } from './discover.ts';
 import {
+  playgroundStylesheetNames,
   resetPlaygroundStylesheetBuilds,
   stagePlaygroundStylesheets,
 } from './documentation-styles.ts';
@@ -412,6 +413,8 @@ async function performRefreshChangedViews(
   }
   if (publishStyles) publishStyles();
   else if (structural) resetPlaygroundStylesheetBuilds();
+  // Changing an implementation import can add or remove a workbench control's stylesheet.
+  else if (requiresDocumentBuild) resetPlaygroundStylesheetBuilds('theme-builder');
   liveSchemas.clear();
   for (const [name, schema] of schemas) liveSchemas.set(name, schema);
   liveVariables.clear();
@@ -994,10 +997,10 @@ const documentServices = {
     events: handleEventsRoute,
     stylesEntry: handleStylesEntryRoute,
     styles: handleStylesRoute,
-    playgroundStyles: (file) =>
-      file === 'documentation' || file === 'landing' || file === 'theme-builder'
-        ? handlePlaygroundStylesRoute(file)
-        : notFound(),
+    playgroundStyles: (file) => {
+      const name = playgroundStylesheetNames.find((candidate) => candidate === file);
+      return name === undefined ? notFound() : handlePlaygroundStylesRoute(name);
+    },
     componentStyles: (file) =>
       file.endsWith('.css') ? handleComponentsStyleRoute(file) : notFound(),
     packageStyles: (source, file) =>

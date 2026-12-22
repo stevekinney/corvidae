@@ -6,25 +6,29 @@ import {
   CINDER_COMPONENT_SOURCE,
   DOCUMENTATION_CINDER_COMPONENTS,
   LANDING_CINDER_COMPONENTS,
+  themeBuilderStylesheetComponents,
 } from './component-sources.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 
-/**
- * Cinder primitives rendered by the documentation chrome and its colour-token
- * panel. Their styles are bundled once for every documentation route; the
- * documented component and its example dependencies are added separately.
- */
-export type PlaygroundStylesheetName = 'documentation' | 'landing' | 'theme-builder';
+export const playgroundStylesheetNames = [
+  'documentation',
+  'landing',
+  'theme-builder',
+  'theme-preview',
+] as const;
+export type PlaygroundStylesheetName = (typeof playgroundStylesheetNames)[number];
 
-const componentsByStylesheet: Readonly<Record<'documentation' | 'landing', readonly string[]>> = {
-  documentation: DOCUMENTATION_CINDER_COMPONENTS,
-  landing: LANDING_CINDER_COMPONENTS,
+const componentsByStylesheet = {
+  documentation: () => DOCUMENTATION_CINDER_COMPONENTS,
+  landing: () => LANDING_CINDER_COMPONENTS,
+  'theme-builder': themeBuilderStylesheetComponents,
 };
 const stylesheetPromiseByName = new Map<PlaygroundStylesheetName, Promise<string>>();
 
 /** Drop cached styles after a source invalidation so live reload serves fresh CSS. */
-export function resetPlaygroundStylesheetBuilds(): void {
-  stylesheetPromiseByName.clear();
+export function resetPlaygroundStylesheetBuilds(name?: PlaygroundStylesheetName): void {
+  if (name === undefined) stylesheetPromiseByName.clear();
+  else stylesheetPromiseByName.delete(name);
 }
 
 /**
@@ -71,15 +75,15 @@ export function buildPlaygroundStylesheet(
     // per stylesheet or a landing request can receive the documentation graph.
     const virtualEntrypoint = join(CINDER_COMPONENT_SOURCE.packageRoot, `.${name}-styles.css`);
     const entrypoint =
-      name === 'theme-builder'
+      name === 'theme-preview'
         ? join(CINDER_COMPONENT_SOURCE.packageRoot, 'src/styles/all.css')
         : virtualEntrypoint;
     const result = await coordinatedBuild(() =>
       Bun.build({
         entrypoints: [entrypoint],
-        ...(name === 'theme-builder'
+        ...(name === 'theme-preview'
           ? {}
-          : { files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]) } }),
+          : { files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]()) } }),
         plugins: [generatedFilesPlugin(stagedFiles ?? liveGeneratedFiles)],
         minify: true,
         // `target: 'browser'` makes Bun lower CSS for legacy browsers, and it expands every `:is()`
@@ -114,7 +118,7 @@ export function buildPlaygroundStylesheet(
 export async function stagePlaygroundStylesheets(
   files: ReadonlyMap<string, string>,
 ): Promise<() => void> {
-  const names: PlaygroundStylesheetName[] = ['documentation', 'landing', 'theme-builder'];
+  const names = playgroundStylesheetNames;
   const styles = await Promise.all(names.map((name) => buildPlaygroundStylesheet(name, files)));
   return () => {
     stylesheetPromiseByName.clear();

@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import './theme-builder.css';
 
   let { children }: { children: Snippet } = $props();
 </script>

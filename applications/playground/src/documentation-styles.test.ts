@@ -21,9 +21,9 @@ describe('documentation stylesheet', () => {
       expect(await buildPlaygroundStylesheet('documentation')).toContain(
         '--cinder-probe:candidate',
       );
-      expect(await buildPlaygroundStylesheet('theme-builder')).toContain(
-        '--cinder-probe:candidate',
-      );
+      for (const name of ['theme-builder', 'theme-preview'] as const) {
+        expect(await buildPlaygroundStylesheet(name)).toContain('--cinder-probe:candidate');
+      }
     } finally {
       resetPlaygroundStylesheetBuilds();
     }
@@ -70,11 +70,19 @@ describe('documentation stylesheet', () => {
   });
 });
 
-test('bundles the complete theme-builder stylesheet without an import waterfall', async () => {
+test('keeps the whole catalog in the preview and the editor controls in the builder', async () => {
   const stylesheet = await buildPlaygroundStylesheet('theme-builder');
   expect(stylesheet).toContain('.cinder-chip');
   expect(stylesheet).toContain('.cinder-color-picker');
   expect(stylesheet).not.toContain('@import');
+  // Combobox can render Skeleton, which itself composes Table. Carousel is preview-only.
+  expect(stylesheet).toContain('.cinder-skeleton');
+  expect(stylesheet).not.toContain('.cinder-carousel__viewport');
+
+  const preview = await buildPlaygroundStylesheet('theme-preview');
+  expect(preview).toContain('.cinder-carousel__viewport');
+  expect(preview).toContain('.cinder-color-picker');
+  expect(preview).not.toContain('@import');
 });
 
 describe('landing stylesheet', () => {

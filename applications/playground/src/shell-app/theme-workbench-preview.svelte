@@ -60,8 +60,18 @@
   /** A pick shows its first few tokens until this asks for the rest. */
   const FIRST_PICKED = 8;
   let showAllPicked = $state(false);
+  let frameSource = $state<string>();
+  let frameReady = $state(false);
   onMount(() => {
     mounted = true;
+    // Reserve the frame in the server layout. Let the editor paint before the browser
+    // starts styling a second document with every component in the catalog.
+    let pending = requestAnimationFrame(() => {
+      pending = requestAnimationFrame(() => {
+        frameSource = initialSrc;
+      });
+    });
+    return () => cancelAnimationFrame(pending);
   });
   const sizeBar = $derived(layout === 'mobile' || !mounted);
 
@@ -88,6 +98,7 @@
     frameWindow: () => frame?.contentWindow ?? null,
     origin: typeof window === 'undefined' ? '' : window.location.origin,
     onReady: () => {
+      frameReady = true;
       workbench.noteFrameLoading();
       sendCurrentState();
       // A reloaded frame starts with pick mode off.
@@ -327,9 +338,13 @@
       bind:this={frame}
       class="preview__frame"
       title="Theme preview"
-      src={initialSrc}
+      src={frameSource}
+      inert={!frameReady}
       data-testid="theme-preview-frame"
     ></iframe>
+    {#if !frameReady}
+      <div class="preview__loading" role="status">Loading the preview</div>
+    {/if}
     {#if layout !== 'mobile'}
       <ThemePreviewNote {workbench} short={false} />
     {/if}
@@ -448,6 +463,15 @@
     min-height: 0;
     padding: 12px;
     background: var(--cinder-surface-inset);
+  }
+  .preview__loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    pointer-events: none;
   }
   .preview :global(.preview__stale) {
     flex: none;

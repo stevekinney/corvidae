@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import './theme-preview.css';
 
   import ThemePreviewDocument from '../../../shell-app/theme-preview-document.svelte';
   import { startThemePreviewFrame } from '../../../shell-app/theme-preview-frame.ts';

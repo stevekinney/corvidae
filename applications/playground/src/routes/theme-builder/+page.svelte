@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import './theme-builder.css';
 
   import { filtersFromSearch } from '../../shell-app/theme-builder-catalogue.ts';
   import { ThemeBuilderController } from '../../shell-app/theme-builder-controller.svelte.ts';

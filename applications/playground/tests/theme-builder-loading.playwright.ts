@@ -52,7 +52,13 @@ test.describe('loading the theme builder', () => {
     // What the first paint shows: the server's page, before any script runs.
     const served = await browser.newContext({ javaScriptEnabled: false, viewport: DESKTOP });
     const first = await served.newPage();
+    const previewRequests: string[] = [];
+    first.on('request', (request) => {
+      if (new URL(request.url()).pathname === PREVIEW_PATH) previewRequests.push(request.url());
+    });
     await first.goto('/theme-builder');
+    expect(previewRequests).toEqual([]);
+    await expect(first.getByText('Loading the preview', { exact: true })).toBeVisible();
     const before: Record<string, { x: number; y: number; width: number }> = {};
     for (const [name, locator] of Object.entries(landmarksOf(first))) {
       await expect(locator, `${name} is in the server's page`).toBeVisible();
