@@ -1,6 +1,6 @@
 # Worker contracts
 
-`@lostgradient/backchannel/worker-contracts` defines version 1 of the data a Worker host and a control plane exchange to register, stay alive and be replaced. A Worker host is a Weft worker or an ordinary Temporal Activity host. The entry provides data shapes, decision functions and a conditional-store interface for pairing. Hosts supply persistence, transport and APIs. It imports `zod` and sibling modules, so a browser, a Worker runtime and either engine can import it without importing an engine, an application or a Node API.
+`@lostgradient/backchannel/worker-contracts` defines version 1 of the data a Worker host and a control plane exchange to register, stay alive and be replaced. A Worker host is a Weft worker or an ordinary Temporal Activity host. The entry provides data shapes, decision functions, a conditional-store interface for pairing, the in-process engine adapter interface and `dispatchWorkerActivity`, which awaits only the adapter it is handed. Hosts supply persistence, transport and APIs. It imports `zod` and sibling modules, so a browser, a Worker runtime and either engine can import it without importing an engine, an application or a Node API.
 
 This is a wire format. Every shape is closed, so a change that adds, renames or removes a field needs a new major version.
 
@@ -88,6 +88,55 @@ An accepted heartbeat changes only `lastSequence`, `lastSeenAt` and `lastObserve
 ## Freshness and unavailability
 
 `evaluateWorkerFreshness` measures age from the server's `lastSeenAt`. Within one `freshnessMilliseconds` the Worker is `fresh`. Within three it is `stale`, which a scheduler should treat as unproven. Beyond that, or once the record is `superseded` or `removed`, it is `unavailable`.
+
+## Eligibility and dispatch
+
+`selectWorkerCandidate` decides which registered Worker may run an authorized Activity request. It is pure: it reads a `WorkerEligibilitySnapshot` the caller built (the caller's grant, the control plane's connection states, the candidate records with their local permission and in-flight count, and the control plane's clock) and returns a decision. It owns no queue, lease or retry. These types are in-process, not a wire format, so they add no wire field and no parser; the ownership table above is unchanged.
+
+A request names a logical `operationId`, the exact `principal` and `scope`, the `installationId` and `expectedGeneration`, the `activity` and the `requiredCapabilities`. It may also name `runtimes`, an opaque `connection` (a `{ scope, id }` reference plus the revision the caller authorized) and an opaque `billingIntent`. Engine attempt details (`WorkerActivityAttempt`) are a separate argument, so a retry is the same request.
+
+The selector intersects five things:
+
+- the caller's grant: not revoked, and covers the principal, scope, activity, capabilities, connection and billing intent;
+- the current registration: the server's `accepted` values and `grants`, in the same scope, installation and generation the request expects, not superseded or removed or draining, and heard from within one freshness window;
+- local permission: the Worker host has it enabled;
+- an eligible connection: the control plane knows it, has not revoked it, still has the revision the caller authorized, and reports it neither offline nor exhausted, and the server verified it for that Worker;
+- the execution requirements: the activity is accepted, the runtime name is among the requested ones, every required capability is both declared and granted, and a slot is free.
+
+Each Worker gets one reason, the first that applies in this order:
+
+1. A revoked grant or one that does not cover the request, in the order principal, scope, activity, capability, billing intent and connection (a revoked grant before all of them), then a revoked connection.
+2. For a record that is not the pinned registration (another scope, installation or generation, or `superseded`): any other refusal the request itself has, otherwise `changed`. Its local permission is not read, because it says nothing about the pinned registration. A `superseded` record was replaced by a newer generation, so it reads the same as when the control plane has pruned it.
+3. Disabled local permission.
+4. An unknown feature, then the connection: unknown, changed revision, offline, exhausted.
+5. A removed or draining Worker, then a stale heartbeat.
+6. The execution requirements, in the order activity, runtime, capability, verified connection and free slot.
+
+With no candidates at all, the result is the refusal the request itself has, or `no_candidates`.
+
+The request is read the way the contract parsers read a payload: own enumerable data properties only. One with an inherited field, an accessor, a non-enumerable property, a class instance or a field set to `undefined` is refused as `unsafe_request` by selection, re-checking and dispatch alike, before anything else.
+
+Refusals are five separate outcomes with stable reasons. A reason is a fixed literal, never built from input, so it holds no secret:
+
+| Outcome | Reasons |
+| --- | --- |
+| `revoked` | `grant_revoked`, `grant_principal_mismatch`, `grant_scope_mismatch`, `grant_activity_missing`, `grant_capability_missing`, `grant_connection_missing`, `grant_billing_missing`, `connection_revoked`, `local_permission_disabled` |
+| `changed` | `scope_changed`, `installation_changed`, `generation_changed`, `connection_revision_changed`, `registration_missing` |
+| `offline` | `heartbeat_stale`, `connection_offline` |
+| `capacity-limited` | `no_capacity`, `connection_exhausted` |
+| `unavailable` | `unsafe_request`, `unknown_feature`, `connection_unknown`, `worker_not_active`, `worker_draining`, `activity_not_accepted`, `runtime_unsupported`, `capability_unavailable`, `connection_not_verified`, `no_candidates` |
+
+A freshness window is inclusive: a heartbeat exactly one window old is still fresh, and one millisecond later is `heartbeat_stale`. When nothing qualifies, the reported outcome is the highest of `revoked`, `unavailable`, `capacity-limited`, `offline` and then `changed`, and the lowest reason within that outcome. `changed` ranks last, so a record that is not the pinned registration never masks the state of the one that is. Among qualifying Workers the most free capacity wins, then the lowest `workerId` and `registrationId` by code unit, so input order never matters.
+
+An offline, exhausted or revoked connection refuses every candidate. A request names at most one connection and at most one billing intent, both optional, and the grant is checked against the ones it names; the selector never substitutes another. Provider and location are not request fields: the connection reference stands for whatever provider is behind it, and the pinned scope and installation say where the work runs, so there is no other place for the selector to fall back to.
+
+Authority is read again immediately before dispatch. `recheckWorkerCandidate` re-evaluates one selected registration against a fresh snapshot, and `dispatchWorkerActivity` calls it with its `readSnapshot` after selection. The check passes only if the same registration and generation is still present and eligible. Otherwise it returns the refusal and never invokes the adapter. A different Worker that now qualifies does not inherit the authorization; the caller selects again if it wants one. The adapter's `currentAuthority` callback is `recheckRunningWorkerCandidate`, so a long-running step can ask again. It applies the same grant, scope, generation, local permission, connection, heartbeat and requirement checks, and leaves out the two that only admit new work: the free slot, which the running attempt already holds, and draining, which lets in-flight work finish.
+
+A queue name, a task queue, a discovery response or a Worker's `claims` can never grant authority. Each is chosen or reported by the Worker or by whatever sits in front of it, and anyone can name a queue after a grant. The selector reads authority only from the grant and the connection states, which the control plane owns, and from the record's server-owned `accepted`, `grants`, `scope`, `generation`, `lifecycle` and `lastSeenAt`. It reads `claims.runtime.name` only to match an execution requirement and `claims.capabilities` only to confirm the Worker declared what the server granted; both narrow a decision and neither widens it. It never reads `claims.engine`, so equivalent Weft and Temporal descriptors decide identically.
+
+`WorkerEngineAdapter` is the whole surface an engine implements: `start`, `advertise`, `admit`, `heartbeat`, `cancel` and `drain`, each given an `AbortSignal` and `currentAuthority`. It has no operation to download code, run a shell command or read a file.
+
+This stops where engine routing starts. Weft's `selectWorkerDeployment` (`packages/weft/src/worker/deployment-routing.ts`) picks a build and a Worker by deployment version, workflow revision and capacity among Workers that are already allowed to run the work. The eligibility check answers whether a Worker may; engine routing answers which of the eligible ones takes it. `selected` is only a deterministic default: an engine may dispatch any identity that `decisions` marks eligible, and dispatch re-checks that identity. A request pins one installation and generation, so it normally matches at most one record.
 
 ## Strict parsing
 

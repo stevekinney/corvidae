@@ -52,6 +52,7 @@ const library = z
     'hoard',
     'mcp',
     'operative',
+    'operative-anthropic',
     'operative-openai',
     'operative-openrouter',
     'storage',
@@ -127,6 +128,7 @@ if (library === 'backchannel-mcp') {
 if (
   library === 'conversationalist' ||
   library === 'operative' ||
+  library === 'operative-anthropic' ||
   library === 'operative-openai' ||
   library === 'operative-openrouter'
 ) {
@@ -139,7 +141,11 @@ if (library === 'operative') {
   );
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
 }
-if (library === 'operative-openai' || library === 'operative-openrouter') {
+if (
+  library === 'operative-anthropic' ||
+  library === 'operative-openai' ||
+  library === 'operative-openrouter'
+) {
   publicWorkspaceVersions.set(
     '@lostgradient/operative',
     versionSchema.parse(values['operative-version']),
@@ -480,6 +486,8 @@ if (library === 'velveteen') {
     }
     if (externalDependencies.has('js-yaml')) externalDependencies.add('@types/js-yaml');
     if (externalDependencies.has('pg')) externalDependencies.add('@types/pg');
+    // The provider loads its optional SDK with createRequire only when a host omits its client.
+    if (library === 'operative-anthropic') externalDependencies.add('@anthropic-ai/sdk');
     // The settings packages reach the query client only through Backchannel's bindings, but a
     // host that mounts them supplies it, so they publish the peers their workspace declares.
     if (library === 'api-key-settings' || library === 'connected-apps') {
@@ -560,7 +568,12 @@ if (library === 'velveteen') {
               : library === 'workerd-testing'
                 ? { bun: '>=1.4.0' }
                 : {
-                    node: library === 'cryptography' || library === 'operative' ? '>=22.3' : '>=22',
+                    node:
+                      library === 'cryptography' ||
+                      library === 'operative' ||
+                      library === 'operative-anthropic'
+                        ? '>=22.3'
+                        : '>=22',
                     bun: '>=1.4.0',
                   },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
