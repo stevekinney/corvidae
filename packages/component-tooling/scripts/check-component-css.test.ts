@@ -317,7 +317,40 @@ describe('checkComponentCssSource', () => {
     expect(isSingleComponentLayer(parse(source))).toBe(true);
   });
 
-  it('rejects a family workspace @import that is not a leaf stylesheet', () => {
+  it('checks registered same-directory partials as part of their importing sidecar', () => {
+    const root = mkdtempSync(join(tmpdir(), 'component-css-split-'));
+    try {
+      const directory = join(root, 'src/components/select');
+      mkdirSync(directory, { recursive: true });
+      const file = join(directory, 'select.css');
+      const partial = join(directory, 'native-select.css');
+      const source = `${LAYER_ORDER_PRELUDE}\n@import './native-select.css';\n@layer cinder.components { .cinder-select {} }`;
+      const check = () => checkComponentCssSource(source, file);
+      expect(check().some((v) => v.message.includes('does not resolve'))).toBe(true);
+      writeFileSync(partial, layered('.cinder-select {}'));
+      expect(check()).toEqual([]);
+      expect(isSingleComponentLayer(parse(source, { from: file }))).toBe(true);
+      writeFileSync(join(directory, 'other.css'), layered('.cinder-select {}'));
+      const other = source.replace('native-select', 'other');
+      expect(checkComponentCssSource(other, file)).not.toHaveLength(0);
+      writeFileSync(partial, '.cinder-select {}');
+      expect(check().some((v) => v.file === partial && v.message.includes('wrapper'))).toBe(true);
+      writeFileSync(partial, source);
+      expect(check().some((v) => v.message.includes('cycle'))).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('allows a registered partial only from the family that owns it', () => {
+    const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';\n@layer cinder.components { .cinder-segmented-control {} }`;
+    expect(checkComponentCssSource(source, fakePath)).toEqual([]);
+    expect(isSingleComponentLayer(parse(source))).toBe(true);
+    const wrong = source.replace('@lostgradient/radio-group', '@lostgradient/select');
+    expect(checkComponentCssSource(wrong, fakePath)).not.toHaveLength(0);
+  });
+
+  it('rejects an unregistered family workspace stylesheet', () => {
     const source = `${LAYER_ORDER_PRELUDE}\n@import '@lostgradient/form-field/components/form-field/other.css';\n@layer cinder.components { .cinder-input {} }`;
     const violations = checkComponentCssSource(source, fakePath);
     expect(violations.some((v) => v.message.includes('@import'))).toBe(true);

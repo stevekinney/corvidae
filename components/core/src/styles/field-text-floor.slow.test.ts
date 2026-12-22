@@ -6,6 +6,7 @@
  * halves, which the package claim in `components/foundation/rules.meta.json` cites. The media
  * query cannot be evaluated here, so they read the parsed stylesheet.
  */
+import { localComponentStylesheet } from '@lostgradient/component-tooling/scripts/check-component-css.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,16 +52,30 @@ function componentDirectories(): Array<readonly [string, string]> {
   );
 }
 
+/** Follow a control's own split stylesheets, without crediting it for another control's styles. */
+function controlStyles(directory: string, name: string): string {
+  const entry = join(directory, name, `${name}.css`);
+  if (!existsSync(entry)) return '';
+  const files = new Set([entry]);
+  const sources: string[] = [];
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    sources.push(source);
+    if (!source.includes('./')) continue;
+    for (const node of parse(source, { from: file }).nodes) {
+      if (node.type !== 'atrule' || node.name !== 'import') continue;
+      const local = localComponentStylesheet(node.params);
+      if (local) files.add(join(directory, name, local));
+    }
+  }
+  return sources.join('\n');
+}
+
 /** The component stylesheets that read the floor, by component id. */
 function readers(): Map<string, string> {
   const found = new Map<string, string>();
   for (const [directory, name] of componentDirectories()) {
-    let css: string;
-    try {
-      css = readFileSync(join(directory, name, `${name}.css`), 'utf8');
-    } catch {
-      continue;
-    }
+    const css = controlStyles(directory, name);
     if (css.includes(FLOOR)) found.set(name, css);
   }
   return found;
