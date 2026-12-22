@@ -1,7 +1,7 @@
 {
   "issue": "COR-3235",
   "branch": "steve/cor-3235-connection-sharing",
-  "checkedAt": "285c0a908416c1797a1c67a10aca24ea85aef66d",
+  "checkedAt": "09212cc6a2fffa1ebb3ae7dc45c054fb23881e5a",
   "briefVersion": "40aa27ae4043",
   "status": "BLOCKED",
   "criteria": [
