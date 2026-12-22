@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { ServerDisposalStack } from './server-disposal-stack.ts';
 
 describe('server shutdown', () => {
@@ -26,7 +27,7 @@ describe('server shutdown', () => {
     const concurrent = stack.dispose();
     release.resolve();
     expect(concurrent).toBe(first);
-    await expect(first).rejects.toBe(failure);
+    expect(await rejectionOf(first)).toBe(failure);
     expect(stack.dispose()).toBe(first);
     expect(calls).toEqual(['shutdown worker', 'release session', 'stop listener']);
   });
@@ -45,7 +46,7 @@ describe('server shutdown', () => {
     stack.defer(() => {
       throw first;
     });
-    const error = await stack.dispose().catch((cause: unknown) => cause);
+    const error = await rejectionOf(stack.dispose());
     expect(stopped).toBe(true);
     expect(error).toBeInstanceOf(AggregateError);
     if (!(error instanceof AggregateError)) throw error;
