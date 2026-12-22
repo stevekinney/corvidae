@@ -321,7 +321,8 @@ export function createWorld() {
   const gates = new Map<'admit' | 'start', Gate>();
   const held: Readonly<{ release: () => void }>[] = [];
   const started: string[] = [];
-  const dispatched = new Set<string>();
+  /** The work of every dispatch, and whether its answer refused it. */
+  const dispatched = new Map<string, boolean>();
   const faults = { startThrows: false };
   let arrive: (() => Promise<void>) | undefined;
 
@@ -368,12 +369,17 @@ export function createWorld() {
     },
     /** How many times an engine was asked to start. */
     starts: (): number => started.length,
-    /** Records a dispatch, which is the only work an engine may then be asked to start. */
-    dispatching(request: WorkerActivityRequest, attempt: WorkerActivityAttempt): void {
-      dispatched.add(workOf(request.installationId, request, attempt));
+    /**
+     * Records a dispatch, which is the only work an engine may then be asked to start. The returned
+     * function records that its answer refused it, so that it may not have been started at all.
+     */
+    dispatching(request: WorkerActivityRequest, attempt: WorkerActivityAttempt): () => void {
+      const work = workOf(request.installationId, request, attempt);
+      dispatched.set(work, false);
+      return () => dispatched.set(work, true);
     },
-    /** Whether every start carried a dispatch's own installation, request and attempt. */
-    startedOnlyDispatched: (): boolean => started.every((work) => dispatched.has(work)),
+    /** Whether every start was of a dispatch that was not refused, for its own installation. */
+    startedOnlyDispatched: (): boolean => started.every((work) => dispatched.get(work) === false),
     /**
      * Makes pairing calls race: each is held before its write until all of them have got there or
      * answered. `arrivals` counts the calls that got there.

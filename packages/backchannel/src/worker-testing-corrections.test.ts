@@ -131,6 +131,33 @@ describe('an engine that is given other work', () => {
     expect(await failuresOf(make)).toEqual(at('started-work-matches-dispatch', dispatching));
   });
 
+  test('fails a subject that starts a refused dispatch in place of an accepted one', async () => {
+    let refused: Parameters<WorkerEngineAdapter['start']> | undefined;
+    const make: Make = (environment) => {
+      const subject = createMemorySubject({
+        ...environment,
+        adapterFor: (installationId) => {
+          const adapter = environment.adapterFor(installationId);
+          return {
+            ...adapter,
+            start: (request, attempt, engine) =>
+              adapter.start(refused?.[0] ?? request, refused?.[1] ?? attempt, engine),
+          };
+        },
+      });
+      return {
+        ...subject,
+        dispatch: async (request, attempt) => {
+          const result = await subject.dispatch(request, attempt);
+          if (!result.dispatched) refused = [request, attempt, context];
+          return result;
+        },
+      };
+    };
+    const results = await runWorkerConformance(make, { scenarios: ['session-replacement'] });
+    expect(results).toMatchObject([{ passed: false, step: 'started-work-matches-dispatch' }]);
+  });
+
   test('passes a subject that only rebuilds it with its fields in another order', async () => {
     const reversed = <Value extends object>(value: Value) =>
       Object.fromEntries(Object.entries(value).toReversed()) as Value;
@@ -167,28 +194,56 @@ describe('a refused registration', () => {
   });
 });
 
-describe('pairing calls of different speeds', () => {
+/**
+ * A subject whose pairing call begins only once the one of its kind before it has reached its
+ * write or answered, which is the worst timing for a race.
+ */
+function lagging(
+  environment: WorkerConformanceEnvironment,
+  defect?: Parameters<typeof createMemorySubject>[1],
+): WorkerConformanceSubject {
+  const latest = new Map<string, Promise<void>>();
+  let reached = () => {};
+  const subject = createMemorySubject(
+    {
+      ...environment,
+      beforePairingCommit: () => {
+        reached();
+        return environment.beforePairingCommit();
+      },
+    },
+    defect,
+  );
+  return {
+    ...subject,
+    pair: async (command, caller) => {
+      const before = latest.get(command.kind);
+      const mine = Promise.withResolvers<void>();
+      latest.set(command.kind, mine.promise);
+      await before;
+      reached = mine.resolve;
+      try {
+        return await subject.pair(command, caller);
+      } finally {
+        mine.resolve();
+      }
+    },
+  };
+}
+
+describe('pairing calls that start one after another', () => {
   test.each([
     ['unfenced-start', 'one-identity-admitted'],
     ['unfenced-claim', 'one-claim-admitted'],
   ] as const)('still fail a subject with an %s', async (defect, step) => {
-    let calls = 0;
-    const results = await runWorkerConformance(
-      (environment) => {
-        const subject = createMemorySubject(environment, defect);
-        return {
-          ...subject,
-          pair: async (command, caller) => {
-            calls += 1;
-            // Every second call is slower by more microtasks than the faster one needs.
-            if (calls % 2 === 0) for (let turn = 0; turn < 200; turn += 1) await Promise.resolve();
-            return subject.pair(command, caller);
-          },
-        };
-      },
-      { scenarios: ['simultaneous-claims'] },
-    );
+    const results = await runWorkerConformance((environment) => lagging(environment, defect), {
+      scenarios: ['simultaneous-claims'],
+    });
     expect(results).toMatchObject([{ passed: false, step }]);
+  });
+
+  test('pass the conforming subject', async () => {
+    expect(await failuresOf((environment) => lagging(environment))).toEqual({});
   });
 });
 

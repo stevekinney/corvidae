@@ -310,9 +310,12 @@ export function createSession(
   /** Starts a dispatch without awaiting it. It settles with the answer or with what it threw. */
   function begin(request: WorkerActivityRequest) {
     const attempt = { engineActivityId: `activity-${operations}`, attemptNumber: operations };
-    world.dispatching(request, attempt);
+    const refuse = world.dispatching(request, attempt);
     return subject.dispatch(request, attempt).then(
-      (result) => ({ result: result as DispatchOutcome, error: undefined }),
+      (result) => {
+        if (result?.dispatched === false) refuse();
+        return { result: result as DispatchOutcome, error: undefined };
+      },
       (error: unknown) => ({ result: undefined, error }),
     );
   }
