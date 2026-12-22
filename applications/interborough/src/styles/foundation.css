@@ -755,6 +755,8 @@
   color: var(--cinder-accent-text);
   font-weight: 600;
   text-decoration: none;
+  /* Keep the focused link and its outline clear of a short sheet's scroll edge. */
+  scroll-margin-block: var(--cinder-space-2);
 }
 
 .weft-notification-panel__links a:hover {
