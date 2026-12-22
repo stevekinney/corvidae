@@ -141,6 +141,13 @@ describe('an Access token', () => {
     expect(server.calls).toHaveLength(0);
   });
 
+  test.each(['==', ' ', '\n'])(
+    'is refused with %j after a signature that would still decode and verify',
+    async (suffix) => {
+      expect(await outcome(`${await signToken(key, claims())}${suffix}`)).toBe('invalid');
+    },
+  );
+
   test('that is implausibly long is refused', async () => {
     const token = await signToken(key, { ...claims(), padding: 'x'.repeat(20_000) });
     expect(await outcome(token)).toBe('invalid');
@@ -289,6 +296,28 @@ describe("the team's key set", () => {
     ['a key with no identifier', async () => Response.json({ keys: [{ kty: 'RSA' }] })],
   ])('answers unavailable for %s', async (_name, send) => {
     const store = createAccessSigningKeys({ team: TEAM, now: () => NOW, fetch: send });
+    expect(await found(store.find(key.identifier))).toBe('unavailable');
+  });
+
+  test.each([
+    ['a status other than 200', 500, (published: object) => [published]],
+    ['a repeated identifier', 200, (published: object) => [published, published]],
+    ['a key for another algorithm', 200, (published: object) => [{ ...published, alg: 'PS256' }]],
+    ['a key for encryption', 200, (published: object) => [{ ...published, use: 'enc' }]],
+    [
+      'too many keys',
+      200,
+      (published: object) => [
+        published,
+        ...Array.from({ length: 16 }, (_value, index) => ({ ...published, kid: `${index}` })),
+      ],
+    ],
+  ])('answers unavailable for %s, though the key is in it', async (_name, status, keys) => {
+    const store = createAccessSigningKeys({
+      team: TEAM,
+      now: () => NOW,
+      fetch: async () => Response.json({ keys: keys(key.published) }, { status }),
+    });
     expect(await found(store.find(key.identifier))).toBe('unavailable');
   });
 

@@ -191,6 +191,7 @@ describe('hosted mode refuses to listen (COR-2273)', () => {
     ['no team domain', unset('INTERBOROUGH_ACCESS_TEAM_DOMAIN'), 'TEAM_DOMAIN'],
     ['a team domain that is a URL', set('INTERBOROUGH_ACCESS_TEAM_DOMAIN', 'https://x'), 'team'],
     ['no audience', unset('INTERBOROUGH_ACCESS_AUDIENCE'), 'INTERBOROUGH_ACCESS_AUDIENCE'],
+    ['an audience with a space', set('INTERBOROUGH_ACCESS_AUDIENCE', 'two tags'), 'whitespace'],
     ['no actors file', unset('INTERBOROUGH_ACCESS_ACTORS'), 'INTERBOROUGH_ACCESS_ACTORS'],
     ['an actors file that is missing', set('INTERBOROUGH_ACCESS_ACTORS', '/missing'), 'read'],
     ['a mistyped switch', set('INTERBOROUGH_HOSTED', 'true'), 'INTERBOROUGH_HOSTED'],

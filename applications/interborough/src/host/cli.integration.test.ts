@@ -1,7 +1,7 @@
 import { runWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -910,6 +910,24 @@ const invalidOptions = [
   ['--home', '.env/child'],
   ['--a2a-public-origin', 'http://agents.example.com'],
   ['--a2a-public-origin', 'https://agents.example.com/path'],
+  ['--public-origin', 'https://agents.example.com'],
+  ['--access-actors', 'actors.json'],
+  ['--hosted'],
+  [
+    '--hosted',
+    '--public-origin=http://agents.example.com',
+    '--access-team-domain=fixture-team',
+    '--access-audience=tag',
+    '--access-actors=actors.json',
+  ],
+  [
+    '--hosted',
+    '--public-origin=https://agents.example.com',
+    '--a2a-public-origin=https://a2a.example.com',
+    '--access-team-domain=fixture-team',
+    '--access-audience=tag',
+    '--access-actors=actors.json',
+  ],
   ['extra'],
 ];
 const invalidResults = [];
@@ -987,6 +1005,91 @@ test('starts itself, resolves the port and relative home flags, restarts and for
   expect(started.html).toContain('<title>Interborough</title>');
   expect(started.exitCode).toBe(0);
   expect(started.output.match(/Started the host/g)).toHaveLength(2);
+});
+
+/**
+ * COR-2273: the flags reach the supervised host, a relative actors path among them. It serves the
+ * home the local start above left behind, with a directory the operator's module supplies and no
+ * Cloudflare account: nothing here presents a token, so no key is fetched.
+ */
+async function exerciseHostedStart() {
+  const workspaceId = readFileSync(
+    join(directory, 'relative-home', 'deployment-id'),
+    'utf8',
+  ).trim();
+  const configuration = join(directory, 'hosted-configuration.ts');
+  writeFileSync(
+    configuration,
+    `export default () => ({
+      workspaceAuthentication: {
+        scopes: async () => [],
+        workspace: {
+          workspaceId: ${JSON.stringify(workspaceId)},
+          resolveMembership: async ({ subject }) => ({
+            version: 1, workspaceId: ${JSON.stringify(workspaceId)}, actorId: subject,
+            actorKind: 'user', owner: 'owner-' + subject, membershipRevision: 'one',
+            capabilities: ['workspace:use'],
+          }),
+        },
+      },
+    });`,
+  );
+  writeFileSync(
+    join(directory, 'actors.json'),
+    JSON.stringify({
+      version: 1,
+      actors: [
+        {
+          issuer: 'https://fixture-team.cloudflareaccess.com',
+          subject: 'fixture-subject',
+          actorId: 'member',
+        },
+      ],
+    }),
+  );
+  const running = spawnWithHangGuard(
+    [
+      executable,
+      'start',
+      '--port=0',
+      '--home=relative-home',
+      '--hosted',
+      '--public-origin=https://agents.example.com',
+      '--access-team-domain=fixture-team',
+      '--access-audience=fixture-audience',
+      '--access-actors=actors.json',
+    ],
+    {
+      cwd: directory,
+      env: { ...environment, INTERBOROUGH_HOST_CONFIGURATION: configuration },
+      stdout: 'pipe',
+      stderr: 'inherit',
+    },
+  );
+  let output = '';
+  const read = (async () => {
+    for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) output += chunk;
+  })();
+  const url = () => /^Interborough is listening on (http:\/\/127\.0\.0\.1:\d+)$/m.exec(output)?.[1];
+  const statuses: number[] = [];
+  try {
+    await waitUntil(() => url() !== undefined, {
+      message: 'the hosted host to report its listening URL',
+      yieldTurn: () => Bun.sleep(25),
+    });
+    for (const headers of [{}, { host: 'agents.example.com' }])
+      statuses.push((await fetch(new URL('/', url()), { headers })).status);
+  } finally {
+    running.kill('SIGTERM');
+    await running.exited;
+    await read;
+  }
+  return { statuses, exitCode: running.exitCode };
+}
+
+const hosted = await exerciseHostedStart();
+test('starts hosted from the flags, refusing its own address and a request with no token', () => {
+  expect(hosted).toEqual({ statuses: [403, 401], exitCode: 0 });
 });
 
 const startingFixture = join(directory, 'restart-during-start.test.ts');

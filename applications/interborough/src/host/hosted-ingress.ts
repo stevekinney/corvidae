@@ -180,8 +180,8 @@ export function createHostedIngress(options: {
         method: 'browser-session',
         subject: actorId,
       });
-      if (membership === null || !membership.capabilities.includes('workspace:use'))
-        return refusal('Workspace membership required', 403);
+      // A membership without `workspace:use` is refused by the authority, which reads it again.
+      if (membership === null) return refusal('Workspace membership required', 403);
       held = [...(await scopes(membership))];
     } catch {
       return refusal('Workspace membership unavailable', 503);
@@ -199,7 +199,7 @@ export function createHostedIngress(options: {
 
   return {
     publicOrigin: settings.publicOrigin,
-    workspace: directory,
+    workspace,
     requireKnownActors: () => requireKnownActors(actors, workspace),
     refuse(request) {
       const guarded = guard(request);

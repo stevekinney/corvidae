@@ -8,10 +8,16 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { startHost } from './host.ts';
 import {
+  actorsFile,
   claims,
   closeHostedFixtures,
   fixtureHome,
+  hostedAuthentication,
+  hostedMembers,
+  hostedVariables,
   IDENTITIES,
+  keyServer,
+  NOW,
   PRIVATE_SENTINEL,
   PUBLIC_ORIGIN,
   signingKey,
@@ -116,6 +122,33 @@ describe('the outcome of each identity on each way in', () => {
       }
     },
   );
+});
+
+describe('an open stream', () => {
+  test.each([
+    ['the token that opened it has expired', false],
+    ['its token is still current', true],
+  ])('delivers the result only while %s', async (_name, current) => {
+    const fixture = await startHostedHost();
+    const stream = await fixture.run('member');
+    try {
+      const response = await stream.attach(await fixture.token());
+      const reader = response.body!.getReader();
+      await reader.read();
+      if (!current) fixture.clock.time += 600_000;
+      await stream.finish();
+      const decoder = new TextDecoder();
+      let after = '';
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) break;
+        after += decoder.decode(part.value, { stream: true });
+      }
+      expect(after.includes(PRIVATE_SENTINEL)).toBe(current);
+    } finally {
+      await stream.finish();
+    }
+  });
 });
 
 describe('every way in needs an identity', () => {
@@ -228,6 +261,37 @@ describe('the member a token maps to', () => {
     remove = () => fixture.members.delete('member');
     const response = await fixture.request('/api/v1/principal', await signToken(key, claims()));
     expect(response.status).toBe(403);
+  });
+
+  test('is looked up in the directory the host was started with', async () => {
+    const { home, workspaceId } = await fixtureHome();
+    const key = await signingKey('current');
+    const authentication = hostedAuthentication(workspaceId, hostedMembers(workspaceId));
+    const options = { workspaceAuthentication: authentication };
+    const starting = startHost({
+      ...options,
+      environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+      workspaceId,
+      port: 0,
+      plugins: [],
+      accessIdentity: { now: () => NOW, fetch: keyServer([key]).fetch },
+    });
+    // The caller changes its own object while the host opens.
+    Object.assign(authentication, {
+      workspace: { workspaceId, resolveMembership: async () => null },
+    });
+    const host = await starting;
+    try {
+      const response = await fetch(new URL('/api/v1/principal', host.url), {
+        headers: {
+          host: new URL(PUBLIC_ORIGIN).host,
+          'cf-access-jwt-assertion': await signToken(key, claims()),
+        },
+      });
+      expect(response.status).toBe(200);
+    } finally {
+      await host.close();
+    }
   });
 
   test('is never another actor, whatever the directory answers', async () => {
