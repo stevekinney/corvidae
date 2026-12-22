@@ -77,9 +77,8 @@ export type AccountingStepResult = Readonly<Record<string, unknown>>;
 
 function load(
   source: AccountingVector['source'],
-  document: { version: number; vectors: readonly object[] },
+  document: { vectors: readonly object[] },
 ): AccountingVector[] {
-  z.literal(1).parse(document.version);
   return document.vectors.map((entry) => ({
     ...vectorSchema.parse({ policy: 'terminal-release', ...entry }),
     source,

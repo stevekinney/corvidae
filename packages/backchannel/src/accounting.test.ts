@@ -443,6 +443,12 @@ describe('the exported boundary', () => {
     expect(reads).toBe(0);
   });
 
+  test('refuses an optional field behind a getter rather than reading it as absent', () => {
+    const { binding: _binding, ...command } = reserveCommand;
+    Object.defineProperty(command, 'binding', { enumerable: true, get: () => ({ run: 'x' }) });
+    expect(reasonOf(input({ reservation: null, command }))).toBe('invalid-input');
+  });
+
   test('refuses a __proto__ binding key rather than dropping it', () => {
     const binding = JSON.parse('{"run":"run-a","__proto__":"x"}') as Record<string, string>;
     const command = { ...reserveCommand, binding };
