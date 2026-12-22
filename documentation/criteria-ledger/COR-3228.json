@@ -1,7 +1,7 @@
 {
   "issue": "COR-3228",
   "branch": "steve/cor-3228-worker-eligibility",
-  "checkedAt": "51ebb82027aadd366cfe8133f105cfb97b0f0448",
+  "checkedAt": "bdca1f77e5a13174cb170702122842c88dd7654f",
   "briefVersion": "232ed416efcd",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "worker-eligibility.test.ts refusal table, several-candidates suite and exact-deadline test; 40 of 40 guard mutants failed the file."
+      "evidence": "worker-eligibility.test.ts refusal and pair tables, several-candidates suite and running-attempt suite; 59 of 59 guard mutants failed the file."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "worker-eligibility.test.ts dispatchWorkerActivity suite: every post-selection mutation and every offline or exhausted connection gives zero adapter invocations; reasons are fixed literals."
+      "evidence": "worker-eligibility.test.ts dispatchWorkerActivity and unsafe-request suites: every refused dispatch records zero adapter invocations, offline or exhausted connections never fall back, reasons are fixed literals."
     }
   ]
 }
