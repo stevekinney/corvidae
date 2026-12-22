@@ -803,6 +803,15 @@
         "!src/routes/chat/chat-session-registry.test-support.svelte.ts!"
       ]
     },
+    "applications/personal-worker": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/guard-holder.test-support.ts",
+        "src/main.ts!"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
+    },
     "applications/playground": {
       "entry": [
         "**/*.test.ts",
