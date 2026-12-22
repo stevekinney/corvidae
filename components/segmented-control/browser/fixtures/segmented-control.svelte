@@ -36,6 +36,10 @@
     'detached-md': 'queued',
   });
   const showDisabled = query.has('disabled');
+  // COR-3348: a control that becomes a Select in a narrow column, in either direction.
+  const showOverflowSelect = query.has('overflowSelect');
+  const sections = ['Design', 'Library', 'Perform', 'Pedal', 'Guide'] as const;
+  let sectionValue = $state<(typeof sections)[number]>('Design');
   const disabledAttachedValue = new SvelteSet(['one']);
   // The run page's six tabs (COR-2794).
   const runTabs = [
@@ -178,7 +182,23 @@
   </div>
 {/if}
 
-{#if !showCompact && !showTouchReach && !showDisabled}
+{#if showOverflowSelect}
+  <div data-testid="overflow-select">
+    <SegmentedControl
+      id="overflow-select-control"
+      label="Section"
+      size="sm"
+      overflow="select"
+      bind:value={sectionValue}
+    >
+      {#each sections as section (section)}
+        <Segment value={section}>{section}</Segment>
+      {/each}
+    </SegmentedControl>
+  </div>
+{/if}
+
+{#if !showCompact && !showTouchReach && !showDisabled && !showOverflowSelect}
   <div class="example-grid gap-4">
     <SegmentedControl
       id="segmented-sizing-sm"

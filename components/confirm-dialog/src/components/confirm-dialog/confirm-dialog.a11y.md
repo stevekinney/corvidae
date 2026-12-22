@@ -21,7 +21,7 @@ Use `AlertDialog` when the dialog is triggered by a _system event_ and Escape wo
 
 ## Default Focus
 
-The cancel button carries the `autofocus` attribute. When the dialog opens, `<Modal>` detects the `[autofocus]` child and defers its body-container fallback, letting the browser move focus to the cancel button.
+The cancel button carries `data-cinder-initial-focus`, and `<Modal>` focuses it when the dialog opens. It does not carry `autofocus`, which a browser blocks in a cross-origin frame such as a sandboxed embed.
 
 This is the industry-standard guard against accidental destructive confirms:
 
@@ -29,7 +29,7 @@ This is the industry-standard guard against accidental destructive confirms:
 - GNOME HIG and APG's confirmation pattern example both default to cancel.
 - [WCAG 3.2.1](https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html) is satisfied—focus is moved by the dialog opening, not by user input.
 
-The confirm button never carries `autofocus`. `ConfirmDialog` exposes no prop to change the default focus target — consumers who need a different focus default should compose `<Modal>` + `<Button>` directly.
+The confirm button never takes the first focus. `ConfirmDialog` exposes no prop to change the default focus target — consumers who need a different focus default should compose `<Modal>` + `<Button>` directly.
 
 **Color is never the sole destructive signal.** `destructive={true}` changes the confirm button to `variant="danger"`. The cancel button still receives default focus. The `confirmLabel` prop is required so consumers must name the action being confirmed ("Delete account", "Discard changes")—generic labels like "OK" or "Confirm" are explicitly disallowed.
 

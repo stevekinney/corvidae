@@ -33,8 +33,8 @@
     onCancel?.();
   }
 
-  const acknowledgeAutofocus = $derived(!(destructive && cancelLabel));
-  const cancelAutofocus = $derived(Boolean(destructive && cancelLabel));
+  // Marked, never `autofocus`: a cross-origin frame blocks that attribute (COR-3353).
+  const cancelTakesFocus = $derived(Boolean(destructive && cancelLabel));
 </script>
 
 <Modal
@@ -52,13 +52,17 @@
 
   {#snippet footer()}
     {#if cancelLabel}
-      <Button variant="secondary" autofocus={cancelAutofocus} onclick={handleCancel}>
+      <Button
+        variant="secondary"
+        data-cinder-initial-focus={cancelTakesFocus ? '' : undefined}
+        onclick={handleCancel}
+      >
         {cancelLabel}
       </Button>
     {/if}
     <Button
       variant={destructive ? 'danger' : 'primary'}
-      autofocus={acknowledgeAutofocus}
+      data-cinder-initial-focus={cancelTakesFocus ? undefined : ''}
       onclick={handleAcknowledge}
     >
       {acknowledgeLabel}
