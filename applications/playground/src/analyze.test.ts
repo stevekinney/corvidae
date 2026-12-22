@@ -3,8 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { analyzeAll, analyzeComponent, resetProject } from './analyze.ts';
-import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
+import {
+  analyzeAll,
+  analyzeComponent,
+  getProjectProgramFileNames,
+  resetProject,
+} from './analyze.ts';
+import { CINDER_COMPONENT_SOURCE, EDITOR_COMPONENT_SOURCE } from './component-sources.ts';
 
 /** Every Cinder component's manifest, from core's components root and each family workspace's. */
 async function analyzeCinder() {
@@ -104,6 +109,17 @@ describe('analyzeComponent — paths in published types', () => {
 
     expect(published).not.toContain(repositoryRoot);
     expect(published).toContain('import(\\"node_modules/.bun/@milkdown+ctx@');
+    // Resolving a plugin's public type should not pull the editor commands or the Markdown
+    // renderer into the compiler. Both are implementation dependencies of the rich editor.
+    const files = getProjectProgramFileNames(EDITOR_COMPONENT_SOURCE.packageRoot);
+    expect(files.some((file) => file.endsWith('/templates/types.ts'))).toBe(true);
+    expect(
+      files.filter(
+        (file) =>
+          file.endsWith('/editor/commands.ts') ||
+          file.includes('/packages/markdown/src/rendering/'),
+      ),
+    ).toEqual([]);
   });
 });
 

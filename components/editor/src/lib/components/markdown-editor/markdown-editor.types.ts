@@ -5,13 +5,17 @@ import type {
   PlaceholderDefinitions,
   PlaceholderDiagnostic,
   PlaceholderValueMode,
-} from '@lostgradient/markdown';
-import type { MilkdownPlugin } from '@milkdown/ctx';
-import type { Ctx } from '@milkdown/kit/ctx';
+} from '@lostgradient/markdown/templates/types';
+import type { Ctx, MilkdownPlugin } from '@milkdown/ctx';
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
-import type { ActiveBlockType, ActiveMarks } from '../../editor/commands-state.ts';
-import type { CaretContext, EditorSelection, ReferenceSchemes } from '../../editor/types.ts';
+import type {
+  ActiveBlockType,
+  ActiveMarks,
+  CaretContext,
+  EditorSelection,
+  ReferenceSchemes,
+} from '../../editor/selection-types.ts';
 
 /**
  * Editor display mode: the rich WYSIWYG editor, the raw Markdown source, or a

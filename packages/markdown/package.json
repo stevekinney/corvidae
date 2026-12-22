@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./inline-runs": "./src/utilities/inline-runs.ts"
+    "./inline-runs": "./src/utilities/inline-runs.ts",
+    "./templates/types": "./src/templates/types.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
