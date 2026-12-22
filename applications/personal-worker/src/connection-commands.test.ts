@@ -1047,17 +1047,16 @@ describe('a sign-in that outlasts --timeout', () => {
           if (input.endsWith('/oauth/token')) deadline.abort();
           return answer;
         },
+        // Every write from the failed revocation on fails, the cleanup's own among them.
         beforeWrite: () => {
-          if (!fail) return;
-          fail = false;
-          throw new Error('read-only');
+          if (fail) throw new Error('read-only');
         },
       },
     });
 
     expect(result.code).toBe(3);
     expect(result.errors).toContain('A credential remains here: run disconnect.');
-    expect(await worker.state('chatgpt')).not.toBe('connected');
+    expect(await worker.state('chatgpt')).toBe('reauthorize_required');
     expect(await storedCredentials(worker.home)).toHaveLength(1);
     worker.world.issuer.state.onRevocation = undefined;
     await worker.run(removeChatgpt);
