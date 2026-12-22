@@ -38,7 +38,7 @@ test('operator creates a cron schedule with backfill and lands on its detail', a
   await page.getByLabel('Repeats', { exact: true }).selectOption('daily');
   await page.getByLabel('At', { exact: true }).fill('3:00 AM');
   await page.getByRole('combobox', { name: /^Time zone/ }).click();
-  await page.getByPlaceholder('Search time zones').fill('UTC');
+  await page.getByRole('combobox', { name: 'Search time zones' }).fill('UTC');
   await page.getByRole('option', { name: /^UTC/ }).first().click();
   await expect(page.getByText('Every day at 3:00\u00a0AM UTC').first()).toBeVisible();
 

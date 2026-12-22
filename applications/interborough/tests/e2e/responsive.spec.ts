@@ -1377,14 +1377,9 @@ for (const width of [320, 375]) {
           boxWidth: box.getBoundingClientRect().width,
           selectRight: select.getBoundingClientRect().right,
           rowsRight: row.getBoundingClientRect().right,
+          options: Array.from(select.options).map((option) => option.textContent ?? ''),
         };
       });
-    expect(sort.selectHeight).toBeLessThanOrEqual(36);
-    expect(sort.hitHeight).toBeGreaterThanOrEqual(43.5);
-    expect(sort.selectWidth).toBeLessThan(sort.boxWidth);
-    // The control keeps 4px of room inside its scroll box for its focus ring, so it ends 4px short
-    // of the rows' edge.
-    expect(Math.abs(sort.selectRight - (sort.rowsRight - 4))).toBeLessThanOrEqual(1);
     const models = page.locator('[data-section="models"]');
     const picker = models.getByRole('combobox', { name: 'Sort by', exact: true });
     await expect(picker).toBeEnabled();
@@ -1395,6 +1390,15 @@ for (const width of [320, 375]) {
         await expect(header).toHaveAttribute('aria-sort', direction);
       }
     }
+    expect(sort.selectHeight).toBeLessThanOrEqual(36);
+    expect(sort.hitHeight).toBeGreaterThanOrEqual(43.5);
+    expect(sort.selectWidth).toBeLessThan(sort.boxWidth);
+    // The control keeps 4px of room inside its scroll box for its focus ring, so it ends 4px short
+    // of the rows' edge.
+    expect(Math.abs(sort.selectRight - (sort.rowsRight - 4))).toBeLessThanOrEqual(1);
+    expect(
+      sort.options.filter((option) => option.trim().endsWith(' ascending')).length,
+    ).toBeGreaterThan(0);
   });
 
   test(`Internal workflows stacks as flat rows at ${width} pixels`, async ({ page }) => {
