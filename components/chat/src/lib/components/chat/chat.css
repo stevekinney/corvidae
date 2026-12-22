@@ -34,6 +34,7 @@
   /* Tool output needs its own surface against the transcript in either theme. */
   .cinder-chat .chat-tool-call-details {
     --cinder-code-block-background: var(--cinder-surface-raised);
+    --cinder-code-block-edge: var(--cinder-border-strong);
   }
   .cinder-chat .message-content-preview {
     inline-size: 100%;

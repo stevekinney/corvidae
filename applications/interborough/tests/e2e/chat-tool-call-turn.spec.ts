@@ -607,32 +607,73 @@ for (const width of [375, 1280]) {
     }
     const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
     await expect(completedCommand).toContainText('3.0s');
+    await expect(stop).toBeHidden();
     const commandOutput = transcript.getByText('Fixture command output', { exact: true });
     await expect(commandOutput).toBeHidden();
-    await completedCommand.evaluate((node) => {
+    const targetGap = width === 375 ? 42 : 32;
+    await completedCommand.evaluate((node, gap) => {
       const timeline = node.closest<HTMLElement>('.chat-timeline')!;
       timeline.scrollBy({
-        top: 32 - (timeline.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom),
+        top: gap - (timeline.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom),
         behavior: 'instant',
       });
-    });
+    }, targetGap);
+    await expect
+      .poll(() =>
+        completedCommand.evaluate((node) =>
+          Math.round(
+            node.closest('.chat-timeline')!.getBoundingClientRect().bottom -
+              node.getBoundingClientRect().bottom,
+          ),
+        ),
+      )
+      .toBe(targetGap);
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
     await expect
       .poll(() =>
         commandOutput.evaluate((node) => {
           const timeline = node.closest<HTMLElement>('.chat-timeline')!;
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          const line = range.getClientRects()[0]!;
+          const panel = node.closest('.cinder-code-block')!;
           return (
-            line.bottom <=
+            panel.getBoundingClientRect().bottom <=
             timeline.getBoundingClientRect().bottom -
               parseFloat(getComputedStyle(timeline).scrollPaddingBottom)
           );
         }),
       )
       .toBe(true);
+    const edge = await commandOutput.evaluate(
+      (node) => getComputedStyle(node.closest('.cinder-code-block')!, '::after').boxShadow,
+    );
+    expect(edge).not.toContain('rgba(0, 0, 0, 0)');
+    expect(edge).not.toBe('none');
+    if (width === 1280) {
+      const selected = page.locator(
+        '.cinder-chat-conversation-list__rows [data-chat]:has([aria-current])',
+      );
+      await expect(selected).toHaveCount(1);
+      const alignment = await selected.evaluate((row) => {
+        const header = row
+          .closest('.cinder-data-list-group')!
+          .querySelector('.cinder-data-list-group__header')!;
+        const edge = (node: Element) => {
+          const box = node.getBoundingClientRect();
+          const rule = getComputedStyle(node, '::after');
+          return [box.left + parseFloat(rule.left), box.right - parseFloat(rule.right)];
+        };
+        const box = row.getBoundingClientRect();
+        return {
+          row: [box.left, box.right],
+          separator: row.nextElementSibling ? edge(row) : null,
+          header: edge(header),
+          background: getComputedStyle(row).backgroundColor,
+        };
+      });
+      expect(alignment.row).toEqual(alignment.header);
+      if (alignment.separator) expect(alignment.separator).toEqual(alignment.row);
+      expect(alignment.background).not.toBe('rgba(0, 0, 0, 0)');
+    }
     const startupRecovery = transcript.getByText(
       'Check the command and working folder, then ask Codex to try again.',
       { exact: true },
@@ -674,12 +715,18 @@ for (const width of [375, 1280]) {
     });
     // Revisit the completed command in history: opening it must not move the reader.
     await completedCommand.evaluate((node) => node.scrollIntoView({ block: 'center' }));
-    await completedCommand.click({});
+    await completedCommand.click();
     await expect(commandOutput).toBeHidden();
     const historyPosition = await transcript.evaluate((node) => node.scrollTop);
-    await completedCommand.click({});
+    await completedCommand.click();
     await expect(commandOutput).toBeVisible();
-    await expect.poll(() => transcript.evaluate((node) => node.scrollTop)).toBe(historyPosition);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await transcript.evaluate((node) => node.scrollTop)).toBe(historyPosition);
 
     await expect(stop).toBeHidden();
     await send('hold');

@@ -234,9 +234,6 @@ export function keepPinnedThroughResize(
     toEnd = false;
     opened = control;
     if (!control.matches('.chat-tool-call-row[aria-controls]')) return;
-    const box = transcriptReadingBox(transcript);
-    const controlBox = control.getBoundingClientRect();
-    if (controlBox.bottom < box.bottom - controlBox.height || controlBox.top > box.bottom) return;
     cancelAnimationFrame(revealFrame);
     revealFrame = requestAnimationFrame(() => {
       revealFrame = 0;
@@ -249,8 +246,17 @@ export function keepPinnedThroughResize(
       range.selectNodeContents(code);
       const firstLine = range.getClientRects()[0];
       if (!firstLine) return;
-      const hidden = firstLine.bottom - transcriptReadingBox(transcript).bottom;
-      if (hidden > 0) transcript.scrollTop += Math.ceil(hidden);
+      const panel = code.closest('.cinder-code-block');
+      if (!panel) return;
+      const box = transcriptReadingBox(transcript);
+      const controlTop = control.getBoundingClientRect().top;
+      const panelBottom = panel.getBoundingClientRect().bottom;
+      // A short panel fits with its control; a long one reveals its first line without taking
+      // the control away. An earlier disclosure already above the reading box stays put.
+      const target =
+        panelBottom - controlTop <= box.bottom - box.top ? panelBottom : firstLine.bottom;
+      const shift = Math.min(target - box.bottom, controlTop - box.top);
+      if (shift > 0) transcript.scrollTop += Math.ceil(shift);
     });
   };
   // How far below the reading box what the last row draws now is.
