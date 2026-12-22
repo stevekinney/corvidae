@@ -121,8 +121,45 @@ function isDocument(value: unknown): value is Record<string, unknown> {
  * Read access to the older records of an existing home, as the application's store left them: a
  * secret named by the home's committed `secretBindings`, else the unbound file of that name. It
  * never writes. A configuration that is not an object, or a binding that names another key or
- * workspace, is refused rather than guessed at.
+ * workspace, is refused rather than guessed at. One reader serves every legacy key of the home.
  */
+export function createBungalowLegacyTextReader(
+  home: BungalowCredentialHome,
+): (secretName: string) => Promise<string | undefined> {
+  return async (secretName) => {
+    const snapshot = await home.readConfiguration();
+    let document: unknown = {};
+    if (snapshot.text !== undefined) {
+      try {
+        document = JSON.parse(snapshot.text);
+      } catch {
+        throw new Error('The home configuration cannot bind secret versions.');
+      }
+    }
+    if (!isDocument(document)) throw new Error('The home configuration must be an object.');
+    const candidate = Object.hasOwn(document, 'secretBindings')
+      ? document['secretBindings']
+      : undefined;
+    let reference: string | undefined;
+    if (candidate !== undefined) {
+      if (!isDocument(candidate)) throw new Error('The secret bindings are invalid.');
+      const bound = Object.hasOwn(candidate, secretName) ? candidate[secretName] : undefined;
+      if (bound !== undefined) {
+        // The provider checks the reference's workspace and key, and the record names its own key.
+        if (typeof bound !== 'string' || bound === '')
+          throw new Error('A secret binding is invalid.');
+        reference = bound;
+      }
+    }
+    const text =
+      reference === undefined
+        ? await home.secretProvider.readLegacy(secretName)
+        : await home.secretProvider.readVersion(reference);
+    return text === '' ? undefined : text;
+  };
+}
+
+/** {@link createBungalowLegacyTextReader}, bound to the one connection a store may look up. */
 export function createBungalowLegacyReader(
   home: BungalowCredentialHome,
   options: {
@@ -141,36 +178,6 @@ export function createBungalowLegacyReader(
     legacyKey: options.legacyKey,
     ...(options.writerQuiesced === undefined ? {} : { writerQuiesced: options.writerQuiesced }),
     ...(options.translate === undefined ? {} : { translate: options.translate }),
-    async read(secretName) {
-      const snapshot = await home.readConfiguration();
-      let document: unknown = {};
-      if (snapshot.text !== undefined) {
-        try {
-          document = JSON.parse(snapshot.text);
-        } catch {
-          throw new Error('The home configuration cannot bind secret versions.');
-        }
-      }
-      if (!isDocument(document)) throw new Error('The home configuration must be an object.');
-      const candidate = Object.hasOwn(document, 'secretBindings')
-        ? document['secretBindings']
-        : undefined;
-      let reference: string | undefined;
-      if (candidate !== undefined) {
-        if (!isDocument(candidate)) throw new Error('The secret bindings are invalid.');
-        const bound = Object.hasOwn(candidate, secretName) ? candidate[secretName] : undefined;
-        if (bound !== undefined) {
-          // The provider checks the reference's workspace and key, and the record names its own key.
-          if (typeof bound !== 'string' || bound === '')
-            throw new Error('A secret binding is invalid.');
-          reference = bound;
-        }
-      }
-      const text =
-        reference === undefined
-          ? await home.secretProvider.readLegacy(secretName)
-          : await home.secretProvider.readVersion(reference);
-      return text === '' ? undefined : text;
-    },
+    read: createBungalowLegacyTextReader(home),
   };
 }

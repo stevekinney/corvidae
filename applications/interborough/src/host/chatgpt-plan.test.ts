@@ -11,10 +11,9 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
   isOpenAIPlanError,
+  openaiProvider,
   openAIResponsesRows,
   openAIRows,
-  openaiProvider,
-  type OpenAIResponsesStreamingClient,
 } from '@lostgradient/operative-openai';
 import type { GenerateContext } from '@lostgradient/operative/provider-kit';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -23,10 +22,18 @@ import { createToolbox } from 'armorer';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
-import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
+import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
+import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
+import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
 import { chatgptEligibility } from './chatgpt-eligibility.ts';
-import { CHATGPT_CONNECTION_ID, createChatgptPlan } from './chatgpt-plan.ts';
+import {
+  CHATGPT_CONNECTION_ID,
+  ChatgptOlderRecordError,
+  createChatgptPlan,
+} from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
+import { callBound } from './host-eligibility.test-support.ts';
 import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
@@ -48,8 +55,7 @@ function context(extra: Partial<GenerateContext> = {}): GenerateContext {
 }
 
 /** The events of one answer the plan endpoint streams. */
-async function* answer(text: string) {
-  yield { type: 'response.output_text.delta', delta: text };
+function answer(text: string) {
   const item = {
     type: 'message',
     id: 'message-1',
@@ -57,16 +63,27 @@ async function* answer(text: string) {
     status: 'completed',
     content: [{ type: 'output_text', text, annotations: [] }],
   };
-  yield { type: 'response.output_item.done', output_index: 0, item };
-  yield {
-    type: 'response.completed',
-    response: {
-      id: 'response-1',
-      status: 'completed',
-      output: [item],
-      usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
-    },
+  const response = {
+    id: 'response-1',
+    status: 'completed',
+    output: [item],
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
   };
+  return [
+    { type: 'response.output_text.delta', delta: text },
+    { type: 'response.output_item.done', output_index: 0, item },
+    { type: 'response.completed', response },
+  ];
+}
+
+/** What the plan endpoint answers: the events of a stream, or the whole response. */
+function answered(text: string, stream: boolean): Response {
+  const events = answer(text);
+  if (stream) {
+    const body = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    return new Response(body.join(''), { headers: { 'content-type': 'text/event-stream' } });
+  }
+  return Response.json(events.at(-1)?.response);
 }
 
 /** Every string an error and its cause chain expose. */
@@ -85,6 +102,8 @@ function serialize(error: unknown): string {
   return parts.join('\n');
 }
 
+type HomeSignInStore = ReturnType<typeof homeCredentialsOver>['signInStore'];
+
 const harnesses: Array<{ close(): Promise<void> }> = [];
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) await harness.close();
@@ -99,10 +118,10 @@ type HarnessOptions = {
   readonly modelListSignal?: () => AbortSignal;
   /** The models the plan lists. */
   readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
+  /** The host's removal of older records, which a sign-out calls and reports. */
+  readonly removeSupersededRecords?: () => Promise<void>;
   /** Wraps the credential store, to make a write fail the way a test says. */
-  readonly wrapStore?: (
-    store: ReturnType<typeof createChatgptCredentialStore>,
-  ) => ReturnType<typeof createChatgptCredentialStore>;
+  readonly wrapStore?: (store: HomeSignInStore) => HomeSignInStore;
 };
 
 async function createHarness(options: HarnessOptions = {}) {
@@ -120,7 +139,7 @@ async function createHarness(options: HarnessOptions = {}) {
 
   // The sign-in package keeps a pending attempt in the store: the verifier is seen here.
   const verifiers: string[] = [];
-  const baseStore = createChatgptCredentialStore({ bungalow: home.bungalow, keys, now });
+  const baseStore = homeCredentialsOver(home, keys, now).signInStore;
   const recording = {
     ...baseStore,
     savePending: (state: string, value: unknown, expiresAt: number) => {
@@ -136,61 +155,68 @@ async function createHarness(options: HarnessOptions = {}) {
     failure: undefined as unknown,
     gate: undefined as Promise<void> | undefined,
   };
-  const planClient: OpenAIResponsesStreamingClient = {
-    responses: {
-      create: async (params, requestOptions) => {
-        const headers = (requestOptions as { headers?: Record<string, string> } | undefined)
-          ?.headers;
-        client.calls.push({
-          authorization: headers?.['Authorization'],
-          params: params as Record<string, unknown>,
-        });
-        if (client.gate !== undefined) await client.gate;
-        if (client.failure !== undefined) throw client.failure;
-        return answer('Hello');
-      },
-    },
-  };
+  /** The plan's Responses endpoint: records what it was sent, then answers or refuses. */
+  async function answerResponses(init: RequestInit | undefined): Promise<Response> {
+    const params = JSON.parse(typeof init?.body === 'string' ? init.body : '') as Record<
+      string,
+      unknown
+    >;
+    client.calls.push({
+      authorization: new Headers(init?.headers).get('authorization') ?? undefined,
+      params,
+    });
+    if (client.gate !== undefined) await client.gate;
+    if (client.failure !== undefined) {
+      const { status, code } = client.failure as { status?: number; code?: string };
+      if (status === undefined) throw client.failure;
+      return Response.json({ error: { message: 'refused', code } }, { status });
+    }
+    return answered('Hello', params['stream'] === true);
+  }
   const modelRequests: Array<string | undefined> = [];
   /** What the plan's list answers now: a test changes it to play the vendor changing its list. */
   const listed = { models: [...(options.models ?? PLAN_MODELS)] };
+  /** Holds the plan's list of models, so a test can act while a refresh waits for its answer. */
+  const listing: { gate: Promise<void> | undefined } = { gate: undefined };
   const lifetime = Promise.withResolvers<void>();
   const listeners: Array<Awaited<ReturnType<typeof startLoopbackListener>>> = [];
   const listenerClosures: string[] = [];
-  const makePlan = (planStore = store, policy = options.policy) =>
+  const makePlan = (planStore = store, policy = options.policy ?? {}) =>
     createChatgptPlan({
       available: true,
       store: planStore,
-      ...(policy === undefined
+      ...(options.removeSupersededRecords === undefined
         ? {}
-        : {
-            ...(policy.workload === undefined ? {} : { workload: policy.workload }),
-            eligibility: (binding) =>
-              chatgptEligibility(
-                {
-                  environment:
-                    (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
-                  localCredentialStorage: policy.localCredentialStorage ?? true,
-                  principal: 'host-owner',
-                  workspace: 'deployment-1',
-                  deployment: 'deployment-1',
-                  state: createCredentialEligibilityStore(planStore),
-                },
-                binding,
-                CHATGPT_CONNECTION_ID,
-              ),
-          }),
+        : { removeSupersededRecords: options.removeSupersededRecords }),
+      ...(policy.workload === undefined ? {} : { workload: policy.workload }),
+      eligibility: (binding) =>
+        chatgptEligibility(
+          {
+            environment: (policy.localCredentialStorage ?? true) ? 'user-installation' : undefined,
+            localCredentialStorage: policy.localCredentialStorage ?? true,
+            principal: 'host-owner',
+            workspace: 'deployment-1',
+            deployment: 'deployment-1',
+            state: createCredentialEligibilityStore(planStore),
+          },
+          binding,
+          CHATGPT_CONNECTION_ID,
+        ),
       issuerFetch: issuer.fetch,
       ...(options.modelListSignal === undefined
         ? {}
         : { modelListSignal: options.modelListSignal }),
-      planFetch: async (_input, init) => {
-        modelRequests.push(
-          (init?.headers as Record<string, string> | undefined)?.['Authorization'],
-        );
-        return Response.json({ models: listed.models });
+      planFetch: async (input, init) => {
+        if (input.endsWith('/responses')) return answerResponses(init);
+        modelRequests.push(new Headers(init?.headers).get('authorization') ?? undefined);
+        // The list a request was asked for is the one it answers, whenever it is released.
+        const answered = [...listed.models];
+        // A held list waits once: the requests after it are answered at once.
+        const held = listing.gate;
+        listing.gate = undefined;
+        if (held !== undefined) await held;
+        return Response.json({ models: answered });
       },
-      planClient,
       now,
       wait: () => Promise.resolve(),
       startListener: async (listenerOptions) => {
@@ -248,9 +274,12 @@ async function createHarness(options: HarnessOptions = {}) {
   ]);
 
   /** Plays the browser: the callback of an authorization URL, delivered to its listener. */
-  async function browser(authorizationUrl: string): Promise<{ status: number; code: string }> {
+  async function browser(
+    authorizationUrl: string,
+    subject?: string,
+  ): Promise<{ status: number; code: string }> {
     const url = new URL(authorizationUrl);
-    const query = issuer.authorize(url);
+    const query = issuer.authorize(url, subject === undefined ? {} : { subject });
     const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
     const response = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
     return { status: response.status, code: query.get('code') ?? '' };
@@ -307,6 +336,10 @@ async function createHarness(options: HarnessOptions = {}) {
       // Sealed at rest: the stored text names none of them either.
       home.state.configuration ?? '',
       ...home.state.versions.values(),
+      // Every record the host wrote. The API key's own secret is the key, by its format.
+      ...[...home.state.secrets]
+        .filter(([name]) => name !== 'openai-api-key')
+        .map(([, value]) => value),
     ];
     for (const secret of secrets) {
       for (const text of texts) expect(text).not.toContain(secret);
@@ -341,6 +374,7 @@ async function createHarness(options: HarnessOptions = {}) {
     failure,
     expectNoSecrets,
     listed,
+    listing,
     warnings,
     async close() {
       await plan.close();
@@ -362,14 +396,16 @@ describe('signing in (AC3)', () => {
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
-      catalog: {
-        subject: 'subject-issued-client-1',
-        freshness: new Date(h.clock.time).toISOString(),
-        models: [
-          { slug: 'gpt-5', displayName: 'GPT-5' },
-          { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
-        ],
-      },
+    });
+    // The list is the host's own record beside the account's, never part of the pointer.
+    expect(await h.valueOf('chatgpt-plan-catalog')).toEqual({
+      version: 1,
+      subject: 'subject-issued-client-1',
+      freshness: new Date(h.clock.time).toISOString(),
+      models: [
+        { slug: 'gpt-5', displayName: 'GPT-5' },
+        { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
+      ],
     });
     const record = (await h.valueOf('issued-client-1')) as { tokens: unknown } | undefined;
     expect(record?.tokens).not.toBeNull();
@@ -420,7 +456,8 @@ describe('signing in (AC3)', () => {
     const second = await h.plan.startSignIn();
     await waitUntil(() => h.listenerClosures.length === 1);
 
-    expect(h.listenerClosures).toEqual(['listener_closed']);
+    // The workflow aborts the listener of the attempt it supersedes.
+    expect(h.listenerClosures).toEqual(['listener_aborted']);
     // The first window's browser finds nothing listening any more.
     expect(await h.browser(first.authorizationUrl).catch(() => 'refused')).toBe('refused');
     const delivered = await h.browser(second.authorizationUrl);
@@ -441,11 +478,7 @@ describe('signing in (AC3)', () => {
     await h.plan.close();
 
     // A new host process over the same home: the store, and the plan over it, start empty.
-    const restartedStore = createChatgptCredentialStore({
-      bungalow: h.home.bungalow,
-      keys: h.keys,
-      now: () => h.clock.time,
-    });
+    const restartedStore = homeCredentialsOver(h.home, h.keys, () => h.clock.time).signInStore;
     const restarted = h.makePlan(restartedStore);
     const refusal = await h.failure(
       createChatgptSignIn({
@@ -536,6 +569,339 @@ describe('sign-in and sign-out ordering', () => {
     reply.resolve();
     await h.generate()(context());
     expect(h.modelRequests).toHaveLength(1);
+  });
+});
+
+describe('overlapping host operations (COR-3248 AC2)', () => {
+  const lateModel = { slug: 'late-model', display_name: 'Late', visibility: 'list' };
+
+  test('a sign-out wins over a refresh still waiting for its list: nothing the late answer holds is published or usable', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const before = h.chatgptRows().map((row) => row.model);
+    const held = Promise.withResolvers<void>();
+    h.listing.gate = held.promise;
+    const original = [...h.listed.models];
+    h.listed.models = [lateModel];
+    const refresh = h.plan.refresh();
+    await waitUntil(() => h.modelRequests.length === 2);
+    h.listed.models = original;
+
+    await h.plan.signOut();
+    held.resolve();
+    await refresh;
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(false);
+    expect(h.chatgptRows().map((row) => row.model)).toEqual(before);
+    expect(h.chatgptRows().every((row) => row.availability === 'unavailable')).toBe(true);
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as { models: Array<{ slug: string }> };
+    expect(saved.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+    // The revoked connection cannot be used: no call reaches the plan, none reaches a key.
+    const refusal = await h.failure(h.generate()(context()));
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(h.issuer.revokedTokens).toHaveLength(1);
+    h.expectNoSecrets(refusal);
+  });
+
+  test('a list that began under an earlier grant is dropped after a sign-out and a new sign-in, and the current grant’s list stands', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const held = Promise.withResolvers<void>();
+    h.listing.gate = held.promise;
+    const original = [...h.listed.models];
+    h.listed.models = [lateModel];
+    const refresh = h.plan.refresh();
+    await waitUntil(() => h.modelRequests.length === 2);
+    h.listed.models = original;
+
+    await h.plan.signOut();
+    await h.signInThroughBrowser();
+    held.resolve();
+    await refresh;
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(true);
+    expect(h.chatgptRows().map((row) => row.model)).toEqual(['gpt-5', 'gpt-5-mini']);
+    expect(h.chatgptRows().every((row) => row.availability === 'available')).toBe(true);
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as { models: Array<{ slug: string }> };
+    expect(saved.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a list and a call that both need a renewal share one renewal and converge on the current grant', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const staleToken = await h.storedToken();
+    h.clock.time += 56 * MINUTE;
+    const renewals: string[] = [];
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return undefined;
+      renewals.push(form.get('refresh_token') ?? '');
+      await reply.promise;
+      return undefined;
+    };
+
+    const refresh = h.plan.refresh();
+    const call = h.generate()(context());
+    await waitUntil(() => renewals.length > 0);
+    reply.resolve();
+    await Promise.all([refresh, call]);
+
+    expect(renewals).toHaveLength(1);
+    const current = await h.storedToken();
+    expect(current).not.toBe(staleToken);
+    expect(h.modelRequests.at(-1)).toBe(`Bearer ${current}`);
+    expect(h.client.calls.at(-1)?.authorization).toBe(`Bearer ${current}`);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a renewal answered after a sign-out saves nothing and sends nothing', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    const listsBefore = h.modelRequests.length;
+    let renewals = 0;
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return undefined;
+      renewals += 1;
+      await reply.promise;
+      return undefined;
+    };
+
+    const call = h.failure(h.generate()(context()));
+    await waitUntil(() => renewals === 1);
+    const signedOut = h.plan.signOut();
+    await waitUntil(
+      async () =>
+        ((await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { signedOut?: true }).signedOut === true,
+    );
+    reply.resolve();
+    await signedOut;
+    await call;
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(false);
+    const { clientId } = (await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+    expect((await h.valueOf(clientId)) as { tokens: unknown }).toMatchObject({ tokens: null });
+    expect(h.client.calls).toHaveLength(0);
+    expect(h.modelRequests).toHaveLength(listsBefore);
+    expect(h.apiKeyRequests).toEqual([]);
+  });
+
+  test('a sign-out beats a renewal answered after it: the runtime that asked gets no token', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    let renewals = 0;
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return undefined;
+      renewals += 1;
+      await reply.promise;
+      return undefined;
+    };
+
+    const asked = h.failure(h.plan.accessToken());
+    await waitUntil(() => renewals === 1);
+    const signedOut = h.plan.signOut();
+    await waitUntil(
+      async () =>
+        ((await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { signedOut?: true }).signedOut === true,
+    );
+    reply.resolve();
+
+    // `failure` throws when the call answers: a token handed out would fail the test here.
+    await asked;
+    await signedOut;
+  });
+
+  test('a list still in flight from before a sign-out never replaces the one read after it', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const release = Promise.withResolvers<void>();
+    const lists = h.modelRequests.length;
+    h.listing.gate = release.promise;
+    const before = h.plan.refresh();
+    await waitUntil(() => h.modelRequests.length === lists + 1);
+    await h.plan.signOut();
+    h.listed.models = [{ slug: 'gpt-6', display_name: 'GPT-6', visibility: 'list' }];
+    const { authorizationUrl } = await h.plan.startSignIn();
+    await h.browser(authorizationUrl);
+    const slugs = async () => {
+      const status = await h.plan.status();
+      return status.models.map((model) => model.slug);
+    };
+    // The new sign-in's own list is published while the older one is still unanswered.
+    await waitUntil(async () => {
+      const published = await slugs();
+      return published.includes('gpt-6');
+    });
+
+    release.resolve();
+    await before;
+    await h.plan.idle();
+
+    expect(await slugs()).toEqual(['gpt-6']);
+  });
+
+  test('a sign-out that cannot remove an older record fails, and signing out again tries it again', async () => {
+    let removals = 0;
+    const h = await createHarness({
+      removeSupersededRecords: async () => {
+        removals += 1;
+        if (removals === 1) throw new Error('the older record is still readable');
+      },
+    });
+    await h.signInThroughBrowser();
+
+    expect(await rejectionOf(h.plan.signOut())).toBeInstanceOf(ChatgptOlderRecordError);
+
+    // The account is signed out all the same: the failure is that an older build could read it.
+    expect(await h.signedIn()).toBe(false);
+    await h.plan.signOut();
+    expect(removals).toBe(2);
+  });
+
+  test('a cancelled sign-in closes its listener, so its callback is refused', async () => {
+    const h = await createHarness();
+    const { authorizationUrl, attemptId } = await h.plan.startSignIn();
+
+    await h.plan.cancelSignIn(attemptId);
+
+    await rejectionOf(h.browser(authorizationUrl));
+    expect(await h.signedIn()).toBe(false);
+  });
+
+  test('a saved list that does not parse, or belongs to another account, restores no rows', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as Record<string, unknown>;
+    const unusable: unknown[] = [
+      { ...saved, version: 2 },
+      { ...saved, subject: 'another-subject' },
+      { ...saved, freshness: 7 },
+      { ...saved, models: 'gpt-5' },
+      { ...saved, models: [{ slug: 'gpt-5' }] },
+      { ...saved, models: [{ displayName: 'GPT-5' }] },
+      { ...saved, models: [null] },
+      { ...saved, more: true },
+      { ...saved, models: [{ slug: 'gpt-5', displayName: 'GPT-5', more: true }] },
+      JSON.stringify(saved).slice(0, 20),
+      Object.create(saved),
+    ];
+    for (const value of unusable) {
+      const current = await h.store.read('chatgpt-plan-catalog');
+      await h.store.write('chatgpt-plan-catalog', value, current?.revision);
+      const status = await h.makePlan().status();
+      expect(status.models).toEqual([]);
+    }
+    // The control: the record as written restores them.
+    const current = await h.store.read('chatgpt-plan-catalog');
+    await h.store.write('chatgpt-plan-catalog', saved, current?.revision);
+    const status = await h.makePlan().status();
+    expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+  });
+
+  test('saves the list as this record and no other: the persisted format, version 1', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+
+    expect(JSON.stringify(await h.valueOf('chatgpt-plan-catalog'))).toBe(
+      '{"version":1,"subject":"subject-issued-client-1","freshness":"2026-12-12T12:00:00.000Z",' +
+        '"models":[{"slug":"gpt-5","displayName":"GPT-5"},{"slug":"gpt-5-mini","displayName":"GPT-5 mini"}]}',
+    );
+  });
+
+  test('never replaces a list a newer version saved', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const newer = { version: 2, subject: 'subject-issued-client-1', added: 'by a newer host' };
+    const current = await h.store.read('chatgpt-plan-catalog');
+    await h.store.write('chatgpt-plan-catalog', newer, current?.revision);
+    const stored = await h.store.read('chatgpt-plan-catalog');
+
+    await h.makePlan().refresh();
+
+    expect(await h.store.read('chatgpt-plan-catalog')).toEqual(stored);
+  });
+
+  test('a list saved by an older host in its account pointer comes back until this host saves its own', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    const { clientId } = (await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+    const { version: _version, ...catalog } = (await h.valueOf('chatgpt-plan-catalog')) as Record<
+      string,
+      unknown
+    >;
+    const pointer = await h.store.read(CHATGPT_ACCOUNT_KEY);
+    await h.store.write(CHATGPT_ACCOUNT_KEY, { version: 1, clientId, catalog }, pointer?.revision);
+    // An older home has no record of this host's.
+    h.home.state.secrets.delete(
+      credentialSecretName(
+        signInBindingOf(TEST_OWNER, h.home.bungalow.workspaceId, 'chatgpt-plan-catalog'),
+      ),
+    );
+    expect(await h.store.read('chatgpt-plan-catalog')).toBeUndefined();
+
+    const status = await h.makePlan().status();
+
+    expect(status.models.map((model) => model.slug)).toEqual(['gpt-5', 'gpt-5-mini']);
+  });
+
+  test('a save delayed past a sign-out and a new sign-in does not replace the newer list', async () => {
+    let hold: Promise<void> | undefined;
+    let held = 0;
+    const h = await createHarness({
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === 'chatgpt-plan-catalog' && hold !== undefined && held === 0) {
+            held += 1;
+            await hold;
+          }
+          return inner.read(key);
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    const release = Promise.withResolvers<void>();
+    hold = release.promise;
+    h.listed.models = [{ slug: 'older-model', display_name: 'Older', visibility: 'list' }];
+    const refresh = h.plan.refresh();
+    await waitUntil(() => held === 1);
+    h.listed.models = [{ slug: 'newer-model', display_name: 'Newer', visibility: 'list' }];
+
+    await h.plan.signOut();
+    await h.signInThroughBrowser();
+    release.resolve();
+    await refresh;
+    await h.plan.idle();
+
+    const saved = (await h.valueOf('chatgpt-plan-catalog')) as { models: Array<{ slug: string }> };
+    expect(saved.models.map((model) => model.slug)).toEqual(['newer-model']);
+  });
+
+  test('no token, list or account detail reaches what a plugin or a browser is given', async () => {
+    const h = await createHarness({ policy: {} });
+    await h.signInThroughBrowser();
+    const [contributed] = h.plan.hostProviders();
+    const routes = chatgptRoutes(h.plan, () => undefined) as unknown as Record<
+      string,
+      Record<string, (request: Request) => Promise<Response>>
+    >;
+    const answer = await routes['/host/chatgpt']!['GET']!(new Request('http://host/host/chatgpt'));
+    const body = await answer.text();
+
+    // The provider the plan contributes carries no key and no configuration a plugin could read.
+    expect(contributed?.secretKey).toBeUndefined();
+    expect(contributed?.configuration).toBeUndefined();
+    const projected = { ...contributed, definition: undefined };
+    h.expectNoSecrets(projected, body, await h.plan.status());
+    for (const token of h.issuer.issuedTokens) expect(body).not.toContain(token);
   });
 });
 
@@ -808,6 +1174,21 @@ describe('the rows of the plan (AC6)', () => {
 });
 
 describe('a sign-in again (decision: one account per home)', () => {
+  test('signing in as another account is refused, and no list of its models is published', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    h.listed.models = [{ slug: 'gpt-6', display_name: 'GPT-6', visibility: 'list' }];
+
+    const { authorizationUrl } = await h.plan.startSignIn();
+    await h.browser(authorizationUrl, 'another-subject');
+    await h.plan.idle();
+
+    expect(await h.signedIn()).toBe(false);
+    const status = await h.plan.status();
+    expect(status.models.map((model) => model.slug)).not.toContain('gpt-6');
+  });
+
   test('after a sign-out, signing in reuses the saved account and brings the rows back', async () => {
     const h = await createHarness();
     await h.signInThroughBrowser();
@@ -825,14 +1206,16 @@ describe('a sign-in again (decision: one account per home)', () => {
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
-      catalog: {
-        subject: 'subject-issued-client-1',
-        freshness: new Date(h.clock.time).toISOString(),
-        models: [
-          { slug: 'gpt-5', displayName: 'GPT-5' },
-          { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
-        ],
-      },
+    });
+    // The list is the host's own record beside the account's, never part of the pointer.
+    expect(await h.valueOf('chatgpt-plan-catalog')).toEqual({
+      version: 1,
+      subject: 'subject-issued-client-1',
+      freshness: new Date(h.clock.time).toISOString(),
+      models: [
+        { slug: 'gpt-5', displayName: 'GPT-5' },
+        { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
+      ],
     });
     expect(await h.signedIn()).toBe(true);
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);
@@ -887,35 +1270,35 @@ describe('a catalog edit for a model the list no longer holds', () => {
   });
 });
 
+/** Another host process over the same store records a failure: the entitlement is gone. */
+async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
+  const state = (await h.valueOf('eligibility-state')) as {
+    selections: Record<string, { accountId: string }>;
+  };
+  const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
+  const other = chatgptEligibility(
+    {
+      environment: 'user-installation',
+      localCredentialStorage: true,
+      principal: 'host-owner',
+      workspace: 'deployment-1',
+      deployment: 'deployment-1',
+      state: createCredentialEligibilityStore(h.store),
+    },
+    { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
+    CHATGPT_CONNECTION_ID,
+  );
+  await callBound(other, CHATGPT_CONNECTION_ID, 'direct', async () => {
+    throw new Error('the other process failed');
+  });
+}
+
 describe('the host eligibility policy over the plan (COR-3221)', () => {
   const usageLimit = () =>
     Object.assign(new Error('rate limited'), {
       status: 429,
       code: 'subscription_sharing_usage_limit_exceeded',
     });
-
-  /** Another host process over the same store records a failure: the entitlement is gone. */
-  async function spendElsewhere(h: Awaited<ReturnType<typeof createHarness>>): Promise<void> {
-    const state = (await h.valueOf('eligibility-state')) as {
-      selections: Record<string, { accountId: string }>;
-    };
-    const accountId = state.selections[CHATGPT_CONNECTION_ID]?.accountId ?? '';
-    const other = chatgptEligibility(
-      {
-        environment: 'user-installation',
-        localCredentialStorage: true,
-        principal: 'host-owner',
-        workspace: 'deployment-1',
-        deployment: 'deployment-1',
-        state: createCredentialEligibilityStore(h.store),
-      },
-      { account: () => accountId, revision: () => 0, readCredential: async () => 'unused' },
-      CHATGPT_CONNECTION_ID,
-    );
-    await other.dispatch(CHATGPT_CONNECTION_ID, 'direct', async () => {
-      throw new Error('the other process failed');
-    });
-  }
 
   /** The plan's stream entry, called the way the host's runner calls it. */
   function streamOf(h: Awaited<ReturnType<typeof createHarness>>) {
@@ -1032,6 +1415,13 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
   test('a home signed in before the policy has no selection: denied until the person signs in again, and no list is fetched meanwhile', async () => {
     const h = await createHarness();
     await h.signInThroughBrowser();
+    // A home signed in before the policy saved no selection.
+    const state = await h.store.read('eligibility-state');
+    await h.store.write(
+      'eligibility-state',
+      { version: 1, generation: 0, blocked: {}, selections: {} },
+      state?.revision,
+    );
     const listsBefore = h.modelRequests.length;
 
     const adopted = h.makePlan(h.store, {});
@@ -1167,5 +1557,167 @@ describe('the host eligibility policy over the plan (COR-3221)', () => {
     const local = await createHarness({ policy: {} });
     await local.signInThroughBrowser();
     expect(local.plan.hostProviders()).toHaveLength(1);
+  });
+});
+
+describe('a request refused before it was sent (COR-3248 AC3)', () => {
+  const tryAgain = 'Your ChatGPT plan could not be checked just now. Try again.';
+
+  /** A store whose next read of the armed key fails, once: every later read of it works. */
+  function failingReads() {
+    const armed = { key: undefined as string | undefined };
+    return {
+      armed,
+      wrapStore: (inner: HomeSignInStore): HomeSignInStore => ({
+        ...inner,
+        read: async (key) => {
+          if (armed.key === key) {
+            armed.key = undefined;
+            throw new Error('the store could not be read');
+          }
+          return inner.read(key);
+        },
+      }),
+    };
+  }
+
+  /** A tool registry that acts between the call's admission and its request's. */
+  function between(act: () => Promise<void> | void) {
+    const toolbox = createToolbox([]);
+    const original = toolbox.toOpenAIResponsesTools.bind(toolbox);
+    toolbox.toOpenAIResponsesTools = async () => {
+      await act();
+      return original();
+    };
+    return context({ toolbox });
+  }
+
+  async function signedInHarness() {
+    const reads = failingReads();
+    const h = await createHarness({ policy: {}, wrapStore: reads.wrapStore });
+    await h.signInThroughBrowser();
+    return { h, armed: reads.armed };
+  }
+
+  test('state that cannot be read between the admission and the send asks to try again and spends nothing', async () => {
+    const { h, armed } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(
+      generate(
+        between(() => {
+          armed.key = 'eligibility-state';
+        }),
+      ),
+    );
+
+    expect(armed.key).toBeUndefined();
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('state that cannot be read before the call asks to try again and spends nothing', async () => {
+    const { h, armed } = await signedInHarness();
+    const generate = h.generate();
+    armed.key = 'eligibility-state';
+
+    const error = await h.failure(generate(context()));
+
+    expect(armed.key).toBeUndefined();
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a credential that cannot be read between the admission and the send asks to try again and spends nothing', async () => {
+    const { h, armed } = await signedInHarness();
+    const generate = h.generate();
+    const pointer = (await h.valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+
+    const error = await h.failure(
+      generate(
+        between(() => {
+          armed.key = pointer.clientId;
+        }),
+      ),
+    );
+
+    expect(armed.key).toBeUndefined();
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a sign-out between the admission and the send asks to sign in again, with no request', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(generate(between(() => h.plan.signOut().then(() => undefined))));
+
+    expect(chatgptRunFailure((error as Error).message)).toBe('sign-in-again');
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(chatgptRunFailure(((await h.failure(generate(context()))) as Error).message)).toBe(
+      'sign-in-again',
+    );
+  });
+
+  test('a new sign-in between the admission and the send asks to try again and is not spent', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(generate(between(() => h.signInThroughBrowser())));
+
+    expect(error).toMatchObject({ message: tryAgain });
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a selection spent between the admission and the send asks to sign in again and stays spent', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+
+    const error = await h.failure(generate(between(() => spendElsewhere(h))));
+
+    expect(chatgptRunFailure((error as Error).message)).toBe('sign-in-again');
+    expect(h.client.calls).toEqual([]);
+    expect(h.apiKeyRequests).toEqual([]);
+    expect(await h.failure(generate(context()))).toMatchObject({ explanation: 'selection' });
+    expect(h.client.calls).toEqual([]);
+  });
+
+  test('a call blocked by the usage limit another call just met names the limit', async () => {
+    const { h } = await signedInHarness();
+    const generate = h.generate();
+    const release = Promise.withResolvers<void>();
+    const held = Promise.withResolvers<void>();
+    const waiting = h.failure(
+      generate(
+        between(() => {
+          held.resolve();
+          return release.promise;
+        }),
+      ),
+    );
+    await held.promise;
+    h.client.failure = Object.assign(new Error('rate limited'), {
+      status: 429,
+      code: 'subscription_sharing_usage_limit_exceeded',
+    });
+    await h.failure(generate(context()));
+    release.resolve();
+
+    expect(chatgptRunFailure(((await waiting) as Error).message)).toBe('usage-limit');
+    expect(h.client.calls).toHaveLength(1);
+    expect(h.apiKeyRequests).toEqual([]);
   });
 });
