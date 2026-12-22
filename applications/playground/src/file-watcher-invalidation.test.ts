@@ -286,14 +286,14 @@ describe('startWatcher with watch events that carry no filename', () => {
       const documentGeneration = getDocumentGeneration();
       scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
       await waitForPendingRebuild();
-      expect((await events.read()).value).toBe(
-        'event: refresh-error\ndata: "invalid metadata"\n\n',
-      );
+      const failure = await events.read();
+      expect(failure.value).toBe('event: refresh-error\ndata: "invalid metadata"\n\n');
       expect(getDocumentGeneration()).toBe(documentGeneration);
       fail = false;
       scheduleRebuild({ kind: 'components' }, join(synthetic.editor.packageRoot, 'first.ts'));
       await waitForPendingRebuild();
-      expect((await events.read()).value).toBe('event: shell-reload\ndata: {}\n\n');
+      const reload = await events.read();
+      expect(reload.value).toBe('event: shell-reload\ndata: {}\n\n');
       expect(getDocumentGeneration()).toBe(documentGeneration + 1);
     } finally {
       setViewRefresher(null);
