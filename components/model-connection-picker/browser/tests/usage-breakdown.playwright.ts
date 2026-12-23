@@ -78,6 +78,27 @@ test('usage breakdown gives each meter a name and the words beside it', async ({
   await expect(page.locator('[data-usage-section="details"]')).toContainText('Hosted service');
 });
 
+test('usage breakdown says where, whether a limit holds and what is missing', async ({ page }) => {
+  await open(page, 'usage-local-reply-states');
+  const local = page.getByTestId('partial');
+  await expect(local.locator('[data-usage-section="details"]')).toContainText('Worker');
+  await expect(local).toContainText('Observed only, not enforced');
+  await expect(local.locator('[data-usage-partial]')).toHaveText(
+    'Partial usage. Covers the first 2 steps. The rest is missing.',
+  );
+  await expect(page.getByTestId('exhausted').locator('[data-usage-section="quota"]')).toContainText(
+    'Enforced',
+  );
+
+  await open(page, 'usage-organization-ledger');
+  await expect(page.locator('[data-usage-partial]')).toHaveText(
+    'Partial usage. Covers 1,180 of 1,204 calls. The rest is missing.',
+  );
+
+  await open(page, 'usage-organization-ledger-states');
+  await expect(page.getByTestId('exhausted')).toContainText('Observed only, not enforced');
+});
+
 test('usage breakdown shows a corrected value once', async ({ page }) => {
   await open(page, 'usage-local-reply-states');
   const corrected = page.getByTestId('corrected');

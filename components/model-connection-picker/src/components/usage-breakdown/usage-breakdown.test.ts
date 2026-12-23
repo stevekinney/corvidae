@@ -92,11 +92,15 @@ describe('usage breakdown', () => {
       }),
     );
 
-    expect(rows(container, 'quota')).toEqual([
+    // The words between the date and the time differ between ICU builds, so only the date is held.
+    expect(rows(container, 'quota').map((row) => row.replace(/(2026).*UTC$/, '$1'))).toEqual([
       'Remaining: 38% (measured)',
       'Window: 7 days',
-      'Resets: Jan 19, 2026 at 9:00 AM UTC',
+      'Resets: Jan 19, 2026',
     ]);
+    expect(container.querySelector('time')?.getAttribute('datetime')).toBe(
+      '2026-01-19T09:00:00.000Z',
+    );
     expect(meters(container)).toEqual([
       { label: 'Provider quota, Weekly allowance', text: 'Remaining: 38% (measured)', now: 38 },
     ]);
@@ -438,6 +442,31 @@ describe('usage breakdown', () => {
     ]);
     expect(rows(container, 'quota')).toEqual(['Remaining: Unknown', 'Remaining: Unknown']);
     expect(meters(container)).toEqual([]);
+  });
+
+  test('a null where a value may be left out reads as left out', () => {
+    const { container } = show(
+      record({
+        billing: 'none',
+        model: null,
+        tokens: null,
+        charge: null,
+        retailEstimate: null,
+        partial: null,
+        quota: [{ id: 'q', label: null, remainingShare: null, enforcement: null }],
+      }),
+    );
+
+    expect(container.querySelector('[data-usage-partial]')).toBeNull();
+    expect(container.querySelector('[data-usage-section="cost"]')).toBeNull();
+    expect(rows(container, 'quota')).toEqual([
+      'Remaining: Unknown',
+      'Enforcement: Enforcement unknown',
+    ]);
+    cleanup();
+
+    const empty = show(null as unknown as undefined);
+    expect(empty.container.textContent).toContain('No usage recorded');
   });
 
   test('a fraction is not a number of tokens or requests, but is a number of credits', () => {

@@ -31,6 +31,18 @@
     charge: { kind: 'unpriced' },
   };
 
+  // Still being counted, against a limit the harness only reports.
+  const stillCounting = fromLocalReply({
+    ...reply,
+    inputTokens: '420',
+    countedSoFar: 'the first 2 steps',
+    allowance: {
+      percentLeft: '74',
+      resetsAt: Date.UTC(2026, 0, 12, 14, 0),
+      reportedOnly: true,
+    },
+  });
+
   let outputTokens = $state('1042');
   let corrected = $state(false);
 </script>
@@ -65,6 +77,10 @@
       >
         Correct the count
       </Button>
+    </div>
+    <div data-testid="partial">
+      <Text variant="h4" as="h2">Partial, limit only observed</Text>
+      <UsageBreakdown label="Reply usage, partial" usage={stillCounting} />
     </div>
     <div data-testid="exhausted">
       <Text variant="h4" as="h2">Exhausted</Text>

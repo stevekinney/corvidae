@@ -255,7 +255,8 @@ function shareOf(share: unknown): string | undefined {
 
 /** The amounts of an allowance in words, and the bar they allow. */
 function amounts(allowance: UsageAllowance, copy: UsageBreakdownCopy): UsageEntry {
-  if (allowance.remainingShare !== undefined) {
+  // A host that writes `null` for what it leaves out means the same thing.
+  if (typeof allowance.remainingShare === 'object' && allowance.remainingShare !== null) {
     const share = allowance.remainingShare;
     const percent = shareOf(share);
     const items = [
@@ -355,10 +356,10 @@ export function costItems(usage: UsageRecord, copy: UsageBreakdownCopy): Descrip
     stated(entry, ({ value, currency }) => money(value, currency), copy);
   const charges = (): string[] => {
     const charge = usage.charge;
-    if (charge === undefined) return [];
-    if (charge?.kind === 'covered-by-plan') return [copy.coveredByPlan];
-    if (charge?.kind === 'unpriced') return [copy.unpriced];
-    const listed = charge?.kind === 'charged' ? present(charge.amounts) : [];
+    if (typeof charge !== 'object' || charge === null) return [];
+    if (charge.kind === 'covered-by-plan') return [copy.coveredByPlan];
+    if (charge.kind === 'unpriced') return [copy.unpriced];
+    const listed = charge.kind === 'charged' ? present(charge.amounts) : [];
     return listed.length === 0 ? [copy.unknown] : listed.map(amount);
   };
   return [

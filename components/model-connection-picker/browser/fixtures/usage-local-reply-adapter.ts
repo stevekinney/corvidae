@@ -12,7 +12,14 @@ export type LocalReply = {
   readonly outputTokens?: string;
   readonly thinkingTokens: string;
   /** The share of the plan's window still left, when the harness says. */
-  readonly allowance?: { readonly percentLeft: string; readonly resetsAt: number };
+  readonly allowance?: {
+    readonly percentLeft: string;
+    readonly resetsAt: number;
+    /** The harness only reports the limit; nothing stops a call at it. */
+    readonly reportedOnly?: boolean;
+  };
+  /** Present while the harness is still counting the reply. */
+  readonly countedSoFar?: string;
 };
 
 export function fromLocalReply(reply: LocalReply): UsageRecord {
@@ -29,6 +36,7 @@ export function fromLocalReply(reply: LocalReply): UsageRecord {
       reasoning: { quality: 'estimated', value: reply.thinkingTokens },
     },
     charge: { kind: 'covered-by-plan' },
+    ...(reply.countedSoFar === undefined ? {} : { partial: { covered: reply.countedSoFar } }),
     ...(reply.allowance === undefined
       ? {}
       : {
@@ -38,7 +46,7 @@ export function fromLocalReply(reply: LocalReply): UsageRecord {
               label: 'Five-hour allowance',
               window: '5 hours',
               resetsAt: reply.allowance.resetsAt,
-              enforcement: 'enforced',
+              enforcement: reply.allowance.reportedOnly === true ? 'observed' : 'enforced',
               remainingShare: { quality: 'measured', percent: reply.allowance.percentLeft },
             },
           ],

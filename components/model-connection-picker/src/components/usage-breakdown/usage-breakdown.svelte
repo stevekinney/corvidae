@@ -22,16 +22,21 @@
   }: UsageBreakdownProps = $props();
 
   const copy = $derived({ ...defaultUsageBreakdownCopy, ...copyOverrides });
-  const shownStatus = $derived(status ?? (usage === undefined ? 'empty' : undefined));
+  // A host that writes `null` for what it leaves out means the same thing.
+  const record = $derived(typeof usage === 'object' && usage !== null ? usage : undefined);
+  const partial = $derived(
+    typeof record?.partial === 'object' && record.partial !== null ? record.partial : undefined,
+  );
+  const shownStatus = $derived(status ?? (record === undefined ? 'empty' : undefined));
   const heading = $derived(`h${headingLevel}` as const);
   const entryHeading = $derived(`h${headingLevel + 1}` as 'h3' | 'h4' | 'h5' | 'h6');
 
-  const quota = $derived(usage === undefined ? [] : quotaEntries(usage, copy));
+  const quota = $derived(record === undefined ? [] : quotaEntries(record, copy));
   // A plan has an allowance whether or not anyone knows it, so unknown is said.
-  const planAllowanceUnknown = $derived(usage?.billing === 'plan' && quota.length === 0);
-  const budget = $derived(usage === undefined ? [] : budgetEntries(usage, copy));
-  const tokens = $derived(usage === undefined ? [] : tokenItems(usage, copy));
-  const cost = $derived(usage === undefined ? [] : costItems(usage, copy));
+  const planAllowanceUnknown = $derived(record?.billing === 'plan' && quota.length === 0);
+  const budget = $derived(record === undefined ? [] : budgetEntries(record, copy));
+  const tokens = $derived(record === undefined ? [] : tokenItems(record, copy));
+  const cost = $derived(record === undefined ? [] : costItems(record, copy));
 </script>
 
 {#snippet title(text: string)}
@@ -72,9 +77,9 @@
   {#if shownStatus !== undefined}
     <Text><span data-usage-status={shownStatus}>{copy.statusLabel(shownStatus)}</span></Text>
   {/if}
-  {#if usage !== undefined}
-    {#if usage.partial !== undefined}
-      {@const covered = plainText(usage.partial?.covered)}
+  {#if record !== undefined}
+    {#if partial !== undefined}
+      {@const covered = plainText(partial.covered)}
       <Text>
         <span data-usage-partial>
           {#if covered === ''}
@@ -86,10 +91,10 @@
         </span>
       </Text>
     {/if}
-    {#if usage.corrected === true}
+    {#if record.corrected === true}
       <Text>{copy.corrected}</Text>
     {/if}
-    {@render facts('details', copy.detailsHeading, detailItems(usage, copy))}
+    {@render facts('details', copy.detailsHeading, detailItems(record, copy))}
     {@render facts('tokens', copy.tokensHeading, tokens)}
     {@render facts('cost', copy.costHeading, cost)}
     {#if planAllowanceUnknown}
