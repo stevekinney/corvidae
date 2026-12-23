@@ -1,14 +1,14 @@
 /// <reference lib="dom" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, flushSync, tick } from 'svelte';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { render } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { default: GroupedListItem } = await import('./grouped-list-item.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
@@ -254,5 +254,126 @@ describe('GroupedListItem', () => {
     expect(action).not.toMatch(/(?<!min-)inline-size:/);
     expect(css).toMatch(/\.cinder-grouped-list-item__lead \{[^}]*inline-size: 5rem/);
     expect(css).not.toMatch(/\.cinder-grouped-list-item[\w-]*\s+(span|p|div|a|li)\b/);
+  });
+});
+
+/** What Enter or Space on the focused element does: a button is clicked, a row is not. */
+async function press(key: 'Enter' | ' '): Promise<void> {
+  const focused = document.activeElement as HTMLElement;
+  await fireEvent.keyDown(focused, { key });
+  if (focused instanceof HTMLButtonElement) await fireEvent.click(focused);
+}
+
+describe('GroupedListItem action keys', () => {
+  const fired: string[] = [];
+  const action = (name: string, keyed = true) => ({
+    label: name,
+    ...(keyed ? { key: name } : {}),
+    onclick: () => fired.push(name),
+  });
+
+  afterEach(() => {
+    cleanup();
+    fired.length = 0;
+  });
+
+  function rowWith(actions: ReturnType<typeof action>[]) {
+    const view = render(GroupedListItem, { props: { title: text('Row'), actions } });
+    const button = (name: string) =>
+      [...view.container.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent.trim() === name,
+      )!;
+    const change = async (next: ReturnType<typeof action>[]) => {
+      await view.rerender({ actions: next });
+      await tick();
+    };
+    return { ...view, button, change, row: view.container.querySelector('li')! };
+  }
+
+  test.each([
+    ['an action arrives before the focused one', ['choose'], 'choose', ['forget', 'choose']],
+    ['the focused action is replaced', ['drain', 'choose'], 'drain', ['forget', 'choose']],
+    ['the focused action goes and another slides down', ['drain', 'choose'], 'drain', ['choose']],
+    ['every action goes', ['drain'], 'drain', []],
+  ])('when %s, no other action fires', async (_, before, held, after) => {
+    const { button, change, row } = rowWith(before.map((name) => action(name)));
+    button(held).focus();
+
+    await change(after.map((name) => action(name)));
+
+    const stays = after.includes(held);
+    expect(document.activeElement).toBe(stays ? button(held) : row);
+    await press('Enter');
+    await press(' ');
+    expect(fired).toEqual(stays ? [held, held] : []);
+  });
+
+  test('the row stops being focusable once focus leaves it', async () => {
+    const { button, change, row } = rowWith([action('drain')]);
+    expect(row.hasAttribute('tabindex')).toBe(false);
+    button('drain').focus();
+
+    await change([]);
+    expect(row.getAttribute('tabindex')).toBe('-1');
+    row.blur();
+
+    expect(row.hasAttribute('tabindex')).toBe(false);
+  });
+
+  test('a button without a key keeps focus when it changes its label in place', async () => {
+    const { button, change } = rowWith([action('Pause', false)]);
+    const held = button('Pause');
+    held.focus();
+
+    await change([action('Resume', false)]);
+
+    expect(document.activeElement).toBe(held);
+    await press('Enter');
+    expect(fired).toEqual(['Resume']);
+  });
+
+  test('a key that looks like a position does not collide with one', async () => {
+    const { container, change } = rowWith([action('first', false), action('0')]);
+    await change([action('first', false), action('1'), action('0')]);
+
+    expect(container.querySelectorAll('button')).toHaveLength(3);
+  });
+
+  test.each(['x', 'y'])('keeps focus on %s when the two buttons swap places', async (held) => {
+    const { button, change } = rowWith([action('x'), action('y')]);
+    const focused = button(held);
+    focused.focus();
+
+    await change([action('y'), action('x')]);
+    await press('Enter');
+
+    expect(document.activeElement).toBe(focused);
+    expect(fired).toEqual([held]);
+  });
+
+  test.each(['x', 'y'])(
+    'leaves focus where it was moved on purpose while %s was being moved',
+    async (held) => {
+      const elsewhere = document.body.appendChild(document.createElement('input'));
+      const { button, rerender } = rowWith([action('x'), action('y')]);
+      button(held).focus();
+
+      const changing = rerender({ actions: [action('y'), action('x')] });
+      flushSync();
+      elsewhere.focus();
+      await changing;
+      await tick();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    },
+  );
+
+  test('a row without focus takes none when its actions change', async () => {
+    const { change } = rowWith([action('drain')]);
+
+    await change([]);
+
+    expect(document.activeElement).toBe(document.body);
   });
 });
