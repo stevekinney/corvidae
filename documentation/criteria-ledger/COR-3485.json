@@ -1,7 +1,7 @@
 {
   "issue": "COR-3485",
   "branch": "steve/cor-3520-provider-fixes",
-  "checkedAt": "d6feb34968de1f198f8248110d9947d4ad0de262",
+  "checkedAt": "9a14e1860bfaa191fd83fdd40dadf78eb9e484ad",
   "briefVersion": "16710de43517",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "worker-contract-embedded-shapes.test.ts, ordinary rows; fail when a boundary or look-like-a-key rule is removed"
+      "evidence": "worker-contract-embedded-shapes.test.ts, ordinary rows. One name from review round 1 is not met: a worker identifier ending in a UUID is 46 token characters and the 40-or-more run rule already on main refuses it"
     },
     {
       "id": "AC3",

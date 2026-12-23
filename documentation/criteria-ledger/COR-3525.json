@@ -1,7 +1,7 @@
 {
   "issue": "COR-3525",
   "branch": "steve/cor-3520-provider-fixes",
-  "checkedAt": "d6feb34968de1f198f8248110d9947d4ad0de262",
+  "checkedAt": "9a14e1860bfaa191fd83fdd40dadf78eb9e484ad",
   "briefVersion": "43008c80423b",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "renewal-across-sign-in.test.ts current sign-in tests, and the existing renewal tests"
+      "evidence": "renewal-across-sign-in.test.ts current sign-in tests; renewal-while-saving.test.ts, 16 orderings in both issuer modes, 14 cases failed on 168cac22e4"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "the heldBefore check became the renewal.seen comparison; removing it fails 19 tests"
+      "evidence": "the heldBefore check became hasSeenReplacement: without the save-number comparison 5 tests fail, without the replaced sign-ins 2, without the read-again 13, and discarding any held renewal 7"
     },
     {
       "id": "AC5",
