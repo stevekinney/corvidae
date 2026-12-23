@@ -630,7 +630,7 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
   /**
    * Records why the host refused run `runId` something it needed (COR-3502), while the run is
    * going. It is kept if the run fails, and answered only as
-   * `BureauHandlerOptions.readsRunRefusals` allows. An id with no task keeps nothing.
+   * `BureauHandlerOptions.readsRunRefusals` allows. An id with no task stores nothing.
    */
   recordRunRefusal(runId: string, refusal: RunRefusal): void;
 

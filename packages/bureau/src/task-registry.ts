@@ -2201,7 +2201,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       ),
     );
     if (recorded && captured.settled !== undefined) {
-      // Written with this settlement, or dropped by one that is not a failure.
+      // Written with this settlement, or dropped by one that is not a failure. A run with no task
+      // record, and one a cancellation settles, keeps its note until the Bureau is disposed: at
+      // most one small entry for each such refused run.
       notedRefusals.delete(taskId);
       await announceRecordedSettlement(taskId, captured.settled, captured.newlySettled);
     }

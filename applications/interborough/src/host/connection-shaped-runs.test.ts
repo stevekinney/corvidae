@@ -53,8 +53,12 @@ async function planId(workspace: Workspace): Promise<string> {
   return listed.connections.find((connection) => connection.kind === 'plan')!.id;
 }
 
-/** Everything the owner reads of run `runId`, with what is particular to the home taken out. */
-async function readsOf(workspace: Workspace, runId: string): Promise<Record<string, string>> {
+/** Everything its owner reads of run `runId`, with what is particular to the home taken out. */
+async function readsOf(
+  workspace: Workspace,
+  runId: string,
+  actor = 'admin',
+): Promise<Record<string, string>> {
   const answers: Record<string, string> = {};
   for (const [name, method, params] of [
     ['get', 'bureau.tasks.get', { taskId: runId }],
@@ -62,7 +66,13 @@ async function readsOf(workspace: Workspace, runId: string): Promise<Record<stri
     ['list', 'bureau.tasks.list', {}],
     ['timeline', 'bureau.runs.timeline', { runId }],
   ] as const) {
-    answers[name] = JSON.stringify(await bureau(workspace, 'admin', method, params))
+    const answered = await bureau(workspace, actor, method, params);
+    // The list is read for what it says of this run: a fast schedule may have fired twice.
+    const own =
+      name === 'list'
+        ? (answered['tasks'] as { id: string }[]).filter((task) => task.id === runId)
+        : answered;
+    answers[name] = JSON.stringify(own)
       .replaceAll(/schedule-\d+-[\da-f-]{36}/gu, 'SCHEDULE')
       .replaceAll(/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gu, 'ID')
       .replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/gu, 'TIME')
@@ -234,6 +244,14 @@ describe('a run someone else shaped', () => {
   });
 
   test('tells someone the plan was shared with, until it is not', async () => {
+    // What the same run of theirs reads as where no plan was ever connected.
+    const without = await sharedWorkspace();
+    const plain = await bureau(without, 'other-admin', 'bureau.schedules.runnow', {
+      scheduleId: await ownSchedule(without, 'other-admin'),
+    });
+    await outcome(without, plain['taskId'] as string);
+    const baseline = await readsOf(without, plain['taskId'] as string, 'other-admin');
+
     const workspace = await sharedWorkspace();
     await workspace.signIn('admin');
     const connectionId = await planId(workspace);
@@ -255,7 +273,7 @@ describe('a run someone else shaped', () => {
       connectionId,
       grantee: 'team:other-admin',
     });
-    expect(await read()).not.toHaveProperty('refusal');
+    expect(await readsOf(workspace, runId, 'other-admin')).toEqual(baseline);
   });
 
   // The one person who can read a run that holds a reason without being allowed the plan is its

@@ -76,18 +76,20 @@ async function open() {
     Object.assign(next, { refuse: true, fail: true, ...options });
     const handle = await opened.bureau.tasks.start('refused', 'go', { principal: OWNER.alice });
     await waitUntil(async () => {
-      const status = (await opened.bureau.tasks.get(handle.id))?.status;
-      return status === 'failed' || status === 'completed';
+      const task = await opened.bureau.tasks.get(handle.id);
+      return task?.status === 'failed' || task?.status === 'completed';
     });
     await opened.bureau.internals.taskRegistry.flush();
     return handle.id;
   };
   const records = textValueStore(storage);
   const recordOf = async (runId: string) => {
-    const key = (await records.list('')).find(
+    const keys = await records.list('');
+    const key = keys.find(
       (candidate) => candidate.includes(TASK_RECORD_KEY_PREFIX) && candidate.endsWith(runId),
     )!;
-    return { key, value: JSON.parse((await records.get(key))!) as Record<string, unknown> };
+    const stored = await records.get(key);
+    return { key, value: JSON.parse(stored!) as Record<string, unknown> };
   };
   return { opened, told, run, records, recordOf };
 }
@@ -187,8 +189,10 @@ describe('why a host refused a run', () => {
   it('is decided when it is read, so someone who loses access stops seeing it', async () => {
     const { opened, told, run } = await open();
     const runId = await run();
-    const read = async () =>
-      (await answer(opened, 'bureau.tasks.get', runId, 'alice-key')).result as object;
+    const read = async () => {
+      const body = await answer(opened, 'bureau.tasks.get', runId, 'alice-key');
+      return body.result as object;
+    };
 
     expect(await read()).not.toHaveProperty('refusal');
     told.subjects = new Set(['alice']);
@@ -214,8 +218,10 @@ describe('why a host refused a run', () => {
     const failed = await run();
     const served = await run({ fail: false });
 
-    expect((await recordOf(failed)).value).toHaveProperty('refusal', CODE);
-    expect((await recordOf(served)).value).not.toHaveProperty('refusal');
+    const kept = await recordOf(failed);
+    const dropped = await recordOf(served);
+    expect(kept.value).toHaveProperty('refusal', CODE);
+    expect(dropped.value).not.toHaveProperty('refusal');
   });
 
   it('reads a record from before the reason as before, and a damaged one as no reason', async () => {
