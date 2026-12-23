@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { on } from 'svelte/events';
   import type { CheckboxProps } from './checkbox.types.ts';
   import CheckboxIndicatorShell from '@lostgradient/foundation/components/_internal/checkbox-indicator-shell.svelte';
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
@@ -165,6 +166,12 @@
     class={classNames('cinder-checkbox-row', variant === 'task' && 'cinder-checkbox-row--task')}
     onclick={forwardRowPress}
   >
+    <!-- Its listener is attached directly: Svelte handles onclick from the page root, and a browser that moves a tap to the nearest tappable element would skip it. -->
+    <span
+      class="cinder-checkbox-row__hit-area"
+      aria-hidden="true"
+      {@attach (hitArea) => on(hitArea, 'click', forwardRowPress)}
+    ></span>
     <CheckboxIndicatorShell>
       {#snippet control()}
         <input
