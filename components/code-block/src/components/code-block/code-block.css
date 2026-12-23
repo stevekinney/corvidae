@@ -305,7 +305,7 @@
    * margin. The stylesheet cannot read a token's text, so `code-block-lines.ts` marks the tokens
    * that are numeric literals, and only a marked token painted in that blue is lifted: a number a
    * theme paints another color is left to the theme. */
-  .cinder-code-block
+  .cinder-code-block:where(:not(.cinder-code-block--surface-theme))
     :where(pre.shiki)
     /* cinder-allow-raw-color: domain-rendering — matches the colour Shiki writes inline, never paints it */
     span.cinder-code-block__number[style*='--shiki-dark:#79b8ff' i] {
@@ -772,6 +772,14 @@
   .cinder-code-block.cinder-code-block--surface-theme
     :is(.cinder-code-block__line--info, .cinder-code-block__annotation--info) {
     background: var(--_cinder-code-block-theme-info) !important;
+  }
+
+  /* The standard property, for a browser with no scrollbar pseudo-elements. */
+  @supports not selector(::-webkit-scrollbar) {
+    .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__viewport {
+      scrollbar-color: var(--_cinder-code-block-theme-muted)
+        var(--_cinder-code-block-theme-background);
+    }
   }
 
   .cinder-code-block.cinder-code-block--surface-theme

@@ -131,9 +131,13 @@ async function expectFilenameAndHighlightedLines(page: Page): Promise<void> {
     const [highlightedOnly, toned] = await page.getByTestId(testId).evaluate((host) => {
       const marked = [...host.querySelectorAll('.cinder-code-block__line--highlighted')];
       const plain = marked.find((row) => !/--(danger|warning|info)/.test(row.className));
-      const warned = host.querySelector('.cinder-code-block__line--warning')!;
+      const warned = marked.find((row) =>
+        row.classList.contains('cinder-code-block__line--warning'),
+      );
       return [plain, warned].map((row) => (row ? getComputedStyle(row).backgroundColor : ''));
     });
+    expect(highlightedOnly, testId).toBeTruthy();
+    expect(toned, testId).toBeTruthy();
     expect(toned, testId).not.toBe(highlightedOnly);
   }
 }
