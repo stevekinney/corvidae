@@ -1,24 +1,24 @@
 {
   "issue": "COR-3235",
   "branch": "steve/cor-3235-connection-sharing",
-  "checkedAt": "779f2fe07f8a2443239cdc4e7adb91ac5c1334c5",
+  "checkedAt": "4b5c6c1c98c5fbca682df5b8eb8c2a253e43efc3",
   "briefVersion": "40aa27ae4043",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, workspace-conformance.slow.test.ts"
+      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-disclosure.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, workspace-conformance.slow.test.ts"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection-dispatch.test.ts, connection-shaped-runs.test.ts (the second administrator attack receives no plan request), relayed-changes.test.ts, run-contributors-unknown.test.ts, expiry and removal in connection-access.test.ts"
+      "evidence": "connection-dispatch.test.ts, connection-chat-history.test.ts, connection-shaped-runs.test.ts, connection-started-runs.test.ts, connection-host.test.ts, chat-contributors.test.ts, host-eligibility.test.ts, expiry and removal in connection-access.test.ts"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "denied cells count no provider fetch, refresh or write (connection-access.test.ts); refused runs send no plan request (connection-shaped-runs.test.ts); workspace-lifetime.test.ts and scopes.svelte.test.ts for session changes"
+      "evidence": "connection-access.test.ts (denied cells count no provider fetch, refresh or write), connection-secrets.test.ts, connection-shaped-runs.test.ts, workspace-lifetime.test.ts and scopes.svelte.test.ts for session changes"
     }
   ]
 }
