@@ -168,6 +168,8 @@
     /* The cost wraps inside the row, so large text or a long sum never widens the page. */
     white-space: normal;
     overflow-wrap: anywhere;
+    /* The size of the time beside it: what a run cost is never louder than when it ran. */
+    font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
   }
 

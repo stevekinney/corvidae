@@ -12,8 +12,9 @@
 
   import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
   import { getMemory, type Memory } from '~/src/lib/memory-client.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { queryKeys } from '~/src/lib/query.ts';
-  import { highlightSegments, rowLine } from './memory-presentation.ts';
+  import { highlightSegments, rowFacts } from './memory-presentation.ts';
 
   type Props = {
     agentId: string;
@@ -84,7 +85,7 @@
   {#snippet meta()}
     {#if shown !== undefined}
       <span class="ib-memory__facts">
-        <span data-memory-line>{rowLine(shown, agentName, Date.now())}</span>
+        <span data-memory-line><RowFacts facts={rowFacts(shown, agentName, Date.now())} /></span>
         {#if pinned}
           <span data-pinned>{MEMORY_COPY.pinnedNote}</span>
         {/if}

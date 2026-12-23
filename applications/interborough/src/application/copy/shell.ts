@@ -35,7 +35,7 @@ export const PALETTE_COPY = {
   },
   /** What a waiting row says after its sentence: the kind of wait. */
   waitingMeta: {
-    approval: 'Approval, waiting',
+    approval: 'Approval',
     question: 'Question',
   },
   /** What a run row says about how it stands, after its agent. */

@@ -32,7 +32,7 @@ describe('queueTaskRows', () => {
       id: 'op-1',
       word: 'Failed for good',
       name: 'collect-merged-changes',
-      line: 'Failed after 5 tries, GitHub didn’t answer (HTTP 503).',
+      line: 'Failed after 5 tries: GitHub didn’t answer (HTTP 503).',
       time: 'Oct 30',
       failed: true,
       run: { id: 'run-1', label: 'Release notes run' },
@@ -51,7 +51,7 @@ describe('queueTaskRows', () => {
 
   test('a failed task with no recorded cause says its result could not be saved', () => {
     const [row] = queueTaskRows([without(task(), 'error')], 'reports', new Set(), NOW);
-    expect(row?.line).toBe('Failed after 5 tries, Its result could not be saved.');
+    expect(row?.line).toBe('Failed after 5 tries: Its result could not be saved.');
   });
 
   test('a waiting task says what it waits for and when it queued', () => {

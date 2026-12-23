@@ -231,11 +231,11 @@ for (const width of WIDTHS) {
       // What its run took, never the time since it started (67x), with the recorded first
       // attempt and check feedback beside it. The visible copy has commas, not middle dots.
       await expect(checking).toContainText('10:44\u00a0AM');
-      await expect(checking).toContainText('Tool runner, Agent took 1 min 12 s');
+      await expect(checking).toContainText('Tool runner Agent took 1 min 12 s');
       await expect(previous).toHaveAttribute('data-status-word', 'Check not met');
       await expect(previous).toContainText('10:41\u00a0AM');
       await expect(previous).toContainText(
-        'Tool runner, took 2 min 5 s, summary listed 3 of 4 refunds waiting for approval',
+        'Tool runner took 2 min 5 s summary listed 3 of 4 refunds waiting for approval',
       );
       await expect(page.getByTestId('goal-facts')).toContainText(
         'Mon, Nov 2, 10:41\u00a0AM by you',

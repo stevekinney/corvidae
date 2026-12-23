@@ -27,6 +27,7 @@
   import { STALE_COPY } from '~/src/application/copy/views.ts';
   import { showFault } from '~/src/application/toast-host.svelte';
   import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { updateHook, type ListedHook } from '~/src/lib/bureau-hooks.ts';
   import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
@@ -169,22 +170,24 @@
         {...hook.declaredBy === null ? {} : { badge: pluginBadge }}
         {...delivered === undefined || phoneViewport.current ? {} : { time: delivered }}
         metaLines={1}
-        metaTooltip={whole.line}
+        metaTooltip={whole.facts.join('\n')}
         wrapMeta
         data-hook={hook.id}
         data-enabled={hook.enabled ? 'true' : 'false'}
       >
         {#snippet title()}{text.title}{/snippet}
         {#snippet meta()}
-          {#if text.line !== ''}
+          {#if text.facts.length > 0}
             <span class="ib-hooks__line">
               {#if showEventCodes}
                 {#each keyedByOccurrence(hook.events, (event) => event) as { key, item: event }, index (key)}
                   {#if index > 0},
                   {/if}<code class="ib-hooks__event">{event}</code>
                 {/each}{hook.events.length > 0 ? ': ' : ''}
-              {/if}<!-- An address breaks only after its separators, never inside a word. -->{#each text.line.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr
-                />{/each}
+              {/if}{#snippet fact(words: string)}
+                <!-- An address breaks only after its separators, never inside a word. -->
+                {#each words.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr />{/each}
+              {/snippet}<RowFacts facts={text.facts} {fact} prose />
             </span>
           {/if}
         {/snippet}

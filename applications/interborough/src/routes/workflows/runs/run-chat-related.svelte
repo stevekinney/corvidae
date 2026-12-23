@@ -11,6 +11,7 @@
   import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import { listAllTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { rowTime } from '~/src/lib/format/clock.ts';
   import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import StatusLabel from '~/src/lib/status-label.svelte';
@@ -53,10 +54,19 @@
         {#each others as task (task.id)}
           {@const path = pathOf(task)}
           <li>
-            <a href={router.href(path)}
-              >{title === undefined || title === '' ? TASK_COPY.runTitle : title}</a
-            >{TASK_COPY.list.separator}<StatusLabel word={taskStatusWord(task.status)} />{TASK_COPY
-              .list.separator}{rowTime(Date.parse(task.createdAt), Date.now())}
+            {#snippet link()}
+              <a href={router.href(path)}
+                >{title === undefined || title === '' ? TASK_COPY.runTitle : title}</a
+              >
+            {/snippet}
+            {#snippet fact(text: string, index: number)}
+              {#if index === 0}<StatusLabel word={taskStatusWord(task.status)} />{:else}{text}{/if}
+            {/snippet}
+            <RowFacts
+              first={link}
+              facts={[taskStatusWord(task.status), rowTime(Date.parse(task.createdAt), Date.now())]}
+              {fact}
+            />
           </li>
         {/each}
       </ul>

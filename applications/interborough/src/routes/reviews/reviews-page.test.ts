@@ -243,12 +243,12 @@ describe('the reviews page', () => {
     expect(rows(container)).toHaveLength(0);
   });
 
-  test('keeps an irreversible approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
+  test('keeps an irreversible approval consequence after its two core lines (rows 07c, 07f)', async () => {
     const { container } = open({ reviews: [APPROVAL] });
     await waitFor(() => expect(rows(container).length).toBe(1));
     const risk = container.querySelector('[data-testid="review-row-risk"]');
 
-    expect(risk?.textContent).toBe(`, ${REVIEWS_COPY.cantBeUndone}`);
+    expect(risk?.textContent).toBe(REVIEWS_COPY.cantBeUndone);
     // The separate meta line cannot be cut short with the agent or timestamp.
     expect(risk?.closest('.cinder-selectable-row__meta')).not.toBeNull();
     expect(risk?.closest('.ib-review-row__kind')).toBeNull();

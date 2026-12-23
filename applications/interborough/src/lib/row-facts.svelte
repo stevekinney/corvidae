@@ -11,16 +11,33 @@
   interface Props {
     /** The facts, in reading order. */
     facts: readonly string[];
+    /** Draws one fact as more than its text, such as an identifier in code. */
+    fact?: Snippet<[string, number]> | undefined;
+    /** A first fact that is more than text, such as a status. */
+    first?: Snippet | undefined;
     /** A last fact that is more than text, such as a cost with a name of its own. */
     last?: Snippet | undefined;
+    /**
+     * Whether a fact may break across lines like prose. It suits a line that holds a sentence, and
+     * one its row cuts with an ellipsis, which would drop a fact kept whole altogether.
+     */
+    prose?: boolean;
   }
 
-  let { facts, last = undefined }: Props = $props();
+  let {
+    facts,
+    fact = undefined,
+    first = undefined,
+    last = undefined,
+    prose = false,
+  }: Props = $props();
 </script>
 
-<span class="ib-row-facts"
-  >{#each facts as fact, index (index)}{#if index > 0}{' '}{/if}<span class="ib-row-facts__fact"
-      >{fact}</span
+<span class="ib-row-facts" data-prose={prose ? '' : undefined}
+  >{#if first !== undefined}<span class="ib-row-facts__fact">{@render first()}</span
+    >{/if}{#each facts as text, index (index)}{#if index > 0 || first !== undefined}{' '}{/if}<span
+      class="ib-row-facts__fact"
+      >{#if fact === undefined}{text}{:else}{@render fact(text, index)}{/if}</span
     >{/each}{#if last !== undefined}{' '}<span class="ib-row-facts__fact">{@render last()}</span
     >{/if}</span
 >
@@ -30,6 +47,10 @@
     display: inline-block;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
+  }
+
+  .ib-row-facts[data-prose] .ib-row-facts__fact {
+    display: inline;
   }
 
   .ib-row-facts__fact:not(:last-child) {

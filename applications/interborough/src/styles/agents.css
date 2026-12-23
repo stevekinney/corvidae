@@ -101,13 +101,17 @@
   white-space: nowrap;
 }
 
-/* The count and, for a built-in agent, ", Built in": one run of text, joined by a comma. */
+/* The count and, for a built-in agent, "Built in" after it. */
 .ib-agent-row__count {
   flex: none;
   /* One width for every row's count, so each row's count starts on the same left edge whatever it
-   * says ("4 chats", "12 chats, Built in"). */
+   * says ("4 chats", "12 chats", "Built in"). */
   inline-size: 18ch;
   white-space: nowrap;
+}
+
+.ib-agent-row__origin {
+  margin-inline-start: var(--cinder-space-2-5);
 }
 
 .ib-agent-row__title {
@@ -166,7 +170,7 @@
 .ib-agent-row__description,
 .ib-agent__description {
   margin: 0;
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
 }
 

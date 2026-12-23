@@ -228,9 +228,9 @@ async function expectCompactMissedRuns(
 
   expect(read.viewportWidth).toBe(width);
   await expect(lineTwo).toBeVisible();
-  await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule, since Oct 30\s*$/);
+  await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule\s+Assistant\s*$/);
   await expect(row.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
-  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('Oct 30');
+  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('since Oct 30');
   await expect(show).toBeVisible();
   await expect(show).toBeEnabled();
   expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
@@ -481,7 +481,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     // The missed runs' line two leaves the cadence out (05x).
     await expect(
       main.locator('li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-    ).toHaveText('Schedule, Assistant, missed 4 times since Oct 30');
+    ).toHaveText('Schedule Assistant');
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     await checkA11y('runs on a tablet');
   });
@@ -513,13 +513,11 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   });
 
   if (CAPTURING) {
-    test('wide, the missed runs say the schedule’s cadence before how many runs it missed (09q)', async ({
-      page,
-    }) => {
+    test('wide, the missed runs say the schedule’s cadence (09q)', async ({ page }) => {
       await openRuns(page, 1280);
       await expect(
         page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-      ).toHaveText(/^\s*Schedule, Assistant, every day at .+, missed 4 times since Oct 30\s*$/);
+      ).toHaveText(/^\s*Schedule\s+Assistant\s+every day at .+\s*$/);
       // This ordinary ready frame owns the paired light and dark desktop captures. The dedicated
       // dark case below remains an accessibility and legibility check only.
       await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });

@@ -16,6 +16,7 @@
   import { Badge, GroupedList, GroupedListItem } from '@lostgradient/cinder';
 
   import { rowTime } from '~/src/lib/format/clock.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { router } from '~/src/lib/router.svelte.ts';
   import type { ActivityFeed } from './home-activity-feed.svelte.ts';
   import { lineTwoText, tierWord } from './home-activity-rows.ts';
@@ -40,12 +41,14 @@
       {@const word = tierWord(entry.tier)}
       {@const lineTwo = lineTwoText(entry)}
       {#snippet lineTwoLine()}
-        {#if word !== undefined}
-          <Badge variant={entry.tier === 'critical' ? 'danger' : 'warning'} size="xs">{word}</Badge
-          >{#if entry.body !== undefined}, {entry.body}{/if}
-        {:else}
-          {entry.body}
-        {/if}
+        {#snippet tier()}
+          <Badge variant={entry.tier === 'critical' ? 'danger' : 'warning'} size="xs">{word}</Badge>
+        {/snippet}
+        <RowFacts
+          first={word === undefined ? undefined : tier}
+          facts={entry.body === undefined ? [] : [entry.body]}
+          prose
+        />
       {/snippet}
       <GroupedListItem
         data-activity={entry.key}

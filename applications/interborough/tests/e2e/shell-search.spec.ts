@@ -283,7 +283,7 @@ test.describe('the search palette on the sample world', () => {
     const rows = palette(page).getByRole('option');
     const refund = rows.nth(0);
     await expect(refund).toHaveAttribute('aria-selected', 'true');
-    expect(await rowText(refund)).toEqual(['Refund order 4471 for $42.00?', 'Approval, waiting']);
+    expect(await rowText(refund)).toEqual(['Refund order 4471 for $42.00?', 'Approval']);
     await expect(refund.locator('.cinder-command-item__leading')).toHaveAttribute(
       'data-cinder-tone',
       'warning',
@@ -348,7 +348,7 @@ test.describe('the search palette on the sample world', () => {
     const group = (name: string) => palette(page).getByRole('group', { name, exact: true });
     const first = group('Waiting on you').getByRole('option').first();
     await expect(first).toHaveAttribute('aria-selected', 'true');
-    expect(await rowText(first)).toEqual(['Refund order 4471 for $42.00?', 'Approval, waiting']);
+    expect(await rowText(first)).toEqual(['Refund order 4471 for $42.00?', 'Approval']);
 
     const chat = group('Chats').getByRole('option', { name: /^Refund order 4471/ });
     expect(await rowText(chat)).toEqual(['Refund order 4471', 'Tool runner']);
@@ -356,7 +356,7 @@ test.describe('the search palette on the sample world', () => {
     const run = group('Runs').getByRole('option', {
       name: /^Refund order 4471, Tool runner, waiting for approval$/,
     });
-    expect(await rowText(run)).toEqual(['Refund order 4471', 'Tool runner, waiting for approval']);
+    expect(await rowText(run)).toEqual(['Refund order 4471', 'Tool runner waiting for approval']);
 
     // Two runs: the 4471 refund waiting on you, and the newest run of the 4472 refund's own chat,
     // titled by it. The goal attempts, whose identifiers hold "refund", do not match what shows.
@@ -490,10 +490,7 @@ test.describe('the search palette on the sample world', () => {
     await expectWaitingListed(page);
     await expect(palette(page).locator('.cinder-command-palette__escape')).toHaveCount(0);
     const rows = palette(page).getByRole('option');
-    expect(await rowText(rows.nth(0))).toEqual([
-      'Refund order 4471 for $42.00?',
-      'Approval, waiting',
-    ]);
+    expect(await rowText(rows.nth(0))).toEqual(['Refund order 4471 for $42.00?', 'Approval']);
     const height = await rows.first().evaluate((element) => element.getBoundingClientRect().height);
     expect(height).toBeGreaterThanOrEqual(44);
     expect(

@@ -468,7 +468,7 @@
 
 .ib-new-chat .ib-new-chat__description {
   max-inline-size: 40rem;
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
   overflow-wrap: anywhere;
 }
 

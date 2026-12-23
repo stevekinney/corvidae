@@ -635,8 +635,8 @@ export function hookRowSentence(
 /** The two texts of a hook's list row: the bold title on line one and the muted line two. */
 export type HookRowText = {
   readonly title: string;
-  /** Line two; empty when a hook with no name has said all of it in its title. */
-  readonly line: string;
+  /** The facts on line two; none when a hook with no name has said all of it in its title. */
+  readonly facts: readonly string[];
 };
 
 /**
@@ -663,8 +663,7 @@ function deliveryStanding(
 /**
  * What a hook's list row says. The title is the hook's name, or its sentence when it has none. Line
  * two is the sentence (unless the title is it), then what else the hook is limited to, then, for a
- * hook that is off, when it last delivered, which line one does not say. The parts are joined by
- * commas. `address` says how much of a webhook's address the row names.
+ * hook that is off, when it last delivered, which line one does not say. `address` says how much of a webhook's address the row names.
  */
 export function hookRowText(
   hook: Pick<ListedHook, 'name' | 'events' | 'action' | 'scope' | 'enabled' | 'lastDelivery'> & {
@@ -680,20 +679,21 @@ export function hookRowText(
   const causes = [...new Set(missingEventsOf(hook.problems).map(missingEventCause))];
   // Then how the newest delivery stands, when a person has something to wait for or act on.
   const delivery = deliveryStanding(hook, now);
-  const leading = causes.length + delivery.length > 0;
-  const lead = leading ? `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}` : sentence;
-  const parts = [...causes, ...delivery, ...(hook.name === null ? [] : [lead])];
+  const facts = [...causes, ...delivery, ...(hook.name === null ? [] : [sentence])];
   if (hook.scope !== null && hook.scope.kind !== 'workflow') {
-    parts.push(HOOKS_COPY.row.onlyFor(subjectName(hook.scope.id)));
+    facts.push(HOOKS_COPY.row.onlyFor(subjectName(hook.scope.id)));
   }
   if (!hook.enabled && hook.lastDelivery !== null) {
-    parts.push(HOOKS_COPY.row.lastDelivery(activityTime(hook.lastDelivery.updatedAt, now)));
+    facts.push(HOOKS_COPY.row.lastDelivery(activityTime(hook.lastDelivery.updatedAt, now)));
   }
-  const line = parts.join(', ');
   // With no sentence to lead it, the line starts with its own first word.
+  const [first, ...rest] = facts;
   return {
     title: hook.name ?? sentence,
-    line: hook.name === null ? `${line.charAt(0).toUpperCase()}${line.slice(1)}` : line,
+    facts:
+      first === undefined || hook.name !== null
+        ? facts
+        : [`${first.charAt(0).toUpperCase()}${first.slice(1)}`, ...rest],
   };
 }
 
