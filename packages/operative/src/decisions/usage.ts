@@ -1,5 +1,7 @@
 import type { TokenUsage } from 'conversationalist';
 
+import { mergeUnstated } from '../unstated-counts';
+
 /**
  * Adds two usage reports. An absent report contributes nothing, so the sum
  * stays absent until some attempt reports; the cache fields likewise stay
@@ -25,5 +27,5 @@ export function addTokenUsage(
   if (left.reportedCost !== undefined || right.reportedCost !== undefined) {
     sum.reportedCost = (left.reportedCost ?? 0) + (right.reportedCost ?? 0);
   }
-  return sum;
+  return { ...sum, ...mergeUnstated(left.unstated, right.unstated) };
 }

@@ -133,8 +133,10 @@ describe('Table stacked forms in CSS', () => {
     expect(cell.get('block-size')).toBe('0');
     expect(cell.get('align-items')).toBe('center');
     expect(cell.get('z-index')).toBe('1');
-    expect(card(`${row}:has(> ${selection})`).get('padding-inline-end')).toBe(
-      'var(--cinder-space-4)',
+    // The room beside the control is its own margin, so the row's fields keep their width.
+    expect(card(`${row}:has(> ${selection})`).has('padding-inline-end')).toBe(false);
+    expect(cell.get('margin-inline')?.replaceAll(/\s+/g, ' ')).toBe(
+      'var(--cinder-space-4) max(0px, var(--cinder-space-4) - var(--_cinder-table-row-inset-end, 0px))',
     );
     expect(card(' > .cinder-table__header').get('pointer-events')).toBe('none');
   });

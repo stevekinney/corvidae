@@ -7,6 +7,7 @@ import {
 
 import type { ActiveRun } from '../create-run';
 import type { RunResult, StepResult, TokenUsage } from '../types';
+import { mergeUnstated } from '../unstated-counts';
 import {
   RunRegisteredEvent,
   RunRemovedEvent,
@@ -55,6 +56,7 @@ function addUsage(accumulated: TokenUsage, incoming: TokenUsage | undefined): To
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),
     ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}),
     ...(reportedCost !== undefined ? { reportedCost } : {}),
+    ...mergeUnstated(accumulated.unstated, incoming.unstated),
   };
 }
 

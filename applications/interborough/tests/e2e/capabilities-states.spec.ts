@@ -899,6 +899,13 @@ for (const width of [1920, 1280, 768, 375] as const) {
       }
       // 6: the field's name starts where the Inputs heading starts.
       expect(Math.abs(box.label.x - box.heading.x)).toBeLessThanOrEqual(1);
+      // Each pane scrolls inside the frame, so a wide page has nothing left to scroll itself.
+      if (width >= 1280)
+        expect(
+          await page
+            .locator('main.weft-shell-outlet')
+            .evaluate((element) => element.scrollHeight - element.clientHeight),
+        ).toBeLessThanOrEqual(0);
       // 2: under the fields at every width.
       expect(box.source.y).toBeGreaterThanOrEqual(box.fields.y + box.fields.height - 1);
     });

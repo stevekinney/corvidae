@@ -66,7 +66,7 @@ import {
   MemoryStorage,
   textValueStore,
 } from '@lostgradient/storage';
-import { Conversation } from 'conversationalist';
+import { Conversation, tokenUsageSchema } from 'conversationalist';
 
 import type { AgentDefinitions } from './agent-catalog';
 import type { AuditTrail } from './audit-trail';
@@ -570,13 +570,13 @@ function readDecision(value: unknown): PluginScoreDecision | undefined {
   if (typeof provider !== 'string' || typeof model !== 'string') return undefined;
   if (usage === undefined) return { provider, model };
   if (typeof usage !== 'object' || usage === null) return undefined;
-  const { prompt, completion, total, cacheCreationTokens, cacheReadTokens } = usage as Record<
-    string,
-    unknown
-  >;
+  const { prompt, completion, total, cacheCreationTokens, cacheReadTokens, unstated } =
+    usage as Record<string, unknown>;
   if (!isCount(prompt) || !isCount(completion) || !isCount(total)) return undefined;
   if (cacheCreationTokens !== undefined && !isCount(cacheCreationTokens)) return undefined;
   if (cacheReadTokens !== undefined && !isCount(cacheReadTokens)) return undefined;
+  const counts = tokenUsageSchema.shape.unstated.safeParse(unstated);
+  if (!counts.success) return undefined;
   return {
     provider,
     model,
@@ -586,6 +586,7 @@ function readDecision(value: unknown): PluginScoreDecision | undefined {
       total,
       ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
       ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+      ...(counts.data === undefined ? {} : { unstated: counts.data }),
     },
   };
 }

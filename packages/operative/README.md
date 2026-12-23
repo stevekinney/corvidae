@@ -139,7 +139,39 @@ The Backchannel event contains scoped identities and metadata selected by Operat
 
 Each model call is one provider dispatch. Operative issues the dispatch reference (the event's `observationId`, `model:<n>` within the stream) when `generate.started` fires, and captures the allowed provider and model labels once, redacted by the same `includeLabels` rule. The `succeeded` or `failed` event of that generation reuses the reference, provider and model, so Backchannel's `semanticModelCallKey` matches across the phases while each event keeps its own ordered `eventId`. A response can supply a model label only when the start knew none; it never replaces a known one, and malformed response metadata yields `unknown`. A genuine subsequent generation, such as the next step or a retry after a failure, gets a new reference and shares no identity or token usage with the previous one. A repeated terminal event after the generation closed emits nothing. A generation that never reaches a terminal event stays visible as a `started` observation with no outcome, and recovery treats it as unresolved rather than as permission to dispatch again. A host that recovers a run must supply the same stream and dispatch reference for a replayed dispatch, because the call key is the pair of them. The exporter cannot start, repeat or cancel a generation: a failing, full or closed exporter only drops or fails observations.
 
-Each live observation stream marks its events provisional. The durable engine owns checkpoint commitment. The exporter delivers one observation at a time and drops incoming observations when its capacity is full, including the active write in that capacity. A run can finish while a write is pending. A host that owns exporter shutdown can await `flush()`, or use `close()` to discard the queue and signal the active write.
+Each live observation stream marks its events provisional. The durable engine owns checkpoint commitment. The exporter delivers one observation at a time and drops incoming observations when its capacity is full, including the active write in that capacity. A run can finish while a write is pending. A host that owns exporter shutdown can await `flush()`, which waits for every observation still being built (a description under way, and a settled durable run's commit) as well as for the writes, or use `close()` to discard the queue, signal the active write and end that wait.
+
+### Revision 2: subscription-aware model observations
+
+Pass `revision2` to export the [revision 2 wire format](../backchannel/README.md) instead, only for a receiver that `selectSemanticEventRevision` answered `2` for. Its observations arrive as `event-v2`, tool and artifact events included. Operative never guesses how a call was paid for, so the choice carries the host's description of each provider call.
+
+```typescript
+import { createSemanticEventExporter, type SemanticEventOptions } from '@lostgradient/operative';
+
+const semanticEvents: SemanticEventOptions = {
+  scope: 'local-workspace',
+  exporter: createSemanticEventExporter({ write: () => {} }),
+  revision2: {
+    describeDispatch: () => ({
+      billing: 'plan',
+      purpose: 'model-inference',
+      senderClaim: { runtime: 'local' },
+      // A count the adapter names in `TokenUsage.unstated` is `unknown`, whatever this says.
+      usage: { inputTokens: 'provider-reported', outputTokens: 'provider-reported' },
+    }),
+  },
+};
+```
+
+`describeDispatch` is asked once for each observation, with the run, step, phase, call identity and the labels after redaction. It can also answer `connection`, `quota`, `charge`, `modeledRetailValue` and `evidence`. Operative copies those members and no others. An answer that is missing, invalid, thrown or later than `deadlineMilliseconds` (5000) drops that observation and raises `stats().rejected`. The run never waits for it.
+
+- **Calls:** each call of `generate` is one observation, a retry inside a step included. A call made inside your own `generate` or `GenerateMiddleware` is part of the call around it, and two wrappers do that. With `createFalloverGenerate`, one observation covers all the attempts. A `withCache` hit calls no provider, yet reports `started` and `succeeded`, with unknown counts.
+- **Usage:** a count is exported only when the answer states whether it is `provider-reported` or `estimated`; otherwise it is `unknown`, never zero. `inputTokens` includes cached and cache-written input. An adapter that fills in a count the provider did not state names it in `TokenUsage.unstated`, and a named count is `unknown` whatever you answer. Codex delegation names all three. A provider package published before `unstated` existed cannot be told apart, so state `provider-reported` for it only if you know it fills nothing in.
+- **Outcomes:** a call whose signal is aborted is `failed`, with every count unknown, even when `generate` returned what had arrived. Another failed call has unknown counts unless the adapter saw the response's terminal stop: an unmapped part counts only when `ProviderContractError.stopSeen` says so, which an adapter published before that field never does. A call the endpoint rejected is `failed`, and so is one refused before any request was sent, such as an OpenAI connection call whose selection is blocked: its `started` was exported as `generate` was asked, so it ends as `failed` with unknown counts. So is a `ProviderError` whose `cause` is not an `Error`: the adapter raised it itself, or the provider answered with an error record. A lost connection, a timeout, or any other error that is not a verdict on a response, wraps a caught error and states no status or billed usage has an unknown outcome, so the call stays `started`.
+- **Amounts:** `charge` and `modeledRetailValue` come only from your answer, and never appear on a `started` event. Run totals stay on the `cost` observation.
+- **Commitment:** once a durable run settles with a result, one that failed at a later step included, the process that made a saved step's successful call restates it as `committed`. A call saved by a process that then stopped stays provisional, and a run held in memory saves nothing and never commits. `await exporter.flush()` after the run's result also waits for this; it waits as long as the store does, and `close()` ends the wait. `stats().uncommitted` counts steps with a successful call that no saved record confirmed: the read failed, the record was gone, or another process saved the step.
+- **Restarts:** a durable call's stream comes from the run's execution and the checkpoint the engine holds for it as the step starts, so a step that runs again, or one taken over while its first call is still held, makes a new call and the first stays open. A replayed step calls nothing and emits nothing. To observe the calls a recovered run makes, pass `semanticEvents` to `reattachDurableActiveRun` inside Weft's `onRecoveredWorkflow`.
+- **Not observed:** the calls a run does not make through its step loop, such as compaction summaries, goal judges, the `onMaximumSteps` handler and external runners. A subagent is observed only when its own run is given `semanticEvents`.
 
 ## Public API
 
