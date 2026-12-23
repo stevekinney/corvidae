@@ -3,7 +3,7 @@
   "branch": "steve/cor-3232-model-observations",
   "checkedAt": "df4a9e52678be1296db3b90891b6d7b2d5cc9179",
   "briefVersion": "18abd8cc18de",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
