@@ -15,6 +15,8 @@ import type { ScheduleIntervalUnit, ScheduleValue } from '@lostgradient/cinder';
 
 import type { ScheduleSpec } from '@lostgradient/weft';
 
+import { storableInterval } from '~/src/lib/storable-schedule.ts';
+
 /** A schedule's persisted cadence, mutually exclusive per `ScheduleSummary`/`ScheduleState`. */
 export interface ScheduleCadence {
   readonly cronExpression?: string;
@@ -209,12 +211,14 @@ export function intervalAmount(count: number, unit: ScheduleIntervalUnit): strin
  * Converts a Cinder `ScheduleBuilder` value into the spec Weft's
  * `weft.schedules.create`/`weft.schedules.update` operations accept
  * (`cron` | `every`). An interval resolves to milliseconds, which the Bureau
- * path turns back into its duration text (`bureauSpecOf`). The zone travels
+ * path turns back into its duration text (`bureauSpecOf`). A repeat neither
+ * can store throws a `RangeError` (`storableInterval`). The zone travels
  * separately: see {@link scheduleValueTimeZone}.
  */
 export function scheduleValueToWireSpec(value: ScheduleValue): ScheduleSpec {
   if ('cron' in value) return { cron: value.cron };
-  return { every: value.every.count * CINDER_INTERVAL_UNIT_MS[value.every.unit] };
+  const { count, unit } = storableInterval(value);
+  return { every: count * CINDER_INTERVAL_UNIT_MS[unit] };
 }
 
 /**
@@ -222,7 +226,9 @@ export function scheduleValueToWireSpec(value: ScheduleValue): ScheduleSpec {
  * interval, which counts elapsed time and which Weft and the Bureau refuse a zone for.
  */
 export function scheduleValueTimeZone(value: ScheduleValue): string | undefined {
-  return 'cron' in value ? value.timeZone : undefined;
+  if ('cron' in value) return value.timeZone;
+  storableInterval(value);
+  return undefined;
 }
 
 /** The zone a persisted cadence is read in: its own for a cron, and `undefined` for an interval. */

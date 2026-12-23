@@ -1196,12 +1196,14 @@ export type {
 
 export {
   default as ScheduleBuilder,
+  describeSchedule,
   describeScheduleFields,
 } from '@lostgradient/schedule-builder/components/schedule-builder/index.ts';
 export type {
   ScheduleBuilderProps,
   ScheduleBuilderSchemaProps,
   ScheduleBuilderVariant,
+  ScheduleCalendarUnit,
   ScheduleFieldSummary,
   ScheduleFire,
   ScheduleIntervalUnit,

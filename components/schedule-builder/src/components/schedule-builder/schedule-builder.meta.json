@@ -6,7 +6,8 @@
   "tags": ["schedule", "recurrence", "cron", "form"],
   "useWhen": [
     "Letting a user define when a job or notification recurs, supplying your own date/cron library to compute upcoming fire times.",
-    "You want plain repeat choices that still round-trip to a portable cron or interval value, with custom cron one choice away."
+    "You want plain repeat choices that still round-trip to a portable cron or interval value, with custom cron one choice away.",
+    "Something comes back every few days or weeks from a date, or a number of days after it was last completed."
   ],
   "avoidWhen": [
     {
@@ -31,6 +32,8 @@
     "cron",
     "default",
     "interval",
+    "calendar-interval",
+    "after-completion",
     "policies",
     "cron-invalid",
     "custom-days",

@@ -29,6 +29,7 @@
       const step = current.every.count * (current.every.unit === 'hours' ? hourMs : 60_000);
       return Array.from({ length: count }, (_, index) => start + (index + 1) * step);
     }
+    if (!('cron' in current)) return [];
     const [minute = '0', hour = '0', , , weekdays = '*'] = current.cron.split(' ');
     const hourStep = hour.startsWith('*/') ? Number(hour.slice(2)) : 24;
     const hours =

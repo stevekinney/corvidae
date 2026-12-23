@@ -1,4 +1,8 @@
+import { parseIsoDate } from '@lostgradient/foundation/_internal/calendar-date.ts';
+import { isKnownTimeZone, todayIsoIn } from '@lostgradient/foundation/_internal/zoned-time.ts';
+
 import type {
+  ScheduleCalendarUnit,
   ScheduleIntervalUnit,
   ScheduleRepeats,
   ScheduleValue,
@@ -6,6 +10,14 @@ import type {
 
 /** The interval units the "Every N" choice offers, in order. */
 export const INTERVAL_UNITS: readonly ScheduleIntervalUnit[] = ['minutes', 'hours'];
+
+/** The units the calendar interval and after-completion choices offer, in order. */
+export const CALENDAR_UNITS: readonly ScheduleCalendarUnit[] = ['days', 'weeks'];
+
+/** A count and its unit, in the singular for one: `1 day`, `90 days`. */
+function countedUnit(count: number, unit: ScheduleIntervalUnit | ScheduleCalendarUnit): string {
+  return `${count} ${count === 1 ? unit.slice(0, -1) : unit}`;
+}
 
 /** Weekday chips for the Custom days choice. `value` matches cron day-of-week (0 = Sunday). */
 export const WEEKDAYS: readonly { value: number; short: string; long: string }[] = [
@@ -160,8 +172,10 @@ export function parseTime(time: string): { hour: number; minute: number } {
 // Repeats: what each choice lowers to, and which choice a value reopens as.
 // ---------------------------------------------------------------------------
 
-/** The Repeats choices, in the order the field lists them, with their labels. */
-export const REPEATS_OPTIONS: readonly { value: ScheduleRepeats; label: string }[] = [
+type RepeatsOption = { value: ScheduleRepeats; label: string };
+
+/** The Repeats choices offered by default, in the order the field lists them, with their labels. */
+export const REPEATS_OPTIONS: readonly RepeatsOption[] = [
   { value: 'daily', label: 'Every day' },
   { value: 'weekdays', label: 'Weekdays' },
   { value: 'weekends', label: 'Weekends' },
@@ -170,6 +184,30 @@ export const REPEATS_OPTIONS: readonly { value: ScheduleRepeats; label: string }
   { value: 'interval', label: 'Every few minutes or hours' },
   { value: 'cron', label: 'Custom cron' },
 ];
+
+/** The choices a caller asks for by name, because not every scheduler can store them. */
+const OPT_IN_REPEATS_OPTIONS: readonly RepeatsOption[] = [
+  { value: 'calendar-interval', label: 'Every few days or weeks' },
+  { value: 'after-completion', label: 'After completion' },
+];
+
+/**
+ * The choices the Repeats field offers: the ones `requested` names, in its order, or the default
+ * ones; then `current` when they leave it out, so the field can always show what it holds.
+ */
+export function offeredRepeats(
+  requested: readonly ScheduleRepeats[] | undefined,
+  current: ScheduleRepeats,
+): readonly RepeatsOption[] {
+  const known = [...REPEATS_OPTIONS, ...OPT_IN_REPEATS_OPTIONS];
+  const offered = [...new Set(requested)].flatMap((value) =>
+    known.filter((option) => option.value === value),
+  );
+  const options = offered.length > 0 ? offered : REPEATS_OPTIONS;
+  return options.some((option) => option.value === current)
+    ? options
+    : [...options, ...known.filter((option) => option.value === current)];
+}
 
 /**
  * The Custom days choice's label for `days`: a weekly schedule on one weekday names it, "Every
@@ -186,21 +224,24 @@ export function customDaysLabel(days: readonly number[]): string {
  * single weekday ({@link customDaysLabel}); any other choice leaves it "Custom days", so a person
  * looking for several days finds it by that name.
  */
-export function repeatsOptionsFor(draft: {
-  readonly repeats: ScheduleRepeats;
-  readonly days: readonly number[];
-}): readonly { value: ScheduleRepeats; label: string }[] {
-  if (draft.repeats !== 'custom-days') return REPEATS_OPTIONS;
+export function repeatsOptionsFor(
+  draft: {
+    readonly repeats: ScheduleRepeats;
+    readonly days: readonly number[];
+  },
+  requested?: readonly ScheduleRepeats[],
+): readonly RepeatsOption[] {
+  const options = offeredRepeats(requested, draft.repeats);
+  if (draft.repeats !== 'custom-days') return options;
   const label = customDaysLabel(draft.days);
-  return REPEATS_OPTIONS.map((option) =>
-    option.value === 'custom-days' ? { ...option, label } : option,
-  );
+  return options.map((option) => (option.value === 'custom-days' ? { ...option, label } : option));
 }
 
 /**
  * Everything the fields hold, whichever Repeats choice is showing, so that switching choices keeps
  * what the person already chose. `time` is `HH:MM` on a 24-hour clock; `days` are cron
- * day-of-week numbers (0 = Sunday).
+ * day-of-week numbers (0 = Sunday). A calendar interval and an after-completion repeat share
+ * `calendarCount` and `calendarUnit`. `startDate` is what the date field holds, valid or not.
  */
 export type ScheduleDraft = {
   repeats: ScheduleRepeats;
@@ -209,6 +250,9 @@ export type ScheduleDraft = {
   dayOfMonth: number;
   intervalCount: number;
   intervalUnit: ScheduleIntervalUnit;
+  calendarCount: number;
+  calendarUnit: ScheduleCalendarUnit;
+  startDate: string;
   cron: string;
 };
 
@@ -236,9 +280,17 @@ export function availableTimeZones(): string[] {
   return zones.includes('UTC') ? zones : ['UTC', ...zones];
 }
 
-/** The value a builder with no `value` starts from: every day at 9:00 AM in `timeZone`. */
-export function defaultScheduleValue(timeZone: string = browserTimeZone()): ScheduleValue {
-  return { cron: '0 9 * * *', timeZone };
+/**
+ * The value a builder with no `value` starts from: every day at 9:00 AM in `timeZone`, or the
+ * first of `requested` when every day is not one of the choices it offers.
+ */
+export function defaultScheduleValue(
+  timeZone: string = browserTimeZone(),
+  requested?: readonly ScheduleRepeats[],
+): ScheduleValue {
+  const [first = 'daily'] = requested ?? [];
+  const repeats = requested?.includes('daily') ? 'daily' : first;
+  return valueFromDraft({ ...baseDraft(timeZone), repeats }, timeZone);
 }
 
 function pad2(n: number): string {
@@ -286,8 +338,8 @@ function daysOfWeekToken(token: string): number[] | undefined {
   return sortedUnique(days);
 }
 
-/** The draft an absent value opens as, before any value seeds it. */
-function baseDraft(): ScheduleDraft {
+/** The draft an absent value opens as in `timeZone`, before any value seeds it. */
+function baseDraft(timeZone: string): ScheduleDraft {
   return {
     repeats: 'daily',
     time: '09:00',
@@ -295,6 +347,9 @@ function baseDraft(): ScheduleDraft {
     dayOfMonth: 1,
     intervalCount: 1,
     intervalUnit: 'hours',
+    calendarCount: 1,
+    calendarUnit: 'days',
+    startDate: todayIsoIn(isKnownTimeZone(timeZone) ? timeZone : undefined),
     cron: '0 9 * * *',
   };
 }
@@ -312,10 +367,10 @@ function repeatsForDays(days: readonly number[]): ScheduleRepeats {
  * and Custom cron otherwise. A step such as `0 *\/6 * * *` stays Custom cron, because "Every 6
  * hours" counts from the start and the step restarts at midnight.
  */
-function draftFromCron(expression: string): ScheduleDraft {
+function draftFromCron(expression: string, timeZone: string): ScheduleDraft {
   const fields = splitCron(expression);
   const [minute, hour, dayOfMonth, month, dayOfWeek] = fields;
-  const draft: ScheduleDraft = { ...baseDraft(), repeats: 'cron', cron: joinCron(fields) };
+  const draft: ScheduleDraft = { ...baseDraft(timeZone), repeats: 'cron', cron: joinCron(fields) };
   if (!cronFieldsValid(fields)) return draft;
   if (!isFixedInRange(minute, 0, 59) || !isFixedInRange(hour, 0, 23) || month !== '*') {
     return draft;
@@ -336,13 +391,37 @@ function draftFromCron(expression: string): ScheduleDraft {
 export function draftFromValue(value: ScheduleValue): ScheduleDraft {
   if ('every' in value) {
     return {
-      ...baseDraft(),
+      ...baseDraft(value.timeZone),
       repeats: 'interval',
       intervalCount: value.every.count,
       intervalUnit: value.every.unit,
     };
   }
-  return draftFromCron(value.cron);
+  if ('calendarInterval' in value) {
+    const { count, unit, startDate } = value.calendarInterval;
+    return {
+      ...baseDraft(value.timeZone),
+      repeats: 'calendar-interval',
+      calendarCount: count,
+      calendarUnit: unit,
+      startDate,
+    };
+  }
+  if ('afterCompletion' in value) {
+    const { count, unit } = value.afterCompletion;
+    return {
+      ...baseDraft(value.timeZone),
+      repeats: 'after-completion',
+      calendarCount: count,
+      calendarUnit: unit,
+    };
+  }
+  return draftFromCron(value.cron, value.timeZone);
+}
+
+/** Whether a draft holds a start date that is a real `YYYY-MM-DD` date. */
+export function startDateIsValid(draft: ScheduleDraft): boolean {
+  return parseIsoDate(draft.startDate) !== null;
 }
 
 /** The cron expression a draft's time-of-day choice lowers to; Custom cron is the draft's own. */
@@ -361,16 +440,23 @@ export function cronForDraft(draft: ScheduleDraft): string {
     case 'monthly':
       return `${at} ${Math.min(31, Math.max(1, Math.trunc(draft.dayOfMonth)))} * *`;
     case 'interval':
+    case 'calendar-interval':
+    case 'after-completion':
     case 'cron':
       return draft.cron;
   }
 }
 
-/** The value a draft emits in `timeZone`: `every` for an interval, `cron` for every other choice. */
+/** The value a draft emits in `timeZone`: a shape of its own for each interval, and else a `cron`. */
 export function valueFromDraft(draft: ScheduleDraft, timeZone: string): ScheduleValue {
   if (draft.repeats === 'interval') {
     return { every: { unit: draft.intervalUnit, count: draft.intervalCount }, timeZone };
   }
+  const calendar = { unit: draft.calendarUnit, count: draft.calendarCount };
+  if (draft.repeats === 'calendar-interval') {
+    return { calendarInterval: { ...calendar, startDate: draft.startDate }, timeZone };
+  }
+  if (draft.repeats === 'after-completion') return { afterCompletion: calendar, timeZone };
   return { cron: cronForDraft(draft), timeZone };
 }
 
@@ -567,17 +653,36 @@ function describeDays(draft: ScheduleDraft): string {
   }
 }
 
+/** A `YYYY-MM-DD` date as `November 9, 2026`; anything else as it is. */
+function describeDate(date: string): string {
+  const parsed = parseIsoDate(date);
+  if (parsed === null) return date;
+  return parsed.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+}
+
+/** `Every day` or `Every 3 days`. */
+function describeEvery(count: number, unit: ScheduleIntervalUnit | ScheduleCalendarUnit): string {
+  return `Every ${count === 1 ? unit.slice(0, -1) : countedUnit(count, unit)}`;
+}
+
 /**
  * The schedule read back as a sentence, such as "Weekdays at 9:00 AM Pacific time". An interval
- * reads as "Every 7 hours"; a cron no choice produces reads as the expression and its zone.
+ * reads as "Every 7 hours", a calendar interval as "Every 3 days from November 9, 2026" and an
+ * after-completion repeat as "90 days after completion"; a cron no choice produces reads as the
+ * expression and its zone.
  */
 export function describeSchedule(value: ScheduleValue): string {
-  if ('every' in value) {
-    const { count, unit } = value.every;
-    return count === 1 ? `Every ${unit.slice(0, -1)}` : `Every ${count} ${unit}`;
+  if ('every' in value) return describeEvery(value.every.count, value.every.unit);
+  if ('calendarInterval' in value) {
+    const { count, unit, startDate } = value.calendarInterval;
+    return `${describeEvery(count, unit)} from ${describeDate(startDate)}`;
+  }
+  if ('afterCompletion' in value) {
+    const { count, unit } = value.afterCompletion;
+    return `${countedUnit(count, unit)} after completion`;
   }
   const zone = timeZoneDisplayName(value.timeZone);
-  const draft = draftFromCron(value.cron);
+  const draft = draftFromCron(value.cron, value.timeZone);
   if (draft.repeats === 'cron') return `Cron ${draft.cron} in ${zone}`;
   return `${describeDays(draft)} at ${formatClockTime(draft.time)} ${zone}`;
 }
@@ -595,7 +700,7 @@ export type ScheduleFieldSummary = {
 /**
  * A schedule read as the fields the builder asks it in, so a page that shows a saved schedule says
  * it in the builder's words: `Repeats` (`Every day`), then the field that choice asks next (`At`,
- * `Days`, `Day of month`, `Every`, `Cron expression`), then `Time zone` for every choice that is
+ * `Days`, `Day of month`, `Every`, `Starting`, `After completion`, `Cron expression`), then `Time zone` for every choice that is
  * read in one. An interval has no zone of its own, so it has no `Time zone` row.
  */
 export function describeScheduleFields(value: ScheduleValue): ScheduleFieldSummary[] {
@@ -607,9 +712,19 @@ export function describeScheduleFields(value: ScheduleValue): ScheduleFieldSumma
     case 'interval':
       rows.push({
         label: 'Every',
-        value: `${draft.intervalCount} ${draft.intervalCount === 1 ? draft.intervalUnit.slice(0, -1) : draft.intervalUnit}`,
+        value: countedUnit(draft.intervalCount, draft.intervalUnit),
       });
       return rows;
+    case 'calendar-interval':
+      rows.push({ label: 'Every', value: countedUnit(draft.calendarCount, draft.calendarUnit) });
+      rows.push({ label: 'Starting', value: describeDate(draft.startDate) });
+      break;
+    case 'after-completion':
+      rows.push({
+        label: 'After completion',
+        value: countedUnit(draft.calendarCount, draft.calendarUnit),
+      });
+      break;
     case 'cron':
       rows.push({ label: 'Cron expression', value: draft.cron, code: true });
       break;

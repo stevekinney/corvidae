@@ -10,6 +10,7 @@
   // Cinder ships no date math — a real app would bring its own cron library here.
   // Labels are illustrative static strings, not computed dates.
   function computeNextFires(current: ScheduleValue, count: number): ScheduleFire[] {
+    if (!('every' in current || 'cron' in current)) return [];
     const cadence =
       'every' in current ? `every ${current.every.count} ${current.every.unit}` : current.cron;
     return Array.from({ length: count }, (_, index) => ({

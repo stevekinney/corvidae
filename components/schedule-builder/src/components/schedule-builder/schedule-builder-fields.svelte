@@ -7,20 +7,25 @@
     ComboboxFooterContext,
     ComboboxOption,
   } from '@lostgradient/combobox/components/combobox/combobox.types.ts';
+  import DatePicker from '@lostgradient/date-picker/components/date-picker/date-picker.svelte';
   import NumberInput from '@lostgradient/number-input/components/number-input/number-input.svelte';
   import Select from '@lostgradient/select/components/select/select.svelte';
   import ScheduleBuilderTimeInput from './schedule-builder-time-input.svelte';
   import CronFields from './schedule-builder-cron-fields.svelte';
   import type {
     ScheduleBuilderVariant,
+    ScheduleCalendarUnit,
     ScheduleIntervalUnit,
     ScheduleRepeats,
   } from './schedule-builder.types.ts';
   import {
+    CALENDAR_UNITS,
     INTERVAL_UNITS,
     customDaysLabel,
+    offeredRepeats,
     REPEATS_OPTIONS,
     repeatsOptionsFor,
+    startDateIsValid,
     TIME_ZONE_VISIBLE_COUNT,
     WEEKDAYS,
     timeZoneOffsetLabel,
@@ -35,6 +40,11 @@
     value: unit,
     label: intervalUnitLabels[unit],
   }));
+  const calendarUnitLabels: Record<ScheduleCalendarUnit, string> = { days: 'Days', weeks: 'Weeks' };
+  const calendarUnitOptions = CALENDAR_UNITS.map((unit) => ({
+    value: unit,
+    label: calendarUnitLabels[unit],
+  }));
 
   let {
     baseId,
@@ -42,6 +52,11 @@
     draft,
     timeZone,
     timeZoneOptions,
+    timeZoneVisible,
+    requestedRepeats,
+    onCalendarCountChange,
+    onCalendarUnitChange,
+    onStartDateChange,
     onRepeatsChange,
     onTimeChange,
     onToggleDay,
@@ -57,6 +72,11 @@
     draft: ScheduleDraft;
     timeZone: string;
     timeZoneOptions: readonly ComboboxOption[];
+    timeZoneVisible: boolean;
+    requestedRepeats: readonly ScheduleRepeats[] | undefined;
+    onCalendarCountChange: (value: number | null) => void;
+    onCalendarUnitChange: (event: Event) => void;
+    onStartDateChange: (value: string | undefined) => void;
     onRepeatsChange: (event: Event) => void;
     onTimeChange: (value: string) => void;
     onToggleDay: (day: number) => void;
@@ -83,13 +103,16 @@
   );
   const repeatsOptions = $derived(
     namesWeekday
-      ? repeatsOptionsFor(draft).flatMap((option) =>
+      ? repeatsOptionsFor(draft, requestedRepeats).flatMap((option) =>
           option.value === 'custom-days'
             ? [option, { value: CHOOSE_DAYS, label: 'Custom days' }]
             : [option],
         )
-      : REPEATS_OPTIONS,
+      : offeredRepeats(requestedRepeats, repeats),
   );
+  // One choice is not a question, so nothing asks it.
+  const showRepeats = $derived(repeatsOptions.length > 1);
+  const calendarUnitLabel = $derived(calendarUnitLabels[draft.calendarUnit]);
 
   async function handleRepeatsChange(event: Event): Promise<void> {
     const select = event.currentTarget as HTMLSelectElement;
@@ -105,9 +128,16 @@
     choosingDays = select.value === 'custom-days';
     onRepeatsChange(event);
   }
-  // An interval counts from its start, so it has no zone; At is for a time of day.
-  const showTimeOfDay = $derived(repeats !== 'interval' && repeats !== 'cron');
-  const showTimeZone = $derived(repeats !== 'interval');
+  // An interval counts from its start, so it has no zone; At is for a time of day. A calendar
+  // repeat has no time of day, but its dates are read in a zone.
+  const WITHOUT_TIME_OF_DAY: readonly ScheduleRepeats[] = [
+    'interval',
+    'cron',
+    'calendar-interval',
+    'after-completion',
+  ];
+  const showTimeOfDay = $derived(!WITHOUT_TIME_OF_DAY.includes(repeats));
+  const showTimeZone = $derived(timeZoneVisible && repeats !== 'interval');
   const compact = $derived(variant === 'compact');
 
   // Typing "los angeles" or "los_angeles" finds America/Los_Angeles, and a name such as
@@ -151,20 +181,34 @@
   </Combobox>
 {/snippet}
 
+{#snippet calendarUnitField()}
+  <div class="cinder-schedule-builder__unit">
+    <Select
+      id={`${baseId}-calendar-unit`}
+      label="Unit"
+      options={calendarUnitOptions}
+      value={draft.calendarUnit}
+      onchange={onCalendarUnitChange}
+    />
+  </div>
+{/snippet}
+
 <div
   class="cinder-schedule-builder__field-row"
   data-cinder-fields="primary"
   data-cinder-time-of-day={showTimeOfDay ? '' : undefined}
 >
-  <div class="cinder-schedule-builder__repeats">
-    <Select
-      id={`${baseId}-repeats`}
-      label="Repeats"
-      options={repeatsOptions}
-      value={repeats}
-      onchange={handleRepeatsChange}
-    />
-  </div>
+  {#if showRepeats}
+    <div class="cinder-schedule-builder__repeats">
+      <Select
+        id={`${baseId}-repeats`}
+        label="Repeats"
+        options={repeatsOptions}
+        value={repeats}
+        onchange={handleRepeatsChange}
+      />
+    </div>
+  {/if}
   {#if showTimeOfDay}
     <div class="cinder-schedule-builder__time">
       <ScheduleBuilderTimeInput id={`${baseId}-at`} value={draft.time} {onTimeChange} />
@@ -228,6 +272,42 @@
   <p class="cinder-schedule-builder__help">
     An interval counts from when you create it, so no time zone applies.
   </p>
+{:else if repeats === 'calendar-interval'}
+  <div class="cinder-schedule-builder__field-row" data-cinder-fields="calendar">
+    <div class="cinder-schedule-builder__count">
+      <NumberInput
+        id={`${baseId}-calendar-count`}
+        label="Every"
+        min={1}
+        step={1}
+        bind:value={() => draft.calendarCount, onCalendarCountChange}
+      />
+    </div>
+    {@render calendarUnitField()}
+    <div class="cinder-schedule-builder__start">
+      <DatePicker
+        id={`${baseId}-start-date`}
+        label="Starting"
+        value={draft.startDate || undefined}
+        onValueChange={onStartDateChange}
+        {...startDateIsValid(draft) ? {} : { error: 'Choose a start date.' }}
+      />
+    </div>
+  </div>
+{:else if repeats === 'after-completion'}
+  <div class="cinder-schedule-builder__field-row">
+    <div class="cinder-schedule-builder__count">
+      <NumberInput
+        id={`${baseId}-calendar-count`}
+        label={calendarUnitLabel}
+        min={1}
+        step={1}
+        bind:value={() => draft.calendarCount, onCalendarCountChange}
+      />
+    </div>
+    {@render calendarUnitField()}
+    <span class="cinder-schedule-builder__after">after completion</span>
+  </div>
 {:else if repeats === 'cron'}
   <CronFields {baseId} {cronFields} onFieldChange={onCronFieldChange} />
 {/if}

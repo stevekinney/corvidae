@@ -6,18 +6,36 @@ import type { HTMLAttributes } from 'svelte/elements';
 export type ScheduleIntervalUnit = 'minutes' | 'hours';
 
 /**
- * The choices the Repeats field offers. Every choice but `interval` lowers to a cron expression;
- * `interval` emits an `every` value instead, because a cron step such as `*\/7` restarts at the top
- * of each hour or day and so cannot repeat an uneven interval exactly.
+ * The unit of a repeat counted in calendar days. A day here is a date in the schedule's zone, not
+ * 24 hours, so it is not a {@link ScheduleIntervalUnit}: a day is 23 or 25 hours long when clocks
+ * change.
+ */
+export type ScheduleCalendarUnit = 'days' | 'weeks';
+
+/**
+ * The choices the Repeats field offers. `interval` emits an `every` value, because a cron step such
+ * as `*\/7` restarts at the top of each hour or day and so cannot repeat an uneven interval exactly.
+ * `calendar-interval` and `after-completion` emit a value of the same name, and are offered only
+ * when `repeatsOptions` lists them. Every other choice lowers to a cron expression.
  */
 export type ScheduleRepeats =
-  'daily' | 'weekdays' | 'weekends' | 'custom-days' | 'monthly' | 'interval' | 'cron';
+  | 'daily'
+  | 'weekdays'
+  | 'weekends'
+  | 'custom-days'
+  | 'monthly'
+  | 'interval'
+  | 'cron'
+  | 'calendar-interval'
+  | 'after-completion';
 
 /**
  * The emitted recurrence value. A cron value is read in `timeZone`. An interval value counts
  * `count` units from the moment the schedule starts, matching the duration form Weft's and the
  * Bureau's `schedules.create` take; it carries the zone the person chose so that switching back to
- * a time of day keeps it, but the zone does not change when an interval fires.
+ * a time of day keeps it, but the zone does not change when an interval fires. A calendar interval
+ * and an after-completion repeat count dates in `timeZone` and have no time of day. Both are
+ * emitted only when `repeatsOptions` offers them, and a consumer that cannot store one refuses it.
  */
 export type ScheduleValue =
   | {
@@ -35,6 +53,30 @@ export type ScheduleValue =
         count: number;
       };
       /** The IANA time zone the person chose. An interval ignores it when it fires. */
+      timeZone: string;
+    }
+  | {
+      /** A repeat on fixed dates, counted from a start date. */
+      calendarInterval: {
+        /** The calendar unit. */
+        unit: ScheduleCalendarUnit;
+        /** How many units between dates. A positive integer. */
+        count: number;
+        /** The first date, `YYYY-MM-DD`. */
+        startDate: string;
+      };
+      /** The IANA time zone the dates are read in. */
+      timeZone: string;
+    }
+  | {
+      /** A repeat that comes back a while after the last one is completed. */
+      afterCompletion: {
+        /** The calendar unit. */
+        unit: ScheduleCalendarUnit;
+        /** How many units after the date of completion. A positive integer. */
+        count: number;
+      };
+      /** The IANA time zone that decides the date of completion. */
       timeZone: string;
     };
 
@@ -109,6 +151,19 @@ export type ScheduleBuilderProps = Omit<
    * knows (`Intl.supportedValuesOf('timeZone')`). The value's zone is always offered.
    */
   timeZones?: readonly string[] | undefined;
+  /**
+   * Whether the Time zone field is drawn, for the choices that are read in a zone. Set it to
+   * `false` when the page chooses the zone somewhere else; the value still carries it.
+   * @default true
+   */
+  timeZoneVisible?: boolean | undefined;
+  /**
+   * The choices the Repeats field offers, in order. Defaults to every choice but
+   * `calendar-interval` and `after-completion`. With one choice there is nothing to pick, so the
+   * Repeats field is not drawn: `['after-completion']` shows that repeat alone. The value's own
+   * choice is always offered.
+   */
+  repeatsOptions?: readonly ScheduleRepeats[] | undefined;
   /** Accessible label for the whole control. Defaults to "Schedule". */
   label?: string | undefined;
   /**
@@ -161,7 +216,12 @@ export type ScheduleBuilderProps = Omit<
  */
 export type ScheduleValueSchema =
   | { cron: string; timeZone: string }
-  | { every: { unit: ScheduleIntervalUnit; count: number }; timeZone: string };
+  | { every: { unit: ScheduleIntervalUnit; count: number }; timeZone: string }
+  | {
+      calendarInterval: { unit: ScheduleCalendarUnit; count: number; startDate: string };
+      timeZone: string;
+    }
+  | { afterCompletion: { unit: ScheduleCalendarUnit; count: number }; timeZone: string };
 
 /**
  * Cinder-specific schema surface for ScheduleBuilder.
@@ -184,6 +244,16 @@ export type ScheduleBuilderSchemaProps = {
    * The time zones the Time zone field offers. Defaults to every zone the runtime knows.
    */
   timeZones?: readonly string[] | undefined;
+  /**
+   * Whether the Time zone field is drawn, for the choices that are read in a zone.
+   * @default true
+   */
+  timeZoneVisible?: boolean | undefined;
+  /**
+   * The choices the Repeats field offers, in order. Defaults to every choice but
+   * `calendar-interval` and `after-completion`. With one choice the Repeats field is not drawn.
+   */
+  repeatsOptions?: readonly ScheduleRepeats[] | undefined;
   /** Accessible label for the whole control. Defaults to "Schedule". */
   label?: string | undefined;
   /**
