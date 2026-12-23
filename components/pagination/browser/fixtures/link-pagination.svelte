@@ -5,7 +5,7 @@
   a middle and the last page, so each unavailable step is drawn.
 -->
 <script lang="ts">
-  import { Pagination } from '@lostgradient/cinder';
+  import { default as Pagination } from '@lostgradient/pagination/components/pagination/index.ts';
 
   const buildHref = (page: number): string => `/server-rendered/link-pagination/page/${page}`;
 </script>
