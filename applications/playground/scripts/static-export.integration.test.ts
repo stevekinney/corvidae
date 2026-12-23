@@ -433,8 +433,15 @@ describe('static export', () => {
       expect(indexHtml).toContain('id="velveteen-data"');
       expect(indexHtml).toContain('Components for product interfaces');
       const guideHtml = await readFile(join(outputDirectory, 'guide', 'index.html'), 'utf8');
-      expect(guideHtml).toContain('readmeHtml');
+      expect(guideHtml).toContain('id="prose-title"');
       expect(guideHtml).toContain('<link rel="canonical" href="https://playground.local/guide" />');
+      const mcpServerHtml = await readFile(
+        join(outputDirectory, 'mcp-server', 'index.html'),
+        'utf8',
+      );
+      expect(mcpServerHtml).toContain(
+        '<link rel="canonical" href="https://playground.local/mcp-server" />',
+      );
       expect(indexHtml).toMatch(
         /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-\w+\.js/,
       );
@@ -451,9 +458,12 @@ describe('static export', () => {
       expect([...rendered].some((url) => url.endsWith('/social.png'))).toBe(true);
       expect(rendered.has('/sitemap.xml')).toBe(true);
       expect(rendered.has('/robots.txt')).toBe(true);
-      expect(await readFile(join(outputDirectory, '_headers'), 'utf8')).toContain(
-        'cache-control: public, max-age=31536000, immutable',
-      );
+      // The one-year rule names the directory this build's assets are really in.
+      const cachedDirectory = /^(\/assets\/[0-9a-f]{64})\/\*\n  cache-control: .*immutable$/m.exec(
+        await readFile(join(outputDirectory, '_headers'), 'utf8'),
+      )?.[1];
+      expect(cachedDirectory).toBeDefined();
+      expect(rendered.has(`${cachedDirectory}/social.png`)).toBe(true);
       // The MCP server's per-component detail, for a package with no documentation page too.
       expect(rendered.has('/mcp-knowledge/terminal/terminal.json')).toBe(true);
       const terminalDetail: unknown = JSON.parse(
