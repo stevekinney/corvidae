@@ -47,7 +47,7 @@ test('a heading that wraps moves the entries of every day down together', async 
   expect(tops.length).toBeGreaterThan(1);
   expect(new Set(tops).size).toBe(1);
   const height = (await container.locator('[data-day-date]').first().boundingBox())!.height;
-  expect(height).toBeGreaterThanOrEqual(359);
+  expect(height).toBeGreaterThanOrEqual(360);
 });
 
 test('the three looks are filled, inset and dashed', async ({ page }) => {

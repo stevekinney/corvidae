@@ -391,8 +391,11 @@
     grid-template-columns: repeat(var(--_cinder-event-calendar-day-count), minmax(0, 1fr));
     /* The headings share a row, so one that wraps moves every day's entries down with it. */
     grid-template-rows: auto 1fr;
-    /* A page sets --cinder-event-calendar-day-min-block-size for taller or shorter columns. */
-    min-block-size: var(--cinder-event-calendar-day-min-block-size, 22.5rem);
+    /* A page sets --cinder-event-calendar-day-min-block-size for taller or shorter columns. The
+       rule above them is this box's own, so it is added. */
+    min-block-size: calc(
+      var(--cinder-event-calendar-day-min-block-size, 22.5rem) + var(--cinder-border-width)
+    );
     border-block-start: var(--cinder-border-width) solid var(--cinder-border);
     border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
