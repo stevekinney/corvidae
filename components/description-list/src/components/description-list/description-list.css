@@ -464,6 +464,8 @@
     justify-content: center;
     font-size: var(--cinder-text-lg);
     margin-inline-start: var(--cinder-space-1-5);
+    /* The inline button's own end margin is negative, which put it 4px past the row. */
+    margin-inline-end: 0;
   }
 
   .cinder-description-list__identifier {

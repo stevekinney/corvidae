@@ -97,6 +97,10 @@ test('a long Run ID keeps its copy button beside it', async ({ page }) => {
   });
   expect(button.x).toBeGreaterThanOrEqual(value.x + value.width);
   expect(button.y + button.height / 2).toBeLessThan(value.y + value.height);
+  // Neither runs out of the row.
+  expect(
+    await group.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });
 
 test('a retention choice and the days under it share both edges', async ({ page }) => {
