@@ -9,6 +9,7 @@
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import type { MediaControlsProps } from './media-controls.types.ts';
   import { formatMediaTime, seekFractionForKey } from './media-time.ts';
+  import './media-controls.css';
 
   let {
     playing = false,

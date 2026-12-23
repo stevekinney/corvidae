@@ -46,10 +46,10 @@ function findRuleContaining(css: string, fragments: string[]): Rule | undefined 
   return match;
 }
 
-function backgroundOf(rule: Rule | undefined): string | undefined {
+function valueOf(rule: Rule | undefined, property: string): string | undefined {
   if (!rule) return undefined;
   let value: string | undefined;
-  rule.walkDecls('background', (decl) => {
+  rule.walkDecls(property, (decl) => {
     value = decl.value;
   });
   return value;
@@ -61,22 +61,26 @@ const cases = [
   {
     name: 'primary Button',
     css: loadCss('../../../button/src/components/button/button.css'),
-    selectorFragments: ['.button-variant-primary', ':active'],
+    // A Button variant names its pressed fill; the shared `:active` rule paints it
+    // (`button-styles.test.ts` pins that rule).
+    selectorFragments: ['.button-variant-primary'],
+    property: '--_cinder-button-face-pressed',
   },
   {
     name: 'primary FloatingAction',
     css: loadCss('../../../floating-action/src/components/floating-action/floating-action.css'),
     selectorFragments: ["[data-cinder-variant='primary']", ':active'],
+    property: 'background',
   },
 ] as const;
 
 describe('pressed-fill accent wiring', () => {
-  for (const { name, css, selectorFragments } of cases) {
+  for (const { name, css, selectorFragments, property } of cases) {
     test(`${name} :active uses --cinder-accent-solid-active-on-fill (AA-safe pressed label)`, () => {
       const rule = findRuleContaining(css, [...selectorFragments]);
       expect(rule, `could not find the pressed (:active) primary rule for ${name}`).toBeDefined();
 
-      const background = backgroundOf(rule);
+      const background = valueOf(rule, property);
       // Must use the AA-safe on-fill token. The general --cinder-accent-solid-active
       // would drop the dark-ink label below 4.5:1 on the darker light accent.
       expect(background, `${name} pressed fill must use the on-fill accent token`).toBe(

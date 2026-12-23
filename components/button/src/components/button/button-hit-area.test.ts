@@ -5,10 +5,14 @@
  * the CSS and token shapes.
  */
 import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
+import { setupHappyDom } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { parse, type Rule } from 'postcss';
 
-import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import { collapseSelector, declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+
+setupHappyDom();
 
 const buttonCss = await Bun.file(new URL('./button.css', import.meta.url)).text();
 const tokens = await Bun.file(
@@ -29,6 +33,11 @@ const paddingToken = (axis: 'x' | 'y', size: string): number => {
   if (match === null) throw new Error(`no ${axis} padding token for ${size}`);
   return rem(match[1] as string);
 };
+
+const sizeValue = (size: keyof typeof CONTROL_SIZE_NAMES, name: string): string | undefined =>
+  declarationsFor(buttonCss, `.cinder-button.button-size-${CONTROL_SIZE_NAMES[size]}`).get(
+    `--_cinder-button-${name}`,
+  );
 
 describe('button proportions', () => {
   test('sm side padding is space-3 and md is space-4', () => {
@@ -59,12 +68,11 @@ describe('coarse pointer hit area', () => {
   });
 
   test('the layout box keeps the painted height of each size', () => {
+    expect(coarse).toMatch(
+      /\[data-cinder-hit-target='44'\]\[class\*='button-size-'\]\s*\{\s*min-height:\s*var\(--_cinder-button-painted-height\);/,
+    );
     for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
-      expect(coarse).toMatch(
-        new RegExp(
-          `\\.button-size-${CONTROL_SIZE_NAMES[size]}\\s*\\{\\s*min-height:\\s*var\\(--_cinder-painted-height-${size}\\);`,
-        ),
-      );
+      expect(sizeValue(size, 'painted-height')).toBe(`var(--_cinder-painted-height-${size})`);
     }
     expect(coarse).not.toContain('min-height: var(--cinder-touch-target-min)');
     expect(coarse).not.toContain('border:');
@@ -76,25 +84,70 @@ describe('an icon passed as the button’s own child', () => {
   test('is sized by the button size step, so a bare 24px icon does not stretch the button', () => {
     // A split button's caret (the trigger drawn as a Button) keeps its own size.
     const direct = '> svg:not\\(\\.cinder-dropdown-trigger__caret\\)';
-    expect(buttonCss).toMatch(new RegExp(`\\.cinder-button ${direct} \\{`));
-    expect(buttonCss).toMatch(new RegExp(`\\.button-size-small ${direct} \\{[^}]*0\\.875rem`));
-    expect(buttonCss).toMatch(new RegExp(`\\.button-size-extra-small ${direct} \\{[^}]*0\\.75rem`));
-    expect(buttonCss).toMatch(new RegExp(`\\.button-size-large ${direct} \\{[^}]*1\\.25rem`));
+    expect(buttonCss).toMatch(
+      new RegExp(
+        `\\.cinder-button ${direct} \\{[^}]*inline-size: var\\(--_cinder-button-glyph, 1rem\\);`,
+      ),
+    );
+    expect((['xs', 'sm', 'md', 'lg'] as const).map((size) => sizeValue(size, 'glyph'))).toEqual([
+      '0.75rem',
+      '0.875rem',
+      '1rem',
+      '1.25rem',
+    ]);
   });
 });
 
 describe('adjacent compact icon-only header buttons on a coarse pointer (COR-2388)', () => {
-  const COMPACT =
-    ".cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]";
+  // The rules list each neighbour bare and wrapped in a Tooltip's span, so match real markup
+  // against them: the last rule that matches wins, as it does in a browser.
+  const compact = (iconOnly: boolean): HTMLElement => {
+    const button = document.createElement('button');
+    button.className = 'cinder-button';
+    button.dataset['cinderHitTarget'] = '44';
+    button.dataset['cinderCompact'] = '';
+    if (iconOnly) button.dataset['cinderIconOnly'] = '';
+    return button;
+  };
+  const wrapped = (button: HTMLElement): HTMLElement => {
+    const span = document.createElement('span');
+    span.className = 'cinder-tooltip-wrapper';
+    span.append(button);
+    return span;
+  };
+  const pairMargin = (first: HTMLElement, second: HTMLElement): string | undefined => {
+    const row = document.createElement('div');
+    row.append(first, second);
+    const button = second.matches('button') ? second : second.querySelector('button')!;
+    let margin: string | undefined;
+    parse(buttonCss).walkDecls('margin-inline-start', (declaration) => {
+      const rule = declaration.parent as Rule;
+      if (
+        rule.selector.includes('data-cinder-compact') &&
+        button.matches(collapseSelector(rule.selector))
+      ) {
+        margin = declaration.value.replaceAll(/\s+/g, '');
+      }
+    });
+    return margin;
+  };
+  const BOTH_REACHES =
+    'calc(var(--cinder-touch-target-min)-var(--_cinder-compact-control-height)-var(--cinder-space-2))';
+  const ONE_REACH =
+    'calc((var(--cinder-touch-target-min)-var(--_cinder-compact-control-height))/2-var(--cinder-space-2))';
+  const placements: Array<[string, typeof wrapped, typeof wrapped]> = [
+    ['bare, bare', (button) => button, (button) => button],
+    ['wrapped, wrapped', wrapped, wrapped],
+    ['bare, wrapped', (button) => button, wrapped],
+    ['wrapped, bare', wrapped, (button) => button],
+  ];
 
   test('the gap holds both 44px hit-area extensions, and the drawn size stays 24px', () => {
-    const next = declarationsFor(buttonCss, `${COMPACT} + ${COMPACT}`);
     // Header actions are spaced by space-2 (8px); the margin tops the pitch up so the two
     // extensions, (44 - 24) / 2 on each side of each button, do not overlap.
-    // The formatter breaks the calc over lines, so compare it with its whitespace removed.
-    expect(next.get('margin-inline-start')?.replaceAll(/\s+/g, '')).toBe(
-      'calc(var(--cinder-touch-target-min)-var(--_cinder-compact-control-height)-var(--cinder-space-2))',
-    );
+    for (const [name, first, second] of placements) {
+      expect(pairMargin(first(compact(true)), second(compact(true))), name).toBe(BOTH_REACHES);
+    }
     // Evaluate the margin with the real tokens: the gap and the margin together must hold both
     // extensions, (touch - drawn) / 2 past each button's face.
     const foundation = readFileSync(
@@ -110,30 +163,19 @@ describe('adjacent compact icon-only header buttons on a coarse pointer (COR-238
     const margin = touch - drawn - gap;
     expect(margin).toBeGreaterThan(0);
     expect(gap + margin).toBeGreaterThanOrEqual(touch - drawn);
-    // A Tooltip puts its button in a wrapper span, so neighbours there are the wrappers.
-    expect(buttonCss).toContain('.cinder-tooltip-wrapper:has(');
     // The visible button keeps its drawn size.
-    expect(declarationsFor(buttonCss, COMPACT).get('min-width')).toBe(
-      'var(--_cinder-compact-control-height)',
-    );
+    expect(
+      declarationsFor(buttonCss, '.cinder-button[data-cinder-compact][data-cinder-icon-only]').get(
+        'min-width',
+      ),
+    ).toBe('var(--_cinder-compact-control-height)');
   });
 
   test('a compact icon-only button beside any other compact button steps away by 2px, in either order', () => {
-    const TEXT =
-      ".cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only])";
-    const WRAPPER = '.cinder-tooltip-wrapper';
-    const selectors = [
-      `${COMPACT} + ${TEXT}`,
-      `${TEXT} + ${COMPACT}`,
-      `${WRAPPER}:has( > ${COMPACT} ) + ${WRAPPER} > ${TEXT}`,
-      // The formatter breaks the :not() inside :has() over lines.
-      `${WRAPPER}:has( > ${TEXT.replace(':not([data-cinder-icon-only])', ':not( [data-cinder-icon-only] )')} ) + ${WRAPPER} > ${COMPACT}`,
-    ];
-    for (const selector of selectors) {
-      const margin = declarationsFor(buttonCss, selector).get('margin-inline-start');
-      expect(margin?.replaceAll(/\s+/g, ''), selector).toBe(
-        'calc((var(--cinder-touch-target-min)-var(--_cinder-compact-control-height))/2-var(--cinder-space-2))',
-      );
+    for (const [name, first, second] of placements) {
+      expect(pairMargin(first(compact(true)), second(compact(false))), name).toBe(ONE_REACH);
+      expect(pairMargin(first(compact(false)), second(compact(true))), name).toBe(ONE_REACH);
+      expect(pairMargin(first(compact(false)), second(compact(false))), name).toBeUndefined();
     }
     // 44 and 24: the icon-only button reaches 10px past its face, the header gap is 8px.
     const foundation = readFileSync(

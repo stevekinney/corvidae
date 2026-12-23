@@ -2107,27 +2107,6 @@ describe('CSS snapshot', () => {
     expect(css).not.toMatch(/:\s*#[0-9a-fA-F]{3,6}/);
     expect(css).not.toMatch(/:\s*rgb\(/);
   });
-
-  test('CSS sidecar imports composed primitive styles', () => {
-    const { readFileSync } = require('node:fs');
-    const css = readFileSync(
-      new URL(
-        '../../../../run-step-timeline/src/components/run-step-timeline/run-step-timeline.css',
-        import.meta.url,
-      ).pathname,
-      'utf8',
-    ) as string;
-
-    expect(css).toContain("@import '@lostgradient/badge/components/badge/badge.css';");
-    expect(css).toContain(
-      "@import '@lostgradient/collapsible/components/collapsible/collapsible.css';",
-    );
-    expect(css).toContain("@import '@lostgradient/link/components/link/link.css';");
-    expect(css).toContain("@import '@lostgradient/progress/components/progress/progress.css';");
-    expect(css).toContain(
-      "@import '@lostgradient/status-dot/components/status-dot/status-dot.css';",
-    );
-  });
 });
 
 // ---------------------------------------------------------------------------

@@ -32,6 +32,7 @@
     InvocationRuleOption,
     InvocationRuleValueChoice,
   } from './invocation-rule-builder.types.ts';
+  import './invocation-rule-builder.css';
 
   /**
    * Fixed operator vocabulary for conditions-only mode (`mode="conditions"`).

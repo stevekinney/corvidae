@@ -5,8 +5,6 @@ import { readFileSync } from 'node:fs';
 import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
-import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
-
 setupHappyDom();
 
 const { cleanup, render, fireEvent, waitFor } = await import('@testing-library/svelte');
@@ -27,18 +25,11 @@ afterEach(() => {
 });
 
 describe('Checkbox', () => {
-  test('keeps intrinsic layout when all component styles load FormField later', () => {
+  test('keeps intrinsic layout whichever of its and FormField styles load last', () => {
     const checkboxStyles = readFileSync(
       new URL('../../../../checkbox/src/components/checkbox/checkbox.css', import.meta.url),
       'utf8',
     );
-    const allStyles = readFileSync(
-      new URL('../../../../core/src/styles/components.css', import.meta.url),
-      'utf8',
-    );
-    const checkboxAt = componentStylesheetImportIndex(allStyles, 'checkbox');
-    expect(checkboxAt).toBeGreaterThan(-1);
-    expect(checkboxAt).toBeLessThan(componentStylesheetImportIndex(allStyles, 'form-field'));
     expect(checkboxStyles).toContain('.cinder-checkbox-field.cinder-form-field');
     expect(checkboxStyles).toMatch(
       /\.cinder-checkbox-field\.cinder-form-field\s*\{[\s\S]*flex-direction:\s*row;/,

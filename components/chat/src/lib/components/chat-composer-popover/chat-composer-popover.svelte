@@ -31,6 +31,7 @@
     ChatComposerPopoverSelection,
     ChatComposerPopoverTriggerMatch,
   } from './chat-composer-popover.types.ts';
+  import './chat-composer-popover.css';
 
   let {
     id,

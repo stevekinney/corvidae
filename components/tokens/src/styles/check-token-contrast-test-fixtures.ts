@@ -40,11 +40,6 @@ export const warningBorder = readOklchToken('--cinder-status-warning-border');
 export const dangerBorder = readOklchToken('--cinder-status-danger-border');
 export const dangerHover = readOklchToken('--cinder-status-danger-solid-hover');
 export const dangerActive = readOklchToken('--cinder-status-danger-solid-active');
-export const infoHover = readOklchToken('--cinder-status-info-solid-hover');
-export const infoActive = readOklchToken('--cinder-status-info-solid-active');
-export const successHover = readOklchToken('--cinder-status-success-solid-hover');
-export const successActive = readOklchToken('--cinder-status-success-solid-active');
-export const warningHover = readOklchToken('--cinder-status-warning-solid-hover');
 export const warningActive = readOklchToken('--cinder-status-warning-solid-active');
 export const bg = readOklchToken('--cinder-surface-canvas');
 export const surface = readOklchToken('--cinder-surface');
@@ -70,7 +65,6 @@ export const borderContrast = readTranslucentToken('--cinder-border-contrast', {
 export const borderContrastHover = readTranslucentToken('--cinder-border-contrast-hover');
 export const opacityDisabled = readNumberToken('--cinder-opacity-disabled');
 export const opacityMuted = readNumberToken('--cinder-opacity-muted');
-export const opacityFaint = readNumberToken('--cinder-opacity-faint');
 export const chartSeries = Array.from({ length: 8 }, (_, i) =>
   readOklchToken(`--cinder-chart-series-${i + 1}`),
 );

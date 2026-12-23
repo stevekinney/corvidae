@@ -13,6 +13,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { FindBarProps } from './find-bar.types.ts';
+  import './find-bar.css';
   let {
     value = $bindable(''),
     matchCount = $bindable(null),

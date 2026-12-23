@@ -18,6 +18,7 @@
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ErrorStateProps } from './error-state.types.ts';
+  import './error-state.css';
 
   let {
     title,

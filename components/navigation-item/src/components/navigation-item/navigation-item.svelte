@@ -8,6 +8,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { NavigationItemProps } from './navigation-item.types.ts';
   import { rowDividerAttachment } from '@lostgradient/foundation/utilities/row-divider.ts';
+  import '@lostgradient/foundation/components/_row-item.css';
+  import './navigation-item.css';
 
   // `href` and `onclick` are destructured explicitly because they drive the link-vs-button
   // discriminant and are handled by the internal `handleClick` wrapper.

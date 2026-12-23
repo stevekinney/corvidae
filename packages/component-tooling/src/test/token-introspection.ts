@@ -69,8 +69,10 @@ export function readRootTokenValues(css: string): Map<string, string> {
   const values = new Map<string, string>();
   let found = false;
 
-  root.walkRules(':root', (rule) => {
-    if (found || rule.parent?.type !== 'root') return undefined;
+  // The themed tokens share one `:root, [data-theme='dark'], [data-theme='light']` rule, so every
+  // top-level rule that names bare `:root` declares its tokens.
+  root.walkRules((rule) => {
+    if (rule.parent?.type !== 'root' || !rule.selectors.includes(':root')) return;
     found = true;
 
     for (const node of rule.nodes) {
@@ -81,8 +83,6 @@ export function readRootTokenValues(css: string): Map<string, string> {
         values.set(node.prop, node.value);
       }
     }
-
-    return false;
   });
 
   if (!found) {

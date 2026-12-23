@@ -7,6 +7,7 @@
   import { Button, GitBranch, Tooltip } from '@lostgradient/cinder';
   import { watchGlyph } from '../message/fit-line-labels.ts';
   import type { ChatBranchActionProps } from './chat-branch-action.types.ts';
+  import './chat-usage.css';
 
   let {
     messageId,

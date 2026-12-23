@@ -1,4 +1,3 @@
-import './image-compare.css';
 import ImageCompare from './image-compare.svelte';
 
 export default ImageCompare;

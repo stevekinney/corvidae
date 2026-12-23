@@ -9,6 +9,7 @@
   import { focusFirstProblem, PROBLEM_SELECTOR } from './focus-first-problem.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import './form.css';
 
   let {
     onSubmit,

@@ -5,6 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { TransferCurveProps } from './transfer-curve.types.ts';
+  import './transfer-curve.css';
   let {
     start,
     end,

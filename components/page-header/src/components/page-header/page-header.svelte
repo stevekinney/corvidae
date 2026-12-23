@@ -23,6 +23,7 @@
   import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import type { PageHeaderOverflowAction, PageHeaderProps } from './page-header.types.ts';
+  import './page-header.css';
 
   const headerId = $props.id();
   const createReasonId = `${headerId}-create-reason`;

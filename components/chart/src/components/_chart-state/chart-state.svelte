@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
+  import './chart-state.css';
 
   let {
     kind,

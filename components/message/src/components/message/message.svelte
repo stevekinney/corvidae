@@ -15,6 +15,7 @@
 <script lang="ts">
   import type { MessageProps } from './message.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './message.css';
 
   let {
     role,

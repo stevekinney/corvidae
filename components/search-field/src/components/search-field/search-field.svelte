@@ -12,6 +12,7 @@
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { default as Input } from '@lostgradient/input/components/input/index.ts';
+  import './search-field.css';
 
   let {
     id,

@@ -41,6 +41,8 @@
     MenuBarSubmenu,
     MenuBarSubmenuEntry,
   } from './menu-bar.types.ts';
+  import '@lostgradient/dropdown/components/dropdown/dropdown.css';
+  import './menu-bar.css';
 
   type RestSafeProps = MenuBarProps & {
     role?: string;

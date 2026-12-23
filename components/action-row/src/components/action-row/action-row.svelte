@@ -10,6 +10,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ActionRowProps } from './action-row.types.ts';
+  import './action-row.css';
 
   let {
     selected = false,

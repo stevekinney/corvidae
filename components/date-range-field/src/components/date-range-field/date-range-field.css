@@ -1,8 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/calendar/components/calendar/calendar.css';
-@import '@lostgradient/grid/components/grid/grid.css';
-@import '@lostgradient/input/components/input/input.css';
-@import '@lostgradient/popover/components/popover/popover.css';
 
 @layer cinder.components {
   @media (any-pointer: coarse) {
@@ -154,7 +150,7 @@
     display: block;
     width: 100%;
     min-height: var(--cinder-control-height-md);
-    padding: var(--cinder-space-1-5) var(--cinder-space-3);
+    padding: var(--cinder-space-1) var(--cinder-space-3);
     font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);

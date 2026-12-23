@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { CodeLocationProps } from './code-location.types.ts';
+  import './code-location.css';
 
   let {
     file,

@@ -13,6 +13,7 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './checkbox-group.css';
 
   const groupId = $props.id();
 

@@ -167,20 +167,20 @@ test.describe('motion contexts', () => {
   test('a reduced-motion edit stays in that context; a mode-independent edit reaches both modes', async ({
     page,
   }) => {
-    await select(page, 'motion.slow');
-    await field(page, 'motion.slow').fill('333');
+    await select(page, 'motion.moderate');
+    await field(page, 'motion.moderate').fill('333');
     await apply(page).click();
-    await expect.poll(() => frameVar(page, '--cinder-duration-slow')).toBe('333ms');
+    await expect.poll(() => frameVar(page, '--cinder-duration-moderate')).toBe('333ms');
     await selectContext(page, { colorMode: 'dark', motion: 'default' });
-    await expect.poll(() => frameVar(page, '--cinder-duration-slow')).toBe('333ms');
+    await expect.poll(() => frameVar(page, '--cinder-duration-moderate')).toBe('333ms');
 
     await selectContext(page, { colorMode: 'light', motion: 'reduced' });
     await page.getByLabel('Apply to', { exact: true }).selectOption('motion-mode');
-    await field(page, 'motion.slow').fill('5');
+    await field(page, 'motion.moderate').fill('5');
     await apply(page).click();
-    await expect.poll(() => frameVar(page, '--cinder-duration-slow')).toBe('5ms');
+    await expect.poll(() => frameVar(page, '--cinder-duration-moderate')).toBe('5ms');
     await selectContext(page, { colorMode: 'light', motion: 'default' });
-    await expect.poll(() => frameVar(page, '--cinder-duration-slow')).toBe('333ms');
+    await expect.poll(() => frameVar(page, '--cinder-duration-moderate')).toBe('333ms');
   });
 });
 
@@ -236,7 +236,9 @@ test.describe('scale presets', () => {
     await expect(proposal(page)).toContainText('Shared (all modes)');
     await expect(proposal(page).locator('tbody tr')).toHaveCount(19);
     await expect(proposal(page)).toContainText('0.1875rem');
-    await expect(page.getByTestId('proposal-spacing-dependents')).toContainText('gap.inline');
+    await expect(page.getByTestId('proposal-spacing-dependents')).toContainText(
+      'stacked-sections.gap',
+    );
     // Previewing Compact changes the frame alone. A fresh tab reads the saved draft.
     await expect.poll(() => frameVar(page, '--cinder-space-4')).toBe('0.75rem');
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();

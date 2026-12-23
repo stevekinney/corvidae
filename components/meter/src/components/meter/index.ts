@@ -1,4 +1,3 @@
-import './meter.css';
 import Meter from './meter.svelte';
 
 export default Meter;

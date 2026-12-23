@@ -92,7 +92,6 @@ describe('GridList', () => {
 
   test('linked items lift on hover via :has()', async () => {
     const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
-    expect(css).toContain("@import '@lostgradient/grid/components/grid/grid.css';");
     expect(css).not.toContain('grid-template-columns');
     expect(css).toMatch(
       /\.cinder-grid-list__item:has\(\.cinder-grid-list__link:hover\)\s*\{[\s\S]*?box-shadow:\s*var\(--cinder-shadow-md\)/,
@@ -126,10 +125,5 @@ describe('GridList selection checkbox', () => {
     const start = css.indexOf('.cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {');
     const rule = css.slice(start, css.indexOf('}', start));
     expect(rule).toContain('background: var(--cinder-accent-soft-background)');
-  });
-
-  test('the sidecar brings the checkbox styles the item draws', async () => {
-    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
-    expect(css).toContain("@import '@lostgradient/checkbox/components/checkbox/checkbox.css';");
   });
 });

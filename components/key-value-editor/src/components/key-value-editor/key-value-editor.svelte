@@ -9,6 +9,9 @@
   import { default as Input } from '@lostgradient/input/components/input/index.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { KeyValueEditorProps, KeyValueEntry } from './key-value-editor.types.ts';
+  import '@lostgradient/button/components/button/button.css';
+  import '@lostgradient/input/components/input/input.css';
+  import './key-value-editor.css';
   let {
     entries = $bindable([]),
     onValueChange,

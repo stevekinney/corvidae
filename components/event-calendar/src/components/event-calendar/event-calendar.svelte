@@ -34,6 +34,7 @@
     placeEvents,
     type EventCalendarDayEntry,
   } from './event-calendar-days.ts';
+  import './event-calendar.css';
 
   type EventCalendarCell = {
     iso: string;

@@ -11,6 +11,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { DividerProps } from './divider.types.ts';
+  import './divider.css';
 
   let {
     class: customClassName,

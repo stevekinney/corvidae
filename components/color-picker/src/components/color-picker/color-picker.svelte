@@ -28,6 +28,7 @@
     parseToHsla,
     type Hsla,
   } from './color-picker.utilities.ts';
+  import './color-picker.css';
 
   const pickerId = $props.id();
 

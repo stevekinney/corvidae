@@ -131,7 +131,9 @@ function statusPairings(): ContrastPairing[] {
       background: `${prefix}-background`,
       description: `${status} status text on its background`,
     });
-    for (const state of ['solid', 'solid-hover', 'solid-active'] as const) {
+    // Only a danger fill is a control's (Button), so only it has hover and pressed steps.
+    const states = status === 'danger' ? ['solid', 'solid-hover', 'solid-active'] : ['solid'];
+    for (const state of states) {
       pairings.push({
         id: `status:${status}:contrast:${state}`,
         ...text('status'),

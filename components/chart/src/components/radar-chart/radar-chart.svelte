@@ -32,6 +32,7 @@
     vertexPoint,
   } from './radar-chart-geometry.ts';
   import type { RadarChartProps } from './radar-chart.types.ts';
+  import './radar-chart.css';
 
   const DASH_PATTERNS = ['none', '6 3', '2 3'] as const;
   const MISSING_VALUE = '—';

@@ -5,6 +5,7 @@
   import TableHeader from '@lostgradient/table/components/table-header/table-header.svelte';
   import TableRow from '@lostgradient/table/components/table-row/table-row.svelte';
   import TableRoot from '@lostgradient/table/components/table/table.svelte';
+  import './chart-data-table.css';
 
   type ChartDataTableRow = { id: string; header: string; cells: string[] };
 

@@ -139,6 +139,7 @@
   import ChatArtifactLayout from '../artifact/chat-artifact-layout.svelte';
   import ArtifactViewer from '../artifact/artifact-viewer.svelte';
   import type { ResolvedChatArtifact } from '../artifact/artifact-viewer.types.ts';
+  import '@lostgradient/foundation/components/_scroll-fade.css';
 
   const noopAttachment: Attachment<HTMLElement> = () => {};
   type ChatMessageRenderRow = Extract<ChatRenderRow, { type: 'message' }>;

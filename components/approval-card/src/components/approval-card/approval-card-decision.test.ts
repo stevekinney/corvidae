@@ -964,7 +964,7 @@ describe('ApprovalCard decision layout stylesheet', () => {
       /@container \(inline-size < 32rem\) \{[^}]*\.cinder-approval-card__input-toggle \{\s*align-items:\s*center;/s,
     );
     expect(css).toMatch(
-      /\.cinder-approval-card__input-toggle,\s*\.cinder-approval-card__said-toggle\s*\{[\s\S]*?padding-block:\s*var\(--cinder-space-0-5\);/,
+      /\n  \.cinder-approval-card__said-toggle \{\s*padding-block:\s*var\(--cinder-space-0-5\);/,
     );
     // No negative margin pulls the status row up: the toggles are painted at text height.
     expect(css).not.toMatch(/__why ~ \.cinder-approval-card__decision-tools/);
@@ -1021,9 +1021,6 @@ describe('ApprovalCard decision layout stylesheet', () => {
       ' ',
     );
     // The card aggregates DescriptionList's styles, so its grid variant lays the pairs out.
-    expect(css).toContain(
-      "@import '@lostgradient/description-list/components/description-list/description-list.css';",
-    );
     const list = /\.cinder-approval-card__input-list \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(list).not.toMatch(/padding-inline|margin-inline-start|border|background/);
     expect(css).toContain(
