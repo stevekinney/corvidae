@@ -66,7 +66,7 @@ function recording(failures: readonly (() => Response)[] = [], script: VendorScr
   const serve = servingScripts(Array.from({ length: 8 }, () => script));
   const queue = [...failures];
   const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    bodies.push((await new Request(input, init).json()) as Record<string, unknown>);
     return queue.shift()?.() ?? serve(input, init);
   };
   return { bodies, fetch };
@@ -212,7 +212,13 @@ describe('zdr from the definition', () => {
         const direct = recording();
         await call(mode, { model: MODEL, apiKey: 'sk-or-test', fetch: direct.fetch, zdr: true });
         const { bodies, fetch } = recording();
-        const configuration = { model: MODEL, apiKey: 'sk-or-test', fetch, zdr };
+        const configuration = {
+          provider: 'openrouter',
+          model: MODEL,
+          apiKey: 'sk-or-test',
+          fetch,
+          zdr,
+        };
 
         await (mode === 'whole'
           ? definition.generate(configuration, plugin)(context())
@@ -225,10 +231,12 @@ describe('zdr from the definition', () => {
 
   it('reads a zdr the configuration only inherits', async () => {
     const { bodies, fetch } = recording();
-    const configuration = Object.assign(
-      Object.create({ zdr: true }) as { model: string; zdr?: boolean },
-      { model: MODEL, apiKey: 'sk-or-test', fetch },
-    );
+    const configuration = Object.assign(Object.create({ zdr: true }) as { zdr?: boolean }, {
+      provider: 'openrouter',
+      model: MODEL,
+      apiKey: 'sk-or-test',
+      fetch,
+    });
 
     await definition.generate(configuration, undefined)(context());
 

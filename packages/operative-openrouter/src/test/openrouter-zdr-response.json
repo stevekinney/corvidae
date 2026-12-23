@@ -9,12 +9,8 @@
           "completion": "0.00000192"
         },
         "architecture": {
-          "input_modalities": [
-            "text"
-          ],
-          "output_modalities": [
-            "text"
-          ]
+          "input_modalities": ["text"],
+          "output_modalities": ["text"]
         },
         "supported_parameters": [
           "frequency_penalty",
@@ -44,14 +40,8 @@
           "completion": "0.0000044"
         },
         "architecture": {
-          "input_modalities": [
-            "text",
-            "image",
-            "video"
-          ],
-          "output_modalities": [
-            "text"
-          ]
+          "input_modalities": ["text", "image", "video"],
+          "output_modalities": ["text"]
         },
         "supported_parameters": [
           "frequency_penalty",
@@ -86,15 +76,8 @@
           "completion": "0.00004"
         },
         "architecture": {
-          "input_modalities": [
-            "file",
-            "image",
-            "text",
-            "audio"
-          ],
-          "output_modalities": [
-            "text"
-          ]
+          "input_modalities": ["file", "image", "text", "audio"],
+          "output_modalities": ["text"]
         },
         "supported_parameters": [
           "include_reasoning",
@@ -118,14 +101,8 @@
           "completion": "0.00002"
         },
         "architecture": {
-          "input_modalities": [
-            "text",
-            "image",
-            "file"
-          ],
-          "output_modalities": [
-            "text"
-          ]
+          "input_modalities": ["text", "image", "file"],
+          "output_modalities": ["text"]
         },
         "supported_parameters": [
           "include_reasoning",

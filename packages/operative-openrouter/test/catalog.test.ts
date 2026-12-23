@@ -173,7 +173,7 @@ describe('fetchOpenRouterRows with zdr', () => {
 
     // gpt-6.3-astra has only Safety Retention endpoints, and claude-opus-5.6 none on the list.
     expect(rows.map((row) => row.model)).toEqual(['z-ai/glm-5', 'z-ai/glm-5.4']);
-    expect(requests.map((request) => request.url).sort()).toEqual([
+    expect(requests.map((request) => request.url).toSorted()).toEqual([
       'https://openrouter.ai/api/v1/endpoints/zdr',
       'https://openrouter.ai/api/v1/models',
     ]);
@@ -292,7 +292,8 @@ describe('fetchOpenRouterRows with zdr', () => {
     await requested;
     controller.abort();
 
-    expect((await pending).reason).toBe('aborted');
+    const error = await pending;
+    expect(error.reason).toBe('aborted');
   });
 
   it('treats a malformed zdr as required', async () => {
