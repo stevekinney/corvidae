@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## Unreleased
+
+- `NavigationItem` keeps its padding and corners, and draws no line under itself, when a page loads the shared row styles after it. This also holds for every other component built on those rows.
+
 ## 0.39.0
 
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
@@ -10,7 +14,6 @@
 - The base stylesheet no longer carries the styles only Cinder's components use, such as input frames and option rows. Each component brings what it needs. `_control-item.css` is gone.
 - Breaking: these tokens, which nothing read, are gone: `--cinder-duration-instant`, `--cinder-duration-slow`, `--cinder-ease-accelerate`, `--cinder-gap-inline`, `--cinder-opacity-faint`, `--cinder-status-danger-muted`, `--cinder-status-danger-subtle`, `--cinder-status-info-muted`, `--cinder-status-info-solid-active`, `--cinder-status-info-solid-hover`, `--cinder-status-info-subtle`, `--cinder-status-success-muted`, `--cinder-status-success-solid-active`, `--cinder-status-success-solid-hover`, `--cinder-status-success-subtle`, `--cinder-status-warning-muted`, `--cinder-status-warning-solid-hover`, `--cinder-status-warning-subtle`, `--cinder-tracking-normal`.
 - Table writes the form it stacks into on `<table data-cinder-stack-form>` in server HTML, so a narrow table has its final layout before scripts run.
-- `NavigationItem` keeps its padding and corners, and draws no line under itself, when a page loads the shared row styles after it. This also holds for every other component built on those rows.
 - A component's stylesheet now loads after those of the components it is built from, so its own overrides apply however a page imports them. Styles that were written but lost to load order now show: ShortcutField's Clear shares the field's corner, FilterBar's search icon is tinted while a query is active, DateRangeField's calendar button has its border, and ListDetail's divider is one pixel wide.
 - A pressed icon-only ghost `Button` shows its pressed fill while hovered, and an icon-only `ghost-danger` one hides its border under the focus ring, as every other variant does. Two compact icon-only buttons, one in a Tooltip and one not, no longer overlap their touch targets.
 - A `flush` ghost button keeps its word on one line inside a `Banner` and any other container that fits its content. It no longer wraps a word such as "Dismiss" one letter early, or leaves a gap at the end of a wide banner.
