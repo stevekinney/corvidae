@@ -264,7 +264,8 @@ describe('Chat focus-ring recipes', () => {
       (rule) => !isUnderForcedColors(rule),
     );
     expect(declarationValue(ring!, 'outline')).toBe(TRANSPARENT_OUTLINE);
-    expect(declarationValue(ring!, 'box-shadow')).toContain('var(--cinder-ring-color)');
+    expect(declarationValue(ring!, 'box-shadow')).toContain('var(--_cinder-button-ring)');
+    expect(buttonCss).toContain('--_cinder-button-ring: var(--cinder-ring-color);');
     const forced = findRules(buttonCss, '.cinder-button:focus-visible').find((rule) =>
       isUnderForcedColors(rule),
     );

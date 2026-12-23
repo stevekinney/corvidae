@@ -814,7 +814,8 @@ describe('Skeleton grouped variant', () => {
       new URL('../../../../button/src/components/button/button.css', import.meta.url),
       'utf8',
     );
-    expect(button).toContain('min-height: var(--_cinder-painted-height-sm);');
+    expect(button).toContain('min-height: var(--_cinder-button-painted-height);');
+    expect(button).toContain('--_cinder-button-painted-height: var(--_cinder-painted-height-sm);');
     // The row measures its own width at GroupedListItem's threshold, never the viewport's.
     expect(css).toMatch(
       /@container cinder-skeleton-grouped-row \(width < 26rem\) \{ \.cinder-skeleton-grouped-row--action > \.cinder-skeleton-grouped-content \{ flex-wrap: wrap; \}/,

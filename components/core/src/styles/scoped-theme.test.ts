@@ -129,10 +129,10 @@ describe('scoped theme tokens', () => {
     expect(drawerCss).toContain('border-block-start-color: var(--cinder-border-muted);');
     expect(drawerCss).toContain('color: var(--cinder-text-default);');
     expect(drawerCss).toContain('color: var(--cinder-text-muted);');
-    expect(buttonCss).toContain('background: var(--cinder-accent-solid);');
-    expect(buttonCss).toContain('color: var(--cinder-accent-contrast);');
-    expect(buttonCss).toContain('background: var(--cinder-status-danger-solid);');
-    expect(buttonCss).toContain('color: var(--cinder-status-danger-contrast);');
+    expect(buttonCss).toContain('--_cinder-button-face: var(--cinder-accent-solid);');
+    expect(buttonCss).toContain('--_cinder-button-text: var(--cinder-accent-contrast);');
+    expect(buttonCss).toContain('--_cinder-button-face: var(--cinder-status-danger-solid);');
+    expect(buttonCss).toContain('--_cinder-button-text: var(--cinder-status-danger-contrast);');
     expect(buttonCss).toContain('background: var(--cinder-status-danger-background);');
     expect(buttonCss).toContain('color: var(--cinder-status-danger-text);');
     expect(buttonCss).toContain('border-color: var(--cinder-status-danger-border);');

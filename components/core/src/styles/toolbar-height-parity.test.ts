@@ -178,6 +178,10 @@ async function sizedDeclarations(row: ControlRow, size: Size): Promise<Map<strin
       : `${row.base}[data-cinder-size='${size}']`;
   const merged = new Map([
     ...(await declarations(row.path, row.base)),
+    // A Button's size rule sets private properties, which one rule for every size reads.
+    ...(row === button
+      ? await declarations(row.path, ".cinder-button[class*='button-size-']")
+      : []),
     ...(await declarations(row.path, sized)),
   ]);
   if (row.part) {
