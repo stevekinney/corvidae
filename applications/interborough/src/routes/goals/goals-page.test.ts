@@ -626,7 +626,7 @@ describe('a goal’s page', () => {
       'Created',
     ]);
     // The check once, in words, with the validator by the exact name and version beneath (COR-2124).
-    expect(facts.getByText('Contains phrase "hello"')).not.toBeNull();
+    expect(facts.getByText('Contains phrase “hello”')).not.toBeNull();
     expect(
       facts.getByText('contains-phrase', { selector: 'code' }).parentElement?.textContent?.trim(),
     ).toBe('contains-phrase version 1');
@@ -1121,7 +1121,7 @@ describe('an attempt’s verdict (COR-2124)', () => {
     );
     expect(text).toContain('EVIDENCE-SENTINEL-6d2f');
     // The check in words with its settings, and its exact name and version beneath, with no release.
-    expect(text).toContain('Contains phrase "staging fix"');
+    expect(text).toContain('Contains phrase “staging fix”');
     expect(text).toContain('contains-phrase, version 1, built in');
     expect(text).not.toContain('1.2.3');
     // The settings are not a section of their own.

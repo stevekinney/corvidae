@@ -417,7 +417,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
     expect(facts).toEqual([
       {
         term: 'Check',
-        definition: 'Contains phrase "staging fix"',
+        definition: 'Contains phrase “staging fix”',
         validator: { name: 'contains-phrase', version: '1' },
       },
       { term: 'Agent', definition: 'Assistant' },
@@ -464,7 +464,7 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
     });
     expect(facts[0]).toMatchObject({
       term: 'Check',
-      definition: 'Contains phrase "waiting for approval"',
+      definition: 'Contains phrase “waiting for approval”',
     });
     expect(facts[4]?.definition).toBe('Fri, Oct 30, 10:05\u00a0AM by anonymous:local');
   });

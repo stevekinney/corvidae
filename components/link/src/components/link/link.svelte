@@ -16,6 +16,7 @@
     variant = 'inline',
     touchTarget = false,
     external = false,
+    newTabLabel = '(opens in a new tab)',
     disabled = false,
     target,
     rel,
@@ -70,6 +71,9 @@
     return merged.length > 0 ? merged.join(' ') : undefined;
   });
 
+  // An external link that opens a new tab says so in its accessible name (WCAG technique G201).
+  const saysNewTab = $derived(external && resolvedTarget?.toLowerCase() === '_blank');
+
   const resolvedClass = $derived(classNames('cinder-link', className));
   // An unknown variant behaves as an inline link rather than a root attribute no rule matches.
   const more = $derived(variant === 'more');
@@ -112,10 +116,9 @@
     data-color={color}
     data-variant="more"
     data-cinder-touch-target={undefined}
-    ><span class="cinder-link__label">{@render children()}</span><ChevronRight
-      class="cinder-link__chevron"
-      aria-hidden="true"
-    /></a
+    ><span class="cinder-link__label">{@render children()}</span>{#if saysNewTab}<span
+        class="cinder-sr-only">{` ${newTabLabel}`}</span
+      >{/if}<ChevronRight class="cinder-link__chevron" aria-hidden="true" /></a
   >
 {:else if disabled}
   <!--
@@ -135,6 +138,21 @@
   >
     {@render children()}
   </span>
+{:else if saysNewTab}
+  <!-- A branch of its own, so an ordinary link renders its children and nothing else. -->
+  <a
+    {...rest}
+    {href}
+    {tabindex}
+    target={resolvedTarget}
+    rel={resolvedRel}
+    class={resolvedClass}
+    data-cinder-link
+    data-underline={resolvedUnderline}
+    data-color={color}
+    data-cinder-touch-target={touchTarget === true ? '' : undefined}
+    >{@render children()}<span class="cinder-sr-only">{` ${newTabLabel}`}</span></a
+  >
 {:else}
   <a
     {...rest}

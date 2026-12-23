@@ -601,7 +601,7 @@ describe('Send a test event on a saved plugin hook (COR-2183, reactions-2 matrix
     const facts = await within(item).findByTestId('hook-delivery-facts');
     const facts_copy = HOOKS_COPY.editor.deliveries.facts;
     expect(within(facts).getByText('Paged the on-call team')).toBeTruthy();
-    const link = within(facts).getByRole('link', { name: 'pager.example' });
+    const link = within(facts).getByRole('link', { name: 'pager.example (opens in a new tab)' });
     expect(link.getAttribute('href')).toBe('https://pager.example/incidents/1');
     expect(link.getAttribute('rel')).toContain('noopener');
     // The reference is an identifier: monospaced, cut only in its middle, whole in its tooltip.

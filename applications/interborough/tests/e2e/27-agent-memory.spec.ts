@@ -233,7 +233,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     );
 
     const notice = page.getByTestId('agent-memory-unavailable');
-    await expect(notice).toContainText("Release helper isn't available");
+    await expect(notice).toContainText('Release helper isn’t available');
     await expect(notice).toContainText('Memories stay readable and exportable');
     const memory = 'Release notes go out on Fridays.';
     await expect(rowOf(page, memory)).toBeVisible();

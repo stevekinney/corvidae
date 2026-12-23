@@ -1473,10 +1473,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
+    flex: none;
+    min-inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding-inline: var(--cinder-space-1);
     border: 1px solid var(--cinder-border);
-    border-radius: 50%;
+    border-radius: var(--cinder-radius-full);
     font-size: var(--cinder-text-xs);
   }
 

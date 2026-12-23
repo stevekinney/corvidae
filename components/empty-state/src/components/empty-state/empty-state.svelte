@@ -146,7 +146,9 @@
             aria-disabled={item.inertReason ? 'true' : undefined}
             aria-describedby={describedBy}
           >
-            {item.label}
+            {item.label}{#if item.external}<span class="cinder-sr-only"
+                >{` ${item.newTabLabel ?? '(opens in a new tab)'}`}</span
+              >{/if}
           </Button>
         {:else}
           <Button

@@ -536,11 +536,13 @@
   color: var(--cinder-status-success-text);
 }
 
-/* A group's header: a quiet button across the row, its name, then its count in muted words. */
+/* A group's header: a quiet button across the row, its name, then its count in muted words. It is at
+   least the 24px a pointer target needs, though its one line of text is shorter. */
 .ib-access-group__toggle {
   display: inline-flex;
   gap: var(--cinder-space-2);
   align-items: center;
+  min-block-size: var(--cinder-space-6);
   padding: 0;
   border: 0;
   background: none;
@@ -548,6 +550,11 @@
   font: inherit;
   font-weight: var(--cinder-font-medium);
   cursor: pointer;
+}
+
+/* The chevron says whether the group is open, so a long group name never squeezes it away. */
+.ib-access-group__toggle > svg {
+  flex: none;
 }
 
 .ib-access-group__count {
