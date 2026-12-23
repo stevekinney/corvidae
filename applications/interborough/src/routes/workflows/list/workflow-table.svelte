@@ -178,7 +178,7 @@
               {/if}
               {#if row.failedStep !== undefined}
                 <span class="weft-workflows-table__status-note" data-tone="danger"
-                  >Failed at {row.failedStep.label}</span
+                  >Stopped at the {row.failedStep.label} step</span
                 >
               {/if}
               {#if comparison === 'stale'}

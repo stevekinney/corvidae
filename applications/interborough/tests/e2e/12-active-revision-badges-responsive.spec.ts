@@ -27,16 +27,21 @@ test('list-row active-revision badges fit across widths and themes', async ({ pa
         page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
       await page.goto('/workflows/order-processing/runs');
-      const row = page.getByRole('row', { name: /order-processing/ }).first();
+      const row = page.locator('.weft-workflows-table tbody tr').first();
       await expect(row).toBeVisible();
       // The Revision column repeats on every row, so it is quiet: a revision that is the active one
       // draws nothing, and one that differs draws the short word "Differs", whole, in its cell.
       const revisionCell = row.locator('.weft-workflows-table__revision-cell');
-      // A phone leaves out a revision that is the active one: the run's own page has it.
+      // A phone leaves the revision to the run's own page, and says in words that it is not active.
       if (viewport.width > 375) await expect(revisionCell).toBeVisible();
+      else await expect(revisionCell).toBeHidden();
       await expect(row.getByText('Active', { exact: true })).toHaveCount(0);
       const differs = revisionCell.getByText('Differs', { exact: true });
-      if ((await differs.count()) > 0) {
+      if (viewport.width <= 375) {
+        const notActive = row.getByText('Not the active version', { exact: true });
+        await expect(notActive).toHaveCount(await differs.count());
+        if ((await differs.count()) > 0) await expect(notActive).toBeVisible();
+      } else if ((await differs.count()) > 0) {
         await expect(differs).toBeVisible();
         // One read of both boxes, so a layout shift between two reads cannot pass or fail it.
         const insideCell = await differs.first().evaluate((badge) => {

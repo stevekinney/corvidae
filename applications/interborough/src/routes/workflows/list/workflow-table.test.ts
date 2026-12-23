@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 import { Window, type DetachedWindowAPI } from 'happy-dom';
+import { flushSync } from 'svelte';
 
 import type { WorkflowSummary } from '@lostgradient/weft';
 
@@ -27,6 +28,34 @@ function happyDomAPI(): DetachedWindowAPI {
 }
 
 describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
+  test('names the workflow in words, or leads with when each run started when every row is one workflow', () => {
+    const { container, rerender } = render(WorkflowTable, { props: { rows: [summary()] } });
+    const link = () => container.querySelector<HTMLElement>('.weft-workflows-table__run-link');
+    expect(link()?.textContent).toBe('Order processing');
+    expect(link()?.title).toBe('order-processing');
+    void rerender({ rows: [summary()], oneType: true });
+    flushSync();
+    expect(link()?.textContent).toMatch(/\d{1,2}:\d{2}/);
+    expect(container.querySelector('thead')?.textContent).toContain('Started');
+  });
+
+  test('says where a failed run stopped, and hides the tag of the system’s own schedule', () => {
+    const { container } = render(WorkflowTable, {
+      props: {
+        rows: [
+          summary({ status: 'failed', failedStep: { index: 1, label: 'Charge card' } }),
+          summary({ id: 'wf_tick', tags: ['origin:system', 'schedule:tick'] }),
+          summary({ id: 'wf_person', tags: ['schedule:nightly'] }),
+        ],
+      },
+    });
+    expect(container.querySelector('.weft-workflows-table__status-note')?.textContent).toBe(
+      'Stopped at the Charge card step',
+    );
+    const tags = [...container.querySelectorAll('.weft-workflows-table__tag')];
+    expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['schedule:nightly']);
+  });
+
   test('marks only the row whose revision differs, with the whole word "Differs"', () => {
     const { getByText, queryByText } = render(WorkflowTable, {
       props: {
@@ -62,14 +91,14 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
 });
 
 describe('WorkflowTable', () => {
-  test('renders a row per workflow with status label, the type as its name, and the whole id', async () => {
+  test('renders a row per workflow with status label, the type in words as its name, and the whole id', async () => {
     const { getByText, getByRole, container } = render(WorkflowTable, {
       props: { rows: [summary({ status: 'failed', type: 'payment-failing' })] },
     });
 
     expect(getByText('Failed')).not.toBeNull();
     // The name leads the row and links to the run; the identifier is shown whole, never cut.
-    expect(getByRole('link', { name: 'payment-failing' })).not.toBeNull();
+    expect(getByRole('link', { name: 'Payment failing' })).not.toBeNull();
     expect(getByText('wf_4a9f1234567890abcdef2c10')).not.toBeNull();
     expect(container.textContent).not.toContain('…');
   });
@@ -166,7 +195,7 @@ describe('WorkflowTable', () => {
         typeCell.querySelector('.weft-workflows-table__tags') as Node,
       ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(typeCell.querySelector('a')?.textContent).toBe('payments');
+    expect(typeCell.querySelector('a')?.textContent).toBe('Payments');
   });
 
   test('renders agent-run provenance as a human link and hides its technical tag', () => {

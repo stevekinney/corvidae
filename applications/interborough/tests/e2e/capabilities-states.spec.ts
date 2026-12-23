@@ -495,10 +495,10 @@ for (const width of WIDTHS) {
       await expect(users).toContainText(copy.tool.userAsks.blocked);
       await expect(detail.getByTestId('tool-input-schema')).toContainText('Branch');
       await expect(detail.getByTestId('tool-input-schema')).toContainText('The branch to delete.');
-      // The schema is open, never a disclosure to expand (owner report, 2026-11-19).
+      // The schema is one press away under the fields (owner, 2026-12-23).
       await expect(
-        detail.getByTestId('tool-input-schema').locator('.cinder-schema-view__source'),
-      ).toContainText('"branch"');
+        detail.getByTestId('tool-input-schema').getByRole('button', { name: /JSON schema/ }),
+      ).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByTestId('tool-blocked-note')).toHaveText(
         copy.tool.blockedNote('An agent allowed Delete branch'),
       );
@@ -828,7 +828,7 @@ for (const width of WIDTHS) {
  */
 for (const width of [1920, 1280, 768, 375] as const) {
   test.describe(`/capabilities tool page, at ${width} pixels`, () => {
-    test(`a tool's page reads what it does, who can use it, then its fields beside the open schema, at ${width} pixels`, async ({
+    test(`a tool's page reads what it does, who can use it, then its fields over the closed schema, at ${width} pixels`, async ({
       page,
     }) => {
       await open(page, width, '/capabilities');
@@ -837,19 +837,10 @@ for (const width of [1920, 1280, 768, 375] as const) {
       });
       const name = await row.getAttribute('data-tool-row');
       expect(name).not.toBeNull();
-      // 4: the row carries the page's whole set, in its words and order, on one line together.
+      // The row is two quiet lines; a built-in tool says no source (owner, 2026-12-23).
       await expect(row.getByTestId('tool-row-risk')).toHaveText('Reads');
-      await expect(row.getByTestId('tool-row-asks')).toHaveText('Asks: Never');
-      await expect(row.getByTestId('tool-row-source')).toHaveText('Built in');
-      const rowBox = await readBoxes(page, {
-        risk: row.getByTestId('tool-row-risk'),
-        asks: row.getByTestId('tool-row-asks'),
-        origin: row.getByTestId('tool-row-source'),
-      });
-      for (const badge of [rowBox.asks, rowBox.origin]) {
-        expect(Math.abs(badge.y - rowBox.risk.y)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(badge.height - rowBox.risk.height)).toBeLessThanOrEqual(0.5);
-      }
+      await expect(row.getByTestId('tool-row-source')).toHaveCount(0);
+      await expect(row.locator('[data-cinder-variant]')).toHaveCount(0);
       await page.goto(`/capabilities?tool=${encodeURIComponent(name ?? '')}`);
       const detail = page.getByTestId('tool-detail');
 
@@ -879,9 +870,9 @@ for (const width of [1920, 1280, 768, 375] as const) {
       await expect(field).toContainText('Required');
       await expect(field).toContainText('text');
       await expect(field).toContainText('At least 1 character');
-      // 2: the schema is open, with nothing to expand.
-      const source = inputs.locator('.cinder-schema-view__source');
-      await expect(source).toContainText('"assetId"');
+      // 2: the schema is under the fields, closed until asked for (owner, 2026-12-23).
+      const source = inputs.getByRole('button', { name: /JSON schema/ });
+      await expect(source).toHaveAttribute('aria-expanded', 'false');
       await detail.getByTestId('tool-risk').hover();
       await expect(page.getByRole('tooltip')).toBeVisible();
       // Captured once settled, before the geometry is judged, so a miss still leaves the screens.
@@ -908,13 +899,8 @@ for (const width of [1920, 1280, 768, 375] as const) {
       }
       // 6: the field's name starts where the Inputs heading starts.
       expect(Math.abs(box.label.x - box.heading.x)).toBeLessThanOrEqual(1);
-      // 2: beside the fields from 1280, under them at 768 and below.
-      if (width >= 1280) {
-        expect(box.source.x).toBeGreaterThanOrEqual(box.fields.x + box.fields.width - 1);
-        expect(Math.abs(box.source.y - box.fields.y)).toBeLessThanOrEqual(1);
-      } else {
-        expect(box.source.y).toBeGreaterThanOrEqual(box.fields.y + box.fields.height - 1);
-      }
+      // 2: under the fields at every width.
+      expect(box.source.y).toBeGreaterThanOrEqual(box.fields.y + box.fields.height - 1);
     });
   });
 }
@@ -933,9 +919,9 @@ test.describe('/capabilities tool page, on a dark system', () => {
     const name = await row.getAttribute('data-tool-row');
     await page.goto(`/capabilities?tool=${encodeURIComponent(name ?? '')}`);
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-    const tokens = page
-      .getByTestId('tool-input-schema')
-      .locator(".cinder-schema-view__source pre.shiki span[style*='--shiki-dark']");
+    const inputs = page.getByTestId('tool-input-schema');
+    await inputs.getByRole('button', { name: /JSON schema/ }).click();
+    const tokens = inputs.locator(".cinder-schema-view__raw pre.shiki span[style*='--shiki-dark']");
     await expect(tokens.first()).toBeVisible();
     // Each token is drawn in a colour other than the light one Shiki wrote beside its dark one. Shiki
     // writes both as variables (`--shiki-light`, `--shiki-dark`), and `light-dark()` picks one.

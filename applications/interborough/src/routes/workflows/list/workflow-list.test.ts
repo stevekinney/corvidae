@@ -162,7 +162,7 @@ describe('WorkflowList', () => {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    await waitFor(() => expect(container.textContent).toContain('order-processing'));
+    await waitFor(() => expect(container.textContent).toContain('Order processing'));
     await waitFor(() => expect(container.textContent).toContain("An agent's tool call, assistant"));
     expect(
       fetchScript.calls.some(
@@ -213,7 +213,7 @@ describe('WorkflowList', () => {
     });
 
     // A cut type is also the text of its tooltip, so the name is found more than once.
-    expect(await findAllByText('order-processing')).not.toHaveLength(0);
+    expect(await findAllByText('Order processing')).not.toHaveLength(0);
   });
 
   test('rows across several types issue one active-pointer fetch per distinct type and render the comparison badges (COR-15)', async () => {
@@ -280,10 +280,10 @@ describe('WorkflowList', () => {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findAllByText('later-page-workflow')).not.toHaveLength(0);
+    expect(await findAllByText('Later page workflow')).not.toHaveLength(0);
     await fireEvent.click(getByRole('button', { name: 'Failed' }));
 
-    expect(await findAllByText('first-filtered-workflow')).not.toHaveLength(0);
+    expect(await findAllByText('First filtered workflow')).not.toHaveLength(0);
     await waitFor(() => {
       expect(latestListInput(fetchScript)).toMatchObject({ offset: 0, status: 'failed' });
     });
@@ -305,8 +305,8 @@ describe('WorkflowList', () => {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findAllByText('payment-failing')).not.toHaveLength(0);
-    expect(await findAllByText('order-processing')).not.toHaveLength(0);
+    expect(await findAllByText('Payment failing')).not.toHaveLength(0);
+    expect(await findAllByText('Order processing')).not.toHaveLength(0);
     expect(getByRole('heading', { level: 1 }).textContent).toBe('Workflow runs');
     expect(latestListInput(fetchScript)).toMatchObject({ status: 'failed' });
     expect(latestListInput(fetchScript)).not.toHaveProperty('type');
@@ -331,7 +331,7 @@ describe('WorkflowList', () => {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findAllByText('order-processing')).not.toHaveLength(0);
+    expect(await findAllByText('Order processing')).not.toHaveLength(0);
     expect(latestListInput(fetchScript)).toMatchObject({
       failedStep: 'charge-card',
       retrying: false,

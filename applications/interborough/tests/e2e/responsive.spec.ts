@@ -154,7 +154,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   // from; the row's text is clamped.
   '/agents/:agent/memory (memory open)': /Came from/,
   '/workflows': /order-processing/,
-  '/workflows/:workflow/runs': /order-processing/,
+  // The heading already names the workflow, so the marker is what only a listed run says.
+  '/workflows/:workflow/runs': /, created /,
   '/workflows/:workflow (file)': /Writes the daily digest/,
   '/workflows/:workflow (file, code tab)': /Write the digest/,
   // Only the Runs tab prints its link to the whole Runs list; its rows or its empty state follow.
@@ -206,7 +207,7 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   '/hooks/:hook': /Test event/,
   // This host's engine holds none of the Bureau's own types; the Bureau's host lists them (26-workflows).
   '/internal-workflows': /No internal workflows/,
-  '/health/runs': /order-processing/,
+  '/health/runs': /Order processing/,
   // The summary line prints once the fleet, its queues and its diagnostics have all been read.
   '/health/workers': /\d+ of \d+ connected/,
   '/health/workers (worker open)': /Last heard from/,
@@ -499,9 +500,10 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   '/health/runs': async (page) => {
     const table = page.locator('table.weft-workflows-table');
-    // The long tag is shown whole, wrapping inside its chip, at every width (stacked rows too).
+    // The long tag is shown whole, wrapping inside its chip; stacked rows leave tags to the run's page.
     const tag = table.locator('.weft-workflows-table__tag', { hasText: LONG_TAG }).first();
-    await expect(tag).toBeVisible();
+    if ((page.viewportSize()?.width ?? 1280) > 640) await expect(tag).toBeVisible();
+    else await expect(tag).toBeHidden();
   },
   // The test delivery's line opens to the tries, each of which got no answer from the address.
   '/hooks/:hook': async (page) => {

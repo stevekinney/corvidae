@@ -36,7 +36,7 @@ import { cadenceText } from './schedule-cadence-text.ts';
 import { scheduleName } from './schedule-presentation.ts';
 
 /** Why a schedule will not start, in words and in a tone. */
-export type RowReason = {
+type RowReason = {
   readonly text: string;
   /** `danger` is a workflow that is gone; `warning` is a schedule something else holds back. */
   readonly tone: 'danger' | 'warning';
@@ -98,7 +98,7 @@ export type ScheduleRow = {
   readonly reasons: readonly RowReason[];
   /** When it runs, with the other time zone when there is one. */
   readonly cadence: string;
-  /** When it runs, in the few words a phone's line holds. */
+  /** When it runs, in the few words a phone's line holds, as a fact of its own. */
   readonly phoneCadence: string;
   /** When it last fired, in milliseconds. */
   readonly lastFireAt: number | undefined;
@@ -221,6 +221,9 @@ function nextText(
   return { text: `Next ${when}` };
 }
 
+/** A cadence said as a fact of its own rather than inside a sentence. */
+const capitalized = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
 /** The row of one schedule. */
 export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowContext): ScheduleRow {
   const kind = kindOf(schedule, context.overlay);
@@ -335,7 +338,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     reasons,
     cadence: cadence.full,
     // A schedule that says "From a workflow file" says its cadence the way the file does.
-    phoneCadence: fixedInput ? cadence.file : cadence.phone,
+    phoneCadence: capitalized(fixedInput ? cadence.file : cadence.phone),
     lastFireAt: schedule.lastFireAt,
   };
 }

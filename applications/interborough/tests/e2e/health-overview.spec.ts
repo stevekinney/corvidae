@@ -425,7 +425,8 @@ test.describe('the sample world', () => {
             main.getByRole('switch', { name: 'Live updates', exact: true }),
           ).toBeVisible();
         }
-        await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(1);
+        // The list is a snapshot until Live updates is on, so nothing over it says Live.
+        await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(0);
         const runLink = table
           .locator('tbody tr')
           .first()

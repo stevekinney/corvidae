@@ -46,6 +46,13 @@
   color: var(--cinder-text-subtle);
 }
 
+/* With room to spare, a name such as "Chat with an agent" keeps to one line. */
+@container cinder-table (min-width: 56rem) {
+  .weft-workflows-table__run-name {
+    min-inline-size: 11rem;
+  }
+}
+
 /* The way to the workflow is one phrase, so it never breaks across two lines. */
 .weft-workflow-list__workflow-link {
   white-space: nowrap;

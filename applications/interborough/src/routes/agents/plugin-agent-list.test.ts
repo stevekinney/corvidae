@@ -510,7 +510,7 @@ describe('the agents list, when the host will not restart after the switch was s
 });
 
 describe('the agents list on a phone', () => {
-  test('draws no icon buttons, puts the status and identifier on line two, and gives each held-back agent its own Enable and restart in place of the group header', async () => {
+  test('draws no icon buttons or identifiers, puts the status and the count on line two, and says once why a group is held back, with one Enable and restart', async () => {
     phone();
     landAt('/agents');
     serve({
@@ -551,29 +551,22 @@ describe('the agents list on a phone', () => {
     expect(assistant?.querySelector('[data-testid="agent-memory"]')).toBeNull();
     expect(assistant?.querySelector('[data-testid="agent-new-chat"]')).toBeNull();
     expect(assistant?.querySelector('[data-testid="agent-edit"]')).toBeNull();
-    // Line one is the name only; the identifier follows the status and the count on line two.
-    expect(assistant?.querySelectorAll('[data-testid="agent-identifier"]')).toHaveLength(1);
-    expect(
-      assistant?.querySelector('.ib-agent-row__title [data-testid="agent-identifier"]'),
-    ).toBeNull();
+    // The identifier is on the agent's page.
+    expect(container.querySelector('[data-testid="agent-identifier"]')).toBeNull();
     expect(assistant?.querySelector('[data-testid="agent-needs-you"]')?.textContent).toContain(
       'Waiting on you',
     );
-    // The group header is gone; each held-back row carries the reason and its own link.
-    expect(container.querySelector('[data-testid="agents-enable"]')).toBeNull();
+    // The group says once why it is held back and has the one way on; a row says what its agent does.
+    const group = container.querySelector('[data-testid="agents-unavailable"]');
+    expect(group?.querySelector('h2')?.textContent).toMatch(/Unavailable/);
+    expect(group?.textContent).toContain('Demo');
+    expect(container.querySelectorAll('[data-testid="agents-enable"]')).toHaveLength(1);
     const helper = row(container, 'demo:release-helper');
-    expect(helper?.querySelector('[data-testid="agent-held"]')?.textContent).toBe(
-      'Plugin Demo is disabled',
-    );
-    expect(helper?.querySelector('[data-testid="agent-enable-row"]')?.textContent?.trim()).toBe(
-      'Enable and restart',
-    );
-    expect(helper?.querySelector('[data-testid="agent-identifier"]')?.textContent).toBe(
-      'demo:release-helper',
-    );
+    expect(helper?.querySelector('[data-testid="agent-description"]')?.textContent).toBeTruthy();
+    expect(helper?.querySelector('button')).toBeNull();
 
     await fireEvent.click(
-      helper?.querySelector<HTMLElement>('[data-testid="agent-enable-row"]') as HTMLElement,
+      group?.querySelector<HTMLElement>('[data-testid="agents-enable"]') as HTMLElement,
     );
     const awaited507 = await findByRole('dialog');
     expect(awaited507.textContent).toContain('Enable Demo and restart?');

@@ -75,7 +75,12 @@
       <span class="ib-goal-attempts__count">{count}</span>
     </h2>
     <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
-      <DataList items={[...rows]} key={rowKey} {statusTrack} aria-label={copy.attemptsLabel}>
+      <DataList
+        items={[...rows]}
+        key={rowKey}
+        {...statusTrack === undefined ? {} : { statusTrack }}
+        aria-label={copy.attemptsLabel}
+      >
         {#snippet children(row: AttemptRow)}
           <StackedListItem
             href={router.href(workflowDetailPath(row.runId))}

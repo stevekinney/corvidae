@@ -894,7 +894,7 @@ test.describe('the runs of a type', () => {
       // Every row is a run of this type.
       const texts = await rows.allTextContents();
       expect(texts.length).toBeGreaterThan(0);
-      for (const text of texts) expect(text).toContain('inventory-sync-sweep');
+      for (const text of texts) expect(text).toContain('Inventory sync sweep');
       await checkA11y(`the runs of a type at ${width}px`);
 
       // A row opens its run, and the run’s type links back to the type.

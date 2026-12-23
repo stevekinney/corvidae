@@ -18,7 +18,6 @@ import {
   scheduleRowOf,
   sortScheduleRows,
   typesNeedingSavedSteps,
-  type RowSegment,
   type ScheduleRow,
   type ScheduleRowContext,
 } from './schedule-row-model.ts';
@@ -102,9 +101,6 @@ function context(parts: Partial<ScheduleRowContext> = {}): ScheduleRowContext {
   };
 }
 
-const text = (segments: readonly RowSegment[]): string =>
-  segments.map((segment) => segment.map((part) => part.text).join('')).join(', ');
-
 /** Daily summary: Assistant, every day, four missed runs since Oct 30. */
 function dailySummary() {
   const summary = schedule({
@@ -123,7 +119,7 @@ function dailySummary() {
 }
 
 describe('a schedule that runs an agent', () => {
-  test('says Missed runs with a count of 4 in line one, the kind first in line two, and no provider blocker for a scripted agent', () => {
+  test('says Missed runs with a count of 4 in line one, what it runs and when in line two, and no provider blocker for a scripted agent', () => {
     const { summary, attention, overlay: bureau } = dailySummary();
     const row = scheduleRowOf(summary, context({ overlay: bureau, attention }));
     expect(row.title).toBe('Daily summary');
@@ -131,9 +127,8 @@ describe('a schedule that runs an agent', () => {
     expect(row.missedCount).toBe(4);
     expect(row.statusKey).toBe('missed');
     expect(row.blockers).toEqual([]);
-    expect(text(row.lineTwo)).toMatch(
-      /^Workflow, Chat with an agent, Assistant, Every day at \d{1,2}:00\u00a0(AM|PM)/,
-    );
+    expect(row.runs).toEqual(['Chat with an agent', 'Assistant']);
+    expect(row.cadence).toMatch(/^Every day at \d{1,2}:00\u00a0(AM|PM)/);
     expect(row.next.text).toMatch(/^Next /);
     expect(row.next.tone).toBeUndefined();
   });
@@ -141,10 +136,9 @@ describe('a schedule that runs an agent', () => {
   test('on a phone the missed count is said once, in the status, and the lines add only the cadence', () => {
     const { summary, attention, overlay: bureau } = dailySummary();
     const row = scheduleRowOf(summary, context({ overlay: bureau, attention }));
-    expect(text(row.phoneLineTwo)).toBe('Chat with an agent, Assistant');
     expect(row.missedCount).toBe(4);
-    expect(row.phoneLineThree).toEqual([]);
-    expect(row.phoneCadence).toMatch(/^every day at /);
+    expect(row.reasons).toEqual([]);
+    expect(row.phoneCadence).toMatch(/^Every day at /);
   });
 
   test('names the agent by its display name', () => {
@@ -157,7 +151,7 @@ describe('a schedule that runs an agent', () => {
         agents: [{ name: 'assistant', displayName: 'Assistant' } as AgentSummary],
       }),
     );
-    expect(text(row.lineTwo)).toContain(', Assistant, ');
+    expect(row.runs).toEqual(['Chat with an agent', 'Assistant']);
   });
 
   test('without the Bureau’s attention list, the missed runs are what the engine counted since it last fired', () => {
@@ -173,7 +167,7 @@ describe('a schedule that runs an agent', () => {
     expect(row.statusWord).toBe('Missed runs');
     expect(row.missedCount).toBe(4);
     expect(row.missedSince).toBeUndefined();
-    expect(row.phoneLineThree).toEqual([]);
+    expect(row.reasons).toEqual([]);
     const caughtUp = scheduleRowOf(
       { ...summary, lastMissedFireAt: NOW - 5 * DAY },
       context({
@@ -194,8 +188,10 @@ describe('a schedule that runs an agent', () => {
       context({ overlay: bureau, attention: noProvider, modelAgents: new Set(['assistant']) }),
     );
     expect(model.blockers).toEqual([{ kind: 'provider' }]);
-    expect(text(model.lineTwo)).toContain('won’t run until a provider is connected');
-    // Line two says it will not start, so the time says only when it is due.
+    expect(model.reasons).toEqual([
+      { text: 'Won’t run until a provider is connected', tone: 'warning' },
+    ]);
+    // The reason says it will not start, so the time says only when it is due.
     expect(model.next.tone).toBeUndefined();
     expect(model.next.text).toMatch(/^Due [^,]*(, [^,]*)?$/);
     expect(model.next.text).not.toContain('won’t start');
@@ -241,12 +237,11 @@ describe('a schedule that is a workflow file’s trigger', () => {
       context({ overlay: bureau, definitionNames: new Set(['release-notes']) }),
     );
     expect(row.kind.kind).toBe('workflow-file');
-    expect(text(row.lineTwo)).toMatch(
-      /^Workflow, Release notes, Every Friday at .*, From a workflow file$/,
-    );
+    expect(row.runs).toEqual(['Release notes', 'From a workflow file']);
+    expect(row.cadence).toMatch(/^Every Friday at /);
     expect(row.statusWord).toBe('Active');
-    // On a phone the file's own words carry the cadence (row 10x): "every Friday", not "Fridays".
-    expect(row.phoneCadence).toMatch(/^every Friday at \d{1,2}:00\u00a0(AM|PM)$/);
+    // On a phone the file's own words carry the cadence (row 10x): "Every Friday", not "Fridays".
+    expect(row.phoneCadence).toMatch(/^Every Friday at \d{1,2}:00\u00a0(AM|PM)$/);
   });
 
   test('says its cadence as a phone says every other schedule’s when no fixed input is fed', () => {
@@ -284,9 +279,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
         definitionNames: new Set(['release-notes']),
       }),
     );
-    expect(text(row.lineTwo)).toContain(
-      'Workflow, Release notes, Assistant, Tool runner, Every Friday',
-    );
+    expect(row.runs).toEqual(['Release notes', 'Assistant, Tool runner']);
     expect(row.agentIds).toEqual(['assistant', 'tool-runner']);
   });
 
@@ -304,7 +297,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
     expect(row.nextPhone).toBeUndefined();
   });
 
-  test('whose file can’t load stays Active, says so in red straight after the kind, and won’t start', () => {
+  test('whose file can’t load stays Active, gives each reason a tone and a place of its own, and won’t start', () => {
     const { summary, bureau } = release();
     const broken = file('release-notes', { state: 'invalid', trigger: null });
     const row = scheduleRowOf(
@@ -328,18 +321,13 @@ describe('a schedule that is a workflow file’s trigger', () => {
     expect(row.blockers).toEqual([
       { kind: 'cannot-load', workflowType: 'release-notes', label: 'Release notes' },
     ]);
-    // Both reasons remain visible on a desktop row, in the same order as the schedule's page.
-    expect(text(row.lineTwo)).toMatch(
-      /^Workflow, Release notes can’t load, won’t run until a provider is connected, Tool runner, Every Friday at /,
-    );
-    // The reason is plain words in the line's own style: no slug in monospace, no red.
-    expect(row.lineTwo[1]).toEqual([{ text: 'Release notes can’t load' }]);
     expect(row.next.tone).toBeUndefined();
-    // A phone says both reasons under the status, the workflow first.
-    expect(row.phoneLineThree).toEqual([
-      [{ text: 'Release notes can’t load', tone: 'danger' }],
-      [{ text: 'Won’t run until a provider is connected', tone: 'warning' }],
+    // Both reasons, the workflow first, in the same order as the schedule's page.
+    expect(row.reasons).toEqual([
+      { text: 'Release notes can’t load', tone: 'warning' },
+      { text: 'Won’t run until a provider is connected', tone: 'warning' },
     ]);
+    expect(row.runs).toEqual(['Release notes', 'Tool runner']);
   });
 });
 
@@ -364,13 +352,8 @@ describe('a schedule whose workflow was deleted', () => {
     expect(row.statusWord).toBe('Can’t find workflow');
     expect(row.statusKey).toBe('cannot-find');
     expect(row.status).toBe('paused');
-    expect(row.lineTwo[1]).toEqual([
-      { text: 'weekly-cleanup', monospace: true },
-      { text: ' was deleted' },
-    ]);
-    expect(text(row.lineTwo)).toMatch(
-      /^Workflow, weekly-cleanup was deleted, Tool runner, Every Sunday at /,
-    );
+    expect(row.reasons).toEqual([{ text: 'weekly-cleanup was deleted', tone: 'danger' }]);
+    expect(row.runs).toEqual(['Weekly cleanup', 'Tool runner']);
     expect(row.next).toEqual({ text: 'No next run' });
   });
 

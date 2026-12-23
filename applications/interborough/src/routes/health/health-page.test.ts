@@ -262,12 +262,21 @@ describe('the frame', () => {
 
   test('has one Live indicator and no "Updated every" text', async () => {
     engine = installWorkflowWorld(emptyWorld());
-    const view = open('/health/runs');
+    const view = open('/health/workers');
     await view.findByRole('heading', { level: 1 });
     await waitFor(() =>
       expect(view.getAllByRole('status', { name: /Connection/ })).toHaveLength(1),
     );
     expect(view.container.textContent).not.toContain('Updated every');
+  });
+
+  // The runs list is a snapshot until Live updates is on, so a Live over it would be untrue.
+  test('has no Live indicator over the runs list, which says itself whether it is live', async () => {
+    engine = installWorkflowWorld(emptyWorld());
+    const view = open('/health/runs');
+    await view.findByRole('heading', { level: 1 });
+    await view.findByRole('heading', { level: 2, name: 'Workflow runs' });
+    expect(view.queryAllByRole('status', { name: /Connection/ })).toHaveLength(0);
   });
 
   test('a tab opens its own page, and the heading stays Health', async () => {

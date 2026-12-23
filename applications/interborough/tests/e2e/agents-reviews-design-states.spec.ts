@@ -293,7 +293,7 @@ test('the offline boundary waits for a later provider answer', async ({
   }
 });
 
-/** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
+/** The phone list must keep its readable facts inside their row. */
 async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
   return page.locator('[data-agent]').evaluateAll(
     (rows, expectedIds) =>
@@ -315,7 +315,6 @@ async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
           return {
             id: row.getAttribute('data-agent'),
             bounds: { left: bounds.left, right: bounds.right },
-            identifier: read('[data-testid="agent-identifier"]'),
             name: read('.ib-agent-name'),
             count: read('[data-testid="agent-chat-count"]'),
           };
@@ -548,7 +547,7 @@ for (const width of [1280, 375] as const) {
 }
 
 for (const width of [320, 375] as const) {
-  test(`[agents-phone-meta-witness] /agents keeps full IDs and readable facts at ${width}px online and offline`, async ({
+  test(`[agents-phone-meta-witness] /agents keeps readable facts inside their rows, and no IDs, at ${width}px online and offline`, async ({
     page,
     context,
     pageErrors,
@@ -562,9 +561,7 @@ for (const width of [320, 375] as const) {
       const rows = await agentPhoneInkBounds(page, ids);
       expect(rows).toHaveLength(ids.length);
       for (const row of rows) {
-        expect(row.identifier.text).toBe(row.id);
-        expect(row.identifier.scrollWidth).toBeLessThanOrEqual(row.identifier.clientWidth);
-        for (const fact of [row.identifier, row.name, row.count]) {
+        for (const fact of [row.name, row.count]) {
           expect(fact.text).not.toBe('');
           expect(fact.left).toBeGreaterThanOrEqual(row.bounds.left);
           expect(fact.right).toBeLessThanOrEqual(row.bounds.right);
@@ -573,6 +570,7 @@ for (const width of [320, 375] as const) {
     };
 
     await assertInkBounds();
+    await expect(page.locator('[data-agent]').getByTestId('agent-identifier')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents',
       state: `phone metadata fits at ${width}px`,

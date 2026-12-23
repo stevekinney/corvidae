@@ -93,12 +93,16 @@ test.describe('what each schedule starts', () => {
       await page.goto('/schedules');
 
       await expect(row(page, id)).toHaveAttribute('data-kind', 'agent-run');
-      // What it is called, the kind first, and how often in words; never the identifier.
+      // What it is called and how often in words; never the identifier.
       await expect(row(page, id)).toContainText(SEEDED_DESCRIPTION);
-      // A desktop line two says the kind first; a phone's opens with the workflow's name.
-      await expect(row(page, id)).toContainText(
-        width < 640 ? 'Chat with an agent' : 'Workflow, Chat with an agent',
-      );
+      // A desktop row says what it runs in a column; a phone's row leaves that to its tooltip.
+      if (width < 640) {
+        await expect(row(page, id)).toHaveAttribute('title', /Chat with an agent/);
+      } else {
+        await expect(row(page, id).locator('.ib-schedule-columns__runs')).toContainText(
+          'Chat with an agent',
+        );
+      }
       await expect(row(page, id)).toContainText(/every day at/i);
       await expect(row(page, id)).not.toContainText(id);
       const link = row(page, id).getByRole('link', { name: SEEDED_DESCRIPTION });
@@ -138,13 +142,13 @@ test.describe('what each schedule starts', () => {
     });
   }
 
-  test('labels a workflow file’s schedule by kind, and its page links to its workflow', async ({
+  test('lists a workflow file’s schedule with what it runs, and its page links to its workflow', async ({
     page,
   }) => {
     await page.goto('/schedules');
 
     const file = page.locator('li[data-kind="workflow-file"]').first();
-    await expect(file).toContainText('Workflow, ');
+    await expect(file.locator('.ib-schedule-columns__runs')).not.toBeEmpty();
     await file.getByRole('link').first().click();
     await expect(page).toHaveURL(/\/schedules\/[^/?]+$/);
     await expect(page.locator('a[href="/workflows/e2e-digest"]').first()).toBeVisible();
@@ -153,11 +157,11 @@ test.describe('what each schedule starts', () => {
   test.describe('a code-defined schedule, on the host whose console is the fixtures’ engine', () => {
     test.use({ baseURL: E2E_BASE_URL });
 
-    test('is a row that says the kind first and links to the schedule', async ({ page }) => {
+    test('is a row that says what it runs and links to the schedule', async ({ page }) => {
       await page.goto('/schedules');
 
       const code = page.locator('li[data-kind="code"]').first();
-      await expect(code).toContainText('Workflow, ');
+      await expect(code.locator('.ib-schedule-columns__runs')).not.toBeEmpty();
       await expect(code.getByRole('link').first()).toHaveAttribute('href', /^\/schedules\//);
     });
   });
