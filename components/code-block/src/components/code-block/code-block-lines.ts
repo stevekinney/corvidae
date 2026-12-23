@@ -193,12 +193,15 @@ export function splitWords(text: string): WordRun[] {
       continue;
     }
     const pieces = breakPoints(part);
-    const closing = (parts[index + 1] ?? '') + (parts[index + 2] ?? '');
-    const endsLine = parts[index + 3]?.includes('\n') ?? true;
-    if (endsLine && SPACED_CLOSING.test(closing) && !ONLY_CLOSING.test(part)) {
+    // A line can close more than once (`"done." } },`), so every closing part up to its end counts.
+    let end = index + 1;
+    while (SPACED_CLOSING.test((parts[end] ?? '') + (parts[end + 1] ?? ''))) end += 2;
+    const endsLine = parts[end]?.includes('\n') ?? true;
+    if (end > index + 1 && endsLine && !ONLY_CLOSING.test(part)) {
+      const closing = parts.slice(index + 1, end).join('');
       const last = pieces.pop() ?? '';
       runs.push({ text: part + closing, pieces: [...pieces, last + closing], boxed: true });
-      index += 2;
+      index = end - 1;
       continue;
     }
     runs.push({ text: part, pieces, boxed: pieces.length > 1 });

@@ -243,6 +243,15 @@ describe('CodeBlock — break opportunities in a wrapping block', () => {
     );
   });
 
+  test('every bracket that closes a line stays with its last word, and one before more code does not', () => {
+    const code = '{ "a": { "text": "was made." } },\n{ "b": { "text": "kept" } , "c": 1 }';
+    const { container } = render(CodeBlock, { code, wrap: true });
+    expect(
+      [...container.querySelectorAll('.cinder-code-block__word')].map((box) => box.textContent),
+    ).toEqual(['made." } },', '1 }']);
+    expect(container.querySelector('pre code')?.textContent).toBe(code.replaceAll('\n', ''));
+  });
+
   test('highlighted code of a block that does not wrap has no break opportunity', async () => {
     const { container } = render(CodeBlock, {
       code: ENDPOINT,
