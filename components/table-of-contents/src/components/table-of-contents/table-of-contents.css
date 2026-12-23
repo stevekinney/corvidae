@@ -8,6 +8,17 @@
     color: var(--cinder-text-muted);
   }
 
+  .cinder-table-of-contents__summary {
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    color: var(--cinder-table-of-contents-link-active-color);
+    font-weight: var(--cinder-font-medium);
+    cursor: pointer;
+  }
+
+  .cinder-table-of-contents__summary:hover {
+    background: var(--cinder-surface-hover);
+  }
+
   .cinder-table-of-contents__list {
     position: relative;
     list-style: none;
