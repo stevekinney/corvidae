@@ -33,6 +33,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
   import { exposeCutTitle } from '@lostgradient/foundation/_internal/cut-text.svelte.ts';
+  import './stacked-list-item.css';
 
   let {
     density,

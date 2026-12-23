@@ -16,6 +16,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './table-row.css';
 
   let {
     class: className,

@@ -1,4 +1,3 @@
-import './newsletter-signup.css';
 import NewsletterSignup from './newsletter-signup.svelte';
 
 export default NewsletterSignup;

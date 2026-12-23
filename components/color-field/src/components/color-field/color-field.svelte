@@ -32,6 +32,7 @@
     ColorFieldOutputFormat,
     ColorFieldProps,
   } from './color-field.types.ts';
+  import './color-field.css';
 
   let {
     id,

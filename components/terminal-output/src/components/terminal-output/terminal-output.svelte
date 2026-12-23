@@ -12,6 +12,7 @@
   import type { TerminalOutputProps } from './terminal-output.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { TerminalOutputParser } from './terminal-output-parser.ts';
+  import './terminal-output.css';
   let {
     class: className,
     value = '',

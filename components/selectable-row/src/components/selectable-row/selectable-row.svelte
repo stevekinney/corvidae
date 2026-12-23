@@ -14,6 +14,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { SelectableRowProps } from './selectable-row.types.ts';
+  import './selectable-row.css';
 
   let {
     density = 'comfortable',

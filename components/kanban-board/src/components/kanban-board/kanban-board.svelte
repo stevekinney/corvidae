@@ -36,6 +36,7 @@
     KanbanBoardColumnContext,
     KanbanBoardProps,
   } from './kanban-board.types.ts';
+  import './kanban-board.css';
 
   let {
     columns,

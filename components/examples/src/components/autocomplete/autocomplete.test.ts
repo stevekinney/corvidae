@@ -65,16 +65,6 @@ afterEach(() => {
 });
 
 describe('Autocomplete — rendering and ARIA', () => {
-  test('sidecar imports the composed Input styles', async () => {
-    const css = await Bun.file(
-      new URL(
-        '../../../../autocomplete/src/components/autocomplete/autocomplete.css',
-        import.meta.url,
-      ),
-    ).text();
-    expect(css).toContain("@import '@lostgradient/input/components/input/input.css';");
-  });
-
   test('imports the composed Input API through its public subpath', async () => {
     const [componentSource, typesSource] = await Promise.all([
       Bun.file(

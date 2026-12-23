@@ -21,7 +21,7 @@ const HELPER_IMPORT =
 /** What precedes the literal of an import specifier: `from`, `import(` or a bare `import`. */
 const IMPORT_SPECIFIER = /(?:\bfrom|\bimport\s*\(?)\s*$/;
 /** The helper that only reads its text argument, never a file. */
-const PURE_HELPER = 'componentStylesheetImportIndex';
+const PURE_HELPER = 'importsComponent';
 
 /**
  * The repository paths a file's relative string literals name, normalised, from the directory of

@@ -10,6 +10,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { useMutationObserver } from '@lostgradient/foundation/utilities/use-mutation-observer.svelte.ts';
+  import './button-group.css';
 
   let {
     label,

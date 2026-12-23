@@ -8,6 +8,7 @@
   import { default as Meter } from '@lostgradient/meter/components/meter/index.ts';
 
   import type { QuotaMeterProps, QuotaMeterState } from './quota-meter.types.ts';
+  import './quota-meter.css';
 
   let {
     used = 0,

@@ -7,7 +7,7 @@
  * query cannot be evaluated here, so they read the parsed stylesheet.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
@@ -51,27 +51,24 @@ function componentDirectories(): Array<readonly [string, string]> {
   );
 }
 
-// A control can split its own styles among several files. Styles imported from a different
-// component must not satisfy this control's text-size claim.
-function controlStyles(file: string, seen = new Set<string>()): string {
-  if (seen.has(file)) return '';
-  seen.add(file);
-  let css = readFileSync(file, 'utf8');
-  if (!css.includes('@import')) return css;
-  parse(css).walkAtRules('import', (rule: AtRule) => {
-    const match = /^(['"])\.\/([a-z][a-z0-9-]*\.css)\1$/.exec(rule.params.trim());
-    if (match) css += '\n' + controlStyles(join(dirname(file), match[2]!), seen);
-  });
-  return css;
+// A control can split its own styles among several files, which its component file imports. Styles
+// imported from a different component must not satisfy this control's text-size claim.
+function controlStyles(directory: string, name: string): string {
+  const component = join(directory, name, `${name}.svelte`);
+  if (!existsSync(component)) return '';
+  const imports = readFileSync(component, 'utf8').matchAll(
+    /^\s*import '\.\/([a-z][a-z0-9-]*\.css)';$/gm,
+  );
+  return [...imports]
+    .map((match) => readFileSync(join(directory, name, match[1]!), 'utf8'))
+    .join('\n');
 }
 
 /** The component stylesheets that read the floor, by component id. */
 function readers(): Map<string, string> {
   const found = new Map<string, string>();
   for (const [directory, name] of componentDirectories()) {
-    const entry = join(directory, name, `${name}.css`);
-    if (!existsSync(entry)) continue;
-    const css = controlStyles(entry);
+    const css = controlStyles(directory, name);
     if (css.includes(FLOOR)) found.set(name, css);
   }
   return found;

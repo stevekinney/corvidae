@@ -7,6 +7,8 @@
   import type { GridListProps } from './grid-list.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { setGridListContext } from './grid-list.context.ts';
+  import '@lostgradient/checkbox/components/checkbox/checkbox.css';
+  import './grid-list.css';
 
   let { minColumnWidth, class: className, children, ...rest }: GridListProps = $props();
 

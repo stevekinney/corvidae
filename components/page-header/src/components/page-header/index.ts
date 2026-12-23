@@ -1,4 +1,3 @@
-import './page-header.css';
 import PageHeader from './page-header.svelte';
 
 export default PageHeader;

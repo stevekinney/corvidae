@@ -20,6 +20,8 @@
   import { handleRovingKeydown } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { default as Grid } from '@lostgradient/grid/components/grid/index.ts';
+  import '../choice-grid-item/choice-grid-item.css';
+  import './choice-grid.css';
 
   let {
     value = $bindable(null),

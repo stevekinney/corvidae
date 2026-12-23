@@ -11,6 +11,7 @@
   import Input from '@lostgradient/input/components/input/input.svelte';
 
   import type { NewsletterSignupProps } from './newsletter-signup.types.ts';
+  import './newsletter-signup.css';
 
   let {
     onSubmit,

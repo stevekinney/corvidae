@@ -29,11 +29,6 @@ export const COLOR_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-status-danger-contrast',
       '--cinder-status-danger-solid-hover',
       '--cinder-status-danger-solid-active',
-      '--cinder-status-info-solid-hover',
-      '--cinder-status-info-solid-active',
-      '--cinder-status-success-solid-hover',
-      '--cinder-status-success-solid-active',
-      '--cinder-status-warning-solid-hover',
       '--cinder-status-warning-solid-active',
       '--cinder-status-warning-indicator',
       '--cinder-status-success-contrast',
@@ -68,14 +63,6 @@ export const COLOR_DOC_SECTIONS: readonly DocSection[] = ([] = [
       // family's foreground was a pure alias of it and folded into it during the
       // CIN-33 rename, so it is no longer a separate token to list here.
       '--cinder-accent-border',
-      '--cinder-status-info-muted',
-      '--cinder-status-info-subtle',
-      '--cinder-status-success-muted',
-      '--cinder-status-success-subtle',
-      '--cinder-status-warning-muted',
-      '--cinder-status-warning-subtle',
-      '--cinder-status-danger-muted',
-      '--cinder-status-danger-subtle',
     ],
   },
   {

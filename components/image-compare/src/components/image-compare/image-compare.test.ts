@@ -53,11 +53,6 @@ function byOwnText(scope: ParentNode, text: string): HTMLElement[] {
 }
 
 describe('ImageCompare', () => {
-  test('standalone sidecar imports Slider styles', () => {
-    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
-    expect(css).toContain("@import '@lostgradient/slider/components/slider/slider.css';");
-  });
-
   test('the wipe root fills its container like the side-by-side frames, and scrolls a wider frame in the viewport', () => {
     const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
     expect(/\.cinder-image-compare\[data-cinder-mode='wipe'\]\s*\{/.test(css)).toBe(false);

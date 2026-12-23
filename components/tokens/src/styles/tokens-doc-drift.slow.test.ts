@@ -333,36 +333,15 @@ describe('documentation/tokens.md drift', () => {
 
     expectFocusRingReferences(focusRingPolicy, tokens);
 
-    const scopedThemeBlock = (theme: 'light' | 'dark') => {
-      const block = theming.match(
-        new RegExp(`^  \\[data-theme='${theme}'\\] \\{([\\s\\S]*?)\\n  \\}`, 'm'),
-      )?.[1];
-      expect(block).toBeDefined();
-      return block!;
-    };
-    const darkTheme = scopedThemeBlock('dark');
-    const lightTheme = scopedThemeBlock('light');
-
-    for (const token of [
-      '--cinder-surface',
-      '--cinder-surface-raised',
-      '--cinder-text-default',
-      // `--cinder-border-ink`, not `--cinder-border`: since CIN-245 the three
-      // structural tiers are one arm-independent `color-mix()` over the ink, so
-      // the ink is the token that carries the two theme arms and the one a
-      // scoped-theme example has to redeclare.
-      '--cinder-border-ink',
-      '--cinder-accent-solid',
-    ]) {
-      const [light, dark] =
-        value(token)
-          .match(/^light-dark\((.*),(.*)\)$/)
-          ?.slice(1)
-          .map((arm) => arm.trim()) ?? [];
-      expect(light).toBeDefined();
-      expect(dark).toBeDefined();
-      expect(lightTheme).toContain(`${token}: ${light};`);
-      expect(darkTheme).toContain(`${token}: ${dark};`);
+    // The scoped-theme example quotes real declarations from the block every scope shares.
+    const example = theming.match(
+      /^  :root,\n  \[data-theme='dark'\],\n  \[data-theme='light'\] \{([\s\S]*?)\n  \}/m,
+    )?.[1];
+    expect(example).toBeDefined();
+    const quoted = [...example!.matchAll(/^\s*(--cinder-[\w-]+): (.*);$/gm)];
+    expect(quoted.length).toBeGreaterThan(0);
+    for (const [, token, declaration] of quoted) {
+      expect(`${token}: ${value(token!)}`).toBe(`${token}: ${declaration}`);
     }
   });
 });

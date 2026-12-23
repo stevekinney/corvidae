@@ -23,6 +23,7 @@
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { CarouselProps, CarouselSlide } from './carousel.types.ts';
+  import './carousel.css';
 
   const reducedMotion = useReducedMotion();
   const finePointer = useFinePointer();

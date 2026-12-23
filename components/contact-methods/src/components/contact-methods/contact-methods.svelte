@@ -14,6 +14,7 @@
   import Link from '@lostgradient/link/components/link/link.svelte';
 
   import type { ContactMethodItem, ContactMethodsProps } from './contact-methods.types.ts';
+  import './contact-methods.css';
 
   let {
     items,

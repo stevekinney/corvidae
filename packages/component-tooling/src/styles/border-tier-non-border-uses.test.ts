@@ -230,6 +230,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/chat/src/lib/components/chat/artifact/artifact-panel.svelte': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
+  'components/button/src/components/button/button.css': [
+    // The face each variant hands to the shared `border` and `border-color` rules.
+    { declaration: '--_cinder-button-edge: var(--cinder-button-border);', category: 'alias' },
+    {
+      declaration: '--_cinder-button-edge-disabled: var(--cinder-border-muted);',
+      category: 'alias',
+    },
+  ],
   'components/button/src/components/button-group/button-group.css': [
     // The seam between grouped buttons, in the same control tier as the group's outer edge.
     { declaration: 'background: var(--cinder-border-control);', category: 'hairline' },

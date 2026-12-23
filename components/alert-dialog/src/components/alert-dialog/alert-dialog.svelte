@@ -7,6 +7,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Modal from '@lostgradient/modal/components/modal/modal.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './alert-dialog.css';
 
   const descriptionId = $props.id();
 

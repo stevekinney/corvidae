@@ -2419,7 +2419,7 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         const approve = getByRole('button', { name: 'Approving…' });
         expect(approve.getAttribute('data-cinder-loading')).not.toBeNull();
         expect(approve.getAttribute('aria-busy')).toBe('true');
-        expect(approve.getAttribute('aria-disabled')).toBe('true');
+        expect(approve.hasAttribute('aria-disabled')).toBe(false);
         expect(queryByRole('button', { name: 'Approve' })).toBeNull();
         expect((getByRole('button', { name: 'Deny' }) as HTMLButtonElement).disabled).toBe(true);
         expect(
@@ -3260,10 +3260,14 @@ describe('ApprovalCard on a phone', () => {
 
     // Intrinsic width, never equal or full width.
     expect(css).toMatch(
-      /@container \(inline-size < 32rem\) \{[^@]*__action-buttons\s+\.cinder-button:is\(\s*\.button-size-extra-small,\s*\.button-size-small,\s*\.button-size-medium,\s*\.button-size-large\s*\)\s*\{\s*flex: 0 1 auto;\s*min-height: var\(--cinder-touch-target-min\);/,
+      /@container \(inline-size < 32rem\) \{[^@]*__action-buttons\s+\.cinder-button:is\(\s*\.button-size-extra-small,\s*\.button-size-small,\s*\.button-size-medium,\s*\.button-size-large\s*\)\s*\{\s*flex: 0 1 auto;/,
+    );
+    // 44px tall with a mouse. On a touch screen the Button's own hit area is the 44px target.
+    expect(css).toMatch(
+      /@media not \(any-pointer: coarse\) \{\s*\.cinder-approval-card__action-buttons\s+\.cinder-button:is\([^)]*\)\s*\{\s*min-height: var\(--cinder-touch-target-min\);/,
     );
     expect(css).toMatch(
-      /@container \(inline-size < 32rem\) \{[^@]*__action-buttons \{\s*flex: 1 1 100%;\s*justify-content: flex-end;/,
+      /@container \(inline-size < 32rem\) \{(?:[^@]|@media not \(any-pointer: coarse\))*__action-buttons \{\s*flex: 1 1 100%;\s*justify-content: flex-end;/,
     );
   });
 

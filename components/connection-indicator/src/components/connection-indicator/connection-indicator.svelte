@@ -16,6 +16,7 @@
     ConnectionIndicatorProps,
     ConnectionIndicatorStatus,
   } from './connection-indicator.types.ts';
+  import './connection-indicator.css';
 
   const statusLabels: Record<ConnectionIndicatorStatus, string> = {
     connecting: 'Connecting',

@@ -16,6 +16,7 @@
   import Image from '@lostgradient/image/components/image/image.svelte';
 
   import type { PersonCardLink, PersonCardProps } from './person-card.types.ts';
+  import './person-card.css';
 
   let {
     name,

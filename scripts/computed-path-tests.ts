@@ -49,7 +49,7 @@ const cinder = (subpath = ''): RegExp =>
  * components move from core into family workspaces.
  */
 const workspaceOf = (path: string): string => path.split('/').slice(0, 2).join('/');
-const SOURCE_STYLE_IMPORTS = 'components/core/src/styles/source-style-imports.test.ts';
+const SOURCE_STYLE_IMPORTS = 'components/core/src/styles/source-style-imports.slow.test.ts';
 const BANNER_WARNING_TINT = 'components/examples/src/components/banner/banner-warning-tint.test.ts';
 const SKELETON_FOOTPRINT = 'components/examples/src/components/skeleton/skeleton-footprint.test.ts';
 const TOKENS = 'components/tokens/';
@@ -128,7 +128,10 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   {
     changed: [cinder(), CHAT, EDITOR],
     workspace: 'packages/component-tooling',
-    tests: ['packages/component-tooling/src/styles/border-tier-classification.test.ts'],
+    tests: [
+      'packages/component-tooling/src/styles/border-tier-classification.test.ts',
+      'packages/component-tooling/src/styles/border-tier-container-roots.test.ts',
+    ],
     reads: 'every component library source file by a path it computes',
   },
   {

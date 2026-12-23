@@ -1,4 +1,3 @@
-import './featured-icon.css';
 import FeaturedIcon from './featured-icon.svelte';
 
 export default FeaturedIcon;

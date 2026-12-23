@@ -49,3 +49,11 @@ An Activity Worker in a separate Node process runs the synthetic Operative tool,
 A client sends an input Update before the crash, waits for native acceptance and never reads its outcome. The replacement Workflow Worker returns the original receipt when the caller repeats the same command. A payload change for that command ID receives a conflict. The inbox contains one input and native History contains one completion for the original Update identity.
 
 The test provider can also accept an effect and stop reporting its outcome. The Activity returns a non-retryable failure that the Workflow reports as needing reconciliation. History and the provider journal record one attempt. Offline replay of the successful recovery and the unknown outcome leaves the journal unchanged. The hosted fixture uses synthetic provider data. Real providers need their own durable idempotency or outcome lookup before an application can rely on the same operation identity. [Activity failures and retries](https://docs.temporal.io/develop/typescript/activities/timeouts)
+
+## Exact-action approval
+
+The [installed example](example/README.md#approve-the-exact-call) also gates its tool behind the `sempiternal-web` approval protocol. `approval-deployment.integration.test.ts` installs it outside the workspace and runs two scenarios: decisions, duplicates and closures, then a Worker killed while the test's loopback provider holds its answer. It needs PostgreSQL, from `WEFT_TEST_POSTGRES_URL` or from `initdb` and `pg_ctl` on `PATH`, and fails without one.
+
+```sh
+bun scripts/bun-test.ts applications/interborough/scripts/temporal-agent-step/approval-deployment.integration.test.ts
+```

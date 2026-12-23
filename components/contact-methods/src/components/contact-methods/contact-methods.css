@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/featured-icon/components/featured-icon/featured-icon.css';
-@import '@lostgradient/link/components/link/link.css';
 @layer cinder.components {
   /* Ways to get in touch: an icon tile beside a title, a line of detail and the address. */
   .cinder-contact-methods {

@@ -13,6 +13,7 @@
   import { listenToGesture } from '../slider/slider-gesture-events.ts';
   import { bounded, stepped, position } from '../slider/position-input.ts';
   import type { XyPadProps, XyPadValue, XyPadAxis } from './xy-pad.types.ts';
+  import './xy-pad.css';
   let {
     label,
     x,

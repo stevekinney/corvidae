@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/number-input/components/number-input/number-input.css';
-@import '@lostgradient/select/components/select/select.css';
 
 @layer cinder.components {
   /* ========================================

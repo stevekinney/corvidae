@@ -11,7 +11,13 @@
 export type StylesheetDeclarations = {
   /** The `:root` declarations every context starts from. */
   root: string;
-  /** Declarations for `[data-theme='dark']` / `[data-theme='light']`, root or descendant. */
+  /**
+   * Declarations that hold for either theme, because each value picks its arm with `light-dark()`
+   * or refers to one that does. `:root` and every `[data-theme]` scope share the one block: the
+   * scope's own `color-scheme` selects the arm where a value is used.
+   */
+  themed?: string;
+  /** Declarations only `[data-theme='dark']` / `[data-theme='light']` needs, root or descendant. */
   dark: string;
   light: string;
   /** `prefers-reduced-motion: reduce`, with no theme named. */
@@ -34,9 +40,8 @@ const NOT_FORCED_OFF =
 
 /**
  * A control's edge is quiet by default and becomes the 3:1 tier when the person asks for more
- * contrast. The block is an alias, so it holds no per-theme values: `border.contrast` is declared
- * in `:root` and again in each `[data-theme]` block. It names both theme selectors because those
- * blocks redeclare `border.control`, and it comes after them so it wins at equal specificity.
+ * contrast. It names both theme selectors because a `[data-theme]` scope redeclares
+ * `border.control`, and it comes after those blocks so it wins at equal specificity.
  */
 const HIGH_CONTRAST_BLOCK = `@media (prefers-contrast: more) {
   :root,
@@ -87,6 +92,15 @@ ${d.systemDark}
 
 `
     : '';
+  const themed = d.themed
+    ? `:root,
+[data-theme='dark'],
+[data-theme='light'] {
+${d.themed}
+}
+
+`
+    : '';
   return `:root {
   /* Structural: not a design token. */
   color-scheme: light dark;
@@ -94,7 +108,7 @@ ${d.systemDark}
 ${d.root}
 }
 
-:root[data-theme='dark'] {
+${themed}:root[data-theme='dark'] {
   /* Structural: not a design token. */
   color-scheme: dark;
 }

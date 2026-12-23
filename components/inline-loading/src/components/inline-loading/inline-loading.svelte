@@ -10,6 +10,7 @@
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import type { InlineLoadingProps, InlineLoadingStatus } from './inline-loading.types.ts';
+  import './inline-loading.css';
 
   const fallbackStatusLabel: Record<Exclude<InlineLoadingStatus, 'inactive'>, string> = {
     active: 'Loading',

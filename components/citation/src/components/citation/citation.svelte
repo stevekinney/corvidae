@@ -15,6 +15,7 @@
 
   import { resolveCitationLink } from './citation-link.ts';
   import type { CitationProps, CitationSource } from './citation.types.ts';
+  import './citation.css';
 
   let {
     sources = [],

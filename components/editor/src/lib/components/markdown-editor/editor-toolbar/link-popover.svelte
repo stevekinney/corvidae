@@ -44,6 +44,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Button, Input, LinkIcon, Unlink, X } from '@lostgradient/cinder';
   import { createClickOutside } from '@lostgradient/foundation/utilities/attachments.ts';
+  import '@lostgradient/foundation/components/_floating-surface.css';
 
   let {
     id,

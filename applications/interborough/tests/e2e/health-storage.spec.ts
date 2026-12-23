@@ -640,6 +640,15 @@ test.describe('Health › Storage on the sample world', () => {
       source: SOURCE,
     });
     await checkA11y('health storage details popover');
+    // Opening moves focus to the panel's first control, whose tooltip then shows. Escape closes one
+    // layer at a time: the tooltip, then the panel.
+    const copyLocation = location.getByRole('button', { name: 'Copy location', exact: true });
+    await expect(copyLocation).toBeFocused();
+    const copyTooltip = page.getByRole('tooltip').filter({ hasText: 'Copy location' });
+    await expect(copyTooltip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(copyTooltip).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 

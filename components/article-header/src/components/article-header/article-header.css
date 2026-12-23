@@ -1,8 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/avatar/components/avatar/avatar.css';
-@import '@lostgradient/badge/components/badge/badge.css';
-@import '@lostgradient/image/components/image/image.css';
-@import '@lostgradient/link/components/link/link.css';
 @layer cinder.components {
   /* The top of a long-form page: a title with an optional eyebrow and standfirst, a byline, tags
      and a cover picture. The header is the size container and its padding lives on the inner

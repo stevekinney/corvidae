@@ -1,4 +1,3 @@
-import './duration-field.css';
 import DurationField from './duration-field.svelte';
 
 export default DurationField;

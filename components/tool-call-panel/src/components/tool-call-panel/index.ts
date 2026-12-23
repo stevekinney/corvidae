@@ -1,4 +1,3 @@
-import './tool-call-panel.css';
 import ToolCallPanel from './tool-call-panel.svelte';
 
 export default ToolCallPanel;

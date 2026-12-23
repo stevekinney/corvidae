@@ -16,6 +16,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import type { MeterProps, MeterState } from './meter.types.ts';
+  import './meter.css';
 
   const DEFAULT_MIN = 0;
   const DEFAULT_MAX = 100;

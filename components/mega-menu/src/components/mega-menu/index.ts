@@ -1,4 +1,3 @@
-import './mega-menu.css';
 import MegaMenu from './mega-menu.svelte';
 
 export default MegaMenu;

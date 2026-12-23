@@ -1,4 +1,3 @@
-import './share-card.css';
 import ShareCard from './share-card.svelte';
 
 export default ShareCard;

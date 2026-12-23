@@ -20,6 +20,8 @@
     isRovingKey,
   } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
   import type { TagInputProps } from './tag-input.types.ts';
+  import '@lostgradient/foundation/components/_input-frame.css';
+  import './tag-input.css';
 
   const generatedId = $props.id();
 

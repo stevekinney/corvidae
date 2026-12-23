@@ -1,4 +1,3 @@
-import './chat-conversation-header.css';
 import ChatConversationHeader from './chat-conversation-header.svelte';
 
 export default ChatConversationHeader;
