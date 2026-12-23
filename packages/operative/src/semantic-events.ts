@@ -264,6 +264,8 @@ export function observeSemanticExecution(
           reject: () => exporter[rejectObservation](),
         });
 
+  if (models !== undefined) on('step.started', ({ step }) => models.began(step));
+
   on('generate.started', ({ step, selection }) => {
     if (models !== undefined) {
       const { provider, model } = selection?.effective ?? {};

@@ -20,13 +20,19 @@ import { noToolCalls } from './conditions/predicates';
 import { createActiveRun } from './create-run';
 import type { OperativeHookMap } from './hooks';
 import { ProviderContractError, ProviderError } from './providers/errors';
+import { ProviderStopError } from './providers/provider-stop';
 import {
   createSemanticEventExporter,
   type SemanticEventExporter,
   type SemanticExecutionObservation,
 } from './semantic-events';
-import type { SemanticDispatch, SemanticDispatchSource } from './semantic-model-observations';
-import type { GenerateFunction, GenerateResponse, RunOptions } from './types';
+import {
+  createModelObserver,
+  observedGenerate,
+  type SemanticDispatch,
+  type SemanticDispatchSource,
+} from './semantic-model-observations';
+import type { GenerateContext, GenerateFunction, GenerateResponse, RunOptions } from './types';
 
 type ModelEvent = Extract<SemanticEventV2, { kind: 'model' }>;
 
@@ -187,6 +193,61 @@ describe('the revision 2 wire format', () => {
     });
     expect(Object.isFrozen(asked[0])).toBe(true);
     expect(Object.isFrozen(asked[0]!.dispatch)).toBe(true);
+  });
+
+  it('names a step’s execution once, so a late retry cannot take a later one', async () => {
+    const emitter = {};
+    const events: SemanticEventV2[] = [];
+    let reads = 0;
+    const observer = createModelObserver(emitter, {
+      run: { scope: 'host', id: 'run' },
+      identity: { run: { kind: 'agent-run', scope: 'host', id: 'run' } },
+      incarnation: 'unused',
+      runtime: createManualRuntimeServices(),
+      options: { describeDispatch: () => description },
+      readStepExecution: async () => `execution-${++reads}`,
+      label: () => 'redacted',
+      offer: (event) => events.push(event),
+      reject: () => {},
+    });
+    const generate = observedGenerate(emitter, async () => answer);
+    const context = { conversation: new Conversation() } as GenerateContext;
+    await generate(context);
+    await generate(context);
+    await waitUntil(() => events.length === 4);
+    expect(reads).toBe(1);
+    observer.began(0);
+    await generate(context);
+    await waitUntil(() => events.length === 6);
+    expect(reads).toBe(2);
+    observer.stop();
+    expect(observedGenerate(emitter, generate)).toBe(generate);
+  });
+
+  it('commits no call of an execution other than the one that saved the step', async () => {
+    const emitter = {};
+    const events: SemanticEventV2[] = [];
+    let latest = 'execution-1';
+    const observer = createModelObserver(emitter, {
+      run: { scope: 'host', id: 'run' },
+      identity: { run: { kind: 'agent-run', scope: 'host', id: 'run' } },
+      incarnation: 'unused',
+      runtime: createManualRuntimeServices(),
+      options: { describeDispatch: () => description },
+      readStepExecution: async () => latest,
+      label: () => 'redacted',
+      offer: (event) => events.push(event),
+      reject: () => {},
+    });
+    const context = { conversation: new Conversation() } as GenerateContext;
+    await observedGenerate(emitter, async () => answer)(context);
+    await waitUntil(() => events.length === 2);
+    latest = 'execution-2';
+    await observer.commit([0]);
+    expect(events.map((event) => event.phase)).toEqual(['provisional', 'provisional']);
+    latest = 'execution-1';
+    await observer.commit([0]);
+    expect(events.map((event) => event.phase)).toEqual(['provisional', 'provisional', 'committed']);
   });
 
   it('never marks a run held in memory as committed', async () => {
@@ -368,6 +429,48 @@ describe('failed and canceled calls', () => {
     expect(callKey(events[2]!)).not.toBe(callKey(events[0]!));
   });
 
+  it.each([
+    { situation: 'a stop the provider stated', stop: 'output-limit', final: true },
+    { situation: 'a refusal', stop: 'refusal', final: true },
+    { situation: 'a stream with no terminal signal', stop: 'no-terminal-signal', final: false },
+    {
+      situation: 'an error the provider reported mid-stream',
+      stop: 'provider-error',
+      final: false,
+    },
+  ] as const)('keeps counts after $situation only if final', async ({ stop, final }) => {
+    const { events } = await observe({
+      generate: async () => {
+        throw new ProviderStopError({
+          provider: 'anthropic',
+          stop,
+          rawStop: undefined,
+          usage: partial,
+          toolCallCount: 0,
+        });
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage.inputTokens).toEqual(
+      final ? { source: 'provider-reported', tokens: 8 } : { source: 'unknown' },
+    );
+  });
+
+  it('keeps no count from a stream that ended inside a block', async () => {
+    const { events } = await observe({
+      generate: async () => {
+        throw new ProviderContractError({
+          provider: 'anthropic',
+          reason: 'truncated-stream',
+          blockType: 'text',
+          partIndex: 0,
+          usage: partial,
+        });
+      },
+    });
+    expect(events[1]!.observation.usage).toEqual(unknownUsage);
+  });
+
   it('reports a call canceled while it ran as failed, with no success', async () => {
     const called = Promise.withResolvers<void>();
     const { run, exporter, observations } = start({
@@ -447,14 +550,18 @@ describe('a host that answers badly', () => {
           },
         }),
     },
+    { name: 'only inherits its members', source: () => Object.create(reported) as never },
     {
       name: 'answers a proxy that throws',
       source: () =>
-        new Proxy({ ...reported } as object, {
-          getOwnPropertyDescriptor() {
-            throw new Error('canary-source-error');
+        new Proxy(
+          { ...reported },
+          {
+            getOwnPropertyDescriptor() {
+              throw new Error('canary-source-error');
+            },
           },
-        }) as never,
+        ),
     },
   ];
 
@@ -486,7 +593,8 @@ describe('a host that answers badly', () => {
       deadlineMilliseconds: 10,
       source: () => new Promise<never>(() => {}),
     });
-    expect((await run.result).content).toBe('answer');
+    const { content } = await run.result;
+    expect(content).toBe('answer');
     expect(exporter.stats()).toMatchObject({ rejected: 0 });
     await runtime.advance(10);
     expect(exporter.stats()).toMatchObject({ rejected: 2 });
@@ -539,17 +647,29 @@ describe('a destination that cannot keep up', () => {
   ])('leaves the run unchanged with $name and shows it', async ({ build, stats }) => {
     const exporter = build();
     const { run } = start({ exporter });
-    expect((await run.result).content).toBe('answer');
+    const { content } = await run.result;
+    expect(content).toBe('answer');
     expect(exporter.stats()).toMatchObject(stats);
     exporter.close();
   });
 
   it('copies no credential, header, error, prompt, argument or content into anything it sends', async () => {
     let calls = 0;
+    const received: unknown[] = [];
     const conversation = new Conversation();
     conversation.appendUserMessage('canary-prompt');
+    const lookup = createTool({
+      name: 'lookup',
+      description: 'Look something up',
+      input: z.object({ term: z.string() }),
+      execute: async ({ term }) => {
+        received.push(term);
+        return 'canary-model-content';
+      },
+    });
     const { observations, exporter } = await observe({
-      run: { conversation, retry: { attempts: 2 } },
+      run: { conversation, toolbox: createToolbox([lookup]), retry: { attempts: 2 } },
+      source: () => ({ ...reported, authorization: 'sk-canary-credential' }),
       generate: async () => {
         calls += 1;
         if (calls === 1) {
@@ -561,12 +681,13 @@ describe('a destination that cannot keep up', () => {
         }
         return {
           content: 'canary-model-content',
-          toolCalls: [],
+          toolCalls:
+            calls === 2 ? [{ name: 'lookup', arguments: { term: 'canary-tool-argument' } }] : [],
           metadata: { effectiveModel: 'canary-model-content', header: 'canary-response-header' },
         };
       },
     });
-    expect(calls).toBe(2);
+    expect(received).toEqual(['canary-tool-argument']);
     expect(observations.length).toBeGreaterThan(0);
     const sent = JSON.stringify([observations, exporter.stats()]);
     for (const canary of CANARIES) expect(sent).not.toContain(canary);

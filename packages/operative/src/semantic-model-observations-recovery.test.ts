@@ -166,7 +166,7 @@ async function crashAndRecover(point: Point, ownership: 'none' | 'workflow-lease
     {
       generate: async ({ step }) => {
         calls.a.push(step);
-        executions.a.push(await readA!(step));
+        executions.a.push(await readA(step));
         return point === 'during' ? park() : answer;
       },
       toolbox: createToolbox([]),

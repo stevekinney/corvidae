@@ -201,6 +201,20 @@ function isKnownFailure(error: unknown, canceled: boolean): boolean {
   );
 }
 
+/**
+ * Whether a failed response's usage is the provider's final count. A response that ended with a stop
+ * the provider stated, or that drained before an adapter refused to map it, carries one. A stream cut
+ * off carries only what it had reported so far.
+ */
+function hasFinalUsage(error: unknown): boolean {
+  if (!isProviderContractError(error)) return false;
+  const stop = own(error, 'stop');
+  if (typeof stop === 'string') return stop !== 'no-terminal-signal' && stop !== 'provider-error';
+  // The output-limit errors of the OpenAI and OpenRouter adapters name their finish reason instead.
+  if (own(error, 'finishReason') === 'length') return true;
+  return error.reason === 'unlisted-block' || error.reason === 'unadvertised-modality';
+}
+
 const DESCRIBED_MEMBERS = [
   'billing',
   'purpose',
@@ -221,6 +235,7 @@ function after<Value, Result>(
   value: MaybePromise<Value>,
   next: (value: Value) => MaybePromise<Result>,
 ): MaybePromise<Result> {
+  // eslint-disable-next-line promise/no-callback-in-promise -- `next` is the continuation itself.
   return value instanceof Promise ? value.then(next) : next(value);
 }
 
@@ -254,6 +269,8 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
   const { run, runtime, options, readStepExecution, label } = context;
   const deadline = options.deadlineMilliseconds ?? 5000;
   const ordinals = new Map<number, number>();
+  /** The execution each step under way was named with, so a retry cannot take a later one. */
+  const executions = new Map<number, Promise<string | undefined>>();
   const calls: Call[] = [];
   let selected = { step: 0, provider: label(undefined), model: label(undefined) };
 
@@ -358,7 +375,9 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
             ),
           };
     if (readStepExecution === undefined) return named(context.incarnation);
-    return readStepExecution(step).then(named, () => undefined);
+    const execution = executions.get(step) ?? readStepExecution(step).catch(() => undefined);
+    executions.set(step, execution);
+    return execution.then(named);
   }
 
   observers.set(emitter, () => {
@@ -377,8 +396,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
       },
       failed(error, canceled) {
         if (!isKnownFailure(error, canceled)) return;
-        // Only a response the provider finished reports a final count.
-        const counts = isProviderContractError(error) ? countsOf(error) : undefined;
+        const counts = hasFinalUsage(error) ? countsOf(error) : undefined;
         void observe(call, 'failed', { model: call.model, counts });
       },
     };
@@ -395,7 +413,8 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
       if (made.length === 0) continue;
       const saved = await readStepExecution(step);
       for (const call of made.toReversed()) {
-        if ((await call.identity)?.execution !== saved) continue;
+        const identity = await call.identity;
+        if (identity?.execution !== saved) continue;
         const success = await call.success;
         if (success === undefined) break;
         build({
@@ -415,6 +434,10 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
       selected = { step, provider, model };
     },
     commit,
+    /** A step that starts is a new execution of it, so its name is read again. */
+    began(step: number): void {
+      executions.delete(step);
+    },
     stop(): void {
       observers.delete(emitter);
     },
