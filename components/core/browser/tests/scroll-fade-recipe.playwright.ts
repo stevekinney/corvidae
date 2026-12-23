@@ -114,6 +114,25 @@ test.describe('scroll-fade recipe — real-browser scroll-driven animation', () 
     expect(Number(opacityAtEnd)).toBeLessThan(0.1);
   });
 
+  test('reduced motion keeps the fade, which follows the scroll position', async ({ page }) => {
+    // Reduced motion sets every animation to 0s, and a scroll-driven animation of 0s never shows
+    // its keyframes: the fade would be gone at every scroll position (COR-3505).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await loadStyledPage(page);
+    await injectScroller(page, '--_cinder-scroll-fade-color: white;');
+    await settleAnimationFrames(page);
+    const opacity = () =>
+      page
+        .locator('#scroll-fade-scroller')
+        .evaluate((node) => Number(getComputedStyle(node, '::after').opacity));
+    expect(await opacity()).toBeGreaterThan(0.9);
+    await page.locator('#scroll-fade-scroller').evaluate((node) => {
+      node.scrollTop = node.scrollHeight - node.clientHeight;
+    });
+    await settleAnimationFrames(page);
+    expect(await opacity()).toBeLessThan(0.1);
+  });
+
   test('a non-overflowing container contributes no visible fade', async ({ page }) => {
     await loadStyledPage(page);
     await injectScroller(page, '--_cinder-scroll-fade-color: white;');

@@ -94,6 +94,8 @@
   @supports (animation-timeline: scroll()) {
     .cinder-data-grid[data-cinder-column-overflow]
       :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after {
+      /* Tied to the scroll position, so reduced motion keeps it (foundation.css). */
+      --_cinder-scroll-driven-duration: auto;
       animation: cinder-data-grid-edge-cue linear both;
       animation-timeline: scroll(nearest inline);
       animation-range: calc(100% - var(--cinder-space-6)) 100%;

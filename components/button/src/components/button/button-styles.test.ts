@@ -94,8 +94,10 @@ function variantFace(variant: ButtonVariant): Record<string, string> {
 
 // Variants and sizes only set private properties, so these rules are what puts them on the button.
 describe('Button state rules', () => {
-  const css = () => readButtonSource().replace(/\s+/g, ' ');
-  const LIVE = ":not(:disabled):not([aria-disabled='true'])";
+  // The formatter wraps a long selector inside its brackets, which changes nothing it matches.
+  const css = () =>
+    readButtonSource().replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+  const LIVE = ":not(:disabled):not([aria-disabled='true'], [data-cinder-loading])";
 
   test('each state reads its own private property, once', () => {
     for (const rule of [
@@ -241,7 +243,7 @@ describe('Button icon-only ghost CSS contract', () => {
   });
 
   test('a loading button keeps its resting face, icon-only or not', () => {
-    // Loading sets `aria-disabled`, so every rule that paints a disabled face must let it alone.
+    // A loading link sets `aria-disabled`, so every rule that paints a disabled face must let it alone.
     const paints: string[] = [];
     parse(readButtonSource()).walkRules((rule) => {
       const selector = rule.selector.replace(/\s+/g, ' ');
@@ -339,7 +341,7 @@ describe('the pressed state of a toggle button', () => {
     const source = readButtonSource();
     const [face] = readCssRuleBlocks(
       source,
-      ".cinder-button[aria-pressed='true']:not(.button-variant-primary):not(.button-variant-danger):not(\n      :disabled\n    ):not([aria-disabled='true'])",
+      ".cinder-button[aria-pressed='true']:not(.button-variant-primary):not(.button-variant-danger):not(\n      :disabled\n    ):not([aria-disabled='true'], [data-cinder-loading])",
     );
     expect(face).toContain('background: var(--cinder-accent-solid);');
     expect(face).toContain('color: var(--cinder-accent-contrast);');
@@ -429,7 +431,7 @@ describe('Button flush', () => {
   test('pulls the button back by its own inline padding and border at each size', () => {
     const css = readButtonSource().replace(/\s+/g, ' ');
     expect(css).toContain(
-      '.cinder-button[data-cinder-flush] { margin-inline-start: calc(-1 * (var(--_cinder-button-padding-x) + 1px)); }',
+      '.cinder-button[data-cinder-flush] { margin-inline-start: calc(-1 * (var(--_cinder-button-padding-x) + 1px)); max-inline-size: calc(100% + var(--_cinder-button-padding-x) + 1px); }',
     );
     for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
       expect(

@@ -21,7 +21,8 @@
  */
 
 import { Glob } from 'bun';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const repositoryRoot = join(import.meta.dir, '..');
@@ -72,12 +73,29 @@ export function collectionResult(
     : { ok: true, summary };
 }
 
-function run(command: string[], cwd: string): { exitCode: number; output: string } {
-  const result = Bun.spawnSync(command, { cwd, stdout: 'pipe', stderr: 'pipe' });
-  return {
-    exitCode: result.exitCode ?? 1,
-    output: `${result.stdout.toString()}\n${result.stderr.toString()}`,
-  };
+/**
+ * Run a command and return everything it wrote. The output goes to files, not pipes: Playwright
+ * ends with `process.exit`, which drops whatever a pipe has not taken yet, and on Linux Bun's pipe
+ * holds about 41 KB of short lines. A long listing then lost its `Total:` line and still exited 0
+ * whenever this process was slow to read (COR-3503).
+ */
+export function run(command: string[], cwd: string): { exitCode: number; output: string } {
+  const directory = mkdtempSync(join(tmpdir(), 'playwright-collection-output-'));
+  try {
+    const stdout = join(directory, 'stdout');
+    const stderr = join(directory, 'stderr');
+    const result = Bun.spawnSync(command, {
+      cwd,
+      stdout: Bun.file(stdout),
+      stderr: Bun.file(stderr),
+    });
+    return {
+      exitCode: result.exitCode ?? 1,
+      output: `${readFileSync(stdout, 'utf8')}\n${readFileSync(stderr, 'utf8')}`,
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 /** Prepare and list every configuration under `root`; true when every one loads all its specs. */
