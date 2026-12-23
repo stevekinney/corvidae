@@ -45,29 +45,54 @@ const TOKEN_RUN = /[A-Za-z0-9_-]+/g;
 const EMBEDDED_PATH =
   /(?<=[\s=:,;|([{<"'`])(?:\/(?=[^\s/])|~(?:[A-Za-z_][\w.-]*)?\/|\.{1,2}\/|[A-Za-z]:\/)/;
 
+/** One `-` or `_` separated part of a run, with what surrounds it. */
+type TokenSegment = Readonly<{
+  text: string;
+  previous: string;
+  next: string;
+  /** The length of everything after the part, without the separator that follows it. */
+  restLength: number;
+  restHasDigit: boolean;
+  restHasLongSegment: boolean;
+}>;
+
 /**
- * Looks for a credential prefix after a `-` or `_` or at the start of a run. Inside other text the
- * prefix alone is ordinary (`keys/pk-import`, `eu-rk-1`), so what follows it must look like a key.
+ * The credential shapes read inside other text. A prefix alone is ordinary there (`keys/pk-import`,
+ * `eu-rk-1`), so what follows it must look like a key.
+ */
+const EMBEDDED_TOKEN_SHAPES: ReadonlyArray<(segment: TokenSegment) => boolean> = [
+  ({ text }) => /^A[KS]IA[A-Z0-9]{16}/.test(text),
+  ({ text }) => text.startsWith('eyJ') && text.length >= 16,
+  (s) => /^(?:sk|pk|rk)$/.test(s.text) && s.restHasDigit && s.restHasLongSegment,
+  ({ text, next }) => /^gh[pousr]$/.test(text) && next.length >= 16,
+  ({ text, previous, next }) => text === 'pat' && previous === 'github' && next.length >= 16,
+  (s) => /^xox[abprs]$/.test(s.text) && s.restHasDigit && s.restLength >= 10,
+  ({ text, restLength }) => text === 'glpat' && restLength >= 16,
+];
+
+/**
+ * Looks for a credential prefix after a `-` or `_` or at the start of a run. The run is read from
+ * its end, so what follows each part is gathered in one pass.
  */
 function runHoldsToken(run: string): boolean {
-  const segments = run.split(/[-_]/);
-  // What follows the current segment, gathered from the end so one pass reads the run once.
+  const parts = run.split(/[-_]/);
   let restLength = 0;
   let restHasDigit = false;
   let restHasLongSegment = false;
-  for (let index = segments.length - 1; index >= 0; index -= 1) {
-    const segment = segments[index] ?? '';
-    const next = segments[index + 1] ?? '';
-    if (/^A[KS]IA[A-Z0-9]{16}/.test(segment)) return true;
-    if (segment.startsWith('eyJ') && segment.length >= 16) return true;
-    if (/^(?:sk|pk|rk)$/.test(segment) && restHasDigit && restHasLongSegment) return true;
-    if (/^gh[pousr]$/.test(segment) && next.length >= 16) return true;
-    if (segment === 'pat' && segments[index - 1] === 'github' && next.length >= 16) return true;
-    if (/^xox[abprs]$/.test(segment) && restHasDigit && restLength >= 10) return true;
-    if (segment === 'glpat' && restLength >= 16) return true;
-    restLength += segment.length + (index === segments.length - 1 ? 0 : 1);
-    restHasDigit ||= /\d/.test(segment);
-    restHasLongSegment ||= segment.length >= 12;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const text = parts[index] ?? '';
+    const segment: TokenSegment = {
+      text,
+      previous: parts[index - 1] ?? '',
+      next: parts[index + 1] ?? '',
+      restLength: Math.max(restLength - 1, 0),
+      restHasDigit,
+      restHasLongSegment,
+    };
+    if (EMBEDDED_TOKEN_SHAPES.some((matches) => matches(segment))) return true;
+    restLength += text.length + 1;
+    restHasDigit ||= /\d/.test(text);
+    restHasLongSegment ||= text.length >= 12;
   }
   return false;
 }
