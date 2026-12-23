@@ -1,9 +1,9 @@
 {
   "issue": "COR-3232",
   "branch": "steve/cor-3232-model-observations",
-  "checkedAt": "0425a32fb4d0a88877d54c1d3530b52c5f38545c",
+  "checkedAt": "df4a9e52678be1296db3b90891b6d7b2d5cc9179",
   "briefVersion": "18abd8cc18de",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
