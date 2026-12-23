@@ -104,6 +104,7 @@ import {
   type SafeExplanation,
 } from './host-eligibility.ts';
 import type { HostContributedProvider } from './provider-manager.ts';
+import { missingModelMessage } from './providers.ts';
 
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */
 const CHATGPT_PROVIDER = 'chatgpt';
@@ -268,6 +269,11 @@ export type ChatgptPlanOptions = {
    * judgement. Absent where the home has one person, who may.
    */
   readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
+  /**
+   * Whether the member a call runs for may know of the plan at all. One who may not gets what a home
+   * with no plan answers, whatever state the plan is in. Absent where the home has one person.
+   */
+  readonly mayKnow?: (runId: string | undefined) => Promise<boolean>;
   /** What a refused run says of why, or `undefined` to say no more than any refusal does. */
   readonly refusalMessage?: (runId: string | undefined) => Promise<string | undefined>;
   /**
@@ -1002,8 +1008,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    */
   async function dispatched<Result>(
     context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
+    model: string,
     run: (connection: OpenAIResponsesConnection<ModelConnection>) => Promise<Result>,
   ): Promise<Result> {
+    // Before anything of the plan's state is read, so no state can be told apart by the answer. A
+    // read that fails is answered the same way.
+    if ((await options.mayKnow?.(context.runId).catch(() => false)) === false) {
+      throw new Error(missingModelMessage(CHATGPT_PROVIDER, model));
+    }
     const workloadNow = await workload(context.runId);
     let bound: Awaited<ReturnType<typeof policy.bind>>;
     const mayUse = options.mayUse;
@@ -1067,7 +1079,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return withBackendDescriptors<ReturnType<typeof createOpenAIResponsesProvider>>(
         (context) =>
           observe(context.signal, () =>
-            dispatched(context, (connection) =>
+            dispatched(context, configuration.model, (connection) =>
               connection.generate({ model: configuration.model })(context),
             ),
           ),
@@ -1079,7 +1091,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return withBackendDescriptors<ReturnType<typeof createOpenAIResponsesProviderStream>>(
         (context) =>
           observe(context.signal, () =>
-            dispatched(context, (connection) =>
+            dispatched(context, configuration.model, (connection) =>
               connection.stream({ model: configuration.model })(context),
             ),
           ),

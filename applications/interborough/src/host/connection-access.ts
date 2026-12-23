@@ -505,6 +505,17 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     },
 
     /**
+     * Whether a run of `runOwner`'s may be told anything of the plan: it may use it now, or its own
+     * disconnect ended it. To everyone else there is no plan, whatever state it is in.
+     */
+    async mayKnowOf(connectionId: string, runOwner: string | undefined): Promise<boolean> {
+      if (runOwner === undefined) return false;
+      const held = ownershipOf((await load()).sharing, connectionId);
+      if (held?.ended === true) return held.owner === runOwner;
+      return everyMayUse(connectionId, [runOwner]);
+    },
+
+    /**
      * Whether every one of `people` may use a personal connection now, each as a person: what a run
      * they all shaped needs before it spends it. Nobody at all is never permission. One read of the
      * record judges them together, so no grant is taken from before another was revoked.

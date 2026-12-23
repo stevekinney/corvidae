@@ -58,7 +58,7 @@ export type HostConnectionsOptions = {
 
 /** What the run of someone who may use the plan says when the run itself may not. */
 const PLAN_NOT_FOR_THIS_RUN =
-  'The ChatGPT plan can’t be used for this run, because of how it was started or changed. Start it as a new chat of your own, or choose another model.';
+  'The ChatGPT plan can’t be used for this run, because of how it was started or changed, or who has written in this chat. Start a new chat, give those people access to the plan, or choose another model.';
 
 /** A plan that reads as signed out: what a runtime that cannot say whose work it is gets. */
 const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
@@ -89,7 +89,10 @@ export function createHostConnections(options: HostConnectionsOptions) {
     return next;
   };
 
-  const planOptions: Pick<ChatgptPlanOptions, 'onSignedIn' | 'mayUse' | 'refusalMessage'> = {
+  const planOptions: Pick<
+    ChatgptPlanOptions,
+    'onSignedIn' | 'mayUse' | 'mayKnow' | 'refusalMessage'
+  > = {
     onSignedIn: (attemptId, saved) =>
       inTurn(async () => {
         // A disconnect took its turn first and removed what this sign-in saved.
@@ -107,6 +110,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
             const second = await allowedToShape(runId);
             return second !== undefined && second.join('\n') === first.join('\n');
           },
+          mayKnow: async (runId: string | undefined) =>
+            runId !== undefined && access.mayKnowOf(planId, await runOwner(runId)),
           refusalMessage: async (runId: string | undefined) => {
             const owner = runId === undefined ? undefined : await runOwner(runId);
             // Only one who may use the plan is told why their run may not: to anyone else it is
