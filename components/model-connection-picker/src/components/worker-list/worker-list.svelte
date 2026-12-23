@@ -49,6 +49,9 @@
     return repeated;
   });
 
+  /** The parts of a name that are there, so a blank one leaves no stray comma. */
+  const accessibleName = (...parts: string[]) => parts.map(plainText).filter(Boolean).join(', ');
+
   const disabledReason = (reason: string) => plainText(reason) || copy.actionUnavailable;
 
   const hostActions = (worker: WorkerPresentation) =>
@@ -72,8 +75,7 @@
   function actionsOf(worker: WorkerPresentation): GroupedListItemAction[] {
     if (!acceptsChanges(worker)) return [];
     const workerId = worker.id;
-    const named = (action: string) =>
-      `${action}, ${plainText(worker.name)}, ${plainText(workerId)}`;
+    const named = (action: string) => accessibleName(action, worker.name, workerId);
     const occurrences = new Map<string, number>();
     const actions: GroupedListItemAction[] = hostActions(worker).map((action) => {
       const occurrence = occurrences.get(action.id) ?? 0;
@@ -153,7 +155,7 @@
         {@const capabilities = Array.isArray(worker.capabilities) ? worker.capabilities : undefined}
         {@const labelled = capabilities?.filter((entry) => plainText(entry.label) !== '')}
         <GroupedListItem
-          aria-label={`${plainText(worker.name)}, ${plainText(worker.id)}`}
+          aria-label={accessibleName(worker.name, worker.id)}
           data-worker={worker.id}
           data-status={status}
           selected={worker.id === selectedWorkerId}

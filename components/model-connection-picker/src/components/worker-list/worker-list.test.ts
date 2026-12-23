@@ -362,6 +362,10 @@ describe('worker capabilities', () => {
     expect(line(container, 'bare', 'place')).toBe('Location unknown Never seen');
     expect(line(container, 'blank', 'standing')).toBe('Disconnected Not available for new work');
     expect(line(container, 'blank', 'place')).toBe('Runs on your server Never seen');
+
+    const unnamed = list([worker('nameless', { name: '' })]).container;
+    expect(row(unnamed, 'nameless').getAttribute('aria-label')).toBe('nameless');
+    expect(line(unnamed, 'nameless', 'identifier')).toBe('nameless');
   });
 
   test('isolates every untrusted string, and strips direction controls where it cannot', () => {
