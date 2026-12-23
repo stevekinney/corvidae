@@ -7,6 +7,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import type { KeyFactsProps } from './key-facts.types.ts';
+  import './key-facts.css';
 
   let { items, label, labelsVisible = false, class: className, ...rest }: KeyFactsProps = $props();
 

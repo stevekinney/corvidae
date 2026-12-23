@@ -1,5 +1,4 @@
 import SpeedDialAction from '../speed-dial-action/speed-dial-action.svelte';
-import './speed-dial.css';
 import SpeedDialRoot from './speed-dial.svelte';
 
 /**

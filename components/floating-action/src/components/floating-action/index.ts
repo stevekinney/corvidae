@@ -1,4 +1,3 @@
-import './floating-action.css';
 import FloatingAction from './floating-action.svelte';
 
 export default FloatingAction;

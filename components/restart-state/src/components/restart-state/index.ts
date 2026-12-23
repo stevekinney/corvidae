@@ -1,4 +1,3 @@
-import './restart-state.css';
 import RestartState from './restart-state.svelte';
 
 export default RestartState;

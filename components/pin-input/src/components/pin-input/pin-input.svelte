@@ -16,6 +16,7 @@
   } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './pin-input.css';
 
   let {
     id,

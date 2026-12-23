@@ -8,6 +8,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { LinkProps } from './link.types.ts';
+  import './link.css';
 
   let {
     href,

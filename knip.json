@@ -17,6 +17,7 @@
         "scripts/chef/report.ts",
         "scripts/chef/staged-check.ts",
         "scripts/cinder-release-consumer.ts",
+        "scripts/cinder-release-subpath-styles.ts",
         "scripts/worktree/bootstrap.ts",
         "scripts/verify-consumable-release-set.ts",
         "scripts/ensure-cinder-owned.test-support.ts"

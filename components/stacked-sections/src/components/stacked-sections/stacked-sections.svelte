@@ -7,6 +7,7 @@
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { coverProgress, readLength, sectionScale } from './stacked-sections-scale.ts';
   import type { StackedSectionsProps } from './stacked-sections.types.ts';
+  import './stacked-sections.css';
 
   let {
     items,

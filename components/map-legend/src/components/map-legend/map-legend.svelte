@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import type { MapLegendProps } from './map-legend.types.ts';
+  import './map-legend.css';
 
   let { items, label, attribution, class: className, ...rest }: MapLegendProps = $props();
 </script>

@@ -100,11 +100,9 @@ describe('readsThroughCinderSourceHelpers', () => {
   });
 
   test('allows the helper that only reads its argument', () => {
-    expect(
-      readsThroughCinderSourceHelpers(
-        `import { componentStylesheetImportIndex } from '${helper}';`,
-      ),
-    ).toBe(false);
+    expect(readsThroughCinderSourceHelpers(`import { importsComponent } from '${helper}';`)).toBe(
+      false,
+    );
   });
 });
 

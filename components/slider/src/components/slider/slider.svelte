@@ -31,6 +31,7 @@
   } from '@lostgradient/foundation/_internal/text-direction.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './slider.css';
 
   let {
     mode = 'single',

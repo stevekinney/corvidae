@@ -6,7 +6,7 @@
  * than a phone made the inner `<pre>` a second scroll region that keyboard users could not reach
  * (axe `scrollable-region-focusable` on Run Step Timeline at 390px).
  *
- * Tables: a rendered Markdown table is as wide as its widest cell, so the landing README's
+ * Tables: a rendered Markdown table is as wide as its widest cell, so the guide's
  * workspace table widened the whole page at 390px. Each table now scrolls in its own focusable
  * region (`src/readme-tables.ts`).
  */
@@ -36,10 +36,8 @@ test('README code blocks have no unfocusable scroll region at phone width', asyn
   await expect(page.locator('[data-readme-code-block] pre').first()).toBeAttached();
 });
 
-test('the landing README fits a phone and its tables scroll in a focusable region', async ({
-  page,
-}) => {
-  await page.goto('/');
+test('the guide fits a phone and its tables scroll in a focusable region', async ({ page }) => {
+  await page.goto('/guide');
   await page.locator('.readme-content table').first().waitFor();
 
   const layout = await page.evaluate(() => ({

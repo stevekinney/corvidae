@@ -12,7 +12,7 @@ import { isUnderForcedColors } from '@lostgradient/component-tooling/test/focus-
 
 import {
   cinderPath,
-  componentStylesheetImportIndex,
+  importsComponent,
 } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 function loadCss(relativePath: string): string {
@@ -246,10 +246,11 @@ describe('side navigation item: indicators and the collapsed rail (rows 02q, 03b
   });
 
   test('carries the StatusDot, Badge and Tooltip styles it renders', () => {
-    for (const sheet of ['status-dot', 'badge', 'tooltip']) {
-      expect(componentStylesheetImportIndex(sideNavigationItemCss, sheet), sheet).toBeGreaterThan(
-        -1,
-      );
+    const source = loadCss(
+      '../../../../side-navigation/src/components/side-navigation-item/side-navigation-item.svelte',
+    );
+    for (const component of ['status-dot', 'badge', 'tooltip']) {
+      expect(importsComponent(source, component), component).toBe(true);
     }
   });
 });

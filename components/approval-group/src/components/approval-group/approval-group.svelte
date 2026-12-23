@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { ApprovalGroupProps } from './approval-group.types.ts';
+  import './approval-group.css';
 
   let {
     class: customClassName,

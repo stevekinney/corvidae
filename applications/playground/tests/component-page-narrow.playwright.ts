@@ -35,7 +35,7 @@ test('tabbing down the page never leaves the focused control under the bottom ba
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/guide');
   const navigation = page.locator('.dx-nav');
   await expect(navigation).toBeInViewport({ ratio: 1 });
   await page
@@ -64,10 +64,23 @@ test('tabbing down the page never leaves the focused control under the bottom ba
   expect(covered).toEqual([]);
 });
 
+test('the stacked props cards fit the page', async ({ page }) => {
+  await resizeAndSettle(page, { width: 390, height: 844 });
+  await page.goto('/page/tooltip');
+  const table = page.locator('#props table');
+  await expect(table).toBeVisible();
+  const overflow = await table.evaluate(
+    (element) => element.scrollWidth - element.closest('.props-table-scroll')!.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
 test('at twice the text size the search action stays on one line and the page clears the bar', async ({
   page,
 }) => {
   await page.goto('/');
+  // The page reserves the bar's measured height, which it reads once it hydrates.
+  await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
@@ -81,7 +94,8 @@ test('at twice the text size the search action stays on one line and the page cl
       const navigation = button.closest('nav')!;
       const dock = navigation.querySelector('.dx-nav__dock')!;
       const range = document.createRange();
-      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const label = button.querySelector('.search-label')!;
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
       const lines = new Set<number>();
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.textContent?.trim()) continue;
@@ -104,7 +118,9 @@ test('at twice the text size the search action stays on one line and the page cl
       };
     });
     expect(metrics.lines, `search label at ${width}px`).toBe(1);
-    await expect(search).toHaveText(/^Search( components)?$/, { useInnerText: true });
+    await expect(search.locator('.search-label')).toHaveText(/^Search( components)?$/, {
+      useInnerText: true,
+    });
     expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
     expect(metrics.dockOverflow).toBeLessThanOrEqual(0);
     expect(metrics.buttonOverflow).toBeLessThanOrEqual(0);
@@ -121,10 +137,10 @@ test('the preview controls fit at 320px and open and exit the expanded stage', a
   await page.goto('/page/button');
   await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
 
-  const controls = page.getByRole('group', { name: 'Stage width' });
+  const controls = page.getByRole('group', { name: 'Preview controls' });
   const clippedControls = await controls.evaluate((toolbar) => {
     const { left, right } = toolbar.getBoundingClientRect();
-    return [...toolbar.querySelectorAll('button')]
+    return [...toolbar.querySelectorAll('button, [role="radio"]')]
       .filter((button) => {
         const bounds = button.getBoundingClientRect();
         return bounds.left < left || bounds.right > right;
@@ -167,7 +183,7 @@ test('wide documentation keeps paragraphs readable and code samples use the avai
 
 test('wide documentation sets no prose line longer than 75 characters', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 900 });
-  for (const path of ['/', '/page/button']) {
+  for (const path of ['/guide', '/page/button']) {
     await page.goto(path);
     const longest = await page.evaluate(() => {
       let found = { characters: 0, text: '' };
@@ -281,7 +297,7 @@ test('a long badge never squeezes a timeline step name', async ({ page }) => {
 
 test('inline code in the README sits on the type scale', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 900 });
-  await page.goto('/');
+  await page.goto('/guide');
   const readme = page.locator('.readme-content');
   await expect(readme.locator('p code').first()).toBeVisible();
   expect(await offScaleText(readme)).toEqual([]);

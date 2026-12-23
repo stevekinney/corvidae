@@ -1,4 +1,3 @@
-import './qr-code.css';
 import QrCode from './qr-code.svelte';
 
 export default QrCode;

@@ -11,6 +11,7 @@
   import { Play, VideoOff } from '@lostgradient/foundation/components/icons/index.ts';
   import { seekToPosterFrame } from '@lostgradient/foundation/components/_internal/poster-frame.ts';
   import type { VideoThumbnailProps } from './video-thumbnail.types.ts';
+  import './video-thumbnail.css';
 
   let {
     src,

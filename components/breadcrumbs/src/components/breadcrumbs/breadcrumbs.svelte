@@ -15,6 +15,7 @@
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import { phoneFormStyle } from './breadcrumbs-phone-form.ts';
   import type { BreadcrumbsProps } from './breadcrumbs.types.ts';
+  import './breadcrumbs.css';
 
   let {
     items,

@@ -1,4 +1,3 @@
-import './date-picker.css';
 import DatePicker from './date-picker.svelte';
 
 export default DatePicker;

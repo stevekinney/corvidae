@@ -7,6 +7,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import TransferCurve from '../transfer-curve/transfer-curve.svelte';
   import type { MappingRangeProps } from './mapping-range.types.ts';
+  import './mapping-range.css';
   let {
     start,
     end,

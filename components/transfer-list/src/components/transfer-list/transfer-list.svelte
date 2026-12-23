@@ -10,6 +10,9 @@
   import { overflowShadow } from '@lostgradient/foundation/utilities/attachments.ts';
   import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
   import type { TransferListItem, TransferListProps } from './transfer-list.types.ts';
+  import '@lostgradient/foundation/components/_label-value.css';
+  import '@lostgradient/foundation/components/_row-item.css';
+  import './transfer-list.css';
 
   const baseId = $props.id();
 

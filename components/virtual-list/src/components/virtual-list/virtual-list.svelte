@@ -97,6 +97,7 @@
     type RtlScrollType,
     type WritingDirection,
   } from './_internal/geometry.ts';
+  import './virtual-list.css';
 
   let {
     items,

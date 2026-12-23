@@ -8,12 +8,6 @@
         "unit": "ms"
       }
     },
-    "instant": {
-      "$value": {
-        "value": 0,
-        "unit": "ms"
-      }
-    },
     "normal": {
       "$value": {
         "value": 0,
@@ -21,12 +15,6 @@
       }
     },
     "moderate": {
-      "$value": {
-        "value": 0,
-        "unit": "ms"
-      }
-    },
-    "slow": {
       "$value": {
         "value": 0,
         "unit": "ms"

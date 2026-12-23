@@ -1,5 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/spinner/components/spinner/spinner.css';
 
 @layer cinder.components {
   .cinder-inline-loading {
@@ -39,7 +38,7 @@
   .cinder-inline-loading__indicator .cinder-spinner {
     inline-size: 0.875rem;
     block-size: 0.875rem;
-    border-width: 1.5px;
+    border-width: 2px;
     /* A 14px ring is a hairline, so the 30% track the larger spinner uses vanished beside the
        label and the Saved and Failed icons. 50% of the status colour keeps the whole ring in view
        (Loupe audit round three, 2026-12-16). */

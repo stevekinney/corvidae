@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
   import type { SpotlightProps } from './spotlight.types.ts';
+  import './spotlight.css';
 
   let {
     value,

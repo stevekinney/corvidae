@@ -1,4 +1,3 @@
-import './time-field.css';
 import TimeField from './time-field.svelte';
 
 export default TimeField;

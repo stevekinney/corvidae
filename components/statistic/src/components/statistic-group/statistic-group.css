@@ -1,5 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../statistic/statistic.css';
 @layer cinder.components {
   /* The root is the query container; the grid is its child. An element can
      never query itself -- a container query resolves against the nearest

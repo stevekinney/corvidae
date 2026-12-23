@@ -1,4 +1,3 @@
-import './shortcut-hint.css';
 import ShortcutHint from './shortcut-hint.svelte';
 
 export default ShortcutHint;

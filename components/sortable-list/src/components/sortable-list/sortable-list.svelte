@@ -13,6 +13,7 @@
   import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
   import SortableItem from '../_sortable-item.svelte';
   import type { SortableListProps } from './sortable-list.types.ts';
+  import './sortable-list.css';
 
   let {
     items,

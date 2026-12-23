@@ -9,6 +9,7 @@
   import { listenToGesture } from '../slider/slider-gesture-events.ts';
   import { bounded, stepped, position, positionKey } from '../slider/position-input.ts';
   import type { KnobProps } from './knob.types.ts';
+  import './knob.css';
   let {
     label,
     min = 0,

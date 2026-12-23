@@ -11,6 +11,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { KbdProps } from './kbd.types.ts';
+  import './kbd.css';
 
   // An arrow key is drawn as an icon, not a text glyph. The text face and most system fonts lack
   // the arrows, and a fallback font draws them at about half the size and weight of the letters

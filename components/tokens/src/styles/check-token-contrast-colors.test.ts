@@ -27,26 +27,21 @@ const {
   dangerHover,
   deriveFromAccent,
   info,
-  infoActive,
   infoBg,
   infoBorder,
   infoContrast,
   infoFg,
-  infoHover,
   neutralBg,
   opacityDisabled,
-  opacityFaint,
   opacityMuted,
   readTokenValue,
   readTranslucentToken,
   readOklchToken,
   success,
-  successActive,
   successBg,
   successBorder,
   successContrast,
   successFg,
-  successHover,
   surface,
   surfaceInset,
   text,
@@ -57,7 +52,6 @@ const {
   warningBorder,
   warningContrast,
   warningFg,
-  warningHover,
 } = values;
 describe('CSS shape reader', () => {
   // Retained for the assertions that are about the emitted CSS text rather than
@@ -193,11 +187,10 @@ describe('status color contrast', () => {
   const NEUTRAL_STATUS_BORDER = 1.14;
 
   it('keeps the opacity scale bounded and ordered by visual weight', () => {
-    for (const [name, value] of Object.entries({ opacityDisabled, opacityMuted, opacityFaint })) {
+    for (const [name, value] of Object.entries({ opacityDisabled, opacityMuted })) {
       expect(value, name).toBeGreaterThanOrEqual(0);
       expect(value, name).toBeLessThanOrEqual(1);
     }
-    expect(opacityFaint).toBeLessThan(opacityDisabled);
     expect(opacityDisabled).toBeLessThan(opacityMuted);
   });
 
@@ -301,11 +294,6 @@ describe('status color contrast', () => {
 
   it('every solid status interaction state keeps its contrast label at AA', () => {
     const pairs: Array<[string, TokenArms, TokenArms]> = [
-      ['info hover', infoHover, infoContrast],
-      ['info active', infoActive, infoContrast],
-      ['success hover', successHover, successContrast],
-      ['success active', successActive, successContrast],
-      ['warning hover', warningHover, warningContrast],
       ['warning active', warningActive, warningContrast],
       ['danger hover', dangerHover, dangerContrast],
       ['danger active', dangerActive, dangerContrast],

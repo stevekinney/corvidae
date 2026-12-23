@@ -360,7 +360,12 @@ const vendoredSources: {
     manifest: foundationManifest,
     directory: foundationWorkspace,
     exports: foundationExports,
-    ownFiles: ['src/index.ts', '.types/src/index.d.ts'],
+    ownFiles: [
+      'src/index.ts',
+      '.types/src/index.d.ts',
+      'src/ambient.d.ts',
+      '.types/src/ambient.d.ts',
+    ],
   },
   // A family's barrel, stylesheet entry and ambient declarations are its own; Cinder's root
   // barrel and `styles/index.css` already name every component.

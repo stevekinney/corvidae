@@ -1,5 +1,3 @@
-import '@lostgradient/grid/components/grid/grid.css';
-import './terminal-frame.css';
 import TerminalFrame from './terminal-frame.svelte';
 
 export default TerminalFrame;

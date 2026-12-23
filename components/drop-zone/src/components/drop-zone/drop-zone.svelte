@@ -19,6 +19,7 @@
   } from '@lostgradient/file-upload/components/file-upload/file-upload-utilities.ts';
   import type { RejectedFile } from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
   import type { DropZoneProps } from './drop-zone.types.ts';
+  import './drop-zone.css';
 
   let {
     onFiles,

@@ -1,4 +1,3 @@
-import './stacked-sections.css';
 import StackedSections from './stacked-sections.svelte';
 
 export default StackedSections;
