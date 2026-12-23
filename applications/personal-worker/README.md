@@ -98,7 +98,7 @@ corvidae-worker disconnect --provider chatgpt
 | `unreadable` | Its record is damaged. | `disconnect` removes it, then `connect` |
 | `newer_version` | A newer version wrote it. Nothing here replaces or removes it. | Use that version |
 
-A damaged sealing key or connection state makes both providers `unreadable`. `disconnect` then removes the whole connection home, both providers with it, and says so.
+A damaged sealing key or connection state makes both providers `unreadable`. `disconnect` then removes the whole connection home, both providers with it, and says so. It renames `model-connections/` to `model-connections.removing/` in one step, deletes what is inside, reports, and only then removes the empty directory. That directory left behind means a removal whose report has not been delivered: every connection command finishes deleting it first, holding the instance guard, and the next `disconnect` exits 4 and says so. If the files cannot be deleted, the command exits 3 and names where they are; with `--json`, `disconnect` also prints its object with `"local": "failed"`.
 
 With `--json`, `connections`, `models` and `disconnect` print these:
 
@@ -108,7 +108,7 @@ With `--json`, `connections`, `models` and `disconnect` print these:
 { "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed", "requestSent": true, "removedEveryConnection": false }
 ```
 
-`billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. `requestSent` says whether a revocation request was sent at all. A failure prints no JSON: its exit code and `(reason: …)` say what happened.
+`billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. `requestSent` says whether a revocation request was sent at all. A failure prints no JSON, apart from a removal that could not be done: its exit code and `(reason: …)` say what happened.
 
 ### What a sign-out can and cannot claim
 
@@ -123,7 +123,9 @@ The answer is noted before a token request leaves, and before a stored token lea
 
 Only a `disconnect` that has reported it removes such a note, after printing. An interrupted `disconnect` can be run again: it finishes the removal, and reports `unconfirmed` if the earlier run had already cleared the stored token.
 
-`disconnect` removes nothing, of either provider, while any record belongs to a newer version.
+`disconnect` removes nothing, of either provider, while a record belongs to a newer version. Once the sealing key or the connection state is unreadable, only a record whose sealed envelope is newer can be recognized: a newer record inside a current envelope is removed with the rest.
+
+A report counts as delivered when writing it completes, so a closed pipe does not count: `disconnect` then exits 3, keeps its note, and the next `disconnect` reports it again. A standard output that was closed outright, not piped, is replaced by the runtime with one that accepts everything, and counts as delivered.
 
 A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection. Revoking a sign-in that does not permit plan use has its requests cut off after ten seconds (the retries' waits can add about a second and a half), after which it is reported as unconfirmed.
 
@@ -167,7 +169,7 @@ They are in `model-connections/` in the home, a Bungalow home of its own. The re
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
 | 1 | No installation: any command that needs one. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
-| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, or a pairing or sign-in that did not complete. |
+| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, or a `disconnect` whose report could not be written. |
 | 4 | Removed here, but revocation was not confirmed: `unpair`, `pairing status` after it, or `disconnect`. |
 | 5 | `not_connected`: the provider has no connection here. |
 | 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |
