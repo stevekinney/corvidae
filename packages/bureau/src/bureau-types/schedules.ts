@@ -199,9 +199,13 @@ export interface BureauSchedules {
    * The run is a task whose origin is `{ kind: 'schedule', manual: true }`; the schedule's
    * `nextFireAt` and `revision` do not change. A paused schedule can be run. Resolves `undefined` when
    * no durable engine is composed. A schedule that does not exist, and a workflow file's schedule,
-   * reject with `NOT_FOUND`; a cancelled one rejects.
+   * reject with `NOT_FOUND`; a cancelled one rejects. `pressed.actor` is who asks, recorded with
+   * the run as someone who shaped it: without one, who did is not known.
    */
-  runNow(scheduleId: string): Promise<ScheduleTriggerResult | undefined>;
+  runNow(
+    scheduleId: string,
+    pressed?: { readonly actor?: ScheduleActor | undefined },
+  ): Promise<ScheduleTriggerResult | undefined>;
 
   /**
    * The occurrences a durable schedule missed, newest first (COR-1829), at most `options.limit` of the

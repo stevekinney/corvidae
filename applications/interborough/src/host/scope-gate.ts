@@ -99,6 +99,11 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   // COR-2181: a copy is a new hook the caller owns.
   ['bureau.hooks.duplicate', 'hooks:write'],
   ['bureau.settings.update', 'settings:write'],
+  // COR-3235: the connection operations this host contributes (`connection-operations.ts`).
+  ['interborough.connections.authorize', 'settings:write'],
+  ['interborough.connections.disconnect', 'settings:write'],
+  ['interborough.connections.grants.create', 'settings:write'],
+  ['interborough.connections.grants.revoke', 'settings:write'],
   // COR-2188: cancelling the embedding switch changes what `memory.embedder` asked for.
   ['bureau.memory.embedding.cancel', 'settings:write'],
 ]);

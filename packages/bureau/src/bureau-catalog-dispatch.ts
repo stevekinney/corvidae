@@ -31,7 +31,11 @@ import type { AgentDefinitions, AnyRunnableAgent, BureauAgentCatalog } from './a
 import { definitionDrift, describeDefinitionDrift, pinOf } from './agent-definition-pin';
 import { readFileAgentBinding } from './agent-file-catalog';
 import type { FileAgentRuntime } from './agent-file-runtime';
-import { combineContributions, type RunContributorStore } from './run-contributors';
+import {
+  combineContributions,
+  type Contribution,
+  type RunContributorStore,
+} from './run-contributors';
 import type { AgentContributors, AgentDefinitionUse } from './run-definition-contributors';
 import type { SettledCatalogHandle } from './catalog-run-asset-release';
 import type { ChildTopologyStart } from './child-topology';
@@ -183,6 +187,11 @@ export interface CatalogDispatcherDependencies {
     | {
         readonly store: Pick<RunContributorStore, 'begin' | 'goalContribution'>;
         readonly ofAgent: AgentContributors;
+        /** COR-3235: see `earlierAttemptsContribution`. */
+        readonly ofEarlierAttempts: (
+          goalRunId: string,
+          attemptIndex: number,
+        ) => Promise<Contribution>;
       }
     | undefined;
   /**
@@ -445,6 +454,7 @@ export function createCatalogDispatcher({
     runId: string,
     use: AgentDefinitionUse,
     origin: StoredTaskOrigin | undefined,
+    attemptIndex: number | undefined,
   ): void {
     if (contributors === undefined) return;
     const parentRunId = taskOriginParentOf(origin) ?? undefined;
@@ -459,6 +469,10 @@ export function createCatalogDispatcher({
         Promise.all([
           contributors.ofAgent(use, runId),
           contributors.store.goalContribution(parentRunId),
+          // COR-3235: a later attempt is sent what the earlier ones wrote.
+          attemptIndex === undefined
+            ? undefined
+            : contributors.ofEarlierAttempts(parentRunId, attemptIndex),
         ]).then((parts) => combineContributions(...parts)),
       );
       return;
@@ -1137,7 +1151,7 @@ export function createCatalogDispatcher({
       );
       // COR-3422 — who shaped this run, before it can act. Only the execution that goes on to start
       // the workflow records it, from the definition the run is pinned to: a continued claim's own.
-      recordContributors(runId, contributorUse, storedTaskOrigin);
+      recordContributors(runId, contributorUse, storedTaskOrigin, goalAttempt?.attemptIndex);
       const activeRun = createActiveRun(
         resolvedOptions,
         {
@@ -1457,7 +1471,7 @@ export function createCatalogDispatcher({
       settleDirectFileReference(
         createDeferredAgentRun(
           async () => {
-            recordContributors(start.childRunId, use, start.taskOrigin);
+            recordContributors(start.childRunId, use, start.taskOrigin, undefined);
             return resolveInvariantComposedAgent(
               start.agentName,
               start.input,

@@ -71,6 +71,7 @@ export interface GoalUpdateDependencies {
   /** `undefined` when the catalog has no agent by this name, or a person disabled it (COR-2429). */
   readonly planAgent: (
     agentName: string,
+    principal?: string,
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
@@ -175,7 +176,7 @@ async function refusalOf(
   // an attempt is in flight is decided inside the write (`agent-between-attempts`), against the
   // record it would replace.
   if (agentName !== undefined && agentName !== record.objective.agentName) {
-    const plan = await dependencies.planAgent(agentName);
+    const plan = await dependencies.planAgent(agentName, request.principal);
     if (plan === undefined) {
       return rejected('agent-not-found', `Unknown agent "${agentName}".`);
     }
