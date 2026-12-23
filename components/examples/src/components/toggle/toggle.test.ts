@@ -915,7 +915,7 @@ describe('Toggle disabled track edge', () => {
       new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
     ).text();
     expect(css).toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),\s*\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\):not\(:focus-visible\) \{\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\)::before,\s*\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\)::before \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
     );
   });
 });
