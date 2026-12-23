@@ -243,7 +243,7 @@ test.describe('the Runs tab', () => {
         TASK_COPY.list.startedByViewer,
         TASK_COPY.list.waitingForWorkflowSignal('e2e-page-runs-row-wait'),
         TASK_COPY.list.stepOf(1, 1),
-      ].join(TASK_COPY.list.separator),
+      ].join(' '),
     );
     await expect(runs.getByRole('radio', { name: /^All\s*,\s*1$/ })).toBeVisible();
     await expect(row.getByRole('link').first()).toHaveAttribute(

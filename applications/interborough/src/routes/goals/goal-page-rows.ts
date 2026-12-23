@@ -22,7 +22,6 @@ import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import { checkText } from '~/src/lib/check-text.ts';
 import { clockTime } from '~/src/lib/format/clock.ts';
 import { goalPath } from '~/src/lib/identifier-paths.ts';
-import { reasonClause } from '~/src/lib/reason-clause.ts';
 import { durationWords, waitedWords } from '~/src/routes/workflows/runs/run-rows.ts';
 import { goalListWord } from './goal-rows.ts';
 
@@ -160,7 +159,7 @@ function agentStopWords(finishReason: string | null): string | undefined {
  * way); "Tool runner", "Issue refund is waiting for your approval", "4 min" while it waits on you
  * (rows 67i, 67l, 67r, 67v).
  */
-export function attemptFacts(attempt: GoalAttempt, context: AttemptLineContext): readonly string[] {
+function attemptFacts(attempt: GoalAttempt, context: AttemptLineContext): readonly string[] {
   const parts: string[] = [context.agent];
   const runTook = context.runDurations?.get(attempt.runId);
   const took =
@@ -206,7 +205,7 @@ export function attemptFacts(attempt: GoalAttempt, context: AttemptLineContext):
       // hello", 67v) and a missed one's feedback; every other read leaves both out. It is said as
       // it is, with no prefix (67l).
       const said = checkReason(attempt.status === 'passed' ? attempt.reason : attempt.feedback);
-      if (said !== undefined) parts.push(reasonClause(said));
+      if (said !== undefined) parts.push(said);
       break;
     }
   }

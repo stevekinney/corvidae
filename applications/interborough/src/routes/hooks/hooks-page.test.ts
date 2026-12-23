@@ -403,7 +403,7 @@ describe('the hooks list', () => {
     expect(broken.getByRole('link', { name: 'Page the team' })).not.toBeNull();
     // A delivery that gave up adds its tries on line two, with no next try; line one says Gave up (row 84j).
     expect(lineTwo(view.container, 'broken')).toBe(
-      'After 1 try, when a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
+      'After 1 try When a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
     );
     expect(broken.queryByText('review.requested', { exact: true })).toBeNull();
     // A hook with no name is titled by its sentence.
@@ -434,7 +434,7 @@ describe('the hooks list', () => {
 
     await waitFor(() => expect(lineTwo(view.container, 'waiting')).toStartWith('Next try'));
     expect(lineTwo(view.container, 'waiting')).toBe(
-      'Next try in 4 minutes, when a review is waiting, send a webhook to https://example.com/waiting',
+      'Next try in 4 minutes When a review is waiting, send a webhook to https://example.com/waiting',
     );
     expect(lineTwo(view.container, 'done')).toBe(
       'When a review is waiting, send a webhook to https://example.com/done',
@@ -452,7 +452,7 @@ describe('the hooks list', () => {
     expect(quiet.querySelector('[data-status-word]')).toBeNull();
     expect(within(quiet).getAllByText('Off')).toHaveLength(1);
     expect(quiet.querySelector('.cinder-stacked-list-item__time')).toBeNull();
-    expect(lineTwo(view.container, 'quiet')).toMatch(/, last delivery /);
+    expect(lineTwo(view.container, 'quiet')).toMatch(/ last delivery /);
     expect(within(quiet).getByRole('switch').getAttribute('aria-checked')).toBe('false');
     // The switch's label follows its state: a hook that is off never reads On.
     expect(within(quiet).getByRole('switch').getAttribute('aria-label')).toStartWith(

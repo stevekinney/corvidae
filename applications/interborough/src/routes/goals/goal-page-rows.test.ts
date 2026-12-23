@@ -272,8 +272,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
     // said nothing, or whose read carried no feedback at all, is line two as it was.
     // The reason has no prefix: "Assistant, took 6 s, <reason>" (67l).
     expect(rows.map((row) => row.facts)).toEqual([
-      // The reason starts in lower case after the comma (`reasonClause`).
-      ['Assistant', 'took 6\u00a0s', 'the notes never mention the staging fix.'],
+      ['Assistant', 'took 6\u00a0s', 'The notes never mention the staging fix.'],
       ['Assistant', 'took 7\u00a0s'],
       ['Assistant', 'took 5\u00a0s'],
       ['Assistant', 'took 6\u00a0s'],
@@ -299,7 +298,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
       now: 0,
       liveWait: undefined,
     });
-    expect(newest?.facts).toEqual(['Assistant', 'took 6\u00a0s', 'reply said hello']);
+    expect(newest?.facts).toEqual(['Assistant', 'took 6\u00a0s', 'Reply said hello']);
   });
 
   test('say a met check’s reason, never the feedback a retry before it was turned with (67v)', () => {
@@ -323,7 +322,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
       now: 0,
       liveWait: undefined,
     });
-    expect(newest?.facts).toEqual(['Assistant', 'took 6\u00a0s', 'reply said hello']);
+    expect(newest?.facts).toEqual(['Assistant', 'took 6\u00a0s', 'Reply said hello']);
   });
 
   test('say how long the attempt’s run took, as Runs does, not until its check answered (67l, 67r)', () => {
@@ -530,7 +529,7 @@ describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
         [
           'Tool runner',
           'took 2\u00a0min 5\u00a0s',
-          'summary listed 3 of 4 refunds waiting for approval',
+          'Summary listed 3 of 4 refunds waiting for approval',
         ],
       ],
     ]);

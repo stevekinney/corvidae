@@ -589,9 +589,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--cinder-space-2);
-  /* The ghost button's own edge and padding are inside its end, so its words, not its box, end on
+  /* The ghost button's own padding is inside its end, so its words, not its box, end on
      the edge the times and the footer end on. */
-  padding: 0 calc(var(--cinder-space-3-5) - var(--cinder-space-3) - 1px) 0 var(--cinder-space-3-5);
+  padding: 0 calc(var(--cinder-space-3-5) - var(--cinder-space-3)) 0 var(--cinder-space-3-5);
   border-bottom: 1px solid var(--cinder-border-muted);
 }
 
@@ -768,11 +768,9 @@
   .weft-notification-popover[data-cinder-sheet='drawer'] {
     inline-size: auto;
     max-inline-size: none;
-  }
-
-  /* The rows and the footer run to the sheet's own edges, so their tint is no box inside it and
-     their words start under the sheet's title. */
-  .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel {
+    /* The rows and the footer run to the sheet's own edges, so their tint is no box inside it and
+       their words start under the sheet's title. This element scrolls, so the margin is its own:
+       it would cut one its content had. */
     margin-inline: calc(-1 * var(--cinder-space-5));
   }
 
@@ -782,7 +780,7 @@
   }
 
   .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel__bar {
-    padding-inline: var(--cinder-space-5) calc(var(--cinder-space-5) - var(--cinder-space-3) - 1px);
+    padding-inline: var(--cinder-space-5) calc(var(--cinder-space-5) - var(--cinder-space-3));
   }
 }
 

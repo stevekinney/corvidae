@@ -187,7 +187,7 @@
               {/if}{#snippet fact(words: string)}
                 <!-- An address breaks only after its separators, never inside a word. -->
                 {#each words.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr />{/each}
-              {/snippet}<RowFacts facts={text.facts} {fact} prose />
+              {/snippet}<RowFacts facts={text.facts} {fact} prose={!phoneViewport.current} />
             </span>
           {/if}
         {/snippet}
