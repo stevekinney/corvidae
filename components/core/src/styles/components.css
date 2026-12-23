@@ -1,10 +1,9 @@
 /**
- * Component styles aggregator.
- * Each component owns its CSS partial under ./components/<name>.css.
- * Wave 2 of Phase 2 adds all imports in alphabetical order.
+ * Every component stylesheet, for the full inventory `all.css` holds. The shared partials come
+ * first, as they do in an application: a component imports the partials it uses before its own
+ * stylesheet, so its rules win over theirs at equal specificity.
  */
 
-@import '@lostgradient/foundation/components/_control-item.css';
 @import '@lostgradient/foundation/components/_field-label.css';
 @import '@lostgradient/foundation/components/_group-label.css';
 @import '@lostgradient/foundation/components/_floating-surface.css';
@@ -15,6 +14,10 @@
 @import '@lostgradient/foundation/components/_row-item.css';
 @import '@lostgradient/foundation/components/_input-frame.css';
 @import '@lostgradient/foundation/components/_field-chevron.css';
+@import '@lostgradient/foundation/components/_dismiss-button.css';
+@import '@lostgradient/foundation/components/_status-surface.css';
+@import '@lostgradient/foundation/components/_scroll-fade.css';
+@import '@lostgradient/foundation/components/_scroll-edge-fade.css';
 
 /* <generated:component-imports>
  * `bun scripts/generate-component-artifacts.ts` writes this region: every stylesheet directly
@@ -271,28 +274,3 @@
 @import '@lostgradient/testimonial/components/testimonial/testimonial.css';
 @import '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/zoom-pan-viewer.css';
 /* </generated:component-imports> */
-
-/* Shared internal partial — base chrome for Alert/Banner dismiss buttons.
- * Imported last to preserve the original source order of the inline rule it
- * replaced (it previously sat after every component import). */
-@import '@lostgradient/foundation/components/_dismiss-button.css';
-
-/* Shared internal partial — soft status-surface recipe for Alert/Banner/Callout.
- * The recipe is import-order-independent by design: its classes are self-doubled
- * (`.x.x`, specificity 0,2,0) so they beat the component base (0,1,0) whether the
- * partial loads before or after the component CSS — which matters because in
- * slim/sidecar mode (`cinder/styles` + `cinder/<component>/styles`) the component
- * base loads AFTER this partial. The stripe-wins-over-border behavior and the
- * forced-colors reset are both resolved WITHIN the partial (rule order +
- * specificity there), not by this import's position. The placement here is just
- * conventional grouping with the other shared partials.
- * Like every shared partial here (_dismiss-button, _input-frame, …), this is part
- * of `cinder/styles` only — a per-component sidecar (`cinder/alert/styles`) does
- * NOT include it; the documented contract requires importing `cinder/styles`
- * first through the package root entry. */
-@import '@lostgradient/foundation/components/_status-surface.css';
-
-/* Shared internal partial — scroll-driven edge-fade recipe (see the file's
- * own doc comment for the full design rationale). Grouped with the other
- * shared partials for the same reason as `_status-surface.css` above. */
-@import '@lostgradient/foundation/components/_scroll-fade.css';

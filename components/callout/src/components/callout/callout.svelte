@@ -8,6 +8,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { CalloutProps } from './callout.types.ts';
+  import '@lostgradient/foundation/components/_dismiss-button.css';
+  import '@lostgradient/foundation/components/_status-surface.css';
   import './callout.css';
 
   let {

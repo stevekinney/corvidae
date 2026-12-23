@@ -10,6 +10,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Calendar from '@lostgradient/calendar/components/calendar/calendar.svelte';
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
+  import '@lostgradient/foundation/components/_input-frame.css';
   import './date-picker.css';
 
   let {

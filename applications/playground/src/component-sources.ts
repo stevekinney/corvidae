@@ -55,6 +55,7 @@ export const LANDING_CINDER_COMPONENTS = [
   'copy-button',
   'form-field',
   'input',
+  'kbd',
   'popover',
   'tooltip',
 ] as const;
@@ -400,7 +401,7 @@ const cascadeOrderPath = join(cinderPackageRoot, 'src', 'styles', 'components-cs
  * rules override those of the components it builds on, so linking them alphabetically would let
  * `button.css` win over `approval-card.css`.
  */
-export function inCascadeOrder(stylesheets: Iterable<string>): string[] {
+function inCascadeOrder(stylesheets: Iterable<string>): string[] {
   const order: string[] = JSON.parse(readFileSync(cascadeOrderPath, 'utf8'));
   const positions = new Map(
     order.map((path, index) => [path.replace(/^.*?components\//u, ''), index] as const),

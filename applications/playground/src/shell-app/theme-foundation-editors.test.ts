@@ -261,7 +261,6 @@ describe('validation', () => {
       check(path, { kind: 'dimension', amount, unit: 'px' });
     expect(at('space.2', '-1')).toMatchObject({ ok: false });
     expect(at('font.size.base', '0')).toMatchObject({ ok: false });
-    expect(at('tracking.normal', '-0.5')).toMatchObject({ ok: true });
     expect(at('ring.offset', '-2')).toMatchObject({ ok: true });
   });
 
@@ -430,19 +429,24 @@ group('the mounted editors', () => {
   scenario(
     'a reduced-motion edit stays in the reduced override and leaves other contexts alone',
     async () => {
-      const { controller } = await open('motion.slow', { colorMode: 'light', motion: 'reduced' });
+      const { controller } = await open('motion.moderate', {
+        colorMode: 'light',
+        motion: 'reduced',
+      });
       const scope = target.querySelector<HTMLSelectElement>('select[id$="-scope"]')!;
       scope.value = 'motion-mode';
       scope.dispatchEvent(new Event('change', { bubbles: true }));
       await settle();
       await typeInto(input('-amount'), '5');
       await click('Apply');
-      expect(controller.draft!.envelope.overrides.reduced).toMatchObject({ motion: { slow: {} } });
+      expect(controller.draft!.envelope.overrides.reduced).toMatchObject({
+        motion: { moderate: {} },
+      });
       expect(controller.draft!.envelope.overrides.forcedReduced).toEqual({});
       expect(shared(controller)).toEqual({});
-      expect(css(controller, 'motion.slow')).toBe('5ms');
+      expect(css(controller, 'motion.moderate')).toBe('5ms');
       await controller.switchContext({ colorMode: 'light', motion: 'default' });
-      expect(css(controller, 'motion.slow')).toBe('400ms');
+      expect(css(controller, 'motion.moderate')).toBe('280ms');
     },
   );
 

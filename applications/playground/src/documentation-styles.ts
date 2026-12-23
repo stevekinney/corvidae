@@ -44,6 +44,17 @@ function stylesheetPackageName(stylesheet: string): string {
     .name;
 }
 
+/** The foundation partials Cinder's `components.css` imports, in its order. */
+function sharedPartials(): string[] {
+  const css = readFileSync(
+    join(CINDER_COMPONENT_SOURCE.packageRoot, 'src/styles/components.css'),
+    'utf8',
+  );
+  return [...css.matchAll(/^@import '(@lostgradient\/foundation\/components\/_[^']+)';$/gmu)].map(
+    (match) => match[1]!,
+  );
+}
+
 /**
  * The virtual entrypoint sits in Cinder's directory and imports by package specifier: the `exports`
  * of Cinder and its family workspaces name their stylesheets, and the specifiers inside them
@@ -51,11 +62,17 @@ function stylesheetPackageName(stylesheet: string): string {
  * the package resolves them.
  */
 function stylesheetEntry(stylesheets: readonly string[]): string {
+  // Every page links one of these stylesheets, so it holds the shared partials that components
+  // import for themselves in an application, and no page has to work out which ones it needs.
+  const partials = sharedPartials()
+    .map((specifier) => `@import '${specifier}';`)
+    .join('\n');
   const imports = stylesheets
     .map((path) => `@import '${stylesheetPackageName(path)}/components/${path}';`)
     .join('\n');
   return `@import '${CINDER_COMPONENT_SOURCE.packageName}/styles/index.css';
 @import '${CINDER_COMPONENT_SOURCE.packageName}/styles/json-highlight.css';
+${partials}
 ${imports}
 `;
 }

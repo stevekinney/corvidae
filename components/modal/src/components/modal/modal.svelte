@@ -22,6 +22,7 @@
     createSlidingDialogState,
     focusDialogBodyUnlessAutofocused,
   } from '@lostgradient/foundation/components/_internal/create-sliding-dialog-state.svelte.ts';
+  import '@lostgradient/foundation/components/_scroll-fade.css';
   import './modal.css';
 
   /**

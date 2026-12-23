@@ -29,6 +29,7 @@
   import { setCommandListContext } from '@lostgradient/foundation/components/_internal/command-list-context.ts';
   import { createCommandListState } from '@lostgradient/foundation/components/_internal/create-command-list-state.svelte.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
+  import '@lostgradient/foundation/components/_floating-surface.css';
   import '@lostgradient/kbd/components/kbd/kbd.css';
   import '../command-item/command-item.css';
   import './command-menu.css';

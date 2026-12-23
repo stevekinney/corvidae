@@ -20,6 +20,7 @@
   import { tick } from 'svelte';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import '@lostgradient/foundation/components/_label-value.css';
   import './description-list.css';
 
   let {

@@ -2,6 +2,7 @@
   import { CircleAlert } from '@lostgradient/foundation/components/icons/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
   import { CRON_FIELDS, describeCronFieldError } from './schedule-builder.utilities.ts';
+  import '@lostgradient/foundation/components/_form-field-error.css';
 
   let {
     baseId,

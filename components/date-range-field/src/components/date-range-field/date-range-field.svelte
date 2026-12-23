@@ -27,6 +27,7 @@
     describeId,
     errorId as buildErrorId,
   } from '@lostgradient/foundation/_internal/field-control.ts';
+  import '@lostgradient/foundation/components/_input-frame.css';
   import './date-range-field.css';
 
   let {

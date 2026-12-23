@@ -14,6 +14,8 @@
   import type { FormFieldContext } from './form-field-context.ts';
   import FormFieldProvider from './form-field-provider.svelte';
   import { classNames } from '../utilities/class-names.ts';
+  import '@lostgradient/foundation/components/_field-label.css';
+  import '@lostgradient/foundation/components/_form-field-error.css';
 
   let {
     id,

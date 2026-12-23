@@ -42,6 +42,8 @@
     findFocusTargetBeforeNavigationItems,
     getNavigationBarBrandFocusTargets,
   } from './navigation-bar-focus.ts';
+  import '@lostgradient/foundation/components/_floating-surface.css';
+  import '@lostgradient/foundation/components/_row-item.css';
   import './navigation-bar.css';
 
   const COLLAPSIBLE_MAX_WIDTH_REM = 47.99;

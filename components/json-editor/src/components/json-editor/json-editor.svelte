@@ -16,6 +16,7 @@
   import { formatJson, isBlankJson } from './json-editor-format.ts';
   import { locateJsonProblem } from './json-editor-problem.ts';
   import type { JsonEditorProps } from './json-editor.types.ts';
+  import '@lostgradient/foundation/components/_input-frame.css';
   import './json-editor.css';
 
   let {

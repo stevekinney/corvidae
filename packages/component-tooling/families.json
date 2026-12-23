@@ -1401,7 +1401,6 @@
         "src/styles/cinder-source.test-support.ts",
         "src/styles/component-variables-contract.test.ts",
         "src/styles/components-css-order.json",
-        "src/styles/components/_control-item.css",
         "src/styles/components/_dismiss-button.css",
         "src/styles/components/_field-chevron.css",
         "src/styles/components/_field-label.css",

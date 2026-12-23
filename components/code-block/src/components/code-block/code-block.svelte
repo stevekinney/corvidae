@@ -26,6 +26,7 @@
     lineToneClass,
   } from './code-block-lines.ts';
   import type { CodeBlockAnnotation, CodeBlockProps } from './code-block.types.ts';
+  import '@lostgradient/foundation/components/_scroll-fade.css';
   import './code-block.css';
 
   let {

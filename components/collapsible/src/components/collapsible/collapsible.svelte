@@ -17,6 +17,7 @@
   } from '@lostgradient/foundation/_internal/collapsible-nesting-context.ts';
 
   import type { CollapsibleProps } from './collapsible.types.ts';
+  import '@lostgradient/foundation/components/_label-value.css';
   import './collapsible.css';
 
   let {

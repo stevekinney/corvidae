@@ -939,30 +939,6 @@
           "components": [0.45, 0.09, 145]
         }
       },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.8412, 0.05, 147.034]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-success-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.5658, 0.05, 150.014]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-success-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
       "contrast": {
         "$type": "color",
         "$value": {
@@ -976,20 +952,6 @@
           "$value": {
             "colorSpace": "oklch",
             "components": [0.78, 0.14, 145]
-          }
-        },
-        "active": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.62, 0.14, 145]
-          }
-        },
-        "hover": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.7, 0.14, 145]
           }
         }
       }
@@ -1021,30 +983,6 @@
           "components": [0.5, 0.1, 75]
         }
       },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.8668, 0.05, 74.628]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-warning-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.5914, 0.05, 74.059]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-warning-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
       "contrast": {
         "$type": "color",
         "$value": {
@@ -1065,13 +1003,6 @@
           "$value": {
             "colorSpace": "oklch",
             "components": [0.66, 0.13, 75]
-          }
-        },
-        "hover": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.74, 0.156, 75]
           }
         }
       },
@@ -1122,30 +1053,6 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [0.62, 0.17, 25]
-        }
-      },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.7708, 0.05, 25.539]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-danger-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.4954, 0.05, 23.417]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-danger-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
-          }
         }
       },
       "contrast": {
@@ -1206,30 +1113,6 @@
           "components": [0.45, 0.08, 230]
         }
       },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.8412, 0.05, 231.373]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.5658, 0.05, 233.142]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
       "contrast": {
         "$type": "color",
         "$value": {
@@ -1243,20 +1126,6 @@
           "$value": {
             "colorSpace": "oklch",
             "components": [0.78, 0.13, 230]
-          }
-        },
-        "active": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.62, 0.12, 230]
-          }
-        },
-        "hover": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.7, 0.13, 230]
           }
         }
       }

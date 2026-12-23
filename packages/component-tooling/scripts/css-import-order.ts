@@ -125,7 +125,7 @@ export function familyPackages(packageRoot: string): Map<string, string> {
 }
 
 /** A stylesheet's path below whichever of `roots` holds it: the path it had in core. */
-export function packageRelativePath(stylesheet: string, roots: readonly string[]): string {
+function packageRelativePath(stylesheet: string, roots: readonly string[]): string {
   const root = roots.find((candidate) => !relative(candidate, stylesheet).startsWith('..'));
   return relative(root ?? roots[0] ?? '', stylesheet);
 }

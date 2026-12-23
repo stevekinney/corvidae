@@ -37,6 +37,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
+  import '@lostgradient/foundation/components/_scroll-fade.css';
   import '@lostgradient/checkbox/components/checkbox/checkbox.css';
   import '../table-body/table-body.css';
   import '../table-cell/table-cell.css';

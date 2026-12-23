@@ -5,7 +5,6 @@ import {
   NON_TEXT,
   ciede2000,
   contrastRatio,
-  deriveStatusTier,
   isInSrgbGamut,
   simulateCvd,
   toCieLab,
@@ -30,21 +29,17 @@ const {
   dangerHover,
   deriveFromAccent,
   info,
-  infoActive,
   infoBg,
   infoBorder,
   infoContrast,
   infoFg,
-  infoHover,
   readOklchToken,
   readTokenValue,
   success,
-  successActive,
   successBg,
   successBorder,
   successContrast,
   successFg,
-  successHover,
   surface,
   surfaceRaised,
   text,
@@ -54,7 +49,6 @@ const {
   warningBorder,
   warningContrast,
   warningFg,
-  warningHover,
 } = values;
 describe('sRGB gamut integrity (no silent chroma clamping)', () => {
   // SCOPE: this is a TARGETED gamut gate over the palette tokens this design system's
@@ -96,11 +90,6 @@ describe('sRGB gamut integrity (no silent chroma clamping)', () => {
     // arm because red (h 25) clamps at low lightness; this gate is what enforces that.
     dangerHover,
     dangerActive,
-    infoHover,
-    infoActive,
-    successHover,
-    successActive,
-    warningHover,
     warningActive,
     // The border ink's dark arm sits close to its chroma ceiling on purpose:
     // it is what keeps the composed tiers' blue tint at low alpha, and the
@@ -150,44 +139,6 @@ describe('sRGB gamut integrity (no silent chroma clamping)', () => {
       });
     }
   }
-
-  // The status tiers first mix with their semantic target then reduce chroma to
-  // 0.05. This reproduces the relative-color formula and keeps every resolved
-  // light/dark result inside the sRGB gamut instead of relying on browser mapping.
-  const derivedStatusTiers: Record<string, TokenArms> = {};
-  for (const [name, status] of Object.entries({ info, success, warning, danger })) {
-    derivedStatusTiers[`${name}Muted`] = {
-      light: deriveStatusTier(status.light, surface.light),
-      dark: deriveStatusTier(status.dark, surface.dark),
-    };
-    derivedStatusTiers[`${name}Subtle`] = {
-      light: deriveStatusTier(status.light, text.light),
-      dark: deriveStatusTier(status.dark, text.dark),
-    };
-  }
-  for (const [name, token] of Object.entries(derivedStatusTiers)) {
-    for (const arm of ['light', 'dark'] as const) {
-      it(`${name} ${arm} arm is in sRGB gamut`, () => {
-        expect(isInSrgbGamut(token[arm])).toBe(true);
-      });
-    }
-  }
-
-  it('applies the status-tier chroma clamp in every theme declaration', () => {
-    const statusTierDeclarations = [
-      ...css.matchAll(
-        /--cinder-status-(?:info|success|warning|danger)-(?:muted|subtle):\s*[^;]+;/g,
-      ),
-    ];
-    const declarations = [
-      ...css.matchAll(
-        /--cinder-status-(?:info|success|warning|danger)-(?:muted|subtle):\s*oklch\(\s*from\s+color-mix\(\s*in oklab,\s*var\(--cinder-status-(?:info|success|warning|danger)-solid\),\s*var\(--cinder-(?:surface|text-default)\)\s+36%\s*\)\s*l\s*min\(c,\s*0\.05\)\s*h\s*\);/g,
-      ),
-    ];
-
-    expect(statusTierDeclarations.length).toBeGreaterThan(0);
-    expect(declarations).toHaveLength(statusTierDeclarations.length);
-  });
 
   chartSeries.forEach((series, index) => {
     for (const arm of ['light', 'dark'] as const) {
