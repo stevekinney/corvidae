@@ -449,7 +449,7 @@ async function disconnectIntoClosedPipe(
   expect(output).toBe('');
   const said = {
     'a mark':
-      "chatgpt: removed here. No request was sent to the provider; end the session in the account's settings. The next disconnect --provider chatgpt reports it again.",
+      "chatgpt: removed here. No request was sent to the provider. An earlier sign-in may still be active; end the sessions in the account's settings. The next disconnect --provider chatgpt reports it again.",
     'an unreadable home':
       'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings. The next disconnect reports it again.',
     'an API key':
