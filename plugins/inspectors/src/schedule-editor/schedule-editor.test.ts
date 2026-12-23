@@ -237,7 +237,7 @@ describe('the schedule editor, drawn with Cinder (COR-2545)', () => {
     await tick();
     const saving = container.querySelector('#schedule-save') as HTMLButtonElement;
     expect(saving.getAttribute('aria-busy')).toBe('true');
-    expect(saving.getAttribute('aria-disabled')).toBe('true');
+    expect(saving.hasAttribute('aria-disabled')).toBe(false);
     expect(saving.hasAttribute('data-cinder-loading')).toBe(true);
     // The Button's own live region says it, and the page's status says nothing, so it is read once.
     expect(container.querySelector('[data-cinder-button-status]')?.textContent).toBe(

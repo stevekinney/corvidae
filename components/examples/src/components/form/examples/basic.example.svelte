@@ -17,6 +17,6 @@
       {#snippet leading()}{/snippet}
       {#snippet trailing()}{/snippet}
     </Input>
-    <Button type="submit" variant="primary" disabled={submitting}>Save</Button>
+    <Button type="submit" variant="primary" loading={submitting}>Save</Button>
   {/snippet}
 </Form>
