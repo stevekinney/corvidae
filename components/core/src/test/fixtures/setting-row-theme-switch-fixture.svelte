@@ -13,7 +13,12 @@
   } = $props();
 </script>
 
-<SettingRow id="theme" label="Theme" description="How the app looks." {error}>
+<SettingRow
+  id="theme"
+  label="Theme"
+  description="How the app looks."
+  {...error === undefined ? {} : { error }}
+>
   {#snippet control()}
     <ThemeSwitch id="theme" aria-describedby={describedBy} />
   {/snippet}
