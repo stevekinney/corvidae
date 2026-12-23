@@ -105,6 +105,7 @@ async function beforeCredentialWrite(
     !(typeof held === 'string' && exchanges?.dead(held) === true);
   const state = home.state();
   const noted = drops && !state.unsettled.includes('dropped');
+  if (drops) exchanges?.dropping(typeof held === 'string' ? held : undefined, noted);
   const bound = cause === 'sign-in' && state.connections.some((e) => e.provider === 'chatgpt');
   if (!noted && !bound) return { drops };
   await home.save({
