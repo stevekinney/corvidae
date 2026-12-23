@@ -208,6 +208,17 @@ export function recallExclusion(
   };
 }
 
+/** {@link RecallForModelOptions.admit}, over the record's own persisted provenance. */
+async function admittedByProvenance(
+  input: FilterInput,
+  candidate: RecallCandidate,
+): Promise<boolean> {
+  const { runId, source } = candidate.read.governance;
+  return (
+    (await input.options.admit?.({ ...(runId === undefined ? {} : { runId }), source })) !== false
+  );
+}
+
 /** Which constraint stages had anything to apply under this plan. */
 function appliedConstraintStages(plan: MemoryRetrievalPlan): Set<MemoryRetrievalStage> {
   const { constraints, stages } = plan;
@@ -251,6 +262,11 @@ export async function filterRecallCandidates(
       exclusions.push(recallExclusion(candidate, verdict[0], verdict[1]));
       continue;
     }
+    // Ahead of supersession, so that a refused record is not quoted as counterevidence either.
+    if (!(await admittedByProvenance(input, candidate))) {
+      exclusions.push(recallExclusion(candidate, 'source-session-constraint', 'run-mismatch'));
+      continue;
+    }
     if (!historicalAdmitted(input.plan, candidate)) {
       counts.set('supersession', (counts.get('supersession') ?? 0) + 1);
       exclusions.push(recallExclusion(candidate, 'supersession', 'superseded'));
@@ -290,6 +306,7 @@ export async function resolveLineageSource(
   if (!decision.allowed) return undefined;
   const candidate = candidateOf(resolved, decision.redaction);
   if (policyVerdict(input, candidate, input.context.now()) !== undefined) return undefined;
+  if (!(await admittedByProvenance(input, candidate))) return undefined;
   if (!historicalAdmitted(input.plan, candidate)) return undefined;
   return constraintVerdict(input.plan, candidate) === undefined ? candidate : undefined;
 }

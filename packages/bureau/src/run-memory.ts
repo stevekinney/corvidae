@@ -8,6 +8,7 @@ import type {
   MemoryWriteReceipt,
 } from '@lostgradient/memory';
 import { MEMORY_CAPABILITIES, createMemoryAuthority, requestPrincipal } from '@lostgradient/memory';
+import type { MemoryAdmission } from './memory-admission';
 import type { PrepareStepHook, OnStepHook } from '@lostgradient/operative';
 import { MEMORY_EVIDENCE_METADATA_KEY } from '@lostgradient/operative';
 import type { ToolRequestContext } from 'armorer';
@@ -243,6 +244,11 @@ export function createMemoryRecallHook(
    * taint the first recall's own detection raised. Left out, a recall reads the session as untainted.
    */
   getSessionTainted?: () => boolean,
+  /**
+   * Which memories this run may be shown, by where each came from (COR-3235); left out, all of
+   * them. See `memory-admission.ts`.
+   */
+  admit?: MemoryAdmission,
 ): PrepareStepHook {
   return async (context) => {
     // The current prompt, whatever its shape: a string, or the text parts of a
@@ -275,6 +281,7 @@ export function createMemoryRecallHook(
         limit: 5,
         contextId: authority.principal.id,
         sessionTainted: getSessionTainted?.() ?? false,
+        ...(admit === undefined ? {} : { admit }),
       });
     // A policy change that lands while recall runs leaves the bundle admitted
     // under the old policy, so it is recalled once more; if the policy moves

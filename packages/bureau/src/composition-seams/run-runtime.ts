@@ -43,6 +43,7 @@ import {
   createMemoryRecallHook,
   createRunMemoryAuthority,
 } from '../run-memory';
+import { admitOwnMemoryOnly } from '../memory-admission';
 import type { SessionTaintSeam } from '../session-taint-seam';
 import {
   type SkillActivationRecord,
@@ -379,6 +380,12 @@ export function createRunRuntimeSeam(core: CompositionCore, peers: RunRuntimePee
             return recallTaint.settled();
           }, // COR-2197: the recall guardrails are told whether this session is already tainted.
           () => recallTaint.isTainted(),
+          request.runId === undefined
+            ? // A run with no identifier has nobody on record.
+              options.workspace === undefined
+              ? undefined
+              : admitOwnMemoryOnly
+            : dependencies.memoryAdmissionFor?.(request.runId),
         ),
         {
           id: 'bureau:memory-recall',

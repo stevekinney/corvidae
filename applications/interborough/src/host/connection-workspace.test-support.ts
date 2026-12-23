@@ -143,9 +143,13 @@ export async function sharedWorkspace(
           name: 'either',
           generate: async (context) => {
             answeredRuns.push(context.runId ?? '');
-            const last = context.conversation.getMessages().at(-1);
-            return JSON.stringify(last?.content ?? '').includes('SHARED-KEY')
-              ? { content: 'answered on the shared key', toolCalls: [] }
+            const last = context.conversation
+              .getMessages()
+              .findLast((message) => message.role === 'user');
+            const asked = JSON.stringify(last?.content ?? '');
+            // Repeats what it was asked, as an answer about someone's message does.
+            return asked.includes('SHARED-KEY')
+              ? { content: `answered on the shared key: ${asked}`, toolCalls: [] }
               : planAgent.host!.generateFor({ provider: 'chatgpt', model: 'gpt-5' })(context);
           },
         }),

@@ -1,0 +1,36 @@
+/**
+ * COR-3235 — which recalled memories a run of a shared workspace may be shown. A memory carries the
+ * words of whoever shaped the run that stored it, so it is left out unless each of them is already
+ * on the recalling run's record. A memory no run stored is used only when a person wrote it
+ * through the operator surface, into their own memory.
+ */
+
+import type { RecallForModelOptions } from '@lostgradient/memory';
+
+import type { RunContributors } from './run-contributors';
+
+/** What a recall asks of each memory. */
+export type MemoryAdmission = NonNullable<RecallForModelOptions['admit']>;
+
+/** For a run whose people cannot be read: only what a person wrote themselves. */
+export const admitOwnMemoryOnly: MemoryAdmission = (record) =>
+  record.runId === undefined && record.source === 'operator';
+
+/**
+ * The admission of run `runId`. Its people are read once, at its first recall, so that someone who
+ * joins it later brings nothing back that it left out.
+ */
+export function createSharedMemoryAdmission(
+  contributorsOf: (runId: string) => Promise<RunContributors>,
+  runId: string,
+): MemoryAdmission {
+  let own: Promise<RunContributors> | undefined;
+  return async (record) => {
+    if (record.runId === undefined) return admitOwnMemoryOnly(record);
+    own ??= contributorsOf(runId);
+    const current = await own;
+    if (!current.known) return false;
+    const stored = await contributorsOf(record.runId);
+    return stored.known && stored.people.every((person) => current.people.includes(person));
+  };
+}

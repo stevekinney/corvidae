@@ -172,6 +172,16 @@ export interface RecallForModelOptions extends GovernedSearchOptions {
    * track taint itself: the caller that does (Bureau's run) passes it.
    */
   readonly sessionTainted?: boolean;
+  /**
+   * Whether this recall may use a record at all, judged by where it came from (COR-3235): the run
+   * that stored it, if one did, and its source. Asked of every candidate before the candidate
+   * budget and the limit, so a refused record costs no place; a refusal is recorded as
+   * `run-mismatch`. Absent, every record is admitted.
+   */
+  readonly admit?: (record: {
+    readonly runId?: string;
+    readonly source: MemorySourceKind;
+  }) => boolean | Promise<boolean>;
 }
 
 /**

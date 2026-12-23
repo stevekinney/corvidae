@@ -265,6 +265,7 @@ import {
   type RunContributors,
 } from './run-contributors';
 import { createAgentContributors } from './run-definition-contributors';
+import { createSharedMemoryAdmission } from './memory-admission';
 import { earlierAttemptsContribution, startedByAnotherRun } from './run-earlier-words';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
@@ -1141,6 +1142,14 @@ async function constructBureau<const D extends AgentDefinitions>(
           }),
       decideToolFor: (owner, offered) => lateDecisions.toolWiringFor(true, owner, offered),
       permissionModeOfRun: (runId) => permissionModeOfRun(runId),
+      // COR-3235: in a shared workspace a run recalls no one else's words. The record store is
+      // assigned later in this function; a recall reads it only once a run runs.
+      ...(workspace === undefined
+        ? {}
+        : {
+            memoryAdmissionFor: (runId: string) =>
+              createSharedMemoryAdmission((id) => runContributors.contributorsOf(id), runId),
+          }),
       // COR-1996: read at every step, so a policy change applies to a code agent's next step.
       modelPolicy: {
         current: () => modelPolicyOf(currentSettings()),
