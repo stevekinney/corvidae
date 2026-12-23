@@ -18,6 +18,10 @@ Responsive image wrapper with aspect-ratio preservation, lazy loading, and fallb
 />
 ```
 
+## Before hydration
+
+Server HTML shows the image with no script. When the script attaches and finds the image still on its way, it hides it and fades it in on `load`; an image that has already arrived is never hidden. A `placeholder` sits behind the image and, on a page that is never hydrated, stays there: an image with transparent areas shows the placeholder through them.
+
 ## Fit and size
 
 `fit` (`contain`, `cover`, `fill`, `none`, `scale-down`) sets `object-fit`; omitted, the image covers its box. `size` (`icon`, `avatar`, `small`, `medium`, `large`, `header`) sets token-based dimensions: `icon` and `avatar` are squares, `small`, `medium`, and `large` set the width, and `header` spans its container at a banner height. Omitted, the image keeps its container-driven size.

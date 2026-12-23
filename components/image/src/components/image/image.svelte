@@ -29,8 +29,12 @@
   // synchronously when src changes without scheduling a reset effect.
   let loadedSource = $state<string | null>(null);
   let erroredSource = $state<string | null>(null);
+  let loadingSource = $state<string | null>(null);
   const loaded = $derived(loadedSource === src);
   const errored = $derived(erroredSource === src);
+  // The image is visible unless the script found it incomplete, so server HTML that is never
+  // hydrated shows it, and an image that arrived before the script never turns transparent.
+  const loadingState = $derived(loadingSource === src && !loaded && !errored);
   // A failed source always swaps the broken `<img>` for a fallback: the consumer's snippet, or a
   // built-in surface carrying the alt text, so the box never collapses to the browser's glyph.
   const showFallback = $derived(errored);
@@ -47,11 +51,13 @@
 
   // Cached/SSR-hydrated images may already be complete before the load
   // handler is attached. Detect that case via an attachment that fires
-  // when the element mounts, and treat it as loaded.
-  function detectCached(node: HTMLImageElement) {
-    if (node.complete && node.naturalWidth > 0) {
-      loadedSource = src;
-    }
+  // when the element mounts, and treat it as loaded. Only an image still on
+  // its way takes the loading state, and fades in when it arrives.
+  function detectLoadState(node: HTMLImageElement) {
+    // Read before the branch, so a new source runs this again.
+    const source = src;
+    if (!node.complete) loadingSource = source;
+    else if (node.naturalWidth > 0) loadedSource = source;
   }
 
   // Stop emitting the inline background-image once the real image has loaded
@@ -96,6 +102,7 @@
 
 <div
   class={classNames('cinder-image', className)}
+  data-cinder-loading={loadingState ? '' : undefined}
   data-cinder-loaded={loaded ? '' : undefined}
   data-cinder-errored={errored ? '' : undefined}
   data-cinder-fallback={showFallback ? '' : undefined}
@@ -125,7 +132,7 @@
       {decoding}
       onload={handleLoad}
       onerror={handleError}
-      {@attach detectCached}
+      {@attach detectLoadState}
       {...rest}
     />
   {/if}

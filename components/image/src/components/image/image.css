@@ -34,12 +34,14 @@
     height: 100%;
     object-fit: cover;
     image-rendering: auto;
-    opacity: 0;
     transition: opacity var(--cinder-duration-base) var(--cinder-ease-standard);
   }
 
-  .cinder-image[data-cinder-loaded] .cinder-image__img {
-    opacity: 1;
+  /* Only the script adds this, so the image shows without it. No transition here: the image hides
+   * at once and fades in when the attribute goes. */
+  .cinder-image[data-cinder-loading] .cinder-image__img {
+    opacity: 0;
+    transition: none;
   }
 
   /* A source that fails to load with no fallback snippet shows its alt text on the muted surface

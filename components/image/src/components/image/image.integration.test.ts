@@ -416,6 +416,7 @@ describe('Image SSR contract', () => {
   test('omits client-only load/error state markers server-side', () => {
     const html = placeholderImageServerHtml;
     expect(html).not.toContain('data-cinder-loaded');
+    expect(html).not.toContain('data-cinder-loading');
     expect(html).not.toContain('data-cinder-errored');
     expect(html).not.toContain('data-cinder-fallback');
     // The placeholder background is still emitted because nothing has loaded.
