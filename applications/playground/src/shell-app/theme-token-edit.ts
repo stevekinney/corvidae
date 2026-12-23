@@ -20,9 +20,10 @@ import {
   type JsonObject,
   type JsonValue,
   type OverrideScope,
+  type ThemeContextId,
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
-import type { DraftEdit, ResetScope } from './theme-draft.ts';
+import { contextsReachedBy, type DraftEdit, type ResetScope } from './theme-draft.ts';
 import { getNode } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { trustedThemeSources } from './theme-recipe-trust.ts';
@@ -51,6 +52,30 @@ export function overrideScopeFor(
   if (scope === 'color-mode' || scope === 'palette') return context.colorMode;
   if (context.motion === 'reduced') return 'reduced';
   return context.motion === 'forced-reduced-motion' ? 'forcedReduced' : null;
+}
+
+/**
+ * Every context a CSS value written for an edit scope must reach, and what to call them. CSS values
+ * are stored per context, so a color mode is all of its motion settings and a motion setting is
+ * both color modes: the same contexts the scope's Reset clears.
+ */
+export function cssOverrideReach(
+  scope: EditScope,
+  context: ThemePreviewContext,
+): { contexts: readonly ThemeContextId[]; label: string } {
+  if (scope === 'shared' || scope === 'palette') {
+    return { contexts: contextsReachedBy(['shared']), label: 'all modes' };
+  }
+  const document = overrideScopeFor(scope, context);
+  if (document === null)
+    return { contexts: [contextId(context)], label: `${contextId(context)} only` };
+  return {
+    contexts: contextsReachedBy([document]),
+    label:
+      scope === 'color-mode'
+        ? `${context.colorMode} mode, at every motion setting`
+        : `${document === 'reduced' ? 'reduced motion' : 'forced reduced motion'}, in light and dark mode`,
+  };
 }
 
 const RESET_REACH: Record<OverrideScope, string> = {

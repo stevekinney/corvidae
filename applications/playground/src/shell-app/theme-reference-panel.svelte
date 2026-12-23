@@ -22,9 +22,9 @@
     type Proposal,
   } from './theme-reference-edits.ts';
   import { untrustedRecipes } from './theme-recipe-trust.ts';
-  import { THEME_CONTEXT_IDS, contextId } from './theme-draft-types.ts';
   import {
     VERBATIM_FIELD,
+    cssOverrideReach,
     defaultScope,
     editorMode,
     overrideScopeFor,
@@ -47,6 +47,7 @@
   const envelope = $derived(draft?.envelope ?? null);
   const editScope = $derived(scopeChoice ?? defaultScope(row));
   const scope = $derived(overrideScopeFor(editScope, workbench.context));
+  const reach = $derived(cssOverrideReach(editScope, workbench.context));
   const mode = $derived(envelope === null ? 'literal' : editorMode(row, envelope, scope));
   const idBase = $derived(`theme-builder-references-${row.path.replaceAll('.', '-')}`);
   const locked = $derived(controller.lockedPaths.has(row.path));
@@ -81,12 +82,7 @@
 
   const override = (): void =>
     propose('css', `Set the CSS for ${row.name}`, () =>
-      proposeCssOverride(
-        draft!,
-        row,
-        editScope === 'shared' ? THEME_CONTEXT_IDS : [contextId(workbench.context)],
-        overrideText,
-      ),
+      proposeCssOverride(draft!, row, reach.contexts, overrideText),
     );
 
   const cancel = (): void => {
@@ -205,9 +201,7 @@
         <Input
           id={`${idBase}-override`}
           label="CSS value"
-          description={`A CSS value, or a var(--cinder-…) of the same kind. No URLs or semicolons. It applies to ${
-            editScope === 'shared' ? 'all modes' : `${contextId(workbench.context)} only`
-          }.`}
+          description={`A CSS value, or a var(--cinder-…) of the same kind. No URLs or semicolons. It applies to ${reach.label}.`}
           {...VERBATIM_FIELD}
           value={overrideText}
           {...proposal !== null && !proposal.ok && proposalKind === 'css'

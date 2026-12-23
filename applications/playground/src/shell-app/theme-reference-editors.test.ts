@@ -12,7 +12,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from './theme-draft-types.ts';
-import type { DraftEdit } from './theme-draft.ts';
+import { resetState, type DraftEdit } from './theme-draft.ts';
 import { computeImpact, impactIsCurrent } from './theme-impact.ts';
 import {
   aliasCandidates,
@@ -32,6 +32,7 @@ import {
 } from './theme-reference-test-support.ts';
 import { sourceTokenRow } from './theme-source-token-row.ts';
 import { evaluatedThemeOf } from './theme-token-dependents.ts';
+import { cssOverrideReach, fieldReset, overrideScopeFor } from './theme-token-edit.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 setupHappyDom();
@@ -466,6 +467,44 @@ async function mountPanel(row: ReturnType<typeof aliasRow>) {
   await settle();
   return { controller, workbench };
 }
+
+// CSS values are stored per context, so one written for "light mode" in one context alone stopped
+// applying as soon as motion changed.
+describe('a CSS value reaches every context its scope names', () => {
+  test.each([
+    ['color-mode', light, ['light/default', 'light/reduced', 'light/forced-reduced-motion']],
+    ['motion-mode', { colorMode: 'dark', motion: 'reduced' }, ['light/reduced', 'dark/reduced']],
+    ['palette', light, [...THEME_CONTEXT_IDS]],
+    ['shared', light, [...THEME_CONTEXT_IDS]],
+  ] as const)('%s, and its Reset clears them all', (scope, context, contexts) => {
+    const source = fixtureDraft();
+    const row = catalogueRowByPath('accent.solid')!;
+    const reach = cssOverrideReach(scope, context);
+    expect(reach.contexts).toEqual(contexts);
+    const proposal = proposeCssOverride(source, row, reach.contexts, 'oklch(55% 0.2 270)', null);
+    if (!proposal.ok) throw new Error(proposal.message);
+    const written = proposal.impact.state;
+    expect(Object.keys(written.cssOverrides['accent.solid']!).toSorted()).toEqual(
+      [...contexts].toSorted(),
+    );
+    const document = scope === 'palette' ? 'shared' : overrideScopeFor(scope, context);
+    const cleared = resetState(written, fieldReset(source.envelope, row.path, document).scope);
+    expect(cleared.cssOverrides).toEqual({});
+  });
+
+  test('the panel previews and names the whole color mode', async () => {
+    const { controller, workbench } = await start();
+    const row = catalogueRowByPath('accent.solid.hover')!;
+    h.mount(ThemeReferencePanel, { controller, workbench, row, scopeChoice: 'color-mode' });
+    await settle();
+    expect(h.target.textContent).toContain('It applies to light mode, at every motion setting.');
+    await typeInto('-override', 'oklch(55% 0.2 270)');
+    await click('Preview CSS override');
+    expect(h.target.querySelector('[data-testid="impact-summary"]')!.textContent).toContain(
+      'across 3 contexts',
+    );
+  });
+});
 
 describe('rebinding an alias', () => {
   test('the picker lists compatible tokens, and choosing one previews before anything changes', async () => {
