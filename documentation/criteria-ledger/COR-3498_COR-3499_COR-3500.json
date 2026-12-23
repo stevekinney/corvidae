@@ -1,7 +1,7 @@
 {
   "issue": "COR-3498_COR-3499_COR-3500",
   "branch": "steve/cinder-display-titles-and-lists",
-  "checkedAt": "6e6935a9d79dd2ec3bfb6f129e830f938186b2df",
+  "checkedAt": "f107e1377af606a074213e737585de80137cfc6c",
   "briefVersion": "19440ae9a507",
   "status": "READY",
   "criteria": [
@@ -23,32 +23,32 @@
     {
       "id": "COR-3498 AC4",
       "status": "met-on-branch",
-      "evidence": "hero.css and article-header.css; hero and article-header tests pass"
+      "evidence": "article-header.css; display-titles.playwright.ts measures the group, the description and a title alone"
     },
     {
       "id": "COR-3498 AC5",
       "status": "met-on-branch",
-      "evidence": "stylesheet fallback tests: hero 15 pass, article-header 29 pass"
+      "evidence": "unset boxes and computed styles match main in 78 comparisons (Chromium, WebKit; 390, 768, 1440px), output in the pull request description"
     },
     {
       "id": "COR-3498 AC6",
       "status": "met-on-branch",
-      "evidence": "display-titles.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "display-titles.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3498 AC7",
       "status": "met-on-branch",
-      "evidence": "display-titles.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "display-titles.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3498 AC8",
       "status": "met-on-branch",
-      "evidence": "display-titles.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "display-titles.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3498 AC9",
       "status": "met-on-branch",
-      "evidence": "display-titles.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "display-titles.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3498 AC10",
@@ -63,172 +63,172 @@
     {
       "id": "COR-3498 AC12",
       "status": "met-on-branch",
-      "evidence": "stylesheet tests assert font-family fallback inherit"
+      "evidence": "hero.css and article-header.css fall back to inherit; display-titles.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC1",
       "status": "met-on-branch",
-      "evidence": "article-card.test.ts 32 pass, existing tests unedited"
+      "evidence": "article-card.test.ts 30 pass, existing tests unedited"
     },
     {
       "id": "COR-3499 AC3",
       "status": "met-on-branch",
-      "evidence": "article-card.test.ts 32 pass, existing tests unedited"
+      "evidence": "article-card.test.ts 30 pass, existing tests unedited"
     },
     {
       "id": "COR-3499 AC6",
       "status": "met-on-branch",
-      "evidence": "article-card.test.ts 32 pass, existing tests unedited"
+      "evidence": "article-card.test.ts 30 pass, existing tests unedited"
     },
     {
       "id": "COR-3499 AC8",
       "status": "met-on-branch",
-      "evidence": "article-card.test.ts 32 pass, existing tests unedited"
+      "evidence": "article-card.test.ts 30 pass, existing tests unedited"
     },
     {
       "id": "COR-3499 AC2",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC4",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC5",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC7",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC9",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC12",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC16",
       "status": "met-on-branch",
-      "evidence": "article-card-plain.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "article-card-plain.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3499 AC10",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3499 AC11",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3499 AC13",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3499 AC14",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "article-card-plain.playwright.ts measures the settings on a plain and a featured title"
     },
     {
       "id": "COR-3499 AC15",
       "status": "met-on-branch",
-      "evidence": "amended: revert-layer fallback; stylesheet test passes; base heading spacing check NOT VERIFIED until the spec runs in CI"
+      "evidence": "unset boxes and computed styles match main in 78 comparisons (Chromium, WebKit; 390, 768, 1440px), output in the pull request description; base heading's letter spacing: spec passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3500 AC1",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC2",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC3",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC4",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC6",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC8",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC9",
       "status": "met-on-branch",
-      "evidence": "feature-list.test.ts 22 pass, existing tests unedited"
+      "evidence": "feature-list.test.ts 20 pass, existing tests unedited"
     },
     {
       "id": "COR-3500 AC5",
       "status": "met-on-branch",
-      "evidence": "feature-list-links.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "feature-list-links.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3500 AC7",
       "status": "met-on-branch",
-      "evidence": "feature-list-links.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "feature-list-links.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3500 AC10",
       "status": "met-on-branch",
-      "evidence": "feature-list-links.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "feature-list-links.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3500 AC13",
       "status": "met-on-branch",
-      "evidence": "feature-list-links.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "feature-list-links.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3500 AC17",
       "status": "met-on-branch",
-      "evidence": "feature-list-links.playwright.ts: implemented; NOT VERIFIED until the browser spec runs in CI"
+      "evidence": "feature-list-links.playwright.ts: passed in Targeted checks run 51388010599 at 8804334fc3"
     },
     {
       "id": "COR-3500 AC11",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3500 AC12",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3500 AC14",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3500 AC15",
       "status": "met-on-branch",
-      "evidence": "README, a11y, example, meta, stylesheet tests; lint passed"
+      "evidence": "README, accessibility notes, example and metadata; lint passed"
     },
     {
       "id": "COR-3500 AC16",
       "status": "met-on-branch",
-      "evidence": "amended: revert-layer fallback; stylesheet test passes; base heading spacing check NOT VERIFIED until the spec runs in CI"
+      "evidence": "unset boxes and computed styles match main in 78 comparisons (Chromium, WebKit; 390, 768, 1440px), output in the pull request description; base heading's letter spacing: spec passed in Targeted checks run 51388010599 at 8804334fc3"
     }
   ]
 }
