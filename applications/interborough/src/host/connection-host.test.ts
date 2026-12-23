@@ -3,7 +3,11 @@
  * what a sharing record it cannot read holds up. The real gate over the real sealed store, with a
  * plan whose status and sign-out the test controls.
  */
-import type { Principal } from '@lostgradient/backchannel';
+import {
+  createOperationHandler,
+  principalFromApiKey,
+  type Principal,
+} from '@lostgradient/backchannel';
 import type { WorkspaceMembership } from '@lostgradient/bureau';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
@@ -17,6 +21,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { ChatgptPlan } from './chatgpt-plan.ts';
 import { createHostConnections } from './connection-host.ts';
+import { PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 
 const WORKSPACE = 'workspace-1';
 const HOME = 'anonymous:local';
@@ -73,10 +78,45 @@ async function host(shared = true) {
     signInPage: () => null,
     cancelSignIn: () => Promise.resolve(),
   } satisfies Partial<ChatgptPlan>;
+  /** How the next sign-out ends, when not by clearing the credential. */
+  const failing: { next: 'throws' | 'keeps-credential' | undefined } = { next: undefined };
   const signOut = async () => {
     await signingOut.hold?.();
     effects.signOuts += 1;
-    return { clearedLocally: true, revocation: 'confirmed' as const };
+    const next = failing.next;
+    failing.next = undefined;
+    if (next === 'throws') throw new Error('the sign-out failed');
+    return next === 'keeps-credential'
+      ? { clearedLocally: false, revocation: 'not_confirmed' as const }
+      : { clearedLocally: true, revocation: 'confirmed' as const };
+  };
+  /** The connection operation `disconnect` of the plan, as `actor` calls it. */
+  const disconnect = async (actor: WorkspaceMembership) => {
+    await registry.ensure(PLAN_CONNECTION_SOURCE);
+    const operations = createOperationHandler({
+      operations: connections.operations(),
+      host: {},
+      authenticate: async () => ({
+        method: 'api-key',
+        principal: {
+          ...principalFromApiKey({ subject: actor.owner, scopes: [] }),
+          workspace: actor,
+        },
+      }),
+    });
+    const answered = await operations(
+      new Request('http://127.0.0.1/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'interborough.connections.disconnect',
+          params: { connectionId: registry.idOf(PLAN_CONNECTION_SOURCE) },
+        }),
+      }),
+    );
+    return (await answered.json()) as { result?: unknown; error?: unknown };
   };
   const connections = createHostConnections({
     credentials: { registry, sharingStore: store },
@@ -161,6 +201,8 @@ async function host(shared = true) {
     complete,
     remove,
     read,
+    failing,
+    disconnect,
   };
 }
 
@@ -286,6 +328,28 @@ describe('the plan’s disconnect', () => {
     expect(asked).toEqual([1]);
     expect(await home.record()).toEqual(before);
   });
+
+  test.each(['throws', 'keeps-credential'] as const)(
+    'that %s can be asked again by a holder who is no longer an administrator',
+    async (failure) => {
+      const home = await host();
+      await home.complete(await home.signIn('admin'));
+      home.failing.next = failure;
+      // The first try ends the grants and leaves the credential.
+      const first = await home.disconnect(members[0]!);
+      expect(home.effects.signOuts, JSON.stringify(first)).toBe(1);
+
+      const demoted = person('admin', ['workspace:use']);
+      const before = members.splice(0, 1, demoted);
+      try {
+        const retried = await home.disconnect(demoted);
+        expect(retried.result, JSON.stringify(retried)).toEqual({ disconnected: true });
+        expect(home.effects.signOuts).toBe(2);
+      } finally {
+        members.splice(0, 1, ...before);
+      }
+    },
+  );
 
   test('records a sign-in whose credential is still held', async () => {
     const home = await host();
