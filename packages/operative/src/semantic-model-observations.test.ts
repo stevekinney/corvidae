@@ -11,12 +11,11 @@ import {
 } from '@lostgradient/backchannel/semantic-events-v2';
 import { createManualRuntimeServices, HookRegistry } from '@lostgradient/lifecycle';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
-import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { z } from 'zod';
-import { observeSemanticExecution } from './semantic-events';
 
 import { noToolCalls } from './conditions/predicates';
 import { createActiveRun } from './create-run';
@@ -26,6 +25,7 @@ import { createFalloverGenerate } from './providers/fallover/index';
 import { ProviderStopError } from './providers/provider-stop';
 import {
   createSemanticEventExporter,
+  observeSemanticExecution,
   type SemanticEventExporter,
   type SemanticExecutionObservation,
 } from './semantic-events';
@@ -446,12 +446,12 @@ describe('flush and a description under way', () => {
     await run.result;
     const flush = exporter.flush();
     const state = watch(flush);
-    await awakeTurns(5);
+    await quietFor(20);
     expect(state.settled).toBe(false);
     held.release();
     await flush;
     exporter.close();
-    expect(outcomes(modelEvents(observations))).toEqual(expected);
+    expect(outcomes(modelEvents(observations)).join()).toBe(expected.join());
   });
 
   it('waits for the writes of an answer that arrives during the flush', async () => {
@@ -470,7 +470,7 @@ describe('flush and a description under way', () => {
     const state = watch(flush);
     held.release();
     await waitUntil(() => exporter.stats().pending === 2);
-    await awakeTurns(5);
+    await quietFor(20);
     expect(state.settled).toBe(false);
     sink.resolve();
     await flush;
@@ -497,7 +497,7 @@ describe('flush and a description under way', () => {
     await observedGenerate(emitter, async () => answer)(context);
     const flush = exporter.flush();
     const state = watch(flush);
-    await awakeTurns(5);
+    await quietFor(20);
     expect(state.settled).toBe(false);
     read.resolve('execution');
     await flush;

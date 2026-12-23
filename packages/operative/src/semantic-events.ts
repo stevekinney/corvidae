@@ -423,7 +423,7 @@ export function observeSemanticExecution(
     {
       // The exporter tracks this, so its `flush` waits; the run never does.
       commit: (readSavedSteps: () => Promise<readonly number[]>): void => {
-        models?.commit(readSavedSteps);
+        void models?.commit(readSavedSteps);
       },
     },
   );

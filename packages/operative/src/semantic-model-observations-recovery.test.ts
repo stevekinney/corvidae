@@ -16,7 +16,7 @@ import { HookRegistry } from '@lostgradient/lifecycle';
 import { textValueStore } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
-import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation, createConversationHistory } from 'conversationalist';
@@ -417,7 +417,7 @@ describe('a durable run that does not crash', () => {
     await started.run.result;
     let flushed = false;
     const flush = observed.exporter.flush().then(() => (flushed = true));
-    await awakeTurns(5);
+    await quietFor(20);
     expect(flushed).toBe(false);
     release.resolve();
     await flush;
