@@ -45,6 +45,8 @@
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
+    /* Keeps a long description to 75 characters a line, however wide its field. */
+    max-inline-size: 52ch;
     margin: 0;
   }
 

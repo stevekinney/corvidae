@@ -51,7 +51,7 @@
   .ib-goal-asked__text {
     min-inline-size: 0;
     /* A readable measure, however wide the page. */
-    max-inline-size: 60ch;
+    max-inline-size: 55ch;
     white-space: pre-line;
     overflow-wrap: anywhere;
   }

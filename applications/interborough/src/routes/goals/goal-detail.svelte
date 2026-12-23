@@ -583,7 +583,7 @@
   /* The sentence holds a readable measure, however wide the page. */
   .ib-goal__note-text {
     margin: 0;
-    max-inline-size: 60ch;
+    max-inline-size: 55ch;
   }
 
   .ib-goal__note-link {

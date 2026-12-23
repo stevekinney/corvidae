@@ -613,6 +613,8 @@
 .weft-notification-panel__item {
   /* The sentence's first line, which the unread dot, the tile and the time are centered on. */
   --_weft-notification-line: max(20px, 1.4 * var(--cinder-text-base));
+  --_weft-notification-dot: 8px;
+  --_weft-notification-tile: 28px;
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -640,23 +642,23 @@
 /* The mark's column stays on a read row, so the tiles line up in one column. */
 .weft-notification-panel__item-mark {
   flex: none;
-  inline-size: 8px;
-  padding-block-start: calc((var(--_weft-notification-line) - 8px) / 2);
+  inline-size: var(--_weft-notification-dot);
+  padding-block-start: calc((var(--_weft-notification-line) - var(--_weft-notification-dot)) / 2);
 }
 
 .weft-notification-panel__item-dot {
   display: block;
-  inline-size: 8px;
-  block-size: 8px;
+  inline-size: var(--_weft-notification-dot);
+  block-size: var(--_weft-notification-dot);
   border-radius: 9999px;
   background: var(--cinder-accent-solid);
 }
 
 .weft-notification-panel__item-tile {
   flex: none;
-  inline-size: 28px;
-  block-size: 28px;
-  margin-block-start: calc((var(--_weft-notification-line) - 28px) / 2);
+  inline-size: var(--_weft-notification-tile);
+  block-size: var(--_weft-notification-tile);
+  margin-block-start: calc((var(--_weft-notification-line) - var(--_weft-notification-tile)) / 2);
   display: flex;
   align-items: center;
   justify-content: center;

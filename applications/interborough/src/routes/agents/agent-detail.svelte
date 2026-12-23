@@ -604,7 +604,7 @@
                 )}
           </p>
         {/if}
-        <!-- On every tab, Settings too (rows 38b, 38u), so the tabs below never move between them. -->
+        <!-- On every tab, Settings too: the tabs share one header (row 38a), so they never move. -->
         {#if needsProvider}
           <p class="ib-agent__reason" data-testid="agent-provider-reason">
             {copy.header.needsProvider}
