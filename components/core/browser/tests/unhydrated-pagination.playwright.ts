@@ -14,7 +14,10 @@ import {
   type ServerRenderedPage,
 } from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
 
-const SOURCE = new URL('../fixtures/link-pagination.svelte', import.meta.url).pathname;
+const SOURCE = new URL(
+  '../../../pagination/browser/fixtures/link-pagination.svelte',
+  import.meta.url,
+).pathname;
 const PATH = '/server-rendered/link-pagination';
 const address = (path: string): string => new URL(path, FIXTURE_ORIGIN).href;
 
