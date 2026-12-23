@@ -301,7 +301,7 @@ describe('a permitted Activity', () => {
       output: { text: 'answer for model-one' },
     });
     expect(alpha.calls).toHaveLength(1);
-    expect(alpha.calls[0]!.credential).toBe(alpha.secrets.get(`${alpha.planId}-reference`)!);
+    expect(alpha.calls[0]!.credential).toBe(alpha.secrets.get(`${alpha.planId}-reference`));
     expect(alpha.calls[0]!.connection.id).toBe(alpha.planId);
     expect(bravo.calls).toHaveLength(0);
     const { credential: _credential, signal: _signal, ...arguments_ } = alpha.calls[0]!;
@@ -799,8 +799,10 @@ describe('a connection that needs no credential', () => {
 });
 
 describe('summaries', () => {
-  const listed = async (machine: Installation) =>
-    (await machine.module.summaries()).map((summary) => summary.reference.id);
+  const listed = async (machine: Installation) => {
+    const summaries = await machine.module.summaries();
+    return summaries.map((summary) => summary.reference.id);
+  };
 
   test.each([
     ['the provider is unavailable', (machine: Installation) => (machine.state.available = false)],
@@ -841,7 +843,8 @@ describe('summaries', () => {
     await reached(held, result);
     alpha.state.grants = [alpha.keyGrant];
     held.release();
-    expect((await result).map((summary) => summary.reference.id)).toEqual(['key-alpha']);
+    const summaries = await result;
+    expect(summaries.map((summary) => summary.reference.id)).toEqual(['key-alpha']);
   });
 
   test('name only approved and eligible connections, with no credential read', async () => {
