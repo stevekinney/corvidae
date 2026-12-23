@@ -340,11 +340,11 @@
 @media (width < 640px) {
   /* The engine's stack is flat text on the card, not a box inside the card. */
   .ib-run-explanation .ib-run-failure-explanation__stack {
-    padding-inline: 0;
+    /* Every line fits, so nothing scrolls: a frame's closing bracket hangs into the last character. */
+    padding-inline: 0 1ch;
     border: 0;
     border-radius: 0;
     background: transparent;
-    /* Every line fits, so nothing scrolls: a frame's closing bracket hangs into the card's padding. */
     overflow: visible;
   }
 }
