@@ -2,6 +2,7 @@ import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts'
 import type { BureauWorkflows } from '../workflow-runtime';
 import type { DefinitionEditor, DefinitionReference } from '../definition-editor';
 import type { RunContributors } from '../run-contributors';
+import type { RunRefusal } from '../run-refusal';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { BureauWorkerDeployments } from '../worker-deployments';
 import type {
@@ -625,6 +626,13 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * wrote the earlier messages the run is sent.
    */
   contributorsOf(runId: string): Promise<RunContributors>;
+
+  /**
+   * Records why the host refused run `runId` something it needed (COR-3502), while the run is
+   * going. It is kept if the run fails, and answered only as
+   * `BureauHandlerOptions.readsRunRefusals` allows. An id with no task keeps nothing.
+   */
+  recordRunRefusal(runId: string, refusal: RunRefusal): void;
 
   /**
    * Everyone who shaped the earlier messages of the chat run `runId` sends (COR-3235): everyone

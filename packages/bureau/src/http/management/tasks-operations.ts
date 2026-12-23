@@ -22,6 +22,7 @@ import {
   type TaskAttention,
   type TaskRegistry,
 } from '../../task-registry.ts';
+import { RUN_REFUSALS, type RunRefusal } from '../../run-refusal.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
 import {
   mayUseCrossOwnerScope,
@@ -48,8 +49,30 @@ export type BureauTasksOperationHost = BureauOwnershipHost & {
   readonly displayClock?: RuntimeClock | undefined;
 };
 
+/** What a read of one run's refusal asks of the handler's `host` (COR-3502). */
+export type BureauRunRefusalHost = {
+  readonly tasks: Pick<TaskRegistry, 'refusalOf'>;
+  /** `BureauHandlerOptions.readsRunRefusals`, which answers `false` when it cannot say. */
+  readonly readsRunRefusals: (principal: Principal) => Promise<boolean>;
+};
+
 /**
- * COR-3319 — when one chat's run last changed, as the chat reads it. A run's record is written on the
+ * Why the host refused `task`, when `principal` may be told at this moment. Asked only after the
+ * caller has been let in to the run. To everyone else a refused run reads as any failed one does.
+ */
+export async function readableRefusal(
+  host: BureauRunRefusalHost,
+  principal: Principal,
+  task: { readonly id: string; readonly status: string },
+): Promise<RunRefusal | undefined> {
+  if (task.status !== 'failed') return undefined;
+  const refusal = await host.tasks.refusalOf(task.id);
+  if (refusal === undefined) return undefined;
+  return (await host.readsRunRefusals(principal)) ? refusal : undefined;
+}
+
+/**
+ * COR-3319 — when one chat's run last changed,as the chat reads it. A run's record is written on the
  * runtime's clock and its messages on the display clock, so a chat that counts an interrupted call
  * from its message to its run's end would subtract one clock from the other. The end is put on the
  * display clock for that read alone: the record, the listing's order, filters and page tokens, and
@@ -271,10 +294,19 @@ const tasksGetInput = z.object({
   taskId: z.string().min(1).describe('The identifier of the task to read.'),
 });
 
+const tasksGetOutput = taskViewSchema.extend({
+  refusal: z
+    .enum(RUN_REFUSALS)
+    .optional()
+    .describe(
+      'Why the host refused a failed task, present only for a caller who may be told: `plan-not-for-this-run` is a plan that may not serve the run because of who shaped it.',
+    ),
+});
+
 export const tasksGetOperation = defineOperation<
   typeof tasksGetInput,
-  typeof taskViewSchema,
-  BureauTasksOperationHost
+  typeof tasksGetOutput,
+  BureauTasksOperationHost & BureauRunRefusalHost
 >({
   name: 'bureau.tasks.get',
   authorize: authorizeWorkspaceOperation('bureau.tasks.get'),
@@ -285,7 +317,7 @@ export const tasksGetOperation = defineOperation<
   destructive: false,
   tags: ['Tasks'],
   inputSchema: tasksGetInput,
-  outputSchema: taskViewSchema,
+  outputSchema: tasksGetOutput,
   producibleFaults: ['InvalidParams', 'NotFound'],
   access: { kind: 'authenticated' },
   discoverable: true,
@@ -297,7 +329,13 @@ export const tasksGetOperation = defineOperation<
     }
     const task = await host.tasks.get(input.taskId, { refreshReviews: true });
     if (task === undefined) throw resourceNotFound('task', input.taskId);
-    return { ...task, openWaits: [...task.openWaits], attention: [...task.attention] };
+    const refusal = await readableRefusal(host, principal, task);
+    return {
+      ...task,
+      openWaits: [...task.openWaits],
+      attention: [...task.attention],
+      ...(refusal === undefined ? {} : { refusal }),
+    };
   },
 });
 

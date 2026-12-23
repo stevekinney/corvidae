@@ -65,6 +65,7 @@ import {
   type TaskListingSiblings,
 } from './task-list-snapshots';
 import { isTryAgentName } from './agent-try';
+import { runRefusalOf, type RunRefusal } from './run-refusal';
 import {
   failureViewOf,
   isTaskFailure,
@@ -392,6 +393,12 @@ export interface TaskRecord {
    * it was kept.
    */
   readonly failure?: TaskFailure | undefined;
+  /**
+   * COR-3502 — why the host refused a failed run, a {@link RunRefusal} code, written with the
+   * settlement. A plain string here, and not checked when the record is read, so that a damaged or
+   * unknown value costs the reason alone: read it through `refusalOf`. Never part of a view.
+   */
+  readonly refusal?: string | undefined;
   /**
    * COR-2531 — the model step the run is on a second or later try of, kept on the record so a
    * process that does not hold the run reads it. Absent when no step is retrying, once the task has
@@ -1071,6 +1078,16 @@ export interface TaskRegistry {
   /** A task's record, as stored. */
   record(taskId: string): Promise<TaskRecord | undefined>;
   /**
+   * COR-3502 — holds why the host refused a run that is still going, until its settlement is
+   * written: a failed one keeps it. A run that settles in another process keeps none.
+   */
+  noteRefusal(taskId: string, refusal: RunRefusal): void;
+  /**
+   * COR-3502 — why the host refused a failed task, or `undefined`. Says nothing about who may read
+   * it: that is the caller's to decide.
+   */
+  refusalOf(taskId: string): Promise<RunRefusal | undefined>;
+  /**
    * What each context is doing, answered for the whole set in one query, from the context's
    * latest task alone. Only the tasks of the context's incarnation count (see
    * {@link belongsToIncarnation}): `incarnations` names the one a caller has authorized for a
@@ -1401,6 +1418,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
   const observed = new Map<string, TaskCleanupState>();
   /** The latest wakeup write queued for each task, so a task's wakeup writes apply in order (COR-1987). */
   const wakeupWrites = new Map<string, Promise<void>>();
+  /** COR-3502 — the refusal noted for each run whose settlement is not yet written. */
+  const notedRefusals = new Map<string, RunRefusal>();
   /** Who is waiting to be told a task has settled (COR-1482). */
   const settledListeners = new Map<string, Set<SettledListener>>();
   /** Who is waiting to be told a task's view changed (COR-1596). */
@@ -2182,6 +2201,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       ),
     );
     if (recorded && captured.settled !== undefined) {
+      // Written with this settlement, or dropped by one that is not a failure.
+      notedRefusals.delete(taskId);
       await announceRecordedSettlement(taskId, captured.settled, captured.newlySettled);
     }
     return recorded;
@@ -2206,6 +2227,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       attention: _ended,
       retrying: _stopped,
       failure: held,
+      refusal: heldRefusal,
       modelExplanation: heldExplanation,
       ...kept
     } = record;
@@ -2222,12 +2244,16 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     // settlement left (the later writer, such as the catalog hook, knows none of it). A settlement
     // that is not a failure, such as the real end that replaces an `owner-lost` inference, has none.
     const keptFailure = rest.status === 'failed' ? (failure ?? held) : undefined;
+    // COR-3502: and so for why the host refused it.
+    const keptRefusal =
+      rest.status === 'failed' ? (notedRefusals.get(record.taskId) ?? heldRefusal) : undefined;
     return {
       ...kept,
       // COR-2524: the run's own total replaces the last per-step figure in the same write as the
       // settlement; a settlement that carries none (another process's) leaves the figure standing.
       ...(usage === undefined ? {} : { usage }),
       ...(keptFailure === undefined ? {} : { failure: keptFailure }),
+      ...(keptRefusal === undefined ? {} : { refusal: keptRefusal }),
       ...(keptExplanation === undefined ? {} : { modelExplanation: keptExplanation }),
       settled: { ...rest, ...(answer === undefined ? {} : { answer }) },
     };
@@ -2959,6 +2985,15 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
 
     record: read,
 
+    noteRefusal(taskId, refusal) {
+      notedRefusals.set(taskId, refusal);
+    },
+
+    async refusalOf(taskId) {
+      const record = await read(taskId);
+      return record?.settled?.status === 'failed' ? runRefusalOf(record.refusal) : undefined;
+    },
+
     enumerate: async (query) => {
       const views = await matchingViews(
         query,
@@ -3130,7 +3165,13 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             )
               return undefined;
             canceled.newlySettled = current.settled === undefined;
-            const { attention: _ended, retrying: _stopped, failure: _replaced, ...kept } = current;
+            const {
+              attention: _ended,
+              retrying: _stopped,
+              failure: _replaced,
+              refusal: _refused,
+              ...kept
+            } = current;
             const next: TaskRecord = {
               ...kept,
               settled: {
@@ -3165,6 +3206,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
                 attention: _ended,
                 retrying: _stopped,
                 failure: _replaced,
+                refusal: _refused,
                 ...kept
               } = current;
               const next: TaskRecord = {
