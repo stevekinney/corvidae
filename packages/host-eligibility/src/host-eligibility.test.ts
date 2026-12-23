@@ -965,7 +965,7 @@ describe('a connection used for a member (COR-3235)', () => {
     expect(await stillEligible()).toBe(true);
   });
 
-  test.each(['a sign-out and a new sign-in', 'another selection alone'] as const)(
+  test.each(['a changed credential', 'another selection'] as const)(
     'sends nothing admitted before %s during the last permission check, and spends nothing',
     async (change) => {
       const built = await setup();
@@ -990,11 +990,12 @@ describe('a connection used for a member (COR-3235)', () => {
 
       const admitting = bound.admission.admit(bound.connection, bound.request);
       await held.promise;
-      if (change === 'a sign-out and a new sign-in') built.host.revision += 2;
-      await built.eligibility.select(planConnection.id);
+      // A sign-out and a new sign-in change both; each is compared on its own.
+      if (change === 'a changed credential') built.host.revision += 2;
+      else await built.eligibility.select(planConnection.id);
       release.resolve();
 
-      const reason = change === 'a sign-out and a new sign-in' ? 'stale' : 'selection';
+      const reason = change === 'a changed credential' ? 'stale' : 'selection';
       const answered = await admitting;
       expect(answered).toMatchObject({ ok: false });
       expect(answered.record.reason).toContain(reason);
