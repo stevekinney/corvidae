@@ -198,10 +198,13 @@ test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () 
         await expect(input).not.toBeChecked();
         await expect(column.locator('[data-taps]')).toHaveCount(0);
 
-        for (const index of [0, 1]) {
-          await neighbors.nth(index).tap();
-          await expect(neighbors.nth(index)).toHaveAttribute('data-taps', '1');
-        }
+        // The edges that face the checkbox, where an overlapping row would take the tap.
+        const above = await boxOf(neighbors.nth(0));
+        const below = await boxOf(neighbors.nth(1));
+        await page.touchscreen.tap(x, above.bottom - 1);
+        await expect(neighbors.nth(0)).toHaveAttribute('data-taps', '1');
+        await page.touchscreen.tap(x, below.top + 1);
+        await expect(neighbors.nth(1)).toHaveAttribute('data-taps', '1');
         await expect(input).not.toBeChecked();
       } finally {
         await close();
@@ -219,6 +222,26 @@ test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () 
       );
       expect((await boxOf(first)).top).toBeGreaterThanOrEqual(items.top - 0.5);
       expect((await boxOf(second)).bottom).toBeLessThanOrEqual(items.bottom + 0.5);
+    } finally {
+      await close();
+    }
+  });
+
+  test('a group of checkboxes without labels keeps its hit areas apart', async ({ browser }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      await openAlignment(page);
+      await page
+        .locator('[data-testid="coarse-group"] .cinder-form-field__label')
+        .evaluateAll((labels) => labels.forEach((label) => label.remove()));
+      const { first, second } = await groupRows(page);
+      await first.scrollIntoViewIfNeeded();
+      const firstBox = await boxOf(first);
+      expect((await boxOf(second)).top - firstBox.bottom).toBeGreaterThanOrEqual(8);
+
+      await page.touchscreen.tap((firstBox.left + firstBox.right) / 2, firstBox.bottom - 1);
+      await expect(page.locator('#coarse-first')).toBeChecked();
+      await expect(page.locator('#coarse-second')).not.toBeChecked();
     } finally {
       await close();
     }

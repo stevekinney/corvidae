@@ -67,7 +67,8 @@
   /* The row is the hit area. The painted box is 18px (20px for the task variant); the row pads it
      out to 24px, and to 44px under a coarse pointer (WCAG 2.5.8 and 2.5.5). Equal negative margins
      take the padding back, so the row occupies exactly the box in layout and only the area that
-     answers a press grows. A press on the padding is forwarded to the input by the component. */
+     answers a press grows. A labelled row under a coarse pointer is the exception, below. A press
+     on the padding is forwarded to the input by the component. */
   .cinder-checkbox-row {
     --_cinder-checkbox-size: 1.125rem;
     --_cinder-checkbox-glyph: 0.875rem;

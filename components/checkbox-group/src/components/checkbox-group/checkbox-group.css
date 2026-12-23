@@ -44,6 +44,14 @@
     gap: var(--cinder-space-2);
   }
 
+  /* A labelled checkbox already keeps its 44px in layout on touch. A bare one does not, because
+     whatever holds it owns the space around it. Here that is the group, so it reserves the row. */
+  @media (any-pointer: coarse) {
+    .cinder-checkbox-group__items .cinder-checkbox-row {
+      margin-block: 0;
+    }
+  }
+
   .cinder-checkbox-group__description {
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
