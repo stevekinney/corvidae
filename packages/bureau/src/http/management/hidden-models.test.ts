@@ -1,7 +1,7 @@
 /**
  * COR-3235: rows a handler's `hiddenModels` withholds from a caller are answered as rows the catalog
- * lacks by every operation that lists models, and a model an agent names itself reads as
- * unavailable.
+ * lacks by every operation that lists models, and a file agent that names one reads as naming a
+ * model nobody has.
  */
 import { createAgent } from '@lostgradient/operative';
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -92,40 +92,45 @@ describe('a handler that withholds rows from its caller', () => {
     }
   });
 
-  test('lists a file’s own withheld model as unavailable, and leaves its list without it', async () => {
+  test('has no models for a file on a withheld one, and leaves it out of another’s list', async () => {
     const { bureau, call } = await serving(true);
     const open = createBureauHandler(bureau, { unauthenticatedAccess: 'allow' });
-    const created = await open(
-      new Request('http://127.0.0.1/jsonrpc', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'bureau.agents.definitions.create',
-          params: {
-            id: 'named',
-            definition: {
-              name: 'Named',
-              model: `anthropic/${OPUS_5_5.model}`,
-              models: [
-                `anthropic/${OPUS_5_5.model}`,
-                `anthropic/${OPUS_5.model}`,
-                `openai/${openai.model}`,
-              ],
-              instructions: 'Answer.',
+    const create = async (id: string, model: string) => {
+      const created = await open(
+        new Request('http://127.0.0.1/jsonrpc', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'bureau.agents.definitions.create',
+            params: {
+              id,
+              definition: {
+                name: id,
+                model,
+                models: [
+                  `anthropic/${OPUS_5_5.model}`,
+                  `anthropic/${OPUS_5.model}`,
+                  `openai/${openai.model}`,
+                ],
+                instructions: 'Answer.',
+              },
             },
-          },
+          }),
         }),
-      }),
-    );
-    expect(await created.json()).not.toHaveProperty('error');
-    const answered = await call('bureau.agents.models', { agentName: 'named' });
+      );
+      expect(await created.json()).not.toHaveProperty('error');
+    };
+    await create('named', `anthropic/${OPUS_5_5.model}`);
+    await create('open', `openai/${openai.model}`);
+    const withheld = await call('bureau.agents.models', { agentName: 'named' });
+    const unknown = await call('bureau.agents.models', { agentName: 'nobody' });
+    expect(JSON.stringify(withheld).replaceAll('named', 'nobody')).toBe(JSON.stringify(unknown));
+    const answered = await call('bureau.agents.models', { agentName: 'open' });
     expect(answered.error).toBeUndefined();
     const models = answered.result!['models'] as { provider: string; model: string }[];
-    expect(models.filter(hidesAnthropic)).toEqual([
-      expect.objectContaining({ model: OPUS_5_5.model, unavailable: true }),
-    ]);
+    expect(models.filter(hidesAnthropic)).toEqual([]);
     // A code agent's candidates are a list too.
     const code = await call('bureau.agents.models', { agentName: 'picker' });
     const candidates = code.result!['models'] as typeof models;

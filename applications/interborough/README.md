@@ -319,11 +319,15 @@ A run also cannot use the plan when Bureau does not know everyone who shaped it:
 - a run signalled through `contexts.signal`, or changed by someone nobody named;
 - a run that inherits from one whose record is still being written;
 - an unsaved agent tried with `bureau.agents.try`, whose definition nobody is recorded as writing;
-- a model call that belongs to no run, such as a compaction's summarizer.
+- a model call that belongs to no run: supervisor routing before a run exists, `bureau.decisions.decide` called by a person, `bureau.tasks.explanation.generate`, and a plugin's own `host.decisions.decide` outside a validator or scorer.
+
+A compaction's summary, a goal's judge or validator, the `decide` tool and a scorer are asked for the run they serve, and judged as it. A summarizer the run may not use leaves the chat to go on uncompacted; the reason is logged on the server, and the person sees nothing.
 
 A run that sends a chat's history is also judged on everyone who has written in that chat (`bureau.contributorsOfContext`), and a fork carries them with it. So once someone who may not use the plan has written in a chat, nobody's run in it can use the plan: start a new chat, or grant that person `use`. A chat that already had messages before its writers were recorded cannot use the plan in a shared workspace. A one-person home is unaffected. Earlier words follow the work: a subagent holds everyone who wrote in the chat above it, a goal's attempt holds everyone who shaped the attempts before it, whoever answers a review has written in its run and chat, and whoever presses Run now has shaped that run. A run Bureau cannot place has earlier words nobody can name. What a subagent or an earlier workflow step answered is read like any tool result and is not counted, and neither is what a run recalls from memory. Steering a chat (model, effort, permission mode, pause) names nobody.
 
 The owner of a run who may use the plan reads why in its error. A scheduled or triggered run records only that it failed. To everyone else a run that names a plan model answers as it does when no plan is signed in.
+
+To someone who may not use the plan, an agent file on a plan model (its own, its compaction's summarizer, or a child's) is an agent that names a model the deployment does not have: every operation answers as it would for one, and its A2A paths and its place in the A2A directory are gone. An A2A card is read without a credential, so in a shared workspace such an agent has no public card for anyone, its holder included.
 
 A member shares the plan with `interborough.connections.grants.create`. A new grant names, as `expectedRevision`, the `revision` that `grants.list` answered, so a request repeated after the grant was removed gives nothing back. A sign-in belongs to the plan as it stood when the sign-in started: one that finishes after someone else signed in or out is refused, and the holder signs in again.
 

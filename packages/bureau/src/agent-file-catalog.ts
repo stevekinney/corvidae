@@ -87,6 +87,7 @@ import {
   type AgentIdRenameRecord,
   type AgentIdRenameStore,
 } from './agent-id-rename-store';
+import type { HiddenModel } from './agent-models';
 import { createAgentSkills } from './agent-skills';
 import {
   AGENT_COMPACTION_DEFAULT_THRESHOLD_PERCENT,
@@ -696,6 +697,8 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * reads as unknown unless it was recorded for `hash`, when one is given).
    */
   editorOf(id: string, revision?: number, hash?: string): Promise<DefinitionEditor>;
+  /** COR-3235 — the ready file agents that are not ready to a caller from whom `hides` withholds rows. */
+  problemsSeenBy(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem>;
   /** COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`. */
   recordRenamer(
     id: string,
@@ -1272,17 +1275,61 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     const resources = checkResources(definition, acceptNeedsSetup, undefined, guardrails);
     if ('problem' in resources) return resources;
     if (definition.compaction?.enabled === true && options.models.summarizer() === undefined) {
-      const message =
-        'Compaction is enabled, but the deployment has no summarizer model. Set the context.summarizerModel setting to a model in the catalog, or turn compaction off.';
-      return {
-        problem: {
-          code: 'invalid-frontmatter',
-          message,
-          issues: [{ path: 'compaction', message }],
-        },
-      };
+      return { problem: missingSummarizerProblem() };
     }
     return resources;
+  }
+
+  function missingSummarizerProblem(): AgentFileProblem {
+    const message =
+      'Compaction is enabled, but the deployment has no summarizer model. Set the context.summarizerModel setting to a model in the catalog, or turn compaction off.';
+    return { code: 'invalid-frontmatter', message, issues: [{ path: 'compaction', message }] };
+  }
+
+  /**
+   * COR-3235 — the ready file agents a caller from whom `hides` withholds rows may not see as ready,
+   * each with what is wrong with it over the rows that caller reads: the problem a file naming a
+   * model the catalog lacks has.
+   */
+  function problemsSeenBy(hides: HiddenModel): Map<string, AgentFileProblem> {
+    const descriptors = options.models.catalog().descriptors;
+    const seen = descriptors.filter((row) => !hides(row));
+    const summarizer = options.models.summarizer();
+    const ready = [...publishedRenameView.entries.values()].filter(
+      (entry) => entry.problem === undefined && entry.definition !== undefined,
+    );
+    const problems = new Map<string, AgentFileProblem>();
+    for (const { id, definition } of ready) {
+      const resolved =
+        definition!.codex === undefined
+          ? resolveModelDescriptor(definition!.model, seen)
+          : undefined;
+      if (
+        resolved !== undefined &&
+        isProblem(resolved) &&
+        !isProblem(resolveModelDescriptor(definition!.model, descriptors))
+      ) {
+        problems.set(id, resolved);
+      } else if (
+        definition!.compaction?.enabled === true &&
+        summarizer !== undefined &&
+        hides(summarizer)
+      ) {
+        problems.set(id, missingSummarizerProblem());
+      }
+    }
+    // A parent of an agent that is not ready is not ready either, however far up.
+    for (let found = problems.size > 0; found;) {
+      found = false;
+      const remaining = ready.filter((entry) => !problems.has(entry.id));
+      for (const { id, definition } of remaining) {
+        const problem = childAgentsProblem(id, definition!, remaining);
+        if (problem === undefined) continue;
+        problems.set(id, problem);
+        found = true;
+      }
+    }
+    return problems;
   }
 
   /** Validates the durable child-agent allowlist against code and ready file agents. */
@@ -2231,6 +2278,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       }
       return writer.publishRenameTarget(from, to, renameOptions);
     },
+
+    problemsSeenBy,
 
     list() {
       return [...publishedRenameView.entries.values()]

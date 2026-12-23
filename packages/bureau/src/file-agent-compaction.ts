@@ -17,12 +17,16 @@
 import type {
   AgentInput,
   AgentRunContext,
-  AnyRunnableAgent,
   ContextManagementOptions,
   GenerateFunction,
   StepContext,
 } from '@lostgradient/operative';
-import { createContextCompactor, OPERATIVE_RESOLVE_RUN_OPTIONS } from '@lostgradient/operative';
+import type { AnyRunnableAgent } from './agent-catalog';
+import {
+  createContextCompactor,
+  hasDefinitionResolver,
+  OPERATIVE_RESOLVE_RUN_OPTIONS,
+} from '@lostgradient/operative';
 import { createToolbox } from 'armorer';
 import { Conversation, type Message, messageText } from 'conversationalist';
 import { duringRun, forCurrentRun } from './model-call-run';
@@ -143,7 +147,9 @@ function isCallerRefusal(error: unknown): boolean {
  */
 export function bindCompactionToRuns(agent: AnyRunnableAgent): void {
   const run = agent.run.bind(agent);
-  const resolve = agent[OPERATIVE_RESOLVE_RUN_OPTIONS]?.bind(agent);
+  const resolve = hasDefinitionResolver(agent)
+    ? agent[OPERATIVE_RESOLVE_RUN_OPTIONS].bind(agent)
+    : undefined;
   Object.assign(agent, {
     run: (input: AgentInput, context?: AgentRunContext) =>
       context?.runId === undefined

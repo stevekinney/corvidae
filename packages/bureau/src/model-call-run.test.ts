@@ -11,6 +11,7 @@ import {
   createActiveRun,
   type GenerateContext,
   type GenerateFunction,
+  hasDefinitionResolver,
   OPERATIVE_RESOLVE_RUN_OPTIONS,
 } from '@lostgradient/operative';
 import { MemoryStorage } from '@lostgradient/storage';
@@ -150,7 +151,8 @@ describe('a compaction’s summary', () => {
     const bureau = await compactingBureau(recording(asked));
     const agent = bureau.agents.find('compactor')!;
 
-    const options = await agent[OPERATIVE_RESOLVE_RUN_OPTIONS]!(LONG_INPUT, {
+    if (!hasDefinitionResolver(agent)) throw new Error('A file agent resolves its run options.');
+    const options = await agent[OPERATIVE_RESOLVE_RUN_OPTIONS](LONG_INPUT, {
       runId: 'run-resolved',
     });
     await createActiveRun(options).result;
@@ -244,9 +246,10 @@ describe('a decision a run asks for', () => {
         list: [
           {
             name: 'asks',
+            version: '1',
             score: async () => {
               await bureau!.decisions.decide({ kind: 'boolean', question: 'Good?' });
-              return 1;
+              return { outcome: 'pass' as const, message: 'Fine.' };
             },
           },
         ],

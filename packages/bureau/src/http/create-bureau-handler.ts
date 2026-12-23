@@ -77,7 +77,8 @@ import {
   defineBureauEventsSubscriptionOperation,
 } from '../bureau-events-operation.ts';
 import { type AgentDefinitions, mediaCapabilitiesOf } from '../agent-catalog.ts';
-import { type HiddenModel, withholdsOwnModel } from '../agent-models.ts';
+import type { HiddenModel } from '../agent-models.ts';
+import { type WithheldAgentsHost, withholdingAgents } from './withheld-agents.ts';
 import { agentExamplesSchema } from '../agent-examples.ts';
 import { readFileAgentBinding } from '../agent-file-catalog.ts';
 import { AGENT_IDENTIFIER_PATTERN } from '../agent-file.ts';
@@ -454,6 +455,7 @@ export type BureauHandlerSource = Pick<
     | 'list'
     | 'detail'
     | 'models'
+    | 'withheld'
     | 'tools'
     | 'revisions'
     | 'versions'
@@ -478,7 +480,8 @@ type AgentDescription = { readonly name: string; readonly description?: string |
 export type BureauHandlerHost = {
   readonly reviewedTasks: Pick<BureauTasks, 'start'>;
   readonly reviewedRunState: BureauInternals['reviewedRunState'];
-} & BureauEventsOperationHost &
+} & WithheldAgentsHost &
+  BureauEventsOperationHost &
   RunEventsOperationHost &
   BureauReviewsOperationHost &
   BureauOwnershipHost &
@@ -1228,9 +1231,7 @@ function createStartable(
         return false;
       }
       const hides = await hiddenModels?.(principal);
-      return (
-        hides === undefined || !withholdsOwnModel(hides, agent, bureau.models.catalog().descriptors)
-      );
+      return hides === undefined || !bureau.agents.withheld(hides).has(agentName);
     },
   };
 }
@@ -1332,6 +1333,10 @@ function createA2AMount(
     ...(options.signing === undefined ? {} : { signing: options.signing }),
     bureau,
     optedIn: createA2AOptIn(bureau, a2aAgents),
+    withheldFrom: async (principal) => {
+      const hides = await options.hiddenModels?.(principal);
+      return hides === undefined ? new Set<string>() : bureau.agents.withheld(hides);
+    },
     shared: () =>
       listedAgentsOf(bureau, a2aAgents)
         .filter((agent) => agent.a2a)
@@ -1557,6 +1562,7 @@ export function buildBureauHandlerHost(
       internals: bureau.internals,
     },
     hiddenModels: async (principal) => hiddenModels?.(principal),
+    withheldAgents: (hides) => bureau.agents.withheld(hides),
     agentModels: {
       describe: (agentName, hides) => bureau.agents.models(agentName, hides),
     },
@@ -1744,7 +1750,11 @@ export function createBureauHandler(
   const authenticate =
     options.authenticateRequest ??
     handlerAuthenticate(options.authentication, unauthenticatedAccess);
-  const operations = composeBureauOperations(options.operations, options.reviewEffects);
+  // COR-3235 — every operation answers a caller as though the agents withheld from them were not
+  // there.
+  const operations = composeBureauOperations(options.operations, options.reviewEffects).map(
+    withholdingAgents,
+  );
 
   const mounts: WorkspaceClassifiedMount[] = [
     classifyWorkspaceMount(createAssetsMount(bureau.assets!, options.workspace), 'explicit-share'),

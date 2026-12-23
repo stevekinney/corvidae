@@ -46,6 +46,7 @@ import {
 import type { A2APushCheckpoints } from './a2a-push-checkpoint.ts';
 import type { A2APushDelivery, A2APushProjector } from './a2a-push-projector.ts';
 import type { A2ATaskRecords } from './a2a-task-record.ts';
+import type { Principal } from '@lostgradient/backchannel';
 import { ownerOfPrincipal } from './owner-predicate.ts';
 
 /** The path prefix every agent's A2A interface lives under. */
@@ -72,6 +73,11 @@ export type BureauA2AMountOptions = BureauWorkspaceHost &
       /** Settles once the opt-in can be answered; a request waits on it before asking. */
       readonly ready?: Promise<void>;
     };
+    /**
+     * COR-3235 — the agents withheld from a caller: each one's paths, and its place in the
+     * directory, answer them as though the deployment had no such agent.
+     */
+    readonly withheldFrom?: (principal: Principal) => Promise<{ has(agentName: string): boolean }>;
     /**
      * Whether any task of the agent is still addressable. An agent that opted out and has one keeps a
      * tombstone at its path until the last has passed its retention.
@@ -278,6 +284,11 @@ export function createBureauA2AMount(options: BureauA2AMountOptions): OperationH
     return handler;
   }
 
+  async function sharedWith(principal: Principal): Promise<readonly A2ADirectoryAgent[]> {
+    const withheld = await options.withheldFrom?.(principal);
+    return (options.shared?.() ?? []).filter((agent) => withheld?.has(agent.catalogName) !== true);
+  }
+
   return {
     pathPrefix: A2A_MOUNT_PREFIX,
     isPublicPath: (pathname) => PUBLIC_ROUTE.test(pathname) || pathname === A2A_DIRECTORY_PATH,
@@ -297,7 +308,7 @@ export function createBureauA2AMount(options: BureauA2AMountOptions): OperationH
             publicUrl,
             tenant: options.bureau.id,
             pushNotifications: keepsHistory && options.push !== undefined,
-            agents: options.shared(),
+            agents: await sharedWith(context.principal),
           }),
           // The agents shared change live, so a copy of the directory is never reused unchecked.
           { headers: { 'Cache-Control': 'no-cache' } },
@@ -306,6 +317,9 @@ export function createBureauA2AMount(options: BureauA2AMountOptions): OperationH
       const agentName = agentOf(pathname);
       if (agentName === undefined) return notFound();
       await options.optedIn.ready;
+      if ((await options.withheldFrom?.(context.principal))?.has(agentName) === true) {
+        return notFound();
+      }
       const optedIn = options.optedIn.includes(agentName);
       // An opted-out agent's tombstone serves its remaining tasks, never its card.
       if (!optedIn && (PUBLIC_ROUTE.test(pathname) || !(await options.hasTasks(agentName)))) {

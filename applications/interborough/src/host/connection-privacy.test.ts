@@ -148,7 +148,7 @@ describe('a caller without access to the plan', () => {
     }).toEqual(before);
     await workspace.signIn('admin');
 
-    // An agent that names a plan model still opens for others, its model unavailable.
+    // An agent that names a plan model reads to others as one naming a model nobody has.
     const rpc = async (actor: string, method: string, params: object) => {
       const reply = await workspace.call(actor, 'POST', '/bureau/jsonrpc', {
         jsonrpc: '2.0',
@@ -165,20 +165,14 @@ describe('a caller without access to the plan', () => {
       definition: { name: 'Planned', model: 'chatgpt/gpt-5', instructions: 'Answer.' },
     });
     expect(written.error).toBeUndefined();
-    const unavailable = {
-      provider: 'chatgpt',
-      model: 'gpt-5',
-      displayName: 'gpt-5',
-      unavailable: true,
-    };
     const offered = await rpc('other-admin', 'bureau.agents.models', { agentName: 'planned' });
-    expect(offered.result?.['default']).toEqual({ provider: 'chatgpt', model: 'gpt-5' });
-    expect(offered.result?.['models']).toContainEqual(unavailable);
+    const unknown = await rpc('other-admin', 'bureau.agents.models', { agentName: 'nobody' });
+    expect(JSON.stringify(offered).replaceAll('planned', 'nobody')).toBe(JSON.stringify(unknown));
     const opened = await rpc('other-admin', 'bureau.agents.definitions.get', { id: 'planned' });
-    expect(opened.result?.['state']).toBe('ready');
-    // The holder's own answer does not mark it.
+    expect(opened.result?.['state']).toBe('invalid');
+    // The holder's own answer is unchanged.
     const own = await rpc('admin', 'bureau.agents.models', { agentName: 'planned' });
-    expect(own.result?.['models']).not.toContainEqual(unavailable);
+    expect(own.result?.['default']).toEqual({ provider: 'chatgpt', model: 'gpt-5' });
 
     // The holder leaves with the account still signed in. An administrator is listed the plan, to
     // remove it, and nothing of whose it was.

@@ -25,7 +25,7 @@ import {
 } from '@lostgradient/operative';
 import type { Tool } from 'armorer';
 
-import { AgentFileError, type AgentFileDefinitionInput } from './agent-file';
+import { AgentFileError, type AgentFileDefinitionInput, type AgentFileProblem } from './agent-file';
 import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
 import {
@@ -33,6 +33,7 @@ import {
   describeAgentModels,
   describeAgentModelsFor,
   type HiddenModel,
+  withholdsOwnModel,
 } from './agent-models';
 import { modelPolicyDenialOf, type BureauModelPolicyOptions } from './model-policy';
 import type {
@@ -280,6 +281,12 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * a code-defined agent reports what its generation profile says.
    */
   models(name: string, hides?: HiddenModel): AgentModels | undefined;
+  /**
+   * COR-3235 — the agents a caller from whom `hides` withholds rows may not start: a code agent
+   * whose own model is withheld (no problem), and a file agent that is not ready over the rows
+   * that caller reads, with what is wrong with it.
+   */
+  withheld(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem | undefined>;
   /** The tools an agent file may name: the deployment's tool catalog, by name. */
   tools(): readonly AgentToolDescription[];
   /**
@@ -888,6 +895,15 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     },
     isDisabled(id) {
       return gate.isDisabled(id);
+    },
+    withheld(hides) {
+      const withheld = new Map<string, AgentFileProblem | undefined>(files?.problemsSeenBy(hides));
+      for (const [name, { agent }] of byName) {
+        if (withholdsOwnModel(hides, effectiveOf(name, agent), descriptors())) {
+          withheld.set(name, undefined);
+        }
+      }
+      return withheld;
     },
     models(name, hides) {
       const code = byName.get(name);
