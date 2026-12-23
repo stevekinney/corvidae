@@ -101,13 +101,17 @@ test('hydrated, a modified click opens a new tab and leaves this one', async ({
 }) => {
   await page.goto(fixtureRoute('link-pagination'), { waitUntil: 'load' });
   const here = page.url();
-  await answer(page, address(`${PATH}/page/6`));
   const link = page.getByTestId('middle').getByRole('link', { name: 'Go to page 6' });
 
-  const [tab] = await Promise.all([
-    context.waitForEvent('page'),
-    link.click({ modifiers: ['ControlOrMeta'] }),
-  ]);
+  // A response that lands while Playwright is still attaching to the tab leaves the tab unreported
+  // (seen in Playwright 1.63), so the answer waits until the tab has been.
+  const opened = context.waitForEvent('page');
+  await context.route(address(`${PATH}/page/6`), async (route) => {
+    await opened;
+    await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>next page</p>' });
+  });
+  await link.click({ modifiers: ['ControlOrMeta'] });
+  const tab = await opened;
 
   await expect(tab).toHaveURL(address(`${PATH}/page/6`));
   await expect(page).toHaveURL(here);
