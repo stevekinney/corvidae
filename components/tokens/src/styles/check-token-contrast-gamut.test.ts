@@ -42,7 +42,6 @@ const {
   successFg,
   surface,
   surfaceRaised,
-  text,
   warning,
   warningActive,
   warningBg,

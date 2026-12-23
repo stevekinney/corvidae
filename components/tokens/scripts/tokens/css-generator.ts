@@ -6,7 +6,6 @@ import {
   assertUniqueOverrideCssProperties,
   renderBaseDeclarations,
   renderOverrideDeclarations,
-  sharedThemePaths,
   withDependentBaseAliases,
   withOppositeThemeResets,
   withThemeDependentOverrides,
@@ -15,6 +14,7 @@ import { renderStylesheetSkeleton } from '../../src/tokens/runtime/stylesheet-sk
 import type { ResolverDocument, TokenDocument } from '../../src/tokens/runtime/types.ts';
 import { prepareCss } from './css-preparation.ts';
 import { CSS_PLUGINS, PRETTIER_OPTIONS, REGENERATE_COMMAND } from './generator-configuration.ts';
+import { sharedThemePaths } from './theme-arms.ts';
 
 const spacingProperties = [
   'gap',

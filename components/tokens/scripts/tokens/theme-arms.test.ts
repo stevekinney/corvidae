@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { selectThemeArm } from './css-support.ts';
+import { selectThemeArm } from './theme-arms.ts';
 
 describe('selectThemeArm', () => {
   test('replaces every light-dark() with one arm, nested and layered calls included', () => {

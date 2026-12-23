@@ -14,6 +14,7 @@ import {
   tokensBaseCssPath,
 } from '../../../scripts/tokens/generator-configuration.ts';
 import { buildResolvedContexts } from '../../../scripts/tokens/resolved-contexts.ts';
+import { selectThemeArm } from '../../../scripts/tokens/theme-arms.ts';
 import { cinderSource } from '../../styles/cinder-source.test-support.ts';
 import { TOKEN_REGISTRY } from '../registry.generated.ts';
 import { AUTHORING_CATALOGUE } from './authoring-catalogue.generated.ts';
@@ -21,7 +22,7 @@ import { buildAuthoringCatalogue } from './authoring-catalogue.ts';
 import { CINDER_BASE } from './base-corpus.ts';
 import { authoringContexts, authoringLayerStack } from './context-stack.ts';
 import { cinderExtensions } from './corpus.ts';
-import { isRootDeclaredEntry, selectThemeArm } from './css-support.ts';
+import { isRootDeclaredEntry } from './css-support.ts';
 import {
   evaluateTheme,
   evaluateThemeProperties,
