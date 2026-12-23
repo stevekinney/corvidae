@@ -7,7 +7,6 @@ import {
   familyPackageRoots,
 } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
-import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
 import { resolveSafePath } from './traversal-guard.ts';
 
 /**
@@ -212,7 +211,6 @@ export function createCinderComponentSource(
 export const CINDER_COMPONENT_SOURCE: ComponentSource =
   createCinderComponentSource(cinderPackageRoot);
 
-const DOCUMENTATION_CINDER_COMPONENT_SET = new Set<string>(DOCUMENTATION_CINDER_COMPONENTS);
 const CINDER_ROOT_BARREL_IMPORT = /import\s*\{([^}]+)\}\s*from\s*['"]@lostgradient\/cinder['"]/gu;
 const RELATIVE_IMPLEMENTATION_IMPORT = /from\s+['"](\.{1,2}\/[^'"]+\.(?:svelte|ts))['"]/gu;
 /** A family workspace's component module, by package: `@lostgradient/<family>/components/<path>`. */
@@ -220,6 +218,10 @@ const FAMILY_IMPLEMENTATION_IMPORT =
   /from\s+['"]@lostgradient\/([\w-]+)\/components\/([^'"]+\.(?:svelte|ts))['"]/gu;
 /** A relative stylesheet imported for its side effect: `import './prosemirror.css';`. */
 const SIDE_EFFECT_STYLESHEET_IMPORT = /^[ \t]*import\s+['"](\.{1,2}\/[^'"]+\.css)['"]/gmu;
+
+/** A stylesheet a Cinder component imports by package: `@lostgradient/<family>/components/<path>`. */
+const FAMILY_STYLESHEET_IMPORT =
+  /^[ \t]*import\s+['"]@lostgradient\/([\w-]+)\/components\/([^'"]+\.css)['"]/gmu;
 
 type ManifestComponent = { id?: unknown; exportName?: unknown; sourceDirectory?: unknown };
 type ComponentManifestFile = { components?: unknown };
@@ -355,18 +357,73 @@ export function examplePath(
   return join(exampleDirectory(source, componentName), `${scenario}.example.svelte`);
 }
 
-function stylesheetOwner(componentName: string): string {
-  return COMPOUND_COMPONENT_PARENTS[componentName] ?? componentName;
+/**
+ * The stylesheets a Cinder source file imports, as `<component>/<file>.css` below the root that
+ * holds each one: the component's own, and those of components whose classes or parts it borrows.
+ */
+function importedCinderStylesheets(roots: readonly string[], implementationPath: string): string[] {
+  if (!existsSync(implementationPath)) return [];
+  const source = readFileSync(implementationPath, 'utf8');
+  const relativeImports = [...source.matchAll(SIDE_EFFECT_STYLESHEET_IMPORT)].map((match) =>
+    resolve(dirname(implementationPath), match[1]!),
+  );
+  const familyImports = [...source.matchAll(FAMILY_STYLESHEET_IMPORT)].flatMap((match) =>
+    roots
+      .filter((root) => basename(dirname(dirname(resolve(root)))) === match[1])
+      .map((root) => join(resolve(root), match[2]!)),
+  );
+  return [...relativeImports, ...familyImports].flatMap((path) => {
+    const within = pathWithinAnyRoot(roots, path);
+    return within === undefined || !existsSync(path) ? [] : [within.split(sep).join('/')];
+  });
 }
 
-function cinderComponentStylesheetUrl(
+/** Every stylesheet one Cinder component brings with it: its own, and those its file imports. */
+function cinderComponentStylesheets(
   cinderSource: ComponentSource,
   componentName: string,
-): string | null {
-  const owner = stylesheetOwner(componentName);
-  if (DOCUMENTATION_CINDER_COMPONENT_SET.has(owner)) return null;
-  const stylesheet = join(cinderSource.componentDirectory(owner), `${owner}.css`);
-  return existsSync(stylesheet) ? `/components/${owner}/${owner}.css` : null;
+): string[] {
+  const own = join(cinderSource.componentDirectory(componentName), `${componentName}.css`);
+  return [
+    ...importedCinderStylesheets(
+      cinderSource.componentRoots(),
+      join(cinderSource.componentDirectory(componentName), `${componentName}.svelte`),
+    ),
+    ...(existsSync(own) ? [`${componentName}/${componentName}.css`] : []),
+  ];
+}
+
+const cascadeOrderPath = join(cinderPackageRoot, 'src', 'styles', 'components-css-order.json');
+
+/**
+ * `stylesheets` once each, in the order Cinder's own `components.css` loads them. A component's
+ * rules override those of the components it builds on, so linking them alphabetically would let
+ * `button.css` win over `approval-card.css`.
+ */
+export function inCascadeOrder(stylesheets: Iterable<string>): string[] {
+  const order: string[] = JSON.parse(readFileSync(cascadeOrderPath, 'utf8'));
+  const positions = new Map(
+    order.map((path, index) => [path.replace(/^.*?components\//u, ''), index] as const),
+  );
+  const position = (path: string) => positions.get(path) ?? order.length;
+  return [...new Set(stylesheets)].toSorted(
+    (left, right) => position(left) - position(right) || (left < right ? -1 : 1),
+  );
+}
+
+/** The stylesheets of `componentNames`, in cascade order, for a stylesheet bundled from a list. */
+export function cinderStylesheetsOf(componentNames: readonly string[]): string[] {
+  return inCascadeOrder(
+    componentNames.flatMap((name) => cinderComponentStylesheets(CINDER_COMPONENT_SOURCE, name)),
+  );
+}
+
+/** The page URLs of `stylesheets` that the shared documentation stylesheet does not hold. */
+function cinderStylesheetUrls(stylesheets: Iterable<string>): string[] {
+  const shared = new Set(cinderStylesheetsOf(DOCUMENTATION_CINDER_COMPONENTS));
+  return inCascadeOrder(stylesheets)
+    .filter((stylesheet) => !shared.has(stylesheet))
+    .map((stylesheet) => `/components/${stylesheet}`);
 }
 
 function cinderComponentDependenciesFromSource(source: string, dependencies: Set<string>): void {
@@ -436,7 +493,8 @@ function pathWithinAnyRoot(roots: readonly string[], path: string): string | und
 /**
  * Collect the Cinder components a component's implementation reaches through relative imports.
  * `componentRoots` are the roots a relative import may stay inside, and `recordsComponents` says
- * those are Cinder's, so each file reached names a component the page needs.
+ * those are Cinder's, so each file reached names a component the page needs. `stylesheets` collects
+ * the stylesheets those files import.
  */
 function implementationDependencies(
   componentRoots: readonly string[],
@@ -444,6 +502,7 @@ function implementationDependencies(
   implementationPath: string,
   dependencies: Set<string>,
   visitedPaths = new Set<string>(),
+  stylesheets?: Set<string>,
 ): void {
   const resolvedPath = resolve(implementationPath);
   const pathWithinComponentsRoot = pathWithinAnyRoot(componentRoots, resolvedPath);
@@ -456,6 +515,10 @@ function implementationDependencies(
   if (!existsSync(resolvedPath)) return;
 
   const source = readFileSync(resolvedPath, 'utf8');
+  if (stylesheets !== undefined) {
+    for (const path of importedCinderStylesheets(componentRoots, resolvedPath))
+      stylesheets.add(path);
+  }
   cinderComponentDependenciesFromSource(source, dependencies);
   for (const match of source.matchAll(RELATIVE_IMPLEMENTATION_IMPORT)) {
     implementationDependencies(
@@ -464,6 +527,7 @@ function implementationDependencies(
       resolve(dirname(resolvedPath), match[1]!),
       dependencies,
       visitedPaths,
+      stylesheets,
     );
   }
   // A Cinder family imports a component another family holds by package
@@ -479,6 +543,7 @@ function implementationDependencies(
       join(root, match[2]!),
       dependencies,
       visitedPaths,
+      stylesheets,
     );
   }
 }
@@ -486,13 +551,14 @@ function implementationDependencies(
 function includeCinderDependencies(
   cinderSource: ComponentSource,
   cinderDependencyNames: Set<string>,
-): void {
+): Set<string> {
   // The workbench or an example can import a Cinder component whose implementation composes more
   // primitives. Iterating the growing Set follows that complete graph instead
   // of stopping at the example's direct import (for example, ConfirmDialog →
   // Modal on Card's danger-zone examples).
   const visitedImplementationPaths = new Set<string>();
   const cinderRoots = cinderSource.componentRoots();
+  const stylesheets = new Set<string>();
   for (const dependencyName of cinderDependencyNames) {
     implementationDependencies(
       cinderRoots,
@@ -500,22 +566,20 @@ function includeCinderDependencies(
       join(cinderSource.componentDirectory(dependencyName), `${dependencyName}.svelte`),
       cinderDependencyNames,
       visitedImplementationPaths,
+      stylesheets,
     );
+    for (const path of cinderComponentStylesheets(cinderSource, dependencyName))
+      stylesheets.add(path);
   }
+  return stylesheets;
 }
 
 /** Follow the editor's imports, including dialogs and composed controls. Its iframe has its own document. */
-export function themeBuilderStylesheetComponents(): string[] {
+export function themeBuilderStylesheets(): string[] {
   const shell = join(import.meta.dirname, 'shell-app');
   const dependencies = new Set<string>();
   implementationDependencies([shell], false, join(shell, 'theme-workbench.svelte'), dependencies);
-  includeCinderDependencies(CINDER_COMPONENT_SOURCE, dependencies);
-  const owners = new Set([...dependencies].map(stylesheetOwner));
-  return [...owners]
-    .filter((owner) =>
-      existsSync(join(CINDER_COMPONENT_SOURCE.componentDirectory(owner), `${owner}.css`)),
-    )
-    .toSorted();
+  return inCascadeOrder(includeCinderDependencies(CINDER_COMPONENT_SOURCE, dependencies));
 }
 
 /** What a package component's implementation graph brings onto its documentation page. */
@@ -611,7 +675,12 @@ export function documentationComponentStylesheetUrl(
   componentName: string,
 ): string | null {
   if (componentSource.id === CINDER_COMPONENT_SOURCE.id) {
-    return cinderComponentStylesheetUrl(componentSource, componentName);
+    const own = `${componentName}/${componentName}.css`;
+    return existsSync(
+      join(componentSource.componentDirectory(componentName), `${componentName}.css`),
+    )
+      ? (cinderStylesheetUrls([own])[0] ?? null)
+      : null;
   }
   return componentSource.componentStylesheetUrl(componentName);
 }
@@ -677,12 +746,7 @@ export function documentationExampleStylesheetUrls(
     cinderDependencyNames.add(cinderName);
   }
 
-  includeCinderDependencies(cinderSource, cinderDependencyNames);
-
-  const cinderStylesheetUrls = [...cinderDependencyNames]
-    .toSorted()
-    .map((name) => cinderComponentStylesheetUrl(cinderSource, name))
-    .filter((stylesheetUrl): stylesheetUrl is string => stylesheetUrl !== null);
+  const cinderStylesheets = includeCinderDependencies(cinderSource, cinderDependencyNames);
   const packageStylesheetUrls =
     componentSource.id === CINDER_COMPONENT_SOURCE.id
       ? []
@@ -697,7 +761,7 @@ export function documentationExampleStylesheetUrls(
     .filter((stylesheetUrl): stylesheetUrl is string => stylesheetUrl !== null);
 
   return [
-    ...cinderStylesheetUrls,
+    ...cinderStylesheetUrls(cinderStylesheets),
     ...packageStylesheetUrls,
     ...composedSidecarUrls,
     ...implementationGraph.stylesheetUrls,
