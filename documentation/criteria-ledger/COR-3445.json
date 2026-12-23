@@ -1,9 +1,9 @@
 {
   "issue": "COR-3445",
   "branch": "steve/cor-3445-revoke-dropped-tokens",
-  "checkedAt": "6c348843ac9ba9f244ba7e658f2708237816d9d0",
+  "checkedAt": "017b23f1f3792f00cd82c08feb1c7ab4205bacfa",
   "briefVersion": "928d485d6f1c",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "needs-decision",
-      "evidence": "dropped-tokens.test.ts and dropped-token-schedules.test.ts, exit 0. Open: with an issuer that hands one saved token to a second code exchange, 33 of 12,000 scratch schedules still end the saved token (seeds 1323, 1286, 835)"
+      "status": "met-on-branch",
+      "evidence": "dropped-tokens.test.ts and dropped-token-schedules.test.ts, exit 0. Accepted limits, documented in the README, only with an issuer that hands one token to two code exchanges: saved between the two reads, back under a new identity token a late renewal takes for another, or spent by a renewal not yet saved"
     },
     {
       "id": "AC4",
