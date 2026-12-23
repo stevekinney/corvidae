@@ -353,25 +353,19 @@ export const contextsSteerOperation = defineOperation<
     ) {
       throw resourceNotFound('context', contextId);
     }
-    // A model withheld from the caller is admitted under a name no catalog holds (the name and a
-    // space, which says nothing when a conflict echoes it), so it is refused, recorded and replayed
-    // exactly as a switch to a model that does not exist.
-    const hides = input.override === undefined ? undefined : await host.hiddenModels(principal);
+    // What a caller may not use decides a new command only: a retry is matched on the request as
+    // it was sent, and answered as it was first.
+    const hiddenModels =
+      input.override === undefined ? undefined : await host.hiddenModels(principal);
     // The schema holds that exactly one setting is named.
-    const requestedValue = requestedValueOf(
-      input.override !== undefined && hides?.(input.override) === true
-        ? {
-            ...input,
-            override: { ...input.override, model: `${input.override.model} ` },
-          }
-        : input,
-    );
+    const requestedValue = requestedValueOf(input);
     let outcome: SteeringCommandAdmissionOutcome;
     try {
       outcome = await host.contexts.steer(contextId, {
         id: input.commandId,
         principal: owner,
         requestedValue,
+        ...(hiddenModels === undefined ? {} : { hiddenModels }),
         ...(input.expectedRevision === undefined
           ? {}
           : { expectedRevision: input.expectedRevision }),

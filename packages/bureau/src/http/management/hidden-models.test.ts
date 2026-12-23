@@ -182,6 +182,77 @@ describe('a handler that withholds rows from its caller', () => {
     expect(steering?.model).toBeNull();
   });
 
+  test('answers an exact retry as it answered first, whatever the grant is by then', async () => {
+    const { bureau } = await serving(false);
+    const access = { granted: true };
+    const handler = createBureauHandler(bureau, {
+      unauthenticatedAccess: 'allow',
+      hiddenModels: async () => (access.granted ? undefined : hidesAnthropic),
+    });
+    const run = await startTaskFrom(bureau, {
+      input: 'go',
+      agentName: 'picker',
+      principal: ANONYMOUS_LOCAL_OWNER,
+    });
+    await run.result();
+    const steer = async (commandId: string, model: string, provider = 'anthropic') => {
+      const response = await handler(
+        new Request('http://127.0.0.1/jsonrpc', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'bureau.contexts.steer',
+            params: { contextId: run.contextId, commandId, override: { provider, model } },
+          }),
+        }),
+      );
+      return (await response.json()) as { result: { outcome: string; conflict?: object } };
+    };
+
+    // Admitted with the grant, then retried without it.
+    expect((await steer('had', OPUS_5_5.model)).result.outcome).toBe('accepted');
+    access.granted = false;
+    expect((await steer('had', OPUS_5_5.model)).result.outcome).toBe('replayed');
+    // A request that really is another one still conflicts.
+    expect((await steer('had', openai.model, openai.provider)).result.outcome).toBe('conflict');
+    expect((await steer('had', OPUS_5.model)).result.outcome).toBe('conflict');
+
+    // Refused without the grant, then retried with it.
+    const refused = await steer('lacked', OPUS_5.model);
+    expect(refused.result.outcome).toBe('rejected');
+    access.granted = true;
+    expect(await steer('lacked', OPUS_5.model)).toEqual(refused);
+  });
+
+  test('replays a command recorded under the name with a space after it', async () => {
+    const { bureau, call } = await serving(true);
+    const run = await startTaskFrom(bureau, {
+      input: 'go',
+      agentName: 'picker',
+      principal: ANONYMOUS_LOCAL_OWNER,
+    });
+    await run.result();
+    // As a switch to a withheld model was recorded before this.
+    const recorded = await bureau.contexts.steer(run.contextId, {
+      id: 'old',
+      principal: ANONYMOUS_LOCAL_OWNER,
+      requestedValue: {
+        target: 'model',
+        override: `${OPUS_5_5.model} `,
+        provider: 'anthropic',
+      },
+    });
+    expect(recorded.outcome).toBe('rejected');
+    const retried = await call('bureau.contexts.steer', {
+      contextId: run.contextId,
+      commandId: 'old',
+      override: { provider: 'anthropic', model: OPUS_5_5.model },
+    });
+    expect(retried.result?.['outcome']).toBe('rejected');
+  });
+
   test('leaves a code agent’s withheld candidate out', () => {
     const one = createAgent({ name: 'one', generate, allowedCandidates: [OPUS_5] });
     expect(describeAgentModelsFor(hidesAnthropic, one, rows).models).toEqual([]);

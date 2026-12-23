@@ -119,7 +119,12 @@ export function createSessionForks<D extends AgentDefinitions>(
     // Copied before anything awaits: every check and the decision itself
     // read this copy, so a caller changing its own request object later
     // cannot alter what was validated (its run, or its requested value).
-    const snapshot = structuredClone(request);
+    const { hiddenModels, ...data } = request;
+    const snapshot: SteeringCommandRequest = {
+      ...structuredClone(data),
+      // A predicate, which holds nothing of the caller's to change.
+      ...(hiddenModels === undefined ? {} : { hiddenModels }),
+    };
     // A durable submission reads the engine and the log from its first
     // await to its last, so shutdown waits for the whole of it before it
     // disposes either; once shutdown starts, none begins.

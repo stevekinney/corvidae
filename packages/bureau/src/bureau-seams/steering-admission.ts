@@ -420,7 +420,13 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
               : { target: steeringTarget, override }
         ) satisfies ImplementedSteeringCommand['requestedValue'];
       }
-      const { descriptors } = core.models.catalog();
+      // COR-3235: a model withheld from the caller is not in the catalog this command is decided by.
+      const { hiddenModels } = request;
+      const rows = core.models.catalog().descriptors;
+      const descriptors =
+        steeringTarget === 'model' && hiddenModels !== undefined
+          ? rows.filter((row) => !hiddenModels(row))
+          : rows;
       // COR-1559: a `model` override may name the provider that serves the model. It is held to
       // the catalog, and below to the agent, as the pair when it does, and as the name alone
       // (every record written before the field existed) when it does not.
