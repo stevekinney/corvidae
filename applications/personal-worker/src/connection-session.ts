@@ -69,14 +69,16 @@ export function entryOf(home: ConnectionHome, provider: ProviderName): Connectio
   return home.state().connections.find((entry) => entry.provider === provider);
 }
 
-/** The refresh token a stored credential value holds, or `'unreadable'` when it cannot tell. */
-function tokenHeldBy(value: unknown): string | 'unreadable' | undefined {
-  if (typeof value !== 'object' || value === null) return 'unreadable';
-  if ((value as { removed?: unknown }).removed === true) return undefined;
-  const tokens = (value as { tokens?: unknown }).tokens;
-  if (tokens === null) return undefined;
-  const token = (tokens as { refreshToken?: unknown } | undefined)?.refreshToken;
-  return typeof token === 'string' ? token : 'unreadable';
+/** A stored value that does not say which token it holds, if any. */
+const untold = Symbol('untold');
+
+/** The refresh token a stored credential value holds. */
+function tokenHeldBy(value: unknown): string | typeof untold | undefined {
+  if (typeof value !== 'object' || value === null) return untold;
+  const record = value as { removed?: unknown; tokens?: { refreshToken?: unknown } | null };
+  if (record.removed === true || record.tokens === null) return undefined;
+  const token = record.tokens?.refreshToken;
+  return typeof token === 'string' ? token : untold;
 }
 
 /**
@@ -98,9 +100,9 @@ async function beforeCredentialWrite(
   const drops =
     held !== undefined &&
     // Two records that cannot be read say nothing about holding the same token.
-    (held === 'unreadable' || held !== tokenHeldBy(next)) &&
+    (held === untold || held !== tokenHeldBy(next)) &&
     cause !== 'renewal' &&
-    exchanges?.dead(held) !== true;
+    !(typeof held === 'string' && exchanges?.dead(held) === true);
   const state = home.state();
   const noted = drops && !state.unsettled.includes('dropped');
   const bound = cause === 'sign-in' && state.connections.some((e) => e.provider === 'chatgpt');
