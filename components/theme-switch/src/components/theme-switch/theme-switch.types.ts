@@ -29,6 +29,16 @@ export type ThemeSwitchProps = {
   label?: string;
   /** Prevents interaction when true. Sets `disabled` on each position. */
   disabled?: boolean;
+  /**
+   * Marks the choice invalid, for example when saving it failed, and draws the danger edge. A
+   * surrounding `FormField` or `SettingRow` with an `error` sets it too.
+   */
+  'aria-invalid'?: boolean | 'true' | 'false' | undefined;
+  /**
+   * Ids of the elements that describe the switch, such as the message that says why saving failed.
+   * They join the ones a surrounding `FormField` or `SettingRow` gives.
+   */
+  'aria-describedby'?: string | undefined;
   /** Additional class names merged with `.cinder-theme-switch` on the radiogroup. */
   class?: string;
 };

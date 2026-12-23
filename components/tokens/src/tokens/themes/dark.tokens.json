@@ -796,6 +796,14 @@
           "components": [0.92, 0.01, 245]
         }
       }
+    },
+    "night": {
+      "border": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.58, 0.05, 265]
+        }
+      }
     }
   },
   "toggle": {
