@@ -39,6 +39,8 @@
       id: 'wrk-drain',
       name: 'Indexing worker',
       status: 'draining',
+      // The host may still call it eligible; a draining Worker is not offered all the same.
+      eligibility: { kind: 'eligible' },
       location: { kind: 'own-server' },
       lastSeenAt,
       actions: [{ id: 'resume', label: 'Resume', disabledReason: 'Your plan is paused' }],
@@ -74,6 +76,13 @@
     Reorder
   </Button>
   <Button variant="secondary" size="sm" onclick={changeActions}>Change actions</Button>
+  <Button
+    variant="secondary"
+    size="sm"
+    onclick={() => (workers = workers.filter((worker) => worker.id !== 'wrk-91cc'))}
+  >
+    Remove worker
+  </Button>
   <WorkerList
     label="Workers"
     {workers}
