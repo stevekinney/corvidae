@@ -448,6 +448,8 @@ export function composeHooks(input: {
   readonly eventFormatter?: HooksDependencies['formatEvent'];
   /** The Bureau's workflows and notifications, read when an action needs them (COR-1940). */
   readonly workflows: () => BureauWorkflows | undefined;
+  /** COR-3422 — see `HooksDependencies.startFromHook`. */
+  readonly startFromHook?: HooksDependencies['startFromHook'];
   readonly notifications: () => BureauNotifications | undefined;
   /** Which hook started a run, directly or through the runs above it. */
   readonly startedByHook: (runId: string) => Promise<string | undefined>;
@@ -481,6 +483,7 @@ export function composeHooks(input: {
     definitionEditors: input.definitionEditors,
     keepsEditor: input.keepsEditor,
     workflows: input.workflows,
+    startFromHook: input.startFromHook,
     notifications: input.notifications,
     startedByHook: input.startedByHook,
     subjects: input.subjects,

@@ -67,7 +67,10 @@ export interface DisabledAgentAdmissionReads {
  * (`http/review-continuation.ts`); the approve and deny cases of `agent-disabled-start-paths.test.ts`
  * start through it, so the two cannot drift apart unnoticed.
  */
-function continuedRunOf(commandId: string | undefined, sessionId: string): string | undefined {
+export function continuedRunOf(
+  commandId: string | undefined,
+  sessionId: string,
+): string | undefined {
   const prefix = `review-continuation:${sessionId}:`;
   if (commandId === undefined || !commandId.startsWith(prefix)) return undefined;
   const runId = commandId.slice(prefix.length);

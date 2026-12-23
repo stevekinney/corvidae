@@ -254,6 +254,9 @@ import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
+import type { CodeAgentOverrides } from './code-agent-overrides';
+import { combineContributions, createRunContributorStore } from './run-contributors';
+import { createAgentContributors } from './run-definition-contributors';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -1648,8 +1651,22 @@ async function constructBureau<const D extends AgentDefinitions>(
   const expiredSteeringTransitions = new Map<string, readonly SteeringGateTransition[]>();
   // COR-3421 — who last edited each definition, for Bureau's own reads only.
   const definitionEditors = createBureauDefinitionEditors(runtime.kv, diagnose);
+  // COR-3422 — who shaped each run, for Bureau's own reads only. The reads of the agents' editors
+  // arrive with the agent catalog, built below.
+  const runContributors = createRunContributorStore(runtime.kv, diagnose);
+  let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;
+  let editorsOfHash: CodeAgentOverrides['editorsOfHash'] = async () => undefined;
+  const agentContributors = createAgentContributors({
+    editorOfAgent: (id, revision, hash) => editorOfAgent(id, revision, hash),
+    editorsOfHash: (id, hash) => editorsOfHash(id, hash),
+    runContributors,
+    diagnose: (message, cause) =>
+      diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
+  });
   const core: BureauCore<D> = {
     definitionEditors,
+    runContributors,
+    agentContributors,
     terminalReviewReleases: composedPlugins.terminalReviewReleases,
     options,
     workspace,
@@ -2873,8 +2890,6 @@ async function constructBureau<const D extends AgentDefinitions>(
   /** COR-1911 — the agents being tried, held in memory for the contexts that started them. */
   const tryAgents = createTryAgents();
   let agentCatalog: ReturnType<typeof createAgentCatalog<D>>;
-  /** COR-3421 — who last edited an agent; the catalog hands this over as it is built. */
-  let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;
   let agentIdRenames: ReturnType<typeof createAgentIdRenameStore>;
   const savedAgentRenameAdmissionEnabled =
     options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true;
@@ -3413,6 +3428,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       publishEditorOf: (read) => {
         editorOfAgent = read;
       },
+      publishEditorsOfHash: (read) => {
+        editorsOfHash = read;
+      },
       supportsSavedAgentRename:
         options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true,
       rename: async (from, to, expectedHash, definition, referenceDocuments, actor) => {
@@ -3594,6 +3612,9 @@ async function constructBureau<const D extends AgentDefinitions>(
             // COR-2250: what each contributed trigger did, on the Bureau's feed.
             onTriggerEvent: (event) =>
               emitter.dispatch(new TriggerLifecycleEvent(event.kind, event)),
+            // COR-3422 — who shaped each instance.
+            contributors: runContributors,
+            generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
               diagnose({
                 level: 'error',
@@ -3757,6 +3778,20 @@ async function constructBureau<const D extends AgentDefinitions>(
         ...(childContext === undefined ? context : { ...context, ...childContext }),
         ...catalogRunGuardrailsContext(agent),
       });
+      // COR-3422 — recovery may resume a code agent on a newer definition than the run began on,
+      // so that definition's editors are recorded before the run goes on, and nobody is taken off.
+      // A file agent resumes on its own snapshot. A write that fails leaves the run not fully
+      // known. Written after the drift check and the resolver, so it stands between neither.
+      if (recorded !== undefined && agentBinding === undefined && runId !== '') {
+        await runContributors.join(
+          runId,
+          agentContributors(
+            { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
+            runId,
+          ),
+          { existingOnly: true },
+        );
+      }
       const resolution: CatalogAgentRunOptionsResolution = {
         status: 'resolved',
         options: resolvedOptions,
@@ -4610,6 +4645,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       }
       await childTopologyStore.remove(runId);
       await childTopologyStore.deletePeerCalls(runId);
+      // COR-3422: a run with no durable workflow to purge still has who shaped it.
+      await runContributors.forget(runId);
     },
     purgeSurfaces: async (runId) => {
       await surfaces?.removeTask(runId);
@@ -4958,6 +4995,8 @@ async function constructBureau<const D extends AgentDefinitions>(
         ),
       trackSubordinateRun,
       fileAgents,
+      // COR-3422 — who shaped each run dispatched here.
+      contributors: { store: runContributors, ofAgent: agentContributors },
       // COR-1577 — `requestHumanInput` for a durable `bureau.run()` run.
       humanInput: runtime.durable !== undefined ? options.humanInput : false,
       decideToolFor: (owner, offered) =>
@@ -5107,6 +5146,19 @@ async function constructBureau<const D extends AgentDefinitions>(
     host: goalWorkflowHost,
     getDurable: () => runtime.durable,
     planAgent: planChildRun,
+    recordContributors: async (goalRunId, principal) =>
+      runContributors.beginGoal(
+        goalRunId,
+        // No principal here is a goal nobody can name the people of.
+        principal === undefined
+          ? undefined
+          : await runContributors.starterContribution(principal, goalRunId),
+      ),
+    recordEdit: async (goalRunId, editedBy) =>
+      runContributors.joinGoal(
+        goalRunId,
+        await runContributors.changeContribution(editedBy, goalRunId),
+      ),
     startAttemptRun: startGoalAttemptRun,
     cancelRun: cancelDurableRun,
     readRunRecord: (runId) => runtime.loadCatalogRunRecoveryRecord(runId),
@@ -5752,6 +5804,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       if (resource.kind === 'audit') return auditOwnerOf(resource.runId, resource.detail);
       return ownerOf(resource);
     },
+    // Read before the first await: a string, which nothing can change.
+    contributorsOf: (runId) => runContributors.contributorsOf(runId),
     editorOf: async (reference) => {
       switch (reference.kind) {
         case 'agent':
@@ -6003,6 +6057,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     auditTrail: auditTrailInstance,
     diagnose,
     workflows: () => workflowRuntime?.workflows,
+    // COR-3422: a hook's instance records the hook's editor, and nobody as its starter.
+    startFromHook: () => workflowRuntime?.startFromHook,
     notifications: () => notificationsComposition.notifications,
     // COR-1940: a run a hook started, or any run beneath it, raises events no `start-workflow`
     // hook acts on. The instance carries the hook's tag; a step, child or attempt reaches it
@@ -6239,7 +6295,36 @@ async function constructBureau<const D extends AgentDefinitions>(
   scheduledSessionKnownHandler.resolve(async (session) => {
     await tasks.bindIncarnation(session.runId, session.incarnation);
   });
-  scheduledFireServicesHandler.resolve(registerScheduledFireReviews);
+  scheduledFireServicesHandler.resolve(async (fire, services) => {
+    // COR-3422 — who shaped the fire, before its services are handed to the engine.
+    const fired = fire.definitions;
+    if (fired !== undefined) {
+      const shaped = async () => {
+        // A person who started it by hand is not told here, so nobody can name everyone.
+        const schedule = fired.manual
+          ? undefined
+          : await runContributors.editorContribution(
+              [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
+              fire.runId,
+            );
+        return combineContributions(schedule, await agentContributors(fired.agent, fire.runId));
+      };
+      // A read that fails records the fire as not fully known and changes nothing else about it.
+      await runContributors.begin(
+        fire.runId,
+        shaped().catch((error: unknown) => {
+          diagnose({
+            level: 'error',
+            scope: 'durable-maintenance',
+            message: `[bureau] Could not read who shaped fire "${fire.runId}": ${serializeUnknownError(error)}`,
+            cause: error,
+          });
+          return undefined;
+        }),
+      );
+    }
+    await registerScheduledFireReviews(fire, services);
+  });
 
   // Wire the online eval sampler (AB-53) now that the audit trail exists (a sampled score is
   // recorded to it; a threshold breach is published on the event feed, COR-2251). Created when at

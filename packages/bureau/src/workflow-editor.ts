@@ -34,6 +34,17 @@ export interface WorkflowEditors {
     workflowVersion?: string,
   ): Promise<StoredDefinitionEditor | undefined>;
   /**
+   * COR-3422 — the editor of every saved version that registered as `workflowVersion`, one of which
+   * a run of that version is using. A title, description or trigger edit keeps the version, so which
+   * cannot be told. `undefined` when the list may be short: no such version, a version that cannot
+   * be read, one with no editor, or a current file of that version that was never saved.
+   */
+  readRegistered(
+    id: string,
+    workflowVersion: string,
+    currentDigest: string | undefined,
+  ): Promise<readonly StoredDefinitionEditor[] | undefined>;
+  /**
    * Drops the editor of the newest saved version, whose file is going or gone, and answers how to
    * put it back.
    */
@@ -43,12 +54,28 @@ export interface WorkflowEditors {
 }
 
 export function createWorkflowEditors(
-  ledger: Pick<WorkflowRevisionLedger, 'latest' | 'list'>,
+  ledger: Pick<WorkflowRevisionLedger, 'history' | 'latest' | 'list'>,
   editors: DefinitionEditorStore,
 ): WorkflowEditors {
   const keyOf = (id: string, ordinal: number): string =>
     definitionEditorKey('workflow', id, ordinal);
   return {
+    async readRegistered(id, workflowVersion, currentDigest) {
+      const records = await ledger.history(id);
+      const registered = records?.filter((entry) => entry.workflowVersion === workflowVersion);
+      if (registered === undefined || registered.length === 0) return undefined;
+      if (
+        currentDigest !== undefined &&
+        !registered.some((entry) => entry.contentDigest === currentDigest)
+      ) {
+        return undefined;
+      }
+      const found = await Promise.all(
+        registered.map((entry) => editors.read(keyOf(id, entry.ordinal), entry.contentDigest)),
+      );
+      const known = found.filter((editor) => editor !== undefined);
+      return known.length === found.length ? known : undefined;
+    },
     async read(id, digest, workflowVersion) {
       const records = await ledger.list(id);
       const record =
