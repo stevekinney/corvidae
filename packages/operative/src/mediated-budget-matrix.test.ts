@@ -287,6 +287,22 @@ test('a reservation that loses its write is decided again from what it reads', a
   expect(await allocated(storage)).toBe('15');
 });
 
+test.each(['settle', 'release'] as const)(
+  'a %s that loses its write asks the host again',
+  async (action) => {
+    using file = database();
+    using storage = new Interrupted(file.path);
+    const { budget, calls } = ledger(storage);
+    const competitor = ledger(storage).budget;
+    await budget.reserve(request('a'));
+    await budget.reserve(request('b', '2'));
+    storage.interrupt = () => competitor.reconcile(change('b', 'settle', 1, { debit: '1' }));
+    expect(await budget.reconcile(change('a', action, 1))).toMatchObject({ revision: 2 });
+    expect(calls.receipt).toBe(2);
+    expect(await allocated(storage)).toBe(action === 'settle' ? '2' : '1');
+  },
+);
+
 test('a transition that loses its write is decided again from what it reads', async () => {
   using file = database();
   using storage = new Interrupted(file.path);

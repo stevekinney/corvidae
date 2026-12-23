@@ -226,7 +226,7 @@ function judge(
     return { decision: result.decision, allocated: (BigInt(held) + BigInt(debited)).toString() };
   }
   // Without a prior receipt nothing is reported as replayed, so anything else is a refusal.
-  return result.outcome === 'refused' ? result.reason : 'inconsistent-state';
+  return result.outcome === 'refused' ? result.reason : 'identity-conflict';
 }
 
 function refusal(reason: AccountingRefusalReason): Error {
@@ -237,6 +237,12 @@ function refusal(reason: AccountingRefusalReason): Error {
   }
   if (reason === 'size-limit-exceeded') {
     return new Error('Mediated budget amounts and totals are limited to 38 digits.');
+  }
+  if (reason === 'inconsistent-state') {
+    return new Error(
+      'Mediated budget storage is inconsistent: its stored total is smaller than a live hold. ' +
+        'Nothing was written. Restore the budget from a consistent copy before reconciling.',
+    );
   }
   return new Error(`Mediated budget accounting refused the command: ${reason}.`);
 }
@@ -424,6 +430,15 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
           throw new Error('Mediated transition has no authorized receipt for this reservation.');
         }
         verdict = judge(command, standing, scope.limit, allocated, 'verified-by-authority');
+      }
+      if (verdict === 'inconsistent-state' || verdict === 'size-limit-exceeded') {
+        // Both can depend on the row and the total together, and those were read apart, so a commit
+        // between the two reads can produce either. Read again, the total strictly before the row.
+        // Storage is linearizable and a row never returns to an earlier value, so an unchanged row
+        // held that value while the total was read: an unchanged pair cannot be a torn read.
+        const totalAgain = await store.get(balanceKey);
+        const rowAgain = await store.get(key);
+        if (totalAgain !== rawBalance || rowAgain !== raw) continue;
       }
       if (typeof verdict === 'string') throw refusal(verdict);
       const { state, revision, debit, released } = verdict.decision;

@@ -1,5 +1,6 @@
 import { textValueStore, type Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
 import { createProcessLocalApprovalStateStore } from 'armorer';
 import { expect, test } from 'bun:test';
@@ -162,6 +163,148 @@ test.each([
     expect(verifications).toBe(2);
   },
 );
+
+test('a release racing a settlement equal to the hold keeps the charge', async () => {
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  await budgetFor(storage).reserve(record);
+  // The settlement leaves the total as it was, so only the row tells the release it lost.
+  const budget = budgetFor(storage, {
+    verifyReceipt: async (command) => {
+      if (command.action === 'release') {
+        await budget.reconcile({
+          ...identity,
+          action: 'settle',
+          transitionId: 'settle',
+          debit: '5',
+          authorityReceiptRef: 'receipt',
+        });
+      }
+      return true;
+    },
+  });
+  const release = budget.reconcile({
+    ...identity,
+    action: 'release',
+    transitionId: 'release',
+    noChargeReceiptRef: 'receipt',
+  });
+  expect(await throwingRejectionOf(release)).toThrow('current reservation revision or state');
+  expect(await allocated(storage)).toBe('5');
+});
+
+/** Lets another host commit between one call's read of the row and its read of the total. */
+class Between extends BunSQLiteStorage {
+  pause: { suffix: string; commit: () => Promise<unknown> } | undefined;
+
+  override async get(key: string) {
+    const { pause } = this;
+    if (pause && key.includes(pause.suffix)) {
+      this.pause = undefined;
+      await pause.commit();
+    }
+    return super.get(key);
+  }
+}
+
+const settlement = {
+  ...identity,
+  action: 'settle',
+  transitionId: 'settle',
+  debit: '2',
+  authorityReceiptRef: 'receipt',
+} as const;
+const release = {
+  ...identity,
+  action: 'release',
+  transitionId: 'release',
+  noChargeReceiptRef: 'receipt',
+} as const;
+const mark = {
+  ...identity,
+  action: 'mark-uncertain',
+  transitionId: 'mark',
+  reconciliationRef: 'pending',
+} as const;
+
+test('the same settlement delivered twice gives both callers the receipt', async () => {
+  using file = database();
+  using storage = new Between(file.path);
+  const budget = budgetFor(storage);
+  await budget.reserve(record);
+  let other: unknown;
+  // The row is read before the other delivery commits and the total after it.
+  storage.pause = {
+    suffix: ':balance',
+    commit: async () => (other = await budget.reconcile(settlement)),
+  };
+  const receipt = await budget.reconcile(settlement);
+  expect(receipt).toMatchObject({ state: 'settled', revision: 2 });
+  expect(receipt).toEqual(other as never);
+  expect(await allocated(storage)).toBe('2');
+});
+
+test('a release racing a settlement across its two reads gets the revision error', async () => {
+  using file = database();
+  using storage = new Between(file.path);
+  const budget = budgetFor(storage);
+  await budget.reserve(record);
+  storage.pause = { suffix: ':balance', commit: () => budget.reconcile(settlement) };
+  expect(await throwingRejectionOf(budget.reconcile(release))).toThrow(
+    'current reservation revision or state',
+  );
+  expect(await allocated(storage)).toBe('2');
+});
+
+test.each([
+  { command: release, after: '1' },
+  { command: mark, after: '6' },
+])(
+  'a $command.action read while its reservation commits still commits',
+  async ({ command, after }) => {
+    using file = database();
+    using storage = new Between(file.path);
+    const budget = budgetFor(storage, { scope: { ...scope, limit: '10' } });
+    await budget.reserve({ ...record, reservationId: 'z', mediatorRequestId: 'z', amount: '1' });
+    // The total is read before the reservation commits and its row after it.
+    storage.pause = { suffix: ':request:', commit: () => budget.reserve(record) };
+    expect(await budget.reconcile(command)).toMatchObject({ revision: 2 });
+    expect(await allocated(storage)).toBe(after);
+  },
+);
+
+test('a torn pair near the 38 digit bound replays instead of reporting the bound', async () => {
+  using file = database();
+  using storage = new Between(file.path);
+  const budget = budgetFor(storage, { scope: { ...scope, limit: '9'.repeat(38) } });
+  await budget.reserve({ ...record, amount: '1' });
+  const rest = '9'.repeat(37) + '6';
+  await budget.reserve({ ...record, reservationId: 'z', mediatorRequestId: 'z', amount: rest });
+  const charge = { ...settlement, debit: '3' };
+  storage.pause = { suffix: ':balance', commit: () => budget.reconcile(charge) };
+  expect(await budget.reconcile(charge)).toMatchObject({ state: 'settled', debit: '3' });
+});
+
+test('a total smaller than a live hold reports inconsistent storage and writes nothing', async () => {
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  let asked = 0;
+  const budget = budgetFor(storage, { verifyReceipt: async () => (asked++, true) });
+  await budget.reserve(record);
+  const store = textValueStore(storage, { disposeUnderlyingStorage: false });
+  const corrupt = (await store.get(balanceKey))!.replace('"allocated":"5"', '"allocated":"1"');
+  await store.set(balanceKey, corrupt);
+  const keys = await store.list('operative:mediated-budget:v1:');
+  const before = await Promise.all(keys.map((key) => store.get(key)));
+  for (const command of [release, mark]) {
+    expect(await throwingRejectionOf(budget.reconcile(command))).toThrow(
+      'Mediated budget storage is inconsistent: its stored total is smaller than a live hold. ' +
+        'Nothing was written. Restore the budget from a consistent copy before reconciling.',
+    );
+  }
+  expect(await Promise.all(keys.map((key) => store.get(key)))).toEqual(before);
+  expect(asked).toBe(1);
+});
 
 test('a replay after the store reopens returns the first receipt and invokes nothing', async () => {
   using file = database();
