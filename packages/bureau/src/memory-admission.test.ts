@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 
-import { createSharedMemoryAdmission } from './memory-admission';
+import {
+  admitOwnMemoryOnly,
+  admitWhileShared,
+  createSharedMemoryAdmission,
+} from './memory-admission';
 import type { RunContributors } from './run-contributors';
 
 const known = (...people: string[]): RunContributors => ({ known: true, people });
@@ -42,5 +46,24 @@ describe('what a run of a shared workspace recalls', () => {
     records['now'] = known('a', 'b');
 
     expect(await admit(stored('theirs'))).toBe(false);
+  });
+});
+
+describe('what a workspace recalls as it becomes shared', () => {
+  it('is everything while one person may use it, asked at each recall', async () => {
+    let shared = false;
+    const admit = admitWhileShared(
+      createSharedMemoryAdmission(async () => ({ known: false }), 'now'),
+      () => shared,
+    )!;
+
+    expect(await admit(stored('theirs'))).toBe(true);
+    shared = true;
+    expect(await admit(stored('theirs'))).toBe(false);
+  });
+
+  it('is shared when nothing says otherwise', async () => {
+    expect(await admitWhileShared(admitOwnMemoryOnly)!(stored('theirs'))).toBe(false);
+    expect(admitWhileShared(undefined, () => true)).toBeUndefined();
   });
 });

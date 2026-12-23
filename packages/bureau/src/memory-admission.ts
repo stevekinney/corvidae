@@ -17,6 +17,18 @@ export const admitOwnMemoryOnly: MemoryAdmission = (record) =>
   record.runId === undefined && record.source === 'operator';
 
 /**
+ * `admit` while more than one person may use the workspace, and every memory while they may not.
+ * `isShared` is asked at each recall; without it the workspace is shared.
+ */
+export function admitWhileShared(
+  admit: MemoryAdmission | undefined,
+  isShared: () => boolean = () => true,
+): MemoryAdmission | undefined {
+  if (admit === undefined) return undefined;
+  return async (record) => !isShared() || admit(record);
+}
+
+/**
  * The admission of run `runId`. Its people are read once, at its first recall, so that someone who
  * joins it later brings nothing back that it left out.
  */

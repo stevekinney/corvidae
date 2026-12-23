@@ -1944,6 +1944,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         ? {}
         : { storageSizeReportIntervalMs: options.storageSizeReportIntervalMilliseconds }),
       hiddenModelsOfOwner: connectionGate.hiddenModelsOfOwner,
+      // One person's home has no one else's words to keep out of a recall.
+      isWorkspaceShared: () => options.workspaceAuthentication !== undefined,
       // Needs attention (COR-2009): no model provider connected is the host's to see, and so is a
       // plugin the host skipped before the Bureau composed the rest.
       attention: async (hides) => [

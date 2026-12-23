@@ -957,6 +957,12 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    */
   hiddenModelsOfOwner?: (owner: string) => Promise<HiddenModel | undefined>;
   /**
+   * COR-3235 — whether more than one person may use the {@link BureauOptions.workspace}, asked at
+   * each recall. While they may not, a run recalls every memory its authority admits, with or
+   * without a record of who shaped it. Omitted, more than one may.
+   */
+  isWorkspaceShared?: () => boolean;
+  /**
    * COR-2009 — the problems the host can see and the Bureau cannot, such as `no-provider` when no
    * model provider is connected. Read on every {@link Bureau.attention} call and merged into the one
    * list, most recent first; a plugin the Bureau already reports as not loaded is listed once.
