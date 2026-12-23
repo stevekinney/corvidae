@@ -4,6 +4,7 @@ import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
 
+import noteFixtures from '../../backchannel/src/__fixtures__/budget-transition-hosted-notes-v1.json';
 import fixtures from '../../backchannel/src/__fixtures__/budget-transition-vectors-v1.json';
 
 import {
@@ -71,10 +72,6 @@ const vector = z.strictObject({
   id: z.string(),
   class: z.enum(['common', 'local-extension']),
   covers: z.array(z.string()),
-  hosted: z.strictObject({
-    comparison: z.enum(['same', 'same-balances', 'differs', 'no-counterpart']),
-    note: z.string(),
-  }),
   unit,
   limit: amount,
   steps: z.array(step).min(1),
@@ -82,13 +79,20 @@ const vector = z.strictObject({
 const document = z.strictObject({
   version: z.literal(1),
   vectors: z.array(vector).min(1),
-  hostPolicies: z.array(
+});
+/** How each vector and host policy compares with a hosted ledger. The npm package leaves it out. */
+const hostedNotes = z.strictObject({
+  version: z.literal(1),
+  vectors: z.record(
+    z.string(),
     z.strictObject({
-      id: z.string(),
-      rule: z.string(),
-      operative: z.string(),
-      vectors: z.array(z.string()),
+      comparison: z.enum(['same', 'same-balances', 'differs', 'no-counterpart']),
+      note: z.string(),
     }),
+  ),
+  hostPolicies: z.record(
+    z.string(),
+    z.strictObject({ rule: z.string(), operative: z.string(), vectors: z.array(z.string()) }),
   ),
 });
 
@@ -96,7 +100,8 @@ type Vector = z.infer<typeof vector>;
 type Action = Vector['steps'][number]['do'];
 type Result = Vector['steps'][number]['expect'];
 
-const { vectors, hostPolicies } = document.parse(fixtures);
+const { vectors } = document.parse(fixtures);
+const notes = hostedNotes.parse(noteFixtures);
 
 const refusals = [
   ['identity conflicts', 'identity'],
@@ -289,8 +294,12 @@ describe('shared budget transition vectors', () => {
     },
   );
 
+  test('every vector has a hosted comparison, and the notes name no other', () => {
+    expect(Object.keys(notes.vectors)).toEqual(vectors.map((entry) => entry.id));
+  });
+
   test('a host policy points only at vectors that exist', () => {
-    const named = hostPolicies.flatMap((policy) => policy.vectors);
+    const named = Object.values(notes.hostPolicies).flatMap((policy) => policy.vectors);
     expect(named.filter((id) => !vectors.some((entry) => entry.id === id))).toEqual([]);
   });
 });

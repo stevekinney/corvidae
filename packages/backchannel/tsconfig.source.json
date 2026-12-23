@@ -9,6 +9,10 @@
     "tsBuildInfoFile": ".types/tsconfig.source.tsbuildinfo"
   },
   "include": ["src", "scripts", "package.json"],
+  "files": [
+    "src/__fixtures__/accounting-extension-vectors-v1.json",
+    "src/__fixtures__/budget-transition-vectors-v1.json"
+  ],
   "exclude": [
     "node_modules",
     "coverage",
