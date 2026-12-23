@@ -673,8 +673,8 @@ try {
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
   } else if (library === 'bungalow') {
-    // Bungalow shares Hoard's types with its callers, so it depends on the one installed Hoard at
-    // its exact version and ships no copy of Hoard's source.
+    // Bungalow shares Hoard's types with its callers, so it depends on a range that accepts the one
+    // installed Hoard and ships no copy of Hoard's source.
     const installedRoot = join(consumer, 'node_modules/@lostgradient');
     const bungalowManifest = (await Bun.file(
       join(installedRoot, 'bungalow/package.json'),
@@ -684,8 +684,10 @@ try {
     const hoardManifest = (await Bun.file(join(installedRoot, 'hoard/package.json')).json()) as {
       version: string;
     };
-    if (bungalowManifest.dependencies?.['@lostgradient/hoard'] !== hoardManifest.version) {
-      throw new Error('Bungalow does not depend on the installed Hoard at its exact version');
+    const expectedHoard = openReleaseRange(hoardManifest.version);
+    const declaredHoard = bungalowManifest.dependencies?.['@lostgradient/hoard'];
+    if (declaredHoard !== expectedHoard) {
+      throw new Error(`Bungalow depends on Hoard ${declaredHoard}, not ${expectedHoard}`);
     }
     if (
       await Bun.file(
