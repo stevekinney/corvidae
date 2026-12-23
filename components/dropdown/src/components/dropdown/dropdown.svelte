@@ -35,8 +35,17 @@
     class: customClassName,
     trigger,
     children,
+    onOpenChange,
     ...rest
   }: DropdownProps = $props();
+
+  // The native popover also reports the opens and closes this component asked for, so only a real
+  // change is reported.
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   const sheetBreakpoint = $derived(readViewportBreakpoint(sheetBelow, 'Dropdown', 'sheetBelow'));
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
@@ -186,13 +195,13 @@
     if (event.defaultPrevented || event.key !== 'ArrowDown' || open) return;
     if (event.target !== resolveLegacyTriggerElement()) return;
     event.preventDefault();
-    open = true;
+    setOpen(true);
   }
 
   function dismissLegacyFallbackMenu(event?: KeyboardEvent): void {
     event?.preventDefault();
     event?.stopPropagation();
-    open = false;
+    setOpen(false);
     // Matches the compound fallback's `dismissMenu()` (dropdown-menu.svelte):
     // this branch fully owns the close (no native light-dismiss to defer
     // to), so restore focus to the trigger unconditionally, the same as
@@ -244,7 +253,7 @@
   const dismissOnOutsideClick = $derived(
     createClickOutside({
       handler: () => {
-        open = false;
+        setOpen(false);
         compoundOpen = false;
       },
       // Match the original effect gate: only the non-popover fallback path, and only while open.
@@ -270,7 +279,7 @@
 
   function handlePopoverToggle(event: Event) {
     const toggleEvent = event as ToggleEvent;
-    open = toggleEvent.newState === 'open';
+    setOpen(toggleEvent.newState === 'open');
   }
 
   const reducedMotion = useReducedMotion();
@@ -331,7 +340,7 @@
       role="presentation"
       bind:this={triggerWrapper}
       style={`anchor-name: --${menuId};`}
-      onclick={() => (open = !open)}
+      onclick={() => setOpen(!open)}
       onkeydown={openOnArrowDown}
     >
       {#if trigger}

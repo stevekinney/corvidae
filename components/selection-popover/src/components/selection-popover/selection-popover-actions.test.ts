@@ -135,10 +135,10 @@ describe('SelectionPopover actions snippet', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  test('Escape calls onClose', async () => {
+  test('Escape calls onDismiss', async () => {
     let closeCalls = 0;
     const { toolbar } = await openWithActions({
-      onClose: () => {
+      onDismiss: () => {
         closeCalls += 1;
       },
     });
@@ -148,10 +148,10 @@ describe('SelectionPopover actions snippet', () => {
     expect(closeCalls).toBe(1);
   });
 
-  test('a pointerdown outside calls onClose', async () => {
+  test('a pointerdown outside calls onDismiss', async () => {
     let closeCalls = 0;
     await openWithActions({
-      onClose: () => {
+      onDismiss: () => {
         closeCalls += 1;
       },
     });
@@ -172,7 +172,7 @@ describe('SelectionPopover actions snippet', () => {
       actions: quoteActions(() => {
         quoted += 1;
       }),
-      onClose: () => {
+      onDismiss: () => {
         closeCalls += 1;
       },
     });

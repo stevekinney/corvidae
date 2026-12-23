@@ -19,14 +19,14 @@ function switchOf(container: HTMLElement): HTMLButtonElement {
 
 describe('Toggle read-only and description (row 72r)', () => {
   test('a read-only switch is focusable, announced as read-only, and ignores a press', async () => {
-    const onValueChange = mock();
+    const onCheckedChange = mock();
     const { container } = render(Toggle, {
       props: {
         id: 'schedule-active',
         label: 'Active',
         checked: true,
         readonly: true,
-        onValueChange,
+        onCheckedChange,
       },
     });
     const button = switchOf(container);
@@ -37,25 +37,25 @@ describe('Toggle read-only and description (row 72r)', () => {
     expect(document.activeElement).toBe(button);
     await fireEvent.click(button);
     expect(button.getAttribute('aria-checked')).toBe('true');
-    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
   test('a press on the label of a read-only switch changes nothing either', async () => {
-    const onValueChange = mock();
+    const onCheckedChange = mock();
     const { container } = render(Toggle, {
       props: {
         id: 'schedule-label',
         label: 'Active',
         checked: false,
         readonly: true,
-        onValueChange,
+        onCheckedChange,
       },
     });
     await fireEvent.click(
       requiredInstance(container.querySelector('.cinder-toggle-field__label'), HTMLElement),
     );
     expect(switchOf(container).getAttribute('aria-checked')).toBe('false');
-    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
   test('a switch that is not read-only does not announce aria-readonly', () => {

@@ -24,6 +24,8 @@ export type AccordionProps = {
   headingLevel?: SectionLevel;
   /** The currently expanded item IDs. Bindable. */
   expandedIds: string[];
+  /** Called with the new IDs when a person opens or closes an item. Not called when the parent sets `expandedIds`. */
+  onExpandedIdsChange?: (expandedIds: string[]) => void;
   /** Additional CSS class merged with `.cinder-accordion`. */
   class?: string;
   /** AccordionItem children. */

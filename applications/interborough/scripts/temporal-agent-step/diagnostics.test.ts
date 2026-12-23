@@ -112,3 +112,36 @@ test('recognizes the server losing a metrics trailer to a closed stream while Wo
     ),
   ).toEqual({ startup: trailer, worker: otherCause + '\n' + workerError, teardown: trailer });
 });
+
+// The line as the server logged it in CI: the SDK's readiness check asked before the frontend was up.
+const unhealthyFrontend =
+  'time=2026-12-23T20:08:00.572 level=ERROR msg="service failures" operation=GetSystemInfo grpc_code=Unavailable error="Frontend is not healthy yet"';
+
+test('recognizes a readiness check refused while the server starts', () => {
+  expect(
+    temporalDiagnostics(
+      [unhealthyFrontend, unhealthyFrontend].join('\n') +
+        developmentServerReady +
+        closingDevelopmentServer,
+    ),
+  ).toEqual({ startup: '', worker: '', teardown: '' });
+});
+
+test('keeps the same refusal once the server is ready', () => {
+  expect(
+    temporalDiagnostics(
+      developmentServerReady + unhealthyFrontend + closingDevelopmentServer + unhealthyFrontend,
+    ),
+  ).toEqual({ startup: '', worker: unhealthyFrontend, teardown: unhealthyFrontend });
+});
+
+test.each([
+  ['operation', 'operation=GetSystemInfo', 'operation=DescribeNamespace'],
+  ['code', 'grpc_code=Unavailable', 'grpc_code=Internal'],
+  ['error', 'Frontend is not healthy yet', 'Persistence is not healthy'],
+])('keeps a startup refusal with another %s', (_field, expected, other) => {
+  const line = unhealthyFrontend.replace(expected, other);
+  expect(
+    temporalDiagnostics(line + developmentServerReady + closingDevelopmentServer),
+  ).toMatchObject({ startup: line });
+});

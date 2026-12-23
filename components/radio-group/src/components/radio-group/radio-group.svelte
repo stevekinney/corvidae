@@ -28,6 +28,7 @@
     disabled = false,
     required = false,
     variant = 'default',
+    onValueChange,
     class: className,
     children,
   }: RadioGroupProps = $props();
@@ -56,7 +57,9 @@
       return required;
     },
     select(next) {
+      if (value === next) return;
       value = next;
+      onValueChange?.(next);
     },
   });
 

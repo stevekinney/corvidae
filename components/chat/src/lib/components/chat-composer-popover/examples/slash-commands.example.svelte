@@ -109,9 +109,9 @@
         composerAriaActiveDescendant={composerProps.composerAriaActiveDescendant}
         composerAriaAutocomplete={composerProps.composerAriaAutocomplete}
         onComposerInput={composerProps.onComposerInput}
-        oncomposerkeydown={composerProps.oncomposerkeydown}
-        oncomposerselectionchange={composerProps.oncomposerselectionchange}
-        oncomposerblur={composerProps.oncomposerblur}
+        onComposerKeyDown={composerProps.onComposerKeyDown}
+        onComposerSelectionChange={composerProps.onComposerSelectionChange}
+        onComposerBlur={composerProps.onComposerBlur}
       />
     </div>
   {/snippet}

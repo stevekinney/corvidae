@@ -21,6 +21,8 @@ export type SpeedDialProps = Omit<
 > & {
   /** Bindable open state. Trigger, Escape, outside click, and action activation update it. */
   open?: boolean;
+  /** Called with the new state when the dial opens or closes itself. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /** Direction the actions fan out. */
   direction?: SpeedDialDirection;
   /** Applies the native hidden attribute and makes the whole control inert. */

@@ -21,7 +21,7 @@
     status = 'connecting',
     announceStatus = true,
     error,
-    onReloadRequest,
+    onReload,
     onDimensionsChange,
     columnWidth = 8,
     rowHeight = 18,
@@ -112,8 +112,8 @@
   {#if error}
     <div class="cinder-terminal-frame__error" role="alert">
       <span>{error}</span>
-      {#if onReloadRequest}
-        <button type="button" class="cinder-terminal-frame__reload" onclick={onReloadRequest}
+      {#if onReload}
+        <button type="button" class="cinder-terminal-frame__reload" onclick={onReload}
           >Reload</button
         >
       {/if}

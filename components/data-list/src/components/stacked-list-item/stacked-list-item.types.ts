@@ -187,12 +187,12 @@ type StackedListItemBase = ForwardedLiAttributes & {
   /**
    * A row whose own details failed to load: line two says this message beside a warning glyph, in
    * the danger text colour, in place of `meta`, and the rest of the list stays live (there is no
-   * banner and no full-page error). Pass `onRetryClick` for the secondary "Try again" button that
+   * banner and no full-page error). Pass `onRetry` for the secondary "Try again" button that
    * belongs to the row. A row with an `error` is not a link.
    */
   error?: string;
   /** Called when the row's "Try again" button is chosen. Without it the error shows no button. */
-  onRetryClick?: () => void;
+  onRetry?: () => void;
   /** Text of the error's retry button. Default `Try again`. */
   retryLabel?: string;
   /** Trailing region (chevron, action button, dropdown trigger). */
@@ -232,6 +232,8 @@ type StackedListItemBase = ForwardedLiAttributes & {
   tone?: StackedListItemTone;
   /** Whether a group row's `details` are showing. Bindable; default `false`. */
   expanded?: boolean;
+  /** Called with the new state when a person opens or closes the `details`. Not called when the parent sets `expanded`. */
+  onExpandedChange?: (expanded: boolean) => void;
   /** Text of the button that opens a group row. Default `Show`. */
   expandLabel?: string;
   /** Text of the button that closes a group row. Default `Hide`. */
