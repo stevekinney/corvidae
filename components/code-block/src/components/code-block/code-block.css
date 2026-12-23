@@ -103,11 +103,6 @@
     white-space: pre;
   }
 
-  /* Room between a long name and the label beside it. */
-  .cinder-code-block--named .cinder-code-block__meta {
-    column-gap: var(--cinder-space-3);
-  }
-
   .cinder-code-block__filename-directory,
   .cinder-code-block__filename-stem {
     min-inline-size: 0;

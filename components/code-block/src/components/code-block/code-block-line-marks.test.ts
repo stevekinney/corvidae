@@ -156,7 +156,7 @@ describe('markCodeLines over Shiki output', () => {
         cleanup();
         return text;
       });
-      expect(notes[1], String(message)).toBe(notes[0]);
+      expect(notes[1], JSON.stringify(message)).toBe(notes[0]);
     }
   });
 

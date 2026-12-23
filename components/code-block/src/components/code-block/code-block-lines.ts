@@ -426,7 +426,7 @@ const escapeText = (text: string): string =>
  * A message as Svelte draws one in plain code: whatever a JavaScript caller passes is read as text,
  * and `null` or `undefined` as nothing.
  */
-const messageText = (message: unknown): string => `${message ?? ''}`;
+const messageText = (message: unknown): string => [message].join('');
 
 /** The note's markup. A message is text, and a tone outside the three is drawn as `danger`. */
 function annotationMarkup(annotation: CodeBlockAnnotation, inRange: boolean): string {
