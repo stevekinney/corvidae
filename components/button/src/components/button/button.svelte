@@ -103,23 +103,26 @@
       flush && !iconOnly && String(resolvedVariant).startsWith('ghost') ? '' : undefined,
   });
 
-  // When loading, force aria-disabled/aria-busy to 'true' so assistive tech always hears the
-  // loading state. When not loading, preserve whatever the consumer passed so the component
-  // doesn't silently erase their intent. The native `disabled` attribute is NOT set while
-  // loading: `aria-disabled` keeps the button in the tab order, so focus stays where it was
-  // when the press started instead of falling to the page.
+  // While loading, a button is busy, not unavailable: `aria-busy` is forced to 'true' and
+  // `aria-disabled` is left as the consumer passed it. A submit button marked unavailable needs a
+  // visible reason, and a save in flight has none to give (Loupe UI-097, COR-3506). The native
+  // `disabled` attribute is not set either, so the button stays in the tab order and focus stays
+  // where it was when the press started. `handleClick` ignores the press. A loading link has no
+  // `href` and no tab stop, so it is unavailable and says so.
   //
   // A button that changes something (`mutating`) under a stale `<StaleRegion>` is inert the same
   // way: `aria-disabled`, still focusable, and described by the region's reason. When the region
   // stops being stale the button returns by itself.
   const staleRegion = getStaleRegionContext();
   const staleInert = $derived(isStaleInert(staleRegion, mutating));
-  const resolvedAriaDisabled = $derived(loading || staleInert ? 'true' : consumerAriaDisabled);
+  const resolvedAriaDisabled = $derived(
+    staleInert || (loading && href !== undefined) ? 'true' : consumerAriaDisabled,
+  );
   const resolvedDescribedBy = $derived(
     mergeDescribedBy(consumerDescribedBy, staleInert ? staleRegion?.reasonId : undefined),
   );
-  // A button that is aria-disabled (loading, or inert because the page says why) is focusable
-  // but does nothing: the press is ignored, whoever set the attribute.
+  // A button that is loading, or aria-disabled because the page says why, is focusable but does
+  // nothing: the press is ignored, whoever set the attribute.
   const inert = $derived(
     loading || resolvedAriaDisabled === true || resolvedAriaDisabled === 'true',
   );

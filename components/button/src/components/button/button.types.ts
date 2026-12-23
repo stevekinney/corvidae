@@ -147,9 +147,10 @@ export type ButtonProps = SharedHtmlAttributes &
      */
     touchFace?: boolean | 'always';
     /**
-     * Show a spinner and make the button inert while work is in flight. The button gets
-     * `aria-disabled` and `aria-busy` (not the native `disabled`, so it keeps focus), keeps its
-     * label, ignores further presses, and holds the width it had at rest.
+     * Show a spinner and ignore further presses while work is in flight. The button gets
+     * `aria-busy`, keeps its focus and its label, and holds the width it had at rest. It is busy,
+     * not unavailable, so it carries neither `disabled` nor `aria-disabled`; a loading link, which
+     * loses its `href`, does carry `aria-disabled`.
      */
     loading?: boolean;
     /**
@@ -236,8 +237,8 @@ export interface ButtonSchemaProps {
    */
   touchFace?: boolean | 'always';
   /**
-   * Show a spinner and make the button inert (`aria-disabled`, still focusable) while work is
-   * in flight; the label stays and the width holds.
+   * Show a spinner and ignore presses (`aria-busy`, still focusable) while work is in flight; the
+   * label stays and the width holds.
    * @default false
    */
   loading?: boolean;

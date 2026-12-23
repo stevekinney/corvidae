@@ -2419,7 +2419,7 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         const approve = getByRole('button', { name: 'Approving…' });
         expect(approve.getAttribute('data-cinder-loading')).not.toBeNull();
         expect(approve.getAttribute('aria-busy')).toBe('true');
-        expect(approve.getAttribute('aria-disabled')).toBe('true');
+        expect(approve.hasAttribute('aria-disabled')).toBe(false);
         expect(queryByRole('button', { name: 'Approve' })).toBeNull();
         expect((getByRole('button', { name: 'Deny' }) as HTMLButtonElement).disabled).toBe(true);
         expect(

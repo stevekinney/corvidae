@@ -105,12 +105,13 @@ describe('Button rendering', () => {
     ).toBe(true);
   });
 
-  test('loading button is aria-disabled and aria-busy, and stays focusable (no native disabled)', () => {
+  test('loading button is aria-busy, not unavailable, and stays focusable', () => {
     const { container } = render(Button, { props: { label: 'sending', loading: true } });
     const button = container.querySelector('button');
     expect(button?.hasAttribute('disabled')).toBe(false);
     expect(button?.getAttribute('aria-busy')).toBe('true');
-    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    // Unavailable would need a visible reason on a form's submit button (Loupe UI-097, COR-3506).
+    expect(button?.hasAttribute('aria-disabled')).toBe(false);
     expect(button?.getAttribute('data-cinder-loading')).toBe('');
   });
 

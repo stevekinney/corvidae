@@ -316,7 +316,7 @@ describe('the pressed state of a toggle button', () => {
     const source = readButtonSource();
     const [face] = readCssRuleBlocks(
       source,
-      ".cinder-button[aria-pressed='true']:not(.button-variant-primary):not(.button-variant-danger):not(\n      :disabled\n    ):not([aria-disabled='true'])",
+      ".cinder-button[aria-pressed='true']:not(.button-variant-primary):not(.button-variant-danger):not(\n      :disabled\n    ):not([aria-disabled='true'], [data-cinder-loading])",
     );
     expect(face).toContain('background: var(--cinder-accent-solid);');
     expect(face).toContain('color: var(--cinder-accent-contrast);');
@@ -356,7 +356,7 @@ describe('the current state of a button', () => {
       const source = readButtonSource().replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
       const selector =
         `.cinder-button[aria-current='true'].button-variant-${variant}` +
-        ":not(:disabled):not([aria-disabled='true']):not([aria-pressed='true'])";
+        ":not(:disabled):not([aria-disabled='true'], [data-cinder-loading]):not([aria-pressed='true'])";
       for (const state of ['', ':where(:hover)']) {
         const declarations = declarationsFor(source, selector + state);
         if (face === undefined) {
@@ -399,11 +399,11 @@ describe('Button flush', () => {
   test('pulls the button back by its own inline padding and border at each size', () => {
     const css = readButtonSource().replace(/\s+/g, ' ');
     expect(css).toContain(
-      '.cinder-button[data-cinder-flush] { margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-sm) + 1px)); }',
+      '.cinder-button[data-cinder-flush] { --_cinder-button-flush-offset: calc(var(--cinder-button-padding-x-sm) + 1px); margin-inline-start: calc(-1 * var(--_cinder-button-flush-offset)); max-inline-size: calc(100% + var(--_cinder-button-flush-offset)); }',
     );
     for (const size of ['xs', 'md', 'lg'] as const) {
       expect(css).toContain(
-        `.cinder-button[data-cinder-flush].button-size-${CONTROL_SIZE_NAMES[size]} { margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-${size}) + 1px)); }`,
+        `.cinder-button[data-cinder-flush].button-size-${CONTROL_SIZE_NAMES[size]} { --_cinder-button-flush-offset: calc(var(--cinder-button-padding-x-${size}) + 1px); }`,
       );
     }
     expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-button-border);');

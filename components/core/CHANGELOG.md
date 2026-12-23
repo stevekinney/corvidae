@@ -1,5 +1,11 @@
 # Cinder changelog
 
+## Unreleased
+
+- A `flush` ghost button keeps its word on one line inside a `Banner` and any other container that fits its content. It no longer wraps a word such as "Dismiss" one letter early, or leaves a gap at the end of a wide banner.
+- Under reduced motion, animations and transitions last `0s` instead of `0.01ms`. A transition of `0s` sends no `transitionend`, so code that waits for one from a Cinder element must also handle no transition. Fades that follow the scroll position still show.
+- A `Button` that is `loading` carries `aria-busy` and no longer `aria-disabled`, so a form's submit button can use `loading` without a reason beside it. It still ignores presses and Enter, keeps focus and looks the same. A test that looks for `aria-disabled` on a loading button should look for `aria-busy`. A loading link still carries `aria-disabled`.
+
 ## 0.38.0
 
 - `ThemeSwitch` accepts `aria-invalid` and `aria-describedby`, and takes both from a surrounding `FormField` or `SettingRow` with an `error`, so it can show and announce that a choice wasn't saved. An invalid switch draws the danger edge.
