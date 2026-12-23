@@ -405,5 +405,9 @@ test('a stored amount past 38 digits replays, and no transition changes it', asy
       limitError,
     );
   }
+  // The stored total is past the bound too, so the budget takes no further reservation of any size.
+  expect(
+    await unwritten(storage, () => throwingRejectionOf(budget.reserve(request('b', '1')))),
+  ).toThrow(limitError);
   expect(calls).toEqual({ override: 0, receipt: 0 });
 });

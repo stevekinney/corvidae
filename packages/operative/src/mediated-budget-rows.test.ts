@@ -62,19 +62,22 @@ function replayOf(step: RecordedStep): string {
 
 const cases = recorded.map((entry) => [entry.name, entry] as const);
 
-test.each(cases)('writes the recorded version 1 bytes for %s', async (name, { scope, steps }) => {
-  // A new write on an amount past 38 digits is refused, so only its recorded rows are read.
-  if (name === 'stored-amount-past-38-digits') return;
-  using file = database();
-  using storage = new BunSQLiteStorage(file.path);
-  for (const step of steps) {
-    expect(JSON.stringify(await perform(storage, scope, step))).toBe(step.result);
-    expect(await rows(storage)).toEqual(step.rows);
-  }
-});
+// A new write on an amount past 38 digits is refused, so that budget's recorded rows are only read.
+const writable = cases.filter(([name]) => name !== 'stored-amount-past-38-digits');
 
-test.each(cases)('continues from the recorded rows of %s', async (name, { scope, steps }) => {
-  if (name === 'stored-amount-past-38-digits') return;
+test.each(writable)(
+  'writes the recorded version 1 bytes for %s',
+  async (_name, { scope, steps }) => {
+    using file = database();
+    using storage = new BunSQLiteStorage(file.path);
+    for (const step of steps) {
+      expect(JSON.stringify(await perform(storage, scope, step))).toBe(step.result);
+      expect(await rows(storage)).toEqual(step.rows);
+    }
+  },
+);
+
+test.each(writable)('continues from the recorded rows of %s', async (_name, { scope, steps }) => {
   for (const [index, step] of steps.entries()) {
     if (index === 0) continue;
     using file = database();
