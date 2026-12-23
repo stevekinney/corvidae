@@ -223,6 +223,6 @@ const GIBIBYTE = 1024 ** 3;
  */
 export function storageUseSize(bytes: number): string {
   return bytes >= GIBIBYTE / 20 && bytes < GIBIBYTE
-    ? `${(bytes / GIBIBYTE).toFixed(1)} GB`
+    ? `${(bytes / GIBIBYTE).toFixed(1)}\u00a0GB`
     : formatBytes(bytes);
 }

@@ -6,8 +6,8 @@
  * namespace is left off (`demo:accepts-any-answer` reads "Accepts any answer", as an agent's name
  * does in its row), and the picker says where a check comes from by the group it sits in. A
  * configuration adds each of its top-level text and number
- * values in double quotes, joined by ", ", so `contains-phrase` with `{ phrase: "staging fix" }`
- * reads `Contains phrase "staging fix"` in the row, the facts and the picker's choice.
+ * values in curly double quotes, joined by ", ", so `contains-phrase` with `{ phrase: "staging fix" }`
+ * reads `Contains phrase “staging fix”` in the row, the facts and the picker's choice.
  *
  * The goal pages and the Checks page (COR-2114) say a check the same way, so a check has one name
  * everywhere.
@@ -29,7 +29,7 @@ export function checkText(validatorName: string, configuration?: unknown): strin
     typeof configuration === 'object' && configuration !== null && !Array.isArray(configuration)
       ? Object.values(configuration)
           .filter((value) => typeof value === 'string' || typeof value === 'number')
-          .map((value) => `"${String(value)}"`)
+          .map((value) => `“${String(value)}”`)
       : [];
   return values.length === 0 ? base : `${base} ${values.join(', ')}`;
 }

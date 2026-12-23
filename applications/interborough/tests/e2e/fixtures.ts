@@ -18,11 +18,11 @@ import { captureClock } from './capture-clock.ts';
  * number of frames elapses), so axe reads settled paint, not a
  * mid-transition blend.
  *
- * `foundation.css`'s reduced-motion rule (`*, ::before, ::after {
- * transition-duration: 0.01ms !important; }`, confirmed live against the
- * built CSS) collapses every Cinder transition to sub-frame length under
- * `use.reducedMotion: 'reduce'` (`playwright.config.ts`) — but "sub-frame"
- * still means the browser can paint an intermediate frame of an
+ * `foundation.css`'s reduced-motion rule used to collapse every Cinder
+ * transition to 0.01ms under `use.reducedMotion: 'reduce'`
+ * (`playwright.config.ts`). It is 0s since COR-3505, so those no longer run,
+ * but the sheets' scripted fades still do. A sub-frame transition still let
+ * the browser paint an intermediate frame of an
  * interpolating `background-color`/`color` transition (e.g. a button's
  * disabled→enabled color swap, which every "fill the form, then check the
  * now-enabled submit button" step in this suite triggers) before settling.

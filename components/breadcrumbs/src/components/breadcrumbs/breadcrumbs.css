@@ -143,6 +143,7 @@
   .cinder-breadcrumbs__current {
     color: var(--cinder-text-default);
     font-weight: var(--cinder-font-medium);
+    line-height: max(1.25rem, 1.25em);
     /* The current crumb is the priority: its low-shrink item (see `:last-child`)
      makes ancestors yield first. But it must never hard-clip against the
      container edge — `max-width: 100%` plus `min-width: 0` bound it to the

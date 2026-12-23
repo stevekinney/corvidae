@@ -30,9 +30,8 @@
     user-select: none;
   }
 
-  /* The block stands apart from the prose by one quiet cue, never two: the inset field's own fill.
-   * `--cinder-code-block-edge` is transparent in both themes, and a consumer that wants a hairline
-   * sets it. The edge is drawn over the content, not on the root's own background: the scroller is
+  /* The panel hairline keeps the block's extent visible without outweighing the card around it.
+   * The edge is drawn over the content, not on the root's own background: the scroller is
    * opaque and an inset shadow on the root would sit under it. */
   .cinder-code-block::after {
     content: '';

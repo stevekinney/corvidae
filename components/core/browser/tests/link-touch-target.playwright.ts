@@ -68,6 +68,8 @@ for (const width of [320, 375, 768, 1280]) {
           const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
           const textFragments = [];
           while (walker.nextNode()) {
+            // The new-tab words are for screen readers only, so they paint nothing to measure.
+            if (walker.currentNode.parentElement?.closest('.cinder-sr-only')) continue;
             range.selectNodeContents(walker.currentNode);
             textFragments.push(...Array.from(range.getClientRects(), rectangle));
           }
@@ -109,7 +111,7 @@ for (const width of [320, 375, 768, 1280]) {
         expect(measurement.coarsePointer).toBe(false);
         // Exact unchanged product 4949405669b8… in the same Linux Chromium witness.
         expect(measurement.text).toBe(
-          'Read the documentation for more details, or visit the official site.',
+          'Read the documentation for more details, or visit the official site (opens in a new tab).',
         );
         const historical = [
           [24, 24, 1232, 21],

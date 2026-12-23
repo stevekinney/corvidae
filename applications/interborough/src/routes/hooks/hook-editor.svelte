@@ -1105,8 +1105,7 @@
             {:else if isPlugin && hook !== undefined && hook.action.type === 'plugin'}
               <!-- A saved plugin hook: its action is fixed and shown as text, and its configuration is
                    the form below (read only for a default hook, which the owner cannot change). -->
-              <p class="ib-hook-editor__plain">{copy.action.plugin}</p>
-              <p class="ib-hook-editor__plain" data-testid="hook-plugin-action">
+              <p class="ib-hook-step__summary-line" data-testid="hook-plugin-action">
                 {copy.action.pluginFixed(
                   actionTitleOf(hook.action.kind),
                   pluginTitleOf(hook.action.plugin, plugins.data?.plugins),
@@ -1162,7 +1161,7 @@
                   <Segment value={choice.value} disabled={choice.disabled}>{choice.label}</Segment>
                 {/each}
               </SegmentedControl>
-              <p class="ib-hook-editor__plain">
+              <p class="ib-hook-editor__hint">
                 {isNew
                   ? remote
                     ? copy.action.chooseRemote
@@ -1285,6 +1284,7 @@
               <Input
                 id="ib-hook-name"
                 label={copy.check.nameLabel}
+                optional
                 description={copy.check.nameDescription}
                 {...nameError === undefined ? {} : { error: nameError }}
                 bind:value={form.name}
@@ -1413,6 +1413,7 @@
      grows only as it wraps. */
   :global(.ib-hook-url) {
     min-block-size: 0;
+    padding-block: var(--cinder-space-1-5);
     resize: none;
   }
 
@@ -1473,10 +1474,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
+    flex: none;
+    min-inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding-inline: var(--cinder-space-1);
     border: 1px solid var(--cinder-border);
-    border-radius: 50%;
+    border-radius: var(--cinder-radius-full);
     font-size: var(--cinder-text-xs);
   }
 
@@ -1485,7 +1488,7 @@
   .ib-hook-step__summary {
     display: flex;
     flex-wrap: nowrap;
-    align-items: flex-start;
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--cinder-space-2);
     margin: 0;
@@ -1554,6 +1557,11 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
+  }
+
+  /* A line under a control is set as the fields' own descriptions are. */
+  .ib-hook-editor__hint {
+    font-size: var(--cinder-text-xs);
   }
 
   .ib-hook-editor__alert-title {

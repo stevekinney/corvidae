@@ -5,7 +5,7 @@ import type { Attachment } from 'svelte/attachments';
  *
  * It is a literal, not a `--cinder-duration-*` token, because those tokens collapse to `0ms` under
  * `prefers-reduced-motion` and `foundation.css` forces every CSS transition and animation to
- * `0.01ms !important` there. A fade that has to survive reduced motion is therefore driven through
+ * `0s !important` there. A fade that has to survive reduced motion is therefore driven through
  * the Web Animations API, which neither rule reaches.
  */
 export const REDUCED_MOTION_FADE_MILLISECONDS = 150;

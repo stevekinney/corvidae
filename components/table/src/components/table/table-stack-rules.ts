@@ -246,7 +246,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__body .cinder-table__row'],
     declarations:
-      'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, var(--cinder-space-2)); border-radius: 0; box-shadow: none; isolation: isolate;',
+      'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, 0px); border-radius: 0; box-shadow: none; isolation: isolate;',
   },
   // Selection reserves a trailing grid column. Its block size is zero so a short title sets the
   // track height, and the hit area can extend through the row's padding.
@@ -460,6 +460,11 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__cell[data-cinder-stack-title] a:focus-visible'],
     declarations: 'outline: none; box-shadow: none;',
+  },
+  // The row wears the ring, so the title needs no room for one and its box keeps the text's edge.
+  {
+    selectors: ['& .cinder-table__cell-title'],
+    declarations: 'padding: 0; margin: 0;',
   },
   // The card tint (COR-2760): a card row sits on the content's edge, so its hover, open and current
   // tint and its focus ring are drawn on the row's `::after`, which reaches one gutter past the

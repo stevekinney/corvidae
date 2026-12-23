@@ -1766,7 +1766,7 @@ describe('attachments', () => {
 
     await waitFor(() => expect(states(container)).toEqual(['error']));
     expect(reasonsOf(container)).toEqual([
-      'photo.png. Can’t attach: 10 MB is over the 10 MB limit.',
+      'photo.png. Can’t attach: 10\u00a0MB is over the 10\u00a0MB limit.',
     ]);
     // The composer's own line names the file and the limit, and offers Remove.
     expect(container.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
@@ -1794,7 +1794,7 @@ describe('attachments', () => {
 
     await waitFor(() => expect(states(container)).toEqual(['error', 'error']));
     expect(reasonsOf(container)).toEqual([
-      'photo.png. Can’t attach: 4.0 MB is over the 3.0 MB limit.',
+      'photo.png. Can’t attach: 4.0\u00a0MB is over the 3.0\u00a0MB limit.',
       'a.zip. Can’t attach: ZIP files aren’t supported. Use PNG, JPG.',
     ]);
     expect(container.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(

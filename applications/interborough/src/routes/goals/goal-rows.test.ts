@@ -106,7 +106,7 @@ describe('a goal as a row', () => {
       status: 'canceled',
       segment: 'stopped',
       statusWord: 'Stopped',
-      check: 'Contains phrase "waiting for approval"',
+      check: 'Contains phrase “waiting for approval”',
       made: 2,
       allowed: 5,
       cost: null,

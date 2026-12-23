@@ -364,7 +364,7 @@ test('opens the workflow from /workflows, waits for the schedule’s fire to be 
   await page.getByRole('button', { name: /^\+\d+ new$/ }).click();
   const runs = page.locator('tbody tr');
   await expect(runs.first()).toBeVisible();
-  for (const text of await runs.allTextContents()) expect(text).toContain(JOURNEY_WORKFLOW_ID);
+  for (const text of await runs.allTextContents()) expect(text).toContain('Journey digest');
 
   await runs.first().getByRole('link').first().click();
   await expect(page).toHaveURL(/\/runs\/[^/]+$/);

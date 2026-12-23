@@ -354,7 +354,7 @@ describe('SchemaView', () => {
     const label = requiredInstance(field.querySelector('.cinder-schema-view__label'), HTMLElement);
     expect(label.title).toBe(label.textContent);
     expect(label.textContent?.length).toBeGreaterThan(40);
-    // The dot ends the label's own text flow, so a long label never strands it on the first line.
+    // The asterisk ends the label's own text flow, so a long label never strands it on the first line.
     expect(label.lastElementChild?.getAttribute('aria-label')).toBe('Required');
     const css = readFileSync(new URL('./schema-view.css', import.meta.url), 'utf8');
     const labelRule = /\.cinder-schema-view__label\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
@@ -362,7 +362,7 @@ describe('SchemaView', () => {
     expect(labelRule).not.toContain('text-overflow');
   });
 
-  test('the table carries a key to the required dot, and a table with no required field has none', () => {
+  test('the table carries a key to the required asterisk, and a table with no required field has none', () => {
     const { container } = render(SchemaView, { schema: longValuesSchema });
     expect(container.querySelector('.cinder-schema-view__legend')?.textContent?.trim()).toBe(
       'Required',
@@ -452,14 +452,15 @@ describe('SchemaView', () => {
     expect(keys.filter((key) => topLevel.includes(key ?? ''))).toEqual(topLevel);
   });
 
-  test('the required dot is red from a status token, never a raw colour', async () => {
+  test('a required field draws the marker every form label draws, never a red dot', async () => {
+    const { container, getByRole } = render(SchemaView, { schema: longValuesSchema });
+    const required = getByRole('img', { name: 'Required' });
+    expect(required.querySelector('.cinder-_required-marker')).not.toBeNull();
+    expect(
+      container.querySelector('.cinder-schema-view__legend .cinder-_required-marker'),
+    ).not.toBeNull();
     const css = await Bun.file(new URL('./schema-view.css', import.meta.url)).text();
-    const rule =
-      /\.cinder-schema-view__required,\s*\.cinder-schema-view__legend-dot\s*\{([^}]*)\}/s.exec(
-        css,
-      )?.[1] ?? '';
-    expect(rule).toContain('background: var(--cinder-status-danger-solid)');
-    expect(rule).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+    expect(css).not.toContain('status-danger');
   });
 
   test('a schema with no fields is one line in a bordered box, with the raw document still offered', () => {
@@ -614,7 +615,7 @@ describe('SchemaView on a tool page', () => {
 });
 
 describe('SchemaView required marker flow', () => {
-  test('the required dot sits inside the label, so a wrapped name keeps it after the last word', () => {
+  test('the asterisk sits inside the label, so a wrapped name keeps it after the last word', () => {
     const { container } = render(SchemaView, {
       schema: {
         type: 'object',

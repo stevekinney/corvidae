@@ -130,6 +130,30 @@ export function headersFor(configuration: StaticHostConfiguration, pathname: str
   return headers;
 }
 
+/**
+ * The `_headers` file for `/assets/*`, the only paths Cloudflare serves without running the Worker
+ * (`run_worker_first` in `wrangler.jsonc`). It carries the headers the Worker would have set, so a
+ * `static-host.json` header rule must cover all of `/assets/` or none of it.
+ *
+ * A `_headers` rule also applies to a 404, so `Cache-Control` names only `assetDirectory`, this
+ * build's `/assets/<digest>`. While a deploy spreads, a new page can ask a server that still holds
+ * the previous build for its assets, and the browser must not keep that 404 for a year. A file
+ * missing from this build's own directory stays missing, because the digest covers every asset.
+ */
+export function assetHeadersFile(
+  configuration: StaticHostConfiguration,
+  assetDirectory: string,
+): string {
+  const everyAsset = headersFor(configuration, '/assets/file');
+  const cacheControl = everyAsset.get('Cache-Control');
+  everyAsset.delete('Cache-Control');
+  const lines = ['/assets/*', ...[...everyAsset].map(([name, value]) => `  ${name}: ${value}`)];
+  if (cacheControl !== null) {
+    lines.push(`${assetDirectory}/*`, `  cache-control: ${cacheControl}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 /** Resolve a legacy redirect before asking the static host for an asset. */
 export function staticRedirect(
   configuration: StaticHostConfiguration,

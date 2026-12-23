@@ -38,6 +38,7 @@ import {
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
+import { chatCentreOffset } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -665,13 +666,8 @@ if (CAPTURING) {
       await expect(back).toContainClass('button-variant-secondary');
       await expect(page.getByRole('button', { name: 'Search everything' }).last()).toBeVisible();
 
-      // The state is centred in the pane that holds the conversation.
-      const pane = await page.getByRole('region', { name: 'Open chat' }).boundingBox();
-      const box = await title.boundingBox();
-      expect(pane).not.toBeNull();
-      const paneCentre = pane!.x + pane!.width / 2;
-      const titleCentre = box!.x + box!.width / 2;
-      expect(Math.abs(paneCentre - titleCentre)).toBeLessThan(4);
+      await expect(page.getByRole('region', { name: 'Open chat' })).toBeVisible();
+      expect(await chatCentreOffset(title)).toBeLessThan(4);
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: 'not found',
@@ -696,16 +692,10 @@ test('centres the not-found state in the chat pane, and Back to chats opens the 
   page,
 }) => {
   await open(page, '/chats/no-such-chat-415b1fd8');
-  const title = page.getByRole('heading', { level: 1, name: 'This chat doesn’t exist' });
+  const pane = page.getByRole('region', { name: 'Open chat' });
+  const title = pane.getByRole('heading', { level: 1, name: 'This chat doesn’t exist' });
   await expect(title).toBeVisible();
-  // The state is centred in the pane that holds the conversation.
-  const { pane, box } = await readBoxes(page, {
-    pane: page.getByRole('region', { name: 'Open chat' }),
-    box: title,
-  });
-  const paneCentre = pane.x + pane.width / 2;
-  const titleCentre = box.x + box.width / 2;
-  expect(Math.abs(paneCentre - titleCentre)).toBeLessThan(4);
+  expect(await chatCentreOffset(title)).toBeLessThan(4);
   await page.getByRole('link', { name: 'Back to chats' }).click();
   // Beside the list the latest chat opens on arrival: the first row's chat, in place.
   const first = page.locator('[data-chat]').first();
@@ -1337,7 +1327,7 @@ if (CAPTURING) {
           }
           await expect(facts).toContainText(refundActions[index]!.replace('Refund ', ''));
           await expect(approval.locator('.cinder-approval-card__risk-word')).toHaveText(
-            'Changes things',
+            'Dangerous',
           );
           await expect(approval.locator('.cinder-approval-card__irreversible')).toHaveText(
             'Can’t be undone',

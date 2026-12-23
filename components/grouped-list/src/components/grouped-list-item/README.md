@@ -130,7 +130,6 @@ A recent-activity summary on an overview page is a `GroupedList` of these rows: 
 | `chevronColumn` | `boolean` | no | `false` | Keeps the chevron's column on a row that draws no chevron, as reserved space at the end of its content at every width, so the trailing values that share their title's first line end on one edge in a list that mixes linked and unlinked rows. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-grouped-list-item`. |
 | `href` | `string` | no | — | Makes the whole row a link to this address. |
-| `largeActions` | `boolean` | no | — | Place the actions under the text and draw each action at least 44px tall. |
 | `leadingKind` | `"icon"` \| `"avatar"` \| `"media"` \| `"control"` | no | `"icon"` | What the leading slot holds. |
 | `rel` | `string` | no | — | The link's relationship; `noopener noreferrer` is added for `_blank`. |
 | `selected` | `boolean` | no | `false` | Marks the row as the current one with a tint. |

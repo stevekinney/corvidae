@@ -64,7 +64,7 @@ export const HEALTH_COUNTS_COPY = {
   runningNow: 'Running now',
   needsYou: 'Needs you',
   failedIn24Hours: 'Failed in 24 hours',
-  missedRuns: 'Missed runs in 7 days',
+  missedRuns: 'Missed runs in 7\u00a0days',
   /** What a count that could not be read shows in place of its number. */
   unavailable: '—',
   /** The line under a count that could not be read. */

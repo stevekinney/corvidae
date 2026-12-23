@@ -68,7 +68,7 @@ const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
 /** Formats a byte count as e.g. `1.2 KB`, `340 B`. */
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${bytes}\u00a0B`;
 
   let value = bytes;
   let unitIndex = 0;
@@ -78,7 +78,7 @@ export function formatBytes(bytes: number): string {
   }
 
   const precision = value >= 10 ? 0 : 1;
-  return `${value.toFixed(precision)} ${BYTE_UNITS[unitIndex]}`;
+  return `${value.toFixed(precision)}\u00a0${BYTE_UNITS[unitIndex]}`;
 }
 
 /**

@@ -396,7 +396,9 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     await view.findByRole('heading', { level: 1, name: 'Release notes' });
     const runHeader = view.container.querySelector('[data-run-header]') as HTMLElement;
     await waitFor(() =>
-      expect(runHeader.textContent).toMatch(/Running\s*, started \d+ s ago, step 2 of 4/),
+      expect(runHeader.textContent).toMatch(
+        /Running\s*, started \d+\u00a0(?:s|min|h)(?: \d+\u00a0(?:s|min))? ago, step 2 of 4/,
+      ),
     );
     expect(runHeader.querySelector('a[href*="/run"], [aria-label="Run again"]')).toBeNull();
     expect(
@@ -467,7 +469,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     await waitFor(() =>
       expect(block.textContent).toContain('Step 2, Collect merged changes, failed after 3 tries'),
     );
-    expect(block.textContent).toContain('Interborough tried 3 times in 3.4 s.');
+    expect(block.textContent).toContain('Interborough tried 3 times in 3.4\u00a0s.');
     expect(block.textContent).toContain(
       'GitHub did not answer (HTTP 503) while Collect merged changes was reading the pull requests.',
     );
@@ -490,7 +492,7 @@ describe('an instance of a workflow file opened from the Runs list', () => {
 
     const block = await view.findByTestId('run-step-failure');
     await waitFor(() => expect(block.querySelector('[data-explanation="summary"]')).not.toBeNull());
-    expect(block.querySelector('dl')?.textContent).toMatch(/Tries\s*\d+, 3\.4 s in all/);
+    expect(block.querySelector('dl')?.textContent).toMatch(/Tries\s*\d+, 3\.4\u00a0s in all/);
     expect(block.textContent).toContain('Step 2, Collect merged changes, failed after 3 tries');
     // The step's message is in none of the words: only the stack, behind its disclosure.
     expect(block.textContent).not.toContain('GitHub did not answer');

@@ -114,17 +114,19 @@
   </div>
 {:else}
   {#if stale}
-    <Banner
-      preset="refresh-failed"
-      title={staleTitle ?? copy.staleTitle}
-      subject={staleSubject ?? copy.staleSubject}
-      dataUpdatedAt={updatedAt}
-      retryLabel={staleRetryLabel ?? RETRY_LABEL}
-      consequence={staleConsequence}
-      {retryInSeconds}
-      {onRetry}
-      data-testid="agent-tab-stale"
-    />
+    <div class="ib-agent-tab-state__stale">
+      <Banner
+        preset="refresh-failed"
+        title={staleTitle ?? copy.staleTitle}
+        subject={staleSubject ?? copy.staleSubject}
+        dataUpdatedAt={updatedAt}
+        retryLabel={staleRetryLabel ?? RETRY_LABEL}
+        consequence={staleConsequence}
+        {retryInSeconds}
+        {onRetry}
+        data-testid="agent-tab-stale"
+      />
+    </div>
   {/if}
   {@render children()}
 {/if}
@@ -132,5 +134,10 @@
 <style>
   .ib-agent-tab-state {
     padding-block: var(--cinder-space-4);
+  }
+
+  /* A tab can open with a notice of its own, which must not run into this one. */
+  .ib-agent-tab-state__stale {
+    margin-block-end: var(--cinder-space-3);
   }
 </style>

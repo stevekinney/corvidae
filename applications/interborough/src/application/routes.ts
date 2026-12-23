@@ -220,7 +220,7 @@ export const routes: readonly RouteDefinition[] = [
   },
   {
     pattern: '/workflows/:workflow/runs',
-    kind: 'reading',
+    kind: 'table',
     crumb: VIEW_COPY.runs.label,
     view: 'workflows',
     load: workflowArea,

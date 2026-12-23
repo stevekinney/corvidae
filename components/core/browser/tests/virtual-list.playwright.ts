@@ -817,10 +817,10 @@ test.describe('Virtual list - COR-1523 window-scrolled sticky headers keep keybo
 });
 
 test.describe('Virtual list - COR-1535 geometry applies in the frame it is written', () => {
-  // Reduced motion (which `themeContextOptions` emulates) sets every element's
-  // `transition-duration` to 0.01ms while `transition-property` stays `all`, so an
-  // element that declared no transition at all animates every property change. Its
-  // computed value then holds the old one until the next frame. The window's inset
+  // Reduced motion (which `themeContextOptions` emulates) once set every element's
+  // `transition-duration` to 0.01ms (0s since COR-3505) while `transition-property` stayed
+  // `all`, so an element that declared no transition at all animated every property change. Its
+  // computed value then held the old one until the next frame. The window's inset
   // lagging a frame behind a sticky row that had already left flow is the shift that
   // page anchoring corrected in COR-1523.
   const mountSelector = '#example-mount-sticky-headers-window-scroll';

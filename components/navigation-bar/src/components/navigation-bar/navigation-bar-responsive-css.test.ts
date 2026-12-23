@@ -113,11 +113,11 @@ describe('NavigationBar responsive CSS', () => {
   });
 
   test('bottom tabs also floor the inline axis at the touch-target minimum, not just block', () => {
-    // `flex: 1 1 0` has no inline floor on its own — with enough tabs in a
-    // narrow bar the item can shrink under 44px wide even though the block
-    // axis is already generously covered by the 4rem above.
+    // A tab starts at 44px and has no shrink factor, so with enough tabs in a
+    // narrow bar it never gets under 44px wide, and the label's own width is
+    // the floor above that.
     expect(navigationBarCss).toMatch(
-      /data-cinder-placement='bottom'[\s\S]*?\.cinder-navigation-item\[data-variant='mobile'\][\s\S]*?min-block-size:\s*4rem;[\s\S]*?min-inline-size:\s*var\(--cinder-touch-target-min\);/,
+      /data-cinder-placement='bottom'[\s\S]*?\.cinder-navigation-item\[data-variant='mobile'\][\s\S]*?flex:\s*1 0 var\(--cinder-touch-target-min\);[\s\S]*?min-block-size:\s*4rem;[\s\S]*?min-inline-size:\s*max-content;/,
     );
   });
 

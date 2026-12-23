@@ -43,6 +43,7 @@
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { approvalRisk, type ApprovalRisk } from '~/src/lib/approval-risk.ts';
   import { chatCodeHighlighter } from '~/src/lib/code-highlighter.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
@@ -107,7 +108,6 @@
     return toolDisplayName(name, tools.get(name)?.title);
   }
 
-  /** How risky a tool is, by the tier it declares. */
   /**
    * Holds the approval's buttons while an answer is on its way, and while the run is still
    * streaming, as Chat does: the chat's controller refuses an answer while a turn reads the run.
@@ -120,9 +120,9 @@
     return streaming ? { resolving: 'approve' } : {};
   }
 
-  function riskOf(name: string): 'low' | 'medium' | 'high' {
-    const tier = tools.get(name)?.tier;
-    return tier === 'read-only' ? 'low' : tier === 'dangerous' ? 'high' : 'medium';
+  /** How risky a tool is, by the tier it declares. */
+  function riskOf(name: string): ApprovalRisk {
+    return approvalRisk(tools.get(name)?.tier, 'medium');
   }
 
   /** The chat's adapter with the words of a tool call that is running, or that finished. */
@@ -284,7 +284,7 @@
                     name: call.name,
                     label: name,
                     risk: riskOf(call.name),
-                    irreversible: tools.get(call.name)?.tier === 'dangerous',
+                    requiresSecondPress: tools.get(call.name)?.tier === 'dangerous',
                   }}
                   operation={{ kind: 'other', argsPreview: call.arguments }}
                   policyVersion="try"

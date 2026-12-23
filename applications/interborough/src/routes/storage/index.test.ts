@@ -140,7 +140,9 @@ describe('the key table', () => {
     await footerSays(view, '6 keys');
     const row = rowOf(view, 'app:config');
     expect(row.textContent).toContain('App data and memory');
-    expect(row.textContent).toContain(`${new TextEncoder().encode(KEYS['app:config']).length} B`);
+    expect(row.textContent).toContain(
+      `${new TextEncoder().encode(KEYS['app:config']).length}\u00a0B`,
+    );
     expect(rowOf(view, 'settings').textContent).toContain(STORAGE_COPY.noGroup);
     expect(view.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual([
       'Key',
@@ -445,7 +447,7 @@ describe('the selected key', () => {
     expect(pane.getByTestId('storage-key-name').textContent).toBe('app:config');
     // One line over the key: its group, its size, and when it was written (this stub records none).
     expect(pane.getByTestId('storage-key-summary').textContent?.trim()).toBe(
-      `App data and memory, ${new TextEncoder().encode(KEYS['app:config']).length} B`,
+      `App data and memory, ${new TextEncoder().encode(KEYS['app:config']).length}\u00a0B`,
     );
     await waitFor(() => expect(pane.getByText('dark')).not.toBeNull());
     expect(pane.getByText('Theme')).not.toBeNull();
@@ -621,7 +623,7 @@ describe('Rewritten while editing', () => {
     ).toBe('mine');
     expect(pane.queryByRole('button', { name: STORAGE_COPY.detail.save })).toBeNull();
     expect(pane.getByTestId('storage-key-summary').textContent?.trim()).toMatch(
-      /^App data and memory, \d+ B, app:notes$/,
+      /^App data and memory, \d+\u00a0B, app:notes$/,
     );
     // Nothing is overwritten silently.
     expect(new TextDecoder().decode(server?.store.get('app:notes'))).toBe('theirs');
@@ -771,7 +773,7 @@ describe('Edit', () => {
     server?.store.set('app:notes', new TextEncoder().encode('their version'));
     refocusWindow();
     await waitUntil(() => scanCount() > scansBefore);
-    await waitFor(() => expect(rowOf(view, 'app:notes').textContent).toContain('13 B'));
+    await waitFor(() => expect(rowOf(view, 'app:notes').textContent).toContain('13\u00a0B'));
 
     await fireEvent.click(pane.getByRole('button', { name: STORAGE_COPY.detail.save }));
     const dialog = await view.findByRole('dialog');
@@ -833,7 +835,7 @@ describe('Edit', () => {
 
     expect(await pane.findByText(STORAGE_COPY.detail.changedUnderYou)).not.toBeNull();
     await waitFor(() => expect(scanCount()).toBeGreaterThan(scansBefore));
-    await waitFor(() => expect(rowOf(view, 'app:notes').textContent).toContain('13 B'));
+    await waitFor(() => expect(rowOf(view, 'app:notes').textContent).toContain('13\u00a0B'));
   });
 
   test('writes nothing while the storage has not said whether it can write conditionally', async () => {
@@ -999,7 +1001,7 @@ describe('Delete', () => {
     server?.store.set('cache:rates', new TextEncoder().encode('{"usd":22}'));
     refocusWindow();
     await waitUntil(() => scanCount() > scansBefore);
-    await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10 B'));
+    await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10\u00a0B'));
     await fireEvent.click(
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
@@ -1294,7 +1296,7 @@ describe('the storage line', () => {
     expect(definitions).toEqual([
       'SQLite',
       expect.stringContaining('/home/me/.interborough'),
-      '2.0 KB',
+      '2.0\u00a0KB',
       '6',
       'Per key; managed keys are locked',
     ]);
@@ -1452,7 +1454,7 @@ describe('the buttons of a key the application does not manage', () => {
     expect(alert.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(editor.value).toBe('kept text');
     expect(pane.getByTestId('storage-key-summary').textContent?.trim()).toMatch(
-      /^App data and memory, \d+ B, app:notes$/,
+      /^App data and memory, \d+\u00a0B, app:notes$/,
     );
     expect(pane.queryByTestId('storage-key-name')).toBeNull();
     expect(pane.getByRole('button', { name: STORAGE_COPY.detail.save }).textContent?.trim()).toBe(

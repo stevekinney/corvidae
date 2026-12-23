@@ -5,7 +5,7 @@
  * empty, `?` lists the registry, and none of the three scrolls sideways at 375, 768 or 1280 pixels
  * with long values seeded.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
@@ -13,7 +13,7 @@ import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '~/src/applicatio
 import { createAgentFile, readCatalog, removeAgent } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
-import { E2E_BASE_URL, E2E_FLEET_WORKER_ID } from './e2e-constants.ts';
+import { E2E_BASE_URL, E2E_FLEET_WORKER_ID, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { expectReviewsSettled } from './review-support.ts';
 import { bureauCall } from './task-support.ts';
@@ -34,6 +34,20 @@ const groupsOf = (page: Page) =>
 const bell = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const fitsWidth = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+async function expectTabReachable(page: Page, targets: Locator): Promise<void> {
+  const focusableCount = await page
+    .locator('a[href], button, input, select, textarea, [tabindex]')
+    .count();
+  for (const target of await targets.all()) {
+    for (let index = 0; index <= focusableCount; index += 1) {
+      if (await target.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+  }
+}
 
 /** Opens the palette with its key, once the shell has registered it. */
 async function openPalette(page: Page): Promise<void> {
@@ -234,6 +248,26 @@ test.describe('⌘K over every kind of record', () => {
   }
 });
 
+for (const { width, resize } of [
+  { width: 320, resize: true },
+  { width: 640, resize: false },
+]) {
+  test(`showcase notification links remain reachable at ${width}px${resize ? ' after resize' : ''}`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, resize ? { width: 1280, height: 900 } : { width, height: 256 });
+    await page.goto(`${E2E_SHOWCASE_URL}/`);
+    await bell(page, /^Notifications/).click();
+    const notifications = page.locator('.weft-notification-panel__item');
+    await expect(notifications).toHaveCount(3);
+    if (resize) await resizeAndSettle(page, { width, height: 256 });
+    const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
+    await expect(links.getByRole('link')).toHaveCount(2);
+    await expectTabReachable(page, notifications);
+    await expectTabReachable(page, links.getByRole('link'));
+  });
+}
+
 test.describe('the ? map', () => {
   test('lists the shell’s keys, and the keys of the page that is open', async ({
     page,
@@ -346,6 +380,35 @@ test.describe('the bell keeps what is read in the Bureau', () => {
   const rowOf = (page: Page) =>
     page.locator('.weft-notification-panel__item').filter({ hasText: TITLE }).first();
 
+  test('notification text keeps readable leading at double computed text size', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await page.goto('/agents');
+    await bell(page, /^Notifications/).click();
+    const row = rowOf(page);
+    await expect(row).toBeVisible();
+    const measurements = await row.evaluate((element) => {
+      const text = Array.from(
+        element.querySelectorAll<HTMLElement>(
+          '.weft-notification-panel__item-title, .weft-notification-panel__item-detail, .weft-notification-panel__item-time',
+        ),
+      );
+      const sizes = text.map((item) => getComputedStyle(item).fontSize);
+      text.forEach((item, index) => {
+        item.style.fontSize = `${parseFloat(sizes[index] ?? '0') * 2}px`;
+      });
+      return text.map((item) => {
+        const style = getComputedStyle(item);
+        return { fontSize: parseFloat(style.fontSize), lineHeight: parseFloat(style.lineHeight) };
+      });
+    });
+    expect(measurements.length).toBeGreaterThanOrEqual(2);
+    for (const { fontSize, lineHeight } of measurements) {
+      expect(lineHeight).toBeGreaterThanOrEqual(fontSize * 1.3);
+    }
+  });
+
   test('a mark-as-read the Bureau refuses leaves the notification unread, and says so', async ({
     page,
     pageErrors,
@@ -416,6 +479,29 @@ test.describe('the bell keeps what is read in the Bureau', () => {
     await links.getByRole('link', { name: NOTIFICATION_COPY.hooksLink }).click();
     await expect(page).toHaveURL(/\/hooks$/);
   });
+
+  for (const { width, resize } of [
+    { width: 320, resize: false },
+    { width: 320, resize: true },
+    { width: 640, resize: false },
+    { width: 844, resize: false },
+    { width: 1280, resize: false },
+  ]) {
+    test(`populated notification links stay reachable at ${width}px${resize ? ' after resize' : ''}`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, resize ? { width: 1280, height: 900 } : { width, height: 256 });
+      await page.goto('/agents');
+      await bell(page, /^Notifications/).click();
+      await expect(
+        page.locator('.weft-notification-panel__item').filter({ hasText: MARKER }),
+      ).toHaveCount(2);
+      if (resize) await resizeAndSettle(page, { width, height: 256 });
+      const links = page.getByRole('navigation', { name: NOTIFICATION_COPY.linksLabel });
+      await expect(links.getByRole('link')).toHaveCount(2);
+      await expectTabReachable(page, links.getByRole('link'));
+    });
+  }
 
   test('a Bureau that cannot be read is not reported as having nothing', async ({
     page,

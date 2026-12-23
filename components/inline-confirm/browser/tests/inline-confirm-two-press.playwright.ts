@@ -74,8 +74,7 @@ for (const theme of ['light', 'dark'] as const) {
           return { shadow: getComputedStyle(button).boxShadow, danger, page };
         });
       const { danger } = await readRing();
-      // The button transitions its `box-shadow` (reduced motion still shortens it to 0.01ms rather
-      // than removing it), so the computed value holds the unarmed, transparent shadow until the
+      // The button transitions its `box-shadow` when motion is allowed, so the computed value holds the unarmed, transparent shadow until the
       // transition lands. The danger colour appearing in it is the observable settled state.
       await expect
         .poll(

@@ -27,6 +27,58 @@ async function open(page: Page, width: number): Promise<void> {
   await expect(page.getByTestId('fit-columns').locator('table')).toBeVisible();
 }
 
+test('a linked row header leaves room for the whole focus ring inside its clip', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${fixtureRoute('table')}&rowHeaderWeight=1`, { waitUntil: 'load' });
+  const link = page.getByTestId('row-header-weight').getByRole('link', { name: 'order-1024' });
+  await expect(link).toBeVisible();
+  const room = await link.evaluate((element) => {
+    const title = element.closest('.cinder-table__cell-title')!;
+    const inner = element.getBoundingClientRect();
+    const outer = title.getBoundingClientRect();
+    return {
+      clips: getComputedStyle(title).overflow,
+      start: inner.left - outer.left,
+      above: inner.top - outer.top,
+      below: outer.bottom - inner.bottom,
+    };
+  });
+  expect(room.clips).toBe('hidden');
+  // The ring is 2px wide, drawn just outside the link.
+  expect(room.start).toBeGreaterThanOrEqual(2);
+  expect(room.above).toBeGreaterThanOrEqual(2);
+  expect(room.below).toBeGreaterThanOrEqual(2);
+});
+
+test('a row header with no link starts its box where its words start, whole or cut', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${fixtureRoute('table')}&rowHeaderWeight=1`, { waitUntil: 'load' });
+  const title = page
+    .getByTestId('row-header-weight')
+    .locator('.cinder-table__cell-title')
+    .filter({ hasText: 'A workflow with no page of its own' });
+  await expect(title).toBeVisible();
+  const startRoom = () =>
+    title.evaluate((element) => {
+      const words = document.createRange();
+      words.selectNodeContents(element);
+      return Math.round(words.getBoundingClientRect().left - element.getBoundingClientRect().left);
+    });
+  await expect(title).not.toHaveAttribute('tabindex');
+  expect(await startRoom()).toBe(0);
+
+  // Cut to two lines, the title is a tab stop itself, and draws its ring outside its own clip.
+  await title.evaluate((element) => {
+    element.textContent = 'A workflow with no page of its own '.repeat(20);
+  });
+  await expect(title).toHaveAttribute('tabindex', '0');
+  expect(await startRoom()).toBe(0);
+});
+
 for (const { width, hasTouch, stacked } of [
   { width: 1280, hasTouch: false, stacked: false },
   { width: 1024, hasTouch: false, stacked: false },

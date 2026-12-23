@@ -262,12 +262,21 @@ describe('the frame', () => {
 
   test('has one Live indicator and no "Updated every" text', async () => {
     engine = installWorkflowWorld(emptyWorld());
-    const view = open('/health/runs');
+    const view = open('/health/workers');
     await view.findByRole('heading', { level: 1 });
     await waitFor(() =>
       expect(view.getAllByRole('status', { name: /Connection/ })).toHaveLength(1),
     );
     expect(view.container.textContent).not.toContain('Updated every');
+  });
+
+  // The runs list is a snapshot until Live updates is on, so a Live over it would be untrue.
+  test('has no Live indicator over the runs list, which says itself whether it is live', async () => {
+    engine = installWorkflowWorld(emptyWorld());
+    const view = open('/health/runs');
+    await view.findByRole('heading', { level: 1 });
+    await view.findByRole('heading', { level: 2, name: 'Workflow runs' });
+    expect(view.queryAllByRole('status', { name: /Connection/ })).toHaveLength(0);
   });
 
   test('a tab opens its own page, and the heading stays Health', async () => {
@@ -357,7 +366,7 @@ describe('Needs attention', () => {
     const rows = [...card.querySelectorAll('li')];
     expect(rows[0]?.textContent).toContain('No model provider connected');
     expect(rows[0]?.textContent).toContain('The Anthropic key was removed at');
-    expect(rows[1]?.textContent).toContain('Storage is over its warning level, 1.6 GB');
+    expect(rows[1]?.textContent).toContain('Storage is over its warning level, 1.6\u00a0GB');
     expect(rows[2]?.textContent).toContain('Daily summary missed 4 runs since Oct 30');
     expect(card.textContent).toContain('Connect a provider');
     expect(card.textContent).toContain('View storage');
@@ -609,7 +618,7 @@ describe('the counts', () => {
       label.textContent?.trim(),
     );
     for (const label of labels) expect(label).not.toMatch(/[()]/);
-    expect(labels).toContain('Missed runs in 7 days');
+    expect(labels).toContain('Missed runs in 7\u00a0days');
     const missed = row.querySelector('[data-count="missed"]');
     expect(missed?.querySelector('.cinder-statistic__value')?.textContent?.trim()).toBe('4');
     expect(missed?.hasAttribute('data-cinder-attention')).toBe(true);
@@ -694,7 +703,7 @@ describe('the metric cards', () => {
       'Time to finish',
     ]);
     // The firing alert carries the size, since the feed reported none.
-    await waitFor(() => expect(cards.textContent).toContain('1.6 GB'));
+    await waitFor(() => expect(cards.textContent).toContain('1.6\u00a0GB'));
     expect(cards.textContent).toContain('Charts fill in as Interborough runs.');
     expect(cards.querySelector('.cinder-sparkbar')).toBeNull();
   });

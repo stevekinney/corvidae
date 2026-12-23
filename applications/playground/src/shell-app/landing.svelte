@@ -28,6 +28,9 @@
   let { looks }: { looks: readonly LandingLook[] } = $props();
 
   const INSTALL_COMMAND = 'bun add @lostgradient/cinder svelte';
+  const MCP_COMMAND = `claude mcp add --transport http \\
+  --scope project cinder \\
+  https://cinder.website/mcp`;
   const USAGE = `<script lang="ts">
   import '@lostgradient/cinder/styles';
   import Button from '@lostgradient/cinder/button';
@@ -168,6 +171,18 @@
         <a class="lg-link" href="/guide">Read the full guide</a>
       </div>
       <CodeBlock highlighter={depictHighlighter} code={USAGE} language="svelte" copyable />
+    </section>
+
+    <section class="lg-start" aria-labelledby="landing-agent">
+      <div>
+        <h2 id="landing-agent">Works with your coding agent</h2>
+        <p>
+          Connect it to the Cinder MCP server, and it looks up the right component, import and props
+          instead of guessing. There’s nothing to install and no API key.
+        </p>
+        <a class="lg-link" href="/mcp-server">Set up Claude Code, Codex, Cursor or VS Code</a>
+      </div>
+      <CodeBlock highlighter={depictHighlighter} code={MCP_COMMAND} language="bash" copyable />
     </section>
 
     <section aria-labelledby="landing-brand">

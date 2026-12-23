@@ -138,10 +138,10 @@ describe('the Tools tab', () => {
       container
         .querySelector(`[data-tool-row="${name}"] [data-testid="tool-row-source"]`)
         ?.textContent?.trim();
-    // The row says where a tool comes from in the page's own badge words: the plugin, Built in, or
-    // the server (owner report, 2026-11-19: one set, the same words in the row and the page).
+    // The row says where a tool comes from in the page's own words, and nothing for one that is
+    // built in, which most are (owner, 2026-12-23).
     expect(sourceOf('gemini:search')).toBe('From the Gemini plugin');
-    expect(sourceOf('run-shell')).toBe('Built in');
+    expect(sourceOf('run-shell')).toBeUndefined();
     expect(sourceOf('read-file')).toBe('From an MCP server');
 
     await fireEvent.click(container.querySelector('[data-tool-row="gemini:search"]')!);
@@ -163,38 +163,28 @@ describe('the Tools tab', () => {
     const row = (name: string) => container.querySelector(`[data-tool-row="${name}"]`);
     const part = (name: string, testId: string) =>
       row(name)?.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim();
-    // The page's order: the name for a person, the sentence, then the page's one badge set.
+    // Two quiet lines: the name with what the tool may do, then the sentence with its source.
     expect(part('read-file', 'tool-row-name')).toBe('Read file');
     expect(part('read-file', 'tool-row-risk')).toBe('Reads');
-    expect(part('read-file', 'tool-row-asks')).toBe('Asks: Never');
+    expect(part('read-file', 'tool-row-asks')).toBeUndefined();
     expect(part('read-file', 'tool-row-source')).toBe('From an MCP server');
     expect(part('read-file', 'tool-row-summary')).toBe('Reads one file');
+    const readFile = getByRole('button', { name: 'View Read file' });
+    expect(readFile.getAttribute('aria-describedby')).toBe('tool-summary-read-file');
+    expect(container.querySelector('#tool-summary-read-file')?.textContent).toBe('Reads one file');
     // A tool that declares no tier is not classified, which is never read as read-only.
     expect(part('run-shell', 'tool-row-risk')).toBe('Not classified');
     expect(part('run-shell', 'tool-row-summary')).toBe('Runs a shell command.');
     expect(part('gemini:search', 'tool-row-name')).toBe('Search');
-    // Sentence, then the set; the set's three chips sit together in the page's order, on one line
-    // of their own, never split across the name's line and the sentence's (owner report, 2026-11-19).
-    const line = row('read-file')?.querySelector('.ib-capabilities__row-line');
-    expect([...(line?.children ?? [])].map((child) => child.getAttribute('data-testid'))).toEqual([
-      'tool-row-summary',
-      'tool-row-badges',
-    ]);
-    const set = row('read-file')?.querySelector('[data-testid="tool-row-badges"]');
-    expect([...(set?.children ?? [])].map((child) => child.getAttribute('data-testid'))).toEqual([
-      'tool-row-risk',
-      'tool-row-asks',
-      'tool-row-source',
-    ]);
-    expect(
-      row('read-file')?.querySelector('.ib-capabilities__row-title [data-cinder-variant]'),
-    ).toBeNull();
-    // The badges are the page's own neutral chips, so Dangerous is never red, and a row, which is
-    // itself the control, holds nothing focusable of its own.
-    const variants = [...(row('read-file')?.querySelectorAll('[data-cinder-variant]') ?? [])].map(
-      (chip) => chip.getAttribute('data-cinder-variant'),
-    );
-    expect(variants).toEqual(['neutral', 'neutral', 'neutral']);
+    const lines = (selector: string) =>
+      [...(row('read-file')?.querySelector(selector)?.children ?? [])].map((child) =>
+        child.getAttribute('data-testid'),
+      );
+    expect(lines('.ib-capabilities__row-title')).toEqual(['tool-row-name', 'tool-row-risk']);
+    expect(lines('.ib-capabilities__row-line')).toEqual(['tool-row-summary', 'tool-row-source']);
+    // Plain muted words, no chips, and the row, which is itself the control, holds nothing
+    // focusable of its own.
+    expect(row('read-file')?.querySelector('[data-cinder-variant]')).toBeNull();
     expect(row('read-file')?.querySelector('[tabindex="0"]')).toBeNull();
 
     await fireEvent.click(row('read-file')!);
@@ -487,21 +477,21 @@ describe('a tool’s page', () => {
       }
     }
     // The inputs are unframed rows: the name, the word Required, the type in words, and the
-    // document is open in a code block beside them, never behind a disclosure.
+    // document is closed under them, so the same fields are not said twice (owner, 2026-12-23).
     const inputs = detail.querySelector('[data-testid="tool-input-schema"]')!;
     expect(inputs.getAttribute('data-cinder-layout')).toBe('rows');
-    expect(inputs.getAttribute('data-cinder-raw')).toBe('beside');
+    expect(inputs.getAttribute('data-cinder-raw')).toBe('collapsed');
     expect(inputs.querySelector('[role="table"]')).toBeNull();
     expect(inputs.querySelector('.cinder-schema-view__required-word')?.textContent).toBe(
       'Required',
     );
-    expect(inputs.querySelector('.cinder-schema-view__source')?.textContent).toContain(
-      'JSON schema',
-    );
-    expect(inputs.querySelector('.cinder-schema-view__source code')?.textContent).toContain(
-      '"branch"',
-    );
-    expect(inputs.querySelector('.cinder-schema-view__raw')).toBeNull();
+    const raw = inputs.querySelector('.cinder-schema-view__raw');
+    const disclosure = raw?.querySelector<HTMLElement>('[aria-expanded]');
+    expect(disclosure?.textContent).toContain('JSON schema');
+    expect(disclosure?.getAttribute('aria-expanded')).toBe('false');
+    expect(raw?.textContent).not.toContain('"branch"');
+    await fireEvent.click(disclosure!);
+    await waitFor(() => expect(raw?.textContent).toContain('"branch"'));
   });
 
   test('reads a tool with no title of its own by its identifier as words, and ends the breadcrumb with it', async () => {
@@ -970,9 +960,7 @@ describe('grouping the tools', () => {
     expect(row.querySelector('[data-testid="tool-row-name"]')?.textContent?.trim()).toBe(
       'Built in 0',
     );
-    expect(row.querySelector('[data-testid="tool-row-source"]')?.textContent?.trim()).toBe(
-      'Built in',
-    );
+    expect(row.querySelector('[data-testid="tool-row-source"]')).toBeNull();
     expect(row.querySelector('[data-testid="tool-row-risk"]')?.textContent?.trim()).toBe('Reads');
   });
 
@@ -1086,7 +1074,7 @@ describe('a skill’s page', () => {
     });
     expect(
       detail.querySelector('[data-testid="skill-instructions-title"]')?.textContent?.trim(),
-    ).toMatch(/^Instructions\s+SKILL\.md 1\.2 KB$/);
+    ).toMatch(/^Instructions\s+SKILL\.md 1\.2\u00a0KB$/);
     // The body, not the frontmatter, is rendered; the file is untrusted, so no script survives.
     expect(section.querySelector('p')?.textContent).toBe(
       'Group the merged pull requests by what changed for a customer.',

@@ -6,8 +6,8 @@ import { describe, expect, test } from 'bun:test';
 
 import type { ApprovalDecision, ToolCallEntry, ToolInfo } from './tool-activity.ts';
 import {
-  approvalIrreversible,
   approvalNaming,
+  approvalNeedsSecondPress,
   approvalReason,
   describeToolCall,
   toolCallFacts,
@@ -300,12 +300,12 @@ describe('the words of a call that never ran, and of one resuming (COR-2723 revi
 });
 
 describe('what an approval says of its action', () => {
-  test('the Bureau’s word wins; otherwise a dangerous tool cannot be undone', () => {
-    expect(approvalIrreversible(false, entry({ tier: 'dangerous' }))).toBe(false);
-    expect(approvalIrreversible(true, undefined)).toBe(true);
-    expect(approvalIrreversible(undefined, entry({ tier: 'dangerous' }))).toBe(true);
-    expect(approvalIrreversible(undefined, entry({ tier: 'mutating' }))).toBeUndefined();
-    expect(approvalIrreversible(undefined, undefined)).toBeUndefined();
+  test('the Bureau’s word wins; otherwise a dangerous tool takes a second press', () => {
+    expect(approvalNeedsSecondPress(false, entry({ tier: 'dangerous' }))).toBe(false);
+    expect(approvalNeedsSecondPress(true, undefined)).toBe(true);
+    expect(approvalNeedsSecondPress(undefined, entry({ tier: 'dangerous' }))).toBe(true);
+    expect(approvalNeedsSecondPress(undefined, entry({ tier: 'mutating' }))).toBe(false);
+    expect(approvalNeedsSecondPress(undefined, undefined)).toBe(false);
   });
 
   test('the cents an amount fact was made from are not read again as raw input', () => {

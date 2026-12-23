@@ -238,7 +238,7 @@ describe('connectNotificationFeed', () => {
     await waitFor(() => expect(store.items.map((item) => item.kind)).toEqual(['alert']));
     expect(store.items[0]).toMatchObject({
       title: 'Storage passed its warning level',
-      detail: '1.6 GB used',
+      detail: '1.6\u00a0GB used',
       read: true,
     });
     expect(store.unreadCount).toBe(0);

@@ -76,3 +76,14 @@ export async function scrolledIntoWhole(last: Locator): Promise<boolean> {
     return whole;
   });
 }
+
+/** Compare the message and the usable chat pane in one layout, excluding the scrollbar gutter. */
+export function chatCentreOffset(part: Locator): Promise<number> {
+  return part.evaluate((element) => {
+    const body = element.closest('.cinder-list-detail__detail-body');
+    if (!body) throw new Error('Missing the scrollable chat pane');
+    const paneCentre = body.getBoundingClientRect().left + body.clientLeft + body.clientWidth / 2;
+    const box = element.getBoundingClientRect();
+    return Math.abs(paneCentre - (box.x + box.width / 2));
+  });
+}

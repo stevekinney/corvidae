@@ -14,9 +14,9 @@
   ];
 </script>
 
-<!-- A goal attempt's row at a phone's 320px: `wrapMeta` makes line two one run of text (the dot,
-     the word, then the meta), so its wrapped line starts at the row's text edge, not in a narrow
-     column beside the word. -->
+<!-- A goal attempt's row at a phone's 320px: `wrapMeta` puts a meta that does not fit
+     beside the status on the line below, whole, at the row's text edge, not in a narrow column
+     beside the word. -->
 <div class="stacked-list-item-wrap-meta-fixture" data-testid="wrap-meta">
   <DataList items={rows} key={(row) => row.id}>
     {#snippet children(row)}

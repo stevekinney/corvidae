@@ -143,6 +143,33 @@ describe('ToolApprovalPart decision surface', () => {
     });
   });
 
+  test('forwards a second press the host asks for without saying it cannot be undone', async () => {
+    const onApprovalResolve = mock(() => undefined);
+    const { container, getByRole } = render(ToolApprovalPart, {
+      props: {
+        part: refundPart({ details: { requiresSecondPress: true } }),
+        onApprovalResolve,
+      },
+    });
+    expect(container.querySelector('.cinder-approval-card__irreversible')).toBeNull();
+    await fireEvent.click(getByRole('button', { name: 'Approve' }));
+    expect(onApprovalResolve).not.toHaveBeenCalled();
+    await fireEvent.click(getByRole('button', { name: 'Press again to approve' }));
+    expect(onApprovalResolve).toHaveBeenCalledTimes(1);
+  });
+
+  test('takes the host’s risk over the approval action’s own', () => {
+    const { container } = render(ToolApprovalPart, {
+      props: {
+        part: refundPart({ details: { risk: 'high' } }),
+        onApprovalResolve: () => undefined,
+      },
+    });
+    expect(container.querySelector('.cinder-approval-card__risk-word')?.textContent).toBe(
+      'Dangerous',
+    );
+  });
+
   test('forwards the irreversible flag when it is all the adapter said', () => {
     const { container } = render(ToolApprovalPart, {
       props: {

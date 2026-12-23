@@ -250,7 +250,7 @@ describe('Home', () => {
       '/reviews?review=bureau%3Ahuman-wait%3Arelease',
     );
     expect(text(rows[1]!)).toContain('Refund order 4471 for $42.00?');
-    expect(text(rows[1]!)).toContain('Approval, Tool runner, Can’t be undone, 4 min ago');
+    expect(text(rows[1]!)).toContain('Approval, Tool runner, Dangerous, 4 min ago');
     expect(within(rows[1]!).getByRole('link', { name: 'Review' })).not.toBeNull();
   });
 

@@ -12,7 +12,7 @@ A clickable button or anchor with built-in loading state, icon slots, and a disc
 <Button variant="primary" size="md" label="Save" />
 ```
 
-When `href` is set, the component renders as `<a>`; otherwise it renders as `<button>`. Setting `loading` swaps in a spinner, blocks the consumer's `onclick`, forces `aria-disabled` / `aria-busy`, and strips `href` to prevent navigation. While loading the cursor is `progress` and the button keeps full strength; a page that dims it sets `--cinder-button-loading-opacity` (for example `0.75`) on it. The width is held when the label stays or gets shorter; a longer label that arrives with `loading` ("Create", "Creating…") lets the width go so it never spills over the border.
+When `href` is set, the component renders as `<a>`; otherwise it renders as `<button>`. Setting `loading` swaps in a spinner, blocks the consumer's `onclick` and a form's submit, and forces `aria-busy`. A loading button is busy, not unavailable, so it carries no `aria-disabled` and a form's submit button needs no reason beside it. A loading link loses its `href` and its tab stop, and does carry `aria-disabled`. While loading the cursor is `progress` and the button keeps full strength; a page that dims it sets `--cinder-button-loading-opacity` (for example `0.75`) on it. The width is held when the label stays or gets shorter; a longer label that arrives with `loading` ("Create", "Creating…") lets the width go so it never spills over the border.
 
 ## Sizes
 
@@ -52,7 +52,7 @@ A disabled button looks the same in every variant: a neutral surface (or none, f
 | `href` | `string` | no | — | Render as an anchor `<a>` element with this href. |
 | `iconOnly` | `boolean` | no | `false` | Render the button with only an icon. Requires an accessible name source. |
 | `label` | `string` | no | — | Visible text label. Must be non-empty if provided. |
-| `loading` | `boolean` | no | `false` | Show a spinner and make the button inert (`aria-disabled`, still focusable) while work is in flight; the label stays and the width holds. |
+| `loading` | `boolean` | no | `false` | Show a spinner and ignore presses (`aria-busy`, still focusable) while work is in flight; the label stays and the width holds. |
 | `loadingStatus` | `string` | no | — | Text a polite, visually hidden status announces while `loading`, rendered beside the button. |
 | `loadingWidth` | `"hold"` \| `"grow"` | no | `"hold"` | What the width does while `loading`: `hold` (default) keeps the resting width, `grow` takes the spinner at the normal padding. |
 | `mutating` | `boolean` | no | `false` | Marks a button that changes something. Inside a stale `<StaleRegion>` it goes inert (`aria-disabled`, still focusable) and is described by the region's reason. |

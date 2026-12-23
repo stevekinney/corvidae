@@ -179,7 +179,7 @@ function summarizeRunFailure(facts: {
   readonly step: RunFailureStep | null;
 }): string {
   const label = facts.step === null ? '' : oneLine(facts.step.label);
-  const subject = label === '' ? 'The run' : `The step "${label}"`;
+  const subject = label === '' ? 'The run' : `The step “${label}”`;
   const cause = CATEGORY_CAUSE[facts.category ?? 'unclassified'];
   const kind = isKnownKind(facts.errorKind) ? KIND_CLAUSE[facts.errorKind] : '';
   return `${subject} failed ${cause}${kind}.`;
@@ -213,7 +213,7 @@ export function explainRunFailure(facts: RunFailureFacts): RunFailureExplanation
   const upstream = facts.upstreamFailure;
   const dependency = upstream?.source === 'github' ? 'GitHub' : 'the upstream service';
   const label = facts.step === null ? '' : oneLine(facts.step.label);
-  const subject = label === '' ? 'The run' : `The step "${label}"`;
+  const subject = label === '' ? 'The run' : `The step “${label}”`;
   const advice =
     upstream === undefined
       ? undefined

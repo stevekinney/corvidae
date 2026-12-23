@@ -5,6 +5,9 @@
  * assistant row carries `toolCalls`, and a `tool` row carries the call's result, with its outcome
  * in the `conversationalist:toolResult` metadata.
  */
+import type { ToolMessage } from '@ag-ui/core';
+import { ToolMessageSchema } from '@ag-ui/core/schemas';
+import { fromAGUIToolMessage } from 'conversationalist';
 import { z } from 'zod';
 
 import { resultSummary } from '~/src/lib/tool-text.ts';
@@ -28,6 +31,8 @@ const toolSchema = z.object({
   id: z.string(),
   role: z.literal('tool'),
   toolCallId: z.string(),
+  content: z.union([z.string(), z.array(z.unknown())]).optional(),
+  error: z.string().optional(),
   // Loose, so the decision a result row records beside its outcome survives for `recordedDecision`.
   metadata: z
     .looseObject({
@@ -41,6 +46,17 @@ const toolSchema = z.object({
     })
     .optional(),
 });
+
+function isToolMessage(value: unknown): value is ToolMessage {
+  return ToolMessageSchema.safeParse(value).success;
+}
+
+function resultOf(row: z.infer<typeof toolSchema> | undefined) {
+  if (row === undefined) return undefined;
+  const structured = row.metadata?.['conversationalist:toolResult'];
+  if (structured !== undefined) return structured;
+  return isToolMessage(row) ? fromAGUIToolMessage(row) : undefined;
+}
 
 function parseArguments(text: string | undefined): unknown {
   if (text === undefined || text === '') return undefined;
@@ -88,10 +104,13 @@ export function toolCallsOfRun(runId: string, messages: readonly unknown[]): Too
     const parsed = toolSchema.safeParse(message);
     if (!parsed.success || !owned.has(parsed.data.toolCallId)) continue;
     const held = results.get(parsed.data.toolCallId);
-    const heldOutcome = held?.metadata?.['conversationalist:toolResult']?.outcome;
-    const outcome = parsed.data.metadata?.['conversationalist:toolResult']?.outcome;
+    const heldOutcome = resultOf(held)?.outcome;
+    const outcome = resultOf(parsed.data)?.outcome;
     // A stale copy of the waiting row never takes back an outcome already written.
-    if (outcome === 'action_required' && heldOutcome !== undefined && heldOutcome !== outcome) {
+    if (
+      heldOutcome !== undefined &&
+      (outcome === undefined || (outcome === 'action_required' && heldOutcome !== outcome))
+    ) {
       continue;
     }
     results.set(parsed.data.toolCallId, parsed.data);
@@ -103,7 +122,7 @@ export function toolCallsOfRun(runId: string, messages: readonly unknown[]): Too
     for (const call of parsed.data.toolCalls ?? []) {
       if (!owned.has(call.id)) continue;
       const row = results.get(call.id);
-      const result = row?.metadata?.['conversationalist:toolResult'];
+      const result = resultOf(row);
       const decision = recordedDecision(row?.metadata);
       const state: ToolCallState =
         result === undefined

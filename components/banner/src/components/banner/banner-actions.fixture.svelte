@@ -15,6 +15,14 @@
   <Button variant="primary" size="sm" label="Restart now" />
 {/snippet}
 
+{#snippet flushLabelActions()}
+  <Button variant="ghost" size="md" flush label="Dismiss" />
+{/snippet}
+
+{#snippet flushChildrenActions()}
+  <Button variant="ghost" size="md" flush>Dismiss</Button>
+{/snippet}
+
 <div class="banner-actions">
   <div data-testid="wide">
     <Banner variant="warning" title="Your trial ends in 3 days." actions={trialActions}>
@@ -40,6 +48,12 @@
     <Banner variant="info" dismissible={false} stackActions actions={restartActions}>
       1 change waits for a restart.
     </Banner>
+  </div>
+  <div data-testid="flush-label">
+    <Banner variant="info" actions={flushLabelActions}>Your changes are saved.</Banner>
+  </div>
+  <div data-testid="flush-children">
+    <Banner variant="info" actions={flushChildrenActions}>Your changes are saved.</Banner>
   </div>
 </div>
 

@@ -372,11 +372,20 @@
   }
 
   /* A disabled track draws an inset edge: in dark the disabled fill sits about 1.05:1 from the
-     page, so without an edge only the thumb showed. An inert switch that keeps focus (aria-disabled)
-     keeps its focus ring, so the edge steps aside while it is focused. */
-  .cinder-toggle:disabled:not([data-cinder-pending]),
-  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending]):not(:focus-visible) {
-    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
+     page, so without an edge only the thumb showed. The button's own box is the hit area, larger
+     than the track, so the edge is drawn on a box the track's size and never around the padding. */
+  .cinder-toggle:disabled:not([data-cinder-pending])::before,
+  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending])::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--_cinder-toggle-pad-block);
+    inset-inline: 0;
+    margin-inline: var(--_cinder-toggle-pad-inline-start) var(--_cinder-toggle-pad-inline-end);
+    border-radius: calc(var(--cinder-toggle-height, 1.125rem) / 2);
+    /* A border, so the touch focus ring can take this box's shadow. */
+    box-sizing: border-box;
+    border: var(--cinder-border-width) solid var(--cinder-control-border-disabled);
+    pointer-events: none;
   }
 
   /* On is the same fill stepped toward the disabled ink, so the two positions still differ by
@@ -511,6 +520,27 @@
       --_cinder-toggle-pad-inline-start: 0rem;
       --_cinder-toggle-pad-inline-end: calc(2.75rem - var(--cinder-toggle-width, 2rem));
       --_cinder-toggle-pad-block: calc((2.75rem - var(--cinder-toggle-height, 1.125rem)) / 2);
+    }
+
+    /* The box is mostly empty here and reaches past one end of the track, so a ring around it is
+     * lopsided. The ring is drawn on a box the size of the track instead. */
+    .cinder-toggle:focus-visible,
+    .cinder-toggle[data-cinder-checked]:focus-visible {
+      box-shadow: none;
+    }
+
+    .cinder-toggle:focus-visible::before {
+      content: '';
+      position: absolute;
+      inset-block: var(--_cinder-toggle-pad-block);
+      inset-inline: 0;
+      margin-inline: var(--_cinder-toggle-pad-inline-start) var(--_cinder-toggle-pad-inline-end);
+      border-radius: calc(var(--cinder-toggle-height, 1.125rem) / 2);
+      box-shadow:
+        0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
+        0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
+          var(--cinder-toggle-ring, var(--cinder-ring-color));
+      pointer-events: none;
     }
   }
 

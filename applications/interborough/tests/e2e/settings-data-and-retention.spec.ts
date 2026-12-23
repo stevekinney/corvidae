@@ -139,7 +139,9 @@ test.describe('Settings › Data and retention', () => {
     await page.goto(ROUTE);
 
     const storage = row(page, 'storage-usage');
-    await expect(storage.getByTestId('storage-size')).toHaveText(/^\d+(\.\d)? (B|KB|MB|GB|TB)$/);
+    await expect(storage.getByTestId('storage-size')).toHaveText(
+      /^\d+(\.\d)?\u00a0(B|KB|MB|GB|TB)$/,
+    );
     await expect(storage.locator('[data-cinder-status]')).toHaveCount(0);
     await expect(storage).not.toContainText('Open Health');
     await captureAtEveryWidth(page, 'storage-no-rule');

@@ -501,7 +501,9 @@ describe('a hook as a row of the list', () => {
     expect(hookRowSentence(webhook)).toBe(
       'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=…&attempt=…',
     );
-    expect(hookRowSentence(webhook, true)).toBe(
+    // A phone names the host alone: a path breaks over two lines there.
+    expect(hookRowSentence(webhook, 'host')).toMatch(/send a webhook to [^/]+$/);
+    expect(hookRowSentence(webhook, 'full')).toBe(
       'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=secret&attempt=3',
     );
     expect(hookRowSentence(listed({ action: { type: 'webhook', url: 'not an address' } }))).toBe(
@@ -893,10 +895,10 @@ describe('a plugin’s event kinds (COR-2226)', () => {
       events: ['reports:digest-ready@1.0.0', 'run.settled'],
       action: { type: 'notify', title: null },
     });
-    expect(hookRowSentence(row, false, titleOf)).toBe(
+    expect(hookRowSentence(row, 'path', titleOf)).toBe(
       'When Weekly reports: digest ready or a run finishes, notify me',
     );
-    expect(hookRowSentence(row, false, titleOf)).not.toContain('@');
+    expect(hookRowSentence(row, 'path', titleOf)).not.toContain('@');
     expect(eventClauses(row.events, titleOf)).toBe(
       'Weekly reports: digest ready or a run finishes',
     );
@@ -930,13 +932,13 @@ describe('a plugin’s event kinds (COR-2226)', () => {
         { code: 'event-missing', kind: 'reports:digest-ready@1.0.0', loadedVersion: null },
       ],
     });
-    const text = hookRowText(missing, 10, false, titleOf);
+    const text = hookRowText(missing, 10, 'path', titleOf);
     expect(text.title).toBe('Digest');
     // It leads the line, so the row's two-line cut never takes it.
     expect(text.line).toBe(
       'Plugin not loaded, when Weekly reports: digest ready or a run finishes, notify me',
     );
-    expect(hookRowText({ ...missing, name: null }, 10, false, titleOf)).toEqual({
+    expect(hookRowText({ ...missing, name: null }, 10, 'path', titleOf)).toEqual({
       title: 'When Weekly reports: digest ready or a run finishes, notify me',
       line: 'Plugin not loaded',
     });

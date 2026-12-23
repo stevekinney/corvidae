@@ -786,7 +786,7 @@ describe('Table fit stacks into cards', () => {
     // A frame around the table (a ListDetail's list pane) can inset the row through two private
     // properties; unset, the row starts on the content edge and keeps `--cinder-space-2` at its end.
     expect(row.get('padding-inline')?.replaceAll(/\s+/g, ' ')).toBe(
-      'var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, var(--cinder-space-2))',
+      'var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, 0px)',
     );
     expect(row.get('isolation')).toBe('isolate');
   });

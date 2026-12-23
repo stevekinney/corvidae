@@ -58,10 +58,13 @@ export function writeSidebarScroll(scrollTop: number): void {
 /**
  * Svelte attachment, placed after `persistScrollPosition`, that centers the current page's link when
  * it is out of view, as it is after arriving from search or a shared address. A link the reader
- * can already see is left where it is.
+ * can already see is left where it is. So is the list when the current link is in the dock, which
+ * is pinned in view.
  */
 export const revealCurrentLink: Attachment<HTMLElement> = (element) => {
-  const link = element.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+  const link = element
+    .querySelector('.dx-nav__list [aria-current="page"]')
+    ?.getBoundingClientRect();
   if (link === undefined || link.height === 0) return;
   const frame = element.getBoundingClientRect();
   // Search covers the top of the frame and the dock covers the bottom.

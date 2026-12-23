@@ -1186,6 +1186,7 @@ test.describe('COR-2886 phone Runs', () => {
         .querySelector('li[data-run] .cinder-stacked-list-item__title')!
         .getBoundingClientRect();
       const outlet = document.querySelector('.weft-shell-outlet')!;
+      const outletFrame = outlet.getBoundingClientRect();
       const scroller = [outlet, document.documentElement].find(
         (element) => element.scrollHeight > element.clientHeight,
       );
@@ -1199,14 +1200,21 @@ test.describe('COR-2886 phone Runs', () => {
         left: list.left,
         right: list.right,
         width: window.innerWidth,
-        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        outletLeft: outletFrame.left,
+        outletRight: outletFrame.right,
+        outletContentRight: outletFrame.left + outlet.clientWidth,
+        overflow:
+          document.documentElement.scrollWidth > window.innerWidth ||
+          outlet.scrollWidth > outlet.clientWidth,
         headerGap: filter.top - header.bottom,
         listGap: list.top - filter.bottom,
       };
     });
     expect(layout.width).toBe(320);
     expect(layout.left).toBeCloseTo(0);
-    expect(layout.right).toBeCloseTo(layout.width);
+    expect(layout.outletLeft).toBeCloseTo(0);
+    expect(layout.outletRight).toBeCloseTo(layout.width);
+    expect(layout.right).toBeCloseTo(layout.outletContentRight);
     expect(layout.overflow).toBe(false);
     // Row text keeps the page's own edge, and the list scrolls to its last row instead of
     // fitting a fixed number of rows above the tab bar.

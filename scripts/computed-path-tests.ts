@@ -128,7 +128,10 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   {
     changed: [cinder(), CHAT, EDITOR],
     workspace: 'packages/component-tooling',
-    tests: ['packages/component-tooling/src/styles/border-tier-classification.test.ts'],
+    tests: [
+      'packages/component-tooling/src/styles/border-tier-classification.test.ts',
+      'packages/component-tooling/src/styles/border-tier-container-roots.test.ts',
+    ],
     reads: 'every component library source file by a path it computes',
   },
   {

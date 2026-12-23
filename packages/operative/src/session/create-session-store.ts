@@ -279,6 +279,12 @@ export function clipText(text: string, limit: number): string {
   return trimmed;
 }
 
+/** {@link clipText}, with an ellipsis in place of the last character when anything was cut. */
+function clipWithEllipsis(text: string, limit: number): string {
+  if (clipText(text, limit) === text.trim()) return text.trim();
+  return `${clipText(text, limit - 1).trimEnd()}…`;
+}
+
 /** The text of a visible message of `roles`, or `undefined` for a hidden or text-free one. */
 function visibleText(
   message: Message | undefined,
@@ -313,7 +319,7 @@ function describeConversation(history: ConversationHistory): {
   for (let index = ids.length - 1; index >= 0; index -= 1) {
     const text = visibleText(getOwn(messages, ids[index]), ['user', 'assistant']);
     if (text !== undefined) {
-      lastMessagePreview = clipText(text, PREVIEW_LIMIT);
+      lastMessagePreview = clipWithEllipsis(text, PREVIEW_LIMIT);
       break;
     }
   }

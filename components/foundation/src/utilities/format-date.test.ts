@@ -265,6 +265,8 @@ describe('formatTimeZoneLabel', () => {
     const date = Date.UTC(2026, 10, 2, 16, 46);
     expect(formatTimeZoneLabel(date, { timeZone: CENTRAL })).toBe('CST');
     expect(formatTimeZoneLabel(date, { timeZone: CENTRAL, style: 'long' })).toBe('Central time');
+    // UTC has no generic name, so its long form is not the bare offset "GMT+00:00".
+    expect(formatTimeZoneLabel(date, { timeZone: 'UTC', style: 'long' })).toBe('UTC');
   });
 
   test('follows daylight saving', () => {
