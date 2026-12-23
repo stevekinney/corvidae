@@ -8,7 +8,8 @@ import { parseWorkerRegistrationRequest } from '@lostgradient/backchannel/worker
 
 import { temporalRegistrationRequest } from './worker-contracts.test-support.ts';
 
-type Field = 'runtime.name' | 'runtime.version' | 'sdkVersion' | 'engine.taskQueue' | 'workerId';
+type Field =
+  'runtime.name' | 'runtime.version' | 'sdkVersion' | 'engine.taskQueue' | 'workerId' | 'activity';
 
 const textFields: readonly Field[] = [
   'runtime.name',
@@ -23,8 +24,10 @@ function registrationWith(field: Field, value: string) {
     sdkVersion: string;
     runtime: { name: string; version: string };
     engine: { taskQueue: string };
+    activities: string[];
   };
   if (field === 'workerId') request.workerId = value;
+  else if (field === 'activity') request.activities = [value];
   else if (field === 'sdkVersion') request.sdkVersion = value;
   else if (field === 'runtime.name') request.runtime.name = value;
   else if (field === 'runtime.version') request.runtime.version = value;
@@ -45,8 +48,23 @@ const embeddedSecrets = [
   'key=AKIAIOSFODNN7EXAMPLE',
   'w-AKIAIOSFODNN7EXAMPLE',
   'AKIAIOSFODNN7EXAMPLE',
+  'node sk-proj-abcDEFghiJKLmnoPQRst',
+  'node sk-or-v1-0123456789abcdef',
+  'node sk_live_51Habcdefghij0123',
+  'node pk_test_4eC39HqLyjWDarjtT1zdp7dc',
+  'node rk_live_abcdefghijklmnop',
+  'node sk-abcdefghijklmnopqrstuvwx',
+  'n Bearer abcdefghijklmnop',
 ];
-const embeddedPaths = ['node /Users/alice/bin/node', 'node ~/x', 'node ./x'];
+const embeddedPaths = [
+  'node /Users/alice/bin/node',
+  'node ~/x',
+  'node ./x',
+  'node@/Users/alice/bin',
+  'node //Users/alice',
+  '-C/Users/alice',
+  'run>/home/alice',
+];
 const otherShapes = [
   { value: 'w_ASIAIOSFODNN7EXAMPLE', code: 'secret_shaped' },
   { value: 'n ghp_fakefakefake0123456789', code: 'secret_shaped' },
@@ -110,6 +128,14 @@ describe('an ordinary value that looks close to a refused one', () => {
     'Node 24 (LTS)',
     'xoxo-service',
     'n ghp_short',
+    'checkout-sk-notifications-v2',
+    'notifications-pk-reconciliation-v2',
+    'orders/pk-verification-2',
+    'orders:/priority',
+    'team/home/alerts',
+    'Claude Basic gpt-4o-mini',
+    'Session token v2.0.1',
+    'Visual Basic 17.8.0',
   ];
   const ordinary = [
     ...textFields.flatMap((field) => ordinaryText.map((value) => ({ field, value }))),
@@ -118,7 +144,9 @@ describe('an ordinary value that looks close to a refused one', () => {
       'worker-ip-10-0-0-1.ec2.internal',
       'orders:host-7.us-east-1',
       'desk-sk-2',
+      'orders-sk-3f4e5d6c7b8a',
     ].map((value) => ({ field: 'workerId' as const, value })),
+    { field: 'activity' as const, value: 'payments:pk-reconciliation-v2' },
   ];
 
   test.each(ordinary)('parses $value in $field', ({ field, value }) => {

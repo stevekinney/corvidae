@@ -38,12 +38,24 @@ const SECRET_RUN = /[A-Za-z0-9+/_=-]{40,}/;
  * A `Bearer`, `Basic` or `Token` scheme after other text. The lookahead leaves what follows
  * unconsumed, so a scheme word there is still read.
  */
-const EMBEDDED_SCHEME = /(?<![A-Za-z0-9])(?:bearer|basic|token)\s+(?=([A-Za-z0-9._~+/=-]+))/gi;
+const EMBEDDED_SCHEME = /(?<![A-Za-z0-9])(bearer|basic|token)\s+(?=([A-Za-z0-9._~+/=-]+))/gi;
+/**
+ * Six or more unbroken letters and digits holding both. `Basic` and `token` are ordinary words, so
+ * a version or a model name after one (`17.8.0`, `gpt-4o-mini`) is not a credential.
+ */
+const MIXED_RUN = /(?<![A-Za-z0-9])(?=[A-Za-z0-9]{6})(?:[A-Za-z]+\d|\d+[A-Za-z])/;
 /** The runs a token can sit in. Each is maximal, so reading them all stays linear. */
 const TOKEN_RUN = /[A-Za-z0-9_-]+/g;
 /** A path after other text, at the start of a word or after punctuation that opens a value. */
 const EMBEDDED_PATH =
-  /(?<=[\s=:,;|([{<"'`])(?:\/(?=[^\s/])|~(?:[A-Za-z_][\w.-]*)?\/|\.{1,2}\/|[A-Za-z]:\/)/;
+  /(?<=[\s=:,;|([{<"'`])(?:~(?:[A-Za-z_][\w.-]*)?\/|\.{1,2}\/|[A-Za-z]:\/)|(?<=[\s=,;|([{<"'`])\/(?=[^\s/])/;
+/**
+ * A home directory after any separator, or after a one-letter flag (`-C/Users/alice`). A name
+ * before the `/` is a longer path or a Task Queue name (`team/home/alerts`).
+ */
+const EMBEDDED_HOME = /(?:^|[^A-Za-z0-9._-]|(?<![A-Za-z0-9])-[A-Za-z])\/(?:Users|home)\/(?=[^\s/])/;
+/** What follows `sk`, `pk` or `rk` in a key its vendor marked. */
+const VENDOR_MARKER = /ant-|proj-|svcacct-|admin-|or-v1-|live_|test_/y;
 
 /** One `-` or `_` separated part of a run, with what surrounds it. */
 type TokenSegment = Readonly<{
@@ -53,17 +65,21 @@ type TokenSegment = Readonly<{
   /** The length of everything after the part, without the separator that follows it. */
   restLength: number;
   restHasDigit: boolean;
-  restHasLongSegment: boolean;
+  /** Whether a later part is 16 or more long. */
+  restHasKeyLengthSegment: boolean;
+  vendorMarkerFollows: boolean;
 }>;
 
 /**
  * The credential shapes read inside other text. A prefix alone is ordinary there (`keys/pk-import`,
- * `eu-rk-1`), so what follows it must look like a key.
+ * `eu-rk-1`, `orders-sk-3f4e5d6c7b8a`), so what follows it must look like a key.
  */
 const EMBEDDED_TOKEN_SHAPES: ReadonlyArray<(segment: TokenSegment) => boolean> = [
   ({ text }) => /^A[KS]IA[A-Z0-9]{16}/.test(text),
   ({ text }) => text.startsWith('eyJ') && text.length >= 16,
-  (s) => /^(?:sk|pk|rk)$/.test(s.text) && s.restHasDigit && s.restHasLongSegment,
+  (s) =>
+    /^(?:sk|pk|rk)$/.test(s.text) &&
+    (s.next.length >= 20 || (s.vendorMarkerFollows && s.restHasKeyLengthSegment)),
   ({ text, next }) => /^gh[pousr]$/.test(text) && next.length >= 16,
   ({ text, previous, next }) => text === 'pat' && previous === 'github' && next.length >= 16,
   (s) => /^xox[abprs]$/.test(s.text) && s.restHasDigit && s.restLength >= 10,
@@ -78,29 +94,35 @@ function runHoldsToken(run: string): boolean {
   const parts = run.split(/[-_]/);
   let restLength = 0;
   let restHasDigit = false;
-  let restHasLongSegment = false;
+  let restHasKeyLengthSegment = false;
   for (let index = parts.length - 1; index >= 0; index -= 1) {
     const text = parts[index] ?? '';
+    // Where the text after this part's separator starts.
+    VENDOR_MARKER.lastIndex = run.length - restLength + 1;
     const segment: TokenSegment = {
       text,
       previous: parts[index - 1] ?? '',
       next: parts[index + 1] ?? '',
       restLength: Math.max(restLength - 1, 0),
       restHasDigit,
-      restHasLongSegment,
+      restHasKeyLengthSegment,
+      vendorMarkerFollows: VENDOR_MARKER.test(run),
     };
     if (EMBEDDED_TOKEN_SHAPES.some((matches) => matches(segment))) return true;
     restLength += text.length + 1;
     restHasDigit ||= /\d/.test(text);
-    restHasLongSegment ||= text.length >= 12;
+    restHasKeyLengthSegment ||= text.length >= 16;
   }
   return false;
 }
 
 /** Reports whether a credential sits inside other text, where it starts at a boundary. */
 function holdsEmbeddedSecret(value: string): boolean {
-  for (const [, credential = ''] of value.matchAll(EMBEDDED_SCHEME))
-    if (credential.length >= 6 && /\d/.test(credential)) return true;
+  for (const [, scheme = '', credential = ''] of value.matchAll(EMBEDDED_SCHEME)) {
+    // `Bearer` is hardly ever ordinary text, so anything long enough after it counts.
+    const isBearer = scheme.toLowerCase() === 'bearer';
+    if (isBearer ? credential.length >= 6 : MIXED_RUN.test(credential)) return true;
+  }
   for (const [run] of value.matchAll(TOKEN_RUN)) if (runHoldsToken(run)) return true;
   return false;
 }
@@ -125,7 +147,8 @@ function looksLikeLocalPath(value: string): boolean {
     /^[A-Za-z]:[\\/]/.test(value) ||
     value.includes('\\') ||
     value.includes('/..') ||
-    EMBEDDED_PATH.test(value)
+    EMBEDDED_PATH.test(value) ||
+    EMBEDDED_HOME.test(value)
   );
 }
 
