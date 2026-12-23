@@ -70,6 +70,13 @@ for (const { name, viewport, touch } of configurations) {
       );
       expect(overflow).toBe(true);
     });
+
+    test('a run’s chevron keeps its size beside a long duration', async ({ page }) => {
+      await page.goto(`${fixtureRoute('timeline')}&longTitle=1`, { waitUntil: 'load' });
+      const chevron = page.locator('.cinder-timeline-item__run svg');
+      await chevron.waitFor({ state: 'attached' });
+      expect(await chevron.evaluate((icon) => icon.getBoundingClientRect().width)).toBe(16);
+    });
   });
 }
 

@@ -106,6 +106,11 @@
     align-items: center;
   }
 
+  /* An icon at the end of a row keeps its size beside a long value. */
+  .cinder-stacked-list-item__trailing > svg {
+    flex: none;
+  }
+
   /*
    * The long-value defaults, so no page has to fix them one at a time. A title takes at most two
    * lines (one with titleLines=1) and ends in an ellipsis; an unbroken value such as an

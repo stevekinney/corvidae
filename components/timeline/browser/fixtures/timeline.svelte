@@ -53,6 +53,16 @@
       timestamp: '8:12 AM',
       title: 'Done',
     },
+    {
+      id: 'long-duration',
+      kind: 'run' as const,
+      href: '#long-duration',
+      datetime: '2026-05-23T13:20:00Z',
+      timestamp: '8:20 AM',
+      title: 'Done',
+      status: 'Done',
+      duration: '4 days, 23 hours, 59 minutes and 59 seconds',
+    },
   ];
 
   // Drawn only behind `?noTimestamp=1`: layers of a failure, none of which has a time. (a) is the
