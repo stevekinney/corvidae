@@ -96,7 +96,7 @@ async function chooseEvent(page: Page, search: string, name: string): Promise<vo
 
 async function fillWebhook(page: Page, url: string, name: string): Promise<void> {
   await page.getByLabel(copy.webhook.urlLabel).fill(url);
-  await page.getByLabel(copy.check.nameLabel, { exact: true }).fill(name);
+  await page.getByLabel(`${copy.check.nameLabel} Optional`, { exact: true }).fill(name);
 }
 
 test('/hooks/:hook: makes a hook in the editor, sends a test event to a receiver, and shows the delivery', async ({
@@ -309,7 +309,7 @@ test('limits a hook to one agent with Only for: it fires for that agent, and its
   await expect(subject.locator(`option[value="${TEXT_ECHO_AGENT_NAME}"]`)).toBeAttached();
   await subject.selectOption(TEXT_ECHO_AGENT_NAME);
   await page.getByLabel(copy.webhook.urlLabel).fill(receiverUrl);
-  await page.getByLabel(copy.check.nameLabel, { exact: true }).fill(name);
+  await page.getByLabel(`${copy.check.nameLabel} Optional`, { exact: true }).fill(name);
   await page.getByRole('button', { name: copy.check.create }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByTestId('hook-header')).toContainText('for the agent');
@@ -1140,7 +1140,7 @@ test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, k
     },
   });
   // Exact, because the "Name and save" step is a region whose label also contains the word.
-  const name = page.getByLabel(copy.check.nameLabel, { exact: true });
+  const name = page.getByLabel(`${copy.check.nameLabel} Optional`, { exact: true });
   await name.fill('A draft that must stay unsaved');
   const toggle = page.getByTestId('hook-header').getByRole('switch');
   await toggle.click();

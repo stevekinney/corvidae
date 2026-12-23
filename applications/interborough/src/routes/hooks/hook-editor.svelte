@@ -1285,6 +1285,7 @@
               <Input
                 id="ib-hook-name"
                 label={copy.check.nameLabel}
+                optional
                 description={copy.check.nameDescription}
                 {...nameError === undefined ? {} : { error: nameError }}
                 bind:value={form.name}

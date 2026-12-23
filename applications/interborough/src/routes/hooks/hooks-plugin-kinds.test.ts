@@ -322,7 +322,7 @@ describe('the configuration of a saved plugin hook when another revision is adop
     });
     await view.findByTestId('contributed-action');
     const name = (await view.findByLabelText(
-      HOOKS_COPY.editor.check.nameLabel,
+      `${HOOKS_COPY.editor.check.nameLabel} Optional`,
     )) as HTMLInputElement;
     await fireEvent.input(name, { target: { value: 'Renamed' } });
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));

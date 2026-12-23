@@ -278,6 +278,7 @@
           label={copy.maximumAttemptsLabel}
           description={copy.maximumAttemptsDescription}
           min={MINIMUM_ATTEMPTS}
+          required
           error={problems.attempts ?? ''}
           disabled={locked}
           readonly={busy}

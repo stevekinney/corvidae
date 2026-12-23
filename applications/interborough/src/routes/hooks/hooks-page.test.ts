@@ -32,6 +32,8 @@ afterEach(() => {
   stub = undefined;
 });
 
+/** The Name field's label as it is drawn: a hook needs no name, and its label says so. */
+const HOOK_NAME_LABEL = `${HOOKS_COPY.editor.check.nameLabel} Optional`;
 const MADE_SECRET = 'whsec_3f9a1c0d7e5b4a62c8d1e0f9';
 const REPLACED_SECRET = 'whsec_b7d2a9e4c1f8035d6e2a4b90';
 
@@ -774,7 +776,7 @@ describe('the hook editor', () => {
     await fireEvent.input(view.getByLabelText(HOOKS_COPY.editor.webhook.urlLabel), {
       target: { value: 'https://example.com/receive' },
     });
-    await fireEvent.input(view.getByLabelText(HOOKS_COPY.editor.check.nameLabel), {
+    await fireEvent.input(view.getByLabelText(HOOK_NAME_LABEL), {
       target: { value: 'Tell the receiver' },
     });
     // Until it is saved the Check step says the event it will watch, and that nothing watches yet.
@@ -1019,7 +1021,7 @@ describe('the hook editor', () => {
     expect(unknown?.disabled).toBe(true);
     expect(unknown?.textContent?.trim()).toBe(HOOKS_COPY.editor.onlyFor.unknownKind('team'));
 
-    await fireEvent.input(view.getByLabelText(HOOKS_COPY.editor.check.nameLabel), {
+    await fireEvent.input(view.getByLabelText(HOOK_NAME_LABEL), {
       target: { value: 'Renamed' },
     });
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));
@@ -1066,7 +1068,7 @@ describe('the hook editor', () => {
     // There is no field to type a secret into: the Bureau makes it.
     expect(view.container.querySelector('input[type="password"]')).toBeNull();
 
-    await fireEvent.input(view.getByLabelText(HOOKS_COPY.editor.check.nameLabel), {
+    await fireEvent.input(view.getByLabelText(HOOK_NAME_LABEL), {
       target: { value: 'Kept' },
     });
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));
@@ -1207,7 +1209,7 @@ describe('the hook editor', () => {
 
   test('says a hook changed since it was read, and reads it again, when its revision is stale', async () => {
     const { view, served } = open([hook('alpha')], { path: '/hooks/alpha' });
-    await view.findByLabelText(HOOKS_COPY.editor.check.nameLabel);
+    await view.findByLabelText(HOOK_NAME_LABEL);
     served.hooks[0]!.revision = 2;
 
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));
@@ -1218,9 +1220,7 @@ describe('the hook editor', () => {
 
   test('keeps what was typed, an address included, when the hook changed under a stale save, and reloads on request', async () => {
     const { view, served } = open([hook('alpha', { name: 'Old' })], { path: '/hooks/alpha' });
-    const name = (await view.findByLabelText(
-      HOOKS_COPY.editor.check.nameLabel,
-    )) as HTMLInputElement;
+    const name = (await view.findByLabelText(HOOK_NAME_LABEL)) as HTMLInputElement;
     await fireEvent.input(name, { target: { value: 'Mine' } });
     const address = view.getByLabelText(HOOKS_COPY.editor.webhook.urlLabel) as HTMLInputElement;
     await fireEvent.input(address, { target: { value: 'https://example.com/mine' } });
@@ -1248,9 +1248,7 @@ describe('the hook editor', () => {
 
   test('keeps what was typed when a window-focus refetch finds a newer revision, and updates an unedited form', async () => {
     const { view, served } = open([hook('alpha', { name: 'Old' })], { path: '/hooks/alpha' });
-    const name = (await view.findByLabelText(
-      HOOKS_COPY.editor.check.nameLabel,
-    )) as HTMLInputElement;
+    const name = (await view.findByLabelText(HOOK_NAME_LABEL)) as HTMLInputElement;
     const refocus = async () => {
       const reads = stub?.callsTo('bureau.hooks.get').length ?? 0;
       focusManager.setFocused(false);
@@ -1276,9 +1274,7 @@ describe('the hook editor', () => {
 
   test('its own save does not raise the warning, and the form follows the saved revision', async () => {
     const { view } = open([hook('alpha', { name: 'Old' })], { path: '/hooks/alpha' });
-    const name = (await view.findByLabelText(
-      HOOKS_COPY.editor.check.nameLabel,
-    )) as HTMLInputElement;
+    const name = (await view.findByLabelText(HOOK_NAME_LABEL)) as HTMLInputElement;
     await fireEvent.input(name, { target: { value: 'Mine' } });
 
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));
@@ -1304,7 +1300,7 @@ describe('the hook editor', () => {
       ],
       { path: '/hooks/alpha', workflows: [{ id: 'resting', state: 'ready', paused: true }] },
     );
-    await fireEvent.input(await view.findByLabelText(HOOKS_COPY.editor.check.nameLabel), {
+    await fireEvent.input(await view.findByLabelText(HOOK_NAME_LABEL), {
       target: { value: 'Renamed' },
     });
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));
@@ -1530,9 +1526,7 @@ describe('a saved hook’s header', () => {
 
   test('the switch saves alone: what was typed stays, and the next Save names the new revision', async () => {
     const { view } = open([named()], { path: '/hooks/alpha' });
-    const name = (await view.findByLabelText(
-      HOOKS_COPY.editor.check.nameLabel,
-    )) as HTMLInputElement;
+    const name = (await view.findByLabelText(HOOK_NAME_LABEL)) as HTMLInputElement;
     await fireEvent.input(name, { target: { value: 'Mine' } });
     const header = await view.findByTestId('hook-header');
     await fireEvent.click(within(header).getByRole('switch'));
@@ -1786,13 +1780,13 @@ describe('while the hook is read', () => {
 
     await view.findByRole('heading', { level: 1, name: HOOKS_COPY.editor.loadFailed });
     expect(view.getAllByText(HOOKS_COPY.editor.loadFailed)).toHaveLength(1);
-    expect(view.queryByLabelText(HOOKS_COPY.editor.check.nameLabel)).toBeNull();
+    expect(view.queryByLabelText(HOOK_NAME_LABEL)).toBeNull();
 
     const failedReads = stub?.callsTo('bureau.hooks.get').length ?? 0;
     delete refuse['bureau.hooks.get'];
     await fireEvent.click(view.getByRole('button', { name: RETRY_LABEL }));
 
-    await view.findByLabelText(HOOKS_COPY.editor.check.nameLabel);
+    await view.findByLabelText(HOOK_NAME_LABEL);
     expect(stub?.callsTo('bureau.hooks.get').length).toBeGreaterThan(failedReads);
   });
 
@@ -1867,7 +1861,7 @@ describe('when the Bureau refuses', () => {
       path: '/hooks/alpha',
       refuse: { 'bureau.hooks.update': new StubFault('EngineFailure', 500, 'It broke.') },
     });
-    await fireEvent.input(await view.findByLabelText(HOOKS_COPY.editor.check.nameLabel), {
+    await fireEvent.input(await view.findByLabelText(HOOK_NAME_LABEL), {
       target: { value: 'Renamed' },
     });
     await fireEvent.click(view.getByRole('button', { name: HOOKS_COPY.editor.check.save }));
@@ -2259,7 +2253,7 @@ describe('a hook’s delivery log', () => {
     expect(within(deliveries).getByRole('heading', { name: copy.heading })).not.toBeNull();
     expect(within(deliveries).queryByTestId('hook-delivery-list')).toBeNull();
     expect(within(deliveries).queryByRole('radio', { name: copy.failed })).toBeNull();
-    await view.findByLabelText(HOOKS_COPY.editor.check.nameLabel);
+    await view.findByLabelText(HOOK_NAME_LABEL);
   });
 
   test('says the log could not be read, and Try again reads the log alone, leaving the hook as it is', async () => {
@@ -2271,7 +2265,7 @@ describe('a hook’s delivery log', () => {
     await within(deliveries).findByText(copy.loadFailed.title);
     expect(deliveries.textContent).toContain(copy.loadFailed.answered(500));
     // The form beside it is untouched: the hook itself is on the page.
-    await view.findByLabelText(HOOKS_COPY.editor.check.nameLabel);
+    await view.findByLabelText(HOOK_NAME_LABEL);
     const logReads = stub?.callsTo('bureau.hooks.deliveries').length ?? 0;
     const hookReads = stub?.callsTo('bureau.hooks.get').length ?? 0;
 
