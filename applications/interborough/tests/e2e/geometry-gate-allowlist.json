@@ -149,37 +149,9 @@
   {
     "route": "/hooks/:hook",
     "width": 375,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.ib-hook-step__summary-text and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "span and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
     "subject": "button.cinder-dropdown-trigger[size=extra-small] and button.cinder-toggle"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "div.ib-hook-step__summary-text and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "span and button.cinder-button[size=small]"
   },
   {
     "route": "/hooks/:hook",

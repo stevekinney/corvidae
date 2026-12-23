@@ -182,7 +182,7 @@ describe('one instance as a row', () => {
       file,
     );
     expect(runLineTwo(waiting, context)).toBe(
-      'Workflow, You, waiting for the signal notes-approved, step 4 of 4',
+      'Workflow, You, waiting for the signal notes-approved, step\u00a04 of\u00a04',
     );
     expect(runLineTwo(waiting, { ...context, viewer: 'someone-else' })).toContain(
       'Started by hand',

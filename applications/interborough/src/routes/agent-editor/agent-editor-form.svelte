@@ -203,7 +203,6 @@
 <form
   id={AGENT_EDITOR_FORM_ID}
   class="weft-agent-form"
-  class:weft-agent-form--runtime={creating && runtimePicker !== undefined}
   aria-label={copy.formLabel}
   novalidate
   onsubmit={submit}
@@ -518,7 +517,8 @@
   {/if}
 
   {#if !editor.codex}
-    <FormSection heading={copy.sections.availability} columns={1}>
+    <!-- A new agent has three headings and a group of tools (S31), so its switch goes without one. -->
+    <FormSection {...creating ? {} : { heading: copy.sections.availability }} columns={1}>
       <div class="weft-agent-form__a2a">
         <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
         <p class="weft-agent-form__note">{copy.a2aDescription}</p>
@@ -590,11 +590,6 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     max-inline-size: 48rem;
-  }
-
-  /* More between sections than between the fields of one, so a heading belongs to what follows it. */
-  .weft-agent-form--runtime {
-    gap: var(--cinder-space-6);
   }
 
   .weft-agent-form__wide {

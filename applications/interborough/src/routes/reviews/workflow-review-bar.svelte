@@ -63,10 +63,7 @@
 </div>
 <!-- Cinder's docked bar (row 25q): it stays at the end of the pane as it scrolls, and below its own
      32rem the note takes the whole row and the buttons sit under it at the trailing edge. -->
-<DockedActionBar
-  label={REVIEWS_COPY.workflow.decisionLabel}
-  style="--cinder-docked-action-bar-inline-inset: 0px"
->
+<DockedActionBar label={REVIEWS_COPY.workflow.decisionLabel}>
   <p class="ib-review-detail__footer-note">{REVIEWS_COPY.workflow.footer}</p>
   {#snippet actions()}
     <Tooltip text={submitGate.title ?? ''}>

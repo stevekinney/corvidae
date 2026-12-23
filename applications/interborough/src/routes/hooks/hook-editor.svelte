@@ -1515,10 +1515,8 @@
     min-inline-size: 0;
   }
 
-  /* The button's own padding hangs past the column, so its word ends where the fields end. */
   .ib-hook-step__summary > :global(button) {
     flex: none;
-    margin-inline-end: calc(-1 * var(--cinder-space-3));
     white-space: nowrap;
   }
 
