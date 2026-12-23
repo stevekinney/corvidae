@@ -1211,6 +1211,7 @@ describe('Gemini provider cache token accounting', () => {
       completion: 20,
       total: 20,
       cacheReadTokens: 900,
+      unstated: ['prompt', 'total'],
     });
   });
 

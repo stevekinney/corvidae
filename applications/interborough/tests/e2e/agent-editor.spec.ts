@@ -1421,14 +1421,15 @@ test.describe('Codex agent editor', () => {
           await page.goto(`${origin}/agents`);
           const row = page.getByTestId('agents-available').locator(`[data-agent="${id}"]`);
           await expect(row.getByText(title, { exact: true })).toBeVisible();
-          await expect(row.getByText('Codex', { exact: true })).toBeVisible();
           if (width === 375) {
+            // A phone's row leaves what runs the agent to the agent's page.
             await row.click();
             await page
               .getByTestId('agent-header')
               .getByRole('link', { name: 'New chat', exact: true })
               .click();
           } else {
+            await expect(row.getByText('Codex', { exact: true })).toBeVisible();
             await row.getByTestId('agent-new-chat').click();
           }
           await expect(page).toHaveURL(

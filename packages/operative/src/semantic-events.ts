@@ -1,4 +1,8 @@
 import { SemanticEventSchema, type SemanticEvent } from '@lostgradient/backchannel/semantic-events';
+import {
+  SemanticEventV2Schema,
+  type SemanticEventV2,
+} from '@lostgradient/backchannel/semantic-events-v2';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import type { RuntimeServices } from '@lostgradient/lifecycle';
 
@@ -8,10 +12,19 @@ import type {
   OperativeEventEmitter,
   ToolSettledBubbleEvent,
 } from './events';
+import {
+  createModelObserver,
+  type SemanticRevision2Options,
+  type StepExecutionReader,
+} from './semantic-model-observations';
 
-/** Local observations share a delivery queue. Only `event` carries the Backchannel wire contract. */
+/**
+ * Local observations share a delivery queue. Only `event` and `event-v2` carry the Backchannel wire
+ * contract, in revision 1 and revision 2.
+ */
 export type SemanticExecutionObservation =
   | { readonly kind: 'event'; readonly event: SemanticEvent }
+  | { readonly kind: 'event-v2'; readonly event: SemanticEventV2 }
   | {
       readonly kind: 'cost';
       readonly streamId: string;
@@ -23,17 +36,47 @@ export type SemanticExecutionObservation =
     };
 
 const offerObservation = Symbol('offerSemanticObservation');
+const rejectObservation = Symbol('rejectSemanticObservation');
+const countUncommitted = Symbol('countUncommittedSemanticSteps');
+const trackPending = Symbol('trackPendingSemanticWork');
+
+/** Keeps the process open for work's deadlines while a `flush` waits on it, and lets it go after. */
+type HoldProcess = (held: boolean) => void;
 
 /** A bounded, asynchronous destination for semantic execution observations. */
 export interface SemanticEventExporter {
   /** Offers an observation to the exporter's queue. */
   [offerObservation](observation: SemanticExecutionObservation): void;
-  /** Waits for the current queue. Applications own this wait independently of the run. */
+  /** Counts an observation that was dropped before it could be offered. */
+  [rejectObservation](): void;
+  /** Counts saved steps whose successful call could not be confirmed and committed. */
+  [countUncommitted](steps: number): void;
+  /**
+   * Holds `flush` open until work that may still offer an observation has settled: a description
+   * under way, the execution read before it, or a settled run's commit.
+   */
+  [trackPending](work: Promise<unknown>, holdProcess: HoldProcess): void;
+  /**
+   * Waits for the observations still being built and for the queue. `close` ends the wait.
+   * Applications own this wait independently of the run.
+   */
   flush(): Promise<void>;
   /** Drops pending observations and signals the active write to stop. */
   close(): void;
-  /** Counts queued, delivered, dropped and failed observations. */
-  stats(): Readonly<{ pending: number; delivered: number; dropped: number; failed: number }>;
+  /**
+   * Counts queued, delivered, dropped and failed observations. `dropped` is the queue's: full or
+   * closed. `rejected` is an observation that was never built: the host gave no valid description, or
+   * a durable run could not name the call. `uncommitted` is a step with a successful call that no
+   * saved record confirmed: the read failed, the record was gone, or another process saved it.
+   */
+  stats(): Readonly<{
+    pending: number;
+    delivered: number;
+    dropped: number;
+    failed: number;
+    rejected: number;
+    uncommitted: number;
+  }>;
 }
 
 /** Queue capacity and destination for a semantic event exporter. */
@@ -62,6 +105,11 @@ export function createSemanticEventExporter({
   let delivered = 0;
   let dropped = 0;
   let failed = 0;
+  let rejected = 0;
+  let uncommitted = 0;
+  const pending = new Map<Promise<void>, HoldProcess>();
+  let flushers = 0;
+  const closed = Promise.withResolvers<void>();
 
   async function drain(): Promise<void> {
     while (!lifetime.signal.aborted) {
@@ -94,14 +142,52 @@ export function createSemanticEventExporter({
         queueMicrotask(() => void drain());
       }
     },
-    flush: () => flushing?.promise ?? Promise.resolve(),
+    [rejectObservation]() {
+      rejected += 1;
+    },
+    [countUncommitted](steps) {
+      uncommitted += steps;
+    },
+    [trackPending](work, holdProcess) {
+      // A store's error may hold private text; the counts above are all that leave.
+      const tracked: Promise<void> = work.then(
+        () => void pending.delete(tracked),
+        () => void pending.delete(tracked),
+      );
+      pending.set(tracked, holdProcess);
+      // Said either way: an observer a finished flush held has not been told it may let go.
+      holdProcess(flushers > 0 && !lifetime.signal.aborted);
+    },
+    async flush() {
+      // Work that settles may queue more writes, and a run may start more meanwhile.
+      const busy = () => pending.size > 0 || flushing !== undefined;
+      flushers += 1;
+      if (!lifetime.signal.aborted) for (const holdProcess of pending.values()) holdProcess(true);
+      try {
+        // Only `close` leaves work behind, and it lets that work go itself.
+        while (!lifetime.signal.aborted && busy()) {
+          await Promise.race([closed.promise, Promise.all([...pending.keys(), flushing?.promise])]);
+        }
+      } finally {
+        flushers -= 1;
+      }
+    },
     close() {
       lifetime.abort();
       dropped += queue.length;
       queue.length = 0;
       flushing?.resolve();
+      closed.resolve();
+      for (const holdProcess of pending.values()) holdProcess(false);
     },
-    stats: () => ({ pending: queue.length + Number(writing), delivered, dropped, failed }),
+    stats: () => ({
+      pending: queue.length + Number(writing),
+      delivered,
+      dropped,
+      failed,
+      rejected,
+      uncommitted,
+    }),
   };
 }
 
@@ -117,7 +203,17 @@ export interface SemanticEventOptions {
   readonly includeLabels?: boolean | undefined;
   /** Include locally priced usage observations. */
   readonly includeCost?: boolean | undefined;
+  /**
+   * Export wire revision 2, with the host's description of each provider call. Choose it only for a
+   * receiver that `selectSemanticEventRevision` answered 2 for. Omitted, events are revision 1.
+   */
+  readonly revision2?: SemanticRevision2Options | undefined;
 }
+
+/** Stops observing a run. `commit` restates what the steps the run saved are known to hold. */
+export type SemanticObservation = (() => void) & {
+  commit(readSavedSteps: () => Promise<readonly number[]>): void;
+};
 
 type SemanticPayload<Event = SemanticEvent> = Event extends SemanticEvent
   ? Pick<Event, 'kind' | 'observation'>
@@ -138,13 +234,24 @@ function tokenCount(value: number | undefined): number | undefined {
   return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
-/** Adapts this run's own live event stream into metadata-only observations. */
+/**
+ * Adapts this run's own live event stream into metadata-only observations. A durable run passes
+ * `readStepExecution`, which gives its revision 2 model calls an identity that survives a restart.
+ */
 export function observeSemanticExecution(
   emitter: Pick<OperativeEventEmitter, 'addEventListener'>,
   runId: string,
   runtime: RuntimeServices,
-  { scope, exporter, sessionId, includeLabels = false, includeCost = false }: SemanticEventOptions,
-): () => void {
+  {
+    scope,
+    exporter,
+    sessionId,
+    includeLabels = false,
+    includeCost = false,
+    revision2,
+  }: SemanticEventOptions,
+  readStepExecution?: StepExecutionReader,
+): SemanticObservation {
   const streamId = runtime.identifiers.next('semantic-stream');
   const run = { kind: 'agent-run', scope, id: runId } as const;
   const identity = {
@@ -165,18 +272,23 @@ export function observeSemanticExecution(
 
   function emit(observationId: string, payload: SemanticPayload): void {
     sequence += 1;
-    const result = SemanticEventSchema.safeParse({
+    const event = {
       ...payload,
-      version: 1,
       streamId,
       sequence,
       eventId: `${streamId}:${sequence}`,
       observationId,
       observedAt: runtime.clock.nowISO(),
-      phase: 'provisional',
+      phase: 'provisional' as const,
       identity,
-    });
-    if (result.success) exporter[offerObservation]({ kind: 'event', event: result.data });
+    };
+    if (revision2 === undefined) {
+      const result = SemanticEventSchema.safeParse({ ...event, version: 1 });
+      if (result.success) exporter[offerObservation]({ kind: 'event', event: result.data });
+    } else {
+      const result = SemanticEventV2Schema.safeParse({ ...event, version: 2 });
+      if (result.success) exporter[offerObservation]({ kind: 'event-v2', event: result.data });
+    }
   }
 
   function on<Type extends CombinedOperativeEventType>(
@@ -186,7 +298,32 @@ export function observeSemanticExecution(
     emitter.addEventListener(type, listener, { signal: subscription.signal });
   }
 
-  on('generate.started', ({ selection }) => {
+  // Revision 2 reports each provider call itself, retries included, rather than each generation.
+  const models =
+    revision2 === undefined
+      ? undefined
+      : createModelObserver(emitter, {
+          run: { scope, id: runId },
+          identity,
+          incarnation: streamId,
+          runtime,
+          options: revision2,
+          readStepExecution,
+          label,
+          offer: (event) => exporter[offerObservation]({ kind: 'event-v2', event }),
+          reject: () => exporter[rejectObservation](),
+          unconfirmed: (steps) => exporter[countUncommitted](steps),
+          pending: (work, holdProcess) => exporter[trackPending](work, holdProcess),
+        });
+
+  if (models !== undefined) on('step.started', ({ step }) => models.began(step));
+
+  on('generate.started', ({ step, selection }) => {
+    if (models !== undefined) {
+      const { provider, model } = selection?.effective ?? {};
+      models.select(step, label(provider), label(model));
+      return;
+    }
     generation += 1;
     // One dispatch: the identity is captured and redacted here, once, and every later phase of
     // this generation reads it back. A new start replaces an unfinished one, which stays visible
@@ -280,5 +417,16 @@ export function observeSemanticExecution(
       });
     });
   }
-  return () => subscription.abort();
+  return Object.assign(
+    () => {
+      subscription.abort();
+      models?.stop();
+    },
+    {
+      // The exporter tracks this, so its `flush` waits; the run never does.
+      commit: (readSavedSteps: () => Promise<readonly number[]>): void => {
+        void models?.commit(readSavedSteps);
+      },
+    },
+  );
 }

@@ -5,6 +5,7 @@ import {
   type ToolChoice,
   anthropicSamplingSupport,
   ProviderError,
+  unstatedCounts,
 } from '@lostgradient/operative/provider-kit';
 import { anthropicRows, resolveAnthropicEffort } from './anthropic-catalog.ts';
 import {
@@ -391,6 +392,7 @@ export function buildAnthropicUsage(
     prompt: usage.input_tokens ?? 0,
     completion: usage.output_tokens ?? 0,
     total: (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0),
+    ...unstatedCounts(usage.input_tokens, usage.output_tokens),
     ...(usage.cache_creation_input_tokens != null
       ? { cacheCreationTokens: usage.cache_creation_input_tokens }
       : {}),

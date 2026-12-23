@@ -580,7 +580,7 @@ function remoteRunResult(content: string, finishReason: 'stop-condition' | 'abor
     steps: [],
     content,
     parts: [],
-    usage: { prompt: 0, completion: 0, total: 0 },
+    usage: { prompt: 0, completion: 0, total: 0, unstated: ['prompt', 'completion', 'total'] },
     finishReason,
   };
 }

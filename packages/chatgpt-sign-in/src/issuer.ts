@@ -82,10 +82,15 @@ function form(fields: Record<string, string>): RequestInit {
   };
 }
 
-/** Posts a token request and returns the parsed success or the classified failure. */
+/**
+ * Posts a token request and returns the parsed success or the classified failure. A success hands
+ * `received` its refresh token before the rest is checked, so a caller can still revoke the token
+ * of a response it then rejects as malformed. The token is never part of an error.
+ */
 export async function postTokenRequest(
   fetchImplementation: FetchImplementation,
   fields: Record<string, string>,
+  received?: (refreshToken: string) => void,
 ): Promise<TokenResult> {
   let response: Response;
   try {
@@ -99,6 +104,10 @@ export async function postTokenRequest(
       ok: false,
       failure: { kind: 'issuer', status: response.status, code: errorCodeOf(body) },
     };
+  if (body !== null && typeof body === 'object' && Object.hasOwn(body, 'refresh_token')) {
+    const refreshToken = (body as Record<string, unknown>)['refresh_token'];
+    if (typeof refreshToken === 'string' && refreshToken !== '') received?.(refreshToken);
+  }
   return { ok: true, response: parseTokenResponse(body) };
 }
 
