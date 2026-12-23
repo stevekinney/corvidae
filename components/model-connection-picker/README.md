@@ -61,6 +61,29 @@ The list does not announce that an action is under way. The host says so, with `
 <WorkerList label="Workers" workers={shown} onAction={(workerId) => (pending = workerId)} />
 ```
 
+## Usage
+
+`@lostgradient/model-connection-picker/usage` presents one model call's or one period's usage: the billing source, where the sender says it ran, token counts, what was charged, the provider's quota and a budget. It fetches nothing, converts no event and works out no price or total. The host maps its own records to `UsageRecord`.
+
+```svelte
+<UsageBreakdown
+  label="Reply usage"
+  usage={{
+    billing: 'plan',
+    ranOn: 'worker',
+    tokens: {
+      input: { quality: 'measured', value: '18250' },
+      output: { quality: 'unknown' },
+    },
+    charge: { kind: 'covered-by-plan' },
+  }}
+/>
+```
+
+Counts are whole decimal strings or `bigint`, and amounts are decimal strings with a three-letter currency; none passes through `Number`. A value that is not canonical, such as a sign, an exponent, a leading zero or more than 100 decimal places, reads as unknown. A bar is drawn only for a stated share, or when what was used or what remains has the same unit and currency as a limit above zero.
+
+Give `status` as `delayed`, `empty` or `failed` when there is nothing to show, or to say so above figures the host still has. A replaced value is not announced; the host owns any live region.
+
 ## Commands
 
 ```bash
