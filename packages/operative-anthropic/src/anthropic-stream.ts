@@ -20,6 +20,7 @@ import {
   type StreamingGenerateFunction,
   type StreamingHandle,
   ToolCallParseError,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -498,6 +499,7 @@ function buildStreamUsage(state: StreamState): GenerateResponse['usage'] {
     prompt: state.inputTokens ?? 0,
     completion: state.outputTokens ?? 0,
     total: (state.inputTokens ?? 0) + (state.outputTokens ?? 0),
+    ...unstatedCounts(state.inputTokens, state.outputTokens),
     ...(state.cacheCreationTokens != null
       ? { cacheCreationTokens: state.cacheCreationTokens }
       : {}),

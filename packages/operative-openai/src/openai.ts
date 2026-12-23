@@ -15,6 +15,7 @@ import {
   ProviderError,
   resolveCommonParameters,
   ToolCallParseError,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -119,6 +120,7 @@ function buildOpenAIUsage(
     prompt: cachedTokens !== undefined ? Math.max(promptTokens - cachedTokens, 0) : promptTokens,
     completion: usage.completion_tokens ?? 0,
     total: usage.total_tokens ?? promptTokens + (usage.completion_tokens ?? 0),
+    ...unstatedCounts(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens),
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }

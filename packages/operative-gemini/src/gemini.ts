@@ -20,6 +20,7 @@ import {
   isProviderContractError,
   ProviderError,
   resolveCommonParameters,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -135,6 +136,12 @@ function buildGeminiUsage(usageMetadata: GeminiUsageMetadata): GenerateResponse[
     prompt: freshPromptTokens + toolUseTokens,
     completion: completionTokens,
     total: usageMetadata.totalTokenCount ?? promptTokens + toolUseTokens + completionTokens,
+    // Thinking and tool-use counts are absent when there was none, so neither is needed.
+    ...unstatedCounts(
+      usageMetadata.promptTokenCount,
+      usageMetadata.candidatesTokenCount,
+      usageMetadata.totalTokenCount,
+    ),
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }

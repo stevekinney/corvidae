@@ -1,4 +1,4 @@
-import type { TokenUsage } from '@lostgradient/operative/provider-kit';
+import { unstatedCounts, type TokenUsage } from '@lostgradient/operative/provider-kit';
 import type { OpenRouterUsage } from './openrouter-types.ts';
 
 function count(value: unknown): number | undefined {
@@ -25,6 +25,11 @@ export function buildOpenRouterUsage(usage: OpenRouterUsage): TokenUsage {
     prompt: cachedTokens === undefined ? promptTokens : Math.max(promptTokens - cachedTokens, 0),
     completion: completionTokens,
     total: count(usage.total_tokens) ?? promptTokens + completionTokens,
+    ...unstatedCounts(
+      count(usage.prompt_tokens),
+      count(usage.completion_tokens),
+      count(usage.total_tokens),
+    ),
     ...(cachedTokens === undefined ? {} : { cacheReadTokens: cachedTokens }),
     ...(cacheWriteTokens === undefined ? {} : { cacheCreationTokens: cacheWriteTokens }),
     ...(cost === undefined || cost < 0 ? {} : { reportedCost: cost }),
