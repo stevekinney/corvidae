@@ -631,7 +631,7 @@
       "kind": "family",
       "layer": 5,
       "components": ["command-palette"],
-      "dependencies": ["button", "command-menu", "foundation", "kbd"],
+      "dependencies": ["button", "command-menu", "foundation", "kbd", "spinner"],
       "modules": [
         "src/test/fixtures/command-palette-attach-fixture.svelte",
         "src/test/fixtures/command-palette-fixture.svelte",
@@ -916,6 +916,7 @@
         "src/api-contract.ts",
         "src/browser-source-array-helpers.test.ts",
         "src/components.test.ts",
+        "src/convention-structural-ast-test-helpers.test.ts",
         "src/convention-structural-ast-test-helpers.ts",
         "src/convention-structural-test-helpers.ts",
         "src/convention-substantive.slow.test.ts",
@@ -936,7 +937,6 @@
         "src/styles/accent-pressed-fill-wiring.test.ts",
         "src/styles/accent-stripe.test.ts",
         "src/styles/all.css",
-        "src/styles/border-tier-container-roots.test.ts",
         "src/styles/cascade-identity.test.ts",
         "src/styles/check-token-tab-size.test.ts",
         "src/styles/chip-entry.css",
@@ -987,6 +987,7 @@
         "src/test/fixtures/locale-provider-fixture.svelte",
         "src/test/fixtures/menu-bar-direction-fixture.svelte",
         "src/test/fixtures/panel-mount-fixture.svelte",
+        "src/test/fixtures/setting-row-theme-switch-fixture.svelte",
         "src/test/fixtures/slider-direction-fixture.svelte",
         "src/test/fixtures/slider-form-field-fixture.svelte",
         "src/test/fixtures/slider-header-value-fixture.svelte",
@@ -1308,6 +1309,7 @@
         "src/_internal/form-field-context.ts",
         "src/_internal/form-field-frame.svelte",
         "src/_internal/form-field-provider.svelte",
+        "src/_internal/form-value-input.svelte",
         "src/_internal/framed-surface-context.ts",
         "src/_internal/guidance-context.test.ts",
         "src/_internal/guidance-context.ts",
@@ -1377,6 +1379,8 @@
         "src/_internal/union-props.ts",
         "src/_internal/viewport-below.svelte.ts",
         "src/_internal/viewport-below.test.ts",
+        "src/_internal/zoned-time.test.ts",
+        "src/_internal/zoned-time.ts",
         "src/components/_internal/.gitkeep",
         "src/components/_internal/chart-data-table.css",
         "src/components/_internal/checkbox-indicator-shell.svelte",
@@ -2140,6 +2144,7 @@
       "dependencies": [
         "chip",
         "combobox",
+        "date-picker",
         "form-field",
         "foundation",
         "input",
@@ -2915,6 +2920,12 @@
     },
     {
       "file": "src/test/fixtures/panel-mount-fixture.svelte",
+      "from": "by-imports",
+      "to": "core",
+      "because": "no one family can mount everything it needs"
+    },
+    {
+      "file": "src/test/fixtures/setting-row-theme-switch-fixture.svelte",
       "from": "by-imports",
       "to": "core",
       "because": "no one family can mount everything it needs"
