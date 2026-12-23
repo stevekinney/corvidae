@@ -229,9 +229,18 @@ async function connectProvider(page: Page): Promise<{ readonly firstAnswer: Prom
   return { firstAnswer };
 }
 
-/** Stops intercepting once every request already being answered has its answer. */
+/**
+ * Stops intercepting once every request already being answered has its answer. `unrouteAll` alone
+ * does not: with no route left, Playwright stops intercepting as soon as the first of the answers
+ * in flight is done, and the others fail with "Route is already handled!". A route that matches
+ * nothing, added while `unrouteAll` waits, keeps interception on until they are all done.
+ */
 async function drainRoutes(page: Page): Promise<void> {
-  await page.unrouteAll({ behavior: 'wait' });
+  const matchesNothing = (): boolean => false;
+  const drained = page.unrouteAll({ behavior: 'wait' });
+  await page.route(matchesNothing, (route) => route.fallback());
+  await drained;
+  await page.unroute(matchesNothing);
 }
 
 /** Drain every intercepted request before Chromium aborts requests at the offline boundary. */
