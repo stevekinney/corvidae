@@ -424,6 +424,11 @@ export interface WorkflowRevisionLedger {
   ) => Promise<WorkflowRevisionRecord>;
   /** The recorded versions of `id`, oldest first. A record that cannot be read is skipped. */
   readonly list: (id: string) => Promise<readonly WorkflowRevisionRecord[]>;
+  /**
+   * COR-3422 — every version of `id`, oldest first, or `undefined` when one is missing or cannot
+   * be read, where {@link list} skips it.
+   */
+  readonly history: (id: string) => Promise<readonly WorkflowRevisionRecord[] | undefined>;
   /** The newest recorded version of `id`, or `undefined` when there is none. */
   readonly latest: (id: string) => Promise<WorkflowRevisionRecord | undefined>;
   /** Write `record` under its key, replacing what is there: for a seed that writes history. */
@@ -498,6 +503,18 @@ export function createWorkflowRevisionLedger(
     return records;
   }
 
+  async function history(id: string): Promise<WorkflowRevisionRecord[] | undefined> {
+    const records = await list(id);
+    let keys = 0;
+    for (const key of await store.list(`${WORKFLOW_REVISION_KEY_PREFIX}${id}:`)) {
+      const rest = key.slice(WORKFLOW_REVISION_KEY_PREFIX.length);
+      if (rest.slice(0, rest.lastIndexOf(':')) === id) keys += 1;
+    }
+    const whole =
+      keys === records.length && records.every((record, index) => record.ordinal === index);
+    return whole ? records : undefined;
+  }
+
   async function latest(id: string): Promise<WorkflowRevisionRecord | undefined> {
     const records = await list(id);
     return records.at(-1);
@@ -558,6 +575,7 @@ export function createWorkflowRevisionLedger(
       return recorded;
     },
     list,
+    history,
     latest,
     async put(record) {
       await store.set(workflowRevisionKey(record.id, record.ordinal), JSON.stringify(record));

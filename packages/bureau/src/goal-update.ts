@@ -76,6 +76,9 @@ export interface GoalUpdateDependencies {
     | undefined
     | Promise<{ readonly durable: boolean; readonly agentVersion: string } | undefined>;
   readonly clock: Pick<RuntimeServices['clock'], 'nowISO'>;
+  /** COR-3422 — records who changes a goal. Never rejects. */
+  readonly recordEdit?:
+    ((goalRunId: string, editedBy: string | undefined) => Promise<void>) | undefined;
 }
 
 /** What each refusal the store decides is answered with. */
@@ -264,6 +267,10 @@ export async function updateGoal(
   record: GoalState,
   request: BureauGoalUpdateRequest,
 ): Promise<BureauGoalUpdateOutcome> {
+  // COR-3422 — before every check below, so nothing is awaited between them and the write, and no
+  // attempt reads what changed without who changed it. A change then refused leaves them
+  // recorded, which only asks more of the goal's people.
+  await dependencies.recordEdit?.(record.goalRunId, request.editedBy);
   if (record.revision !== request.expectedRevision) {
     return { outcome: 'stale-revision', goal: record };
   }

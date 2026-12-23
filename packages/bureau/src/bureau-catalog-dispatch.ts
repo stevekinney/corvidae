@@ -29,7 +29,10 @@ import {
 
 import type { AgentDefinitions, AnyRunnableAgent, BureauAgentCatalog } from './agent-catalog';
 import { definitionDrift, describeDefinitionDrift, pinOf } from './agent-definition-pin';
+import { readFileAgentBinding } from './agent-file-catalog';
 import type { FileAgentRuntime } from './agent-file-runtime';
+import { combineContributions, type RunContributorStore } from './run-contributors';
+import type { AgentContributors, AgentDefinitionUse } from './run-definition-contributors';
 import type { SettledCatalogHandle } from './catalog-run-asset-release';
 import type { ChildTopologyStart } from './child-topology';
 import {
@@ -172,6 +175,16 @@ export interface CatalogDispatcherDependencies {
    * and settle it from the run's own end. Must not throw.
    */
   readonly trackSubordinateRun?: ((run: SubordinateRun) => void) | undefined;
+  /**
+   * COR-3422 — where each run dispatched here records who shaped it: the editors of its definition
+   * and the people of the run that started it. Absent, the runs read as not fully known.
+   */
+  readonly contributors?:
+    | {
+        readonly store: Pick<RunContributorStore, 'begin' | 'goalContribution'>;
+        readonly ofAgent: AgentContributors;
+      }
+    | undefined;
   /**
    * COR-1524 — what a run of a file-based agent needs: its snapshot recorded before it starts,
    * and its reference settled when it ends. Absent when the Bureau has no agent directory.
@@ -394,6 +407,7 @@ export function createCatalogDispatcher({
   configureDurableRun,
   trackSubordinateRun,
   fileAgents,
+  contributors,
 }: CatalogDispatcherDependencies): {
   planChildRun: (
     name: string,
@@ -418,6 +432,39 @@ export function createCatalogDispatcher({
    * the entry goes only when its last holder lets go.
    */
   const attributionHolders = new WeakMap<RunAttribution, number>();
+
+  /**
+   * COR-3422 — records who shaped run `runId`. Every run dispatched here was started by another
+   * run or a goal, so one whose origin does not say which has people who are not all known.
+   *
+   * Nothing waits for it: an await here would leave a launched run open to a cancellation that
+   * finds no workflow to cancel. The store has every read of the record wait for the write, and
+   * a record that could not be written reads as not fully known.
+   */
+  function recordContributors(
+    runId: string,
+    use: AgentDefinitionUse,
+    origin: StoredTaskOrigin | undefined,
+  ): void {
+    if (contributors === undefined) return;
+    const parentRunId = taskOriginParentOf(origin) ?? undefined;
+    if (parentRunId === undefined) {
+      void contributors.store.begin(runId, undefined);
+      return;
+    }
+    // A goal is not a run: its starter is kept under its own id, and copied here.
+    if (origin !== undefined && isTaskOrigin(origin) && origin.kind === 'goal') {
+      void contributors.store.begin(
+        runId,
+        Promise.all([
+          contributors.ofAgent(use, runId),
+          contributors.store.goalContribution(parentRunId),
+        ]).then((parts) => combineContributions(...parts)),
+      );
+      return;
+    }
+    void contributors.store.begin(runId, contributors.ofAgent(use, runId), parentRunId);
+  }
 
   /**
    * A workspace bureau needs dispatch-time authority from the agent's own resolver, so an agent
@@ -949,6 +996,14 @@ export function createCatalogDispatcher({
         // COR-1710: the grant the task started with, which its recovery offers again.
         ...(grant === undefined ? {} : { tools: grant }),
       };
+      // COR-3422 — the definition this execution built the run from, as the record below pins it.
+      let contributorUse: AgentDefinitionUse = {
+        agentName: name,
+        ...(fileBinding === undefined
+          ? {}
+          : { file: { hash: fileBinding.hash, revision: recoveryRecord.definitionRevision } }),
+        ...(agentPin === undefined ? {} : { pin: agentPin }),
+      };
       let claimLost = false;
       try {
         if (runIdOverride === undefined) {
@@ -1028,6 +1083,19 @@ export function createCatalogDispatcher({
           // COR-1868 — the task is whatever the winning claim says: a claim written before
           // the field existed is not one, and this execution does not make it one.
           storedTaskOrigin = claimed.taskOrigin;
+          const claimedPin = pinOf(claimed.agentPluginVersion, claimed.agentOverrideHash);
+          contributorUse = {
+            agentName: name,
+            ...(claimed.agentDefinitionHash === undefined
+              ? {}
+              : {
+                  file: {
+                    hash: claimed.agentDefinitionHash,
+                    revision: claimed.definitionRevision,
+                  },
+                }),
+            ...(claimedPin === undefined ? {} : { pin: claimedPin }),
+          };
           // COR-1524 — the claim's run began on a definition of a file agent that may since have
           // changed; this execution continues that run, so it is built from the claim's snapshot.
           let claimedAgent: AnyRunnableAgent & DefinitionResolvingAgentWithResolver = agent;
@@ -1067,6 +1135,9 @@ export function createCatalogDispatcher({
         workspaceContext,
         ownerOrLocal(principal),
       );
+      // COR-3422 — who shaped this run, before it can act. Only the execution that goes on to start
+      // the workflow records it, from the definition the run is pinned to: a continued claim's own.
+      recordContributors(runId, contributorUse, storedTaskOrigin);
       const activeRun = createActiveRun(
         resolvedOptions,
         {
@@ -1372,11 +1443,22 @@ export function createCatalogDispatcher({
     // process-local child's handle carries the same id `children` reports.
     context.runId = start.childRunId;
     const fileReference = beginDirectFileReference(agent, context.runId);
+    // COR-3422 — what the agent is, read with the agent that was just found.
+    const file = readFileAgentBinding(agent);
+    const pin = agentCatalog.definitionPin?.(start.agentName);
+    const use: AgentDefinitionUse = {
+      agentName: start.agentName,
+      ...(file === undefined
+        ? {}
+        : { file: { hash: file.hash, revision: readGenerationProfile(agent).revision } }),
+      ...(pin === undefined ? {} : { pin }),
+    };
     const direct = trackCatalogRun(
       settleDirectFileReference(
         createDeferredAgentRun(
-          () =>
-            resolveInvariantComposedAgent(
+          async () => {
+            recordContributors(start.childRunId, use, start.taskOrigin);
+            return resolveInvariantComposedAgent(
               start.agentName,
               start.input,
               context,
@@ -1385,7 +1467,8 @@ export function createCatalogDispatcher({
               observeRunEvents,
               fileReference,
               start.workspaceAuthority,
-            ),
+            );
+          },
           start.input,
           context,
           start.agentName,

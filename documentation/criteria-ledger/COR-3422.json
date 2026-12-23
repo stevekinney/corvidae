@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3422",
+  "branch": "steve/cor-3422-run-contributors",
+  "checkedAt": "4721e15150f1e3d926da85ef563dda3d46de8f7c",
+  "briefVersion": "2ef720909be9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Bureau start and change paths covered in run-contributors-changes.test.ts and run-contributors-bureau.test.ts; per coordinator decisions, relayed Weft calls are a COR-3235 requirement and steering is a documented limit"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "barrier tests edit between resolution and record for code and file agents, workflow, hook delivery and schedule fire; pin guards removed once to see them fail"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "recovery test reads the stored record as the newer version answers; a failed write leaves the run not fully known (change accepted by the coordinator)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "agent-run editor resolves to that run's people, gone reads unknown (Bureau test); self-referring editor reads unknown (store test)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "golden vectors and strict parse cases in run-contributors.test.ts; restart, failed write, bad stored values and legacy delivery in the Bureau tests"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "JSON-RPC task and run answers identical with and without the record; hook delivery views and event feed stripped of the editor; no route or operation reaches contributorsOf"
+    }
+  ]
+}

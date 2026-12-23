@@ -303,6 +303,7 @@ describe('session input delivery gate (COR-1476)', () => {
       mailbox,
       deliveryStore: fixture.deliveryStore,
       isOwnerLive: () => Promise.resolve(true),
+      recordSender: () => Promise.resolve(),
       now: () => START,
     });
   }
