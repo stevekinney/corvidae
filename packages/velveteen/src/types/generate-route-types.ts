@@ -105,6 +105,7 @@ function declarations(
   return `${marker}
 import type { RequestEvent as RuntimeRequestEvent, ServerLoadEvent as RuntimeServerLoadEvent } from ${JSON.stringify(importPath(file, resolve(import.meta.dir, "../server/types.ts")))};
 import type { UniversalLoadEvent } from ${JSON.stringify(importPath(file, resolve(import.meta.dir, "../data/contract.ts")))};
+import type { LayoutMetadata as RuntimeLayoutMetadata, PageMetadata as RuntimePageMetadata } from ${JSON.stringify(importPath(file, resolve(import.meta.dir, "../data/metadata.ts")))};
 import type { ActionFailure } from ${JSON.stringify(importPath(file, resolve(import.meta.dir, "../actions/server.ts")))};
 type LoadData<Module, Fallback = {}> = Module extends { load: (...arguments_: never[]) => infer Result } ? Awaited<Result> extends Record<string, unknown> ? Awaited<Result> : {} : Fallback;
 type Merge<Parent, Child> = Omit<Parent, keyof Child> & Child;
@@ -134,6 +135,8 @@ type ActionResult = Record<string, unknown> | ActionFailure<Record<string, unkno
 export type Action = (event: RequestEvent) => ActionResult | Promise<ActionResult>;
 export type Actions = Record<string, Action>;
 export type ActionData = ActionOutput<${actionModule}>;
+export type PageMetadata = RuntimePageMetadata<PageData, RouteParams>;
+export type LayoutMetadata = RuntimeLayoutMetadata<LayoutData, LayoutParams>;
 export type PageProps = { params: RouteParams; data: PageData; form: ActionData | null };
 export type LayoutProps = { params: LayoutParams; data: LayoutData; children: import("svelte").Snippet };
 `;

@@ -436,9 +436,7 @@ describe('starting a run', () => {
     await waitFor(() => expect(root.querySelector('[data-run="agent-run-1"]')).not.toBeNull());
     const row = root.querySelector('[data-run="agent-run-1"]') as HTMLElement;
     // Line two is the Runs list's: the kind of run first, then the agent that called it.
-    expect(row.textContent).toContain(
-      `${TASK_COPY.list.kinds['agent-run']}${TASK_COPY.list.separator}Journey author`,
-    );
+    expect(row.textContent).toContain(`${TASK_COPY.list.kinds['agent-run']} Journey author`);
     expect(row.textContent).not.toContain('agent-run,');
     expect(row.querySelector('a')?.getAttribute('href')).toBe('/workflows/digest/runs/agent-run-1');
   });

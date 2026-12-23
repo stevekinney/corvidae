@@ -175,13 +175,6 @@
     "subject": "section.ib-hook-step at 9px"
   },
   {
-    "route": "/runs",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__line-two and div.cinder-stacked-list-item__trailing"
-  },
-  {
     "route": "/settings",
     "width": 375,
     "pointer": "touch",

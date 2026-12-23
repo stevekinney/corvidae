@@ -442,8 +442,8 @@ describe('the order of the actions (row 03c)', () => {
 });
 
 describe('what a waiting row says after its sentence (rows 03c, 03g)', () => {
-  test('an approval is "Approval, waiting" and a question is "Question"', () => {
-    expect(waitingMeta(waitingItem({ kind: 'approval' }))).toBe('Approval, waiting');
+  test('an approval is "Approval" and a question is "Question"', () => {
+    expect(waitingMeta(waitingItem({ kind: 'approval' }))).toBe('Approval');
     expect(waitingMeta(waitingItem({ kind: 'question' }))).toBe('Question');
   });
 });
@@ -547,17 +547,19 @@ describe('runs (row 03g)', () => {
       status: 'input-required' as const,
       waiting: 'approval' as const,
     };
-    expect(runMeta(run, 'Tool runner')).toBe('Tool runner, waiting for approval');
-    expect(runMeta({ ...run, waiting: 'answer' }, 'Tool runner')).toBe(
-      'Tool runner, waiting for your answer',
-    );
-    expect(runMeta({ ...run, status: 'completed', waiting: null }, 'Tool runner')).toBe(
-      'Tool runner, done',
-    );
+    expect(runMeta(run, 'Tool runner')).toEqual(['Tool runner', 'waiting for approval']);
+    expect(runMeta({ ...run, waiting: 'answer' }, 'Tool runner')).toEqual([
+      'Tool runner',
+      'waiting for your answer',
+    ]);
+    expect(runMeta({ ...run, status: 'completed', waiting: null }, 'Tool runner')).toEqual([
+      'Tool runner',
+      'done',
+    ]);
     expect(
       runMeta({ ...run, title: 'Tool runner', status: 'canceled', waiting: null }, 'Tool runner'),
-    ).toBe('canceled');
-    expect(runMeta({ ...run, agentName: null }, undefined)).toBe('waiting for approval');
+    ).toEqual(['canceled']);
+    expect(runMeta({ ...run, agentName: null }, undefined)).toEqual(['waiting for approval']);
   });
 
   test('a run that waits for an answer says so, and one that is over waits for nothing', () => {

@@ -127,8 +127,8 @@ export interface AttentionRow {
   readonly key: string;
   /** The sentence that says what is wrong. */
   readonly title: string;
-  /** The line under it: a reading, or where it comes from. */
-  readonly detail: string | undefined;
+  /** The facts on the line under it: a reading, or where it comes from. */
+  readonly facts: readonly string[];
   /** The button: its words and the page it opens. */
   readonly action: { readonly label: string; readonly href: string };
 }
@@ -265,13 +265,13 @@ export function attentionRows(
             ? undefined
             : agentLabel(schedule.agentName, context.agents);
         const cadence = schedule === undefined ? undefined : viewerCadence(schedule, zone);
-        const detail = [copy.missedRuns.kind, agent, cadence]
-          .filter((part): part is string => part !== undefined)
-          .join(', ');
+        const facts = [copy.missedRuns.kind, agent, cadence].filter(
+          (part): part is string => part !== undefined,
+        );
         return {
           key,
           title: copy.missedRuns.title(name, item.count, dayOf(item.since, zone)),
-          detail,
+          facts,
           action: { label: copy.missedRuns.action, href: scheduleDetailPath(item.scheduleId) },
         };
       }
@@ -283,7 +283,7 @@ export function attentionRows(
         return {
           key,
           title: copy.hookFailed.title(item.hookName ?? copy.hookFailed.unnamed, item.gaveUp),
-          detail: reason,
+          facts: reason === undefined ? [] : [reason],
           action: { label: copy.hookFailed.action, href: hookPath(item.hookId) },
         };
       }
@@ -291,14 +291,14 @@ export function attentionRows(
         return {
           key,
           title: copy.pluginNotLoaded.title(item.plugin),
-          detail: item.problems.length === 0 ? undefined : item.problems.join(', '),
+          facts: item.problems.length === 0 ? [] : [item.problems.join(', ')],
           action: { label: copy.pluginNotLoaded.action, href: '/settings/plugins' },
         };
       case 'no-provider':
         return {
           key,
           title: copy.noProvider.title,
-          detail: copy.noProvider.detail,
+          facts: [copy.noProvider.detail],
           action: { label: copy.noProvider.action, href: '/settings/models' },
         };
     }
@@ -313,28 +313,28 @@ function alertRow(key: string, alert: Extract<AttentionItem, { kind: 'alert' }>)
       return {
         key,
         title: copy.storage.title,
-        detail: copy.storage.detail(formatBytes(alert.currentValue)),
+        facts: [copy.storage.detail(formatBytes(alert.currentValue))],
         action: { label: copy.storage.action, href: '/health/storage' },
       };
     case 'workflow.failure_rate':
       return {
         key,
         title: copy.failureRate.title,
-        detail: copy.failureRate.detail(`${(alert.currentValue * 100).toFixed(1)}%`),
+        facts: [copy.failureRate.detail(`${(alert.currentValue * 100).toFixed(1)}%`)],
         action: { label: copy.failureRate.action, href: '/health' },
       };
     case 'activity.p99_duration':
       return {
         key,
         title: copy.slowSteps.title,
-        detail: copy.slowSteps.detail(formatDuration(alert.currentValue)),
+        facts: [copy.slowSteps.detail(formatDuration(alert.currentValue))],
         action: { label: copy.slowSteps.action, href: '/health' },
       };
     default:
       return {
         key,
         title: copy.otherAlert.title(alert.metric),
-        detail: undefined,
+        facts: [],
         action: { label: copy.otherAlert.action, href: '/health' },
       };
   }
@@ -408,12 +408,10 @@ export interface RunningRow {
   /** What the run is: the schedule's name, the chat's title, or the agent that runs. */
   readonly title: string;
   /**
-   * Line two: the status word, then what started it, which agent runs, and when it started, joined
-   * by commas ("Running, Schedule, Assistant, started 10:44 AM").
+   * Line two after the status word: what started it, which agent runs, and when it started
+   * ("Schedule", "Assistant", "started 10:44 AM").
    */
-  readonly line: string;
-  /** Line two after the status word, which the row draws as a dot and its word before this. */
-  readonly detail: string;
+  readonly facts: readonly string[];
   /** The run's page, which "View run" opens. */
   readonly href: string;
 }
@@ -452,7 +450,7 @@ export function runningRows(tasks: readonly TaskView[], context: RunningContext)
         agent,
       ].find((candidate) => candidate !== undefined && candidate !== null && candidate !== '') ??
       copy.untitled;
-    const parts = [
+    const facts = [
       origin.kind === 'none' ? undefined : copy.startedBy[origin.kind],
       agent,
       copy.startedAt(rowTime(run.startedAt, context.now, zone)),
@@ -460,8 +458,7 @@ export function runningRows(tasks: readonly TaskView[], context: RunningContext)
     return {
       key: run.id,
       title,
-      line: `${copy.status}, ${parts.join(', ')}`,
-      detail: parts.join(', '),
+      facts,
       href: workflowDetailPath(run.id),
     };
   });
