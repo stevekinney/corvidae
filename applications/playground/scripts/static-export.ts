@@ -545,15 +545,16 @@ export async function runStaticExport(
     join(outputDirectory, 'robots.txt'),
     `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`,
   );
-  // Cloudflare reads this file and never serves it, so it is not a rendered URL.
-  await writeFile(
-    join(outputDirectory, '_headers'),
-    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration)),
-  );
   context.rendered.add('/sitemap.xml');
   context.rendered.add('/robots.txt');
 
-  const { fingerprintedUrlBySourceUrl } = await fingerprintStaticAssets(outputDirectory);
+  const { fingerprintedUrlBySourceUrl, assetDirectory } =
+    await fingerprintStaticAssets(outputDirectory);
+  // Cloudflare reads this file and never serves it, so it is not a rendered URL.
+  await writeFile(
+    join(outputDirectory, '_headers'),
+    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration), assetDirectory),
+  );
   for (const [sourceUrl, fingerprintedUrl] of fingerprintedUrlBySourceUrl) {
     context.rendered.delete(sourceUrl);
     context.rendered.add(fingerprintedUrl);
