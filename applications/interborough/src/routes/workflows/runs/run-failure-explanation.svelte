@@ -67,9 +67,11 @@
   interface StackPart {
     readonly text: string;
     readonly isLocation: boolean;
+    /** The bracket straight after a location, when it ends the frame's line. */
+    readonly close?: string;
   }
 
-  const STACK_LOCATION = /[A-Za-z0-9_.-]+\.(?:[cm]?[jt]sx?):\d+:\d+/g;
+  const STACK_LOCATION = /([A-Za-z0-9_.-]+\.(?:[cm]?[jt]sx?):\d+:\d+)(\)(?=\n|$))?/g;
 
   /** Keeps each sanitized file and coordinate token whole while preserving every stack character. */
   function stackParts(stack: string): StackPart[] {
@@ -78,7 +80,7 @@
     for (const match of stack.matchAll(STACK_LOCATION)) {
       const index = match.index ?? 0;
       if (index > end) parts.push({ text: stack.slice(end, index), isLocation: false });
-      parts.push({ text: match[0], isLocation: true });
+      parts.push({ text: match[1] ?? '', isLocation: true, close: match[2] ?? '' });
       end = index + match[0].length;
     }
     if (end < stack.length) parts.push({ text: stack.slice(end), isLocation: false });
@@ -269,9 +271,10 @@
         role="region"
         aria-label={copy.inBlock.errorDetails}
         tabindex="0">{#each safeStackParts as part, index (index)}{#if part.isLocation}<wbr /><span
-              class="ib-run-failure-explanation__stack-location"
-              data-stack-location
-              data-testid="stack-location">{part.text}</span
+              class="ib-run-failure-explanation__stack-frame-end"
+              ><span data-stack-location data-testid="stack-location">{part.text}</span><span
+                class="ib-run-failure-explanation__stack-close">{part.close}</span
+              ></span
             >{:else}{part.text}{/if}{/each}</pre>
     </Collapsible>
   {/if}
@@ -282,11 +285,22 @@
      spaces first, and only a run with no space in it (the engine's JSON) breaks inside itself, so
      nothing is cut off at the block's edge and nothing needs a sideways scroll. */
   .ib-run-failure-explanation__stack {
+    position: relative;
     overflow-wrap: anywhere;
     word-break: normal;
   }
 
-  .ib-run-failure-explanation__stack-location {
-    white-space: nowrap;
+  /* A location is one box: it moves to the next line whole when it fits one, and breaks inside
+     itself only when it is wider than the block, as it is at a large text size. */
+  .ib-run-failure-explanation__stack-frame-end {
+    display: inline-block;
+    max-inline-size: 100%;
+    vertical-align: top;
+  }
+
+  /* A location that fills its line leaves no room for the bracket after it. The bracket takes no
+     room, so it hangs into the padding beside the text instead of starting a line of its own. */
+  .ib-run-failure-explanation__stack-close {
+    position: absolute;
   }
 </style>

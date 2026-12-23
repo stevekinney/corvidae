@@ -460,8 +460,8 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
 
     const stack = alert.locator('[data-explanation="stack"]');
     await expect(stack).toBeVisible();
-    await expect(stack).toHaveCSS('border-top-width', '1px');
-    await expect(stack).toHaveCSS('border-top-style', 'solid');
+    // On a phone the stack is flat text on the card, not a box inside the card.
+    await expect(stack).toHaveCSS('border-top-width', '0px');
     const stackText = await stack.textContent();
     expect(stackText).toContain('GitHub didn’t answer');
     expect(stackText).toContain(SAFE_FAILURE_FRAME);
@@ -472,11 +472,23 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     });
     await expect(location).toHaveText('workflow-agent-step.ts:56:23');
     const geometry = await location.evaluate((element) => {
-      const stack = element.parentElement;
-      if (stack === null) throw new Error('Missing the stack scroll region.');
+      const stack = element.closest('[data-explanation="stack"]');
+      const card = stack?.closest('[data-testid="run-step-failure"]');
+      if (stack == null || card == null) throw new Error('Missing the stack scroll region.');
       const locationRect = element.getBoundingClientRect();
       const stackRect = stack.getBoundingClientRect();
+      const cardRight = card.getBoundingClientRect().right;
+      const strandedBrackets = [...stack.querySelectorAll('[data-stack-location]')].filter(
+        (part) => {
+          const close = part.nextElementSibling?.getBoundingClientRect();
+          const line = [...part.getClientRects()].at(-1);
+          return close === undefined || line === undefined || close.right > cardRight
+            ? true
+            : close.width > 0 && close.top > line.top + line.height / 2;
+        },
+      ).length;
       return {
+        strandedBrackets,
         lineTops: [...new Set([...element.getClientRects()].map((rect) => rect.top))],
         pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         stackOverflows: stack.scrollWidth > stack.clientWidth,
@@ -486,6 +498,8 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
       };
     });
     expect(geometry.lineTops).toHaveLength(1);
+    // A location that fills its line keeps its bracket beside it, inside the card.
+    expect(geometry.strandedBrackets).toBe(0);
     expect(geometry.pageOverflows).toBe(false);
     // Nothing is cut off at the block's edge: a run with no space in it wraps inside itself.
     expect(geometry.stackOverflows).toBe(false);
