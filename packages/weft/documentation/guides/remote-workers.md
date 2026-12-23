@@ -15,7 +15,7 @@ An installed consumer imports both classes from `@lostgradient/weft` or `@lostgr
 | source tarball | Node | not loaded | does not load: `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` | does not load: `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` |
 | source tarball | Bun | v8 | completes a task | completes a task |
 
-The source tarball exports TypeScript, which Node does not load from `node_modules`, so it works only under Bun. It isn't the npm release, which ships compiled JavaScript. `packages/weft` also cannot be packed as it stands, because its manifest has no `version`; the test gives a copy of it one first. In every run the server ran under Bun, from the same artifact as the worker.
+The source tarball exports TypeScript, which Node does not load from `node_modules`, so it works only under Bun. It isn't the npm release, which ships compiled JavaScript. `packages/weft` also cannot be packed as it stands, because its manifest has no `version`; the test gives copies of it and of its workspace dependencies one first. In every run the server ran under Bun, from the same artifact as the worker.
 
 - **Transports**: `RemoteWorker` uses a WebSocket, and `LongPollWorker` uses HTTP long-polling.
 - **Wire version**: v8 of the [wire protocol](../reference/remote-worker-protocol.md).

@@ -348,6 +348,7 @@ describe('installed Weft remote Workers', () => {
       cwd: join(repository, 'packages/weft'),
     });
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr.toString()).toContain('version');
+    // A version on this manifest alone changes the refusal to one about its dependencies.
+    expect(result.stderr.toString()).toContain('package.json must have `name` and `version`');
   });
 });
