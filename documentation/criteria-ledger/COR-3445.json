@@ -1,9 +1,9 @@
 {
   "issue": "COR-3445",
   "branch": "steve/cor-3445-revoke-dropped-tokens",
-  "checkedAt": "6ffae22524b4bee29f215b6e00c624d8e3e09712",
+  "checkedAt": "3adced67d3f6ba79c2e918469ab217a500e9a045",
   "briefVersion": "928d485d6f1c",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "dropped-tokens.test.ts, the three held-renewal groups, and dropped-token-schedules.slow.test.ts, exit 0. A held renewal is sent with a replaced sign-in only when it is that sign-in's. Accepted limits, in the README, only with an issuer that hands one token to two code exchanges: saved between the two reads, back under a new identity token a late renewal takes for another, or spent by a renewal not yet saved"
+      "evidence": "dropped-tokens.test.ts, the held-renewal groups, and dropped-token-schedules.slow.test.ts, exit 0. A held renewal is sent with a replaced sign-in only when it is that sign-in's; an earlier sign-in's is let go once a save lands and judged by a read. Accepted limits, in the README, only with an issuer that hands one token to two code exchanges: saved between the two reads, back under a new identity token a late renewal takes for another, or spent by a renewal not yet saved"
     },
     {
       "id": "AC4",
