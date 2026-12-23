@@ -40,7 +40,7 @@ Set these CSS custom properties on the card, or on an ancestor, to change the ti
 - `--cinder-article-card-title-font-family`: the font, `inherit` by default, so the card's sans font. Only the title reads it.
 - `--cinder-article-card-title-font-size`: the size, `var(--cinder-text-xl)` by default, or `clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl))` when featured. A `cqi` in your value resolves against the card's width.
 - `--cinder-article-card-title-font-weight`: the weight, `var(--cinder-font-semibold)` by default.
-- `--cinder-article-card-title-letter-spacing`: the letter spacing, `inherit` by default.
+- `--cinder-article-card-title-letter-spacing`: the letter spacing, `revert-layer` by default: the base styles' heading spacing when they are loaded, and otherwise inherited.
 - `--cinder-article-card-title-line-height`: the line height, `var(--cinder-leading-tight)` by default.
 
 `date` is an ISO date or date-time string. It is written with `Intl.DateTimeFormat` in the `locale` prop, the surrounding locale context or `en-US`, in that order. A date-only string is read in UTC so the day never shifts; pass `timeZone` to choose another zone. A value that does not parse draws nothing. `readingTime` is a string you write, such as "6 min read", and is never computed.

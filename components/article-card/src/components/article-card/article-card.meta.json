@@ -50,7 +50,7 @@
     },
     {
       "name": "--cinder-article-card-title-letter-spacing",
-      "description": "The title's letter spacing (default: inherit)."
+      "description": "The title's letter spacing (default: revert-layer, so the base styles' heading spacing, or inherited without them)."
     },
     {
       "name": "--cinder-article-card-title-line-height",

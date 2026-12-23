@@ -357,7 +357,7 @@ describe('ArticleCard title settings', () => {
       'font-family: var(--cinder-article-card-title-font-family, inherit);',
       'font-size: var(--cinder-article-card-title-font-size, var(--cinder-text-xl));',
       'font-weight: var(--cinder-article-card-title-font-weight, var(--cinder-font-semibold));',
-      'letter-spacing: var(--cinder-article-card-title-letter-spacing, inherit);',
+      'letter-spacing: var(--cinder-article-card-title-letter-spacing, revert-layer);',
       'line-height: var(--cinder-article-card-title-line-height, var(--cinder-leading-tight));',
     ]) {
       expect(title).toContain(declaration);

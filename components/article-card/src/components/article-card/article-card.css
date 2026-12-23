@@ -68,7 +68,8 @@
     font-family: var(--cinder-article-card-title-font-family, inherit);
     font-size: var(--cinder-article-card-title-font-size, var(--cinder-text-xl));
     font-weight: var(--cinder-article-card-title-font-weight, var(--cinder-font-semibold));
-    letter-spacing: var(--cinder-article-card-title-letter-spacing, inherit);
+    /* Unset, `revert-layer` leaves the spacing the foundation's heading rule gives, when it loads. */
+    letter-spacing: var(--cinder-article-card-title-letter-spacing, revert-layer);
     line-height: var(--cinder-article-card-title-line-height, var(--cinder-leading-tight));
     /* Balanced, a two-line title shrank to about half the body's measure and left a blank band
        beside it; `pretty` fills the line and only avoids a one-word last line (round four). */

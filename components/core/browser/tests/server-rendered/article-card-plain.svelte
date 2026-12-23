@@ -41,4 +41,6 @@
     excerpt="A post with no date."
     data-testid="undated"
   />
+  <!-- A bare heading, which only the foundation styles give a letter spacing. -->
+  <h3 data-testid="base-heading">Base heading</h3>
 </div>

@@ -39,7 +39,14 @@ test.beforeAll(async () => {
   const css = await Promise.all(
     STYLESHEETS.map((path) => Bun.file(new URL(path, import.meta.url)).text()),
   );
-  const styles = css.map((sheet) => `<style>${sheet}</style>`).join('');
+  const foundation = await Bun.file(
+    new URL('../../../foundation/src/styles/foundation.css', import.meta.url),
+  ).text();
+  // The foundation goes in its own layer, as `cinder/styles` imports it, so the components' layer
+  // outranks it here as it does in an application.
+  const styles = [`@layer cinder.foundation { ${foundation} }`, ...css]
+    .map((sheet) => `<style>${sheet}</style>`)
+    .join('');
   await Promise.all(
     (Object.keys(VARIANTS) as Variant[]).map(async (variant) => {
       const page = await renderServerPage(SOURCE, { style: VARIANTS[variant] });
@@ -202,6 +209,22 @@ test('keyboard focus draws the card focus ring, also in forced colors', async ({
   await page.emulateMedia({ forcedColors: 'active' });
   await expect(subject).toHaveCSS('outline-style', 'solid');
   await expect(subject).not.toHaveCSS('outline-width', '0px');
+});
+
+/** Letter spacing as a share of the font size, since the base heading's is set in `em`. */
+async function spacingRatio(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return Number.parseFloat(style.letterSpacing) / Number.parseFloat(style.fontSize);
+  });
+}
+
+test("an unset title keeps the base heading's letter spacing", async ({ page }) => {
+  await open(page, 1280);
+  const base = await spacingRatio(page.getByTestId('base-heading'));
+  // Negative only when the foundation loaded; `normal` parses to NaN.
+  expect(base).toBeLessThan(0);
+  expect(await spacingRatio(title(page, 'short'))).toBeCloseTo(base, 4);
 });
 
 test('the font property sets the title and nothing else', async ({ page }) => {
