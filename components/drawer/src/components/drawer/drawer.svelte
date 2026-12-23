@@ -7,7 +7,10 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
-  import { trackKeyboardInset } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
+  import {
+    coverBelowKeyboard,
+    trackKeyboardInset,
+  } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { reducedMotionFadeIn } from '@lostgradient/foundation/_internal/reduced-motion-fade.ts';
   import { overflowFade } from '@lostgradient/foundation/utilities/attachments.ts';
@@ -165,6 +168,12 @@
   $effect(() => {
     if (!open || (activePlacement ?? placement) !== 'bottom') return;
     return trackKeyboardInset();
+  });
+
+  // A side panel leaves the page beside it in use, so only a modal sheet covers what is below it.
+  $effect(() => {
+    if (!modal || !open || !panelElement || (activePlacement ?? placement) !== 'bottom') return;
+    return coverBelowKeyboard(panelElement);
   });
 
   $effect.pre(() => {

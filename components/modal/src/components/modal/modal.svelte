@@ -5,7 +5,10 @@
 <script lang="ts">
   import type { ModalProps } from './modal.types.ts';
   import { onDestroy } from 'svelte';
-  import { trackKeyboardInset } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
+  import {
+    coverBelowKeyboard,
+    trackKeyboardInset,
+  } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
   import { reducedMotionFadeIn } from '@lostgradient/foundation/_internal/reduced-motion-fade.ts';
   import {
     DIALOG_SHEET_BREAKPOINT,
@@ -154,6 +157,11 @@
   $effect(() => {
     if (!open || !sheet) return;
     return trackKeyboardInset();
+  });
+
+  $effect(() => {
+    if (!open || !sheet || !panelElement) return;
+    return coverBelowKeyboard(panelElement);
   });
 
   $effect(() => {

@@ -31,8 +31,8 @@
   }
 
   .cinder-drawer::backdrop {
-    /* Safari on a phone lets the page show between a sheet and the keyboard, below the viewport
-     * the backdrop fills, so the backdrop runs on past it. */
+    /* Safari on a phone tints the strip behind its toolbar from what is at the viewport's edge, and
+     * a sheet opened from a menu left it as dark as the backdrop until the backdrop ran on past it. */
     inset-block-end: -50lvh;
     background-color: var(--cinder-overlay-backdrop);
     backdrop-filter: blur(var(--cinder-overlay-blur));
@@ -195,12 +195,12 @@
     border-top: var(--cinder-border-width) solid var(--cinder-border);
     border-top-left-radius: var(--cinder-radius-lg);
     border-top-right-radius: var(--cinder-radius-lg);
-    /* The second shadow carries the surface on under Safari's toolbar and down to the on-screen
-     keyboard, where Safari shows what is painted past the viewport's bottom edge: without it the
-     page showed there. */
+    /* The first shadow carries the surface on under Safari's toolbar, which shows what is painted
+     past the viewport's bottom edge: without it the dimmed page showed there. It lies over the
+     drop shadow, which otherwise drew a line between the sheet and its own continuation. */
     box-shadow:
-      var(--cinder-shadow-lg),
-      0 8rem 0 0 var(--cinder-surface-raised);
+      0 8rem 0 0 var(--cinder-surface-raised),
+      var(--cinder-shadow-lg);
   }
 
   /* The grabber: a 36 by 4 pill in a 12px band (design row 05d). Decorative until swipe-to-close

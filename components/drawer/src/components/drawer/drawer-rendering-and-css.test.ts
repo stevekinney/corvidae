@@ -207,12 +207,12 @@ describe('Drawer surfaces by mode (COR-1552)', () => {
     expect(declared('.cinder-drawer__footer', 'background')).toBe('var(--cinder-surface-raised)');
   });
 
-  // Safari shows what is painted past the viewport's bottom edge, under its toolbar and above the
-  // keyboard. The sheet paints its surface there, and the dialog's own overflow clipped it away.
+  // Safari shows what is painted past the viewport's bottom edge, under its toolbar.
+  // The sheet paints its surface there, and the dialog's own overflow clipped it away.
   test('a bottom sheet paints its surface past the edge, and the dialog does not clip it', () => {
     expect(declared('.cinder-drawer', 'overflow')).toBe('visible');
     expect(declared(".cinder-drawer__panel[data-cinder-placement='bottom']", 'box-shadow')).toMatch(
-      /0 \d+rem 0 0 var\(--cinder-surface-raised\)/,
+      /^0 \d+rem 0 0 var\(--cinder-surface-raised\),/,
     );
   });
 });

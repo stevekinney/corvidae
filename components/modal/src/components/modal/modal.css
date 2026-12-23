@@ -70,8 +70,8 @@
    * class-scoped override on the element alone is not reliably visible
    * here. */
   .cinder-modal::backdrop {
-    /* Safari on a phone lets the page show between a sheet and the keyboard, below the viewport
-     * the backdrop fills, so the backdrop runs on past it. */
+    /* Safari on a phone tints the strip behind its toolbar from what is at the viewport's edge, and
+     * a sheet opened from a menu left it as dark as the backdrop until the backdrop ran on past it. */
     inset-block-end: -50lvh;
     background-color: var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
     backdrop-filter: blur(var(--cinder-overlay-blur));
@@ -513,11 +513,12 @@
     border-width: var(--cinder-border-width) 0 0;
     border-radius: 1.25rem 1.25rem 0 0;
     background: var(--cinder-surface-raised);
-    /* The second shadow carries the surface on under Safari's toolbar, which shows what is painted
-     * past the viewport's bottom edge: without it the dimmed page showed there. */
+    /* The first shadow carries the surface on under Safari's toolbar, which shows what is painted
+     * past the viewport's bottom edge: without it the dimmed page showed there. It lies over the
+     * drop shadow, so no line falls between the sheet and its continuation. */
     box-shadow:
-      0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%),
-      0 6rem 0 0 var(--cinder-surface-raised);
+      0 6rem 0 0 var(--cinder-surface-raised),
+      0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
     padding-block-end: max(var(--cinder-space-8), env(safe-area-inset-bottom));
   }
 
