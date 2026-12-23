@@ -895,6 +895,14 @@ function hasReferences(entry: FileEntry): boolean {
   );
 }
 
+/** What restoring a version that was never stored is refused with. */
+export function unknownAgentVersion(id: string, revision: number): AgentFileError {
+  return new AgentFileError(
+    'agent-version-not-found',
+    `Agent "${id}" has no stored version ${revision}.`,
+  );
+}
+
 export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentFileCatalog {
   const owner = ownerOrLocal(undefined);
   /** COR-2120 — the owner's guardrail files as they are now, by the stem a file lists them by. */
@@ -1275,15 +1283,17 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     const resources = checkResources(definition, acceptNeedsSetup, undefined, guardrails);
     if ('problem' in resources) return resources;
     if (definition.compaction?.enabled === true && options.models.summarizer() === undefined) {
-      return { problem: missingSummarizerProblem() };
+      const message =
+        'Compaction is enabled, but the deployment has no summarizer model. Set the context.summarizerModel setting to a model in the catalog, or turn compaction off.';
+      return {
+        problem: {
+          code: 'invalid-frontmatter',
+          message,
+          issues: [{ path: 'compaction', message }],
+        },
+      };
     }
     return resources;
-  }
-
-  function missingSummarizerProblem(): AgentFileProblem {
-    const message =
-      'Compaction is enabled, but the deployment has no summarizer model. Set the context.summarizerModel setting to a model in the catalog, or turn compaction off.';
-    return { code: 'invalid-frontmatter', message, issues: [{ path: 'compaction', message }] };
   }
 
   /**
@@ -1294,7 +1304,6 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   function problemsSeenBy(hides: HiddenModel): Map<string, AgentFileProblem> {
     const descriptors = options.models.catalog().descriptors;
     const seen = descriptors.filter((row) => !hides(row));
-    const summarizer = options.models.summarizer();
     const ready = [...publishedRenameView.entries.values()].filter(
       (entry) => entry.problem === undefined && entry.definition !== undefined,
     );
@@ -1310,12 +1319,6 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         !isProblem(resolveModelDescriptor(definition!.model, descriptors))
       ) {
         problems.set(id, resolved);
-      } else if (
-        definition!.compaction?.enabled === true &&
-        summarizer !== undefined &&
-        hides(summarizer)
-      ) {
-        problems.set(id, missingSummarizerProblem());
       }
     }
     // A parent of an agent that is not ready is not ready either, however far up.
@@ -2204,12 +2207,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       // Read before the first await: the caller owns `restoreOptions`.
       const { expectedHash, savedBy } = restoreOptions;
       const version = await versionStore.read(id, revision);
-      if (version === undefined) {
-        throw new AgentFileError(
-          'agent-version-not-found',
-          `Agent "${id}" has no stored version ${revision}.`,
-        );
-      }
+      if (version === undefined) throw unknownAgentVersion(id, revision);
       return writer.update(id, agentFileInputOf(version.definition), { expectedHash, savedBy });
     },
   };

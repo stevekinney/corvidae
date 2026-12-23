@@ -1943,6 +1943,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...(options.storageSizeReportIntervalMilliseconds === undefined
         ? {}
         : { storageSizeReportIntervalMs: options.storageSizeReportIntervalMilliseconds }),
+      hiddenModelsOfOwner: connectionGate.hiddenModelsOfOwner,
       // Needs attention (COR-2009): no model provider connected is the host's to see, and so is a
       // plugin the host skipped before the Bureau composed the rest.
       attention: async (hides) => [

@@ -31,7 +31,11 @@ const PAIRS = [
 
 async function serving() {
   const harness = await startFileBureau({
-    overrides: { models: { catalog: rows }, id: 'withheld-agents' },
+    overrides: {
+      models: { catalog: rows },
+      id: 'withheld-agents',
+      hiddenModelsOfOwner: async () => hides,
+    },
   });
   cleanups.push(() => harness.dispose());
   await harness.put('filed.md', agentFileText({ name: 'Same', model: PLAN, a2a: 'true' }));
@@ -160,7 +164,7 @@ describe('an agent on a withheld model', () => {
     }
   });
 
-  test('an agent whose compaction summarizer is withheld is not ready either', async () => {
+  test('an agent whose compaction summarizer alone is withheld stays ready', async () => {
     const harness = await startFileBureau({
       overrides: { models: { catalog: rows }, id: 'withheld-summarizer' },
     });
@@ -180,7 +184,7 @@ describe('an agent on a withheld model', () => {
         .list()
         .some((listing) => listing.id === 'compactor' && listing.state === 'ready'),
     );
-    expect([...harness.bureau.agents.withheld(hides).keys()]).toEqual(['compactor']);
+    expect([...harness.bureau.agents.withheld(hides).keys()]).toEqual([]);
   });
 
   // A mount is not in the operation registry, so A2A's paths are asked about by name.

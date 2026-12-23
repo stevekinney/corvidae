@@ -772,6 +772,10 @@ export function createRunCreation<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     const agentName = resolveRunAgentName(sessionId, session, request.agentName);
+    // COR-3235: a turn is looked up as whoever it runs for.
+    if (core.isAgentWithheld !== undefined && (await core.isAgentWithheld(owner, agentName))) {
+      throw peers.missingAgentError(agentName);
+    }
     if (
       agentName.startsWith('reviewed:') &&
       (!isTrustedReviewedOrigin(request.origin) || request.origin.reviewedTool.agent !== agentName)

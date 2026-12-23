@@ -951,6 +951,12 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    */
   storageSizeReportIntervalMs?: number;
   /**
+   * COR-3235 — which models `owner` is refused, or `undefined` for none. An agent that runs on one
+   * is not found when Bureau looks it up for `owner`: a new turn of a chat, a goal, a child run and
+   * a workflow step. A caller of this Bureau's own methods that names no owner finds every agent.
+   */
+  hiddenModelsOfOwner?: (owner: string) => Promise<HiddenModel | undefined>;
+  /**
    * COR-2009 — the problems the host can see and the Bureau cannot, such as `no-provider` when no
    * model provider is connected. Read on every {@link Bureau.attention} call and merged into the one
    * list, most recent first; a plugin the Bureau already reports as not loaded is listed once.

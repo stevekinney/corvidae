@@ -909,9 +909,11 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       const code = byName.get(name);
       const agent = code === undefined ? files?.find(name) : effectiveOf(name, code.agent);
       if (agent === undefined) return undefined;
-      return hides === undefined
-        ? describeAgentModels(agent, descriptors(), modelPolicy(), true)
-        : describeAgentModelsFor(hides, agent, descriptors(), modelPolicy(), true);
+      if (hides === undefined)
+        return describeAgentModels(agent, descriptors(), modelPolicy(), true);
+      // COR-3235: an agent that is withheld from this caller is not found.
+      if (catalog.withheld(hides).has(name)) return undefined;
+      return describeAgentModelsFor(hides, agent, descriptors(), modelPolicy(), true);
     },
     tools() {
       // A code-defined agent that names a catalog tool uses it too. Its `toolNames` come from

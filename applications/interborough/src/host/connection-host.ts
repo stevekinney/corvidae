@@ -145,14 +145,15 @@ export function createHostConnections(options: HostConnectionsOptions) {
   const planRow = (row: { readonly provider: string }) => row.provider === PLAN_PROVIDER;
 
   /** Whether `actor` may use the plan now, which is who may read anything about it. */
-  const mayRead = async (actor: WorkspaceMembership | undefined) => {
-    if (actor === undefined) return false;
+  const ownerMayUse = async (owner: string) => {
     try {
-      return await access.mayUse(planId, actor.owner);
+      return await access.mayUse(planId, owner);
     } catch {
       return false;
     }
   };
+  const mayRead = async (actor: WorkspaceMembership | undefined) =>
+    actor !== undefined && (await ownerMayUse(actor.owner));
 
   return {
     access,
@@ -165,6 +166,11 @@ export function createHostConnections(options: HostConnectionsOptions) {
       if (!shared) return undefined;
       const actor = principal.method === 'unauthenticated' ? undefined : principal.workspace;
       return (await mayRead(actor)) ? undefined : planRow;
+    },
+    /** The same, for Bureau's own lookups, which know only whom they act for. */
+    hiddenModelsOfOwner: async (owner: string) => {
+      if (!shared || (await ownerMayUse(owner))) return undefined;
+      return planRow;
     },
     /** The provider settings as `request`'s caller reads them: without a plan it may not use. */
     async providersSeenBy<Snapshot extends ProviderRows>(
