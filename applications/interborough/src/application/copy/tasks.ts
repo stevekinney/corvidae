@@ -213,8 +213,7 @@ export const TASK_COPY = {
    */
   empty: {
     title: 'No runs yet',
-    description:
-      'A run is one piece of work an agent or workflow does. Chat with an agent, or start a workflow, and it shows up here.',
+    description: 'Chat with an agent or start a workflow, and its run shows up here.',
     chatAction: 'Chat with an agent',
     chatPath: '/chats/new',
   },

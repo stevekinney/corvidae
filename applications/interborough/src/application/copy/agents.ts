@@ -573,8 +573,9 @@ export const AGENTS_COPY = {
   /** Every agent is held back by a disabled plugin (row 36o). */
   onlyUnavailable: {
     title: 'No agent can run yet',
+    // Two agents are named; more are counted, because a centered list of names is hard to read.
     description: (agents: readonly string[], plugins: readonly string[]): string =>
-      `${nameList(agents)} ${agents.length === 1 ? 'is' : 'are'} held back while ${nameList(plugins)} ${plugins.length === 1 ? 'is' : 'are'} disabled.`,
+      `${agents.length > 2 ? `${String(agents.length)} agents` : nameList(agents)} ${agents.length === 1 ? 'is' : 'are'} held back while ${nameList(plugins)} ${plugins.length === 1 ? 'is' : 'are'} disabled.`,
   },
   /** Only the host's own agents exist (row 12c): a compact line beneath them. */
   noneOfYours: {
