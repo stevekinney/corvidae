@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "vectors": {
+    "reserve-holds-capacity": {
+      "comparison": "same",
+      "note": "A refused reservation changes no balance."
+    },
+    "reserve-replay-holds-once": {
+      "comparison": "same-balances",
+      "note": "The hosted ledger answers a repeat with the reservation's current state. Operative answers with the first receipt."
+    },
+    "reserve-amount-conflict": {
+      "comparison": "same",
+      "note": "Another amount for the same call is a conflict."
+    },
+    "uncertain-until-receipt-backed-release": {
+      "comparison": "same-balances",
+      "note": "Both keep an uncertain hold until a receipt. The hosted ledger takes an authorized caller's no-charge assertion as that receipt."
+    },
+    "uncertain-stays-held-on-cancellation-expiry-and-timeout": {
+      "comparison": "same-balances",
+      "note": "The hosted ledger refuses to cancel an uncertain reservation and its expiry skips one."
+    },
+    "settlement-after-uncertainty": {
+      "comparison": "same",
+      "note": "Measured usage settles an uncertain reservation and returns the rest."
+    },
+    "missing-usage-is-not-zero-usage": {
+      "comparison": "same-balances",
+      "note": "Usage that was not measured settles nothing and the hold stays. A measured zero settles and returns the hold."
+    },
+    "overrun-is-charged-in-full": {
+      "comparison": "same-balances",
+      "note": "Both charge the exact usage past the hold and the limit. Only the hosted ledger flags the charge as an overrun."
+    },
+    "duplicate-settlement-confirmation": {
+      "comparison": "same-balances",
+      "note": "The hosted ledger has no transition identifier. It ignores any later usage for a settled call without an error."
+    },
+    "duplicate-release-confirmation": {
+      "comparison": "same-balances",
+      "note": "The hosted ledger answers a repeated release with a conflict rather than the first answer."
+    },
+    "late-usage-after-release-is-refused": {
+      "comparison": "differs",
+      "note": "Released is terminal in Operative. The hosted ledger accepts measured usage after a release, charges it once and flags it late."
+    },
+    "stale-revision": {
+      "comparison": "no-counterpart",
+      "note": "A hosted transition names no expected revision. The reservation's current state decides."
+    },
+    "reservation-names-its-run": {
+      "comparison": "differs",
+      "note": "A hosted reservation is for a call and an amount and names no run, so the same request from another run is a repeat."
+    },
+    "reservation-identifier-belongs-to-one-call": {
+      "comparison": "no-counterpart",
+      "note": "The hosted ledger assigns reservation identifiers itself."
+    },
+    "unverified-release-is-refused": {
+      "comparison": "differs",
+      "note": "The hosted ledger checks who asks for a release and takes no receipt to verify."
+    },
+    "amounts-past-the-safe-integer-range": {
+      "comparison": "differs",
+      "note": "The hosted ledger refuses a single count above 9007199254740991. Only its sums can pass that."
+    },
+    "currency-scale-is-part-of-the-budget": {
+      "comparison": "no-counterpart",
+      "note": "Hosted budgets count tokens only."
+    },
+    "audited-override-passes-the-limit": {
+      "comparison": "no-counterpart",
+      "note": "The hosted ledger has no override. A reservation past the limit is refused."
+    }
+  },
+  "hostPolicies": {
+    "expiry-releases-a-reservation-not-marked-uncertain": {
+      "rule": "The hosted ledger releases a reservation when it expires unless it was marked uncertain. Example in tokens: reserve 100 for call d; expiry releases 100; measured usage of 8 input and 2 output arrives later, is charged 10 and is flagged late. Had d been marked uncertain, expiry would have left the hold in place.",
+      "operative": "Operative has no expiry. The hold stays until a verified receipt, and usage after a release is refused.",
+      "vectors": [
+        "uncertain-stays-held-on-cancellation-expiry-and-timeout",
+        "late-usage-after-release-is-refused"
+      ]
+    },
+    "cancel-releases-a-reservation-not-marked-uncertain": {
+      "rule": "The hosted ledger lets an authorized caller cancel a reservation that was not marked uncertain, which returns the whole hold.",
+      "operative": "Operative has no cancel transition. A cancellation after the reservation commits leaves the hold.",
+      "vectors": ["uncertain-stays-held-on-cancellation-expiry-and-timeout"]
+    },
+    "first-usage-report-owns-the-call": {
+      "rule": "A hosted reservation names no run, so the first usage report of a call decides which run owns it. Example in tokens: reserve 100 for call c; a committed report for c from run B with 70 input and 7 output settles the hold at 77; a later committed report for c from run A changes nothing. In the other order run A owns the call.",
+      "operative": "Operative takes no usage reports. A reservation names its run when it is made, and a settlement carries one debit and no run.",
+      "vectors": ["reservation-names-its-run"]
+    },
+    "usage-without-a-reservation-is-still-charged": {
+      "rule": "Skipping the reservation does not avoid the bill: the hosted ledger still takes the first measured count for that call and marks it as unplanned spend.",
+      "operative": "Operative rejects a transition for a reservation it does not hold.",
+      "vectors": []
+    },
+    "budgets-form-a-hierarchy": {
+      "rule": "Hosted limits nest. Admission needs a limit on the narrowest level, and any wider level with a limit of its own must have room too, or nothing is held anywhere.",
+      "operative": "Operative has one authority and budget scope per ledger. A host composes any hierarchy.",
+      "vectors": []
+    },
+    "budgets-are-counted-per-month": {
+      "rule": "Hosted allowances start over with the UTC calendar month. A call reserved before midnight and settled after it spends the earlier month's allowance. Unplanned spend has no earlier month, so its arrival date decides.",
+      "operative": "Operative keeps one allocation with no period.",
+      "vectors": []
+    },
+    "reservations-in-flight-can-be-capped": {
+      "rule": "The hosted ledger can limit how many reservations are reserved or uncertain at once.",
+      "operative": "Operative limits only the allocated amount.",
+      "vectors": []
+    }
+  }
+}

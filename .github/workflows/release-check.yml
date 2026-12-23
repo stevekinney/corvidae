@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      source-sha:
+        type: string
+        required: true
       reuse-existing:
         type: boolean
         required: true
@@ -46,7 +49,14 @@ jobs:
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA" --prepare >> "$GITHUB_OUTPUT"
+          SOURCE: ${{ inputs.source-sha }}
+        run: |
+          if [[ "$SOURCE" == "$GITHUB_SHA" ]]; then
+            bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$SOURCE" --prepare >> "$GITHUB_OUTPUT"
+          else
+            bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$SOURCE"
+            echo "mode=standalone" >> "$GITHUB_OUTPUT"
+          fi
 
   release-check:
     name: Check the published surface and serial test durations

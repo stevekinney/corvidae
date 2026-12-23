@@ -23,6 +23,8 @@ bun run --filter=@lostgradient/playground dev
 bun run --filter=@lostgradient/playground build
 ```
 
+Use the direct Bun command for playground development. The compatible `bunx turbo run dev --filter=@lostgradient/playground` command keeps an additional Turbo process alive during metadata preparation and uses more startup memory. Root `bun run dev` starts Interborough.
+
 Run the cross-component browser suite with `bun run test:browser`, or use `bun run test:browser:preview` to exercise production compilation. Run the operator suite with `bun run --filter=@lostgradient/interborough test:browser`. Both use [Playwright](https://playwright.dev/). `bun run dev:browser-fixtures` starts the Bun fixture host for local inspection.
 
 ## Workspace boundaries

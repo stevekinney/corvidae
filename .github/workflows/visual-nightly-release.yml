@@ -2,6 +2,10 @@ name: Visual nightly release evidence
 
 on:
   workflow_call:
+    inputs:
+      source-sha:
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -25,5 +29,6 @@ jobs:
           bun-version-file: package.json
       - name: Check the exact release source
         env:
+          RELEASE_SOURCE: ${{ inputs.source-sha || github.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: bun scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+        run: bun scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"

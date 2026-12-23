@@ -30,6 +30,7 @@ describe('playground test process isolation', () => {
       "import { buildDocumentationStylesheet } from './documentation-styles.ts';",
     ],
     ['src/direct-build.test.ts', 'await Bun.build(options);'],
+    ['src/example-updates.test.ts', "import { createExampleUpdates } from './example-updates.ts';"],
     [
       'src/analyzer.test.ts',
       "import { analyzeSharedComponent } from '@lostgradient/component-tooling/scripts/lib/shared-component-analysis.ts';",
@@ -58,6 +59,14 @@ describe('playground test process isolation', () => {
 
   it('keeps tests without mounts or builds in the shared process', () => {
     expect(requiresFreshProcess(testFile('src/prepared-component-facts.test.ts'))).toBeFalse();
+    expect(
+      requiresFreshProcess(
+        testFile(
+          'src/example-facades.test.ts',
+          "import { exampleImports } from './example-facades.ts';",
+        ),
+      ),
+    ).toBeFalse();
   });
 
   it('ignores build syntax inside strings and comments', () => {
