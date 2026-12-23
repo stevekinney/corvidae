@@ -86,7 +86,8 @@
   });
 
   let row: HTMLLIElement | undefined;
-  let actionsElement: HTMLDivElement | undefined;
+  // `$state` because the element comes and goes with the actions.
+  let actionsElement = $state<HTMLDivElement>();
 
   /** A removed button leaves focus on the page; the row it was in takes it instead. */
   function keepFocusInRow(button: Element): void {
