@@ -1695,7 +1695,8 @@ describe('a sign-in the connect command drops is revoked', () => {
 
     expect(finished).toBe(false);
     answer();
-    expect((await connecting).code).toBe(0);
+    const result = await connecting;
+    expect(result.code).toBe(0);
     expect(await worker.code(removeChatgpt)).toBe(0);
   });
 
