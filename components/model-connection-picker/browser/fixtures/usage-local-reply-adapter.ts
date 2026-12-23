@@ -4,7 +4,12 @@
  */
 import type { UsageQuota, UsageRecord } from '@lostgradient/model-connection-picker/usage';
 
-type Window = { readonly percentLeft: string; readonly resetsAt: number };
+type Window = {
+  readonly percentLeft: string;
+  readonly resetsAt: number;
+  /** Left out when the harness does not say whether anything stops a call at the limit. */
+  readonly enforcement?: 'enforced' | 'observed';
+};
 
 export type LocalReply = {
   readonly model: string;
@@ -14,10 +19,7 @@ export type LocalReply = {
   readonly outputTokens?: string;
   readonly thinkingTokens: string;
   /** The share of the plan's five-hour window still left, when the harness says. */
-  readonly allowance?: Window & {
-    /** The harness only reports the limit; nothing stops a call at it. */
-    readonly reportedOnly?: boolean;
-  };
+  readonly allowance?: Window;
   readonly weeklyAllowance?: Window;
   /** Present while the harness is still counting the reply. */
   readonly countedSoFar?: string;
@@ -25,19 +27,21 @@ export type LocalReply = {
 
 export function fromLocalReply(reply: LocalReply): UsageRecord {
   const counted = (value: string) => ({ quality: 'provider-reported', value }) as const;
-  const quota = (
-    label: string,
-    window: string,
-    allowance: Window,
-    enforcement: 'enforced' | 'observed',
-  ): UsageQuota => ({
+  const quota = (label: string, window: string, share: Window): UsageQuota => ({
     label,
     window,
-    enforcement,
-    resetsAt: allowance.resetsAt,
-    remainingShare: { quality: 'provider-reported', percent: allowance.percentLeft },
+    enforcement: share.enforcement ?? 'unknown',
+    resetsAt: share.resetsAt,
+    remainingShare: { quality: 'provider-reported', percent: share.percentLeft },
   });
   const { allowance, weeklyAllowance } = reply;
+  // Each allowance stands on its own: the harness may report either without the other.
+  const quotas = [
+    ...(allowance === undefined ? [] : [quota('Five-hour allowance', '5 hours', allowance)]),
+    ...(weeklyAllowance === undefined
+      ? []
+      : [quota('Weekly allowance', '7 days', weeklyAllowance)]),
+  ];
   return {
     model: reply.model,
     billing: 'plan',
@@ -51,20 +55,6 @@ export function fromLocalReply(reply: LocalReply): UsageRecord {
     },
     charge: { kind: 'covered-by-plan' },
     ...(reply.countedSoFar === undefined ? {} : { partial: { covered: reply.countedSoFar } }),
-    ...(allowance === undefined
-      ? {}
-      : {
-          quotas: [
-            quota(
-              'Five-hour allowance',
-              '5 hours',
-              allowance,
-              allowance.reportedOnly === true ? 'observed' : 'enforced',
-            ),
-            ...(weeklyAllowance === undefined
-              ? []
-              : [quota('Weekly allowance', '7 days', weeklyAllowance, 'enforced')]),
-          ],
-        }),
+    ...(quotas.length === 0 ? {} : { quotas }),
   };
 }

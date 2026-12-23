@@ -9,6 +9,7 @@ import type { DescriptionListItem, StatusDotStatus } from '@lostgradient/cinder'
 import { instant, plainText, present } from '../../utilities/display-values.ts';
 import type {
   UsageAllowance,
+  UsageBilling,
   UsageBreakdownCopy,
   UsageBudget,
   UsageQuality,
@@ -167,8 +168,8 @@ type Value = {
   readonly unit?: unknown;
 };
 
-/** What one drawing is made from, and whether any known figure was written. */
-type Drawing = { readonly copy: UsageBreakdownCopy; readonly timeZone: string; figures: boolean };
+/** What one drawing is made from, and whether any provider-reported figure was written. */
+type Drawing = { readonly copy: UsageBreakdownCopy; readonly timeZone: string; reported: boolean };
 
 /** `text` marked when it is an estimate. */
 const marked = (drawing: Drawing, text: string, estimated: boolean) =>
@@ -186,7 +187,7 @@ function stated(
   if (!qualities(quality)) return drawing.copy.unknown;
   const text = format(value);
   if (text === undefined) return drawing.copy.unknown;
-  drawing.figures = true;
+  if (quality === 'provider-reported') drawing.reported = true;
   return marked(drawing, text, quality === 'estimated');
 }
 
@@ -216,13 +217,13 @@ function read(drawing: Drawing, quantity: UsageQuantity | undefined): Read | und
     const text = money(value, currency);
     const digits = decimalDigits(value);
     if (text === undefined || digits === undefined) return undefined;
-    drawing.figures = true;
+    if (!estimated) drawing.reported = true;
     return { amount: text, full: text, unit: `currency:${String(currency)}`, digits, estimated };
   }
   if (unit !== 'tokens' && unit !== 'requests' && unit !== 'credits') return undefined;
   const digits = unit === 'credits' ? decimalDigits(value) : countDigits(value);
   if (digits === undefined) return undefined;
-  drawing.figures = true;
+  if (!estimated) drawing.reported = true;
   const amount = grouped(digits);
   const full = drawing.copy.quantity(amount, unit, digits === '1');
   return { amount, full, unit, digits, estimated };
@@ -245,6 +246,8 @@ function filled(part: string, limit: string): number | undefined {
   const amount = scale(part);
   const full = scale(limit);
   if (full === 0n) return undefined;
+  // An overrun fills the bar; the caption keeps the figures.
+  if (amount >= full) return 100;
   if (amount === 0n) return 0;
   return Math.max(0.01, Number((amount * 10_000n) / full) / 100);
 }
@@ -282,7 +285,7 @@ function sharedAllowance(drawing: Drawing, share: unknown): Allowance {
   if (known === undefined || percent === undefined) {
     return { items: [row('remaining', copy.remaining, copy.unknown)] };
   }
-  drawing.figures = true;
+  if (!known.estimated) drawing.reported = true;
   const caption = copy.shareLeft(marked(drawing, `${grouped(known.percent)}%`, known.estimated));
   return {
     items: [],
@@ -307,10 +310,21 @@ function amounts(drawing: Drawing, allowance: UsageAllowance): Allowance {
   const spent = comparable(used);
   const left = comparable(remaining);
 
-  const nothingLeft = remaining !== undefined && isZero(remaining.digits);
+  // A zero remainder in another unit than the limit's says nothing about this limit.
+  const nothingLeft =
+    remaining !== undefined &&
+    isZero(remaining.digits) &&
+    (limit === undefined || left === remaining);
+  const unplaced =
+    remaining !== undefined &&
+    isZero(remaining.digits) &&
+    limit !== undefined &&
+    left === undefined;
   const someLeft = left !== undefined && !isZero(left.digits);
   let overspent = false;
   let agree = true;
+  // The reported figure of a pair that does not add up because the other is an estimate.
+  let reportedOne: Read | undefined;
   if (limit !== undefined && spent !== undefined) {
     const scale = scaleOf(spent.digits, limit.digits, left?.digits ?? '0');
     const consumed = scale(spent.digits);
@@ -319,14 +333,19 @@ function amounts(drawing: Drawing, allowance: UsageAllowance): Allowance {
     if (left !== undefined) {
       const rest = scale(left.digits);
       // Past the limit with nothing left is an overrun, not a disagreement.
-      agree = consumed + rest === cap || (rest === 0n && overspent);
+      if (consumed + rest !== cap && !(rest === 0n && overspent)) {
+        agree = spent.estimated !== left.estimated;
+        if (agree) reportedOne = spent.estimated ? left : spent;
+      }
     }
   }
 
   // What remains decides while some does; otherwise what was used says more.
-  const basis = someLeft ? left : (spent ?? left);
+  const basis = reportedOne ?? (someLeft ? left : (spent ?? left));
+  // A bar full of use cannot stand beside a remainder above zero.
+  const contradicted = basis === spent && overspent && someLeft;
   const percent =
-    agree && basis !== undefined && limit !== undefined
+    agree && !unplaced && !contradicted && basis !== undefined && limit !== undefined
       ? filled(basis.digits, limit.digits)
       : undefined;
   const bar =
@@ -359,8 +378,16 @@ function amounts(drawing: Drawing, allowance: UsageAllowance): Allowance {
     items.push(row('limit', copy.limit, text(limit)));
   }
 
+  // Beside a bar, the words say what the bar shows.
+  const exhausted =
+    bar === undefined || basis === undefined
+      ? undefined
+      : basis === left
+        ? isZero(basis.digits)
+        : overspent;
   let reached: string | undefined;
-  if (nothingLeft) reached = reachedWords(drawing, remaining.estimated);
+  if (exhausted === false) reached = undefined;
+  else if (nothingLeft) reached = reachedWords(drawing, remaining.estimated);
   else if (overspent && !someLeft) {
     reached = reachedWords(drawing, spent?.estimated === true || limit?.estimated === true);
   }
@@ -447,8 +474,11 @@ function costItems(drawing: Drawing, usage: UsageRecord): DescriptionListItem[] 
   const amount = ({ value, currency }: Value) => money(value, currency);
   const charges = (): string[] => {
     const charge = usage.charge;
-    // A local model is charged nothing, whatever the host sends.
-    if (usage.billing === 'none' || typeof charge !== 'object' || charge === null) return [];
+    // Read apart from `charge`, so plain JavaScript’s contradiction can still be seen.
+    const billing: UsageBilling = usage.billing;
+    if (typeof charge !== 'object' || charge === null) return [];
+    // A local model is charged nothing, so a charge beside it is not to be believed or dropped.
+    if (billing === 'none') return [copy.unknown];
     if (charge.kind === 'unpriced') return [copy.unpriced];
     if (charge.kind === 'covered-by-plan') {
       return [usage.billing === 'plan' ? copy.coveredByPlan : copy.unknown];
@@ -480,8 +510,8 @@ export type UsageView = {
   readonly cost: DescriptionListItem[];
   readonly quotas: UsageLimitEntry[];
   readonly budgets: UsageLimitEntry[];
-  /** Whether any known figure is on screen. */
-  readonly figures: boolean;
+  /** Whether any provider-reported figure is on screen. */
+  readonly reported: boolean;
 };
 
 export function usageView(
@@ -489,7 +519,7 @@ export function usageView(
   copy: UsageBreakdownCopy,
   timeZone: string,
 ): UsageView {
-  const drawing: Drawing = { copy, timeZone, figures: false };
+  const drawing: Drawing = { copy, timeZone, reported: false };
   const quotas = present(usage.quotas).map((quota) =>
     limitEntry(drawing, quota, copy.quotaHeading, false),
   );
@@ -499,7 +529,7 @@ export function usageView(
   const details = detailItems(usage, copy);
   const tokens = tokenGroups(drawing, usage);
   const cost = costItems(drawing, usage);
-  return { details, tokens, cost, quotas, budgets, figures: drawing.figures };
+  return { details, tokens, cost, quotas, budgets, reported: drawing.reported };
 }
 
 /** A host that writes `null` for a record it does not have means it has none. */

@@ -15,6 +15,7 @@
     usageView,
     type UsageLimitEntry,
   } from './usage-breakdown.utilities.ts';
+  import './usage-breakdown.css';
 
   let {
     label,
@@ -79,7 +80,7 @@
                 value={entry.bar.percent}
                 ariaLabel={entry.meterName}
                 ariaValueText={entry.bar.caption}
-                aria-describedby={view?.figures === true ? noteId : undefined}
+                aria-describedby={view?.reported === true ? noteId : undefined}
               />
             {/if}
             {#if entry.items.length > 0}
@@ -94,7 +95,7 @@
 
 <section class="usage-breakdown" aria-label={plainText(label)}>
   <!-- An empty wrapper would still take the gap above the first section. -->
-  {#if line !== undefined || partial !== undefined || (record !== undefined && isCorrected(record)) || view?.figures === true}
+  {#if line !== undefined || partial !== undefined || (record !== undefined && isCorrected(record)) || view?.reported === true}
     <div class="usage-breakdown__notes">
       {#if line !== undefined}
         <div class="usage-breakdown__status" data-usage-status={line.kind}>
@@ -120,8 +121,8 @@
       {#if record !== undefined && isCorrected(record)}
         <Text>{copy.corrected}</Text>
       {/if}
-      {#if view?.figures === true}
-        <Text><span id={noteId}>{copy.figuresNote}</span></Text>
+      {#if view?.reported === true}
+        <Text><span id={noteId} class="usage-breakdown__note">{copy.figuresNote}</span></Text>
       {/if}
     </div>
   {/if}

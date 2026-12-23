@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import type { UsageQuantity, UsageRecord } from './usage-breakdown.types.ts';
@@ -8,6 +8,7 @@ setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: UsageBreakdown } = await import('./usage-breakdown.svelte');
+const { defaultUsageBreakdownCopy, usageView } = await import('./usage-breakdown.utilities.ts');
 
 afterEach(() => {
   cleanup();
@@ -202,13 +203,53 @@ describe('usage breakdown', () => {
     ],
     [
       'all used up with some left',
-      ['500', 'estimated'],
-      ['100'],
+      ['500'],
+      ['100', 'estimated'],
       ['500'],
       undefined,
       undefined,
       false,
-      ['Used: 500 tokens (estimated)', 'Remaining: 100 tokens', 'Limit: 500 tokens'],
+      ['Used: 500 tokens', 'Remaining: 100 tokens (estimated)', 'Limit: 500 tokens'],
+    ],
+    [
+      'an estimated use that does not add up',
+      ['401', 'estimated'],
+      ['100'],
+      ['500'],
+      '100 of 500 tokens left',
+      20,
+      false,
+      ['Used: 401 tokens (estimated)'],
+    ],
+    [
+      'an estimated remainder that does not add up',
+      ['2'],
+      ['0', 'estimated'],
+      ['10'],
+      '2 of 10 tokens used',
+      20,
+      false,
+      ['Remaining: 0 tokens (estimated)'],
+    ],
+    [
+      'two reported figures against an estimated limit',
+      ['401'],
+      ['100'],
+      ['500', 'estimated'],
+      undefined,
+      undefined,
+      false,
+      ['Used: 401 tokens', 'Remaining: 100 tokens', 'Limit: 500 tokens (estimated)'],
+    ],
+    [
+      'two estimates that disagree',
+      ['401', 'estimated'],
+      ['100', 'estimated'],
+      ['500'],
+      undefined,
+      undefined,
+      false,
+      ['Used: 401 tokens (estimated)', 'Remaining: 100 tokens (estimated)', 'Limit: 500 tokens'],
     ],
     [
       'nothing left but not all used',
@@ -342,7 +383,8 @@ describe('usage breakdown', () => {
       ],
       [record({ charge: charged(paid('1', 'USD', 'estimated')) }), ['Charge: Unknown']],
       [record({ charge: { kind: 'covered-by-plan' } }), ['Charge: Unknown']],
-      [record({ billing: 'none', charge: charged(paid('1')) }), []],
+      [record({ billing: 'none', charge: charged(paid('5')) }), ['Charge: Unknown']],
+      [record({ billing: 'none', charge: { kind: 'unpriced' } }), ['Charge: Unknown']],
       [record({ charge: { kind: 'free', amounts: [paid('1')] } }), ['Charge: Unknown']],
       [record({ charge: charged() }), ['Charge: Unknown']],
     ] as const) {
@@ -355,6 +397,100 @@ describe('usage breakdown', () => {
       expect(rows(container)).toEqual([]);
       cleanup();
     }
+  });
+
+  test('with no reported figure, the note about reported figures is left out', () => {
+    const estimate = count('1', 'estimated');
+    const { container } = show(
+      record({
+        tokens: { input: estimate, output: estimate },
+        modeledRetailValues: [paid('4', 'USD', 'estimated')],
+        quotas: [
+          { label: 'A', used: tokens('1', 'estimated'), limit: tokens('10', 'estimated') },
+          { label: 'B', remainingShare: { quality: 'estimated', percent: '5' } },
+        ],
+      }),
+    );
+
+    expect(container.textContent).not.toContain(note);
+    expect(container.querySelector('[role="meter"]')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  test('a nothing-left figure in another unit says nothing about the limit', () => {
+    const { container } = show(
+      one({ used: tokens('2'), remaining: of('0', 'requests'), limit: tokens('10') }),
+    );
+
+    expect(reached(container)).toEqual([]);
+    expect(meters(container)).toEqual([]);
+    expect(rows(container, 'quotas')).toEqual([
+      'Used: 2 tokens',
+      'Remaining: 0 requests',
+      'Limit: 10 tokens',
+    ]);
+  });
+
+  test('an overrun fills the bar without a warning and keeps the real figures', () => {
+    const warn = spyOn(console, 'warn');
+    try {
+      const { container } = show(one({ used: tokens('600'), limit: tokens('500') }));
+
+      expect(meters(container)).toEqual([
+        { label: 'Provider quota, Quota', text: '600 of 500 tokens used', now: 100 },
+      ]);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('no mix of figures lets the words and the bar disagree', () => {
+    const options: (UsageQuantity | undefined)[] = [undefined, { quality: 'unknown' }];
+    for (const unit of ['tokens', 'requests']) {
+      for (const value of ['0', '2', '10', '600']) {
+        for (const quality of ['provider-reported', 'estimated']) {
+          options.push(of(value, unit, quality));
+        }
+      }
+    }
+    const wrong: unknown[] = [];
+    let combinations = 0;
+    for (const used of options) {
+      for (const remaining of options) {
+        for (const limit of options) {
+          combinations += 1;
+          const entry = usageView(
+            record({ quotas: [{ label: 'Q', used, remaining, limit } as never] }),
+            defaultUsageBreakdownCopy,
+            'UTC',
+          ).quotas[0]!;
+          const readable = (quantity: UsageQuantity | undefined) =>
+            quantity !== undefined && quantity.quality !== 'unknown' ? quantity : undefined;
+          const rest = readable(remaining);
+          const cap = readable(limit);
+          const inUnit = cap !== undefined && rest?.unit === cap.unit;
+          const { bar } = entry;
+          const said = entry.reached !== undefined;
+          const exhausted =
+            bar !== undefined &&
+            (bar.caption.endsWith(' left') ? bar.percent === 0 : bar.percent === 100);
+          const faults = [
+            bar !== undefined && (bar.percent < 0 || bar.percent > 100) && 'bar out of range',
+            bar !== undefined && said !== exhausted && 'words and bar disagree',
+            said && inUnit && rest.value !== '0' && 'reached beside a remainder',
+            rest?.value === '0' && cap !== undefined && !inUnit && bar && 'bar beside a zero',
+            said &&
+              !(rest?.value === '0' && (cap === undefined || inUnit)) &&
+              !(cap && readable(used)?.unit === cap.unit) &&
+              'reached on another unit',
+          ].filter(Boolean);
+          if (faults.length > 0) wrong.push({ used, remaining, limit, faults });
+        }
+      }
+    }
+
+    expect(combinations).toBe(5832);
+    expect(wrong.slice(0, 5)).toEqual([]);
   });
 
   test('two currencies are two amounts with no sum and no shared bar', () => {
@@ -453,7 +589,12 @@ describe('usage breakdown', () => {
     expect(container.textContent.split(note)).toHaveLength(2);
     cleanup();
 
-    for (const usage of [record({ tokens: counts }), record({ charge: charged(paid('1')) })]) {
+    for (const usage of [
+      record({ tokens: counts }),
+      record({ charge: charged(paid('1')) }),
+      one({ used: dollars('1') }),
+      one({ remainingShare: { quality: 'provider-reported', percent: '38' } }),
+    ]) {
       expect(show(usage).container.textContent).toContain(note);
       cleanup();
     }

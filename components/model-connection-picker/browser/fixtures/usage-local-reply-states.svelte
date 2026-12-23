@@ -13,7 +13,11 @@
   };
   const exhausted = fromLocalReply({
     ...reply,
-    allowance: { percentLeft: '0', resetsAt: Date.UTC(2026, 0, 12, 14, 0) },
+    allowance: {
+      percentLeft: '0',
+      resetsAt: Date.UTC(2026, 0, 12, 14, 0),
+      enforcement: 'enforced',
+    },
   });
   const localModel: UsageRecord = {
     model: 'Example local model',
@@ -79,7 +83,7 @@
     allowance: {
       percentLeft: '74',
       resetsAt: Date.UTC(2026, 0, 12, 14, 0),
-      reportedOnly: true,
+      enforcement: 'observed',
     },
   });
 

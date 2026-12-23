@@ -31,7 +31,7 @@
           label="Reply usage, two allowances"
           usage={fromLocalReply({
             ...reply,
-            allowance: { percentLeft: '38', resetsAt },
+            allowance: { percentLeft: '38', resetsAt, enforcement: 'enforced' },
             weeklyAllowance: { percentLeft: '81.50', resetsAt: Date.UTC(2026, 0, 19, 9, 0) },
           })}
         />

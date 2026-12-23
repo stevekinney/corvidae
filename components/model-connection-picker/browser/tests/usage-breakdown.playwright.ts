@@ -2,12 +2,14 @@
 /**
  * COR-3239: one usage breakdown for a local subscription reply and an organization ledger.
  * happy-dom performs no layout and its `Intl` is Bun's, so widths and large figures are checked
- * here, and every state is attached as a full-page image in both themes.
+ * here. Every state is kept as a full-page image in both themes, beside the sweep's captures so CI
+ * uploads it from a passing run too, and attached to the report.
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { resolve } from 'node:path';
 
 const consumers = [
   'usage-local-reply',
@@ -18,10 +20,15 @@ const consumers = [
 
 const widths = [320, 375, 1280, 1920] as const;
 
+// Not `CINDER_VISUAL_CAPTURE_DIRECTORY`: the visual renderer points that elsewhere and refuses an
+// image its inventory does not list. These are for people to look at and are compared with nothing.
+const images =
+  'components/examples/browser/fixture-support/test-results/fixture-screenshots/usage-breakdown';
+
 function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() === 'error' || message.type() === 'warning') errors.push(message.text());
   });
   page.on('pageerror', (error) => errors.push(error.message));
   return errors;
@@ -55,10 +62,10 @@ async function attach(page: Page, testInfo: TestInfo, name: string): Promise<voi
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  await testInfo.attach(name, {
-    body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
-    contentType: 'image/png',
-  });
+  // `rootDir` is the repository: the config's `testDir`.
+  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
 for (const consumer of consumers) {
@@ -81,6 +88,18 @@ for (const consumer of consumers) {
     }
   }
 }
+
+test('usage breakdown keeps each token label on one line beside its value', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await open(page, 'usage-local-reply');
+  const terms = page.locator('[data-usage-section="tokens"] dt');
+  const heights = await terms.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().height),
+  );
+
+  expect(heights.length).toBeGreaterThan(0);
+  expect(new Set(heights).size).toBe(1);
+});
 
 test('usage breakdown keeps every digit of a count above 2^53', async ({ page }) => {
   await open(page, 'usage-organization-ledger-states');

@@ -80,11 +80,11 @@ The list does not announce that an action is under way. The host says so, with `
 />
 ```
 
-The words follow the revision 2 semantic event: a value is `provider-reported`, `estimated` or `unknown`, and `runtime` is `local`, `hosted`, `customer-managed` or `unknown`. A reported value stands alone, with one note above the figures; an estimate is marked. A charge is never an estimate, and a price worked out from a list is a `modeledRetailValues` entry. `billing: 'none'` takes no charge and only `billing: 'plan'` can be `covered-by-plan`.
+The words follow the revision 2 semantic event: a value is `provider-reported`, `estimated` or `unknown`, and `runtime` is `local`, `hosted`, `customer-managed` or `unknown`. A reported value stands alone, with one note above the figures when any is reported; an estimate is marked. Other names differ from the event on purpose (`quality`, `value`, `input`, epoch milliseconds): these are display props, and the host’s adapter converts. A charge is never an estimate, and a price worked out from a list is a `modeledRetailValues` entry. `billing: 'none'` takes no charge and only `billing: 'plan'` can be `covered-by-plan`.
 
 Counts are whole decimal strings or `bigint`, and amounts are decimal strings with a three-letter currency; none passes through `Number`, and stated decimal places are kept. A value that is not canonical, such as a sign, an exponent, a leading zero or more than 100 digits before or after the point, reads as unknown.
 
-A bar is drawn only for a stated share, or when what was used or what remains has the same unit and currency as a limit above zero and no stated figure disagrees. "Limit reached" is said when nothing remains, or when what was used meets the limit and nothing says some remains.
+A bar is drawn only for a stated share, or when what was used or what remains has the same unit and currency as a limit above zero and no stated figure disagrees; where one of two disagreeing figures is an estimate, the reported one draws it. "Limit reached" is said when nothing remains in the limit’s own unit, or when what was used meets the limit and nothing says some remains, and never beside a bar that shows otherwise.
 
 `status` is `loading` or `empty`, which take no figures, or `delayed` or `failed`, which may keep the figures the host still has. With no status and no figures, nothing was recorded. Times are in the viewer's zone, and UTC until the page is mounted; pass `timeZone` to fix one. A replaced value is not announced; the host owns any live region.
 

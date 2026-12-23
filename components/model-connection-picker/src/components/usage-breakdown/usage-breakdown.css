@@ -3,8 +3,10 @@
 @layer cinder.components {
   /* Names and figures come from outside, so a long unbroken one wraps instead of widening. */
   .usage-breakdown {
-    /* Wide enough that "Of which cached input" stays on one line. */
-    --_usage-breakdown-label-size: calc(var(--cinder-space-24) + var(--cinder-space-20));
+    /* Wide enough that "Of which cached input" stays on one line, indent included. */
+    --_usage-breakdown-label-size: calc(
+      var(--cinder-space-24) + var(--cinder-space-20) + var(--cinder-space-4)
+    );
     --cinder-description-list-label-size: var(--_usage-breakdown-label-size);
 
     display: flex;
@@ -34,6 +36,10 @@
   /* Two classes, so it beats `Text`'s own weight whichever stylesheet loads first. */
   .usage-breakdown .usage-breakdown__label {
     font-weight: var(--cinder-font-semibold);
+  }
+
+  .usage-breakdown__note {
+    color: var(--cinder-text-muted);
   }
 
   /* One height for a plain status and a dotted one, so changing between them moves nothing. */
