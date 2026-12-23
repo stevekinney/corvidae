@@ -191,7 +191,7 @@ describe('a workflow’s input and output', () => {
       },
     });
 
-    expect(getByRole('button', { name: 'Show the error details' })).not.toBeNull();
+    expect(getByRole('button', { name: 'Error details' })).not.toBeNull();
   });
 
   test('COR-2533: a failed run only the Bureau holds says why, then what it stored about the failure', async () => {

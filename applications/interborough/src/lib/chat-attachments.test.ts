@@ -157,7 +157,7 @@ describe('the words for an attachment that cannot be attached', () => {
 
   test('tooLarge names the file’s size and the limit', () => {
     expect(CHAT_COPY.attachments.tooLarge(28 * MIB, 10 * MIB)).toBe(
-      'Can’t attach: 28 MB is over the 10 MB limit.',
+      'Can’t attach: 28\u00a0MB is over the 10\u00a0MB limit.',
     );
     expect(
       chatAttachmentErrorMessage({
@@ -165,7 +165,7 @@ describe('the words for an attachment that cannot be attached', () => {
         file: file('image/png', 28 * MIB),
         maxFileSize: 10 * MIB,
       }),
-    ).toBe('Can’t attach: 28 MB is over the 10 MB limit.');
+    ).toBe('Can’t attach: 28\u00a0MB is over the 10\u00a0MB limit.');
   });
 
   test('typeNotAccepted names the file’s type and the types the agent takes', () => {

@@ -10,7 +10,7 @@
    * the Bureau's record of its trigger, result and error.
    */
   import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
-  import { Alert, Button, Markdown, Section, Stack, VisuallyHidden } from '@lostgradient/cinder';
+  import { Button, Markdown, Section, Stack, VisuallyHidden } from '@lostgradient/cinder';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { createQuery } from '@tanstack/svelte-query';
 
@@ -23,6 +23,7 @@
   import { oneLine } from '~/src/lib/one-line.ts';
   import type { WorkflowFileRunDetail } from '~/src/lib/workflow-files.ts';
   import { threadIdForTask } from './run-activity.ts';
+  import RunFailureCard from './run-failure-card.svelte';
   import RunFailureExplanation from './run-failure-explanation.svelte';
   import { messageInOfRun } from './run-message-in.ts';
   import RunPayloadCards from './run-payload-cards.svelte';
@@ -246,22 +247,21 @@
      the step that failed (`failureOnStep`) is told there instead. -->
 {#snippet failure()}
   {#if workflow !== undefined && workflow.status === 'failed' && !failureOnStep}
-    <Alert variant="danger" class="weft-overview-tab__failure" data-run-failure heading="Failed">
+    <RunFailureCard heading="Failed" {errorStack} data-run-failure>
       {#if workflow.error}
-        <!-- In its own words, never the error's JSON; the stack below says the rest. -->
+        <!-- In its own words, never the error's JSON; the details under the card say the rest. -->
         <p class="weft-overview-tab__failure-explanation">
           {oneLine(workflow.error, { keepParenthetical: true }) || workflow.error}
         </p>
       {/if}
-      <!-- What the Bureau stored about the failure (COR-2533), with the stack behind a disclosure. -->
+      <!-- What the Bureau stored about the failure (COR-2533). -->
       <RunFailureExplanation
         runId={task?.id ?? workflow.id}
         category={workflow.failureCategory}
-        {errorStack}
         explainFurther={task?.status === 'failed'}
         framed={false}
       />
-    </Alert>
+    </RunFailureCard>
   {:else if task !== undefined && task.status === 'failed'}
     <!-- A failed agent run says why in its own words, here and not only in the rail, which sits
          under everything on a phone (COR-2489), and what the Bureau stored about the failure

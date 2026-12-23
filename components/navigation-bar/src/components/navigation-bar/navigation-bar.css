@@ -193,21 +193,17 @@
 
   .cinder-navigation-bar[data-cinder-placement='bottom']
     .cinder-navigation-item[data-variant='mobile'] {
-    flex: 1 1 0;
+    /* Every tab starts at the touch target's width and never shrinks below it, then takes an equal
+       share of what is left, so tabs are evenly spaced until a label needs more room. */
+    flex: 1 0 var(--cinder-touch-target-min);
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: var(--cinder-space-1);
     min-block-size: 4rem;
-    /* `flex: 1 1 0` has no floor on the inline axis: the label's
-       `overflow: hidden` zeroes its min-content contribution, so with enough
-       tabs in a narrow bar the item shrinks well under an accessible tap
-       target even though `min-block-size` already keeps the block axis
-       generous. Pin the inline axis to the same 44px floor used for the
-       drawer handle (drawer.css) and sortable-list drag handle
-       (sortable-list.css) so touch-target-min stays the dominant term on
-       both axes, not just the one that happened to already clear it. */
-    min-inline-size: var(--cinder-touch-target-min);
+    /* The label keeps its natural width at enlarged text sizes. The row scrolls when those
+       widths no longer fit. */
+    min-inline-size: max-content;
     padding-block: var(--cinder-space-1);
     padding-inline: var(--cinder-space-0-5);
     border-bottom: none;

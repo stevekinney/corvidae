@@ -30,13 +30,6 @@
   {
     "route": "/agents/:agent/access",
     "width": 375,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "code.ib-access-row__identifier and span.cinder-breadcrumbs__current"
-  },
-  {
-    "route": "/agents/:agent/access",
-    "width": 375,
     "pointer": "touch",
     "rule": "edge-near-miss",
     "subject": "code.ib-access-row__identifier and span.cinder-breadcrumbs__current"
@@ -156,37 +149,9 @@
   {
     "route": "/hooks/:hook",
     "width": 375,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.ib-hook-step__summary-text and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "span and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
     "subject": "button.cinder-dropdown-trigger[size=extra-small] and button.cinder-toggle"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "div.ib-hook-step__summary-text and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "span and button.cinder-button[size=small]"
   },
   {
     "route": "/hooks/:hook",
@@ -229,27 +194,6 @@
     "pointer": "touch",
     "rule": "row-text-off-line",
     "subject": "div.cinder-segmented-control-container and p.cinder-form-field__description"
-  },
-  {
-    "route": "/settings",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div and div.cinder-setting-row__status"
-  },
-  {
-    "route": "/settings",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div and p.cinder-form-field__description"
-  },
-  {
-    "route": "/settings",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div"
   },
   {
     "route": "/settings",
@@ -299,13 +243,6 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.weft-setting__unset and p.cinder-form-field__description"
-  },
-  {
-    "route": "/settings/data-and-retention",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "span.cinder-form-field__label and button.cinder-button[size=small]"
   },
   {
     "route": "/settings/models",

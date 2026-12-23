@@ -704,10 +704,12 @@ function approvalRow(interrupt: Interrupt, toolCallId: string): ToolResult {
       ? interrupt.metadata[BUREAU_METADATA_KEY]
       : {};
   const disclosure = detail as {
+    readonly risk?: unknown;
     readonly irreversible?: unknown;
     readonly consequence?: unknown;
     readonly why?: unknown;
   };
+  const { risk } = disclosure;
   return {
     callId: toolCallId,
     outcome: 'action_required',
@@ -715,7 +717,8 @@ function approvalRow(interrupt: Interrupt, toolCallId: string): ToolResult {
     action: {
       type: 'approval',
       ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
-      risk: 'medium',
+      // The risk the Bureau's own row carries, so the card reads the same live and reloaded.
+      risk: risk === 'low' || risk === 'high' ? risk : 'medium',
       operation: { kind: 'other' },
       policyVersion: 'bureau',
       idempotencyKey: interrupt.id,

@@ -28,7 +28,25 @@ describe('SegmentedControl disabled chosen segment', () => {
     const edge = `${selector}:not(:focus-visible)`;
     expect(css).toContain(edge);
     expect(declarationsFor(css, edge.replace(/\s+/g, ' ')).get('box-shadow')).toBe(
-      'inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled)',
+      'var(--_cinder-segmented-control-disabled-edge)',
     );
+  });
+
+  test('the disabled edge shares the track perimeter, and stays inside where there is no track', () => {
+    const edge = '--_cinder-segmented-control-disabled-edge';
+    const line = '0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled)';
+    const values = [...css.matchAll(new RegExp(`([^{}]+)\\{\\s*${edge}: ([^;]+);`, 'g'))].map(
+      ([, scope, value]) => [
+        scope!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+        value!.replace(/\s+/g, ' '),
+      ],
+    );
+    expect(values).toEqual([
+      ['.cinder-segmented-control', line],
+      [
+        '.cinder-segmented-control[data-cinder-detached],\n  .cinder-segmented-control-option[data-cinder-pressed]',
+        `inset ${line}`,
+      ],
+    ]);
   });
 });

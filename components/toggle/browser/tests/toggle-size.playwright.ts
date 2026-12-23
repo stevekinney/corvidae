@@ -215,4 +215,23 @@ test.describe('Toggle size', () => {
       await close();
     }
   });
+
+  test('coarse pointer: a disabled switch draws its edge on the 32×18 track, not the hit area', async ({
+    browser,
+  }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      for (const fixtureName of ['assertion', 'on'] as const) {
+        const button = await openToggle(page, fixtureName);
+        // A dark edge, so whatever draws it is over the paint threshold wherever it lands.
+        await button.evaluate((element) => {
+          (element as HTMLButtonElement).disabled = true;
+          (element as HTMLElement).style.setProperty('--cinder-control-border-disabled', 'black');
+        });
+        expectTrack(await paintedTrack(page, button));
+      }
+    } finally {
+      await close();
+    }
+  });
 });

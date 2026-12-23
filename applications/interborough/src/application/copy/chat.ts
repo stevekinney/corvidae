@@ -161,6 +161,8 @@ export const CHAT_COPY = {
     selectedDecision: 'Confirm your decision',
     returnToApproval: 'Back to approval controls',
     irreversible: 'Approval can’t be undone.',
+    /** In the deck for a high-risk call that is not said to be irreversible. */
+    dangerous: 'Dangerous',
     /** What "Allow <tool> for …" ends with. */
     rememberScope: 'the rest of this chat',
     /** Written above Deny and Approve while Interborough cannot be reached; both name it as their description. */
@@ -326,7 +328,11 @@ export const CHAT_COPY = {
   replyInChat: 'Reply in chat',
   /** Said under a question that is picked from choices: the number keys. */
   pickHint: (count: number): string =>
-    count === 1 ? 'Press 1 to pick the choice.' : `Press 1 to ${count} to pick a choice.`,
+    count === 1
+      ? 'Press 1 to pick the choice.'
+      : count === 2
+        ? 'Press 1 or 2 to pick a choice.'
+        : `Press 1 to ${count} to pick a choice.`,
   /** The shortcuts the `?` map lists for this page. */
   shortcutGroup: 'Chat',
   pickShortcut: (position: number): string => `Pick choice ${String(position)}`,

@@ -68,12 +68,15 @@ describe('RunLogs', () => {
     ).not.toBeNull();
   });
 
-  test('shows an empty state for a run that logged nothing', async () => {
+  test('describes missing lines without assuming the run never logged', async () => {
     const { getByRole, findByText } = render(RunLogsHarness, {
       props: { workflowId: 'run-1', client: client(async () => ({ lines: [], dropped: 0 })) },
     });
     await fireEvent.click(await waitFor(() => getByRole('button', { name: /Logs/ })));
-    expect(await findByText('Nothing was logged')).not.toBeNull();
+    expect(await findByText('No log lines available')).not.toBeNull();
+    expect(
+      await findByText('The run may have logged nothing, or its log lines may have expired.'),
+    ).not.toBeNull();
   });
 
   test('shows an error state with a way to try again when the lines cannot be read', async () => {

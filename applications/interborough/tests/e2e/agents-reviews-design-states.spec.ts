@@ -293,7 +293,7 @@ test('the offline boundary waits for a later provider answer', async ({
   }
 });
 
-/** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
+/** The phone list must keep its readable facts inside their row. */
 async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
   return page.locator('[data-agent]').evaluateAll(
     (rows, expectedIds) =>
@@ -315,7 +315,6 @@ async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
           return {
             id: row.getAttribute('data-agent'),
             bounds: { left: bounds.left, right: bounds.right },
-            identifier: read('[data-testid="agent-identifier"]'),
             name: read('.ib-agent-name'),
             count: read('[data-testid="agent-chat-count"]'),
           };
@@ -358,6 +357,32 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
     };
   });
 }
+
+test('the Agents page scrolls whole groups and fits a short search result', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+  const groups = [page.getByTestId('agents-available'), page.getByTestId('agents-unavailable')];
+  for (const group of groups) {
+    await expect(group.locator('[data-agent]').last()).toBeVisible();
+    expect(
+      await group.evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeLessThanOrEqual(1);
+  }
+
+  await page.getByRole('searchbox', { name: AGENTS_COPY.searchLabel }).fill('Tool runner');
+  for (const group of groups) {
+    const row = group.locator('[data-agent]');
+    await expect(row).toHaveCount(1);
+    const remaining = await row.evaluate((element) => {
+      const card = element.closest('[data-testid^="agents-"]');
+      if (card === null) throw new Error('Missing the result group');
+      const bounds = element.getBoundingClientRect();
+      return (card.getBoundingClientRect().bottom - bounds.bottom) / bounds.height;
+    });
+    expect(remaining).toBeGreaterThanOrEqual(0);
+    expect(remaining).toBeLessThan(1);
+  }
+});
 
 test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
   page,
@@ -522,7 +547,7 @@ for (const width of [1280, 375] as const) {
 }
 
 for (const width of [320, 375] as const) {
-  test(`[agents-phone-meta-witness] /agents keeps full IDs and readable facts at ${width}px online and offline`, async ({
+  test(`[agents-phone-meta-witness] /agents keeps readable facts inside their rows, and no IDs, at ${width}px online and offline`, async ({
     page,
     context,
     pageErrors,
@@ -536,9 +561,7 @@ for (const width of [320, 375] as const) {
       const rows = await agentPhoneInkBounds(page, ids);
       expect(rows).toHaveLength(ids.length);
       for (const row of rows) {
-        expect(row.identifier.text).toBe(row.id);
-        expect(row.identifier.scrollWidth).toBeLessThanOrEqual(row.identifier.clientWidth);
-        for (const fact of [row.identifier, row.name, row.count]) {
+        for (const fact of [row.name, row.count]) {
           expect(fact.text).not.toBe('');
           expect(fact.left).toBeGreaterThanOrEqual(row.bounds.left);
           expect(fact.right).toBeLessThanOrEqual(row.bounds.right);
@@ -547,6 +570,7 @@ for (const width of [320, 375] as const) {
     };
 
     await assertInkBounds();
+    await expect(page.locator('[data-agent]').getByTestId('agent-identifier')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents',
       state: `phone metadata fits at ${width}px`,
@@ -1665,11 +1689,31 @@ test.describe('Agent shared FormActions', () => {
           instructions: 'Answer the question.',
         });
         await page.goto(`/agents/${id}/edit`);
-        const actions = page.getByRole('group', { name: 'Form actions' });
+        const form = page.getByRole('form', { name: editorCopy.formLabel });
+        const actions = form.getByRole('group', { name: 'Form actions' });
         await expect(actions).toBeVisible();
         await expectSavedSummaryOnOneLine(actions);
-        await expect(actions.getByRole('switch', { name: editorCopy.a2aLabel })).toBeVisible();
-        await expect(actions.getByText(editorCopy.a2aDescription, { exact: true })).toBeVisible();
+        const a2a = form.getByRole('switch', { name: editorCopy.a2aLabel });
+        const description = form.getByText(editorCopy.a2aDescription, { exact: true });
+        await expect(a2a).toBeVisible();
+        await expect(description).toBeVisible();
+        await expect(actions.getByRole('switch', { name: editorCopy.a2aLabel })).toHaveCount(0);
+        expect(
+          await description.evaluate((element) => {
+            const footer = element.closest('form')?.querySelector('.cinder-form-actions');
+            return (
+              footer != null &&
+              Boolean(element.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING)
+            );
+          }),
+        ).toBe(true);
+        const checked = await a2a.getAttribute('aria-checked');
+        await a2a.focus();
+        await expect(a2a).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(a2a).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+        await page.keyboard.press('Space');
+        await expect(a2a).toHaveAttribute('aria-checked', checked ?? 'false');
         await expect(actions.getByRole('button')).toHaveText([
           editorCopy.cancelAction,
           editorCopy.saveAction,

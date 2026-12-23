@@ -3,6 +3,7 @@
 
   const showEmptySlot = new URLSearchParams(globalThis.location.search).has('emptySlot');
   const showCondensed = new URLSearchParams(globalThis.location.search).has('condensed');
+  const showNarrow = new URLSearchParams(globalThis.location.search).has('narrow');
   const densities = ['condensed', 'comfortable'] as const;
   const showConditionalBadge = false;
   let showMeta = $state(false);
@@ -56,6 +57,16 @@
       </li>
     {/each}
   </ul>
+{:else if showNarrow}
+  <!-- A review list's row. The test gives it the width of the pane it has beside its detail. -->
+  <div data-testid="narrow-pane">
+    <SelectableRow layout="status">
+      {#snippet title()}Refund order 4472 for $18.50?{/snippet}
+      {#snippet status()}Waiting on you{/snippet}
+      {#snippet time()}4:33 PM{/snippet}
+      {#snippet description()}Tool approval, Tool runner{/snippet}
+    </SelectableRow>
+  </div>
 {:else}
   <SelectableRow
     selected

@@ -102,7 +102,7 @@
   // file says the sum of its steps that have a cost, as "At least" when a step has none.
   const cost = $derived(formatAttemptsCost(row.cost ?? null));
   // A phone's row has no room for a column beside its time at large text, so the cost ends line
-  // two, which wraps back to the row's leading edge as one run of text (`wrapMeta`), and the row
+  // two, which takes a line of its own when it does not fit beside the status (`wrapMeta`), and the row
   // never grows wider than the screen.
   const phone = $derived(phoneViewport.current);
   // Each state the run asks for attention in is a badge after the title (COR-2528): a stalled or a

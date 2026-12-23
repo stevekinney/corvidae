@@ -26,7 +26,9 @@
     question: string;
     /** Who asked: the agent's name as a person reads it. */
     source: string;
-    /** Whether the operation cannot be undone, which the modal says. */
+    /** Whether the call is high risk, which the modal says. */
+    dangerous: boolean;
+    /** Whether the operation cannot be undone, which the modal says in place of `dangerous`. */
     irreversible: boolean;
     /** Sends the chosen decision through the card. */
     commit: (decision: 'approve' | 'deny') => void;
@@ -34,7 +36,15 @@
     disabled: boolean;
   }
 
-  let { entry, question, source, irreversible, commit, disabled }: ChatApprovalDeckProps = $props();
+  let {
+    entry,
+    question,
+    source,
+    dangerous,
+    irreversible,
+    commit,
+    disabled,
+  }: ChatApprovalDeckProps = $props();
 
   const copy = CHAT_COPY.approval;
   const requestKey = $derived(entry.approvalKey ?? entry.callId);
@@ -105,6 +115,8 @@
           <div class="weft-chat-approval__deck-footer">
             {#if irreversible}
               <Text variant="caption">{copy.irreversible}</Text>
+            {:else if dangerous}
+              <Text variant="caption">{copy.dangerous}</Text>
             {/if}
             {@render actions()}
             <div class="weft-chat-approval__deck-exits">

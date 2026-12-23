@@ -30,7 +30,7 @@ const settingRow = (page: Page, key: string) => page.locator(`[data-setting="${k
 
 /** Captures the screen at the two widths the design draws it at. */
 async function captureAtBothWidths(page: Page, state: string) {
-  for (const width of [1280, 375] as const) {
+  for (const width of [1280, 375, 320] as const) {
     await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
@@ -43,6 +43,193 @@ async function openGeneral(page: Page) {
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
 }
+
+test('the storage value stays inside its row at 200% text', async ({ page }) => {
+  await openGeneral(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  for (const width of [1280, 640, 375]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    const { row, value } = await readBoxes(page, {
+      row: page.locator('[data-setting]', { has: page.getByTestId('storage-backend-value') }),
+      value: page.getByTestId('storage-backend-value'),
+    });
+    expect(value.x + value.width, `at ${width}px`).toBeLessThanOrEqual(row.x + row.width + 1);
+  }
+});
+
+test('a dropdown’s arrow scrolls under the sticky restart notice, not over it', async ({
+  page,
+}) => {
+  await openGeneral(page);
+  // A short window leaves enough page below the first dropdown to scroll it up to the notice.
+  await resizeAndSettle(page, { width: 1280, height: 480 });
+  const chevron = page.locator('[data-setting] .cinder-_field-chevron').first();
+  await expect(chevron).toBeAttached();
+  const topmost = await chevron.evaluate((element) => {
+    const notice = document.querySelector('[data-testid="settings-restart-summary"]');
+    if (!(notice instanceof HTMLElement) || !(element instanceof HTMLElement)) {
+      throw new Error('Nothing to compare');
+    }
+    // The arrow takes no pointer events, and a hit test is how the paint order is read.
+    element.style.pointerEvents = 'auto';
+    const middleOf = (target: Element): number => {
+      const box = target.getBoundingClientRect();
+      return box.y + box.height / 2;
+    };
+    // Bring the arrow behind the notice, whichever ancestor scrolls it there.
+    element.scrollIntoView({ block: 'start' });
+    for (
+      let scroller = element.parentElement;
+      scroller !== null;
+      scroller = scroller.parentElement
+    ) {
+      scroller.scrollTop += middleOf(element) - middleOf(notice);
+    }
+    const box = element.getBoundingClientRect();
+    const bar = notice.getBoundingClientRect();
+    // The arrow is clipped to its stroke, whose lowest point sits below the middle of the box.
+    const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.6];
+    return {
+      covered: y > bar.top && y < bar.bottom && x > bar.left && x < bar.right,
+      notice: notice.contains(document.elementFromPoint(x, y)),
+    };
+  });
+  expect(topmost).toEqual({ covered: true, notice: true });
+});
+
+test('the sticky restart notice leaves reverse-tabbed settings visible', async ({ page }) => {
+  await openGeneral(page);
+  for (const { width, height } of [
+    { width: 1280, height: 640 },
+    { width: 375, height: 640 },
+    { width: 320, height: 400 },
+    { width: 320, height: 320 },
+    { width: 320, height: 256 },
+  ]) {
+    await resizeAndSettle(page, { width, height });
+    const banner = page.getByTestId('settings-restart-summary');
+    await expect(banner).toBeVisible();
+    for (const expanded of width < 640 ? [false, true] : [false]) {
+      await banner.scrollIntoViewIfNeeded();
+      if (expanded) await banner.locator('summary').click();
+      const embedder = page.locator('#weft-setting-memory-embedder');
+      await embedder.scrollIntoViewIfNeeded();
+      await embedder.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Shift+Tab');
+      const input = page.locator('#weft-setting-engine-workflowClaimRenewInterval');
+      await expect(input).toBeFocused();
+      const visibility = await input.evaluate(async (element) => {
+        // The page brings a focused setting clear of the notice on the frame after its focus.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const notice = document.querySelector('[data-testid="settings-restart-summary"]');
+        if (!(notice instanceof HTMLElement)) throw new Error('Restart notice is missing');
+        const box = element.getBoundingClientRect();
+        const noticeBox = notice.getBoundingClientRect();
+        const center = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return {
+          top: box.top,
+          bottom: box.bottom,
+          noticeBottom:
+            getComputedStyle(notice.parentElement!).position === 'sticky'
+              ? noticeBox.bottom
+              : (element.closest('.weft-shell-outlet')?.getBoundingClientRect().top ?? 0),
+          outletBottom: element.closest('.weft-shell-outlet')?.getBoundingClientRect().bottom ?? 0,
+          reachable: element.contains(center),
+        };
+      });
+      expect(visibility.top).toBeGreaterThanOrEqual(visibility.noticeBottom);
+      expect(visibility.bottom).toBeLessThanOrEqual(visibility.outletBottom);
+      expect(visibility.reachable).toBe(true);
+      await expect(banner).toContainText('1 change waits for a restart');
+      const label = page.locator('label[for="weft-setting-engine-workflowClaimRenewInterval"]');
+      const boxes = await readBoxes(page, {
+        label,
+        banner,
+        outlet: page.locator('.weft-shell-outlet'),
+        setting: settingRow(page, 'engine.workflowClaimRenewInterval'),
+      });
+      const visibleTop = width < 640 ? boxes.outlet.y : boxes.banner.y + boxes.banner.height;
+      if (boxes.setting.height <= boxes.outlet.y + boxes.outlet.height - visibleTop) {
+        expect(boxes.label.y).toBeGreaterThanOrEqual(visibleTop);
+      }
+      await banner.scrollIntoViewIfNeeded();
+      await expect(banner.getByRole('button', { name: 'Revert 1 change' })).toBeVisible();
+      await expect(banner.getByRole('button', { name: 'Restart now' })).toBeVisible();
+      if (expanded && (await banner.locator('details').getAttribute('open')) !== null) {
+        await banner.locator('summary').click();
+      }
+    }
+  }
+});
+
+test('the restart details keep their choice across widths and reset after the changes clear', async ({
+  page,
+}) => {
+  await openGeneral(page);
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  const banner = page.getByTestId('settings-restart-summary');
+  const details = banner.locator('details');
+  const summary = details.locator('summary');
+  await expect(details).not.toHaveAttribute('open');
+  await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await expect(banner).toContainText('1 change waits for a restart');
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  await expect(details).toHaveAttribute('open', '');
+  await summary.click();
+  await expect(details).not.toHaveAttribute('open');
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  await expect(details).not.toHaveAttribute('open');
+  await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+  await banner.getByRole('button', { name: 'Revert 1 change' }).click();
+  await expect(banner).toHaveCount(0);
+  const toast = page.locator('.cinder-toast', {
+    hasText: 'Reverted 1 change. Nothing needs a restart.',
+  });
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(banner).toBeVisible();
+  await expect(details).not.toHaveAttribute('open');
+});
+
+test('the phone notice does not cover the Embedder description when Advanced opens', async ({
+  page,
+}) => {
+  await openGeneral(page);
+  await resizeAndSettle(page, { width: 375, height: 640 });
+  const section = page.getByRole('combobox', { name: 'Section' });
+  const banner = page.getByTestId('settings-restart-summary');
+  const boxes = await readBoxes(page, { section, banner });
+  expect(boxes.banner.y).toBeGreaterThanOrEqual(boxes.section.y + boxes.section.height);
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  const description = settingRow(page, 'memory.embedder').getByText(
+    /How memories are indexed for search/,
+  );
+  await description.scrollIntoViewIfNeeded();
+  await expect(description).toBeVisible();
+  await expect(description).not.toBeEmpty();
+  await description.evaluate((element, inset) => {
+    const outlet = element.closest<HTMLElement>('.weft-shell-outlet');
+    if (outlet === null) throw new Error('Settings outlet is missing');
+    outlet.scrollBy({
+      top: element.getBoundingClientRect().top - outlet.getBoundingClientRect().top - inset,
+    });
+  }, boxes.banner.height / 4);
+  expect(
+    await description.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      return element.contains(
+        document.elementFromPoint(box.x + box.width / 2, box.y + lineHeight / 2),
+      );
+    }),
+  ).toBe(true);
+});
 
 test('the desktop Settings breadcrumb has room for its keyboard focus ring', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });

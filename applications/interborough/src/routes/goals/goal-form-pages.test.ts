@@ -302,7 +302,7 @@ describe('the Edit goal page', () => {
       view,
       copy.edit.title,
       'tool-runner',
-      `Contains phrase "${CHECK_PHRASE}"`,
+      `Contains phrase “${CHECK_PHRASE}”`,
     );
 
     expect(page.getByText(copy.checkUnlisted)).not.toBeNull();

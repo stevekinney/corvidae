@@ -366,8 +366,8 @@ describe('the reference documents (row 41t)', () => {
     const list = await findByTestId('agent-references');
     const rows = Array.from(list.querySelectorAll('li')).map((row) => row.textContent ?? '');
     expect(rows[0]).toContain('references/refund-policy.md');
-    expect(rows[0]).toContain('4 KB');
-    expect(rows[1]).toContain('210 KB');
+    expect(rows[0]).toContain('4\u00a0KB');
+    expect(rows[1]).toContain('210\u00a0KB');
     expect(
       getByRole('button', { name: editCopy.references.removeLabel(documents[1] ?? '') }),
     ).not.toBeNull();

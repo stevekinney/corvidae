@@ -104,11 +104,18 @@ export type ChatPushHandlers = {
  * `consequence` and `why`; this adds the rest, and where both say something, this wins.
  */
 export type ChatApprovalDetails = {
+  /** How risky the tool is, when the host knows better. Overrides the approval action's own `risk`. */
+  risk?: ToolApprovalAction['risk'] | undefined;
   /**
    * Whether the operation cannot be undone: an irreversible primary arms on its first press.
    * Overrides the approval action's own `irreversible`.
    */
   irreversible?: boolean | undefined;
+  /**
+   * Whether approving takes a second press although the operation is not known to be irreversible,
+   * as for a dangerous tool. An irreversible operation always takes one.
+   */
+  requiresSecondPress?: boolean | undefined;
   /** The primary action's own words, such as `Refund $42.00`. Default `Approve`. */
   approveLabel?: string | undefined;
   /** One sentence about the pause, such as `The agent is paused until you decide.`. */

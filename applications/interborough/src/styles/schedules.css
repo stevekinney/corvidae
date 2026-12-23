@@ -5,11 +5,42 @@
 }
 
 /* A part of a row's second line in a tone: "can't load" is red, a schedule that won't start amber. */
-.ib-schedule-line__part[data-tone='danger'] {
+/* Line two is three columns that line up down the list: when it runs, what it runs, and the last
+   run at the right under the next one. A column that runs out of room is cut with an ellipsis. */
+.ib-schedule-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) auto;
+  column-gap: var(--cinder-space-4);
+}
+
+.ib-schedule-columns__cell {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib-schedule-columns__runs > :not(:first-child) {
+  margin-inline-start: var(--cinder-space-3);
+}
+
+.ib-schedule-columns__last {
+  white-space: nowrap;
+}
+
+/* Why it will not start: one line of its own in a tone, and each reason a line on a phone. */
+.ib-schedule-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cinder-space-1);
+}
+
+.ib-schedule-reason[data-tone='danger'],
+[data-testid='schedule-last-fire'][data-outcome='failed'] {
   color: var(--cinder-status-danger-text);
 }
 
-.ib-schedule-line__part[data-tone='warning'] {
+.ib-schedule-reason[data-tone='warning'] {
   color: var(--cinder-status-warning-text);
 }
 
@@ -152,9 +183,10 @@
   min-width: 0;
 }
 
+/* The details never take more than half: 22rem doubles with the reader's text and left the runs 40px. */
 @media (min-width: 64rem) {
   .ib-schedule__layout {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) min(22rem, 50%);
     align-items: start;
   }
 }
@@ -273,9 +305,10 @@
 
 /* Where the file went wrong ("order-refund.json, line 12") is its own line under the reason, whole,
    and breaks only at the comma. */
-.ib-schedule__blocker-where {
-  color: var(--cinder-text-muted);
+.ib-identifier.ib-schedule__blocker-where {
+  /* Under the title in size too: `.ib-identifier` alone takes the size of the text around it. */
   font-size: var(--cinder-text-sm);
+  color: var(--cinder-text-muted);
   overflow-wrap: normal;
   word-break: normal;
 }

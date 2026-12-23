@@ -126,6 +126,7 @@
     <div class="ib-retention-field__days" bind:this={field}>
       <NumberInput
         {id}
+        class="ib-retention-field__number"
         aria-label={DATA_RETENTION_COPY.retention.daysLabel(name)}
         value={shown}
         {disabled}
@@ -157,5 +158,10 @@
     /* The segmented control's width, so the stepper shares both its edges. */
     inline-size: 100%;
     min-inline-size: 0;
+  }
+
+  /* A number field caps itself at a number's width, 32px short of the choice above it. */
+  .ib-retention-field__days > :global(.ib-retention-field__number) {
+    max-inline-size: none;
   }
 </style>

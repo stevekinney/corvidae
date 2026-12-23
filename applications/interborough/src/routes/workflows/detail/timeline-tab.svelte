@@ -607,6 +607,7 @@
     block-size: auto;
     max-block-size: max(24rem, 60dvh);
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 
   /* On a phone the frame is as tall as what it holds, so the page scrolls and the step does not scroll
@@ -631,7 +632,7 @@
 
   .ib-steps-summary__title {
     margin: 0;
-    font-size: var(--cinder-text-md);
+    font-size: var(--cinder-text-lg);
     font-weight: 600;
   }
 

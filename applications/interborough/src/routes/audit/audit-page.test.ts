@@ -324,7 +324,7 @@ describe('the table', () => {
     await findByText('Removed the Anthropic key');
 
     expect(getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Anyone');
-    expect(getByLabelText(AUDIT_COPY.periodLabel).textContent).toContain('Last 7 days');
+    expect(getByLabelText(AUDIT_COPY.periodLabel).textContent).toContain('Last 7\u00a0days');
     expect(getByLabelText(AUDIT_COPY.actionLabel).textContent).toContain('Any action');
     const action = getByLabelText(AUDIT_COPY.actionLabel);
     const actor = getByLabelText(AUDIT_COPY.actorLabel);
@@ -462,7 +462,7 @@ describe('the open event', () => {
     const facts = factRows(detail);
     expect(facts).toEqual([
       'Tool Issue refund issue-refund',
-      expect.stringContaining('Risk Dangerous, Can’t be undone'),
+      'Risk Dangerous',
       'Amount $42.00',
       'Status Waiting on you',
     ]);
@@ -622,7 +622,7 @@ describe('the filters', () => {
     const { findByText, getByLabelText } = open(FULL);
     await findByText('Removed the Anthropic key');
 
-    await chooseFilter(getByLabelText(AUDIT_COPY.periodLabel), 'Last 30 days');
+    await chooseFilter(getByLabelText(AUDIT_COPY.periodLabel), AUDIT_COPY.periods['30d']);
 
     await waitFor(() => {
       const since = Number(queries().at(-1)?.['since']);
@@ -713,7 +713,7 @@ describe('the filters', () => {
     );
     await findByText('Removed the Anthropic key');
     expect(getByLabelText(AUDIT_COPY.actorLabel).textContent).toContain('Anyone');
-    expect(getByLabelText(AUDIT_COPY.periodLabel).textContent).toContain('Last 7 days');
+    expect(getByLabelText(AUDIT_COPY.periodLabel).textContent).toContain('Last 7\u00a0days');
   });
 });
 

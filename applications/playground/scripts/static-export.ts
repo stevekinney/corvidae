@@ -437,6 +437,12 @@ export async function runStaticExport(
     assertDocumentationMetadata('guide', guideHtml, baseUrl, '/guide');
     collect(guideHtml);
   }
+  const mcpServerHtml = await render('/mcp-server', context);
+  if (mcpServerHtml !== null) {
+    assertExactlyOneH1('MCP server page', mcpServerHtml);
+    assertDocumentationMetadata('MCP server page', mcpServerHtml, baseUrl, '/mcp-server');
+    collect(mcpServerHtml);
+  }
 
   // The theme builder: its workbench page is indexable, its preview frame is not. Both load
   // bundles no documentation route imports.
@@ -470,6 +476,7 @@ export async function runStaticExport(
   const canonicalRoutes = [
     '/',
     '/guide',
+    '/mcp-server',
     THEME_BUILDER_PATH,
     ...documentationRoutes.map((name) => `/page/${name}`),
   ];
@@ -545,15 +552,16 @@ export async function runStaticExport(
     join(outputDirectory, 'robots.txt'),
     `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`,
   );
-  // Cloudflare reads this file and never serves it, so it is not a rendered URL.
-  await writeFile(
-    join(outputDirectory, '_headers'),
-    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration)),
-  );
   context.rendered.add('/sitemap.xml');
   context.rendered.add('/robots.txt');
 
-  const { fingerprintedUrlBySourceUrl } = await fingerprintStaticAssets(outputDirectory);
+  const { fingerprintedUrlBySourceUrl, assetDirectory } =
+    await fingerprintStaticAssets(outputDirectory);
+  // Cloudflare reads this file and never serves it, so it is not a rendered URL.
+  await writeFile(
+    join(outputDirectory, '_headers'),
+    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration), assetDirectory),
+  );
   for (const [sourceUrl, fingerprintedUrl] of fingerprintedUrlBySourceUrl) {
     context.rendered.delete(sourceUrl);
     context.rendered.add(fingerprintedUrl);

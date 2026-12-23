@@ -123,6 +123,7 @@
     onRootControl,
     disabled = false,
     hosted = false,
+    size = hosted ? 'sm' : undefined,
     secrets,
     readOnly = false,
     class: customClassName,
@@ -1171,7 +1172,7 @@
           {id}
           {...labelledProps}
           placeholder={placeholderFor(field)}
-          {...hosted ? { size: 'sm' } : {}}
+          {...size === undefined ? {} : { size }}
           type={stringInputType(field)}
           autocomplete={field.schema['writeOnly'] === true ? 'off' : undefined}
           required={mustHaveText(field)}
@@ -1204,7 +1205,7 @@
       {:else if (field.kind === 'number' || field.kind === 'integer') && field.unit}
         <DurationField
           {id}
-          {...hosted ? { size: 'sm' } : {}}
+          {...size === undefined ? {} : { size }}
           label={textOf(field)}
           description={field.description}
           {error}
@@ -1220,7 +1221,7 @@
         <NumberInput
           {id}
           {...labelledProps}
-          {...hosted ? { size: 'sm' } : {}}
+          {...size === undefined ? {} : { size }}
           required={mustHaveText(field)}
           disabled={frozen}
           placeholder={nullHint(field)}
@@ -1233,7 +1234,7 @@
         <Select
           {id}
           {...labelledProps}
-          {...hosted ? { size: 'sm' } : {}}
+          {...size === undefined ? {} : { size }}
           required={mustHaveText(field)}
           disabled={frozen}
           options={selectOptions(field)}

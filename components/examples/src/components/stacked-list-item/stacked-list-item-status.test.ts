@@ -86,7 +86,7 @@ describe('StackedListItem status-first row', () => {
     const root = container.querySelector('.cinder-stacked-list-item');
     expect(root?.classList.contains('cinder-stacked-list-item--wrap-meta')).toBe(true);
     expect(stylesheet).toMatch(
-      /--wrap-meta\s+\.cinder-stacked-list-item__meta\s*\{[^}]*white-space:\s*normal/u,
+      /--wrap-meta:not\([\s\S]*?\)\s+:is\(\.cinder-stacked-list-item__meta, \.cinder-stacked-list-item__description\)\s*\{[^}]*white-space:\s*normal/u,
     );
   });
 

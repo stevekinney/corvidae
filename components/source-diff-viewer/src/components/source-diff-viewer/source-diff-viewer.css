@@ -327,7 +327,10 @@
       padding-block: calc((var(--cinder-touch-target-min) - var(--_cinder-painted-height-xs)) / 2);
     }
 
-    .cinder-source-diff-viewer__show-all.cinder-button[data-cinder-hit-target='44'] {
+    /* Under the viewer's own class, so it beats Button's equally specific rule that gives a link
+       no floor on touch, whichever stylesheet loads last. */
+    .cinder-source-diff-viewer
+      .cinder-source-diff-viewer__show-all.cinder-button[data-cinder-hit-target='44'] {
       min-block-size: var(--_cinder-painted-height-xs);
     }
   }
