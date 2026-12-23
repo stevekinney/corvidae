@@ -152,45 +152,6 @@ describe('Hero', () => {
   });
 });
 
-describe('Hero title settings', () => {
-  /** The declarations of the first rule whose selector ends in `selector`, on one line each. */
-  async function declarations(selector: string): Promise<string> {
-    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
-    const start = css.indexOf(`${selector} {`);
-    if (start === -1) throw new Error(`Expected a rule for ${selector}`);
-    return css
-      .slice(start, css.indexOf('}', start))
-      .replaceAll(/\s+/g, ' ')
-      .replaceAll('( ', '(')
-      .replaceAll(' )', ')');
-  }
-
-  test('each title property is read with the value the title had before as its fallback', async () => {
-    const title = await declarations('.cinder-hero__title');
-    for (const declaration of [
-      'font-family: var(--cinder-hero-title-font-family, inherit);',
-      'font-size: var(--cinder-hero-title-font-size, clamp(var(--cinder-text-4xl), 7cqi, 3.75rem));',
-      'font-weight: var(--cinder-hero-title-font-weight, var(--cinder-font-bold));',
-      'letter-spacing: var(--cinder-hero-title-letter-spacing, var(--cinder-tracking-display));',
-      'line-height: var(--cinder-hero-title-line-height, var(--cinder-leading-tight));',
-    ]) {
-      expect(title).toContain(declaration);
-    }
-    expect(title.match(/font-family:/g)).toHaveLength(1);
-  });
-
-  test('the width property caps the centred copy and falls back to the prose width', async () => {
-    expect(
-      await declarations("[data-cinder-layout='backdrop'])\n    .cinder-hero__copy"),
-    ).toContain(
-      'max-inline-size: var(--cinder-hero-title-max-inline-size, var(--cinder-content-width-prose));',
-    );
-    expect(await declarations('.cinder-hero__description')).toContain(
-      'max-inline-size: var(--cinder-content-width-prose);',
-    );
-  });
-});
-
 describe('Hero framed media', () => {
   test('the media inside the framed tray draws no shadow of its own', async () => {
     const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();

@@ -125,6 +125,8 @@
 
   /* It keeps the reading width when the title widens the group, and stays centred in it. */
   .cinder-article-header:not([data-cinder-align='start']) .cinder-article-header__description {
+    /* Auto margins stop it stretching, so a short description would shrink to its words. */
+    inline-size: 100%;
     margin-inline: auto;
   }
 

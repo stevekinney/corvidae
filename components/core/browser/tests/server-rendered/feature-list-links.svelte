@@ -25,11 +25,21 @@
       description: 'A title with no link.',
     },
   ];
+  const longWord = [
+    {
+      id: 'long-word',
+      title: 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(2),
+      description: 'A title that is one word, wider than its column.',
+    },
+  ];
 </script>
 
 <div class="feature-list-links" {style}>
   <div data-testid="grid"><FeatureList {items} headingLevel={2} /></div>
   <div data-testid="list"><FeatureList {items} presentation="list" headingLevel={2} /></div>
+  <div data-testid="inline">
+    <FeatureList items={longWord} iconStyle="inline" headingLevel={2} />
+  </div>
   <!-- A bare heading, which only the foundation styles give a letter spacing. -->
   <h2 data-testid="base-heading">Base heading</h2>
 </div>

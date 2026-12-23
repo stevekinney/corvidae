@@ -338,44 +338,6 @@ describe('ArticleCard plain layout', () => {
   });
 });
 
-describe('ArticleCard title settings', () => {
-  /** The declarations of the first rule that starts with `selector`, on one line each. */
-  async function declarations(selector: string): Promise<string> {
-    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
-    const start = css.indexOf(`\n  ${selector} {`);
-    if (start === -1) throw new Error(`Expected a rule for ${selector}`);
-    return css
-      .slice(start, css.indexOf('}', start))
-      .replaceAll(/\s+/g, ' ')
-      .replaceAll('( ', '(')
-      .replaceAll(' )', ')');
-  }
-
-  test('each title property is read with the value the title had before as its fallback', async () => {
-    const title = await declarations('.cinder-article-card__title');
-    for (const declaration of [
-      'font-family: var(--cinder-article-card-title-font-family, inherit);',
-      'font-size: var(--cinder-article-card-title-font-size, var(--cinder-text-xl));',
-      'font-weight: var(--cinder-article-card-title-font-weight, var(--cinder-font-semibold));',
-      'letter-spacing: var(--cinder-article-card-title-letter-spacing, revert-layer);',
-      'line-height: var(--cinder-article-card-title-line-height, var(--cinder-leading-tight));',
-    ]) {
-      expect(title).toContain(declaration);
-    }
-    expect(title.match(/font-family:/g)).toHaveLength(1);
-  });
-
-  test('the featured title reads the same size property, with its own size as the fallback', async () => {
-    expect(
-      await declarations(
-        ".cinder-article-card[data-cinder-layout='featured'] .cinder-article-card__title",
-      ),
-    ).toContain(
-      'font-size: var(--cinder-article-card-title-font-size, clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl)));',
-    );
-  });
-});
-
 describe('ArticleCard title measure', () => {
   test('the title fills its line and its link keeps no inline ring room', async () => {
     const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();

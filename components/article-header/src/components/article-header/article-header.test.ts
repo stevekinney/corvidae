@@ -287,51 +287,6 @@ describe('ArticleHeader facts and gutter', () => {
   });
 });
 
-describe('ArticleHeader title settings', () => {
-  /** The declarations of the first rule whose selector ends in `selector`, on one line each. */
-  async function declarations(selector: string): Promise<string> {
-    const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
-    const start = css.indexOf(`${selector} {`);
-    if (start === -1) throw new Error(`Expected a rule for ${selector}`);
-    return css
-      .slice(start, css.indexOf('}', start))
-      .replaceAll(/\s+/g, ' ')
-      .replaceAll('( ', '(')
-      .replaceAll(' )', ')');
-  }
-
-  test('each title property is read with the value the title had before as its fallback', async () => {
-    const title = await declarations('\n  .cinder-article-header__title');
-    for (const declaration of [
-      'font-family: var(--cinder-article-header-title-font-family, inherit);',
-      'font-size: var(--cinder-article-header-title-font-size, clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl)));',
-      'font-weight: var(--cinder-article-header-title-font-weight, var(--cinder-font-bold));',
-      'letter-spacing: var(--cinder-article-header-title-letter-spacing, var(--cinder-tracking-display));',
-      'line-height: var(--cinder-article-header-title-line-height, var(--cinder-leading-tight));',
-    ]) {
-      expect(title).toContain(declaration);
-    }
-    expect(title.match(/font-family:/g)).toHaveLength(1);
-  });
-
-  test('the width property caps the hgroup and a lone title, and the rest keep the prose width', async () => {
-    const widened =
-      '.cinder-article-header__hgroup,\n  .cinder-article-header__inner > .cinder-article-header__title';
-    expect(await declarations(widened)).toContain(
-      'max-inline-size: min(100%, var(--cinder-article-header-title-max-inline-size, var(--cinder-content-width-prose)));',
-    );
-    expect(await declarations('.cinder-article-header__tags')).toContain(
-      'max-inline-size: min(100%, var(--cinder-content-width-prose));',
-    );
-    expect(await declarations('\n  .cinder-article-header__description')).toContain(
-      'max-inline-size: min(100%, var(--_cinder-article-header-reading-width));',
-    );
-    expect(await declarations('\n  .cinder-article-header__hgroup')).toContain(
-      '--_cinder-article-header-reading-width: var(--cinder-content-width-prose);',
-    );
-  });
-});
-
 describe('ArticleHeader title wrapping', () => {
   // Layout cannot run here, so the stylesheet contract is pinned: only a centred title balances.
   test('a start-aligned title wraps with pretty, and only the centred one balances', async () => {

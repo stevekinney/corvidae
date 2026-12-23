@@ -67,7 +67,7 @@ async function open(page: Page, width: number, variant: Variant = 'unset'): Prom
   await openServerRenderedPage(page, document, {
     path: `/server-rendered/feature-list-links/${variant}`,
   });
-  await expect(page.locator('.cinder-feature-list')).toHaveCount(2);
+  await expect(page.locator('.cinder-feature-list')).toHaveCount(3);
 }
 
 /** The linked and the plain title of one presentation. */
@@ -197,6 +197,14 @@ test('a list title keeps its size and line height', async ({ page }) => {
   expect(after.lineHeight).toBe(before.lineHeight);
   expect(after.fontWeight).toBe('300');
   expect(after.letterSpacing).toBe('-1px');
+});
+
+test('a word wider than its column wraps in a title with an inline icon', async ({ page }) => {
+  await open(page, 320);
+  const title = page.getByTestId('inline').locator('.cinder-feature-list__title');
+  expect(
+    await title.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });
 
 test('a long title at the set size causes no sideways scroll at 320px', async ({ page }) => {

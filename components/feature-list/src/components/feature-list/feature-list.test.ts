@@ -218,41 +218,6 @@ describe('FeatureList linked titles and links', () => {
   });
 });
 
-describe('FeatureList title settings', () => {
-  /** The declarations of the first rule that starts with `selector`, on one line each. */
-  async function declarations(selector: string): Promise<string> {
-    const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();
-    const start = css.indexOf(`\n  ${selector} {`);
-    if (start === -1) throw new Error(`Expected a rule for ${selector}`);
-    return css
-      .slice(start, css.indexOf('}', start))
-      .replaceAll(/\s+/g, ' ')
-      .replaceAll('( ', '(')
-      .replaceAll(' )', ')');
-  }
-
-  test('each title property is read with the value the title had before as its fallback', async () => {
-    const title = await declarations('.cinder-feature-list__title');
-    for (const declaration of [
-      'font-family: var(--cinder-feature-list-title-font-family, inherit);',
-      'font-size: var(--cinder-feature-list-title-font-size, var(--cinder-text-lg));',
-      'font-weight: var(--cinder-feature-list-title-font-weight, var(--cinder-font-semibold));',
-      'letter-spacing: var(--cinder-feature-list-title-letter-spacing, revert-layer);',
-      'line-height: var(--cinder-feature-list-title-line-height, var(--cinder-leading-snug));',
-    ]) {
-      expect(title).toContain(declaration);
-    }
-  });
-
-  test('the run-in title keeps its own size and line height, whatever is set', async () => {
-    const title = await declarations(
-      ".cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__title",
-    );
-    expect(title).toContain('font-size: var(--cinder-text-base);');
-    expect(title).toContain('line-height: var(--cinder-leading-snug);');
-  });
-});
-
 describe('FeatureList run-in list alignment', () => {
   test('the text of a tiled row drops by half the tile-versus-line difference', async () => {
     const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();
