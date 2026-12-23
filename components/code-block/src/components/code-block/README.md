@@ -50,6 +50,24 @@ The copy button is in the server HTML too, and does nothing until the page hydra
 
 Plain code is split into lines by the block itself. Highlighted code is marked in its HTML, on the server and in the browser alike, which needs a highlighter that wraps each line in an element with the class `line`, as Shiki does; a highlighter that returns a single `<code>` element cannot be numbered, so the block shows the plain, numbered rendering instead.
 
+## Filename
+
+`filename` shows the file's name in a header with the language label and copy button; a named block has that header row even where Copy would otherwise float. A name too wide for the header is shortened in the middle, so its last segment stays visible: the directory gives way first, then the start of a long segment. The full name is the block's accessible name.
+
+```svelte
+<CodeBlock {code} filename="src/lib/checkout/totals.ts" language="typescript" copyable />
+```
+
+## Highlighted lines
+
+`highlightedLines` marks lines with a bar at their start and a tint the width of the scrolling code. It takes numbers and `[start, end]` pairs, counted from one and inclusive, over the lines of `code`. A range that is backwards, reaches outside the code or is not whole numbers is ignored, with a warning in development. A newline at the end of `code` starts no line.
+
+```svelte
+<CodeBlock {code} language="javascript" highlightedLines={[3, [5, 6]]} />
+```
+
+Like line numbers, this needs highlighted HTML with one `<span class="line">` per line, and it copies neither: the copied text is the code.
+
 ## Scrolling and wrapping
 
 A code block scrolls inside its own box, with a scrollbar that is always painted from the shared scrollbar tokens. `wrap` breaks a long line instead, and hangs the rows after the first by two characters so each line of code reads as one unit. A wrapping block breaks a line at whitespace, and a long URL or path at a slash, dot, colon, hyphen or closing quote (a `<wbr>` after each, which adds no character), never inside a word unless one part is wider than the line. A flag such as `--notify` never breaks after its dashes. The copied text is the code as written.
@@ -69,15 +87,19 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 | `copyable` | `boolean` | no | — | When true, render an icon-only copy button above the code. The block has no header bar or frame. |
 | `copyFloating` | `boolean` | no | — | Float the copy button (and the language label, when shown) over the top inline-end corner of the code instead of giving them a row above it. Unset, the copy button floats whenever no language label is visible, so a block with only Copy has no header row; with a visible language label it shares a row with it. Pass `true` or `false` to choose either way. |
 | `copyLabel` | `string` | no | — | The accessible name of the copy button, also its tooltip. Defaults to "Copy code", or "Copy SQL code" when `language` is set, an acronym such as JSON or SQL in its canonical spelling. Say what is copied when the page has more than one block ("Copy the Claude Code command"). |
-| `highlight` | `boolean` | no | — | Whether to highlight. Defaults to `true` whenever `language` is set and a highlighter resolves from the `highlighter` prop or from context. `highlight={false}` is an absolute off switch: it disables ALL highlighting — including an explicit `highlighter` prop and a context highlighter. The block renders the escaped plain `<pre><code>` fallback while keeping the `language` label. When highlighting is enabled, client-side colorization may appear after first paint, but the block keeps stable layout metrics. |
+| `filename` | `string` | no | — | The name of the file the code is from, shown in a header with the language label and copy button (the copy button does not float over a named block). A name too wide for the header is shortened in the middle, so its last segment stays visible, and its full text names the block. |
+| `highlight` | `boolean` | no | — | Whether to highlight. Defaults to `true` whenever `language` is set and a highlighter resolves from the `highlighter` prop or from context. `highlight={false}` is an absolute off switch: it disables ALL highlighting — including `highlightedHtml`, an explicit `highlighter` prop and a context highlighter. The block renders the escaped plain `<pre><code>` fallback while keeping the `language` label. With an asynchronous highlighter, colorization may appear after first paint, but the block keeps stable layout metrics. |
+| `highlightedHtml` | `string` | no | — | HTML highlighted ahead of time, such as by Shiki at build time. It wins over `highlighter`, which is then never called, and needs no `language`. It is ignored while `streaming` and with `highlight={false}`. Line numbers and notes need one `<span class="line">` per line, as Shiki draws. The code that is copied is still `code`. |
 | `language` | `string` | no | — | Optional language label rendered above the code (there is no header bar); also selects the grammar for highlighting. |
 | `languageLabelVisible` | `boolean` | no | — | Whether to render the language label above the code. Default `true`. Pass `false` to keep `language`-driven highlighting without the visible label; with `copyable` also unset, nothing renders above the code. |
 | `lineNumbers` | `boolean` | no | `false` | Number each line of the code. The numbers are drawn in the left gutter, kept out of the copied text and out of the accessibility tree, and a wrapped line is numbered once. Defaults to `false`. |
 | `scrollFadeVisible` | `boolean` | no | — | Adds the shared scroll-driven fade classes to the horizontal (inline) edges of the code viewport. Every block that overflows already ends in a cue at its end edge, whatever this is: the block reports (`data-cinder-overflows-inline-end`) that code runs past that edge, so no line is cut mid-glyph without a sign that it continues. Presentation-only. Defaults to `false`. |
 | `streaming` | `boolean` | no | `false` | The code is still arriving, as in a streamed reply with an open fence. A caret follows the final character, `streamingLabel` shows where the copy button will be, the copy button is withheld, and the bottom edge is dashed. Highlighting waits until it is `false`. Defaults to `false`. |
 | `streamingLabel` | `string` | no | `"Writing…"` | The status shown while `streaming`. Defaults to `'Writing…'`. |
+| `surface` | `"default"` \| `"theme"` | no | `"default"` | `'theme'` gives the whole block the highlighter's own background and text color, read from the inline style of the highlighted `<pre>`, so a dark theme stays dark on a light page. Code that is not highlighted keeps the default surface. Defaults to `'default'`. |
 | `wrap` | `boolean` | no | `false` | Wrap a line longer than the block instead of scrolling it sideways. Defaults to `false`, which keeps the block a fixed-width box that scrolls inside itself with a visible scrollbar. |
 | `annotations` | `(opaque)` | no | — | Notes drawn under specific lines, such as the line a file problem points at. Works with highlighted and plain code alike. Pass a new array to change them. Not expressible in JSON Schema; see the component types for the signature. |
+| `highlightedLines` | `(opaque)` | no | — | The lines to mark with a bar and a background: numbers and `[start, end]` pairs, one-based and inclusive, counting the lines of `code`. A range that is backwards, reaches outside the code or is not whole numbers is ignored, with a warning in development. Not expressible in JSON Schema; see the component types for the signature. |
 | `highlighter` | `(opaque)` | no | — | Highlighter for this instance. Receives `(code, language)` and returns an HTML string (sync or async). Takes precedence over a highlighter an ancestor published through `setCodeHighlighterContext`; with neither, the block renders unhighlighted. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
@@ -86,6 +108,7 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 
 <!-- generated:variables:start -->
 
+- `--cinder-accent-background`
 - `--cinder-code-block-background`
 - `--cinder-code-block-edge`
 - `--cinder-code-block-font-size`
@@ -93,6 +116,20 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 - `--cinder-code-block-line-height`
 - `--cinder-code-block-number`
 - `--cinder-code-block-padding`
+- `--cinder-scrollbar-thumb`
+- `--cinder-scrollbar-thumb-hover`
+- `--cinder-scrollbar-track`
+- `--cinder-status-danger-background`
+- `--cinder-status-danger-text`
+- `--cinder-status-info-background`
+- `--cinder-status-info-text`
+- `--cinder-status-success-text`
+- `--cinder-status-warning-background`
+- `--cinder-status-warning-text`
+- `--cinder-surface-hover`
+- `--cinder-surface-pressed`
+- `--cinder-text-default`
+- `--cinder-text-muted`
 
 <!-- generated:variables:end -->
 

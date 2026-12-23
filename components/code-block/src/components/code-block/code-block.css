@@ -87,6 +87,49 @@
     white-space: nowrap;
   }
 
+  /* ── Filename (`filename`) ───────────────────────────────────────────────
+   * The filename takes the start of the header row and whatever room the label and Copy leave. It
+   * is cut in the middle: the directory gives way first (it shrinks far faster), then the start of
+   * a long last segment, and the end of the name is never cut. */
+  .cinder-code-block__meta > .cinder-code-block__filename:first-child {
+    display: flex;
+    flex-shrink: 1;
+    min-inline-size: 0;
+    margin-inline: 0 auto;
+    overflow: hidden;
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-default);
+    white-space: pre;
+  }
+
+  .cinder-code-block__filename-directory,
+  .cinder-code-block__filename-stem {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cinder-code-block__filename-directory {
+    flex: 0 100000 auto;
+    /* Room for the ellipsis itself. */
+    min-inline-size: 2ch;
+  }
+
+  .cinder-code-block__filename-stem {
+    flex: 0 1 auto;
+  }
+
+  .cinder-code-block__filename-end {
+    flex: none;
+  }
+
+  /* Beside a filename the language keeps its own width, at the end with Copy. */
+  .cinder-code-block__filename ~ .cinder-code-block__language {
+    flex-shrink: 0;
+    margin-inline-end: 0;
+  }
+
   /* Stable scroll viewport shared by the first-paint plain fallback and the
    * client-side highlighted state. It owns keyboard focus and overflow so the
    * inner pre elements can stay metrically identical. */
@@ -488,6 +531,32 @@
     right: var(--cinder-code-block-padding);
   }
 
+  /* A highlighted line (`highlightedLines`) has a tint the width of the scrolling code and a bar at
+   * its start, so it is told apart without its color. A toned line keeps its tone's tint, which
+   * comes later, and the bar. */
+  .cinder-code-block__line--highlighted {
+    background: var(--cinder-accent-background);
+  }
+
+  .cinder-code-block :where(pre.shiki code) .cinder-code-block__line--highlighted {
+    background: var(--cinder-accent-background) !important;
+  }
+
+  .cinder-code-block__line--highlighted::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: calc(var(--cinder-border-width) * 3);
+    background: var(--cinder-accent-solid);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-code-block__line--highlighted::after {
+      background: CanvasText;
+    }
+  }
+
   .cinder-code-block__line--danger {
     background: var(--cinder-status-danger-background);
   }
@@ -620,6 +689,11 @@
       var(--_cinder-code-block-theme-background)
     );
     --cinder-scrollbar-thumb-hover: var(--_cinder-code-block-theme-muted);
+    --cinder-accent-background: color-mix(
+      in srgb,
+      var(--cinder-accent-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
     --cinder-status-danger-background: color-mix(
       in srgb,
       var(--cinder-status-danger-solid) 20%,

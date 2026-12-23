@@ -16,6 +16,10 @@
   import {
     allowBreaksAtPunctuation,
     annotationToneClass,
+    countLines,
+    highlightedLineClass,
+    selectLines,
+    splitFilename,
     splitWords,
     hangWrappedLines,
     keepFlagsWhole,
@@ -46,6 +50,8 @@
     scrollFadeVisible = false,
     lineNumbers = false,
     annotations,
+    filename,
+    highlightedLines,
     wrap = false,
     class: className,
   }: CodeBlockProps = $props();
@@ -97,12 +103,29 @@
   const metaVisible = $derived(languageShown || copyVisible || streaming);
   // With no language label to share a row with, the copy action floats over the code's corner
   // instead of spending a header row on one icon. `copyFloating` states either choice outright.
-  const floatingMeta = $derived(metaVisible && (copyFloating ?? (copyable && !languageShown)));
+  // A filename is a header of its own, so nothing floats over a named block.
+  const floatingMeta = $derived(
+    !filename && metaVisible && (copyFloating ?? (copyable && !languageShown)),
+  );
+  const filenameParts = $derived(filename ? splitFilename(filename) : null);
 
-  // Numbered lines and notes need one element per line. Plain code is split here; highlighted
-  // HTML is marked as a string (see `code-block-lines.ts`). A highlighter that draws no line
-  // elements cannot be marked, and the block shows the plain rendering instead.
-  const needsLines = $derived(lineNumbers || (annotations?.length ?? 0) > 0);
+  const highlightedNumbers = $derived(
+    selectLines(highlightedLines ?? [], countLines(code), (range) => {
+      // Code that is still arriving may not have reached the line yet.
+      if (streaming) return;
+      devWarn(
+        '[cinder/CodeBlock] ignored a highlighted line range that is backwards or outside the code:',
+        JSON.stringify(range),
+      );
+    }),
+  );
+
+  // Numbered lines, notes and highlighted lines need one element per line. Plain code is split
+  // here; highlighted HTML is marked as a string (see `code-block-lines.ts`). A highlighter that
+  // draws no line elements cannot be marked, and the block shows the plain rendering instead.
+  const needsLines = $derived(
+    lineNumbers || (annotations?.length ?? 0) > 0 || highlightedNumbers.size > 0,
+  );
   // A wrapping block hangs the continuation of a long line, which takes one element per line. While
   // streaming it stays one run of text, so the caret can follow the last character.
   const hasLineFeatures = $derived(needsLines || (wrap && !streaming));
@@ -194,7 +217,7 @@
   const rendered = $derived.by(() => {
     const { html } = highlightResult;
     if (html === null || !hasLineFeatures) return html;
-    return markCodeLines(html, code, annotations) ?? (needsLines ? null : html);
+    return markCodeLines(html, code, annotations, highlightedNumbers) ?? (needsLines ? null : html);
   });
   // `surface="theme"` takes its colors from the highlighted HTML, so plain code keeps the default.
   const themeColors = $derived(
@@ -238,6 +261,7 @@
             class={classNames(
               'cinder-code-block__line',
               notes[0] && lineToneClass(notes[0].tone ?? 'danger'),
+              highlightedNumbers.has(index + 1) && highlightedLineClass,
             )}
             style:--_cinder-code-block-indent-spaces={wrap ? leadingIndent(text).spaces : undefined}
             style:--_cinder-code-block-indent-tabs={wrap ? leadingIndent(text).tabs : undefined}
@@ -270,6 +294,7 @@
     wrap && 'cinder-code-block--wrap',
     floatingMeta && 'cinder-code-block--floating-meta',
     streaming && 'cinder-code-block--streaming',
+    filename && 'cinder-code-block--named',
     themeColors && 'cinder-code-block--surface-theme',
     className,
   )}
@@ -278,9 +303,39 @@
   style:--_cinder-code-block-theme-background={themeColors?.background}
   style:--_cinder-code-block-theme-text={themeColors?.text}
   aria-busy={streaming ? 'true' : undefined}
+  role={filename ? 'group' : undefined}
+  aria-label={filename || undefined}
 >
-  {#if metaVisible}
+  <!-- The filename header is a branch after the unnamed one, and the two repeat the label and Copy:
+       a snippet or a nested block would change the server HTML of every block without a
+       filename. -->
+  {#if metaVisible && !filename}
     <div class="cinder-code-block__meta" {@attach floatingMeta ? reserveFloatingMeta : undefined}>
+      {#if language && languageLabelVisible}
+        <span class="cinder-code-block__language">{language}</span>
+      {/if}
+      {#if streaming}
+        <span class="cinder-code-block__status">{streamingLabel}</span>
+      {:else if copyVisible}
+        <CopyButton
+          value={code}
+          class="cinder-code-block__copy"
+          label={copyName}
+          copiedLabel="Code copied"
+        />
+      {/if}
+    </div>
+  {:else if filenameParts}
+    <div class="cinder-code-block__meta">
+      <!-- The block is named by the whole filename, so the cut pieces are only for the eye. A
+           narrow header cuts the directory first, then the start of a long last segment. -->
+      <span class="cinder-code-block__filename" title={filename} aria-hidden="true" dir="ltr"
+        >{#if filenameParts.directory}<span class="cinder-code-block__filename-directory"
+            >{filenameParts.directory}</span
+          >{/if}{#if filenameParts.stem}<span class="cinder-code-block__filename-stem"
+            >{filenameParts.stem}</span
+          >{/if}<span class="cinder-code-block__filename-end">{filenameParts.end}</span></span
+      >
       {#if language && languageLabelVisible}
         <span class="cinder-code-block__language">{language}</span>
       {/if}

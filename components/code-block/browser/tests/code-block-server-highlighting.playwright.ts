@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 /**
- * COR-3470: CodeBlock's highlighted states, hydrated and as server HTML that is never hydrated.
+ * COR-3470, COR-3481: CodeBlock's highlighted states, its filename header and its highlighted
+ * lines, hydrated and as server HTML that is never hydrated.
  * happy-dom performs no layout and paints no color, so the theme surface is measured here. Every
  * state is kept as a full-page image in both themes, beside the sweep's captures so CI uploads it
  * from a passing run too, and attached to the report.
@@ -91,6 +92,41 @@ async function expectThemeSurface(page: Page): Promise<void> {
   expect(fallback).not.toBe(nightOwlBackground);
 }
 
+/**
+ * A long filename keeps its end inside the header, and a highlighted line's background reaches the
+ * far end of the code that scrolls, with its bar at its start.
+ */
+async function expectFilenameAndHighlightedLines(page: Page): Promise<void> {
+  const header = await page.getByTestId('default-long-filename').evaluate((host) => {
+    const end = host.querySelector('.cinder-code-block__filename-end')!;
+    const stem = host.querySelector('.cinder-code-block__filename-stem')!;
+    const meta = host.querySelector('.cinder-code-block__meta')!;
+    return {
+      endRight: end.getBoundingClientRect().right,
+      endWidth: end.scrollWidth - end.clientWidth,
+      metaRight: meta.getBoundingClientRect().right,
+      stemCut: stem.scrollWidth > stem.clientWidth,
+    };
+  });
+  expect(header.endWidth).toBeLessThanOrEqual(0);
+  expect(header.endRight).toBeLessThanOrEqual(header.metaRight);
+  if (page.viewportSize()!.width === 320) expect(header.stemCut).toBe(true);
+
+  const line = await page.getByTestId('theme-scrolling').evaluate((host) => {
+    const viewport = host.querySelector('.cinder-code-block__viewport')!;
+    const marked = host.querySelector('.cinder-code-block__line--highlighted')!;
+    return {
+      lineWidth: marked.getBoundingClientRect().width,
+      scrollWidth: viewport.scrollWidth,
+      bar: getComputedStyle(marked, '::after').width,
+      background: getComputedStyle(marked).backgroundColor,
+    };
+  });
+  expect(line.lineWidth).toBeGreaterThanOrEqual(line.scrollWidth - 1);
+  expect(line.bar).toBe('3px');
+  expect(line.background).not.toBe('rgba(0, 0, 0, 0)');
+}
+
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -114,6 +150,7 @@ for (const theme of ['light', 'dark'] as const) {
       await open(page, theme, width);
 
       await expectThemeSurface(page);
+      await expectFilenameAndHighlightedLines(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
@@ -128,6 +165,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('script')).toHaveCount(0);
       await expect(page.locator('.cinder-code-block__line')).not.toHaveCount(0);
       await expectThemeSurface(page);
+      await expectFilenameAndHighlightedLines(page);
       await capture(page, testInfo, `unhydrated-${theme}-${width}`);
     });
   }

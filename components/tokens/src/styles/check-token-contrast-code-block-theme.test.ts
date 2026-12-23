@@ -93,6 +93,20 @@ describe('CodeBlock surface="theme" contrast over Night Owl', () => {
     }
   });
 
+  for (const scheme of ['light', 'dark'] as const) {
+    it(`code on a highlighted line clears AA on its tint (${scheme})`, () => {
+      const solid = values.readOklchToken('--cinder-accent-solid')[scheme];
+      const fill = clampRgb(oklchToLinearSrgb(solid.l, solid.c, solid.h));
+      const tint = mix(
+        [encodeSrgb(fill[0]), encodeSrgb(fill[1]), encodeSrgb(fill[2])],
+        share('--cinder-accent-background', '--cinder-accent-solid'),
+        background,
+      );
+
+      expect(ratio(text, tint)).toBeGreaterThanOrEqual(AA_TEXT);
+    });
+  }
+
   for (const tone of ['danger', 'warning', 'info']) {
     for (const scheme of ['light', 'dark'] as const) {
       it(`a ${tone} note, its line number and its code clear AA on the tint (${scheme})`, () => {

@@ -29,6 +29,8 @@ const ready = true;`;
       lineNumbers
       {annotations}
       copyable
+      filename="applications/storefront/src/lib/checkout/pricing/order-totals.ts"
+      highlightedLines={[2, [3, 4]]}
     />
   </div>
   <p>HTML highlighted ahead of time, wrapping, with the theme surface.</p>
@@ -41,11 +43,28 @@ const ready = true;`;
       lineNumbers
       wrap
       copyable
+      highlightedLines={[1]}
     />
   </div>
   <p>A long line that scrolls, with a floating copy button.</p>
   <div data-testid="theme-scrolling">
-    <CodeBlock code={long} highlightedHtml={highlight(long)} surface="theme" copyable />
+    <CodeBlock
+      code={long}
+      highlightedHtml={highlight(long)}
+      surface="theme"
+      copyable
+      highlightedLines={[1]}
+    />
+  </div>
+  <p>A long filename with a long last segment, over plain code, on the default surface.</p>
+  <div data-testid="default-long-filename">
+    <CodeBlock
+      {code}
+      language="typescript"
+      copyable
+      filename="packages/component-tooling/scripts/generate-component-artifacts-for-every-family.integration.test.ts"
+      highlightedLines={[[2, 3]]}
+    />
   </div>
   <p>The default surface, from HTML highlighted ahead of time.</p>
   <div data-testid="default-highlighted-html">
@@ -56,6 +75,7 @@ const ready = true;`;
       lineNumbers
       {annotations}
       copyable
+      highlightedLines={[3]}
     />
   </div>
 </div>

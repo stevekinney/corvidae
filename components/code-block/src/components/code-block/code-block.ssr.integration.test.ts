@@ -57,6 +57,39 @@ const [highlighterHtml, buildTimeHtml, asyncHtml, rejectingHtml, unlinedHtml, of
     render({ code, highlight: false, highlightedHtml: highlight(code) }),
   ]);
 
+// COR-3481: a filename and highlighted lines, over highlighted and plain code.
+const filename = 'src/<img src=x onerror=alert(1)>/totals.ts';
+// No `>` in this code: happy-dom splits a server-rendered text node at a raw `>`, which a browser
+// does not, and Svelte then reports a mismatch for any plain numbered block (on `main` too).
+const markedCode = 'const first = 1;\n\nconst second = "<b";\n';
+const named = {
+  code: markedCode,
+  language: 'typescript',
+  copyable: true,
+  filename,
+  highlightedLines: [[1, 2]] as [number, number][],
+};
+const marked = {
+  highlighter: { ...named, kind: 'sync' as const },
+  highlightedHtml: { ...named, highlightedHtml: highlight(markedCode) },
+  plain: named,
+};
+const markedCases = Object.entries(marked).flatMap(([path, props]) =>
+  [
+    { name: `${path}`, props },
+    {
+      name: `${path} with line numbers, notes and wrap`,
+      props: {
+        ...props,
+        lineNumbers: true,
+        annotations: [{ line: 3, message: 'A <b note' }],
+        wrap: true,
+      },
+    },
+  ].map((entry) => entry),
+);
+const markedHtml = await Promise.all(markedCases.map((entry) => render(entry.props)));
+
 const serverHtml = { highlighter: highlighterHtml, highlightedHtml: buildTimeHtml };
 
 function parse(html: string): HTMLElement {
@@ -139,6 +172,39 @@ for (const path of ['highlighter', 'highlightedHtml'] as const) {
     });
   });
 }
+
+describe('CodeBlock server HTML with a filename and highlighted lines', () => {
+  for (const [index, { name, props }] of markedCases.entries()) {
+    test(`holds both, from ${name}, and hydrates without a warning`, async () => {
+      const root = parse(markedHtml[index] ?? '');
+
+      expect(root.getAttribute('role')).toBe('group');
+      expect(root.getAttribute('aria-label')).toBe(filename);
+      expect(root.querySelector('.cinder-code-block__filename')?.textContent).toBe(filename);
+      expect(root.querySelector('img')).toBeNull();
+      expect(root.querySelectorAll('.cinder-code-block__line')).toHaveLength(3);
+      expect(
+        [...root.querySelectorAll('.cinder-code-block__line--highlighted')].map(
+          (line) => line.textContent,
+        ),
+      ).toEqual(markedCode.split('\n').slice(0, 2));
+
+      const result = hydrateServerHtml(Fixture, markedHtml[index] ?? '', props);
+      await tick();
+      try {
+        expect(result.warnings).toEqual([]);
+        expect(
+          result.container.querySelector('.cinder-code-block')?.getAttribute('aria-label'),
+        ).toBe(filename);
+        expect(
+          result.container.querySelectorAll('.cinder-code-block__line--highlighted'),
+        ).toHaveLength(2);
+      } finally {
+        await result.cleanup();
+      }
+    });
+  }
+});
 
 describe('CodeBlock server HTML without a synchronous highlight', () => {
   test('an asynchronous highlighter leaves the server HTML plain', () => {

@@ -135,6 +135,18 @@ export type CodeBlockProps = {
    */
   annotations?: readonly CodeBlockAnnotation[];
   /**
+   * The name of the file the code is from, shown in a header with the language label and copy
+   * button (the copy button does not float over a named block). A name too wide for the header is
+   * shortened in the middle, so its last segment stays visible, and its full text names the block.
+   */
+  filename?: string;
+  /**
+   * The lines to mark with a bar and a background: numbers and `[start, end]` pairs, one-based and
+   * inclusive, counting the lines of `code`. A range that is backwards, reaches outside the code or
+   * is not whole numbers is ignored, with a warning in development.
+   */
+  highlightedLines?: readonly (number | readonly [number, number])[];
+  /**
    * Wrap a line longer than the block instead of scrolling it sideways. Defaults to `false`, which
    * keeps the block a fixed-width box that scrolls inside itself with a visible scrollbar.
    * @default false

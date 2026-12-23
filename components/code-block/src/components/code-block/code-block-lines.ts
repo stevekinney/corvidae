@@ -351,6 +351,9 @@ export function lineToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__line--${tone}`;
 }
 
+/** The class a line takes when `highlightedLines` names it. */
+export const highlightedLineClass = 'cinder-code-block__line--highlighted';
+
 /** The class a note takes for its tone. */
 export function annotationToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__annotation--${tone}`;
@@ -444,6 +447,65 @@ function addClasses(tag: string, classes: readonly string[]): string {
   );
 }
 
+/** How many lines `code` has: the newline that ends it starts no further line. */
+export function countLines(code: string): number {
+  return (code.endsWith('\n') ? code.slice(0, -1) : code).split('\n').length;
+}
+
+/**
+ * The one-based line numbers `ranges` names in code of `lineCount` lines. A number or a
+ * `[start, end]` pair (inclusive) that is backwards, outside the code or not whole is left out and
+ * reported to `ignore`.
+ */
+export function selectLines(
+  ranges: readonly (number | readonly [number, number])[],
+  lineCount: number,
+  ignore: (range: number | readonly [number, number]) => void,
+): Set<number> {
+  const selected = new Set<number>();
+  for (const range of ranges) {
+    const [start, end] = typeof range === 'number' ? [range, range] : range;
+    const valid =
+      Number.isInteger(start) &&
+      Number.isInteger(end) &&
+      start >= 1 &&
+      start <= end &&
+      end <= lineCount;
+    if (!valid) {
+      ignore(range);
+      continue;
+    }
+    for (let line = start; line <= end; line += 1) selected.add(line);
+  }
+  return selected;
+}
+
+/** A last segment this long or shorter is never shortened inside itself. */
+const WHOLE_SEGMENT = 16;
+
+/** How much of the end of a longer last segment stays visible: its extension and a little more. */
+const SEGMENT_END = 10;
+
+/**
+ * Cuts a filename for shortening in the middle: the `directory` gives way first, then the `stem`
+ * (the start of a long last segment), and the `end` is always shown. The parts joined are exactly
+ * `filename`.
+ */
+export function splitFilename(filename: string): { directory: string; stem: string; end: string } {
+  // The last separator with something after it, so a trailing slash stays with its segment.
+  const separator = /[\\/](?=[^\\/]+[\\/]?$)/.exec(filename)?.index ?? -1;
+  // Too short a directory to hold an ellipsis stays with the segment.
+  const directory = separator > 3 ? filename.slice(0, separator) : '';
+  // By code point, so a pair of surrogates is never cut apart.
+  const rest = [...filename.slice(directory.length)];
+  const kept = rest.length <= WHOLE_SEGMENT ? rest.length : SEGMENT_END;
+  return {
+    directory,
+    stem: rest.slice(0, rest.length - kept).join(''),
+    end: rest.slice(rest.length - kept).join(''),
+  };
+}
+
 /**
  * Highlighted `html` with its lines marked as CodeBlock lines and each of `annotations` written after
  * its line, or `null` when the highlighter drew no line elements (one `<code>` element, say), which
@@ -456,6 +518,7 @@ export function markCodeLines(
   html: string,
   code: string,
   annotations: readonly CodeBlockAnnotation[] | undefined,
+  highlightedLines?: ReadonlySet<number>,
 ): string | null {
   const lines = findLines(html);
   if (lines.length === 0) return null;
@@ -480,6 +543,7 @@ export function markCodeLines(
     const classes = new Set([
       'cinder-code-block__line',
       ...own.map((annotation) => lineToneClass(toneOf(annotation))),
+      ...(highlightedLines?.has(index + 1) ? [highlightedLineClass] : []),
     ]);
     marked += html.slice(copied, line.start);
     marked += addClasses(html.slice(line.start, line.openEnd), [...classes]);
