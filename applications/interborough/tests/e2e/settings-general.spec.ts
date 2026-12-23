@@ -72,7 +72,19 @@ test('a dropdown’s arrow scrolls under the sticky restart notice, not over it'
     }
     // The arrow takes no pointer events, and a hit test is how the paint order is read.
     element.style.pointerEvents = 'auto';
+    const middleOf = (target: Element): number => {
+      const box = target.getBoundingClientRect();
+      return box.y + box.height / 2;
+    };
+    // Bring the arrow behind the notice, whichever ancestor scrolls it there.
     element.scrollIntoView({ block: 'start' });
+    for (
+      let scroller = element.parentElement;
+      scroller !== null;
+      scroller = scroller.parentElement
+    ) {
+      scroller.scrollTop += middleOf(element) - middleOf(notice);
+    }
     const box = element.getBoundingClientRect();
     const bar = notice.getBoundingClientRect();
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];

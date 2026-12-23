@@ -61,7 +61,7 @@
       timestamp: '8:20 AM',
       title: 'Done',
       status: 'Done',
-      duration: '4 days, 23 hours, 59 minutes and 59 seconds',
+      duration: '23 hours, 59 minutes',
     },
   ];
 
