@@ -200,8 +200,9 @@ import {
   type SealedRecordStore,
 } from '@lostgradient/model-connections/credential-store';
 
-function memoryRecords(writable: boolean): SealedRecordStore {
-  const records = new Map<string, { text: string; revision: string }>();
+type StoredRecords = Map<string, { text: string; revision: string }>;
+
+function memoryRecords(writable: boolean, records: StoredRecords = new Map()): SealedRecordStore {
   return {
     writable,
     versioned: true,
@@ -227,15 +228,15 @@ async function refusal(work: () => unknown): Promise<string> {
 }
 
 export async function runCredentialFixtures(): Promise<string[]> {
-  const cryptoKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
-    'encrypt',
-    'decrypt',
-  ]);
-  const keys = { current: { keyId: 'candidate', cryptoKey } };
-  const open = (writable: boolean) =>
+  const generateKey = () =>
+    crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const cryptoKey = await generateKey();
+  const otherKey = await generateKey();
+  const stored: StoredRecords = new Map();
+  const open = (writable: boolean, key = cryptoKey) =>
     createSealedCredentialStore({
-      records: memoryRecords(writable),
-      keys,
+      records: memoryRecords(writable, stored),
+      keys: { current: { keyId: 'candidate', cryptoKey: key } },
       workspaceId: 'workspace-1',
     });
   const key = 'outbound-credentials:user-1:workspace-1:provider:one';
@@ -243,6 +244,10 @@ export async function runCredentialFixtures(): Promise<string[]> {
   await credentials.write(key, { kind: 'throwaway' }, undefined);
   return [
     'allowed: ' + JSON.stringify((await credentials.read(key))?.value),
+    // Sealed: the stored text hides the secret, and the same key name with other key bytes reads none.
+    'records: ' + stored.size,
+    'in plain text: ' + [...stored.values()].some(({ text }) => text.includes('throwaway')),
+    'under another key: ' + JSON.stringify((await open(true, otherKey).read(key))?.value),
     await refusal(() => credentials.read('outbound-credentials:user-1:workspace-2:provider:one')),
     await refusal(() => open(false).write(key, {}, undefined)),
     await refusal(() => createBungalowRecordStore(undefined as never)),
@@ -366,6 +371,9 @@ const expected = {
   discovery: expectedDiscovery,
   credentials: [
     'allowed: {"kind":"throwaway"}',
+    'records: 1',
+    'in plain text: false',
+    'under another key: null',
     'refused:workspace-mismatch',
     'refused:read-only',
     'This adapter needs an open home from the optional @lostgradient/bungalow package. Install it and pass the home it opens.',
