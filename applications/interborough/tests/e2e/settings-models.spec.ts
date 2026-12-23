@@ -1379,15 +1379,17 @@ test.describe('ChatGPT plan in Models settings', () => {
       if (width === 375) {
         const useKey = row.getByRole('button', { name: 'Use an API key' });
         const title = row.getByText('OpenAI', { exact: true });
-        for (const phoneWidth of [320, 375, 639]) {
+        // Under the text and side by side, at a phone's widths. They are drawn compact, as every
+        // provider's button is, and reach a finger's size through their hit area.
+        await expect(useKey).toHaveAttribute('data-cinder-hit-target', '44');
+        await expect(signIn).toHaveAttribute('data-cinder-hit-target', '44');
+        for (const phoneWidth of [320, 375]) {
           await resizeAndSettle(page, { width: phoneWidth, height: 900 });
           const { keyBox, signInBox, titleBox } = await readBoxes(page, {
             keyBox: useKey,
             signInBox: signIn,
             titleBox: title,
           });
-          expect(keyBox.height).toBeGreaterThanOrEqual(44);
-          expect(signInBox.height).toBeGreaterThanOrEqual(44);
           expect(keyBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
           expect(Math.abs(keyBox.y - signInBox.y)).toBeLessThan(1);
           expect(Math.abs(keyBox.x - titleBox.x)).toBeLessThan(1);

@@ -70,6 +70,8 @@
   .cinder-side-navigation-item__label {
     /* A block, not a flex box, whose text a browser cuts mid-letter with no ellipsis. */
     display: block;
+    /* A disabled row is a button, which centres its text. */
+    text-align: start;
     flex: 0 1 auto;
     min-inline-size: 0;
     overflow: hidden;
