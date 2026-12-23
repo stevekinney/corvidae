@@ -627,8 +627,11 @@
       gap: 0;
     }
 
-    /* The header is two lines here, so the marker stays with the date, its first. */
-    .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__marker {
+    /* A header with a title is two lines here, so the marker stays with the date, its first. A row
+       that is only a date keeps the marker centred on it. */
+    .cinder-timeline[data-cinder-variant='list']
+      .cinder-timeline-item__event:has(.cinder-timeline-item__title)
+      .cinder-timeline-item__marker {
       align-self: start;
       margin-top: var(--_cinder-timeline-first-line-offset);
     }

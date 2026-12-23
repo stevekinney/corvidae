@@ -156,7 +156,11 @@ export const REVIEWS_COPY = {
   },
   /** Said under a question that is picked from choices: the number keys. */
   pickHint: (count: number): string =>
-    count === 1 ? 'Press 1 to pick the choice.' : `Press 1 to ${String(count)} to pick a choice.`,
+    count === 1
+      ? 'Press 1 to pick the choice.'
+      : count === 2
+        ? 'Press 1 or 2 to pick a choice.'
+        : `Press 1 to ${String(count)} to pick a choice.`,
   noInput: 'This call was given no input.',
   /** What the open approval would run, and what it was given. */
   inputLabel: 'Input',

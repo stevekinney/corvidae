@@ -13,6 +13,7 @@
   import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import { partitionRequiredFields, readSchemaFields } from './schema-view-fields.ts';
 
   let {
@@ -219,14 +220,14 @@
                 {#if row.ancestors.length > 0}
                   <span class="cinder-sr-only">{`${row.ancestors.join(' › ')} › `}</span>
                 {/if}
-                <!-- The dot is inside the label's own text flow, so a name that wraps keeps it after
-                     its last word instead of stranding it at the end of the first line. -->
+                <!-- The marker is inside the label's own text flow, so a name that wraps keeps it
+                     after its last word instead of stranding it at the end of the first line. -->
                 <span class="cinder-schema-view__label" title={field.label}
                   >{field.label}{#if field.required}<span
                       class="cinder-schema-view__required"
                       role="img"
-                      aria-label="Required"
-                    ></span>{/if}</span
+                      aria-label="Required"><RequiredMarker /></span
+                    >{/if}</span
                 >
               </div>
               <div class="cinder-schema-view__cell cinder-schema-view__kind" role="cell">
@@ -242,9 +243,9 @@
         </div>
       </div>
       {#if rows.some((row) => row.field.required)}
-        <!-- The key to the dot. Each dot already says Required to a screen reader. -->
+        <!-- The key to the asterisk. Each one already says Required to a screen reader. -->
         <p class="cinder-schema-view__legend" aria-hidden="true">
-          <span class="cinder-schema-view__legend-dot"></span>
+          <RequiredMarker />
           Required
         </p>
       {/if}

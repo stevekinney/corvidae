@@ -1046,7 +1046,7 @@ test.describe('Keyboard hints on a phone', () => {
     await connectProvider(page);
     await open(page, 375, `/chats/${SAMPLE_WORLD_THREADS.release}`);
     await expect(page.getByRole('radio', { name: /^Staging\b/ })).toBeVisible();
-    await expect(page.getByText('Press 1 to 2 to pick a choice.')).toBeVisible();
+    await expect(page.getByText('Press 1 or 2 to pick a choice.')).toBeVisible();
     await expect(page.locator('.weft-chat-question')).toHaveCSS('border-top-style', 'none');
   });
 

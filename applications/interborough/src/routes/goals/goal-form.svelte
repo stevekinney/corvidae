@@ -6,7 +6,7 @@
    *
    * The fields are "What should the agent do?" (a prompt), "Check" (a statement that is true or
    * false of the result), "Agent", and "Attempt limit", with Agent and Attempt limit side by side.
-   * The first three carry Cinder's red required dot; the limit does not. Create goal and Save stay
+   * The first three carry Cinder's required asterisk; the limit does not. Create goal and Save stay
    * live whatever the form holds, apart from one case: a model agent while no provider holds a key,
    * which says so in an alert above the first field and in the footer. A submit that finds a
    * problem says it at the field and in the footer, and the page focuses the field.

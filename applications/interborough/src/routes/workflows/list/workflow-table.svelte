@@ -93,6 +93,14 @@
     workflowOrigins,
   }: WorkflowTableProps = $props();
 
+  /**
+   * Whether a tag is worth a chip. The steering tag is only a hash the Bureau finds a run by, and
+   * the Workflow ID column already says when an agent's run started this one.
+   */
+  function isListedTag(tag: string): boolean {
+    return tag !== 'origin:agent-run' && !tag.startsWith('bureau-steering-run:');
+  }
+
   /** A run identifier in the pieces a line may break between: each ends at a separator. */
   function identifierParts(identifier: string): string[] {
     return identifier.split(/(?<=[-_:./])/);
@@ -137,7 +145,7 @@
       {#each rows as row (row.id)}
         {@const selected = selectedIds?.has(row.id) ?? false}
         {@const workflowOrigin = workflowOrigins?.get(row.id)}
-        {@const tags = (row.tags ?? []).filter((tag) => tag !== 'origin:agent-run')}
+        {@const tags = (row.tags ?? []).filter(isListedTag)}
         <Table.Row
           {...recentlyChangedIds?.has(row.id) ? { class: 'weft-workflows-table__row--recent' } : {}}
           {...selectionEnabled

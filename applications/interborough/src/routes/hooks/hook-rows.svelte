@@ -135,7 +135,7 @@
   <DataList
     items={[...ordered]}
     key={(hook) => hook.id}
-    statusColumn
+    statusColumn={ordered.some((hook) => hook.enabled)}
     trailingAlign="line"
     aria-label={HOOKS_COPY.rowsLabel}
   >
@@ -146,8 +146,18 @@
       {@const delivered = hookTime(hook, now)}
       {@const text = hookRowText(hook, now, false, titleOf)}
       {@const whole = hookRowText(hook, now, true, titleOf)}
+      <!-- A hook that is off says Off once, on its switch, so it passes no status; the last delivery
+           stays on line two. -->
+      {#snippet standingStatus()}
+        {#if word !== undefined}
+          <StatusDot {word} size="sm" data-status-word={word} />
+        {:else}
+          <StatusDot status="pending" label={HOOKS_COPY.row.noDelivery} size="sm" />
+        {/if}
+      {/snippet}
       <StackedListItem
         href={router.href(hookPath(hook.id))}
+        {...hook.enabled ? { status: standingStatus } : {}}
         tooltip={whole.title}
         {...hook.declaredBy === null ? {} : { badge: pluginBadge }}
         {...delivered === undefined ? {} : { time: delivered }}
@@ -158,17 +168,6 @@
         data-hook={hook.id}
         data-enabled={hook.enabled ? 'true' : 'false'}
       >
-        {#snippet status()}
-          <!-- A hook that is off says Off once, on its switch: the status column is left empty, and the
-               last delivery stays on line two. -->
-          {#if !hook.enabled}
-            {null}
-          {:else if word !== undefined}
-            <StatusDot {word} size="sm" data-status-word={word} />
-          {:else}
-            <StatusDot status="pending" label={HOOKS_COPY.row.noDelivery} size="sm" />
-          {/if}
-        {/snippet}
         {#snippet title()}{text.title}{/snippet}
         {#snippet meta()}
           {#if text.line !== ''}

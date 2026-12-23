@@ -50,7 +50,9 @@
   data-step-row={entry.step}
 >
   {#snippet leading()}
-    <StatusDot status={status.dot} label={status.label} live={false} />
+    <span class="ib-step-row__status">
+      <StatusDot status={status.dot} label={status.label} live={false} />
+    </span>
   {/snippet}
   {#snippet title()}
     <span class="ib-step-row__name">{name.readable}</span>
@@ -82,6 +84,11 @@
 </SelectableRow>
 
 <style>
+  /* As wide as "Succeeded", so names and bars start on one line down the list. */
+  .ib-step-row__status {
+    min-inline-size: 5.25rem;
+  }
+
   .ib-step-row__name,
   .ib-step-row__raw {
     display: block;

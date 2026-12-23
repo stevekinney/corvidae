@@ -543,7 +543,7 @@
   .ib-goal__start-again {
     display: inline-flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: var(--cinder-space-1);
   }
 
@@ -555,11 +555,6 @@
 
   .ib-goal__offline-reason {
     margin-block-start: var(--cinder-space-1);
-  }
-
-  /* The reason sits under Start again and ends where the button ends. */
-  .ib-goal__start-again > .ib-goal__reason {
-    text-align: end;
   }
 
   /* The outcome: a mark, a sentence and its link, on the page itself. */

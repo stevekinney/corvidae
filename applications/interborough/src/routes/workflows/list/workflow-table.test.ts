@@ -108,7 +108,7 @@ describe('WorkflowTable', () => {
   });
 
   test('renders every tag whole as a chip', async () => {
-    const longTag = `bureau-steering-run:${'4'.repeat(40)}`;
+    const longTag = `release-candidate:${'4'.repeat(40)}`;
     const { getByText } = render(WorkflowTable, {
       props: { rows: [summary({ tags: ['prod', 'nightly', longTag] })] },
     });
@@ -117,6 +117,17 @@ describe('WorkflowTable', () => {
     expect(getByText('nightly')).not.toBeNull();
     // A long tag is the chip's whole text, never cut to a stub.
     expect(getByText(longTag).textContent).toBe(longTag);
+  });
+
+  test('leaves out the hash the Bureau finds a run by', () => {
+    const { queryByText, getByText } = render(WorkflowTable, {
+      props: {
+        rows: [summary({ tags: [`bureau-steering-run:${'4'.repeat(40)}`, 'origin:chat'] })],
+      },
+    });
+
+    expect(getByText('origin:chat')).not.toBeNull();
+    expect(queryByText(/bureau-steering-run/)).toBeNull();
   });
 
   test('the tags are the Type cell’s second line, and no column of their own', () => {

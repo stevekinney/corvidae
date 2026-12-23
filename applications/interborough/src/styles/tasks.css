@@ -453,17 +453,20 @@
   gap: var(--cinder-space-2);
   min-width: 0;
   /* The words start where a payload inspector's label starts: its header pads 12px in. */
-  padding: var(--cinder-space-4) var(--cinder-space-3);
-  border: 1px solid var(--cinder-border-muted);
+  padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-4);
+  border: 1px solid var(--cinder-border);
   border-radius: var(--cinder-radius-lg);
   background: var(--cinder-surface);
 }
 
+/* As tall as an inspector's header, whose switch is a small control, so two headings side by side
+   share a line. */
 .ib-run__payload-title-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--cinder-space-2);
+  min-block-size: 1.75rem;
 }
 
 .ib-run__message {

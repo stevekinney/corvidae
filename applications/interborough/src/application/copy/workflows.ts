@@ -590,7 +590,7 @@ export const WORKFLOW_COPY = {
   runPicker: {
     title: 'Start a run',
     description: 'Choose what to run. Next you’ll set its input and when it starts.',
-    /** The field's label. The required dot after it is Cinder's, never the word. */
+    /** The field's label. The asterisk after it is Cinder's, never the word. */
     fieldLabel: 'Workflow',
     fieldPlaceholder: 'Choose a workflow',
     /** Why a listed workflow cannot be picked: said beside its name, which stays in the list. */

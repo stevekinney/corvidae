@@ -324,15 +324,17 @@ for (const width of WIDTHS) {
         await reveal(logs);
       },
     });
-    await header.getByRole('button', { name: 'More actions' }).click();
+    const more = header.getByRole('button', { name: 'More actions' });
+    await more.click();
     await expect(page.getByRole('menuitem', { name: 'Copy run ID' })).toBeVisible();
+    // The menu paints before its button reports it, and `ready` below presses a button that reads closed.
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
     await captureForDesignReview(page, {
       route: '/runs/:run',
       state: 'COR-2762 more actions open',
       source: SOURCE,
       ready: async () => {
-        const trigger = header.getByRole('button', { name: 'More actions' });
-        if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+        if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
         await reveal(page.getByRole('menu'));
       },
     });

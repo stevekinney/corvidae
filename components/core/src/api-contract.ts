@@ -432,7 +432,6 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // Text actions (COR-2329): buttons at the end of the row, full width under it on a phone.
       actions: { optional: true, type_kind: 'TSArrayType', default: NO_DEFAULT },
       actionsTogether: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
-      largeActions: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       chevron: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       // COR-2227: the clamps, the one row tooltip, the chevron's column, and a row that arrives.
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },

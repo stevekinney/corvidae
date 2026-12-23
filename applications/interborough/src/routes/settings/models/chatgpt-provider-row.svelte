@@ -7,7 +7,6 @@
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
 
   import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import { showToast } from '~/src/application/toast-host.svelte';
@@ -50,8 +49,6 @@
     current?.planUse === 'not_granted' || current?.issue === 'not-eligible',
   );
   const limited = $derived(current?.issue === 'usage-limit');
-  const phone = new MediaQuery('(width < 640px)', false);
-  const signedOut = $derived(!pending && !expired && !notGranted && current?.signedIn !== true);
 
   function refreshModels(): void {
     void queryClient.invalidateQueries({ queryKey: queryKeys.hostProviders() });
@@ -223,7 +220,6 @@
   data-chatgpt-pending={pending || undefined}
   {actions}
   actionsTogether
-  largeActions={signedOut && phone.current}
 >
   {#snippet title()}OpenAI{/snippet}
   {#snippet subtitle()}
