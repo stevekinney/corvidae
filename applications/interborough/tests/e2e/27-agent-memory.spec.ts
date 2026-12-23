@@ -1000,7 +1000,7 @@ for (const width of WIDTHS) {
       await opened
         .locator('dt', { hasText: MEMORY_COPY.detail.fields.history })
         .locator('xpath=following-sibling::dd[1]')
-        .getByRole('button', { name: MEMORY_COPY.detail.history.original })
+        .getByRole('link', { name: MEMORY_COPY.detail.history.original })
         .click();
       // The original was kept, and is the correction's history.
       await expect(opened.locator('h2', { hasText: original })).toBeVisible();

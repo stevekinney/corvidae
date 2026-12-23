@@ -20,7 +20,7 @@
    */
   import { onDestroy, untrack } from 'svelte';
 
-  import { Alert, Button, DescriptionList, Skeleton, Textarea } from '@lostgradient/cinder';
+  import { Alert, Button, DescriptionList, Link, Skeleton, Textarea } from '@lostgradient/cinder';
   import { Pencil, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
@@ -33,7 +33,9 @@
     type Memory,
     type MemoryFault,
   } from '~/src/lib/memory-client.ts';
+  import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import MemoryCameFrom from './memory-came-from.svelte';
   import {
     contextLine,
@@ -106,6 +108,14 @@
     }),
     undefined,
   );
+
+  /** Opens a linked memory in this tab, which keeps what was typed; a modified click is the browser's. */
+  function openInPlace(event: MouseEvent, linked: string): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+      return;
+    event.preventDefault();
+    onOpen(linked);
+  }
 
   // A refused correction the person chose to edit again starts this panel in its form.
   let editing = $state(untrack(() => resume !== undefined));
@@ -197,21 +207,23 @@
       {#if corrects !== undefined}
         <span class="ib-memory-detail__history" data-history="corrects">
           <span>{corrects.text}</span>
-          <button type="button" class="ib-memory-detail__link" onclick={() => onOpen(corrects.id)}>
+          <Link
+            href={router.href(agentMemoryPath(agentId, corrects.id))}
+            onclick={(event) => openInPlace(event, corrects.id)}
+          >
             {MEMORY_COPY.detail.history.original}
-          </button>
+          </Link>
         </span>
       {/if}
       {#if correctedBy !== undefined}
         <span class="ib-memory-detail__history" data-history="corrected-by">
           <span>{MEMORY_COPY.detail.history.correctedBy}</span>
-          <button
-            type="button"
-            class="ib-memory-detail__link"
-            onclick={() => onOpen(correctedBy.id)}
+          <Link
+            href={router.href(agentMemoryPath(agentId, correctedBy.id))}
+            onclick={(event) => openInPlace(event, correctedBy.id)}
           >
             {MEMORY_COPY.detail.history.correction}
-          </button>
+          </Link>
         </span>
       {/if}
     {/snippet}
@@ -457,16 +469,5 @@
 
   .ib-memory-detail__alert-body {
     margin: var(--cinder-space-1) 0;
-  }
-
-  .ib-memory-detail__link {
-    min-block-size: var(--cinder-space-6);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--cinder-accent-text);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
 </style>
