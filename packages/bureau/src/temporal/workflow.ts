@@ -1139,6 +1139,15 @@ function appendStep(previous: StoredRunResult | undefined, next: StoredRunResult
       prompt: previous.usage.prompt + next.usage.prompt,
       completion: previous.usage.completion + next.usage.completion,
       total: previous.usage.total + next.usage.total,
+      // A count either step left unstated stays unstated. Inline: the Workflow bundle imports no
+      // Operative code.
+      ...(previous.usage.unstated === undefined && next.usage.unstated === undefined
+        ? {}
+        : {
+            unstated: [
+              ...new Set([...(previous.usage.unstated ?? []), ...(next.usage.unstated ?? [])]),
+            ],
+          }),
       ...(previous.usage.cacheCreationTokens === undefined &&
       next.usage.cacheCreationTokens === undefined
         ? {}

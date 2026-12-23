@@ -58,6 +58,9 @@ export function shouldRetryProviderError(error: unknown): boolean {
  * so existing `instanceof ProviderError` checks keep working, but carries
  * enough detail (tool name/id, raw fragment) for callers that want to tell
  * "the provider is down" apart from "the model emitted bad JSON".
+ *
+ * An adapter throws it only after the provider stated that the response ended, so its `usage` is the
+ * final count. Arguments cut off with the stream are a {@link ProviderContractError}, never this.
  */
 export class ToolCallParseError extends ProviderError {
   readonly toolName: string;

@@ -96,14 +96,24 @@ function parkingAfterSave(
   };
 }
 
+type ParkingHook = 'prepareStep' | 'beforeGenerate';
+
 /** A hook that parks inside the step, before its provider call. */
-function parkingBeforeCall(park: () => Promise<never>): HookRegistry<OperativeHookMap> {
+function parkingBeforeCall(
+  hook: ParkingHook,
+  park: () => Promise<void>,
+): HookRegistry<OperativeHookMap> {
   const hooks = new HookRegistry<OperativeHookMap>();
-  hooks.on('prepareStep', park);
+  hooks.on(hook, async () => park());
   return hooks;
 }
 
-async function crashAndRecover(point: Point, ownership: 'none' | 'workflow-lease') {
+/** `resume` releases process A after B has finished: a stalled process, not a dead one. */
+async function crashAndRecover(
+  point: Point,
+  ownership: 'none' | 'workflow-lease',
+  { resume = false, hook = 'prepareStep' }: { resume?: boolean; hook?: ParkingHook } = {},
+) {
   const path = createTemporaryPath('semantic-recovery', '.sqlite');
   const disposals: (() => void)[] = [];
   let now = 1_000_000;
@@ -152,9 +162,10 @@ async function crashAndRecover(point: Point, ownership: 'none' | 'workflow-lease
     };
   }
 
+  const release = Promise.withResolvers<void>();
   const park = () => {
     reached.resolve();
-    return never();
+    return release.promise;
   };
   let readA: ReturnType<typeof stepExecutionReader> | undefined;
   const first = await engine(
@@ -166,8 +177,9 @@ async function crashAndRecover(point: Point, ownership: 'none' | 'workflow-lease
     {
       generate: async ({ step }) => {
         calls.a.push(step);
-        executions.a.push(await readA(step));
-        return point === 'during' ? park() : answer;
+        executions.a.push(await readA.current());
+        if (point === 'during') await park();
+        return answer;
       },
       toolbox: createToolbox([]),
       conversation: new Conversation(),
@@ -176,10 +188,11 @@ async function crashAndRecover(point: Point, ownership: 'none' | 'workflow-lease
           ? async () => {
               // After the response and its events, before the step's memo is saved.
               await waitUntil(() => a.events.length === 2);
-              return park();
+              await park();
+              return true;
             }
           : noToolCalls(),
-      ...(point === 'before' ? { hooks: parkingBeforeCall(park) } : {}),
+      ...(point === 'before' ? { hooks: parkingBeforeCall(hook, park) } : {}),
     },
     { engine: first.engine, checkpointStore: first.checkpointStore, runId, sessionId: 'session' },
     { semanticEvents: a.semanticEvents },
@@ -221,7 +234,15 @@ async function crashAndRecover(point: Point, ownership: 'none' | 'workflow-lease
   // A step this process ran commits after the run settles; a replayed one commits nothing.
   if (calls.b.length > 0) await waitUntil(() => b.events.length === 3);
   await b.exporter.flush();
-  const readBack = await stepExecutionReader(second.engine, runId)(0);
+  if (resume) {
+    release.resolve();
+    // Under a lease the engine that lost the run never settles it.
+    if (ownership === 'none') await run.result.catch(() => {});
+    await waitUntil(() => a.events.length >= 2);
+    await a.exporter.flush();
+  }
+  const saved = await stepExecutionReader(second.engine, runId).saved();
+  const readBack = saved(0);
 
   return {
     calls,
@@ -270,6 +291,24 @@ describe.each(['workflow-lease', 'none'] as const)('recovery under %s ownership'
     expect(keyOf(outcome.b[0]!)).not.toBe(keyOf(outcome.a[0]!));
   });
 
+  it.each([
+    { held: 'before the call, in prepareStep', point: 'before', hook: 'prepareStep' },
+    { held: 'before the call, in beforeGenerate', point: 'before', hook: 'beforeGenerate' },
+    { held: 'during the call', point: 'during', hook: 'prepareStep' },
+  ] as const)(
+    'keys two calls apart when the first process resumes after the second, held $held',
+    async ({ point, hook }) => {
+      using outcome = await crashAndRecover(point, ownership, { resume: true, hook });
+      expect(outcome.calls).toEqual({ a: [0], b: [0] });
+      const events = [...outcome.a, ...outcome.b];
+      expect(new Set(events.map(keyOf)).size).toBe(2);
+      const ids = events.map((event) => event.eventId);
+      expect(new Set(ids).size).toBe(ids.length);
+      // A's answer was never the saved one.
+      expect(shape(outcome.a)).not.toContain('succeeded/committed');
+    },
+  );
+
   it('calls nothing and keeps the identity when the step was already saved', async () => {
     using outcome = await crashAndRecover('saved', ownership);
     expect(outcome.calls).toEqual({ a: [0], b: [] });
@@ -281,7 +320,117 @@ describe.each(['workflow-lease', 'none'] as const)('recovery under %s ownership'
 });
 
 describe('a durable run that does not crash', () => {
-  async function durable(options: Pick<RunOptions, 'generate' | 'retry'>) {
+  /** Starts a durable run whose commit reads the steps through `loadSteps`. */
+  async function startDurable(
+    observed: ReturnType<typeof observationsOf>,
+    loadSteps: (read: CheckpointStore['loadSteps']) => CheckpointStore['loadSteps'],
+    id = runId,
+  ) {
+    const path = createTemporaryPath('semantic-commit', '.sqlite');
+    const storage = new BunSQLiteStorage(path);
+    const base = createCheckpointStore(
+      textValueStore(storage, { disposeUnderlyingStorage: false }),
+    );
+    const checkpointStore = { ...base, loadSteps: loadSteps(base.loadSteps.bind(base)) };
+    const { engine } = await createRunEngine({
+      storage,
+      runWorkflow: createRunWorkflow(checkpointStore),
+      checkpointStore,
+      recover: false,
+    });
+    const run = createActiveRun(
+      {
+        generate: async () => answer,
+        toolbox: createToolbox([]),
+        conversation: new Conversation(),
+        stopWhen: noToolCalls(),
+      },
+      { engine, checkpointStore, runId: id, sessionId: 'session' },
+      { semanticEvents: observed.semanticEvents },
+    );
+    return {
+      run,
+      [Symbol.dispose]() {
+        engine[Symbol.dispose]();
+        removeTemporaryPath(path);
+      },
+    };
+  }
+
+  /** A `loadSteps` that waits for `release`, once the run has settled. */
+  function heldRead() {
+    const asked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const loadSteps =
+      (read: CheckpointStore['loadSteps']): CheckpointStore['loadSteps'] =>
+      async (...input) => {
+        asked.resolve();
+        await release.promise;
+        return read(...input);
+      };
+    return { asked: asked.promise, release: () => release.resolve(), loadSteps };
+  }
+
+  it('delivers the committed observations before a flush that follows the result settles', async () => {
+    const observed = observationsOf();
+    const read = heldRead();
+    using started = await startDurable(observed, read.loadSteps);
+    await started.run.result;
+    await read.asked;
+    let flushed = false;
+    const flush = observed.exporter.flush().then(() => (flushed = true));
+    await waitUntil(() => observed.events.length === 2);
+    expect(flushed).toBe(false);
+    read.release();
+    await flush;
+    observed.exporter.close();
+    expect(shape(observed.events).at(-1)).toBe('succeeded/committed');
+  });
+
+  it('ends a flush at close while the store has not answered', async () => {
+    const observed = observationsOf();
+    const read = heldRead();
+    using started = await startDurable(observed, read.loadSteps);
+    await started.run.result;
+    const flush = observed.exporter.flush();
+    observed.exporter.close();
+    await flush;
+    expect(shape(observed.events)).not.toContain('succeeded/committed');
+    read.release();
+  });
+
+  it('counts a commit read that fails, and sends nothing of its error', async () => {
+    const observed = observationsOf();
+    using started = await startDurable(observed, () => async () => {
+      throw new Error('canary-store-error');
+    });
+    await started.run.result;
+    await observed.exporter.flush();
+    expect(observed.exporter.stats()).toMatchObject({ uncommitted: 1 });
+    expect(JSON.stringify([observed.events, observed.exporter.stats()])).not.toContain('canary');
+  });
+
+  it('waits for every run that shares one exporter', async () => {
+    const observed = observationsOf();
+    const first = heldRead();
+    const second = heldRead();
+    using one = await startDurable(observed, first.loadSteps, 'first');
+    using two = await startDurable(observed, second.loadSteps, 'second');
+    await Promise.all([one.run.result, two.run.result]);
+    const flush = observed.exporter.flush();
+    first.release();
+    await waitUntil(() => shape(observed.events).includes('succeeded/committed'));
+    second.release();
+    await flush;
+    expect(shape(observed.events).filter((entry) => entry === 'succeeded/committed')).toHaveLength(
+      2,
+    );
+  });
+
+  async function durable(
+    options: Pick<RunOptions, 'generate' | 'retry'>,
+    instrument?: (engine: Awaited<ReturnType<typeof createRunEngine>>['engine']) => void,
+  ) {
     const path = createTemporaryPath('semantic-durable', '.sqlite');
     const storage = new BunSQLiteStorage(path);
     const checkpointStore = createCheckpointStore(
@@ -294,6 +443,7 @@ describe('a durable run that does not crash', () => {
       recover: false,
     });
     const observed = observationsOf();
+    instrument?.(engine);
     const run = createActiveRun(
       {
         toolbox: createToolbox([]),
@@ -332,6 +482,24 @@ describe('a durable run that does not crash', () => {
     expect(committed[0]!.streamId).not.toBe(committed[1]!.streamId);
     // The second response stated counts and the first stated none: a commit adds neither.
     expect(committed[0]!.observation.usage.inputTokens).toEqual({ source: 'unknown' });
+  });
+
+  it.each([2, 6])('reads the store a fixed number of times over %i steps', async (steps) => {
+    const reads = { get: 0, timeline: 0, checkpoint: 0 };
+    using outcome = await durable(
+      { generate: async ({ step }) => (step === steps - 1 ? answer : continuing) },
+      (engine) => {
+        const get = engine.get.bind(engine);
+        const timeline = engine.getTimeline.bind(engine);
+        const checkpoint = engine.getCurrentCheckpointStep.bind(engine);
+        engine.get = (id) => ((reads.get += 1), get(id));
+        engine.getTimeline = (id) => ((reads.timeline += 1), timeline(id));
+        engine.getCurrentCheckpointStep = (id) => ((reads.checkpoint += 1), checkpoint(id));
+      },
+    );
+    await waitUntil(() => outcome.events.length === steps * 3);
+    // One token for the run, one timeline for the commit, one in-memory cursor for each step.
+    expect(reads).toEqual({ get: 1, timeline: 1, checkpoint: steps });
   });
 
   it('commits only the retry whose answer the step saved', async () => {

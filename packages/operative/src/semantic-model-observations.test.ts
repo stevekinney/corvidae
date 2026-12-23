@@ -19,7 +19,8 @@ import { z } from 'zod';
 import { noToolCalls } from './conditions/predicates';
 import { createActiveRun } from './create-run';
 import type { OperativeHookMap } from './hooks';
-import { ProviderContractError, ProviderError } from './providers/errors';
+import { ProviderContractError, ProviderError, ToolCallParseError } from './providers/errors';
+import { createFalloverGenerate } from './providers/fallover/index';
 import { ProviderStopError } from './providers/provider-stop';
 import {
   createSemanticEventExporter,
@@ -29,7 +30,9 @@ import {
 import {
   createModelObserver,
   observedGenerate,
+  stepExecutionReader,
   type SemanticDispatch,
+  type SemanticDispatchDescription,
   type SemanticDispatchSource,
 } from './semantic-model-observations';
 import type { GenerateContext, GenerateFunction, GenerateResponse, RunOptions } from './types';
@@ -174,6 +177,27 @@ describe('the revision 2 wire format', () => {
     expect(observations.some((entry) => entry.kind === 'event')).toBe(false);
   });
 
+  it('tells two runs under one id apart by the execution token, read once', async () => {
+    let reads = 0;
+    const engine = (token: string) => ({
+      get: async () => {
+        reads += 1;
+        return { workflowExecutionToken: token };
+      },
+      getCurrentCheckpointStep: async () => 3,
+      getTimeline: async () => [{ step: 3, operationLabel: 'step-0' }],
+    });
+    const first = stepExecutionReader(engine('first'), 'run');
+    const second = stepExecutionReader(engine('second'), 'run');
+    expect(await first.current()).not.toBe(await second.current());
+    const saved = await first.saved();
+    const current = await first.current();
+    expect(current).toBeDefined();
+    expect(saved(0)).toBe(current);
+    expect(saved(1)).toBeUndefined();
+    expect(reads).toBe(2);
+  });
+
   it('gives the host the run, step, call identity and redacted labels, frozen', async () => {
     const asked: SemanticDispatch[] = [];
     const { events, run } = await observe({
@@ -195,59 +219,168 @@ describe('the revision 2 wire format', () => {
     expect(Object.isFrozen(asked[0]!.dispatch)).toBe(true);
   });
 
-  it('names a step’s execution once, so a late retry cannot take a later one', async () => {
+  /** A model observer on its own, over a step execution the test names. */
+  function observerOf(
+    overrides: Partial<Parameters<typeof createModelObserver>[1]> & {
+      execution?: () => string;
+    } = {},
+  ) {
     const emitter = {};
     const events: SemanticEventV2[] = [];
-    let reads = 0;
+    const unconfirmed: number[] = [];
+    const reads = { current: 0, saved: 0 };
+    const { execution = () => 'execution', ...rest } = overrides;
     const observer = createModelObserver(emitter, {
       run: { scope: 'host', id: 'run' },
       identity: { run: { kind: 'agent-run', scope: 'host', id: 'run' } },
       incarnation: 'unused',
       runtime: createManualRuntimeServices(),
       options: { describeDispatch: () => description },
-      readStepExecution: async () => `execution-${++reads}`,
+      readStepExecution: {
+        current: async () => {
+          reads.current += 1;
+          return execution();
+        },
+        saved: async () => {
+          reads.saved += 1;
+          const latest = execution();
+          return () => latest;
+        },
+      },
       label: () => 'redacted',
       offer: (event) => events.push(event),
       reject: () => {},
+      unconfirmed: (steps) => unconfirmed.push(steps),
+      ...rest,
     });
-    const generate = observedGenerate(emitter, async () => answer);
     const context = { conversation: new Conversation() } as GenerateContext;
-    await generate(context);
-    await generate(context);
+    const call = (response: GenerateResponse = answer) =>
+      observedGenerate(emitter, async () => response)(context);
+    const savedSteps = async () => [0];
+    const phases = () => events.map((event) => event.phase);
+    return { emitter, observer, events, unconfirmed, reads, call, savedSteps, phases };
+  }
+
+  it('names a step’s execution once, so a late retry cannot take a later one', async () => {
+    let executions = 0;
+    const { emitter, observer, events, reads, call } = observerOf({
+      execution: () => `execution-${++executions}`,
+    });
+    await call();
+    await call();
     await waitUntil(() => events.length === 4);
-    expect(reads).toBe(1);
+    expect(reads.current).toBe(1);
     observer.began(0);
-    await generate(context);
+    await call();
     await waitUntil(() => events.length === 6);
-    expect(reads).toBe(2);
+    expect(reads.current).toBe(2);
     observer.stop();
+    const generate = async () => answer;
     expect(observedGenerate(emitter, generate)).toBe(generate);
   });
 
   it('commits no call of an execution other than the one that saved the step', async () => {
-    const emitter = {};
-    const events: SemanticEventV2[] = [];
     let latest = 'execution-1';
-    const observer = createModelObserver(emitter, {
-      run: { scope: 'host', id: 'run' },
-      identity: { run: { kind: 'agent-run', scope: 'host', id: 'run' } },
-      incarnation: 'unused',
-      runtime: createManualRuntimeServices(),
-      options: { describeDispatch: () => description },
-      readStepExecution: async () => latest,
-      label: () => 'redacted',
-      offer: (event) => events.push(event),
-      reject: () => {},
+    const { observer, events, unconfirmed, call, savedSteps, phases } = observerOf({
+      execution: () => latest,
     });
-    const context = { conversation: new Conversation() } as GenerateContext;
-    await observedGenerate(emitter, async () => answer)(context);
+    await call();
     await waitUntil(() => events.length === 2);
     latest = 'execution-2';
-    await observer.commit([0]);
-    expect(events.map((event) => event.phase)).toEqual(['provisional', 'provisional']);
+    await observer.commit(savedSteps);
+    expect(phases()).toEqual(['provisional', 'provisional']);
+    expect(unconfirmed).toEqual([1]);
     latest = 'execution-1';
-    await observer.commit([0]);
-    expect(events.map((event) => event.phase)).toEqual(['provisional', 'provisional', 'committed']);
+    await observer.commit(savedSteps);
+    expect(phases()).toEqual(['provisional', 'provisional', 'committed']);
+    expect(unconfirmed).toEqual([1]);
+  });
+
+  it('counts a step whose saved record is gone, or whose read fails', async () => {
+    const { observer, events, unconfirmed, call, phases } = observerOf();
+    await call();
+    await waitUntil(() => events.length === 2);
+    await observer.commit(async () => []);
+    const failed = observer.commit(async () => {
+      throw new Error('canary-store-error');
+    });
+    await expect(failed).rejects.toThrow('canary-store-error');
+    expect(unconfirmed).toEqual([1, 1]);
+    expect(phases()).toEqual(['provisional', 'provisional']);
+  });
+
+  it('does not take a call it could not name for the one a nameless step saved', async () => {
+    const { observer, unconfirmed, call, savedSteps } = observerOf({
+      readStepExecution: {
+        current: async () => undefined,
+        saved: async () => () => undefined,
+      },
+    });
+    await call();
+    await observer.commit(savedSteps);
+    expect(unconfirmed).toEqual([1]);
+  });
+
+  it('reads nothing for a run that made no successful call', async () => {
+    const { observer, reads } = observerOf();
+    await observer.commit(async () => {
+      throw new Error('never read');
+    });
+    expect(reads.saved).toBe(0);
+  });
+
+  it('commits only the last call of an execution, or none when that one was refused', async () => {
+    let asked = 0;
+    const { observer, events, call, savedSteps, phases } = observerOf({
+      // The second call's success is refused.
+      options: {
+        describeDispatch: ({ phase }) => {
+          if (phase === 'succeeded') asked += 1;
+          return phase === 'succeeded' && asked === 2 ? undefined : description;
+        },
+      },
+    });
+    await call();
+    await call();
+    await waitUntil(() => events.length === 3);
+    await observer.commit(savedSteps);
+    expect(phases()).not.toContain('committed');
+  });
+
+  it('asks the source it was given, whatever the caller does to the options later', async () => {
+    const options = { describeDispatch: () => description as SemanticDispatchDescription };
+    const { events, call } = observerOf({ options });
+    options.describeDispatch = () => ({ ...description, billing: 'plan' });
+    await call();
+    await waitUntil(() => events.length === 2);
+    expect(
+      events.map((event) => 'billing' in event.observation && event.observation.billing),
+    ).toEqual(['api-key', 'api-key']);
+  });
+
+  it('lets a pending deadline close the process, until a commit waits on the answer', async () => {
+    const runtime = createManualRuntimeServices();
+    const held: string[] = [];
+    const timers = {
+      ...runtime.timers,
+      setTimeout: () => ({
+        ref: () => held.push('ref'),
+        unref: () => held.push('unref'),
+      }),
+      clearTimeout: () => {},
+    };
+    const answered = Promise.withResolvers<typeof description>();
+    const { observer, call, savedSteps } = observerOf({
+      runtime: { ...runtime, timers },
+      options: { describeDispatch: () => answered.promise },
+    });
+    await call();
+    await waitUntil(() => held.length === 2);
+    expect(held).toEqual(['unref', 'unref']);
+    const commit = observer.commit(savedSteps);
+    expect(held).toEqual(['unref', 'unref', 'ref', 'ref']);
+    answered.resolve(description);
+    await commit;
   });
 
   it('never marks a run held in memory as committed', async () => {
@@ -352,6 +485,9 @@ describe('usage and amounts', () => {
 
 describe('failed and canceled calls', () => {
   const partial = { prompt: 8, completion: 1, total: 9 };
+  const boom = async (): Promise<never> => {
+    throw new Error('boom');
+  };
 
   it.each([
     {
@@ -362,7 +498,10 @@ describe('failed and canceled calls', () => {
       situation: 'a rejection before any output',
       error: new ProviderError({ provider: 'openai', cause: new Error('no'), statusCode: 400 }),
     },
-    { situation: 'an error of the host’s own `generate`', error: new Error('boom') },
+    {
+      situation: 'an error that states a status',
+      error: Object.assign(new Error('boom'), { status: 500 }),
+    },
   ])('reports $situation as failed with unknown counts', async ({ error }) => {
     const { events } = await observe({
       generate: async () => {
@@ -409,6 +548,147 @@ describe('failed and canceled calls', () => {
     expect(calls).toBe(1);
     expect(outcomes(events)).toEqual(['started']);
     expect(asked).toEqual(['started']);
+  });
+
+  const lost = () =>
+    new ProviderError({ provider: 'openai', cause: new TypeError('fetch failed') });
+  const unreachable = async (): Promise<never> => {
+    throw lost();
+  };
+
+  it.each<{ situation: string; generate: GenerateFunction }>([
+    { situation: 'an unmarked error of the host’s own `generate`', generate: boom },
+    {
+      situation: 'a lost connection thrown bare',
+      generate: async () => {
+        throw new TypeError('fetch failed');
+      },
+    },
+    {
+      situation: 'a timeout',
+      generate: async () => {
+        throw new DOMException('timed out', 'TimeoutError');
+      },
+    },
+    {
+      situation: 'fallover when every provider lost its connection',
+      generate: createFalloverGenerate({
+        providers: [
+          { name: 'first', generate: unreachable },
+          { name: 'second', generate: unreachable },
+        ],
+      }),
+    },
+  ])('leaves $situation open, as the call may have run', async ({ generate }) => {
+    const { events } = await observe({ generate });
+    expect(outcomes(events)).toEqual(['started']);
+  });
+
+  it('reports a response whose tool arguments do not parse as failed, with its counts', async () => {
+    const { events } = await observe({
+      generate: async () => {
+        throw new ToolCallParseError({
+          provider: 'openai',
+          toolName: 'lookup',
+          toolCallId: 'call',
+          rawArguments: '{',
+          cause: new SyntaxError('bad'),
+          usage: partial,
+        });
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage.inputTokens).toEqual({
+      source: 'provider-reported',
+      tokens: 8,
+    });
+  });
+
+  it('keeps no count from a canceled call that returns what had arrived', async () => {
+    const controller = new AbortController();
+    const { events } = await observe({
+      run: { signal: controller.signal },
+      generate: async () => {
+        controller.abort();
+        return answer;
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage).toEqual(unknownUsage);
+  });
+
+  it('keeps no count from a canceled call whose provider threw a final response', async () => {
+    const controller = new AbortController();
+    const { events } = await observe({
+      run: { signal: controller.signal },
+      generate: async () => {
+        controller.abort();
+        throw new ProviderStopError({
+          provider: 'anthropic',
+          stop: 'output-limit',
+          rawStop: undefined,
+          usage: partial,
+          toolCallCount: 0,
+        });
+      },
+    });
+    expect(events.at(-1)!.observation.usage).toEqual(unknownUsage);
+  });
+
+  it.each([
+    {
+      situation: 'an output-limit finish reason',
+      error: Object.assign(
+        new ProviderContractError({
+          provider: 'openai',
+          reason: 'truncated-stream',
+          blockType: 'text',
+          partIndex: 0,
+          usage: partial,
+        }),
+        { finishReason: 'length' },
+      ),
+    },
+    {
+      situation: 'a modality it does not advertise',
+      error: new ProviderContractError({
+        provider: 'gemini',
+        reason: 'unadvertised-modality',
+        blockType: 'audio',
+        partIndex: 0,
+        usage: partial,
+      }),
+    },
+  ])('keeps the counts of a response ended by $situation', async ({ error }) => {
+    const { events } = await observe({
+      generate: async () => {
+        throw error;
+      },
+    });
+    expect(events[1]!.observation.usage.inputTokens).toEqual({
+      source: 'provider-reported',
+      tokens: 8,
+    });
+  });
+
+  it.each([
+    { named: ['prompt'], input: undefined, output: 2 },
+    { named: ['completion'], input: 14, output: undefined },
+    { named: ['total'], input: 14, output: 2 },
+  ] as const)('exports a count the provider did not state, $named, as unknown', async (row) => {
+    const { events } = await observe({
+      generate: async () => ({
+        ...answer,
+        usage: { ...answer.usage!, unstated: [...row.named] },
+      }),
+    });
+    const { usage } = events[1]!.observation;
+    const exported = (count: number | undefined) =>
+      count === undefined
+        ? ({ source: 'unknown' } as const)
+        : ({ source: 'provider-reported', tokens: count } as const);
+    expect(usage.inputTokens).toEqual(exported(row.input));
+    expect(usage.outputTokens).toEqual(exported(row.output));
   });
 
   it('counts each retry inside one step as its own call', async () => {

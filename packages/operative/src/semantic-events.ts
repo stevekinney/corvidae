@@ -37,6 +37,8 @@ export type SemanticExecutionObservation =
 
 const offerObservation = Symbol('offerSemanticObservation');
 const rejectObservation = Symbol('rejectSemanticObservation');
+const countUncommitted = Symbol('countUncommittedSemanticSteps');
+const trackCommit = Symbol('trackSemanticCommit');
 
 /** A bounded, asynchronous destination for semantic execution observations. */
 export interface SemanticEventExporter {
@@ -44,14 +46,22 @@ export interface SemanticEventExporter {
   [offerObservation](observation: SemanticExecutionObservation): void;
   /** Counts an observation that was dropped before it could be offered. */
   [rejectObservation](): void;
-  /** Waits for the current queue. Applications own this wait independently of the run. */
+  /** Counts saved steps whose successful call could not be confirmed and committed. */
+  [countUncommitted](steps: number): void;
+  /** Holds `flush` open until a settled run has offered its committed observations. */
+  [trackCommit](commit: Promise<void>): void;
+  /**
+   * Waits for the commits under way and for the queue. `close` ends the wait. Applications own this
+   * wait independently of the run.
+   */
   flush(): Promise<void>;
   /** Drops pending observations and signals the active write to stop. */
   close(): void;
   /**
    * Counts queued, delivered, dropped and failed observations. `dropped` is the queue's: full or
    * closed. `rejected` is an observation that was never built: the host gave no valid description, or
-   * a durable run could not name the call.
+   * a durable run could not name the call. `uncommitted` is a step with a successful call that no
+   * saved record confirmed: the read failed, the record was gone, or another process saved it.
    */
   stats(): Readonly<{
     pending: number;
@@ -59,6 +69,7 @@ export interface SemanticEventExporter {
     dropped: number;
     failed: number;
     rejected: number;
+    uncommitted: number;
   }>;
 }
 
@@ -89,6 +100,9 @@ export function createSemanticEventExporter({
   let dropped = 0;
   let failed = 0;
   let rejected = 0;
+  let uncommitted = 0;
+  const commits = new Set<Promise<void>>();
+  const closed = Promise.withResolvers<void>();
 
   async function drain(): Promise<void> {
     while (!lifetime.signal.aborted) {
@@ -124,12 +138,27 @@ export function createSemanticEventExporter({
     [rejectObservation]() {
       rejected += 1;
     },
-    flush: () => flushing?.promise ?? Promise.resolve(),
+    [countUncommitted](steps) {
+      uncommitted += steps;
+    },
+    [trackCommit](commit) {
+      // The store's error may hold private text; the count above is all that leaves.
+      const tracked: Promise<void> = commit.catch(() => {}).finally(() => commits.delete(tracked));
+      commits.add(tracked);
+    },
+    async flush() {
+      // A commit that settles may queue more writes, and another run may start one meanwhile.
+      const busy = () => commits.size > 0 || flushing !== undefined;
+      while (!lifetime.signal.aborted && busy()) {
+        await Promise.race([closed.promise, Promise.all([...commits, flushing?.promise])]);
+      }
+    },
     close() {
       lifetime.abort();
       dropped += queue.length;
       queue.length = 0;
       flushing?.resolve();
+      closed.resolve();
     },
     stats: () => ({
       pending: queue.length + Number(writing),
@@ -137,6 +166,7 @@ export function createSemanticEventExporter({
       dropped,
       failed,
       rejected,
+      uncommitted,
     }),
   };
 }
@@ -162,7 +192,7 @@ export interface SemanticEventOptions {
 
 /** Stops observing a run. `commit` restates what the steps the run saved are known to hold. */
 export type SemanticObservation = (() => void) & {
-  commit(savedSteps: readonly number[]): Promise<void>;
+  commit(readSavedSteps: () => Promise<readonly number[]>): void;
 };
 
 type SemanticPayload<Event = SemanticEvent> = Event extends SemanticEvent
@@ -262,6 +292,7 @@ export function observeSemanticExecution(
           label,
           offer: (event) => exporter[offerObservation]({ kind: 'event-v2', event }),
           reject: () => exporter[rejectObservation](),
+          unconfirmed: (steps) => exporter[countUncommitted](steps),
         });
 
   if (models !== undefined) on('step.started', ({ step }) => models.began(step));
@@ -371,8 +402,9 @@ export function observeSemanticExecution(
       models?.stop();
     },
     {
-      commit: async (savedSteps: readonly number[]) => {
-        await models?.commit(savedSteps);
+      // The exporter tracks this, so its `flush` waits; the run never does.
+      commit: (readSavedSteps: () => Promise<readonly number[]>): void => {
+        if (models !== undefined) exporter[trackCommit](models.commit(readSavedSteps));
       },
     },
   );

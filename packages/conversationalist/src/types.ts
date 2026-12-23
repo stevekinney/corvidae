@@ -99,6 +99,11 @@ export interface TokenUsage {
    * estimated from catalog prices is not a reported one.
    */
   reportedCost?: number | undefined;
+  /**
+   * The counts above that the provider did not state. Each holds a placeholder, so a reader that
+   * needs to know a count was reported treats a named one as unknown. Absent when none is.
+   */
+  unstated?: Array<'prompt' | 'completion' | 'total'> | undefined;
 }
 
 /**

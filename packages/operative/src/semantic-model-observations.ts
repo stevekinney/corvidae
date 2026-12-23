@@ -20,7 +20,12 @@ import {
 import { sha256HexSync } from '@lostgradient/cryptography';
 import type { RuntimeServices } from '@lostgradient/lifecycle';
 
-import { isProviderContractError, ProviderError } from './providers/errors';
+import {
+  extractStatusCode,
+  isProviderContractError,
+  isToolCallParseError,
+  ProviderError,
+} from './providers/errors';
 import type { GenerateContext, GenerateFunction } from './types';
 
 type ModelEvent = Extract<SemanticEventV2, { kind: 'model' }>;
@@ -83,30 +88,63 @@ export interface SemanticRevision2Options {
   readonly deadlineMilliseconds?: number | undefined;
 }
 
-/** How a durable run names the current execution of a step; `undefined` when it cannot. */
-export type StepExecutionReader = (step: number) => Promise<string | undefined>;
+/**
+ * How a durable run names the executions of its steps. A name is `undefined` when the engine holds
+ * no record to make it from.
+ */
+export interface StepExecutionReader {
+  /** The execution under way in this engine. Call it while the step runs. */
+  current(): Promise<string | undefined>;
+  /** Each step's latest saved execution, all of them from one read. */
+  saved(): Promise<(step: number) => string | undefined>;
+}
 
 /** The engine reads {@link stepExecutionReader} needs. */
 export interface StepExecutionEngine {
   get(runId: string): Promise<{ workflowExecutionToken?: string | undefined } | null>;
+  getCurrentCheckpointStep(runId: string): Promise<number | null>;
   getTimeline(
     runId: string,
   ): Promise<readonly { readonly step: number; readonly operationLabel: string }[]>;
 }
 
 /**
- * Names a durable step's latest execution: the run's execution token and the checkpoint the engine
- * committed before it ran the step's `step-<n>` memo.
+ * Names a durable step's execution: the run's execution token and the checkpoint the engine committed
+ * before it ran the step's `step-<n>` memo. The token is read once. The execution under way comes from
+ * the cursor this engine holds in memory, so another engine that takes the run over cannot rename it.
  */
 export function stepExecutionReader(
   engine: StepExecutionEngine,
   runId: string,
 ): StepExecutionReader {
-  return async (step) => {
-    const [state, timeline] = await Promise.all([engine.get(runId), engine.getTimeline(runId)]);
-    const execution = timeline.findLast((entry) => entry.operationLabel === `step-${step}`);
-    if (execution === undefined) return undefined;
-    return JSON.stringify([state?.workflowExecutionToken ?? '', execution.step]);
+  let token: Promise<string> | undefined;
+  const executionToken = (): Promise<string> =>
+    (token ??= engine.get(runId).then(
+      (state) => state?.workflowExecutionToken ?? '',
+      (error: unknown) => {
+        token = undefined;
+        throw error;
+      },
+    ));
+  const named = (execution: string, checkpoint: number) => JSON.stringify([execution, checkpoint]);
+  return {
+    async current() {
+      // Asked first, and before any await: the cursor is the one this process holds now.
+      const cursor = engine.getCurrentCheckpointStep(runId);
+      const [checkpoint, execution] = await Promise.all([cursor, executionToken()]);
+      return checkpoint === null ? undefined : named(execution, checkpoint);
+    },
+    async saved() {
+      const [timeline, execution] = await Promise.all([
+        engine.getTimeline(runId),
+        executionToken(),
+      ]);
+      const latest = new Map(timeline.map((entry) => [entry.operationLabel, entry.step]));
+      return (step) => {
+        const checkpoint = latest.get(`step-${step}`);
+        return checkpoint === undefined ? undefined : named(execution, checkpoint);
+      };
+    },
   };
 }
 
@@ -132,7 +170,9 @@ export function observedGenerate(
     const call = begin();
     try {
       const response = await generate(context);
-      call.succeeded(response);
+      // A canceled stream returns what had arrived: not an answer, and its counts are partial.
+      if (context.signal?.aborted === true) call.failed(undefined, true);
+      else call.succeeded(response);
       return response;
     } catch (error) {
       call.failed(error, context.signal?.aborted === true);
@@ -157,9 +197,13 @@ interface Counts {
 
 function countsOf(carrier: unknown): Counts {
   const usage = own(carrier, 'usage');
+  // A count the adapter says the provider never stated is a placeholder, not a number.
+  const unstated = own(usage, 'unstated');
+  const stated = (key: 'prompt' | 'completion') =>
+    Array.isArray(unstated) && unstated.includes(key) ? undefined : own(usage, key);
   return {
-    prompt: own(usage, 'prompt'),
-    completion: own(usage, 'completion'),
+    prompt: stated('prompt'),
+    completion: stated('completion'),
     cacheRead: own(usage, 'cacheReadTokens'),
     cacheCreation: own(usage, 'cacheCreationTokens'),
   };
@@ -195,14 +239,14 @@ function usageFrom(counts: Counts | undefined, sources: unknown): ModelObservati
 }
 
 /**
- * Whether a failed call is known to have failed. A provider error that carries no status, no usage
- * and no mapping verdict says only that nothing came back, so the call may still have run.
+ * Whether a failed call is known to have failed. A canceled call, a verdict on a response, and an
+ * answer with a status or billed usage are known. Anything else, a lost connection or a timeout
+ * included, says only that nothing came back, so the call may still have run.
  */
 function isKnownFailure(error: unknown, canceled: boolean): boolean {
-  if (canceled || !(error instanceof ProviderError)) return true;
-  return (
-    error.statusCode !== undefined || error.usage !== undefined || isProviderContractError(error)
-  );
+  if (canceled || isProviderContractError(error) || isToolCallParseError(error)) return true;
+  if (!(error instanceof ProviderError)) return extractStatusCode(error) !== undefined;
+  return error.statusCode !== undefined || error.usage !== undefined;
 }
 
 /**
@@ -211,6 +255,8 @@ function isKnownFailure(error: unknown, canceled: boolean): boolean {
  * off carries only what it had reported so far.
  */
 function hasFinalUsage(error: unknown): boolean {
+  // Thrown only once the response has ended: see the class.
+  if (isToolCallParseError(error)) return true;
   if (!isProviderContractError(error)) return false;
   const stop = own(error, 'stop');
   if (typeof stop === 'string') return stop !== 'no-terminal-signal' && stop !== 'provider-error';
@@ -266,6 +312,14 @@ export interface ModelObserverContext {
   offer(event: SemanticEventV2): void;
   /** Counts an observation that could not be built. No reason leaves: it may hold private text. */
   reject(): void;
+  /** Counts saved-step commits that could not be made. */
+  unconfirmed(steps: number): void;
+}
+
+/** Lets a timer be scheduled that does not, by itself, keep the process open. */
+interface Referenceable {
+  ref?: () => void;
+  unref?: () => void;
 }
 
 /** Observes one run's provider calls in revision 2. */
@@ -278,6 +332,15 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
   const executions = new Map<number, Promise<string | undefined>>();
   const calls: Call[] = [];
   let selected = { step: 0, provider: label(undefined), model: label(undefined) };
+  /** The deadlines still pending, and whether anything is waiting on their answers. */
+  const deadlines = new Set<Referenceable>();
+  let awaited = false;
+
+  /** A source that never answers must not keep the process open, unless a flush waits on it. */
+  function holdProcess(timer: Referenceable): void {
+    if (awaited) timer.ref?.();
+    else timer.unref?.();
+  }
 
   function reject(): undefined {
     context.reject();
@@ -290,11 +353,16 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
       const answer: unknown = Reflect.apply(describeDispatch, options, [dispatch]);
       if (typeof (answer as PromiseLike<unknown> | undefined)?.then !== 'function') return answer;
       return new Promise<unknown>((resolve) => {
-        const timer = runtime.timers.setTimeout(() => resolve(undefined), deadline);
         const settle = (value: unknown): void => {
           runtime.timers.clearTimeout(timer);
+          deadlines.delete(timer as Referenceable);
           resolve(value);
         };
+        const timer = runtime.timers.setTimeout(() => settle(undefined), deadline);
+        if (typeof timer === 'object' && timer !== null) {
+          deadlines.add(timer);
+          holdProcess(timer);
+        }
         void Promise.resolve(answer as PromiseLike<unknown>).then(settle, () => settle(undefined));
       });
     } catch {
@@ -380,9 +448,13 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
             ),
           };
     if (readStepExecution === undefined) return named(context.incarnation);
-    const execution = executions.get(step) ?? readStepExecution(step).catch(() => undefined);
+    return (executions.get(step) ?? name(step)).then(named);
+  }
+
+  function name(step: number): Promise<string | undefined> {
+    const execution = readStepExecution!.current().catch(() => undefined);
     executions.set(step, execution);
-    return execution.then(named);
+    return execution;
   }
 
   observers.set(emitter, () => {
@@ -401,7 +473,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
       },
       failed(error, canceled) {
         if (!isKnownFailure(error, canceled)) return;
-        const counts = hasFinalUsage(error) ? countsOf(error) : undefined;
+        const counts = !canceled && hasFinalUsage(error) ? countsOf(error) : undefined;
         void observe(call, 'failed', { model: call.model, counts });
       },
     };
@@ -411,25 +483,40 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
    * Restates, as committed, the last successful call of the execution that saved each step. A call
    * that was replaced, by a retry or by a later execution of its step, is not what was saved.
    */
-  async function commit(savedSteps: readonly number[]): Promise<void> {
+  async function commit(readSavedSteps: () => Promise<readonly number[]>): Promise<void> {
     if (readStepExecution === undefined) return;
-    for (const step of savedSteps) {
-      const made = calls.filter((call) => call.step === step && call.success !== undefined);
-      if (made.length === 0) continue;
-      const saved = await readStepExecution(step);
-      for (const call of made.toReversed()) {
-        const identity = await call.identity;
-        if (identity?.execution !== saved) continue;
-        const success = await call.success;
-        if (success === undefined) break;
-        build({
-          streamId: success.streamId,
-          sequence: 3,
-          phase: 'committed',
-          observation: success.observation,
-        });
-        break;
+    const succeeded = calls.filter((call) => call.success !== undefined);
+    if (succeeded.length === 0) return;
+    awaited = true;
+    for (const timer of deadlines) timer.ref?.();
+    // Steps with a successful call that no saved record has yet confirmed.
+    const unconfirmed = new Set(succeeded.map((call) => call.step));
+    try {
+      const [savedSteps, executionOf] = await Promise.all([
+        readSavedSteps(),
+        readStepExecution.saved(),
+      ]);
+      for (const step of savedSteps) {
+        const saved = executionOf(step);
+        for (const call of succeeded.filter((made) => made.step === step).toReversed()) {
+          const identity = await call.identity;
+          if (saved === undefined || identity?.execution !== saved) continue;
+          unconfirmed.delete(step);
+          const success = await call.success;
+          if (success !== undefined) {
+            build({
+              streamId: success.streamId,
+              sequence: 3,
+              phase: 'committed',
+              observation: success.observation,
+            });
+          }
+          // An earlier call of the same execution was replaced, committed or not.
+          break;
+        }
       }
+    } finally {
+      if (unconfirmed.size > 0) context.unconfirmed(unconfirmed.size);
     }
   }
 
@@ -441,7 +528,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
     commit,
     /** A step that starts is a new execution of it, so its name is read again. */
     began(step: number): void {
-      executions.delete(step);
+      if (readStepExecution !== undefined) void name(step);
     },
     stop(): void {
       observers.delete(emitter);
