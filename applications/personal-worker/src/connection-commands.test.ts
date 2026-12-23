@@ -1772,6 +1772,9 @@ describe('a removal of unreadable connections that is interrupted', () => {
 
         const worker = await killedAfter(last);
         expect(await worker.code(['connections'])).toBe(0);
+        // That command finished the removal: what is left says only that one was started.
+        if (started)
+          expect(readdirSync(join(worker.home, 'model-connections.removing'))).toEqual([]);
         // A removal that never started leaves the unreadable home, which refuses a connect.
         const connect = provider === 'openai' ? connectOpenai : connectChatgpt;
         expect(await worker.code(connect)).toBe(started ? 0 : 3);
