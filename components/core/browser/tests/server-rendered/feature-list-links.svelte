@@ -1,0 +1,33 @@
+<!--
+  Projects with linked titles and several links, server-renderable, for
+  `feature-list-links.playwright.ts` (COR-3500). `style` sets the title's custom properties around
+  both presentations.
+-->
+<script lang="ts">
+  import { FeatureList } from '@lostgradient/cinder';
+
+  let { style = '' }: { style?: string } = $props();
+
+  const links = ['GitHub', 'npm', 'Writing', 'Documentation', 'Changelog', 'Examples'].map(
+    (label) => ({ label, href: `#${label.toLowerCase()}` }),
+  );
+  const items = [
+    {
+      id: 'linked',
+      title: 'Cinder',
+      titleHref: '#cinder',
+      description: 'A Svelte component library.',
+      links,
+    },
+    {
+      id: 'plain',
+      title: 'Extraordinarily uncharacteristic configurations',
+      description: 'A title with no link.',
+    },
+  ];
+</script>
+
+<div class="feature-list-links" {style}>
+  <div data-testid="grid"><FeatureList {items} headingLevel={2} /></div>
+  <div data-testid="list"><FeatureList {items} presentation="list" headingLevel={2} /></div>
+</div>
