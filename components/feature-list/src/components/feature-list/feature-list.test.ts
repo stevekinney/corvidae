@@ -237,7 +237,7 @@ describe('FeatureList title settings', () => {
       'font-family: var(--cinder-feature-list-title-font-family, inherit);',
       'font-size: var(--cinder-feature-list-title-font-size, var(--cinder-text-lg));',
       'font-weight: var(--cinder-feature-list-title-font-weight, var(--cinder-font-semibold));',
-      'letter-spacing: var(--cinder-feature-list-title-letter-spacing, inherit);',
+      'letter-spacing: var(--cinder-feature-list-title-letter-spacing, revert-layer);',
       'line-height: var(--cinder-feature-list-title-line-height, var(--cinder-leading-snug));',
     ]) {
       expect(title).toContain(declaration);

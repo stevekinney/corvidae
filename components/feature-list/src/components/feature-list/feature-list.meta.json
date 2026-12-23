@@ -36,7 +36,7 @@
     },
     {
       "name": "--cinder-feature-list-title-letter-spacing",
-      "description": "The title's letter spacing in both presentations (default: inherit)."
+      "description": "The title's letter spacing in both presentations (default: revert-layer, so the base styles' heading spacing, or inherited without them)."
     },
     {
       "name": "--cinder-feature-list-title-line-height",

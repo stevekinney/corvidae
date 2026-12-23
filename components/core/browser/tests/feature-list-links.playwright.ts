@@ -39,7 +39,14 @@ test.beforeAll(async () => {
   const css = await Promise.all(
     STYLESHEETS.map((path) => Bun.file(new URL(path, import.meta.url)).text()),
   );
-  const styles = css.map((sheet) => `<style>${sheet}</style>`).join('');
+  const foundation = await Bun.file(
+    new URL('../../../foundation/src/styles/foundation.css', import.meta.url),
+  ).text();
+  // The foundation goes in its own layer, as `cinder/styles` imports it, so the components' layer
+  // outranks it here as it does in an application.
+  const styles = [`@layer cinder.foundation { ${foundation} }`, ...css]
+    .map((sheet) => `<style>${sheet}</style>`)
+    .join('');
   await Promise.all(
     (Object.keys(VARIANTS) as Variant[]).map(async (variant) => {
       const page = await renderServerPage(SOURCE, { style: VARIANTS[variant] });
@@ -124,6 +131,27 @@ test('in the list presentation the period follows the title link', async ({ page
     await linked.locator('a').evaluate((element) => getComputedStyle(element, '::after').content),
   ).toBe('none');
   await expect(linked.locator('a')).toHaveText('Cinder');
+});
+
+/** Letter spacing as a share of the font size, since the base heading's is set in `em`. */
+async function spacingRatio(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return Number.parseFloat(style.letterSpacing) / Number.parseFloat(style.fontSize);
+  });
+}
+
+test("an unset title keeps the base heading's letter spacing", async ({ page }) => {
+  await open(page, 1280);
+  const base = await spacingRatio(page.getByTestId('base-heading'));
+  // Negative only when the foundation loaded; `normal` parses to NaN.
+  expect(base).toBeLessThan(0);
+  for (const presentation of ['grid', 'list'] as const) {
+    const { linked, plain } = titles(page, presentation);
+    for (const heading of [linked, plain]) {
+      expect(await spacingRatio(heading)).toBeCloseTo(base, 4);
+    }
+  }
 });
 
 test('the font property sets plain and linked titles and not the description', async ({ page }) => {

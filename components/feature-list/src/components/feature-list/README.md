@@ -64,7 +64,7 @@ Set these CSS custom properties on the list, or on an ancestor, to change the ti
 - `--cinder-feature-list-title-font-family`: the font, `inherit` by default, so the list's sans font. Only the title reads it.
 - `--cinder-feature-list-title-font-size`: the size, `var(--cinder-text-lg)` by default. A `cqi` in your value resolves against the list's width.
 - `--cinder-feature-list-title-font-weight`: the weight, `var(--cinder-font-semibold)` by default.
-- `--cinder-feature-list-title-letter-spacing`: the letter spacing, `inherit` by default.
+- `--cinder-feature-list-title-letter-spacing`: the letter spacing, `revert-layer` by default: the base styles' heading spacing when they are loaded, and otherwise inherited.
 - `--cinder-feature-list-title-line-height`: the line height, `var(--cinder-leading-snug)` by default.
 
 The size and line height settings apply to `grid` only. In `list` the title runs into the description on one line, and the icon tile is centred on that line, which depends on the two sharing a size and line height.
