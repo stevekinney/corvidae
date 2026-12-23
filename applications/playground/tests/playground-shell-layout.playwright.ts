@@ -229,7 +229,7 @@ test.describe('import control at phone width', () => {
 
 test.describe('the MCP server link in the navigation', () => {
   test('leaves the component list at its start on its own page', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await openDocumentation(page, '/mcp-server');
     await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
     await expect(page.locator('.dx-nav__list')).toBeVisible();
@@ -239,7 +239,7 @@ test.describe('the MCP server link in the navigation', () => {
 
   for (const width of [320, 375, 390, 720]) {
     test(`keeps clear of the page controls at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
+      await resizeAndSettle(page, { width, height: 844 });
       await openDocumentation(page, '/mcp-server');
       const gap = await page.evaluate(() => {
         const link = document.querySelector('.dx-nav__action[href="/mcp-server"]')!;
