@@ -56,6 +56,12 @@ import {
   type LoopbackListenerOptions,
 } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 import {
+  explain,
+  type HostEligibility,
+  type HostWorkload,
+  type SafeExplanation,
+} from '@lostgradient/host-eligibility';
+import {
   createMemoryDiscoveryCache,
   createModelDiscovery,
   DiscoveryFailure,
@@ -97,12 +103,6 @@ import type { GenerateResponse } from '@lostgradient/operative';
 
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
-import {
-  explain,
-  type HostEligibility,
-  type HostWorkload,
-  type SafeExplanation,
-} from './host-eligibility.ts';
 import type { HostContributedProvider } from './provider-manager.ts';
 
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */

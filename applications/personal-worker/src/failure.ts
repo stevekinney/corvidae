@@ -12,6 +12,16 @@ export const exitCodes = {
    * never confirmed the revocation.
    */
   revocationUnconfirmed: 4,
+  /** The provider has no connection here. */
+  notConnected: 5,
+  /** The credential expired, was revoked or was only half saved: connect again. */
+  reauthorizationRequired: 6,
+  /** The account's own limit is used up. No other connection is tried. */
+  quotaExhausted: 7,
+  /** The provider could not be reached or gave no usable answer. */
+  providerUnavailable: 8,
+  /** This machine, this account or this mode is not permitted. */
+  ineligible: 9,
   /** The arguments were wrong, or a value the command needs could not be chosen. */
   usage: 64,
 } as const;

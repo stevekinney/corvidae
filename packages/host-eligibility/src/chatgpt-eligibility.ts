@@ -15,7 +15,7 @@ import {
 } from './host-eligibility.ts';
 
 /** The ChatGPT plan's declaration: a user's own installation only (the COR-3128 boundary). */
-const CHATGPT_PLAN_CAPABILITY: ProviderCapability = {
+export const CHATGPT_PLAN_CAPABILITY: ProviderCapability = {
   provider: 'chatgpt',
   provenance: 'Sign in with ChatGPT from Interborough model settings (COR-3128), local-only plan',
   deployments: ['user-installation'],

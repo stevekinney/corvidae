@@ -1,0 +1,28 @@
+{
+  "name": "@lostgradient/host-eligibility",
+  "private": true,
+  "description": "A host's side of provider eligibility: whether it may offer, connect or call a model connection, over its own facts and a durable selection record.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/host-eligibility.test-support.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src",
+    "typecheck": "tsc --noEmit",
+    "test": "bun ../../scripts/bun-test-junit.ts"
+  },
+  "dependencies": {
+    "@lostgradient/chatgpt-sign-in": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*"
+  },
+  "devDependencies": {
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": false
+}

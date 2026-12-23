@@ -51,7 +51,6 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
     'statistic-group': 'the `cards` and `shared-borders` variants are bordered panels',
     surface: 'the explicit bordered surface primitive',
     'terminal-frame': 'a framed code region',
-    'theme-switch': 'a control track',
     'tool-call-panel': 'a framed panel inside a conversation',
   };
 

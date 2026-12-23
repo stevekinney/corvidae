@@ -976,6 +976,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       onValueChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       label: { optional: true, type_kind: 'TSStringKeyword', default: L('Theme') },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      'aria-invalid': { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      'aria-describedby': { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {},
