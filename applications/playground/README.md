@@ -33,6 +33,7 @@ bun run --filter=@lostgradient/playground test:lifecycle
 - `src/` holds the server, the documentation page, the shell app, and the shell. Examples live in `<component>/examples/` folders: Cinder's in the `@lostgradient/examples` workspace (`components/examples/src/components`), which may mount any Cinder component, and the Chat and Editor examples beside the components they document.
 - `scripts/` holds the static exporter, the test runner, and the example audits.
 - `src/landing.md` is a copy of the public Cinder repository's README, which the guide (`/guide`) renders. It is owner-maintained content and can drift from the README in `stevekinney/cinder`; refresh it from there when the public README changes.
+- `src/mcp-server.md` is the page at `/mcp-server`, which tells people how to connect a coding agent to the MCP server described below. A test fails when its table of tools differs from the tools the server lists.
 
 ## Decisions to know about
 

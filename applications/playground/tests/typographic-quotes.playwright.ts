@@ -29,6 +29,7 @@ const straightMarks = (page: Page) =>
 for (const [name, path] of [
   ['documentation home', '/'],
   ['guide', '/guide'],
+  ['MCP server page', '/mcp-server'],
 ] as const) {
   test(`the ${name} writes its prose with typographic apostrophes`, async ({ page }) => {
     await page.goto(path);
