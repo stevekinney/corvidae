@@ -151,11 +151,11 @@ describe('the goals', () => {
     const first = row(view.container, 'goal-summarize') as HTMLElement;
     expect(first.textContent).toContain('Tool runner');
     expect(first.textContent).toContain('2 of 5');
-    expect(first.textContent).toContain('Check: Contains phrase "waiting for approval"');
+    expect(first.textContent).toContain('Check: Contains phrase “waiting for approval”');
     expect(within(first).getByRole('img', { name: '2 of 5 attempts' })).not.toBeNull();
     const second = row(view.container, 'goal-draft') as HTMLElement;
     expect(second.textContent).toContain('5 of 5');
-    expect(second.textContent).toContain('Check: Contains phrase "staging fix"');
+    expect(second.textContent).toContain('Check: Contains phrase “staging fix”');
     expect(within(second).getByRole('img', { name: '5 of 5 attempts' })).not.toBeNull();
     const third = row(view.container, 'goal-hello') as HTMLElement;
     expect(within(third).getByRole('img', { name: '1 of 1 attempts' })).not.toBeNull();

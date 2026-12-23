@@ -24,11 +24,11 @@ export default [
     name: 'narrow-actions',
     host: './stacked-list-item-narrow-actions.fixture.svelte',
   },
-  // A `wrapMeta` row at 320px whose line two wraps: it reads as one run of text, the dot, the word
-  // and the meta, so the wrapped line starts at the row's text edge.
+  // A `wrapMeta` row at 320px whose meta does not fit beside the status: the meta takes the line
+  // below whole, on the row's text edge.
   {
     name: 'wrap-meta',
-    host: './stacked-list-item-wrap-meta.fixture.svelte',
+    host: './stacked-list-item-block-facts.fixture.svelte',
   },
   // The missed runs' group row with a compact line two (`metaCompact`): the few words on a phone,
   // the whole line wider, and a row that follows the window keeping its status column (05w, 05x).

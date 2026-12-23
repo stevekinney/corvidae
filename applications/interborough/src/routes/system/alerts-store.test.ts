@@ -115,7 +115,7 @@ describe('AlertsStore', () => {
     );
     expect(row?.state).toBe('info');
     expect(row?.title).toBe('Storage size');
-    expect(row?.body).toBe('Storage holds 2.0 MB.');
+    expect(row?.body).toBe('Storage holds 2.0\u00a0MB.');
     expect(`${row?.title} ${row?.body}`).not.toMatch(/warning|threshold/i);
   });
 

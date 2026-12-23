@@ -179,6 +179,11 @@ export type SchemaFormProps = Omit<HTMLFormAttributes, 'class' | 'onsubmit'> & {
    */
   hosted?: boolean;
   /**
+   * The size of the text, number and choice controls. Leave it unset for the usual size, or for the
+   * small one when the form is `hosted`; a hosted form among full-size fields passes `md`.
+   */
+  size?: 'sm' | 'md';
+  /**
    * The saved secret keys a field marked `secret: true` offers, with the words and actions around
    * it. A schema string marked `secret: true` is drawn as a Select of keys (never a text input) and
    * its value is `{ "$secret": key }`. Without this prop such a field has no key to choose.

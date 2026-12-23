@@ -42,7 +42,7 @@ for (const viewport of VIEWPORTS) {
     await page.goto(failedListAddress(Date.now()));
     await expect(page.getByRole('heading', { level: 2, name: 'Workflow runs' })).toBeVisible();
     // Across types: a count spans every workflow type the engine holds.
-    await expect(page.getByRole('row', { name: /payment-failing/ }).first()).toBeVisible();
+    await expect(page.getByRole('row', { name: /Payment failing/ }).first()).toBeVisible();
     // The list is the set the count named.
     // A single page draws no pagination footer, so its rows are the count; a longer list says it
     // in the footer's "N results".

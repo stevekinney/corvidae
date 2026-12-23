@@ -72,6 +72,35 @@ async function forgetFromDetails(page: Page, text: string) {
 }
 
 test.describe('the memory page /agents/:agent/memory', () => {
+  for (const textSize of ['normal', 'computed', 'root'] as const) {
+    test(`the last memory remains reachable on a phone at ${textSize} text size`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await page.goto(`${E2E_SHOWCASE_URL}/agents/tool-runner/memory`);
+      const last = rowOf(page, 'Never share customer emails').locator('.ib-memory__content');
+      await expect(last).toBeVisible();
+      await page.evaluate((size) => {
+        if (size === 'root') document.documentElement.style.fontSize = '200%';
+        if (size === 'computed') {
+          const sizes = Array.from(
+            document.querySelectorAll<HTMLElement>('*'),
+            (element) => [element, getComputedStyle(element).fontSize] as const,
+          );
+          for (const [element, fontSize] of sizes)
+            element.style.fontSize = `${parseFloat(fontSize) * 2}px`;
+        }
+      }, textSize);
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      await last.click();
+      await expect(detailOf(page)).toContainText('Never share customer emails');
+      expect(await page.locator('.ib-memory__frame').evaluate((element) => element.scrollTop)).toBe(
+        0,
+      );
+    });
+  }
+
   test('renders the five-row Memory loading state under the live header at desktop and phone (COR-2023 45y)', async ({
     page,
   }) => {
@@ -204,7 +233,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     );
 
     const notice = page.getByTestId('agent-memory-unavailable');
-    await expect(notice).toContainText("Release helper isn't available");
+    await expect(notice).toContainText('Release helper isn’t available');
     await expect(notice).toContainText('Memories stay readable and exportable');
     const memory = 'Release notes go out on Fridays.';
     await expect(rowOf(page, memory)).toBeVisible();
@@ -407,6 +436,14 @@ test.describe('the memory page /agents/:agent/memory', () => {
           ).toBeVisible();
         },
       });
+      // The notice of the released hold stands apart from the one about the refresh above it.
+      const { above, below } = await readBoxes(page, {
+        above: stale,
+        below: page
+          .locator('.cinder-alert')
+          .filter({ hasText: MEMORY_COPY.govern.hold.outcome.released.title }),
+      });
+      expect(below.y - (above.y + above.height)).toBeGreaterThanOrEqual(8);
 
       failRefresh = false;
       const retry = stale.getByRole('button', { name: MEMORY_COPY.refreshFailed.retry });
@@ -638,6 +675,36 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await expect(page).toHaveURL(/\/memory\?selected=[^&]+$/);
   });
 
+  test('keeps More options across widths and closes it for another memory', async ({
+    page,
+    request,
+  }) => {
+    const first = uniqueLabel('Disclosure first');
+    const second = uniqueLabel('Disclosure second');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-first'), first);
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-second'), second);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto(MEMORY_PATH);
+    await openDetails(page, first);
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    const more = detailOf(page).locator('details.ib-memory-detail__more');
+    await expect(more).not.toHaveAttribute('open');
+    await more.locator('summary').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(more).toHaveAttribute('open', '');
+    await more.locator('summary').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(more).not.toHaveAttribute('open');
+    await more.locator('summary').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await openDetails(page, second);
+    await expect(more).not.toHaveAttribute('open');
+    await openDetails(page, first);
+    await expect(more).not.toHaveAttribute('open');
+  });
+
   test('narrows the list to a kind and to a writer, over the memories loaded so far', async ({
     page,
     request,
@@ -706,6 +773,27 @@ test.describe('the memory page /agents/:agent/memory', () => {
       page.getByRole('button', { name: MEMORY_COPY.govern.export.action }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: MEMORY_COPY.add.action })).toBeVisible();
+    // Each filter is wide enough for its longest value ("Written by: …" once cut "Anyone" off).
+    const room = await page.locator('#ib-memory-kind, #ib-memory-writer').evaluateAll((filters) =>
+      filters.map((filter) => {
+        const select = filter as HTMLSelectElement;
+        const drawn = select.getBoundingClientRect().width;
+        select.style.inlineSize = 'max-content';
+        const needed = select.getBoundingClientRect().width;
+        select.style.inlineSize = '';
+        return drawn - needed;
+      }),
+    );
+    expect(room).toHaveLength(2);
+    for (const spare of room) expect(spare).toBeGreaterThanOrEqual(-1);
+    // On a phone the buttons of the open memory stand clear of the rule under "Back to memories".
+    await resizeAndSettle(page, { width: 375, height: 667 });
+    const { back, edit } = await readBoxes(page, {
+      back: page.locator('.cinder-list-detail__back'),
+      edit: detailOf(page).getByRole('button', { name: MEMORY_COPY.correct.iconLabel }),
+    });
+    expect(edit.y - (back.y + back.height)).toBeGreaterThanOrEqual(8);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureForDesignReviewWithPhone(page, {
       route: '/agents/:agent/memory',
       state: 'heading with an open memory',
@@ -941,7 +1029,7 @@ for (const width of WIDTHS) {
       await opened
         .locator('dt', { hasText: MEMORY_COPY.detail.fields.history })
         .locator('xpath=following-sibling::dd[1]')
-        .getByRole('button', { name: MEMORY_COPY.detail.history.original })
+        .getByRole('link', { name: MEMORY_COPY.detail.history.original })
         .click();
       // The original was kept, and is the correction's history.
       await expect(opened.locator('h2', { hasText: original })).toBeVisible();

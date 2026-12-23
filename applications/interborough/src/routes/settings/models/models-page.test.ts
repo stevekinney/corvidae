@@ -524,7 +524,7 @@ describe('connecting a provider', () => {
     expect(field.placeholder).toBe(copy.keyPlaceholder);
     expect(dialog.querySelector('.cinder-_required-marker')).not.toBeNull();
     expect(dialog.textContent).toContain(copy.keyHelp);
-    const link = within(dialog).getByRole('link', { name: copy.getKey });
+    const link = within(dialog).getByRole('link', { name: `${copy.getKey} (opens in a new tab)` });
     expect(link.getAttribute('href')).toBe('https://platform.openai.com/api-keys');
     expect(link.getAttribute('target')).toBe('_blank');
     // Connect is always enabled, Test is the optional secondary, and Test comes before Connect.
@@ -916,7 +916,9 @@ describe('replacing a provider’s key', () => {
     expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
     expect(
       within(notice)
-        .getByRole('link', { name: MODELS_COPY.connectDialog.addCredits })
+        .getByRole('link', {
+          name: `${MODELS_COPY.connectDialog.addCredits} (opens in a new tab)`,
+        })
         .getAttribute('href'),
     ).toBe('https://openrouter.ai/settings/credits');
     expect(field.getAttribute('aria-invalid')).not.toBe('true');
@@ -1400,9 +1402,11 @@ describe('OpenRouter (COR-2861)', () => {
     const { dialog } = await beginOpenRouter(container);
 
     expect(within(dialog).getByRole('heading', { name: copy.title('OpenRouter') })).toBeDefined();
-    expect(within(dialog).getByRole('link', { name: copy.getKey }).getAttribute('href')).toBe(
-      'https://openrouter.ai/settings/keys',
-    );
+    expect(
+      within(dialog)
+        .getByRole('link', { name: `${copy.getKey} (opens in a new tab)` })
+        .getAttribute('href'),
+    ).toBe('https://openrouter.ai/settings/keys');
   });
 
   test('draws a saved key with the sk-or- prefix', () => {
@@ -1482,9 +1486,11 @@ describe('OpenRouter (COR-2861)', () => {
     const notice = within(dialog).getByTestId('provider-connect-notice');
     expect(notice.textContent).toContain(words);
     expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
-    expect(within(notice).getByRole('link', { name: copy.addCredits }).getAttribute('href')).toBe(
-      'https://openrouter.ai/settings/credits',
-    );
+    expect(
+      within(notice)
+        .getByRole('link', { name: `${copy.addCredits} (opens in a new tab)` })
+        .getAttribute('href'),
+    ).toBe('https://openrouter.ai/settings/credits');
     const keyField = dialog.querySelector('input#provider-api-key')!;
     expect(keyField.getAttribute('aria-invalid')).not.toBe('true');
   });

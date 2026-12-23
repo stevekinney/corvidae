@@ -110,6 +110,7 @@
   import {
     armedFaceOf,
     describeDecidedAction,
+    needsSecondPress,
     RISK_WORDS,
     STATE_LABELS,
     UNDECIDED_PREFIX,
@@ -198,8 +199,9 @@
   const actionsOff = $derived(disabledReason !== undefined || isBusy);
   const irreversible = $derived(tool.irreversible === true);
   const riskWord = $derived(RISK_WORDS[tool.risk]);
-  const showReversibleRisk = $derived(
-    isPending && tool.risk === 'medium' && tool.irreversible === false,
+  // "Dangerous" is said whether or not the operation can be undone: the two are separate facts.
+  const showRisk = $derived(
+    isPending && (tool.risk === 'high' || (tool.risk === 'medium' && tool.irreversible === false)),
   );
   const primaryLabel = $derived(approveLabel ?? 'Approve');
   const armedLabel = $derived(
@@ -416,7 +418,7 @@
       </span>
     {/if}
   </div>
-  {#if showReversibleRisk}
+  {#if showRisk}
     <p class="cinder-approval-card__decision-risk">
       <span class="cinder-approval-card__risk-word">{riskWord}</span>
     </p>
@@ -547,7 +549,7 @@
           armedHint="Reverts in 3 seconds."
           armedEscapeHint="Escape cancels."
           {requestKey}
-          requiresSecondPress={irreversible}
+          requiresSecondPress={needsSecondPress(tool)}
           mutating
           disabled={isBusy}
           blocked={disabledReason !== undefined}

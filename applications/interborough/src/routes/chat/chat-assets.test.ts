@@ -102,7 +102,7 @@ describe('Chat shows each kind of managed asset', () => {
     });
 
     expect(Array.from(container.querySelectorAll('a'), (link) => link.textContent?.trim())).toEqual(
-      ['settings-page.svg, 182 KB', 'refund-policy.pdf', 'Download file, 2.0 KB'],
+      ['settings-page.svg, 182\u00a0KB', 'refund-policy.pdf', 'Download file, 2.0\u00a0KB'],
     );
   });
 

@@ -76,6 +76,12 @@
   /** Whether the section navigation sits beside the content: 640px and wider. */
   const wide = new MediaQuery('(min-width: 40rem)', true);
   const queryClient = useQueryClient();
+  /** How long the page waits for the settings before it draws without them: the placeholders' delay. */
+  const HOLD_MILLISECONDS = 300;
+  /** Whether that wait is over. */
+  let waited = $state(false);
+  /** Whether the page has mounted, so its width is the window's and not the server's guess. */
+  let mounted = $state(false);
   /** Whether the person gave up on a read that took longer than usual. */
   let canceled = $state(false);
   /** The status a section put at the right of the heading, if any. */
@@ -93,6 +99,19 @@
       return canceled ? ('canceled' as const) : ('loading' as const);
     }
     return 'ready' as const;
+  });
+
+  /**
+   * A restart notice sits above the navigation and the heading, and only the settings say whether
+   * there is one. Drawing the page first would push both down as the notice arrives.
+   */
+  const held = $derived(staticBody === undefined && phase === 'loading' && !waited);
+
+  onMount(() => {
+    mounted = true;
+    // poll-reason: timer
+    const timer = setTimeout(() => (waited = true), HOLD_MILLISECONDS);
+    return () => clearTimeout(timer);
   });
 
   function cancelLoading(): void {
@@ -171,6 +190,8 @@
   data-page={page}
   data-view={staticBody === undefined ? undefined : 'settings'}
   data-state={staticState}
+  data-held={held ? '' : undefined}
+  data-mounted={mounted ? '' : undefined}
 >
   <div class="weft-settings__nav"><SettingsSectionNav {documentPath} /></div>
   {#if staticBody !== undefined}
@@ -277,6 +298,11 @@
     align-items: start;
   }
 
+  /* Clear, not hidden, so the heading can still take focus when the page opens. */
+  .weft-settings[data-held] {
+    opacity: 0;
+  }
+
   /* The restart notice describes all Settings. Its strip spans both columns and meets the
      top bar, while the navigation and page content keep the outlet's gutters. */
   @media (min-width: 40rem) {
@@ -345,6 +371,18 @@
 
     .weft-settings__title-area {
       margin-block-end: 0;
+    }
+
+    /* A server draws a page for a wide window. Until the page mounts, a phone keeps the select's
+       room (its label, its gap and a control) and leaves out the list and the heading it never shows. */
+    .weft-settings:not([data-mounted]) > .weft-settings__nav {
+      block-size: 3.5rem;
+      overflow: hidden;
+      visibility: hidden;
+    }
+
+    .weft-settings:not([data-mounted]) > .weft-settings__title-area {
+      display: none;
     }
 
     .weft-settings:has(> :global(.weft-settings-restart[data-compact])) {

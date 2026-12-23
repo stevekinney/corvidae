@@ -11,7 +11,7 @@ describe('StorageValueDisplay', () => {
 
     expect(getByText('Value, text, 2.3 MB')).not.toBeNull();
     expect(getByTestId('storage-text-note').textContent).toBe(
-      'Showing the first 64 KB. Copy value copies all 2.3 MB. This value isn’t JSON, so there is no Fields or JSON switch.',
+      'Showing the first 64\u00a0KB. Copy value copies all 2.3\u00a0MB. This value isn’t JSON, so there is no Fields or JSON switch.',
     );
     const drawn =
       getByTestId('storage-text-value').querySelector('.cinder-code-block')?.textContent;

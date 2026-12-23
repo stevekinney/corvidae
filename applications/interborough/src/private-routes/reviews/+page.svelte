@@ -34,6 +34,11 @@
     seed?: typeof data.seed;
   } | null>(null);
   let first = true;
+  let outletClientWidth = $state(0);
+  let outletOffsetWidth = $state(0);
+  const outletScrollbar = $derived(
+    outletClientWidth > 0 ? Math.max(0, outletOffsetWidth - outletClientWidth) : 0,
+  );
   const lifetime = new WorkspaceLifetime({
     initial: initial.principal,
     resolve: async () => {
@@ -72,7 +77,13 @@
         onAuthExpired={expire}
         onIdentityMismatch={() => void lifetime.refresh()}
       >
-        <main class="weft-shell-outlet" data-width={routeWidth('/reviews')}>
+        <main
+          class="weft-shell-outlet"
+          data-width={routeWidth('/reviews')}
+          bind:clientWidth={outletClientWidth}
+          bind:offsetWidth={outletOffsetWidth}
+          style:--weft-outlet-scrollbar={`${outletScrollbar}px`}
+        >
           <Reviews seed={phase.seed} />
         </main>
       </Shell>

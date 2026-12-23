@@ -231,15 +231,35 @@
   const usage = $derived(
     chats.data === undefined ? undefined : chatUsageByAgent(chats.data).get(id),
   );
-  const status = $derived(agentStatusLine(usage, { known: chats.data !== undefined, unavailable }));
-  /** The counts the Chats tab's segments carry: the same chats the header counts, by state. */
+  // Every chat the Chats tab lists before a filter is chosen, whoever started it. The tab opens on
+  // Anyone and leaves archived chats out, so its own count and its segments count the same rows.
+  const listedChats = createQuery(
+    () => ({
+      queryKey: queryKeys.contexts.counts(id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        listAllContexts({ signal, agentName: id, archived: 'exclude' }),
+      retry: false,
+    }),
+    undefined,
+  );
+  const listedUsage = $derived(
+    listedChats.data === undefined ? undefined : chatUsageByAgent(listedChats.data).get(id),
+  );
+  const status = $derived(
+    agentStatusLine(usage, {
+      known: chats.data !== undefined,
+      unavailable,
+      othersStarted: (listedUsage?.count ?? 0) > 0,
+    }),
+  );
+  /** The counts the Chats tab's segments carry: the chats it lists for anyone, by state. */
   const chatCounts = $derived<ChatCounts | undefined>(
-    chats.data === undefined
+    listedChats.data === undefined
       ? undefined
       : {
-          all: usage?.count ?? 0,
-          'needs-you': usage?.waiting ?? 0,
-          running: usage?.running ?? 0,
+          all: listedUsage?.count ?? 0,
+          'needs-you': listedUsage?.waiting ?? 0,
+          running: listedUsage?.running ?? 0,
         },
   );
   /** Whether the Chats tab is its empty state, where its own New chat is the page's one primary (row 39p). */
@@ -325,7 +345,7 @@
   );
 
   const counts = $derived({
-    chats: tabCountText(chats.data === undefined ? undefined : (usage?.count ?? 0)),
+    chats: tabCountText(chatCounts?.all),
     access: tabCountText(
       definition.data === undefined && listed?.tools === undefined
         ? undefined
@@ -584,8 +604,8 @@
                 )}
           </p>
         {/if}
-        <!-- The Settings tab's own notice names the provider and carries the same action: said once there. -->
-        {#if needsProvider && activeTab !== 'settings'}
+        <!-- On every tab, Settings too: the tabs share one header (row 38a), so they never move. -->
+        {#if needsProvider}
           <p class="ib-agent__reason" data-testid="agent-provider-reason">
             {copy.header.needsProvider}
             <a href={router.href(connectPath)}>{copy.header.connectProvider}</a>
@@ -701,7 +721,7 @@
               {id}
               detail={tabDetail}
               name={name ?? id}
-              chats={chats.data === undefined ? undefined : (usage?.count ?? 0)}
+              chats={chatCounts?.all}
               {pluginTitle}
               {unavailable}
               overrides={settingsOverrides}

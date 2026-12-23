@@ -8,6 +8,7 @@ import { humanizeIdentifier } from '@lostgradient/cinder';
 
 import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
 import { agentPath } from '~/src/lib/agent-paths.ts';
+import { approvalRisk } from '~/src/lib/approval-risk.ts';
 import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
 import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
 import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
@@ -86,25 +87,24 @@ export function changedWords(
 
 /**
  * How risky the call was, in words: the tool's tier when the catalog names the tool, else the risk
- * its review carries (the catalog does not list a tool an agent keeps to itself).
+ * its review carries (the catalog does not list a tool an agent keeps to itself). "Can't be undone"
+ * follows only when the approval itself says so.
  */
 function riskText(
   tier: 'read-only' | 'mutating' | 'dangerous' | null | undefined,
   review: BureauToolApproval | null | undefined,
 ): string | null {
-  const risk =
-    review?.approval.action.type === 'approval' ? review.approval.action.risk : undefined;
-  const level =
-    tier === 'dangerous' || tier === 'mutating'
-      ? tier
-      : risk === 'high'
-        ? 'dangerous'
-        : risk === 'medium'
-          ? 'mutating'
-          : null;
-  if (level === 'dangerous') return AUDIT_COPY.riskDangerous;
-  if (level === 'mutating') return AUDIT_COPY.riskChanges;
-  return null;
+  const action = review?.approval.action.type === 'approval' ? review.approval.action : undefined;
+  const risk = approvalRisk(tier, action?.risk);
+  const undone = action?.irreversible === true ? AUDIT_COPY.cantBeUndone : undefined;
+  const word =
+    risk === 'high'
+      ? AUDIT_COPY.riskDangerous
+      : risk === 'medium'
+        ? AUDIT_COPY.riskChanges
+        : undefined;
+  const words = [word, undone].filter((part) => part !== undefined);
+  return words.length === 0 ? null : words.join(', ');
 }
 
 /** The status of a tool call that asked first, from the review it waits in. */

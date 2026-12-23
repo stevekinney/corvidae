@@ -41,7 +41,7 @@ test('operator inspects revision bindings, attempts a rejected explicit-revision
   await expect(page.getByRole('table', { name: 'Workflows' })).toBeVisible();
 
   await expect(page.getByRole('columnheader', { name: 'Revision' })).toBeVisible();
-  const orderRow = page.getByRole('row', { name: /order-processing/ }).first();
+  const orderRow = page.locator('.weft-workflows-table tbody tr').first();
   await expect(orderRow).toBeVisible();
   // The list's own Revision column (WFT-117) — a truncated `rev …` id or an
   // explicit "Unpinned" badge, never a blank cell. `Table.HeaderCell` order
@@ -123,7 +123,7 @@ test('the revision surfaces are usable across supported widths and themes', asyn
       }, theme);
       await page.goto('/workflows/order-processing/runs');
 
-      const orderRow = page.getByRole('row', { name: /order-processing/ }).first();
+      const orderRow = page.locator('.weft-workflows-table tbody tr').first();
       await expect(orderRow).toBeVisible();
       await orderRow.getByRole('link').click();
 

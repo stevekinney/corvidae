@@ -6,6 +6,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const testId of ['number-input-unit', 'number-input-unit-fixed'] as const) {
@@ -33,5 +34,50 @@ for (const testId of ['number-input-unit', 'number-input-unit-fixed'] as const) 
 
     const width = await input.evaluate((element) => element.getBoundingClientRect().width);
     expect(width).toBeLessThanOrEqual(80);
+  });
+}
+
+for (const scale of ['computed', 'root'] as const) {
+  test(`unit and steppers remain reachable at double ${scale} text size`, async ({ page }) => {
+    await resizeAndSettle(page, { width: 375, height: 800 });
+    await page.goto(fixtureRoute('number-input'), { waitUntil: 'load' });
+    await page.evaluate((mode) => {
+      if (mode === 'root') {
+        document.documentElement.style.fontSize = '200%';
+      } else {
+        const elements = Array.from(document.querySelectorAll<HTMLElement>('*'));
+        const sizes = elements.map((element) => parseFloat(getComputedStyle(element).fontSize));
+        elements.forEach((element, index) => {
+          element.style.fontSize = `${sizes[index]! * 2}px`;
+        });
+      }
+    }, scale);
+    const host = page.getByTestId('number-input-unit');
+    await host.evaluate(
+      (element, width) => {
+        element.style.inlineSize = `${width}px`;
+      },
+      scale === 'root' ? 228 : 222,
+    );
+    const group = host.locator('.cinder-number-input');
+    const input = host.getByRole('spinbutton');
+    const unit = host.locator('.cinder-number-input__adornment');
+    const increment = host.getByRole('button', { name: 'Increment Timeout by 1' });
+    const decrement = host.getByRole('button', { name: 'Decrement Timeout by 1' });
+    for (const part of [input, unit, decrement, increment]) {
+      const fits = await part.evaluate((element) => {
+        const group = element.closest('.cinder-number-input')!.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return box.left >= group.left && box.right <= group.right && box.bottom <= group.bottom;
+      });
+      expect(fits).toBe(true);
+    }
+    await expect(group).toBeVisible();
+    await increment.click();
+    await expect(input).toHaveValue('16');
+    await decrement.click();
+    await expect(input).toHaveValue('15');
+    await input.fill('42');
+    await expect(input).toHaveValue('42');
   });
 }

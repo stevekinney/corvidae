@@ -93,6 +93,7 @@
   }
 
   .ib-hook-secret__help {
+    max-inline-size: 60ch;
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

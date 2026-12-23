@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'A nested schema';
   export const description =
-    'Required fields first with a red dot, nested objects indented, and the raw document behind the JSON schema disclosure.';
+    'Required fields first with an asterisk, nested objects indented, and the raw document behind the JSON schema disclosure.';
 </script>
 
 <script lang="ts">

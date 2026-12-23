@@ -626,7 +626,7 @@ describe('a goal’s page', () => {
       'Created',
     ]);
     // The check once, in words, with the validator by the exact name and version beneath (COR-2124).
-    expect(facts.getByText('Contains phrase "hello"')).not.toBeNull();
+    expect(facts.getByText('Contains phrase “hello”')).not.toBeNull();
     expect(
       facts.getByText('contains-phrase', { selector: 'code' }).parentElement?.textContent?.trim(),
     ).toBe('contains-phrase version 1');
@@ -778,11 +778,11 @@ describe('a goal’s page', () => {
       .map((text) => text.closest('a, button'))
       .find((element) => element !== null);
     expect(again?.getAttribute('aria-disabled')).toBe('true');
-    // The reason and its link sit together, directly under the button they explain (67p).
+    // The reason and its link sit together, under the title, tied to the button they explain (67p).
     const caption = reason.closest('[data-testid="goal-provider-reason"]');
     expect(caption).not.toBeNull();
     expect(again?.getAttribute('aria-describedby')).toContain(caption?.id ?? 'none');
-    expect(caption?.closest('.ib-goal__start-again')).toBe(again?.closest('.ib-goal__start-again'));
+    expect(caption?.closest('.ib-goal__actions')).toBeNull();
     expect(reason.closest('.cinder-page-header__status')).toBeNull();
   });
 
@@ -929,13 +929,13 @@ describe('a goal’s page', () => {
       expect(attempts[0]?.querySelector('time')?.getAttribute('datetime')).toBe(
         '2026-11-02T16:44:00.000Z',
       );
-      expect(attempts[0]?.textContent).toContain('Tool runner, Agent took 1 min 12 s');
+      expect(attempts[0]?.textContent).toContain('Tool runner, Agent took 1\u00a0min 12\u00a0s');
       expect(attempts[1]?.getAttribute('data-status-word')).toBe('Check not met');
       expect(attempts[1]?.querySelector('time')?.getAttribute('datetime')).toBe(
         '2026-11-02T16:41:00.000Z',
       );
       expect(attempts[1]?.textContent).toContain(
-        'Tool runner, took 2 min 5 s, summary listed 3 of 4 refunds waiting for approval',
+        'Tool runner, took 2\u00a0min 5\u00a0s, summary listed 3 of 4 refunds waiting for approval',
       );
     });
     const list = view.container.querySelector<HTMLElement>('.cinder-data-list');
@@ -1121,7 +1121,7 @@ describe('an attempt’s verdict (COR-2124)', () => {
     );
     expect(text).toContain('EVIDENCE-SENTINEL-6d2f');
     // The check in words with its settings, and its exact name and version beneath, with no release.
-    expect(text).toContain('Contains phrase "staging fix"');
+    expect(text).toContain('Contains phrase “staging fix”');
     expect(text).toContain('contains-phrase, version 1, built in');
     expect(text).not.toContain('1.2.3');
     // The settings are not a section of their own.

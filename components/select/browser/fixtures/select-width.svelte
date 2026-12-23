@@ -9,6 +9,14 @@
 
 <div id="select-width-container">
   <Select id="width-fill" label="Fill" labelVisible={false} {options} value="alpha" />
+  <Select
+    id="width-listbox"
+    label="Listbox"
+    labelVisible={false}
+    {options}
+    value="alpha"
+    presentation="listbox"
+  />
   <Select id="width-auto" label="Auto" labelVisible={false} {options} value="alpha" width="auto" />
   <Select
     id="width-fill-lg"

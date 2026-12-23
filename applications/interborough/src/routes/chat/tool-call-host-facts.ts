@@ -116,16 +116,15 @@ export function toolCallFacts(
 }
 
 /**
- * Whether an approval's action cannot be undone: the Bureau's word where it gave one, and
- * otherwise what the tool's own class says, as the card said before it was Chat's. A tool the
- * Bureau classes dangerous is irreversible; any other tool, with no word, is not known to be.
+ * Whether approving takes a second press: the Bureau's word on whether the action can be undone
+ * where it gave one, and otherwise the tool's own class. A dangerous tool takes a second press
+ * without the card claiming it can't be undone, which only the Bureau's word says.
  */
-export function approvalIrreversible(
-  said: boolean | undefined,
+export function approvalNeedsSecondPress(
+  irreversible: boolean | undefined,
   entry: ToolCallEntry | undefined,
-): boolean | undefined {
-  if (said !== undefined) return said;
-  return entry?.tier === 'dangerous' ? true : undefined;
+): boolean {
+  return irreversible ?? entry?.tier === 'dangerous';
 }
 
 /** A string or number argument of a call, as text, or `undefined` when it has none under that key. */

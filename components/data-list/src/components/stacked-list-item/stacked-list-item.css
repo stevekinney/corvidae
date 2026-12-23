@@ -106,6 +106,11 @@
     align-items: center;
   }
 
+  /* An icon at the end of a row keeps its size beside a long value. */
+  .cinder-stacked-list-item__trailing > svg {
+    flex: none;
+  }
+
   /*
    * The long-value defaults, so no page has to fix them one at a time. A title takes at most two
    * lines (one with titleLines=1) and ends in an ellipsis; an unbroken value such as an
@@ -537,16 +542,22 @@
   }
 
   /* `wrapMeta`: line two carries a control, so it wraps and nothing on it is cut. */
-  .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta
-    .cinder-stacked-list-item__meta {
+  .cinder-stacked-list-item--lines.cinder-stacked-list-item--wrap-meta:not(
+      .cinder-stacked-list-item--band
+    )
+    :is(.cinder-stacked-list-item__meta, .cinder-stacked-list-item__description) {
+    display: block;
     overflow: visible;
     text-overflow: clip;
     white-space: normal;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
   }
 
-  /* On a phone a `wrapMeta` row's line two is one run of text: the dot, the word, then the meta,
-     across the status column and the text, so a wrapped line returns to the row's leading edge
-     instead of wrapping in a narrow column beside the word. The row then draws its status there
+  /* On a phone a `wrapMeta` row's line two is the status, then the meta, across the status column
+     and the text. A meta that fits stays beside the word; one that doesn't takes the line below
+     whole, on the row's leading edge, instead of starting beside the word and wrapping back under
+     the dot (owner, 2026-12-23: that reads as a mess down a list). The row then draws its status there
      and not in the column (one copy, never two), and marks itself `--status-inline`; the script
      decides from the row's own width, as the phone form does, so these rules key on that class
      rather than a container query that could disagree with the markup for a frame. Rows without
@@ -555,13 +566,20 @@
     /* `trailing-start`, not `trailing`: an end line named `trailing` resolves to the trailing
        area's implicit `trailing-end` line, which would run line two under the actions. */
     grid-column: status / trailing-start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--cinder-space-2);
   }
 
   .cinder-stacked-list-item--status-inline .cinder-stacked-list-item__status-inline {
     display: inline-flex;
-    vertical-align: baseline;
-    margin-inline-end: var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
+  }
+
+  /* The word is the size of the words after it, whatever size the page gave its dot. */
+  .cinder-stacked-list-item__status-inline .cinder-status-dot {
+    font-size: inherit;
   }
 
   .cinder-stacked-list-item__status-inline .cinder-status-dot__indicator {
@@ -569,9 +587,17 @@
     block-size: 0.5rem;
   }
 
+  .cinder-stacked-list-item--wrap-meta.cinder-stacked-list-item--status-inline
+    .cinder-stacked-list-item__line-two {
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-subtle);
+  }
+
   .cinder-stacked-list-item--status-inline
     :is(.cinder-stacked-list-item__meta, .cinder-stacked-list-item__description) {
-    display: inline;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   /* A third line (a phone schedule's reason and cadence): muted like line two, but it wraps, so
@@ -756,15 +782,6 @@
       padding-inline-end: 0;
     }
 
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
-        .cinder-stacked-list-item--band,
-        .cinder-stacked-list-item--group,
-        .cinder-stacked-list-item--phone-buttons
-      ).cinder-stacked-list-item--status-leading
-      .cinder-stacked-list-item__time {
-      text-align: end;
-    }
-
     /* Only a time given as text wraps, and only between its parts. */
     .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
         .cinder-stacked-list-item--band,
@@ -786,33 +803,6 @@
       ).cinder-stacked-list-item--status-leading:not(.cinder-stacked-list-item--no-line-two)
       .cinder-stacked-list-item__status:has(*) {
       margin-inline-end: var(--cinder-space-1-5);
-    }
-  }
-
-  /* A hook's title, plugin mark, timestamp, and switch cannot all share the first line at the
-     smallest supported phone width. Put the timestamp in the compact line before the title so
-     the action's name remains useful instead of becoming a few clipped letters. */
-  @container cinder-stacked-list-item (max-width: 375px) {
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
-        .cinder-stacked-list-item--band,
-        .cinder-stacked-list-item--group,
-        [data-cinder-phone-width='viewport']
-      ).cinder-stacked-list-item--status-leading
-      > .cinder-stacked-list-item__layout {
-      grid-template-areas:
-        'leading time time time trailing'
-        'leading title title title trailing'
-        'leading status line line trailing'
-        '. . details details .';
-    }
-
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
-        .cinder-stacked-list-item--band,
-        .cinder-stacked-list-item--group,
-        [data-cinder-phone-width='viewport']
-      ).cinder-stacked-list-item--status-leading
-      .cinder-stacked-list-item__time {
-      margin-inline-start: 0;
     }
   }
 
