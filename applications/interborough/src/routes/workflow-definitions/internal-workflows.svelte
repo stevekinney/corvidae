@@ -101,7 +101,9 @@
           <Table.HeaderCell label={copy.columns.description}
             >{copy.columns.description}</Table.HeaderCell
           >
-          <Table.HeaderCell label={copy.columns.runs}>{copy.columns.runs}</Table.HeaderCell>
+          <Table.HeaderCell label={copy.columns.runs} align="right"
+            >{copy.columns.runs}</Table.HeaderCell
+          >
           <Table.HeaderCell label={copy.columns.lastRun}>{copy.columns.lastRun}</Table.HeaderCell>
         </Table.Row>
       </Table.Header>
@@ -122,7 +124,9 @@
             <Table.Cell stack="plain" class="ib-records__wrap" data-testid="workflow-description"
               >{words.description ?? copy.noDescription}</Table.Cell
             >
-            <Table.Cell data-testid="workflow-run-counts">{cells.runs ?? ''}</Table.Cell>
+            <Table.Cell align="right" data-testid="workflow-run-counts"
+              >{cells.runs ?? ''}</Table.Cell
+            >
             <Table.Cell stack="end" data-testid="workflow-last-run"
               >{cells.lastRun ?? ''}</Table.Cell
             >

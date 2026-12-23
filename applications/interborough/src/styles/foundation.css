@@ -999,4 +999,10 @@ body:has(.weft-shell[data-connection='unreachable'])
   display: flex;
   align-items: center;
   gap: var(--cinder-space-2);
+  min-inline-size: 0;
+}
+
+/* A longer label wraps; neither glyph gives up its width for it. */
+.weft-quick-settings .weft-quick-settings__all svg {
+  flex: none;
 }
