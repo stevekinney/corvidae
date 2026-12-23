@@ -2,7 +2,7 @@
   "name": "@lostgradient/personal-worker",
   "version": "0.0.0",
   "private": true,
-  "description": "The personal Worker command: an isolated installation home, its status, pairing with one controller and an exclusive instance guard.",
+  "description": "The personal Worker command: an isolated installation home, its status, pairing with one controller, model connections and an exclusive instance guard.",
   "type": "module",
   "bin": {
     "corvidae-worker": "src/main.ts"
@@ -16,6 +16,12 @@
   },
   "dependencies": {
     "@lostgradient/backchannel": "workspace:*",
+    "@lostgradient/bungalow": "workspace:*",
+    "@lostgradient/chatgpt-sign-in": "workspace:*",
+    "@lostgradient/cryptography": "workspace:*",
+    "@lostgradient/host-eligibility": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*",
+    "@lostgradient/operative-openai": "workspace:*",
     "@lostgradient/process-lease": "workspace:*",
     "@lostgradient/storage": "workspace:*",
     "@lostgradient/storage-bun-sqlite": "workspace:*",

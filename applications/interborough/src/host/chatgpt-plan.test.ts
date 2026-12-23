@@ -11,6 +11,12 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
+  chatgptEligibility,
+  createCredentialEligibilityStore,
+  type HostWorkload,
+} from '@lostgradient/host-eligibility';
+import { callBound } from '@lostgradient/host-eligibility/testing';
+import {
   isOpenAIPlanError,
   openaiProvider,
   openAIResponsesRows,
@@ -26,7 +32,6 @@ import { Conversation } from 'conversationalist';
 import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
 import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
-import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
   ChatgptOlderRecordError,
@@ -36,8 +41,6 @@ import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import * as codexProcess from './codex-process.ts';
 import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
-import { callBound } from './host-eligibility.test-support.ts';
-import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
