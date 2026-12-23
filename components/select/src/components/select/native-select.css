@@ -335,11 +335,8 @@
 
   .cinder-select-field.select-variant-default[data-cinder-width='auto']
     .cinder-select-field__control {
-    /* Hug the select even when a layout stretches the field, since the chevron is placed against
-       this box and would otherwise sit outside the select. */
-    inline-size: fit-content;
+    inline-size: auto;
     min-inline-size: 0;
-    max-inline-size: 100%;
   }
 
   .cinder-select-field.select-variant-default[data-cinder-width='auto'] .cinder-select {
