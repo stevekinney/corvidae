@@ -174,7 +174,10 @@ describe('a code agent with an override tool-call validator', () => {
 describe('a code agent whose overrides rebuild its toolbox', () => {
   const dependencies = { descriptors: () => [], modelPolicy: () => undefined };
 
-  async function rebuiltToolboxOptions(toolboxOptions: Parameters<typeof createToolbox>[1]) {
+  async function rebuiltToolboxOptions(
+    toolboxOptions: Parameters<typeof createToolbox>[1],
+    deployment?: { readonly approvalNow: () => number },
+  ) {
     const agent = createAgent({
       name: 'refunder',
       guardrails: false,
@@ -192,7 +195,11 @@ describe('a code agent whose overrides rebuild its toolbox', () => {
       ),
     });
     // An approvals override is one of the overrides that rebuilds the toolbox.
-    const effective = effectiveCodeAgent(agent, { approvals: { refund: 'always' } }, dependencies);
+    const effective = effectiveCodeAgent(
+      agent,
+      { approvals: { refund: 'always' } },
+      { ...dependencies, ...deployment },
+    );
     const resolve = (effective as unknown as Record<symbol, unknown>)[
       OPERATIVE_RESOLVE_RUN_OPTIONS
     ] as (input: string) => Promise<{ toolbox: Parameters<typeof getToolboxApprovalOptions>[0] }>;
@@ -213,6 +220,12 @@ describe('a code agent whose overrides rebuild its toolbox', () => {
     expect(options.approvalBindingTtlMs).toBe(86_400_000);
     expect(options.approvalNow).toBe(approvalNow);
     expect(options.approvalPolicy).toBe(approvalPolicy);
+  });
+
+  it('signs on the clock the Bureau judges an expiry by, when it has one (COR-3319)', async () => {
+    const approvalNow = () => 1_000;
+    const options = await rebuiltToolboxOptions({ approvalNow: () => 2_000 }, { approvalNow });
+    expect(options.approvalNow).toBe(approvalNow);
   });
 
   it('gives a toolbox built without a lifetime the default one', async () => {

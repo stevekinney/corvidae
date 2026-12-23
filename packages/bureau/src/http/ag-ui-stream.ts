@@ -83,6 +83,11 @@ export type AgUiStreamBureau = Pick<Bureau, 'frames' | 'children' | 'surfaces'> 
 } & {
   readonly internals: Pick<BureauInternals, 'whenTaskRecorded' | 'reviewedRunState'>;
 } & {
+  /**
+   * The clock each event is stamped on, and an approval's expiry read on, when the Bureau has one;
+   * the mount's own otherwise. The mount's leases and timers never read it (COR-3319).
+   */
+  readonly displayClock?: Bureau['displayClock'];
   /** The plugins whose tools a call names `plugin__tool` (COR-1879); none when absent. */
   readonly plugins?: Pick<Bureau['plugins'], 'registered'> | undefined;
 };
@@ -389,7 +394,7 @@ export function openRunStream(
   const stampContext: EventStamp = {
     nativeRunId: request.nativeRunId,
     sessionId: request.threadId,
-    now: () => runtime.clock.now(),
+    now: () => (bureau.displayClock ?? runtime.clock).now(),
     // A plugin that needs setup has its tools registered too, so its calls carry `plugin:name`.
     toolCallName: pluginToolCallName(() => new Set(bureau.plugins?.registered() ?? [])),
   };

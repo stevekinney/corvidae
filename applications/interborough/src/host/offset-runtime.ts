@@ -25,6 +25,11 @@ import {
 /** Runtime services on a wall clock that the caller sets and moves forward. */
 export interface OffsetRuntime extends RuntimeServices {
   /**
+   * The instant the caller last put the clock at, moved by each {@link OffsetRuntime.advance} since,
+   * without the real time that passed. It never reads the real clock.
+   */
+  readonly lastSet: () => number;
+  /**
    * Sets the clock to read `instant` (milliseconds since the epoch) now, then run on from it. A held
    * clock is set and stays held.
    */
@@ -67,32 +72,34 @@ export function createOffsetRuntime(
   const real = createDefaultRuntimeServices();
   const realNow = options.realNow ?? Date.now;
   let offset = startAt - realNow();
-  /** The instant a held clock reads, or `undefined` while it runs. */
-  let held: number | undefined;
-  const now = (): number => held ?? realNow() + offset;
-  const setTime = (instant: number): void => {
-    if (held === undefined) offset = instant - realNow();
-    else held = instant;
-  };
+  /** Where the caller last put the clock: what a held clock reads, and a running one started from. */
+  let instant = startAt;
+  let held = false;
+  const now = (): number => (held ? instant : realNow() + offset);
   return {
     ...real,
     ...(options.identifiers === undefined ? {} : { identifiers: options.identifiers }),
     clock: { now, nowISO: () => new Date(now()).toISOString() },
-    setTime,
+    lastSet: () => instant,
+    setTime: (next) => {
+      instant = next;
+      if (!held) offset = instant - realNow();
+    },
     advance: (milliseconds) => {
       if (!Number.isFinite(milliseconds) || milliseconds < 0) {
         throw new RangeError(`An offset clock only moves forward, not by ${String(milliseconds)}.`);
       }
-      if (held === undefined) offset += milliseconds;
-      else held += milliseconds;
+      instant += milliseconds;
+      if (!held) offset += milliseconds;
     },
-    hold: (instant) => {
-      held = instant;
+    hold: (next) => {
+      instant = next;
+      held = true;
     },
     resume: () => {
-      if (held === undefined) return;
-      offset = held - realNow();
-      held = undefined;
+      if (!held) return;
+      offset = instant - realNow();
+      held = false;
     },
   };
 }
