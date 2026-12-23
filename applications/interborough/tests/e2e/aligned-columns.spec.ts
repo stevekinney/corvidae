@@ -84,6 +84,14 @@ for (const viewport of [DESKTOP, PHONE]) {
     );
     const edges = await startEdges(dates);
     expect(new Set(edges).size).toBe(1);
+    // With room to spare, a missed run stays on one line, like the runs around it.
+    if (viewport === DESKTOP) {
+      const { date, note } = await readBoxes(page, {
+        date: misses.locator('time').first(),
+        note: misses.locator('.cinder-timeline-item__title').first(),
+      });
+      expect(note.x).toBeGreaterThan(date.x + date.width);
+    }
   });
 }
 

@@ -626,8 +626,10 @@
 
   /* On a phone a list row's date and what it says about itself stack, so the date is one line and
      "in 3 days" is one line, with the actions at the inline end. A past run's status drops under
-     its date so the date keeps the line, and its trailing content stays at the inline end. */
-  .cinder-timeline[data-cinder-variant='list'] {
+     its date so the date keeps the line, and its trailing content stays at the inline end. The
+     outermost list is the one measured, so the rows a band opens lay out like the rows around it,
+     though their inset makes them narrower. */
+  .cinder-timeline[data-cinder-variant='list']:not(.cinder-timeline *) {
     container-type: inline-size;
   }
 
