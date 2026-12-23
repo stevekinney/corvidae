@@ -61,12 +61,12 @@
       >
         <!-- The copy control takes the whole record, so it sits beside its first words. -->
         <div class="ib-run-error__head">
-          {#if lead !== undefined}<p class="ib-run-error__message">{lead}</p>{/if}
+          {#if lead !== undefined}<p class="ib-run-error__message"><code>{lead}</code></p>{/if}
           <CopyButton value={displayStack(errorStack ?? '')} label={copy.copyErrorDetails} />
         </div>
         {#each rest as part, index (index)}
           {#if part.kind === 'message'}
-            <p class="ib-run-error__message">{part.text}</p>
+            <p class="ib-run-error__message"><code>{part.text}</code></p>
           {:else if part.kind === 'data'}
             <CodeBlock code={part.json} language="json" languageLabelVisible={false} wrap />
           {:else}
@@ -145,9 +145,14 @@
 
   .ib-run-error__message {
     margin: 0;
-    font-size: var(--cinder-text-sm);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-code);
     overflow-wrap: anywhere;
     white-space: pre-line;
+  }
+
+  .ib-run-error__message code {
+    font: inherit;
   }
 
   .ib-run-error__frames {

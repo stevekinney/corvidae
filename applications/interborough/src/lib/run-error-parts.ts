@@ -1,7 +1,7 @@
 import { displayStack } from './run-diagnostic-display.ts';
 
 /** One line of a stack: the function, when the engine names it, and the file with its position. */
-export interface ErrorFrame {
+interface ErrorFrame {
   readonly name?: string;
   readonly location: string;
 }
