@@ -89,7 +89,7 @@ export interface TokenUsage {
   prompt: number;
   completion: number;
   total: number;
-  /** Tokens written to the prompt cache on this request. Anthropic only. */
+  /** Tokens written to the prompt cache on this request. Not counted in `prompt`. */
   cacheCreationTokens?: number | undefined;
   /** Tokens served from the prompt cache on this request. */
   cacheReadTokens?: number | undefined;

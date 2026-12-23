@@ -3,6 +3,12 @@ import { createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
+import {
+  createActiveRun,
+  createSemanticEventExporter,
+  estimateCost,
+  type SemanticExecutionObservation,
+} from '@lostgradient/operative';
 import type { GenerateContext } from '@lostgradient/operative/provider-kit';
 
 import {
@@ -37,7 +43,7 @@ describe('usage', () => {
     const { usage } = await createOpenRouterProvider({ model: MODEL, client })(context());
 
     expect(usage).toEqual({
-      prompt: 60,
+      prompt: 50,
       completion: 20,
       total: 120,
       cacheReadTokens: 40,
@@ -58,7 +64,7 @@ describe('usage', () => {
 
     expect(content).toBe('Hello from OpenRouter!');
     expect(usage).toEqual({
-      prompt: 60,
+      prompt: 50,
       completion: 20,
       total: 120,
       cacheReadTokens: 40,
@@ -83,6 +89,90 @@ describe('usage', () => {
         expect(Object.hasOwn(usage!, field)).toBe(false);
       }
     }
+  });
+
+  it.each([
+    { written: 'with no cache reads', read: undefined, write: 100, prompt: 94 },
+    { written: 'and reads that add up to more than the prompt', read: 150, write: 100, prompt: 0 },
+  ])('takes cache writes out of the prompt, $written', ({ read, write, prompt }) => {
+    expect(
+      buildOpenRouterUsage({
+        prompt_tokens: 194,
+        completion_tokens: 2,
+        total_tokens: 196,
+        prompt_tokens_details: {
+          ...(read === undefined ? {} : { cached_tokens: read }),
+          cache_write_tokens: write,
+        },
+      }),
+    ).toMatchObject({ prompt, total: 196, cacheCreationTokens: write });
+  });
+
+  it('prices a response with no reported cost at each token once', () => {
+    const usage = buildOpenRouterUsage({
+      prompt_tokens: 100,
+      completion_tokens: 0,
+      prompt_tokens_details: { cached_tokens: 40, cache_write_tokens: 10 },
+    });
+
+    const estimate = estimateCost(usage, MODEL, {
+      customPricing: {
+        [MODEL]: {
+          promptCostPerMillionTokens: 1_000_000,
+          completionCostPerMillionTokens: 0,
+          cacheReadCostPerMillionTokens: 1_000_000,
+          cacheWriteCostPerMillionTokens: 1_000_000,
+        },
+      },
+    });
+
+    expect(estimate.totalCost).toBe(100);
+  });
+
+  it('exports the whole prompt as input, each token once', async () => {
+    const observations: SemanticExecutionObservation[] = [];
+    const exporter = createSemanticEventExporter({
+      write: (observation) => {
+        observations.push(observation);
+      },
+    });
+    const run = createActiveRun(
+      {
+        generate: createOpenRouterProvider({
+          model: MODEL,
+          client: createMockOpenRouterClient([openRouterCachedResponse]),
+        }),
+        toolbox: createToolbox([]),
+        conversation: new Conversation(),
+        stopWhen: () => true,
+      },
+      undefined,
+      {
+        semanticEvents: {
+          exporter,
+          scope: 'host',
+          revision2: {
+            describeDispatch: () => ({
+              billing: 'api-key',
+              purpose: 'model-inference',
+              senderClaim: { runtime: 'hosted' },
+              usage: { inputTokens: 'provider-reported' },
+            }),
+          },
+        },
+      },
+    );
+
+    await run.result;
+    await exporter.flush();
+
+    const succeeded = observations.flatMap((entry) =>
+      entry.kind === 'event-v2' && entry.event.kind === 'model' ? [entry.event.observation] : [],
+    );
+    expect(succeeded.at(-1)).toMatchObject({
+      outcome: 'succeeded',
+      usage: { inputTokens: { tokens: 100 } },
+    });
   });
 
   it('keeps a reported cost of zero, a reported cache count of zero, and a zero fresh prompt', () => {
