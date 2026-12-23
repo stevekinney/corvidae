@@ -47,6 +47,7 @@
 
   let {
     sort = $bindable(),
+    sortLinks,
     caption,
     stickyHeader = false,
     density = 'comfortable',
@@ -469,6 +470,9 @@
     get sortable() {
       return sortable;
     },
+    sortLink(column, direction) {
+      return sortLinks?.find((link) => link.columnKey === column && link.direction === direction);
+    },
     setSortColumn(position, column, label, owner) {
       if (position < 0) return;
       untrack(() => {
@@ -520,7 +524,24 @@
   <!-- The sort control's row is in the server's HTML of a `sortable` `fit` table, and CSS shows it
        only while the table takes the card form (`table-stack-rules.ts`), so the first paint already
        holds its place. Its options are read from the header once mounted (COR-2771). -->
-  {#if fit && (sortable || sortOptions.length > 0)}
+  {#if fit && sortLinks !== undefined && sortLinks.length > 0}
+    <div class="cinder-table__stack-sort">
+      <span id={`${sortSelectId}-label`} class="cinder-table__stack-sort-label">Sort by</span>
+      <ul class="cinder-table__stack-sort-links" aria-labelledby={`${sortSelectId}-label`}>
+        {#each sortLinks as link (`${link.direction}:${link.columnKey}`)}
+          <li>
+            <a
+              class="cinder-table__stack-sort-link"
+              href={link.href}
+              aria-current={sort?.column === link.columnKey && sort.direction === link.direction
+                ? 'true'
+                : undefined}>{link.label}</a
+            >
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {:else if fit && (sortable || sortOptions.length > 0)}
     <div class="cinder-table__stack-sort">
       <!-- The select is drawn compact, so this box carries its 44px hit area: a press that lands in
            the padding above or below it opens the select too. The keyboard uses the select itself. -->

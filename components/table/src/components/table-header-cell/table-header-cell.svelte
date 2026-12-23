@@ -134,6 +134,13 @@
     'aria-description': nextSortDescription,
   });
 
+  // With a link for the next direction, the header navigates and never sorts in place.
+  const sortLink = $derived(
+    isSortable && column
+      ? table.sortLink?.(column, ariaSort === 'ascending' ? 'descending' : 'ascending')
+      : undefined,
+  );
+
   function handleClick(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
     if (!sortable || !column) return;
     table.onSortChange(column);
@@ -159,30 +166,24 @@
   {@attach placeColumn}
 >
   <div class="cinder-table__header-content">
-    {#if isSortable}
-      <button
-        {...sortButtonDescriptionAttributes}
-        type="button"
-        class="cinder-table__sort-button"
-        onclick={handleClick}
+    {#snippet sortContent()}
+      {@render children()}
+      <span
+        class="cinder-table__sort-indicator"
+        aria-hidden="true"
+        data-cinder-direction={ariaSort}
       >
-        {@render children()}
-        <span
-          class="cinder-table__sort-indicator"
-          aria-hidden="true"
-          data-cinder-direction={ariaSort}
+        <svg
+          viewBox="0 0 16 16"
+          width="12"
+          height="12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
         >
-          <svg
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <!--
+          <!--
               CIN-127: the two chevrons' flat ends sit 6 viewBox units apart, not 4.
               Round caps at stroke-width 2 grow each polyline by 1 unit past its
               endpoints, so a 4-unit endpoint gap left only 2 units of visible ink
@@ -190,10 +191,27 @@
               rather than two marks. 6 units leaves 4 units of gap (~3px).
               Ink now spans y=0..16, flush with the viewBox but inside it.
             -->
-            <polyline class="cinder-table__sort-chevron-up" points="4 5 8 1 12 5" />
-            <polyline class="cinder-table__sort-chevron-down" points="4 11 8 15 12 11" />
-          </svg>
-        </span>
+          <polyline class="cinder-table__sort-chevron-up" points="4 5 8 1 12 5" />
+          <polyline class="cinder-table__sort-chevron-down" points="4 11 8 15 12 11" />
+        </svg>
+      </span>
+    {/snippet}
+    {#if sortLink}
+      <a
+        {...sortButtonDescriptionAttributes}
+        class="cinder-table__sort-button"
+        href={sortLink.href}
+      >
+        {@render sortContent()}
+      </a>
+    {:else if isSortable}
+      <button
+        {...sortButtonDescriptionAttributes}
+        type="button"
+        class="cinder-table__sort-button"
+        onclick={handleClick}
+      >
+        {@render sortContent()}
       </button>
     {:else}
       {@render children()}

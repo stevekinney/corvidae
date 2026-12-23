@@ -14,7 +14,8 @@
   import './load-more.css';
 
   let {
-    onLoadMore = async () => {},
+    onLoadMore,
+    href,
     onError,
     hasMore = $bindable(true),
     loading = $bindable(false),
@@ -54,8 +55,10 @@
 
   const mergedClassName = $derived(classNames('cinder-load-more', customClassName));
   const busy = $derived(loading || requestInFlight);
+  // A link with nothing to call in place only navigates, which scrolling must never do.
+  const loadsInPlace = $derived(href === undefined || onLoadMore !== undefined);
   const sentinelEnabled = $derived(
-    !disabled && hasMore && !errorState && sentinelRequestCount < maxRetries,
+    loadsInPlace && !disabled && hasMore && !errorState && sentinelRequestCount < maxRetries,
   );
   const sentinelObserverEnabled = $derived(sentinelEnabled && !manualObserverSuspended);
   // `enabled` is a getter, so `useIntersection`'s own `$effect` re-evaluates
@@ -165,7 +168,7 @@
     errorState = false;
 
     try {
-      await onLoadMore();
+      await onLoadMore?.();
       if (source === 'button') {
         sentinelRequestCount = 0;
       }
@@ -180,6 +183,19 @@
         manualObserverSuspended = false;
       }
     }
+  }
+
+  function handlePress(event: MouseEvent): void {
+    if (href !== undefined) {
+      // A modified or middle click opens the link elsewhere.
+      if (event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // A link keeps its `href` while loading, so a second press is held here.
+      if (buttonDisabled) event.preventDefault();
+      if (buttonDisabled || !loadsInPlace) return;
+      event.preventDefault();
+    }
+    void requestNextPage('button');
   }
 
   function requestFromSentinelIfReady(): void {
@@ -230,13 +246,14 @@
     <!-- Cinder's own Button, drawn at its compact size: a footer button is a secondary action, and
          the button reaches 44px on a touch screen through its invisible hit area, never its paint. -->
     <Button
-      type="button"
+      {...href === undefined
+        ? { type: 'button', disabled: buttonDisabled }
+        : { href, ...(disabled ? { 'aria-disabled': 'true' as const } : {}) }}
       size="sm"
       variant="secondary"
       class="cinder-load-more__button"
-      disabled={buttonDisabled}
       aria-busy={busy}
-      onclick={() => void requestNextPage('button')}
+      onclick={handlePress}
       {...busy ? { trailingIcon: spinner } : {}}
     >
       {buttonText}
