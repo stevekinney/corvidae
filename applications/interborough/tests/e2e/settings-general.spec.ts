@@ -89,7 +89,8 @@ test('a dropdown’s arrow scrolls under the sticky restart notice, not over it'
     }
     const box = element.getBoundingClientRect();
     const bar = notice.getBoundingClientRect();
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    // The arrow is clipped to its stroke, whose lowest point sits below the middle of the box.
+    const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.6];
     return {
       covered: y > bar.top && y < bar.bottom && x > bar.left && x < bar.right,
       notice: notice.contains(document.elementFromPoint(x, y)),
