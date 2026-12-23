@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
 import { resetEscapeStack, resetScrollLock } from '@lostgradient/foundation/_internal/overlay.ts';
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, waitUntil } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -202,14 +202,19 @@ describe('change callbacks', () => {
     });
   }
 
-  for (const component of ['MultiSelect', 'DataTable', 'Textarea'] as const) {
+  for (const [component, value] of [
+    ['MultiSelect', 'ids'],
+    ['DataTable', 'ids'],
+    ['Textarea', 'text'],
+  ] as const) {
     test(`${component} does not report a form reset`, async () => {
       const { reports, view } = mount(component, { ids: ['a'], text: 'a' });
       await tick();
       await view.rerender({ ids: ['b'], text: 'b' });
+      const bound = screen.getByTestId('bound');
+      expect(bound.dataset[value]).toBe('b');
       document.querySelector('form')!.reset();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await tick();
+      await waitUntil(() => bound.dataset[value] !== 'b', { message: 'the reset value' });
       expect(reports).toEqual([]);
     });
   }

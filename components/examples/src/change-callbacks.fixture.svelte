@@ -58,6 +58,9 @@
   const tools = choices.map(({ id, label }) => ({ value: id, label, group: 'Fruit' }));
 </script>
 
+<!-- The bound values, so a test can wait for a form reset to reach them. -->
+<span hidden data-testid="bound" data-ids={ids.join(' ')} data-text={text}></span>
+
 {#if component === 'Modal'}
   <Modal bind:open={flag} title="Title" onOpenChange={report}>Body</Modal>
 {:else if component === 'Drawer'}
