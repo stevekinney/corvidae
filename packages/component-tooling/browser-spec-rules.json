@@ -26,7 +26,10 @@
     "theme-parity-light-ladder.playwright.ts": "@lostgradient/cinder",
     "token-css-drives-styles.playwright.ts": "@lostgradient/cinder",
     "tree-dnd.playwright.ts": "@lostgradient/cinder",
-    "remaining-public-mounts.playwright.ts": "@lostgradient/cinder"
+    "remaining-public-mounts.playwright.ts": "@lostgradient/cinder",
+    "image-sources.playwright.ts": "@lostgradient/image",
+    "unhydrated-image.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "keyboard-scroll.playwright.ts": [
