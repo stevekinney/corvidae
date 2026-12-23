@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { highlight } from '../../test/fixtures/code-block-ssr-fixture.svelte';
+  import { highlight, highlightReadable } from '../../test/fixtures/code-block-ssr-fixture.svelte';
   import { CodeBlock } from './index.ts';
 
   const code = `export function total(prices: readonly number[]): number {
@@ -24,7 +24,7 @@ const ready = true;`;
     <CodeBlock
       {code}
       language="typescript"
-      highlighter={(source) => highlight(source)}
+      highlighter={(source) => highlightReadable(source)}
       surface="theme"
       lineNumbers
       {annotations}

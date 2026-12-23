@@ -71,7 +71,8 @@ export type CodeBlockProps = {
   highlighter?: Highlighter;
   /**
    * HTML highlighted ahead of time, such as by Shiki at build time. It wins over `highlighter`,
-   * which is then never called, and needs no `language`. It is ignored while `streaming` and with
+   * which is then never called, and needs no `language`. An empty string counts as not given. It is
+   * ignored while `streaming` and with
    * `highlight={false}`. Line numbers and notes need one `<span class="line">` per line, as Shiki
    * draws. The code that is copied is still `code`.
    *

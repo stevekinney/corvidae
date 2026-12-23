@@ -126,6 +126,36 @@ async function expectFilenameAndHighlightedLines(page: Page): Promise<void> {
   expect(line.bar).toBe('3px');
   expect(line.background).not.toBe('rgba(0, 0, 0, 0)');
 
+  // The bar is at the line's start in both directions.
+  const edges = await page.getByTestId('theme-scrolling').evaluate((host) => {
+    const marked = host.querySelector('.cinder-code-block__line--highlighted')!;
+    const block = host.querySelector('.cinder-code-block')!;
+    const bar = () => {
+      const style = getComputedStyle(marked, '::after');
+      return [style.left, style.right];
+    };
+    // Right-to-left text in English, then a left-to-right block on an Arabic page.
+    block.setAttribute('dir', 'rtl');
+    block.setAttribute('lang', 'en');
+    const rightToLeft = bar();
+    const root = document.documentElement;
+    const [dir, lang] = [root.getAttribute('dir'), root.lang];
+    root.setAttribute('dir', 'rtl');
+    root.lang = 'ar';
+    block.setAttribute('dir', 'ltr');
+    block.removeAttribute('lang');
+    const onArabicPage = bar();
+    block.removeAttribute('dir');
+    if (dir === null) root.removeAttribute('dir');
+    else root.setAttribute('dir', dir);
+    root.lang = lang;
+    return { rightToLeft, onArabicPage };
+  });
+  expect(edges.rightToLeft[1]).toBe('0px');
+  expect(edges.rightToLeft[0]).not.toBe('0px');
+  expect(edges.onArabicPage[0]).toBe('0px');
+  expect(edges.onArabicPage[1]).not.toBe('0px');
+
   // A line that is both highlighted and toned keeps its tone's tint.
   for (const testId of ['theme-highlighter', 'default-highlighted-html']) {
     const [highlightedOnly, toned] = await page.getByTestId(testId).evaluate((host) => {

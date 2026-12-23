@@ -1,5 +1,9 @@
 <script lang="ts" module>
   export type { CodeBlockProps } from './code-block.types.ts';
+
+  // Highlighters that answered a server render with a promise. A server render cannot wait for
+  // one, so later renders do not call it only to throw its result away.
+  const asynchronousHighlighters = new WeakSet<object>();
 </script>
 
 <script lang="ts">
@@ -18,6 +22,7 @@
     annotationToneClass,
     countLines,
     highlightedLineClass,
+    highlightedNoteClass,
     selectLines,
     splitFilename,
     splitWords,
@@ -165,9 +170,12 @@
     if (highlightedHtml) return settled(highlightedHtml);
     const resolvedHighlighter = highlighter ?? contextHighlighter;
     if (!language || resolvedHighlighter === undefined) return plain;
+    if (!runsInBrowser && asynchronousHighlighters.has(resolvedHighlighter)) return plain;
     try {
       const html = resolvedHighlighter(code, language);
-      return typeof html === 'string' ? settled(html) : { html: Promise.resolve(html), language };
+      if (typeof html === 'string') return settled(html);
+      if (!runsInBrowser) asynchronousHighlighters.add(resolvedHighlighter);
+      return { html: Promise.resolve(html), language };
     } catch (error) {
       warnFailure(language, error);
       return fallback;
@@ -225,11 +233,18 @@
   );
 </script>
 
-{#snippet note(annotation: CodeBlockAnnotation)}
+{#snippet note(annotation: CodeBlockAnnotation, inRange: boolean)}
   {const tone = $derived(annotation.tone ?? 'danger')}
   <!-- A `<small>`, not a `<span>`: the stylesheet that keeps Shiki's own backgrounds and colors off
        the code targets every span in the block. -->
-  <small class={classNames('cinder-code-block__annotation', annotationToneClass(tone))} role="note">
+  <small
+    class={classNames(
+      'cinder-code-block__annotation',
+      annotationToneClass(tone),
+      inRange && highlightedNoteClass,
+    )}
+    role="note"
+  >
     {#if tone === 'info'}
       <Info size={14} aria-hidden="true" />
     {:else}
@@ -270,6 +285,7 @@
                   >{:else}{@render broken(run.text)}{/if}{/each}{:else}{text}{/if}</span
           >{#each notes as annotation, noteIndex (noteIndex)}{@render note(
               annotation,
+              highlightedNumbers.has(index + 1) && highlightedNumbers.has(index + 2),
             )}{/each}{/each}{#if streaming}{@render caret()}{/if}</code
       ></pre>
   {:else}

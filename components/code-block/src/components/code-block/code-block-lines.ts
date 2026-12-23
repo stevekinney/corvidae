@@ -7,6 +7,7 @@
  * so one stylesheet numbers plain and highlighted code alike, and writes each note after its line.
  * It reads no DOM, so the server and the browser draw the same HTML with the same function.
  */
+import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 import type { Attachment } from 'svelte/attachments';
 import type { CodeBlockAnnotation, CodeBlockAnnotationTone } from './code-block.types.ts';
 
@@ -172,8 +173,14 @@ export interface WordRun {
 /** Closing punctuation with nothing else in it: the ` },` that ends `"type": "string" },`. */
 const ONLY_CLOSING = /^[,;:.)\]}"'”’»›]+$/u;
 
-/** The same, with the spaces that part it from the word before it on its line. */
-const SPACED_CLOSING = /^[^\S\n]+[,;:.)\]}"'”’»›]+$/u;
+/**
+ * The same, with the spaces that part it from the word before it on its line. A straight quote or a
+ * backtick after a space opens a string and never closes one.
+ */
+const SPACED_CLOSING = /^[^\S\n]+[,;:.)\]}”’»›]+$/u;
+
+/** Quotes that end a run of text and open the string after it: at its start, or after `(` or a space. */
+const OPENING_QUOTES = /(?<=^|[\s([{=:,])["'`]+$/;
 
 /**
  * Cuts `text` into its words and the whitespace between them, each word with the pieces it may break
@@ -253,6 +260,10 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
   }
   const moves: Move[] = [];
   for (const box of boxes) {
+    const opening = takeOpeningQuotes(container, box);
+    if (opening !== undefined) moves.push(opening);
+  }
+  for (const box of boxes) {
     // A line can close in more than one token (` }`, then `,`), so each one that follows joins.
     for (
       let move = joinClosingPunctuation(container, box);
@@ -287,6 +298,34 @@ const sameLine = (first: Text, second: Text): boolean =>
   first.parentElement?.closest('.line') === second.parentElement?.closest('.line');
 
 /**
+ * A highlighter may give the quote that opens a string a token of its own, outside the box of the
+ * string's text, where a row can end between the two. Moves it to the front of `box`, in its own
+ * token so it keeps its color.
+ */
+function takeOpeningQuotes(container: HTMLElement, box: HTMLElement): Move | undefined {
+  let first: Node | null = box.firstChild;
+  while (first?.firstChild != null) first = first.firstChild;
+  if (!(first instanceof Text)) return undefined;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  walker.currentNode = first;
+  const previous = walker.previousNode();
+  if (!(previous instanceof Text) || !sameLine(previous, first)) return undefined;
+  if (previous.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) return undefined;
+  const match = OPENING_QUOTES.exec(previous.data);
+  if (match === null) return undefined;
+  // A token that is only the quote moves whole; otherwise the quote is cut from what leads it.
+  const quote = match.index > 0 ? previous.splitText(match.index) : previous;
+  const token = quote.parentElement;
+  const node =
+    token !== null && token !== container && token.childNodes.length === 1 ? token : quote;
+  const parent = node.parentNode;
+  if (parent === null) return undefined;
+  const before = node.nextSibling;
+  box.prepend(node);
+  return { node, parent, before };
+}
+
+/**
  * A highlighter gives a comma after a string a token of its own, outside the string's box. A URL
  * wider than the row fills its box, so that token could only start the next row, alone. Moves the
  * punctuation that directly follows `box`, or closes it after a space, into it, in its own token so
@@ -299,12 +338,22 @@ function joinClosingPunctuation(container: HTMLElement, box: HTMLElement): Move 
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   walker.currentNode = last;
   const next = walker.nextNode();
-  if (!(next instanceof Text) || next.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) {
-    return undefined;
-  }
+  if (!(next instanceof Text) || next.parentElement?.closest(KEEP_WHOLE)) return undefined;
   if (last instanceof Text && !sameLine(last, next)) return undefined;
-  const punctuation = (CLOSING_PUNCTUATION.exec(next.data) ?? SPACED_CLOSING.exec(next.data))?.[0];
-  if (punctuation === undefined) return undefined;
+  // A token that closes a string and its line (`') };`) has a box of its own with no word in it,
+  // which a row can end in front of: the whole box joins.
+  const closingBox = next.parentElement?.closest(`.${wordClass}`);
+  if (closingBox != null) {
+    const parent = closingBox.parentNode;
+    if (parent === null || /[\p{L}\p{N}]/u.test(closingBox.textContent)) return undefined;
+    const before = closingBox.nextSibling;
+    box.append(closingBox);
+    return { node: closingBox, parent, before };
+  }
+  // A quote that opens the next string, as in `('`, stays with that string.
+  const punctuation = (CLOSING_PUNCTUATION.exec(next.data) ??
+    SPACED_CLOSING.exec(next.data))?.[0].replace(/(?<=[([{=:,])["'`]+$/, '');
+  if (punctuation === undefined || punctuation === '') return undefined;
   if (punctuation.length < next.data.length) next.splitText(punctuation.length);
   const token = next.parentElement;
   const node =
@@ -354,6 +403,9 @@ export function lineToneClass(tone: CodeBlockAnnotationTone): string {
 /** The class a line takes when `highlightedLines` names it. */
 export const highlightedLineClass = 'cinder-code-block__line--highlighted';
 
+/** The class a note takes inside a highlighted range: its line and the next are both highlighted. */
+export const highlightedNoteClass = 'cinder-code-block__annotation--highlighted';
+
 /** The class a note takes for its tone. */
 export function annotationToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__annotation--${tone}`;
@@ -370,18 +422,24 @@ const escapedCharacters = new Map([
 const escapeText = (text: string): string =>
   text.replaceAll(/[&<>"']/g, (character) => escapedCharacters.get(character) ?? character);
 
+/**
+ * A message as Svelte draws one in plain code: whatever a JavaScript caller passes is read as text,
+ * and `null` or `undefined` as nothing.
+ */
+const messageText = (message: unknown): string => `${message ?? ''}`;
+
 /** The note's markup. A message is text, and a tone outside the three is drawn as `danger`. */
-function annotationMarkup(annotation: CodeBlockAnnotation): string {
+function annotationMarkup(annotation: CodeBlockAnnotation, inRange: boolean): string {
   const tone = toneOf(annotation);
   const paths = glyphs[tone].map((data) => `<path d="${data}"></path>`).join('');
   // A `<small>` and not a `<span>`: the stylesheet that keeps Shiki's own span backgrounds and
   // colors off the code (and swaps token colors in dark mode) targets every span in the block.
   return (
-    `<small class="cinder-code-block__annotation ${annotationToneClass(tone)}" role="note">` +
+    `<small class="${classNames('cinder-code-block__annotation', annotationToneClass(tone), inRange && highlightedNoteClass)}" role="note">` +
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" ' +
     'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
     `stroke-linejoin="round" aria-hidden="true">${paths}</svg>` +
-    `${escapeText(annotation.message)}</small>`
+    `${escapeText(messageText(annotation.message))}</small>`
   );
 }
 
@@ -531,7 +589,8 @@ export function markCodeLines(
     code.endsWith('\n') &&
     lines.length === code.split('\n').length &&
     last !== undefined &&
-    /^<[^>]*><\/[^>]*>$/.test(html.slice(last.start, last.end))
+    // Empty of text: Shiki's plain languages end with an empty span inside the empty line.
+    html.slice(last.start, last.end).replaceAll(/<[^>]*>/g, '') === ''
   ) {
     lines.pop();
   }
@@ -552,7 +611,8 @@ export function markCodeLines(
     marked += html.slice(copied, line.start);
     marked += addClasses(html.slice(line.start, line.openEnd), [...classes]);
     marked += html.slice(line.openEnd, line.end);
-    marked += own.map(annotationMarkup).join('');
+    const inRange = highlightedLines?.has(index + 1) === true && highlightedLines.has(index + 2);
+    marked += own.map((annotation) => annotationMarkup(annotation, inRange)).join('');
     copied = line.end;
   }
   return marked + html.slice(copied);

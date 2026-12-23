@@ -21,15 +21,27 @@ const message = greet('world');`;
 
 ## Highlighting on the server
 
-A `highlighter` that returns a string runs during server rendering, so a page that is never hydrated still shows highlighted code, with its line numbers and notes. A highlighter that returns a promise, such as `shikiHighlighter`, cannot finish inside a render: the server HTML holds plain code and the browser highlights it after mount. The server still calls it once, to find that out.
+A `highlighter` that returns a string runs during server rendering, so a page that is never hydrated still shows highlighted code, with its line numbers and notes. A highlighter that returns a promise, such as `shikiHighlighter`, cannot finish inside a render: the server HTML holds plain code and the browser highlights it after mount. A server render needs a synchronous highlighter: once one has returned a promise there, later server renders do not call it.
 
-`highlightedHtml` takes HTML highlighted ahead of time, such as by Shiki at build time, and wins over `highlighter`. It is **trusted and not sanitized**: the string is inserted as it is, so pass only what your own highlighter produced.
+`highlightedHtml` takes HTML highlighted ahead of time, such as by Shiki at build time, and wins over `highlighter`. An empty string counts as not given, so a missing build result falls back to the highlighter or to plain code. It is **trusted and not sanitized**: the string is inserted as it is, so pass only what your own highlighter produced.
 
 ```svelte
 <CodeBlock {code} language="typescript" highlightedHtml={data.highlightedHtml} lineNumbers />
 ```
 
 `surface="theme"` gives the whole block, label and copy button included, the highlighter's own background and text color, so a dark theme such as Night Owl stays dark on a light page. It reads the colors from the inline style of the highlighted `<pre>`; plain code keeps the default surface.
+
+With `surface="theme"` the text colors are the theme's, and some popular themes paint comments faintly: Night Owl's `#637777` reads at 3.87 to 1 on its own background, under the 4.5 to 1 that WCAG AA asks of body text. Replace such a color when you highlight, with Shiki's `colorReplacements`:
+
+```ts
+shiki.codeToHtml(code, {
+  lang: 'typescript',
+  theme: 'night-owl',
+  colorReplacements: { '#637777': '#7c8f8f' },
+});
+```
+
+A highlighted or noted line draws all its text in white over a dark theme and black over a light one, so its tint never makes it harder to read.
 
 The copy button is in the server HTML too, and does nothing until the page hydrates.
 
@@ -89,7 +101,7 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 | `copyLabel` | `string` | no | — | The accessible name of the copy button, also its tooltip. Defaults to "Copy code", or "Copy SQL code" when `language` is set, an acronym such as JSON or SQL in its canonical spelling. Say what is copied when the page has more than one block ("Copy the Claude Code command"). |
 | `filename` | `string` | no | — | The name of the file the code is from, shown in a header with the language label and copy button (the copy button does not float over a named block). A name too wide for the header is shortened in the middle, so its last segment stays visible, and its full text names the block. |
 | `highlight` | `boolean` | no | — | Whether to highlight. Defaults to `true` whenever `language` is set and a highlighter resolves from the `highlighter` prop or from context. `highlight={false}` is an absolute off switch: it disables ALL highlighting — including `highlightedHtml`, an explicit `highlighter` prop and a context highlighter. The block renders the escaped plain `<pre><code>` fallback while keeping the `language` label. With an asynchronous highlighter, colorization may appear after first paint, but the block keeps stable layout metrics. |
-| `highlightedHtml` | `string` | no | — | HTML highlighted ahead of time, such as by Shiki at build time. It wins over `highlighter`, which is then never called, and needs no `language`. It is ignored while `streaming` and with `highlight={false}`. Line numbers and notes need one `<span class="line">` per line, as Shiki draws. The code that is copied is still `code`. |
+| `highlightedHtml` | `string` | no | — | HTML highlighted ahead of time, such as by Shiki at build time. It wins over `highlighter`, which is then never called, and needs no `language`. An empty string counts as not given. It is ignored while `streaming` and with `highlight={false}`. Line numbers and notes need one `<span class="line">` per line, as Shiki draws. The code that is copied is still `code`. |
 | `language` | `string` | no | — | Optional language label rendered above the code (there is no header bar); also selects the grammar for highlighting. |
 | `languageLabelVisible` | `boolean` | no | — | Whether to render the language label above the code. Default `true`. Pass `false` to keep `language`-driven highlighting without the visible label; with `copyable` also unset, nothing renders above the code. |
 | `lineNumbers` | `boolean` | no | `false` | Number each line of the code. The numbers are drawn in the left gutter, kept out of the copied text and out of the accessibility tree, and a wrapped line is numbered once. Defaults to `false`. |

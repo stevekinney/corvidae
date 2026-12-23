@@ -37,7 +37,13 @@ const annotations = [{ line: 3, message }];
 const lined = { code, lineNumbers: true, annotations, wrap: true, copyable: true };
 const paths = {
   highlighter: { ...lined, kind: 'sync' as const, language: 'typescript' },
-  highlightedHtml: { ...lined, kind: 'sync' as const, highlightedHtml: highlight(code) },
+  // A `language` and a highlighter too: `highlightedHtml` must win over both.
+  highlightedHtml: {
+    ...lined,
+    kind: 'sync' as const,
+    language: 'typescript',
+    highlightedHtml: highlight(code),
+  },
 };
 
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
@@ -214,6 +220,12 @@ describe('CodeBlock server HTML without a synchronous highlight', () => {
       expect(root.querySelector('pre.shiki')).toBeNull();
       expect(root.querySelector('.cinder-code-block__code')?.textContent).toBe(code);
     }
+  });
+
+  test('a highlighter that returned a promise is not called again on the server', async () => {
+    const source = join(FIXTURE_SOURCE, '..', 'code-block-server-calls-fixture.svelte');
+
+    expect(await renderSvelteOnServer(source)).toContain('<output>1</output>');
   });
 
   test('highlighted HTML with no line elements renders the plain numbered code', () => {

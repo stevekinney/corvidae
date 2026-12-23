@@ -6,6 +6,10 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import nightOwl from '@shikijs/themes/night-owl';
+import { createHighlighterCoreSync } from 'shiki/core';
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+
 import { markCodeLines, readThemeColors, selectLines } from './code-block-lines.ts';
 
 setupHappyDom();
@@ -105,6 +109,91 @@ describe('markCodeLines over Shiki output', () => {
     expect(markCodeLines('<pre><code><span class="line">a</span></em></code>', 'a', [])).toContain(
       'cinder-code-block__line',
     );
+  });
+
+  test('numbers no extra line in any plain language, on either path', async () => {
+    const shiki = createHighlighterCoreSync({
+      themes: [nightOwl],
+      langs: [],
+      engine: createJavaScriptRegexEngine(),
+    });
+
+    for (const language of ['text', 'txt', 'plain', 'plaintext']) {
+      for (const [code, count] of [
+        ['npm install\nnpm test\n', 2],
+        // A blank line written on purpose keeps its number.
+        ['npm install\nnpm test\n\n', 3],
+      ] as const) {
+        const highlighter = (source: string) =>
+          shiki.codeToHtml(source, { lang: language, theme: 'night-owl' });
+        const annotations = [{ line: count + 1, message: 'Past the end.' }];
+        for (const props of [{ language, highlighter }, { highlightedHtml: highlighter(code) }]) {
+          const { container } = render(CodeBlock, {
+            code,
+            lineNumbers: true,
+            annotations,
+            ...props,
+          });
+          const name = `${language}, ${count} lines, ${Object.keys(props).join()}`;
+          expect(
+            container.querySelectorAll('pre.shiki .cinder-code-block__line'),
+            name,
+          ).toHaveLength(count);
+          expect(container.querySelector('small'), name).toBeNull();
+          cleanup();
+        }
+      }
+    }
+  });
+
+  test('draws a message that is not a string as plain code draws it', () => {
+    const code = 'const a = 1;';
+    for (const message of [undefined, null, 5] as unknown as string[]) {
+      const annotations = [{ line: 1, message }];
+      const notes = [{}, { highlightedHtml: highlight(code) }].map((props) => {
+        const { container } = render(CodeBlock, { code, annotations, ...props });
+        const text = container.querySelector('.cinder-code-block__annotation')?.textContent?.trim();
+        cleanup();
+        return text;
+      });
+      expect(notes[1], String(message)).toBe(notes[0]);
+    }
+  });
+
+  test('marks a note inside a highlighted range, on both paths', () => {
+    const code = 'const a = 1;\nconst b = 2;\nconst c = 3;';
+    const annotations = [
+      { line: 1, message: 'Inside.' },
+      { line: 2, message: 'After the range.' },
+    ];
+    for (const props of [{}, { highlightedHtml: highlight(code) }]) {
+      const { container } = render(CodeBlock, {
+        code,
+        annotations,
+        highlightedLines: [[1, 2]] as [number, number][],
+        ...props,
+      });
+      const inside = [...container.querySelectorAll('small')].map((note) =>
+        note.classList.contains('cinder-code-block__annotation--highlighted'),
+      );
+      expect(inside).toEqual([true, false]);
+      cleanup();
+    }
+  });
+
+  test('reads an empty highlightedHtml as not given', () => {
+    const code = 'const a = 1;';
+    const highlighted = render(CodeBlock, {
+      code,
+      language: 'typescript',
+      highlighter: (source: string) => highlight(source),
+      highlightedHtml: '',
+    });
+    expect(highlighted.container.querySelector('pre.shiki')).not.toBeNull();
+    cleanup();
+
+    const plain = render(CodeBlock, { code, highlightedHtml: '' });
+    expect(plain.container.querySelector('.cinder-code-block__code')?.textContent).toBe(code);
   });
 
   test('keeps a highlighter line class of its own and finds no lines in bare code', () => {

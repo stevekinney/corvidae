@@ -20,6 +20,14 @@
   // so a cold grammar on a busy machine would give the server and the browser different HTML.
   const options = { lang: 'typescript', tokenizeTimeLimit: 0 } as const;
 
+  // Night Owl with its faint comment color (3.87 to 1 on its own background) made readable.
+  export const highlightReadable = (code: string): string =>
+    shiki.codeToHtml(code, {
+      ...options,
+      theme: 'night-owl',
+      colorReplacements: { '#637777': '#7c8f8f' },
+    });
+
   export const highlight = (code: string, theme: 'night-owl' | 'dual' = 'night-owl'): string =>
     theme === 'dual'
       ? shiki.codeToHtml(code, {

@@ -193,7 +193,19 @@ describe('CodeBlock highlightedLines', () => {
       /:where\(pre\.shiki code\) \.cinder-code-block__line--highlighted \{\s*background: var\(--cinder-accent-background\) !important;/,
     );
     expect(css).toMatch(
-      /\.cinder-code-block__line--highlighted::after \{[^}]*inset-inline-start: 0;[^}]*background: var\(--cinder-accent-solid\);/,
+      /\.cinder-code-block__line--highlighted::after \{[^}]*background: var\(--cinder-accent-solid\);/,
     );
+  });
+
+  test('places the bar by `dir`, never by language', async () => {
+    const css = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    // The browser spec measures these under a `dir` and a `lang` that disagree.
+    expect(css).toMatch(
+      /__line--highlighted:where\(\s*:not\(\[dir='rtl'\], \[dir='rtl'\] \*\),[^{]*\)::after \{\s*left: 0;\s*\}/,
+    );
+    expect(css).toMatch(
+      /__line--highlighted:where\(\s*:is\(\[dir='rtl'\], \[dir='rtl'\] \*\):not\([^{]*\)::after \{\s*right: 0;\s*\}/,
+    );
+    expect(css).not.toMatch(/:lang\(|inset-inline-start/);
   });
 });

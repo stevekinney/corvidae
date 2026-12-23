@@ -822,9 +822,11 @@ describe('CodeBlock — static structure', () => {
   });
 
   test("github-light's orange takes Cinder's warning text, which meets AA on the inset field", async () => {
-    const css = await Bun.file(
+    const source = await Bun.file(
       new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
     ).text();
+    // The raw-color marker sits inside each selector, on the line above the color it classifies.
+    const css = source.replaceAll(/ *\/\*[\s\S]*?\*\/\n/g, '');
     // A single-theme span is matched on its inline `color:`; a dual-theme span reassigns `--shiki-light`.
     // The lifts belong to Cinder's own surface: `surface="theme"` keeps the theme's colors.
     const scope =
