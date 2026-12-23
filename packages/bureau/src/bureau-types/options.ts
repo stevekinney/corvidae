@@ -23,6 +23,7 @@ import type {
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';
 import type { SkillCatalogRevision } from '../skills';
 import type { ToolPolicy } from 'armorer/protocol';
+import type { HiddenModel } from '../agent-models';
 import type { BureauAttentionItem } from '../attention-feed';
 import type {
   AgentSource,
@@ -950,11 +951,25 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    */
   storageSizeReportIntervalMs?: number;
   /**
+   * COR-3235 — which models `owner` is refused, or `undefined` for none. An agent that runs on one
+   * is not found when Bureau looks it up for `owner`: a new turn of a chat, a goal, a child run and
+   * a workflow step. A caller of this Bureau's own methods that names no owner finds every agent.
+   */
+  hiddenModelsOfOwner?: (owner: string) => Promise<HiddenModel | undefined>;
+  /**
+   * COR-3235 — whether more than one person may use the {@link BureauOptions.workspace}, asked at
+   * each recall. While they may not, a run recalls every memory its authority admits, with or
+   * without a record of who shaped it. Omitted, more than one may.
+   */
+  isWorkspaceShared?: () => boolean;
+  /**
    * COR-2009 — the problems the host can see and the Bureau cannot, such as `no-provider` when no
    * model provider is connected. Read on every {@link Bureau.attention} call and merged into the one
    * list, most recent first; a plugin the Bureau already reports as not loaded is listed once.
    */
-  attention?: () => Promise<readonly BureauAttentionItem[]> | readonly BureauAttentionItem[];
+  attention?: (
+    hides?: HiddenModel,
+  ) => Promise<readonly BureauAttentionItem[]> | readonly BureauAttentionItem[];
   /**
    * Multi-process ownership posture for the durable engine (AB-178). Omit for
    * the default `ownership: 'workflow-lease'`. Pass `{ ownership: 'none' }` to

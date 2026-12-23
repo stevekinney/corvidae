@@ -57,6 +57,7 @@ import {
   createMemoryRecallHook,
   createRunMemoryAuthority,
 } from '../run-memory';
+import { admitOwnMemoryOnly } from '../memory-admission';
 import {
   admitStepAttempt,
   callListKey,
@@ -326,6 +327,8 @@ function memoryHooks(
       await record();
     },
     sessionTainted,
+    // A Worker holds no record of who shaped a run (COR-3235).
+    stepRequestContext(request).authority.workspace === undefined ? undefined : admitOwnMemoryOnly,
   );
   const persist = createMemoryPersistHook(memory, authority, target, request.executionId);
   const hooks = new HookRegistry<OperativeHookMap>();

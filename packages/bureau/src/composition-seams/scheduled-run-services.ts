@@ -269,7 +269,9 @@ export function createScheduledRunServices(
       const heldTaintKey = pendingTaintKey(sessionId, runId);
       const heldTaint = pendingScheduledTaints.get(heldTaintKey);
       let taintWritten: PersistedSessionTaint | undefined;
+      let savedOntoNoWords = false;
       const saved = await store.update(sessionId, (existing: AgentSession | undefined) => {
+        savedOntoNoWords = (existing?.conversationHistory.ids.length ?? 0) === 0;
         // The updater can run again after a lost race, so it decides every time.
         taintWritten =
           heldTaint !== undefined && readSessionTaint(existing?.metadata) === undefined
@@ -380,9 +382,14 @@ export function createScheduledRunServices(
       }
       // COR-1482: the first save of a fresh session gives it its incarnation, which the fire's
       // task is bound to once, so `bureau.tasks.list({ contextId })` finds the fire.
-      if (!bound && saved !== undefined) {
+      if ((!bound || savedOntoNoWords) && saved !== undefined) {
         bound = true;
-        await reportScheduledSession({ runId, sessionId, incarnation: saved.incarnation });
+        await reportScheduledSession({
+          runId,
+          sessionId,
+          incarnation: saved.incarnation,
+          ...(savedOntoNoWords ? { made: true as const } : {}),
+        });
       }
     };
   }

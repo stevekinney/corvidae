@@ -23,12 +23,13 @@ import {
   type BureauAttention,
   type BureauAttentionItem,
 } from '../../attention-feed.ts';
+import type { HiddenModel, ModelVisibilityHost } from '../../agent-models.ts';
 import { unaryTransports as transports, unknownKeyPolicy } from './management-schemas.ts';
 
 /** What the attention operation reads from the handler's `host`. */
-export type BureauAttentionOperationHost = {
+export type BureauAttentionOperationHost = ModelVisibilityHost & {
   /** The Bureau's `attention()`, read at the moment of the call. */
-  readonly attention: () => Promise<BureauAttention>;
+  readonly attention: (hides?: HiddenModel) => Promise<BureauAttention>;
 };
 
 /** Weft's alert metrics; the `satisfies` fails to compile when Weft adds or renames one. */
@@ -196,7 +197,7 @@ export const healthAttentionOperation = defineOperation<
   transports,
   unknownKeyPolicy,
   invoke: async ({ host, principal }) => {
-    const attention = await host.attention();
+    const attention = await host.attention(await host.hiddenModels(principal));
     if (!authorizeWorkspaceClass('deployment-operator', principal).allowed) {
       const items = attention.items
         .filter((entry) => entry.kind === 'plugin-not-loaded' || entry.kind === 'no-provider')

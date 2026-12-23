@@ -40,6 +40,8 @@ export function createAgentDiscoveryTool<D extends AgentDefinitions>(
   catalog: Pick<BureauAgentCatalog<D>, 'entries' | 'list' | 'find'>,
   access?: {
     readonly runAgent?: (runId: string) => Promise<string | undefined>;
+    /** COR-3235 — whether `agentName` is not found for whoever run `runId` runs for. */
+    readonly isWithheld?: (runId: string, agentName: string) => Promise<boolean>;
     readonly agentDetail?: (
       id: string,
     ) => Promise<
@@ -86,6 +88,12 @@ export function createAgentDiscoveryTool<D extends AgentDefinitions>(
           const allowed = new Set(detail.definition.children);
           visible = agents.filter(({ name }) => allowed.has(name));
         }
+      }
+      if (access?.isWithheld !== undefined && typeof runId === 'string') {
+        const withheld = await Promise.all(
+          visible.map(({ name }) => access.isWithheld!(runId, name)),
+        );
+        visible = visible.filter((_agent, index) => withheld[index] !== true);
       }
       const matches = visible.filter(({ name, agent }) => {
         if (!lowerText) {

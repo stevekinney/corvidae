@@ -5,6 +5,8 @@ import type {
   DecisionRequest,
 } from '@lostgradient/operative';
 
+import type { HiddenModel } from '../agent-models.ts';
+
 /** The `decisions` option of `createBureau`. Every field is a code default a host may leave out. */
 export interface DecisionsOptions {
   /**
@@ -157,7 +159,7 @@ export interface BureauDecisions {
    * the fallback. A row the model policy forbids is left out: it cannot answer. Read again on every
    * call, so it reflects the catalog and settings as they are now.
    */
-  models(): BureauDecisionCatalog;
+  models(hides?: HiddenModel): BureauDecisionCatalog;
   /**
    * Answers `request`. A request whose kind the model named by the `decisions.model` setting
    * ({@link DecisionsOptions.model} by default) serves goes to it, and is looked up again on every

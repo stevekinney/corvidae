@@ -16,6 +16,8 @@
 
 It reads in the viewer's time zone on one 12-hour clock: "just now", "4 min ago", "1 h ago", then "Yesterday, 4:12 PM" and "Sun Nov 1, 4:12 PM". Set `format="absolute"` for a label that is never relative ("Today, 10:44 AM"); the tooltip then carries the relative reading, and the relative label's tooltip carries the full dated reading. The same formats are exported as functions: `formatRelativeTime`, `formatDateTime`, `formatDayHeading` ("Today, Central time"), `formatTimeZoneLabel` ("CST" or "Central time") and `formatScheduleTime` ("3:00 AM (9:00 AM UTC)").
 
+Server HTML cannot know the reader's clock, so before hydration it reads as a calendar date ("December 22, 2026") in the `locale` prop, then the locale context, then `en-US`, and in the `timeZone` prop, then UTC. On hydration it changes once, to the label above. An invalid date, or a time zone or locale that `Intl` rejects, is empty on the server.
+
 ## Props
 
 <!-- generated:props:start -->

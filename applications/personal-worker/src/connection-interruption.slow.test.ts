@@ -1,11 +1,16 @@
 /**
- * COR-3267: every connection command, stopped at each write and request it makes. Each stop replays
- * two whole installations, which is seconds of real work, so it runs in the slow lane.
+ * COR-3267: every connection command, stopped at each write and request it makes, and a removal of
+ * unreadable connections, stopped at each filesystem step. Every stop replays whole commands, which
+ * is seconds of real work, so it runs in the slow lane.
  */
+import { cpSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import {
   connectChatgpt,
+  connectionsLeft,
   connectOpenai,
   dyingAfter,
   honestDisconnect,
@@ -15,7 +20,9 @@ import {
   put,
   refresh,
   registrationOf,
+  removalLeft,
   removeChatgpt,
+  unreadableHome,
   type Installation,
 } from './connection-installation.test-support.ts';
 import {
@@ -23,7 +30,7 @@ import {
   unauthorized,
   type ProviderWorld,
 } from './connection.test-support.ts';
-import { removeFreshDirectories } from './worker.test-support.ts';
+import { freshDirectory, removeFreshDirectories } from './worker.test-support.ts';
 
 afterEach(removeFreshDirectories);
 
@@ -157,6 +164,71 @@ async function followUp(scenario: Interrupted, last: number): Promise<void> {
   await openaiStays(worker);
   await honestDisconnect(worker, second.reported);
 }
+
+const disconnects = [
+  ['chatgpt', removeChatgpt],
+  ['openai', ['disconnect', '--provider', 'openai']],
+] as const;
+
+describe('a removal of unreadable connections that is interrupted', () => {
+  /**
+   * One unreadable home, put back before each case: connecting two providers for every case is slow,
+   * and a removal's steps depend on the entries of the home it is counted on.
+   */
+  async function interruptions() {
+    const worker = await unreadableHome();
+    const saved = join(freshDirectory('unreadable'), 'home');
+    cpSync(worker.home, saved, { recursive: true });
+    async function killAfter(last: number): Promise<number> {
+      rmSync(worker.home, { recursive: true });
+      cpSync(saved, worker.home, { recursive: true });
+      const dying = dyingAfter(worker, last);
+      await worker.run(removeChatgpt, { ports: dying.ports });
+      return dying.made();
+    }
+    const steps = await killAfter(Infinity);
+    // The rename, one call for each entry, and the last one that forgets.
+    expect(steps).toBeGreaterThan(10);
+    expect(removalLeft(worker) || connectionsLeft(worker)).toBe(false);
+    return { worker, steps, killAfter };
+  }
+
+  test.each(disconnects)(
+    'at any filesystem step, is finished and reported by a %s disconnect',
+    async (_provider, command) => {
+      const { worker, steps, killAfter } = await interruptions();
+
+      for (let last = 0; last < steps; last += 1) {
+        expect(await killAfter(last)).toBe(last + 1);
+        expect(connectionsLeft(worker)).toBe(last === 0);
+        expect(await worker.code(command)).toBe(4);
+        expect(removalLeft(worker)).toBe(false);
+      }
+    },
+  );
+
+  test.each(disconnects)(
+    'at any filesystem step, is finished by a read and still reported by a %s disconnect',
+    async (provider, command) => {
+      const { worker, steps, killAfter } = await interruptions();
+      const connect = provider === 'openai' ? connectOpenai : connectChatgpt;
+
+      for (let last = 0; last < steps; last += 1) {
+        const started = last > 0;
+        expect(await killAfter(last)).toBe(last + 1);
+        expect(await worker.code(['connections'])).toBe(0);
+        // That command finished the removal: what is left says only that one was started.
+        if (started)
+          expect(readdirSync(join(worker.home, 'model-connections.removing'))).toEqual([]);
+        // A removal that never started leaves the unreadable home, which refuses a connect.
+        expect(await worker.code(connect)).toBe(started ? 0 : 3);
+        expect(removalLeft(worker)).toBe(started);
+        expect(await worker.code(command)).toBe(4);
+        expect(removalLeft(worker)).toBe(false);
+      }
+    },
+  );
+});
 
 describe('a command interrupted anywhere', () => {
   test.each(interrupted)(

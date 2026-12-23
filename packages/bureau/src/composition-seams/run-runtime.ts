@@ -43,6 +43,7 @@ import {
   createMemoryRecallHook,
   createRunMemoryAuthority,
 } from '../run-memory';
+import { admitWhileShared } from '../memory-admission';
 import type { SessionTaintSeam } from '../session-taint-seam';
 import {
   type SkillActivationRecord,
@@ -379,6 +380,10 @@ export function createRunRuntimeSeam(core: CompositionCore, peers: RunRuntimePee
             return recallTaint.settled();
           }, // COR-2197: the recall guardrails are told whether this session is already tainted.
           () => recallTaint.isTainted(),
+          admitWhileShared(
+            dependencies.memoryAdmissionFor?.(request.runId),
+            options.isWorkspaceShared,
+          ),
         ),
         {
           id: 'bureau:memory-recall',
@@ -412,6 +417,7 @@ export function createRunRuntimeSeam(core: CompositionCore, peers: RunRuntimePee
                 `[bureau] Governed memory quarantined the answer of run "${request.runId ?? request.sessionId}" ` +
                 `for agent "${memoryTarget.collection}", so it was not remembered.`,
             }),
+          dependencies.contributorsOf,
         ),
         {
           id: 'bureau:memory-persist',

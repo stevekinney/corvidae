@@ -224,6 +224,23 @@ describe('ArticleHeader image', () => {
     expect(figure.querySelector('figcaption')).toBeNull();
   });
 
+  test('the picture forwards its sources, srcset and sizes', () => {
+    const { container } = render(ArticleHeader, {
+      title: 'x',
+      image: {
+        src: '/cover.jpg',
+        alt: 'A cover',
+        sources: [{ srcset: '/cover.avif', type: 'image/avif' }],
+        srcset: '/cover.jpg 1x, /cover@2x.jpg 2x',
+        sizes: '50vw',
+      },
+    });
+    expect(required(container, 'figure picture source').getAttribute('srcset')).toBe('/cover.avif');
+    const image = required(container, 'figure picture img');
+    expect(image.getAttribute('srcset')).toBe('/cover.jpg 1x, /cover@2x.jpg 2x');
+    expect(image.getAttribute('sizes')).toBe('50vw');
+  });
+
   test('draws a figcaption inside the figure only when given a caption', () => {
     const { container } = render(ArticleHeader, {
       title: 'x',

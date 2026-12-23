@@ -404,9 +404,7 @@ export function createCatalogGenerate(
     (provider) => provider.name === selection.provider,
   );
   if (row === undefined || contributed === undefined) {
-    throw new Error(
-      `The model catalog holds no "${selection.model}" model for the ${selection.provider} provider.`,
-    );
+    throw new Error(missingModelMessage(selection.provider, selection.model));
   }
   // A keyless provider declares no secret, and is called with `apiKey` left out.
   const apiKey = dependencies.apiKeys.get(selection.provider);
@@ -435,6 +433,11 @@ export function createCatalogGenerate(
   // static row, which knows neither the owner's edits nor a plugin's row, so the catalog row this
   // generate was built from, edits applied, replaces it (COR-2146).
   return withBackendDescriptors(generate, [row]);
+}
+
+/** What a model the catalog does not hold is refused with. */
+export function missingModelMessage(provider: string, model: string): string {
+  return `The model catalog holds no "${model}" model for the ${provider} provider.`;
 }
 
 /**

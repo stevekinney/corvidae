@@ -47,6 +47,7 @@ import { z } from 'zod';
 import { BureauShuttingDownError, ContextArchivedError } from '../../bureau-errors.ts';
 import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import { contextArchivedFault } from './contexts-archive-operation.ts';
+import type { ModelVisibilityHost } from '../../agent-models.ts';
 import type { SteeringCommandAdmissionOutcome, SteeringCommandSnapshot } from '../../steering.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
@@ -58,11 +59,12 @@ import {
 } from './management-schemas.ts';
 
 /** What `bureau.contexts.steer` reads from the handler's `host`. */
-export type BureauContextsSteerOperationHost = BureauOwnershipHost & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'steer'> & {
-    readonly internals: Pick<BureauInternals, 'sessionStore'>;
+export type BureauContextsSteerOperationHost = BureauOwnershipHost &
+  ModelVisibilityHost & {
+    readonly contexts: Pick<BureauContexts, 'get' | 'steer'> & {
+      readonly internals: Pick<BureauInternals, 'sessionStore'>;
+    };
   };
-};
 
 /** The reasoning efforts a request may name, as Operative's `Effort` spells them. */
 const effortSchema = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
@@ -351,6 +353,10 @@ export const contextsSteerOperation = defineOperation<
     ) {
       throw resourceNotFound('context', contextId);
     }
+    // What a caller may not use decides a new command only: a retry is matched on the request as
+    // it was sent, and answered as it was first.
+    const hiddenModels =
+      input.override === undefined ? undefined : await host.hiddenModels(principal);
     // The schema holds that exactly one setting is named.
     const requestedValue = requestedValueOf(input);
     let outcome: SteeringCommandAdmissionOutcome;
@@ -359,6 +365,7 @@ export const contextsSteerOperation = defineOperation<
         id: input.commandId,
         principal: owner,
         requestedValue,
+        ...(hiddenModels === undefined ? {} : { hiddenModels }),
         ...(input.expectedRevision === undefined
           ? {}
           : { expectedRevision: input.expectedRevision }),

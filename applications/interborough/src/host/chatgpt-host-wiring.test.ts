@@ -127,6 +127,20 @@ describe('a hosted home that can still keep a local credential', () => {
     const started = await fetch(new URL('/host/chatgpt/sign-in', host.url), { method: 'POST' });
     expect(started.status).toBe(403);
     expect(await started.json()).toMatchObject({ reason: 'deployment' });
+    const signedOut = await fetch(new URL('/host/chatgpt', host.url), { method: 'DELETE' });
+    expect(signedOut.status).toBe(403);
+    expect(await signedOut.json()).toMatchObject({ reason: 'deployment' });
+    const listed = await fetch(new URL('/bureau/jsonrpc', host.url), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'interborough.connections.list',
+        params: {},
+      }),
+    });
+    expect(await listed.json()).toMatchObject({ result: { connections: [] } });
     const rows = host.bureau.models
       .catalog()
       .descriptors.filter((row) => row.provider === 'chatgpt');

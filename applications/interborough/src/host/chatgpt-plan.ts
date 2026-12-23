@@ -104,6 +104,7 @@ import type { GenerateResponse } from '@lostgradient/operative';
 import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
 import type { HostContributedProvider } from './provider-manager.ts';
+import { missingModelMessage } from './providers.ts';
 
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */
 const CHATGPT_PROVIDER = 'chatgpt';
@@ -263,6 +264,24 @@ export type ChatgptPlanOptions = {
    * context's, never a caller's claim). Defaults to a direct call.
    */
   readonly workload?: (runId: string | undefined) => Promise<HostWorkload>;
+  /**
+   * Whether the member a call runs for may use this connection (COR-3235), read again at each
+   * judgement. Absent where the home has one person, who may.
+   */
+  readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
+  /**
+   * Whether the member a call runs for may know of the plan at all. One who may not gets what a home
+   * with no plan answers, whatever state the plan is in. Absent where the home has one person.
+   */
+  readonly mayKnow?: (runId: string | undefined) => Promise<boolean>;
+  /** What a refused run says of why, or `undefined` to say no more than any refusal does. */
+  readonly refusalMessage?: (runId: string | undefined) => Promise<string | undefined>;
+  /**
+   * Records whose sign-in this attempt was, before the account is used. A rejection revokes and
+   * clears the sign-in, as a selection that could not be recorded does. `saved` reads whether the
+   * credential this attempt saved is still held.
+   */
+  readonly onSignedIn?: (attemptId: string, saved: () => Promise<boolean>) => Promise<void>;
 };
 
 /** What the plan lends the policy: the plan's current account, revision and credential read. */
@@ -281,6 +300,11 @@ export type ChatgptPlan = {
    * What the host reports. Reads the saved account, never the network.
    */
   status(): Promise<ChatgptStatus>;
+  /**
+   * The status with nothing of an account: whether a sign-in is offered, and the sign-in under way.
+   * It reads no saved account and asks the plan nothing, so it answers a caller who may not.
+   */
+  attemptStatus(): Promise<ChatgptStatus>;
   /** Supplies a renewed bearer credential to another local host-owned runtime. */
   accessToken(): Promise<string>;
   /**
@@ -950,9 +974,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    * signing in again, unless what spent it is the plan's usage limit. The other causes this home's
    * policy can name are read before a call is built (`mayConnect`), so they end in a retry.
    */
-  function eligibilityError(explanation: SafeExplanation): ChatgptEligibilityError {
+  function eligibilityError(explanation: SafeExplanation, why?: string): ChatgptEligibilityError {
     const spent = CHATGPT_RUN_FAILURE[issue === 'usage-limit' ? 'usage-limit' : 'sign-in-again'];
-    const message = explanation === 'selection' ? spent : CHATGPT_RETRY_MESSAGE;
+    const message = why ?? (explanation === 'selection' ? spent : CHATGPT_RETRY_MESSAGE);
     return new ChatgptEligibilityError(explanation, message);
   }
 
@@ -984,12 +1008,29 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    */
   async function dispatched<Result>(
     context: { readonly signal?: AbortSignal | undefined; readonly runId?: string | undefined },
+    model: string,
     run: (connection: OpenAIResponsesConnection<ModelConnection>) => Promise<Result>,
   ): Promise<Result> {
+    // Before anything of the plan's state is read, so no state can be told apart by the answer. A
+    // read that fails is answered the same way.
+    if ((await options.mayKnow?.(context.runId).catch(() => false)) === false) {
+      // Marked where nothing serializes it, so it reads as a model the deployment lacks, and a
+      // compaction can still tell that only this caller is refused.
+      throw Object.defineProperty(
+        new Error(missingModelMessage(CHATGPT_PROVIDER, model)),
+        'withheldFromCaller',
+        { value: true },
+      );
+    }
     const workloadNow = await workload(context.runId);
     let bound: Awaited<ReturnType<typeof policy.bind>>;
+    const mayUse = options.mayUse;
     try {
-      bound = await policy.bind(connectionId, workloadNow);
+      bound = await policy.bind(
+        connectionId,
+        workloadNow,
+        mayUse === undefined ? undefined : () => mayUse(context.runId),
+      );
     } catch {
       // The host could not read its own state: nothing was judged and nothing is spent.
       throw retryLater();
@@ -1008,6 +1049,12 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return await run(connection);
     } catch (error) {
       if (!(error instanceof OpenAIConnectionError)) throw error;
+      // The member may not use the plan: the account is not read again and no catalog change is
+      // queued, as the failures below would.
+      if (bound.notPermitted()) {
+        const why = await options.refusalMessage?.(context.runId).catch(() => undefined);
+        throw eligibilityError('permission', why);
+      }
       // The person's own cancellation is theirs, not the plan's: nothing was recorded.
       if (error.reason === 'cancelled') {
         context.signal?.throwIfAborted();
@@ -1038,7 +1085,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return withBackendDescriptors<ReturnType<typeof createOpenAIResponsesProvider>>(
         (context) =>
           observe(context.signal, () =>
-            dispatched(context, (connection) =>
+            dispatched(context, configuration.model, (connection) =>
               connection.generate({ model: configuration.model })(context),
             ),
           ),
@@ -1050,7 +1097,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return withBackendDescriptors<ReturnType<typeof createOpenAIResponsesProviderStream>>(
         (context) =>
           observe(context.signal, () =>
-            dispatched(context, (connection) =>
+            dispatched(context, configuration.model, (connection) =>
               connection.stream({ model: configuration.model })(context),
             ),
           ),
@@ -1060,13 +1107,18 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   };
 
   /** What a settled sign-in leaves: the account loaded, the policy told, the list fetched. */
-  async function afterSignIn(outcome: AccountSignInOutcome): Promise<boolean> {
+  async function afterSignIn(outcome: AccountSignInOutcome, attemptId: string): Promise<boolean> {
     if (outcome.status !== 'completed') return false;
     issue = undefined;
     await loadSession();
     // Signing in is the person's explicit choice of the plan: the host numbers it, and a
     // failure that spent an earlier choice stays spent until this one.
     try {
+      await options.onSignedIn?.(attemptId, async () => {
+        const session = await loadSession();
+        const state = session?.state;
+        return state === 'signed-in' || state === 'plan-not-granted' || state === 'reauthorize';
+      });
       await policy.select(connectionId);
     } catch (error) {
       // No selection was recorded, so the credential just saved could never be used: revoke
@@ -1099,7 +1151,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       .then(async (outcome) => {
         let completed = false;
         try {
-          completed = await afterSignIn(outcome);
+          completed = await afterSignIn(outcome, attempt.id);
         } catch {
           // Abandoned, closed, refused or failed: nothing was saved that was not before.
         }
@@ -1128,6 +1180,25 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (granted.ok) return granted.handle.reveal() ?? '';
       if (granted.credentialError !== undefined) throw granted.credentialError;
       throw eligibilityError(granted.explanation);
+    },
+    async attemptStatus() {
+      if (!(await mayConnect()))
+        return {
+          available: false,
+          reason: 'deployment',
+          pending: false,
+          signedIn: false,
+          models: [],
+        };
+      const attempt =
+        pending === undefined ? lastAttempt : { id: pending.id, outcome: 'pending' as const };
+      return {
+        available: true,
+        pending: pending !== undefined,
+        signedIn: false,
+        ...(attempt === undefined ? {} : { attempt }),
+        models: [],
+      };
     },
     async status() {
       if (!(await mayConnect()))

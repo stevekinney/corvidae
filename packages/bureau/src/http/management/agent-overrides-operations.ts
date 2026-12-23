@@ -17,6 +17,8 @@ import { defineOperation } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import { AGENT_IDENTIFIER_MAX_LENGTH } from '../../agent-file.ts';
+import { rowsSeenBy } from '../../agent-models.ts';
+import { checkModels } from '../../code-agent-overrides.ts';
 import { ownerOfPrincipal } from '../owner-predicate.ts';
 import {
   type BureauAgentDefinitionsOperationHost,
@@ -136,11 +138,16 @@ export const agentOverridesUpdateOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireAccess(host, principal, 'bureau.agents:write', input.id);
     try {
-      const result = await definitions.agents.overrides.save(
-        input.id,
-        overridesOf(input.overrides),
-        { expectedHash: input.expectedHash, savedBy: ownerOfPrincipal(principal) },
-      );
+      const overrides = overridesOf(input.overrides);
+      const hides = await host.hiddenModels(principal);
+      // A model the caller may not read is refused as one the catalog lacks.
+      if (hides !== undefined) {
+        checkModels(overrides, rowsSeenBy(hides, definitions.models()), undefined);
+      }
+      const result = await definitions.agents.overrides.save(input.id, overrides, {
+        expectedHash: input.expectedHash,
+        savedBy: ownerOfPrincipal(principal),
+      });
       await auditOverrideWrite(host, principal, result, input.expectedHash);
       return result;
     } catch (error) {

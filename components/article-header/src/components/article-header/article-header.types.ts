@@ -1,5 +1,7 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
+import type { ImageSource } from '@lostgradient/image/components/image/image.types.ts';
+
 /** The person who wrote the article. */
 export type ArticleHeaderAuthor = {
   /** The author's name. It is printed beside the avatar and gives the avatar its initials. */
@@ -28,6 +30,12 @@ export type ArticleHeaderImage = {
   alt: string;
   /** A line under the picture, such as a credit or what it shows. */
   caption?: string;
+  /** Alternative formats or crops, drawn as a `<picture>`, as `Image` takes them. */
+  sources?: ImageSource[];
+  /** Candidate URLs of the image with width or density descriptors. */
+  srcset?: string;
+  /** Slot widths for a `srcset` with width descriptors. */
+  sizes?: string;
 };
 
 /** Where the header's text sits: at the inline start, or centred. */
