@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3440",
+  "branch": "steve/cor-3440-openrouter-zdr",
+  "checkedAt": "f321983777b589c5f623fd82e6aff94daa2e9804",
+  "briefVersion": "7c0e02356d2f",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "test/zero-data-retention.test.ts 'zdr on the request' (real SDK retries after 429 and 503, whole and streamed; malformed, inherited and caller provider values), exit 0; failed with each guard removed"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "test/zero-data-retention.test.ts 'zdr from the definition' compares the definition's bodies with the factory's, both configurations, exit 0; the plugin and inherited cases failed with their guards removed"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "test/catalog.test.ts 'fetchOpenRouterRows with zdr' over trimmed recordings of both public lists, exit 0; fails on the old source (no zdr option), and the Safety Retention case failed with its guard removed"
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "test/zero-data-retention.test.ts 'no qualifying endpoint' (one request, OpenRouterNoEligibleEndpointError, unknown models excluded), exit 0; the retry cases failed with the fetch wrapper's header flipped. Refusal texts come from public reports, not a live completion"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "lint and typecheck exit 0; test exit 0 (201 pass); test and test:slow exit 0 on a disposable Sprite at f321983777 (bun 1.4.4)"
+    },
+    {
+      "id": "AC-6",
+      "status": "not-met",
+      "evidence": "the npm release is the coordinator's by the COR-3440 scope file; no release run was dispatched and no version changed"
+    }
+  ]
+}
