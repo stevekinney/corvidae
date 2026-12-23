@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import { flushSync, tick } from 'svelte';
+import { flushSync, hydrate, tick, unmount } from 'svelte';
 
 import {
   hydrateServerHtml,
@@ -16,6 +16,12 @@ setupHappyDom();
 const IMAGE_SOURCE = join(import.meta.dir, 'image.svelte');
 await prepareSvelteServerSource(IMAGE_SOURCE);
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
+const replaySources = [{ srcset: '/a.avif', type: 'image/avif' }];
+const sourcesServerHtml = await renderSvelteOnServer(IMAGE_SOURCE, {
+  src: '/a.jpg',
+  alt: 'A photo',
+  sources: replaySources,
+});
 const [imageServerHtml, placeholderImageServerHtml, emptySourcesServerHtml] = await Promise.all([
   renderSvelteOnServer(IMAGE_SOURCE, { src: '/a.jpg', alt: 'A photo' }),
   renderSvelteOnServer(IMAGE_SOURCE, {
@@ -433,15 +439,7 @@ describe('Image hydrated', () => {
     ['complete', true, false],
     ['not complete', false, true],
   ])('an image that is %s on attach', async (_, complete, takesLoadingState) => {
-    const prototype = window.HTMLImageElement.prototype;
-    const descriptors = (['complete', 'naturalWidth'] as const).map(
-      (name) => [name, Object.getOwnPropertyDescriptor(prototype, name)] as const,
-    );
-    Object.defineProperty(prototype, 'complete', { configurable: true, get: () => complete });
-    Object.defineProperty(prototype, 'naturalWidth', {
-      configurable: true,
-      get: () => (complete ? 100 : 0),
-    });
+    const restoreImages = stubImageState(complete, complete ? 100 : 0);
     const writes = spyOn(window.Element.prototype, 'setAttribute');
     try {
       const view = hydrateServerHtml(Image, imageServerHtml, { src: '/a.jpg', alt: 'A photo' });
@@ -454,13 +452,90 @@ describe('Image hydrated', () => {
       await view.cleanup();
     } finally {
       writes.mockRestore();
-      for (const [name, descriptor] of descriptors) {
-        if (descriptor) Object.defineProperty(prototype, name, descriptor);
-        else Reflect.deleteProperty(prototype, name);
-      }
+      restoreImages();
     }
   });
 });
+
+// The server's `onload` and `onerror` attributes keep an event that fires before the script, and
+// hydration replays it.
+describe('Image replay before hydration', () => {
+  const cases = [
+    ['without sources', imageServerHtml, {}],
+    ['with sources', sourcesServerHtml, { sources: replaySources }],
+  ] as const;
+
+  /** Hydrates `html` after its `<img>` has already had `type` fire on it. */
+  async function hydrateAfter(type: 'load' | 'error', html: string, extraProps: object) {
+    const restoreImages = stubImageState(true, type === 'load' ? 100 : 0);
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.appendChild(container);
+    // What the inline attribute does in a browser.
+    Object.assign(container.querySelector('img')!, { __e: new window.Event(type) });
+    const events: string[] = [];
+    const instance = hydrate(Image, {
+      target: container,
+      props: {
+        src: '/a.jpg',
+        alt: 'A photo',
+        ...extraProps,
+        onLoad: () => events.push('load'),
+        onError: () => events.push('error'),
+      },
+    });
+    flushSync();
+    await tick();
+    const dispose = async () => {
+      await unmount(instance, { outro: false });
+      container.remove();
+      restoreImages();
+    };
+    return { container, events, dispose };
+  }
+
+  test.each(cases)('a picture that loaded, %s', async (_, html, extraProps) => {
+    const { container, events, dispose } = await hydrateAfter('load', html, extraProps);
+    try {
+      const frame = container.querySelector('.cinder-image')!;
+      expect(events).toEqual(['load']);
+      expect(frame.hasAttribute('data-cinder-loaded')).toBe(true);
+      expect(frame.hasAttribute('data-cinder-loading')).toBe(false);
+      expect(container.querySelector('img')).not.toBeNull();
+    } finally {
+      await dispose();
+    }
+  });
+
+  test.each(cases)('a picture that failed, %s', async (_, html, extraProps) => {
+    const { container, events, dispose } = await hydrateAfter('error', html, extraProps);
+    try {
+      expect(events).toEqual(['error']);
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.querySelector('.cinder-image__fallback')?.textContent).toBe('A photo');
+    } finally {
+      await dispose();
+    }
+  });
+});
+
+/** Makes every `<img>` report `complete` and `naturalWidth` as given; returns the undo. */
+function stubImageState(complete: boolean, naturalWidth: number): () => void {
+  const prototype = window.HTMLImageElement.prototype;
+  const stubs = [
+    ['complete', complete],
+    ['naturalWidth', naturalWidth],
+  ] as const;
+  const undo = stubs.map(([name, value]) => {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+    Object.defineProperty(prototype, name, { configurable: true, get: () => value });
+    return () => {
+      if (descriptor) Object.defineProperty(prototype, name, descriptor);
+      else Reflect.deleteProperty(prototype, name);
+    };
+  });
+  return () => undo.forEach((restore) => restore());
+}
 
 describe('Image SSR contract', () => {
   // COR-3476: with no sources, or an empty list, the server HTML is what it was before the prop.
