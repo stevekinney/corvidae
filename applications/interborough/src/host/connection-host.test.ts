@@ -328,8 +328,10 @@ describe('a sign-in that finishes late', () => {
       if (response.status !== 200) return undefined;
       return ((await response.json()) as { attemptId: string }).attemptId;
     },
-    operation: async (home: Awaited<ReturnType<typeof host>>) =>
-      (await home.authorize(members[1]!)).result?.attemptId,
+    operation: async (home: Awaited<ReturnType<typeof host>>) => {
+      const answered = await home.authorize(members[1]!);
+      return answered.result?.attemptId;
+    },
   };
 
   test.each(['route', 'operation'] as const)(

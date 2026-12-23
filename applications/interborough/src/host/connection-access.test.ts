@@ -479,7 +479,7 @@ describe('caller by operation', () => {
 
   test('once the plan is disconnected only who held it is still told of their runs', async () => {
     const home = await workspace();
-    await home.access.end(home.directory.get('alice')!, home.plan);
+    await home.access.end(home.directory.get('alice'), home.plan);
     expect(await home.access.mayKnowOf(home.plan, 'team:alice')).toBe(true);
     expect(await home.access.mayKnowOf(home.plan, 'team:bob')).toBe(false);
   });

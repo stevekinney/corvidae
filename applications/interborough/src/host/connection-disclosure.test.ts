@@ -99,7 +99,8 @@ describe('a member who may not see the plan', () => {
     const read = async () => {
       const answers: Record<string, string> = {};
       for (const actor of ['bob', 'other-admin']) {
-        answers[`${actor} list`] = (await workspace.operation(actor, 'list')).text;
+        const { text } = await workspace.operation(actor, 'list');
+        answers[`${actor} list`] = text;
         const status = await workspace.call(actor, 'GET', '/host/chatgpt');
         answers[`${actor} status`] = `${status.status} ${status.text}`;
         answers[`${actor} removal`] = JSON.stringify(
@@ -118,7 +119,8 @@ describe('a member who may not see the plan', () => {
     const attempted = await workspace.call('other-admin', 'POST', '/host/chatgpt/sign-in');
     expect(attempted.status, attempted.text).toBe(403);
     workspace.lookups.before = undefined;
-    expect((await workspace.operation('admin', 'list')).text).toContain('"access":"owner"');
+    const own = await workspace.operation('admin', 'list');
+    expect(own.text).toContain('"access":"owner"');
   });
 
   test('cannot start an agent file that names its model, with a plan connected or not', async () => {
