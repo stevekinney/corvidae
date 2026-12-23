@@ -4,7 +4,7 @@
  * it is revoked, the strictest policy RFC 7009 allows, so revoking a token the saved session
  * depends on shows up as a dead saved token.
  */
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 
 import { waitUntil } from '@lostgradient/testing';
 
@@ -1148,6 +1148,22 @@ describe('a revocation that fails or stalls', () => {
     for (let time = 0; time < 3; time += 1) await signInAgain(harness, harness.signIn, clientId);
     expect(await settle(harness.signIn)).toEqual(unconfirmed(clientId));
     expect(await settle(harness.signIn)).toEqual([]);
+  });
+
+  test('a revocation that has settled is no longer held', async () => {
+    const { harness, clientId } = await signedIn();
+    await signInAgain(harness, harness.signIn, clientId);
+    await signInAgain(harness, harness.signIn, clientId);
+    const all = spyOn(Promise, 'all');
+    try {
+      await settle(harness.signIn);
+      const waited = all.mock.calls.flatMap(([running]) =>
+        running instanceof Set ? [running] : [],
+      );
+      expect(waited.map((running) => running.size)).toEqual([0]);
+    } finally {
+      all.mockRestore();
+    }
   });
 
   test('a dropped token that was not confirmed is a diagnostic naming nothing', async () => {
