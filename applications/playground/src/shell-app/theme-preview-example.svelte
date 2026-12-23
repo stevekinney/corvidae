@@ -4,7 +4,12 @@
    * An example that fails to load or throws while rendering is replaced by one line naming it,
    * so one broken example never blanks the rest of the preview.
    */
-  import { loadPreviewExample } from './theme-preview-examples.ts';
+  import { getContext } from 'svelte';
+  import {
+    loadExampleDescriptions,
+    loadPreviewExample,
+    PREVIEW_EXAMPLE_VERSIONS,
+  } from './theme-preview-examples.ts';
 
   type Props = {
     /** `<component>/<scenario>`. */
@@ -13,20 +18,37 @@
     prefix: string;
     /** Show the example's own title above it, as a component's list of examples does. */
     titled?: boolean;
+    /** An example can mount its controls before displaying its data. */
+    loading?: boolean;
   };
-  let { id, prefix, titled = false }: Props = $props();
+  let { id, prefix, titled = false, loading }: Props = $props();
 
-  const loading = $derived(loadPreviewExample(id));
+  const versions: () => Readonly<Record<string, string>> =
+    getContext<(() => Readonly<Record<string, string>>) | undefined>(PREVIEW_EXAMPLE_VERSIONS) ??
+    (() => ({}));
+  const example = $derived(loadPreviewExample(id, versions()[id]));
+  const title = $derived(
+    titled
+      ? loadExampleDescriptions(id.split('/')[0]!).then(
+          (entries) => entries.find((entry) => id.endsWith(`/${entry.scenario}`))?.title,
+        )
+      : Promise.resolve(undefined),
+  );
 </script>
 
 <div class="example" data-example={id}>
-  {#await loading then loaded}
+  {#await example then loaded}
     {@const Example = loaded.component}
     {#if titled}
-      <h2 class="example__title">{loaded.title ?? id}</h2>
+      {#await title then label}
+        <h2 class="example__title">{label ?? id}</h2>
+      {:catch}
+        <h2 class="example__title">{id}</h2>
+        <p role="alert">The example title could not be loaded.</p>
+      {/await}
     {/if}
     <svelte:boundary>
-      <Example mountIdPrefix={prefix} />
+      <Example mountIdPrefix={prefix} {...loading ? { loading } : {}} />
       {#snippet failed()}
         <p class="example__problem" role="alert">The {id} example could not be shown.</p>
       {/snippet}
@@ -54,6 +76,18 @@
     --_example-ring-room: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
     padding: var(--_example-ring-room);
     margin: calc(-1 * var(--_example-ring-room));
+  }
+  .example :global(.example-preview-row),
+  .example :global(.example-preview-column) {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+  }
+  .example :global(.example-preview-row) {
+    flex-wrap: wrap;
+  }
+  .example :global(.example-preview-column) {
+    flex-direction: column;
   }
   .example__title {
     margin: 0;

@@ -17,9 +17,9 @@ import { emitDeclarationsForPackages } from '../packages/component-tooling/scrip
 import { familyPackageRoots } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
+  copyBundledDependencies,
   isExampleDirectory,
   isTestArtifact,
-  linkBundledDependencies,
 } from './cinder-release-files.ts';
 import {
   assertPackagePath,
@@ -30,6 +30,7 @@ import {
   libraryImports,
   librarySideEffect,
   missingTargets,
+  releaseDependencyFields,
   releaseExportTarget,
   releaseWorkspaceDirectories,
   rewriteWorkspaceSpecifiers,
@@ -61,6 +62,7 @@ const metadataSchema = z.object({
 
 const cinderEntries = {
   '.': './src/index.ts',
+  './native-select': './src/components/select/native.ts',
   './panel': './src/panel/index.ts',
   './icons': './src/components/icons/index.ts',
   './styles': './src/styles/index.css',
@@ -331,19 +333,6 @@ for (const [dependency, specifier] of releasedDependencies) {
   dependencies.set(dependency, resolved);
 }
 
-const peerDependencies = new Map([['svelte', `^${repositoryManifest.catalog.svelte}`]]);
-if (!isCinder) {
-  for (const [dependency, dependencyVersion] of dependencies) {
-    if (
-      dependency.startsWith('@milkdown/') ||
-      dependency.startsWith('prosemirror-') ||
-      publicDependencies.has(dependency)
-    ) {
-      peerDependencies.set(dependency, dependencyVersion);
-    }
-  }
-}
-
 const cinderWorkspace = join(repositoryRoot, 'components/core');
 const tokensWorkspace = join(repositoryRoot, 'components/tokens');
 const foundationWorkspace = join(repositoryRoot, 'components/foundation');
@@ -512,7 +501,7 @@ try {
   // the stage resolves the build's third-party imports through the workspace's `node_modules`.
   const sourceRoot = isCinder ? stage : workspaceRoot;
   if (isCinder) {
-    await linkBundledDependencies(
+    await copyBundledDependencies(
       scratch,
       [
         workspaceRoot,
@@ -527,7 +516,10 @@ try {
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
-      filter: (path) => !isTestArtifact(path) && !isExampleDirectory(relative(workspaceRoot, path)),
+      filter: (path) =>
+        relative(workspaceRoot, path) !== join('.metadata', 'component-facts.json') &&
+        !isTestArtifact(path) &&
+        !isExampleDirectory(relative(workspaceRoot, path)),
     });
   }
   if (isCinder) {
@@ -683,8 +675,15 @@ try {
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),
       ),
-      dependencies: Object.fromEntries(dependencies),
-      peerDependencies: Object.fromEntries(peerDependencies),
+      ...releaseDependencyFields({
+        dependencies,
+        isPeer: (dependency) =>
+          !isCinder &&
+          (dependency.startsWith('@milkdown/') ||
+            dependency.startsWith('prosemirror-') ||
+            publicDependencies.has(dependency)),
+        svelte: repositoryManifest.catalog.svelte,
+      }),
       ...(imports ? { imports } : {}),
       sideEffects: sourceManifest.sideEffects.map(librarySideEffect),
       publishConfig: { access: 'public' },

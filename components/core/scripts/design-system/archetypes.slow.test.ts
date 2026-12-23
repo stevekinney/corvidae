@@ -310,7 +310,7 @@ describe('the shared layout', () => {
 
 describe('Select', () => {
   test('never shows the browser caret: it is appearance none with Cinder’s own chevron after it', () => {
-    const css = read(cinderSource('components', 'select', 'select.css'));
+    const css = read(cinderSource('components', 'select', 'native-select.css'));
     expect(css).toMatch(/\.cinder-select\s*\{[^}]*appearance:\s*none/);
     for (const { name, text } of markupFragments()) {
       const selects = text.match(/<select\b/g)?.length ?? 0;

@@ -1,0 +1,96 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-radio {
+    appearance: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    /* An unselected ring is only its edge, so it is the 3:1 contrast tier, not the quiet control
+     edge a text field draws (owner decision, 2026-11-11). */
+    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-control-background);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition:
+      border-color var(--cinder-duration-fast) var(--cinder-ease-standard),
+      background var(--cinder-duration-fast) var(--cinder-ease-standard),
+      box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
+ * "stick" after tap on touch devices that emulate :hover. */
+  @media (hover: hover) {
+    .cinder-radio:hover:not(:disabled) {
+      border-color: var(--cinder-border-contrast-hover);
+    }
+  }
+
+  .cinder-radio:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--_cinder-radio-ring, var(--cinder-ring-color));
+  }
+
+  @media (forced-colors: active) {
+    .cinder-radio:focus-visible {
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: 1px;
+    }
+  }
+
+  /* A stacked SegmentedControl draws the same radio for a row that is a button (COR-2448): a span
+     carrying `.cinder-radio` and `data-cinder-checked` takes the input's checked look. */
+  .cinder-radio:checked,
+  .cinder-radio[data-cinder-checked] {
+    background: var(--cinder-accent-solid);
+    border-color: var(--cinder-accent-solid);
+  }
+
+  /* Sibling indicator: a circular dot cut with `clip-path` (a policy of
+ * `default-src 'none'` would block an image), so the inner glyph color tracks `--cinder-accent-contrast`.
+ * Input keeps the border, focus ring, and interaction; indicator is non-interactive. */
+
+  .cinder-radio-row__control {
+    position: relative;
+    display: inline-flex;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    flex-shrink: 0;
+  }
+
+  .cinder-radio-row__indicator {
+    position: absolute;
+    inset-block-start: 50%;
+    left: 50%;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+
+    color: var(--cinder-accent-contrast);
+    background-color: currentColor;
+    clip-path: circle(21.875%);
+  }
+
+  .cinder-radio:checked + .cinder-radio-row__indicator,
+  .cinder-radio[data-cinder-checked] + .cinder-radio-row__indicator {
+    opacity: 1;
+  }
+
+  /* Forced Colors Mode override — see checkbox.css for rationale. */
+  @media (forced-colors: active) {
+    .cinder-radio:checked + .cinder-radio-row__indicator,
+    .cinder-radio[data-cinder-checked] + .cinder-radio-row__indicator {
+      forced-color-adjust: none;
+      background-color: ButtonText;
+    }
+  }
+}

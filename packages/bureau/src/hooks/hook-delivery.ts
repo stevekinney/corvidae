@@ -46,6 +46,8 @@ import { recoverRunWorkspaceAuthority } from '../run-authority.ts';
 
 import type { PluginEvent } from '@lostgradient/interborough-plugin';
 
+import type { DefinitionEditor } from '../definition-editor';
+
 import {
   createBureauEventFormatter,
   type BureauEventFormatter,
@@ -118,6 +120,8 @@ export interface HookActionRunner {
        * attempt keeps, whatever threw it.
        */
       readonly resolvedSecrets: Set<string>;
+      /** COR-3422 — the hook's editor as the delivery was queued, as it is stored. */
+      readonly definitionEditor?: unknown;
     },
   ): Promise<HookActionReceipt>;
 }
@@ -128,6 +132,9 @@ export interface HookDeliveryDependencies {
   readonly workspace?: WorkspaceRuntimeAuthority | undefined;
   /** Runs the `start-workflow` and `notify` actions. */
   readonly actions: HookActionRunner;
+  /** COR-3422 — who last edited hook `hookId` at `revision`, kept on the delivery as it is queued. */
+  readonly editorOfHook?:
+    ((hookId: string, revision: number) => Promise<DefinitionEditor>) | undefined;
   /** The notifier's delivery machinery. */
   readonly engine: WebhookDeliveryEngine;
   /** The hook and delivery records. */
@@ -759,6 +766,9 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
         test: record.test,
         signal,
         resolvedSecrets,
+        ...(record.definitionEditor === undefined
+          ? {}
+          : { definitionEditor: record.definitionEditor }),
       });
       const receipt = signal === engine.signal ? await running : await endedBy(running, signal);
       return { attempt: { outcome: 'completed', receipt }, permanent: false };
@@ -1108,8 +1118,18 @@ export function createHookDeliveries(dependencies: HookDeliveryDependencies): Ho
                       engine.maxAttempts)
                   : engine.maxAttempts,
             };
+      // COR-3422 — the editor of the revision this delivery's work was built from, which a later
+      // edit of the hook cannot change. A read that fails leaves none, which reads as not known.
+      const definitionEditor =
+        action.type === 'start-workflow'
+          ? await dependencies.editorOfHook?.(hook.id, hook.revision).catch(() => undefined)
+          : undefined;
       // Held from the start, for as long as the first attempt may run.
-      await store.createDelivery({ ...unleased, leaseUntil: now + leaseFor(unleased) });
+      await store.createDelivery({
+        ...unleased,
+        ...(definitionEditor === undefined ? {} : { definitionEditor }),
+        leaseUntil: now + leaseFor(unleased),
+      });
       return id;
     },
     drive,

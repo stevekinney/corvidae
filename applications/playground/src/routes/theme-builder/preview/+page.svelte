@@ -1,10 +1,30 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import './theme-preview.css';
 
   import ThemePreviewDocument from '../../../shell-app/theme-preview-document.svelte';
+  import { createEventSource } from '../../../shell-app/event-source.svelte.ts';
   import { startThemePreviewFrame } from '../../../shell-app/theme-preview-frame.ts';
   import { PUBLIC_THEME_PROPERTIES } from '../../../shell-app/theme-preview-properties.ts';
   import { ThemePreviewSceneState } from '../../../shell-app/theme-preview-scene-state.svelte.ts';
+
+  let {
+    data,
+  }: {
+    data: {
+      liveReload: boolean;
+      liveRevision: number;
+      exampleVersions: Readonly<Record<string, string>>;
+    };
+  } = $props();
+  let refreshError = $state(false);
+  const liveReloadEvents = {
+    reload: () => window.location.reload(),
+    'shell-reload': () => window.location.reload(),
+    'refresh-error': () => {
+      refreshError = true;
+    },
+  };
 
   let scene = $state<ThemePreviewSceneState>();
   /*
@@ -14,11 +34,10 @@
    * its own there is no builder and no theme to wait for.
    */
   let themed = $state(false);
-  let examplesShown = $state(false);
-  const revealed = $derived(themed && examplesShown);
+  const revealed = $derived(themed && scene?.shown === true);
 
   onMount(() => {
-    const current = new ThemePreviewSceneState(
+    let current = new ThemePreviewSceneState(
       new URLSearchParams(window.location.search).get('scene'),
     );
     scene = current;
@@ -27,9 +46,13 @@
       window,
       allowedProperties: PUBLIC_THEME_PROPERTIES,
       onScene: (sceneId) => {
-        current.id = sceneId;
-        // Reported after the message's values were applied.
+        if (current.id !== sceneId) {
+          // Each selection owns its completion, even when it replaces another loading scene.
+          current = new ThemePreviewSceneState(sceneId);
+          scene = current;
+        }
         themed = true;
+        return current.whenShown();
       },
     });
     return frame.dispose;
@@ -37,13 +60,32 @@
 </script>
 
 <svelte:head>
+  <link rel="stylesheet" href="/package-components/chat/chat/chat.css" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Theme preview — Cinder</title>
 </svelte:head>
 
-<div id="theme-preview-root" aria-busy={!revealed}>
+<div
+  id="theme-preview-root"
+  aria-busy={!revealed}
+  {@attach createEventSource(
+    () => (data.liveReload ? `/events?revision=${data.liveRevision}` : null),
+    {
+      events: liveReloadEvents,
+    },
+  )}
+>
+  {#if refreshError}<p role="alert">
+      Could not refresh the preview. Check the development server output.
+    </p>{/if}
   {#if scene !== undefined}
-    <ThemePreviewDocument sceneId={scene.id} onShown={() => (examplesShown = true)} />
+    {#key scene}
+      <ThemePreviewDocument
+        sceneId={scene.id}
+        onShown={scene.show}
+        exampleVersions={data.exampleVersions}
+      />
+    {/key}
   {/if}
   {#if !revealed}
     <!-- Over the page rather than in place of it, so the page lays out at its real width (a
@@ -57,6 +99,10 @@
 <style>
   #theme-preview-root {
     padding: 16px;
+  }
+  /* Charts measure their width while covered. Their initial layout must not animate into view. */
+  #theme-preview-root[aria-busy='true'] :global(*) {
+    transition: none !important;
   }
   .preview-cover {
     position: fixed;

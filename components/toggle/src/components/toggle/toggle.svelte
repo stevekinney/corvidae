@@ -55,7 +55,7 @@
   const ownLabelId = $derived(label ? `${id ?? generatedId}-label` : undefined);
   const labelId = $derived(context?.labelId ?? ownLabelId);
   const descriptionId = $derived(description ? `${id ?? generatedId}-description` : undefined);
-  const resolvedId = $derived(context?.controlId ?? id);
+  const resolvedId = $derived(context?.controlId ?? id ?? generatedId);
 
   // A switch that changes something (`mutating`) under a stale `<StaleRegion>` is inert but still
   // focusable: `aria-disabled` (not the native `disabled`), described by the region's reason, and
@@ -139,27 +139,26 @@
 {#snippet stateWord()}
   {#if stateText}
     <!-- Decorative: the label names the switch and aria-checked carries its state. -->
-    <span
+    <label
+      for={resolvedId}
       class="cinder-toggle-field__state"
-      role="presentation"
       aria-hidden="true"
       data-disabled={resolvedDisabled || staleInert || undefined}
-      onclick={toggle}>{checked ? stateText.on : stateText.off}</span
+      >{checked ? stateText.on : stateText.off}</label
     >
   {/if}
 {/snippet}
 
 {#snippet fieldLabel()}
-  <span
+  <label
+    for={resolvedId}
     id={labelId}
     class="cinder-toggle-field__label"
-    role="presentation"
     data-hidden={!labelVisible || undefined}
     data-disabled={resolvedDisabled || staleInert || undefined}
-    onclick={toggle}
   >
     {label}
-  </span>
+  </label>
 {/snippet}
 
 {#if context}
@@ -167,14 +166,7 @@
     <span class="cinder-toggle-field" data-cinder-control-height={controlHeight}>
       {@render control()}
       {@render stateWord()}
-      <span
-        id={ownLabelId}
-        class="cinder-toggle-field__label"
-        role="presentation"
-        data-hidden={!labelVisible || undefined}
-        data-disabled={resolvedDisabled || staleInert || undefined}
-        onclick={toggle}>{label}</span
-      >
+      {@render fieldLabel()}
       {@render descriptionText()}
     </span>
   {:else}
@@ -191,16 +183,7 @@
     {@render control()}
     {@render stateWord()}
     <span class="cinder-toggle-field__text">
-      <span
-        id={labelId}
-        class="cinder-toggle-field__label"
-        role="presentation"
-        data-hidden={!labelVisible || undefined}
-        data-disabled={resolvedDisabled || staleInert || undefined}
-        onclick={toggle}
-      >
-        {label}
-      </span>
+      {@render fieldLabel()}
       {@render descriptionText()}
     </span>
   </span>

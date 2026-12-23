@@ -53,7 +53,7 @@
 {#snippet socialLinks()}
   <ul class="cinder-footer__social">
     {#each social as link (link.id)}
-      {@const Icon = link.icon}
+      {const Icon = $derived(link.icon)}
       <li>
         <a class="cinder-footer__social-link" href={link.href} aria-label={link.label}>
           <Icon size={20} aria-hidden="true" />

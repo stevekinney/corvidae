@@ -145,6 +145,16 @@ import {
 } from './tool-approval';
 import { type AgentRevisionRecord, createAgentRevisionStore } from './agent-revision-store';
 import {
+  createDefinitionEditorStore,
+  type DefinitionEditor,
+  type DefinitionEditorStore,
+  definitionEditorKey,
+  DEPLOYMENT_EDITOR,
+  editorOfActor,
+  type StoredDefinitionEditor,
+  UNKNOWN_EDITOR,
+} from './definition-editor';
+import {
   type AgentFileSaveOptions,
   type AgentFileWriter,
   type AgentFileWriteResult,
@@ -582,6 +592,11 @@ export interface AgentFileCatalogOptions {
    */
   readonly approvalSecret?: string | undefined;
   /**
+   * The clock those approvals are signed on (COR-3319): the Bureau's `displayClock`, which it judges
+   * their expiry by. Omitted, the toolbox's own default.
+   */
+  readonly approvalNow?: (() => number) | undefined;
+  /**
    * The tools a person allowed for the rest of the chat a run belongs to (COR-1828), read when the
    * run's tool call is decided. Omitted, nothing is remembered. A run whose context names no run id
    * has no chat to read, so its calls ask as the agent file says.
@@ -613,6 +628,8 @@ export interface AgentFileCatalogOptions {
   readonly skills?: AgentFileSkills | undefined;
   /** Where watcher and scan failures are reported. */
   readonly diagnose: (message: string, cause: unknown) => void;
+  /** Where the last editor of each revision is kept (COR-3421). Omit for one kept in memory. */
+  readonly definitionEditors?: DefinitionEditorStore | undefined;
   /**
    * Where the revision record of each file agent lives (COR-1584). The Bureau's key-value store
    * when it has one, so the revision survives a restart and is shared by every process on the
@@ -674,6 +691,17 @@ export interface AgentFileVersions {
 export interface AgentFileCatalog extends AgentFileWriter {
   /** The saved versions of the file agents (COR-1815). */
   readonly versions: AgentFileVersions;
+  /**
+   * COR-3421 — who last edited the file agent `id` as it is now, or its revision `revision` (which
+   * reads as unknown unless it was recorded for `hash`, when one is given).
+   */
+  editorOf(id: string, revision?: number, hash?: string): Promise<DefinitionEditor>;
+  /** COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`. */
+  recordRenamer(
+    id: string,
+    hash: string,
+    renamer: StoredDefinitionEditor | undefined,
+  ): Promise<void>;
   /** Every file in the directory that is an agent file, ready or invalid, by identifier. */
   list(): readonly AgentListing[];
   /**
@@ -1448,6 +1476,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           ...(options.approvalSecret === undefined
             ? {}
             : { approvalSecret: options.approvalSecret }),
+          ...(options.approvalNow === undefined ? {} : { approvalNow: options.approvalNow }),
           ...(options.secretResolver === undefined
             ? {}
             : { secretResolver: options.secretResolver }),
@@ -1983,6 +2012,59 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return entries.find((candidate) => candidate.id === id);
   }
 
+  const editors =
+    options.definitionEditors ??
+    createDefinitionEditorStore(textValueStore(new MemoryStorage()), options.diagnose);
+  /** The editors of files that went, dropped before any later write records one. */
+  let forgetting: Promise<void> = Promise.resolve();
+
+  /** COR-3421 — records who saved the revision the catalog now has for the file at `hash`. */
+  async function recordEditor(
+    id: string,
+    hash: string,
+    editor: StoredDefinitionEditor | undefined,
+    onlyRevision?: number,
+  ): Promise<void> {
+    await forgetting;
+    try {
+      const entry = directoryWatcher.entries().get(id);
+      const record = await revisions.read(id);
+      // A file another hand changed since, or whose revision was not recorded, is nobody's.
+      if (entry?.hash !== hash || record?.hash !== (entry.identity ?? entry.hash)) return;
+      if (onlyRevision !== undefined && record.revision !== onlyRevision) return;
+      const key = definitionEditorKey('agent', id, record.revision);
+      await editors.record(key, record.hash, editor);
+    } catch (error) {
+      options.diagnose(`Could not record who saved agent file "${id}".`, error);
+    }
+  }
+
+  /** Removes the editor of `id`'s current revision, and answers how to put it back. */
+  async function forgetEditor(id: string): Promise<() => Promise<void>> {
+    const record = await revisions.read(id);
+    if (record === undefined) return async () => {};
+    const key = definitionEditorKey('agent', id, record.revision);
+    const editor = await editors.read(key, record.hash);
+    await editors.forget(key);
+    return () => editors.record(key, record.hash, editor);
+  }
+
+  async function forgetRemoved(earlier: Promise<void>, id: string): Promise<void> {
+    await earlier;
+    try {
+      if ((await readFresh(id)) === undefined) await forgetEditor(id);
+    } catch (error) {
+      options.diagnose(`Could not forget who saved agent file "${id}".`, error);
+    }
+  }
+
+  // A file removed by hand passes no writer.
+  directoryWatcher.onChange((change) => {
+    for (const id of change.removed) {
+      forgetting = forgetRemoved(forgetting, id);
+    }
+  });
+
   const writer = createAgentFileWriter({
     source: options.source,
     read: readFresh,
@@ -2013,6 +2095,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         await store.finishSourceWrite(write);
       };
     },
+    recordEditor: (id, hash, savedBy) => recordEditor(id, hash, editorOfActor(savedBy)),
+    forgetEditor,
     async reclaimRetirementMarker(id) {
       const source = await readFresh(id);
       if (source === undefined || source.problem !== undefined) return undefined;
@@ -2069,6 +2153,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     list: (id) => versionStore.list(id),
 
     async restore(id, revision, restoreOptions) {
+      // Read before the first await: the caller owns `restoreOptions`.
+      const { expectedHash, savedBy } = restoreOptions;
       const version = await versionStore.read(id, revision);
       if (version === undefined) {
         throw new AgentFileError(
@@ -2076,13 +2162,46 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           `Agent "${id}" has no stored version ${revision}.`,
         );
       }
-      return writer.update(id, agentFileInputOf(version.definition), restoreOptions);
+      return writer.update(id, agentFileInputOf(version.definition), { expectedHash, savedBy });
     },
   };
 
   return {
     ...writer,
     versions,
+
+    async editorOf(id, revision, hash) {
+      // A plugin's read-only file is the deployment's: it registered it, and nothing writes it.
+      const listed = directoryWatcher.entries().get(id);
+      if (listed !== undefined && pluginOfListing(id, listed.problem) !== undefined) {
+        return DEPLOYMENT_EDITOR;
+      }
+      if (revision !== undefined) {
+        const pinned = await editors.read(definitionEditorKey('agent', id, revision), hash);
+        return pinned ?? UNKNOWN_EDITOR;
+      }
+      // Settles a file or a reference document changed since the last scan.
+      await this.detail(id);
+      const entry = directoryWatcher.entries().get(id);
+      const record = await revisions.read(id);
+      if (entry?.hash === undefined || record?.hash !== (entry.identity ?? entry.hash)) {
+        return UNKNOWN_EDITOR;
+      }
+      const key = definitionEditorKey('agent', id, record.revision);
+      return (await editors.read(key, record.hash)) ?? UNKNOWN_EDITOR;
+    },
+
+    async recordRenamer(id, hash, renamer) {
+      // No renamer is not a writer who is nobody: a call that completed the same change first
+      // removed it after recording it. The identifier was never used before, so it has no other
+      // editor to clear.
+      if (renamer === undefined) return;
+      // The last scan may still hide the new identifier, from before the cutover.
+      await refresh();
+      // The publication is the identifier's first revision. A later one is another write's, even
+      // with the same content, and a late call must not take it.
+      await recordEditor(id, hash, renamer, 1);
+    },
 
     async publishRenameTarget(from, to, renameOptions) {
       // A deleted target can still own retained versions and pinned runs. It

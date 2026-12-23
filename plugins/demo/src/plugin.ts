@@ -43,6 +43,11 @@ export interface DemoPluginOptions {
    * Demo holds back exactly the agents the design names.
    */
   readonly agents?: readonly DemoAgentName[];
+  /**
+   * The clock `tool-runner`'s approvals are signed on, in epoch milliseconds: the one its Bureau
+   * judges their expiry by when it was given a `displayClock`. Omitted, the toolbox's own default.
+   */
+  readonly approvalNow?: () => number;
 }
 
 /**
@@ -75,9 +80,13 @@ export function createDemoPlugin(options: DemoPluginOptions = {}): PluginDescrip
         approvals,
       );
       return {
-        agents: createDemoAgents(approvalSecret, approvals, ledger, issueRefund).filter(
-          ({ name }) => provided === undefined || provided.has(name),
-        ),
+        agents: createDemoAgents(
+          approvalSecret,
+          approvals,
+          ledger,
+          issueRefund,
+          options.approvalNow,
+        ).filter(({ name }) => provided === undefined || provided.has(name)),
         tools: [createLookupOrderTool(), issueRefund],
         releases: [
           {

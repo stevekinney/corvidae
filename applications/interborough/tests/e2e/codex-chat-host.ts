@@ -1,5 +1,5 @@
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts';
 
 import { startHost } from '~/src/host/host.ts';
+
+import { captureDisplayClock, createCodexHostHome } from './capture-host-clock.ts';
 
 const APP_SERVER = new URL(
   '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts',
@@ -19,11 +21,17 @@ function shellLiteral(value: string): string {
 
 /** A dedicated host exercises the real binary discovery, model catalog and Bureau runner. */
 export async function startCodexChatHost(buildDirectory: string, reconnectable = false) {
-  const home = await mkdtemp(join(process.platform === 'darwin' ? '/tmp' : tmpdir(), 'codex-e2e-'));
+  const home = await createCodexHostHome(
+    process.platform === 'darwin' ? '/tmp' : tmpdir(),
+    reconnectable,
+  );
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');
+  // In a capture the chat's times hold still, across a restart too; otherwise there is no such clock.
+  const displayClock = captureDisplayClock();
   const openHost = (port: number) =>
     startHost({
+      ...(displayClock === undefined ? {} : { displayClock }),
       environment: { INTERBOROUGH_HOME: home },
       buildDirectory,
       port,

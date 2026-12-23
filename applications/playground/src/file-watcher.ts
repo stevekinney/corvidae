@@ -1,17 +1,33 @@
-import { existsSync, watch, type FSWatcher } from 'node:fs';
-import { basename, dirname, join, posix, relative } from 'node:path';
+import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
+import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
-import { resetProject } from './analyze.ts';
+import {
+  ARCHETYPES_DIRECTORY,
+  GUIDANCE_DOCUMENT_PATHS,
+} from '@lostgradient/component-tooling/scripts/generate-guidance.ts';
+import { DECISIONS_LEDGER_PATH } from '@lostgradient/component-tooling/scripts/lib/decisions-ledger.ts';
+import { tokenProducerOutputs } from '@lostgradient/component-tooling/scripts/lib/producer-inputs.ts';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
-import { componentSources, resetComponentExportNames } from './component-sources.ts';
+import {
+  CINDER_COMPONENT_SOURCE,
+  componentSources,
+  resetComponentExportNames,
+} from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
-import { clearFixtureBundleCaches } from './fixture-bundle.ts';
+import { clearFixtureBundleCaches, invalidateFixtureBundlesForExamples } from './fixture-bundle.ts';
 import { clearManifestCaches } from './manifest-cache.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
-import { getRebuildGeneration, incrementRebuildGeneration } from './rebuild-generation.ts';
-import { triggerReload } from './sse-broadcast.ts';
-import { invalidateThemeBuilderBundles } from './theme-builder-bundle.ts';
+import {
+  getRebuildGeneration,
+  incrementDocumentGeneration,
+  incrementRebuildGeneration,
+} from './rebuild-generation.ts';
+import { reportRefreshError, triggerReload } from './sse-broadcast.ts';
+import {
+  invalidateThemeBuilderBundles,
+  invalidateThemeBuilderBundlesForExamples,
+} from './theme-builder-bundle.ts';
 
 /**
  * The blast radius of a watched change, computed once per debounce window.
@@ -53,6 +69,122 @@ let pendingShellChanged = false;
 let pendingComponentsChanged = false;
 /** Example component names (kebab) touched in the current debounce window. */
 const pendingExampleNames = new Set<string>();
+const pendingPaths = new Set<string>();
+let pendingUnknownChange = false;
+type InvalidatedChange = { paths: ReadonlySet<string>; unknown: boolean };
+export type ViewChange = InvalidatedChange & { tokenChanged: boolean };
+const tokenRoot = join(REPOSITORY_ROOT, 'components/tokens');
+const tokenSources = join(tokenRoot, 'src/tokens');
+const tokenOutputs = new Set(tokenProducerOutputs(tokenRoot));
+const cinderRoot = (): string =>
+  componentSources().find((source) => source.id === CINDER_COMPONENT_SOURCE.id)?.packageRoot ??
+  CINDER_COMPONENT_SOURCE.packageRoot;
+const guidanceFiles = (): string[] =>
+  Object.values(GUIDANCE_DOCUMENT_PATHS).map((path) => join(cinderRoot(), path));
+const archetypesRoot = (): string => join(cinderRoot(), ARCHETYPES_DIRECTORY);
+const decisionsPath = join(REPOSITORY_ROOT, DECISIONS_LEDGER_PATH);
+function inside(root: string, path: string): boolean {
+  const candidate = relative(root, path);
+  return candidate !== '..' && !candidate.startsWith('../') && !candidate.startsWith('..\\');
+}
+export function isTokenSource(path: string): boolean {
+  return (
+    inside(tokenSources, path) &&
+    path.endsWith('.json') &&
+    !tokenOutputs.has(path) &&
+    !basename(path).startsWith('.')
+  );
+}
+export function isGuidanceSource(path: string): boolean {
+  return guidanceFiles().includes(path) || inside(archetypesRoot(), path);
+}
+export function isDecisionsSource(path: string): boolean {
+  return path === decisionsPath;
+}
+type StagedDocuments = { publish: () => Promise<void> | undefined; discard: () => Promise<void> };
+let refreshViews:
+  | ((
+      change: ViewChange,
+      generation: number,
+      requiresDocumentBuild: boolean,
+    ) => Promise<StagedDocuments | void>)
+  | null = null;
+let refresherRevision = 0;
+const unsettledPaths = new Set<string>();
+let unsettledUnknown = false;
+let unsettledDocumentChange = false;
+const activeRefreshes = new Set<Promise<void>>();
+const typeSourceSnapshots = new Map<string, string>();
+let canUpdateExampleMetadata: ((path: string, source: string) => boolean) | undefined;
+
+export function setExampleMetadataCheck(
+  check: ((path: string, source: string) => boolean) | undefined,
+): void {
+  canUpdateExampleMetadata = check;
+}
+const typeTranspiler = new Bun.Transpiler({ loader: 'ts', minifyWhitespace: true });
+
+/** Seed pre-edit source bytes so removing a runtime export is never mistaken for a type-only edit. */
+export function seedTypeSourceSnapshots(paths: Iterable<string>): void {
+  typeSourceSnapshots.clear();
+  for (const path of paths) {
+    if (!path.endsWith('.types.ts')) continue;
+    try {
+      typeSourceSnapshots.set(path, readFileSync(path, 'utf8'));
+    } catch {
+      /* Unknown files force a rebuild. */
+    }
+  }
+}
+
+function preservesDocumentBuild(change: InvalidatedChange): boolean {
+  if (change.unknown) {
+    typeSourceSnapshots.clear();
+    return false;
+  }
+  let equivalent = change.paths.size > 0;
+  for (const path of change.paths) {
+    if (isGuidanceSource(path) || isDecisionsSource(path)) continue;
+    if (path.endsWith('.example.svelte')) {
+      try {
+        const current = readFileSync(path, 'utf8');
+        if (!canUpdateExampleMetadata?.(path, current)) equivalent = false;
+      } catch {
+        equivalent = false;
+      }
+      continue;
+    }
+    if (!path.endsWith('.types.ts')) {
+      equivalent = false;
+      continue;
+    }
+    const previous = typeSourceSnapshots.get(path);
+    try {
+      const current = readFileSync(path, 'utf8');
+      typeSourceSnapshots.set(path, current);
+      if (
+        previous === undefined ||
+        typeTranspiler.transformSync(previous) !== typeTranspiler.transformSync(current)
+      )
+        equivalent = false;
+    } catch {
+      typeSourceSnapshots.delete(path);
+      equivalent = false;
+    }
+  }
+  return equivalent;
+}
+
+export function setViewRefresher(refresher: typeof refreshViews): void {
+  refreshViews = refresher;
+  refresherRevision += 1;
+  if (refresher === null) {
+    unsettledPaths.clear();
+    unsettledUnknown = false;
+    unsettledDocumentChange = false;
+    typeSourceSnapshots.clear();
+  }
+}
 
 /** True while a debounced invalidation is still pending. */
 export function hasPendingRebuild(): boolean {
@@ -66,29 +198,85 @@ export function hasPendingRebuild(): boolean {
  * (OR the booleans, union the example names) so the final invalidation
  * reflects everything touched during the window, not just the last call.
  */
-export function scheduleRebuild(scope: ChangeScope): void {
+export function scheduleRebuild(scope: ChangeScope, watchedPath?: string): void {
+  if (watchedPath === undefined) pendingUnknownChange = true;
+  else pendingPaths.add(resolve(watchedPath));
   if (scope.kind === 'shell') pendingShellChanged = true;
   else if (scope.kind === 'components') pendingComponentsChanged = true;
   else for (const name of scope.names) pendingExampleNames.add(name);
 
   if (rebuildDebounceTimer !== null) clearTimeout(rebuildDebounceTimer);
-  rebuildDebouncePromise ??= new Promise<void>((resolve) => {
-    settleRebuildDebounce = resolve;
+  rebuildDebouncePromise ??= new Promise<void>((_resolve) => {
+    settleRebuildDebounce = _resolve;
   });
   rebuildDebounceTimer = setTimeout(() => {
     rebuildDebounceTimer = null;
     const shellChanged = pendingShellChanged;
     const componentsChanged = pendingComponentsChanged;
     const exampleNames = new Set(pendingExampleNames);
+    const change = { paths: new Set(pendingPaths), unknown: pendingUnknownChange };
     pendingShellChanged = false;
     pendingComponentsChanged = false;
     pendingExampleNames.clear();
+    pendingPaths.clear();
+    pendingUnknownChange = false;
 
-    if (shellChanged) invalidateCachesForChange({ kind: 'shell' });
-    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' });
+    const preserveDocuments = preservesDocumentBuild(change);
+    unsettledDocumentChange ||= !preserveDocuments;
+    if (shellChanged) invalidateCachesForChange({ kind: 'shell' }, true);
+    else if (componentsChanged) invalidateCachesForChange({ kind: 'components' }, true);
     else if (exampleNames.size > 0) {
-      invalidateCachesForChange({ kind: 'examples', names: exampleNames });
+      invalidateCachesForChange({ kind: 'examples', names: exampleNames }, true);
     }
+    for (const changedPath of change.paths) unsettledPaths.add(changedPath);
+    unsettledUnknown ||= change.unknown;
+    const generation = getRebuildGeneration();
+    const snapshot: ViewChange = {
+      paths: new Set(unsettledPaths),
+      unknown: unsettledUnknown,
+      // An unnamed event can come from the token tree, including during a failed refresh.
+      tokenChanged: unsettledUnknown || [...unsettledPaths].some(isTokenSource),
+    };
+    const refresher = refreshViews;
+    const revision = refresherRevision;
+    const refresh = (async () => {
+      try {
+        const staged = await refresher?.(snapshot, generation, unsettledDocumentChange);
+        if (
+          revision === refresherRevision &&
+          generation === getRebuildGeneration() &&
+          !hasPendingRebuild()
+        ) {
+          unsettledPaths.clear();
+          unsettledUnknown = false;
+          const examplesOnly =
+            !snapshot.unknown &&
+            snapshot.paths.size > 0 &&
+            [...snapshot.paths].every((path) => path.endsWith('.example.svelte'));
+          if (examplesOnly) {
+            invalidateFixtureBundlesForExamples(snapshot.paths);
+            invalidateThemeBuilderBundlesForExamples(snapshot.paths);
+          } else invalidateDerivedBuilds();
+          if (unsettledDocumentChange || staged) incrementDocumentGeneration();
+          const retired = staged?.publish();
+          unsettledDocumentChange = false;
+          triggerReload(shellChanged || componentsChanged ? 'shell-reload' : 'reload');
+          await retired;
+        } else if (staged) {
+          await staged.discard();
+        }
+      } catch (error) {
+        console.error('[playground] Failed to refresh changed views:', error);
+        if (
+          revision === refresherRevision &&
+          generation === getRebuildGeneration() &&
+          !hasPendingRebuild()
+        )
+          reportRefreshError(error);
+      }
+    })();
+    activeRefreshes.add(refresh);
+    void refresh.finally(() => activeRefreshes.delete(refresh));
     settleRebuildDebounce?.();
     settleRebuildDebounce = null;
     rebuildDebouncePromise = null;
@@ -97,8 +285,13 @@ export function scheduleRebuild(scope: ChangeScope): void {
 
 /** Wait for pending invalidation, then return the settled rebuild generation. */
 export async function waitForPendingRebuild(): Promise<number> {
-  await rebuildDebouncePromise;
-  return getRebuildGeneration();
+  for (;;) {
+    await rebuildDebouncePromise;
+    await Promise.all(activeRefreshes);
+    if (rebuildDebouncePromise === null && activeRefreshes.size === 0) {
+      return getRebuildGeneration();
+    }
+  }
 }
 
 /**
@@ -119,25 +312,26 @@ export async function waitForPendingRebuild(): Promise<number> {
  * observe a half-invalidated cache — this is what makes it safe for route
  * handlers to read the cache maps directly with no additional coordination.
  */
-export function invalidateCachesForChange(scope: ChangeScope): void {
+export function invalidateCachesForChange(_scope: ChangeScope, preserveDocuments = false): void {
   // Bump first: a lazy build already in flight captured the OLD generation
   // and will skip publishing its entry-name pointer once it notices the
   // generation moved on (see `buildPageBundle` et al.), so it can't
   // republish a stale pointer after the clears below.
-  incrementRebuildGeneration();
+  incrementRebuildGeneration(preserveDocuments);
 
   // Component files may have been added, renamed, or removed — re-scan on
   // next request.
-  invalidateDiscoveryCache();
-  clearManifestCaches();
-  // `components.json` may have added a component or renamed an export.
-  resetComponentExportNames();
-  resetPlaygroundStylesheetBuilds();
-  // Dispose the shared ts-morph project so the next analyzeAll() rebuilds
-  // from fresh compiler state rather than reusing sources from before this
-  // change.
-  resetProject();
+  if (refreshViews === null) {
+    invalidateDiscoveryCache();
+    clearManifestCaches();
+    // `components.json` may have added a component or renamed an export.
+    resetComponentExportNames();
+  }
+  if (refreshViews === null) resetPlaygroundStylesheetBuilds();
+  if (refreshViews === null) invalidateDerivedBuilds();
+}
 
+function invalidateDerivedBuilds(): void {
   // Fixture builds are lazy (per-fixture) and were never part of the eager
   // sweep. Clear them unconditionally on every invalidation tier — rebuilding
   // one fixture on next request is cheap regardless of what changed.
@@ -156,8 +350,6 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
   // The theme builder bundles import both the shell sources and the examples, so every
   // tier of change can affect them. Rebuilding is lazy, on the next request.
   invalidateThemeBuilderBundles();
-
-  triggerReload(scope.kind === 'examples' ? 'reload' : 'shell-reload');
 }
 
 /**
@@ -201,7 +393,7 @@ export function classifyPackageSourceChange(
 /**
  * Classify a raw `fs.watch` filename reported for the playground `src` tree
  * (component-page.svelte, render-shell.ts, the shell-app/ directory,
- * analyze.ts, etc.) into a {@link ChangeScope}, or `null` when the change
+ * prepared-component-facts.ts, etc.) into a {@link ChangeScope}, or `null` when the change
  * should be ignored entirely.
  *
  * Excludes `.tmp-`-prefixed and dotfile paths (editor swap/lock files), `.test.ts`
@@ -211,7 +403,7 @@ export function classifyPackageSourceChange(
  * Shell-source changes (paths under `shell-app/` or to `render-shell.ts`)
  * use the 'shell' scope so the SSE event is `shell-reload` instead of
  * `reload`. Everything else under playground src (component-page.svelte, and
- * genuine server-logic files like discover.ts/analyze.ts) uses the
+ * genuine server-logic files like discover.ts) uses the
  * 'components' scope: for component-page.svelte that's the correct
  * footprint (it's embedded in every page bundle's generated entry, same as a
  * components-package change); for server-logic files it's redundant with
@@ -254,7 +446,7 @@ export function classifyPlaygroundSrcChange(rawFilename: string): ChangeScope | 
 export function watchMetadataFiles(
   watchPath: typeof watch,
   metadataPaths: readonly string[],
-  onChange: () => void,
+  onChange: (path?: string) => void,
 ): FSWatcher[] {
   const namesByDirectory = new Map<string, Set<string>>();
   for (const metadataPath of metadataPaths) {
@@ -273,7 +465,7 @@ export function watchMetadataFiles(
           // Normalized before the comparison: a Windows watcher reports `.\package.json`, and a
           // backend that reports a nested path (`src/package.json`) is not reporting this file.
           if (!filename || names.has(posix.normalize(filename.replaceAll('\\', '/')))) {
-            onChange();
+            onChange(filename ? resolve(directory, filename.replaceAll('\\', '/')) : undefined);
           }
         }),
       );
@@ -292,40 +484,58 @@ export function watchMetadataFiles(
  */
 export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
   const created: FSWatcher[] = [];
+  let sourceWatchers: FSWatcher[] = [];
+
+  function refreshSourceWatchers(): void {
+    const next: FSWatcher[] = [];
+    try {
+      // Components tree: source or shared-utility changes can affect any page
+      // bundle (see the `ChangeScope` doc comment for the verified
+      // cross-component-import / shared-utility fan-out), so this always uses
+      // the 'components' scope — which ALSO marks the shell stale (shell-app
+      // UI imports the full component barrel; see `ChangeScope`'s doc comment).
+      //
+      // A component's examples sit in that tree (`<component>/examples/`), so an edit to one
+      // classifies as the precise `examples` scope instead (see `classifyPackageSourceChange`).
+      // A source's components sit in its own package's `src` and, for Cinder, in the `src` of each
+      // family dependency core's manifest lists a component from: watch each of those trees. Its
+      // examples sit beside the components or, for Cinder, in the examples workspace's `src`.
+      for (const componentSource of componentSources()) {
+        const ownSource = join(componentSource.packageRoot, 'src');
+        const watched = new Map<string, string>();
+        const roots = new Set([
+          ...componentSource.componentRoots(),
+          ...componentSource.exampleRoots(),
+        ]);
+        for (const root of roots) {
+          const insideOwn = !relative(ownSource, root).startsWith('..');
+          const srcPath = insideOwn ? ownSource : dirname(root);
+          watched.set(srcPath, insideOwn ? relative(ownSource, root) : basename(root));
+        }
+        for (const [srcPath, componentsDirectory] of watched) {
+          next.push(
+            watchPath(srcPath, { recursive: true }, (_event, filename) => {
+              const scope = classifyPackageSourceChange(filename, componentsDirectory);
+              if (scope) scheduleRebuild(scope, filename ? resolve(srcPath, filename) : undefined);
+            }),
+          );
+        }
+      }
+    } catch (error) {
+      for (const watcher of next) watcher.close();
+      throw error;
+    }
+    for (const watcher of sourceWatchers) {
+      watcher.close();
+      const index = created.indexOf(watcher);
+      if (index !== -1) created.splice(index, 1);
+    }
+    sourceWatchers = next;
+    created.push(...next);
+  }
 
   try {
-    // Components tree: source or shared-utility changes can affect any page
-    // bundle (see the `ChangeScope` doc comment for the verified
-    // cross-component-import / shared-utility fan-out), so this always uses
-    // the 'components' scope — which ALSO marks the shell stale (shell-app
-    // UI imports the full component barrel; see `ChangeScope`'s doc comment).
-    //
-    // A component's examples sit in that tree (`<component>/examples/`), so an edit to one
-    // classifies as the precise `examples` scope instead (see `classifyPackageSourceChange`).
-    // A source's components sit in its own package's `src` and, for Cinder, in the `src` of each
-    // family dependency core's manifest lists a component from: watch each of those trees. Its
-    // examples sit beside the components or, for Cinder, in the examples workspace's `src`.
-    for (const componentSource of componentSources()) {
-      const ownSource = join(componentSource.packageRoot, 'src');
-      const watched = new Map<string, string>();
-      const roots = new Set([
-        ...componentSource.componentRoots(),
-        ...componentSource.exampleRoots(),
-      ]);
-      for (const root of roots) {
-        const insideOwn = !relative(ownSource, root).startsWith('..');
-        const srcPath = insideOwn ? ownSource : dirname(root);
-        watched.set(srcPath, insideOwn ? relative(ownSource, root) : basename(root));
-      }
-      for (const [srcPath, componentsDirectory] of watched) {
-        created.push(
-          watchPath(srcPath, { recursive: true }, (_event, filename) => {
-            const scope = classifyPackageSourceChange(filename, componentsDirectory);
-            if (scope) scheduleRebuild(scope);
-          }),
-        );
-      }
-    }
+    refreshSourceWatchers();
 
     // Markdown is a transitive dependency of the shell and page bundles, but
     // it is not one of the published component sources. Watch its source tree
@@ -334,8 +544,31 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     const markdownSourcePath = join(REPOSITORY_ROOT, 'packages', 'markdown', 'src');
     if (existsSync(markdownSourcePath)) {
       created.push(
-        watchPath(markdownSourcePath, { recursive: true }, () => {
-          scheduleRebuild({ kind: 'components' });
+        watchPath(markdownSourcePath, { recursive: true }, (_event, filename) => {
+          scheduleRebuild(
+            { kind: 'components' },
+            filename ? resolve(markdownSourcePath, filename) : undefined,
+          );
+        }),
+      );
+    }
+
+    if (existsSync(tokenSources)) {
+      created.push(
+        watchPath(tokenSources, { recursive: true }, (_event, filename) => {
+          const path = filename ? resolve(tokenSources, filename) : undefined;
+          if (path === undefined || isTokenSource(path))
+            scheduleRebuild({ kind: 'components' }, path);
+        }),
+      );
+    }
+    const archetypes = archetypesRoot();
+    if (existsSync(archetypes)) {
+      created.push(
+        watchPath(archetypes, { recursive: true }, (_event, filename) => {
+          const path = filename ? resolve(archetypes, filename) : undefined;
+          if (path === undefined || path.endsWith('.html'))
+            scheduleRebuild({ kind: 'components' }, path);
         }),
       );
     }
@@ -348,12 +581,23 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     created.push(
       ...watchMetadataFiles(
         watchPath,
-        componentSources().flatMap((componentSource) => [
-          join(componentSource.packageRoot, 'package.json'),
-          componentSource.manifestPath,
-        ]),
-        () => {
-          scheduleRebuild({ kind: 'components' });
+        [
+          ...componentSources().flatMap((componentSource) => [
+            join(componentSource.packageRoot, 'package.json'),
+            componentSource.manifestPath,
+          ]),
+          ...guidanceFiles(),
+          decisionsPath,
+        ],
+        (path) => {
+          if (path === undefined || path.endsWith('/package.json')) {
+            try {
+              refreshSourceWatchers();
+            } catch (error) {
+              reportRefreshError(error);
+            }
+          }
+          scheduleRebuild({ kind: 'components' }, path);
         },
       ),
     );
@@ -368,7 +612,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
           return;
         }
         const scope = classifyPlaygroundSrcChange(filename);
-        if (scope) scheduleRebuild(scope);
+        if (scope) scheduleRebuild(scope, resolve(playgroundSrcPath, filename));
       }),
     );
   } catch (error) {

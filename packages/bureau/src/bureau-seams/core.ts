@@ -36,6 +36,8 @@ import type { Bureau, BureauShutdownReport } from '../bureau-types/facade';
 import type { ContextDeletionReport } from '../bureau-types/contexts';
 import type { ServerFrame } from '../bureau-types/frames';
 import type { BureauEventMap } from '../events';
+import type { RunContributorStore } from '../run-contributors';
+import type { AgentContributors } from '../run-definition-contributors';
 import type {
   BureauSteeringGate,
   SteeringCommandAdmissionOutcome,
@@ -48,10 +50,12 @@ import type { ChildTopology } from '../child-topology';
 import type {
   CompletableEventTarget,
   HookRegistry,
+  RuntimeClock,
   RuntimeServices,
   RuntimeTimeoutHandle,
 } from '@lostgradient/lifecycle';
 import type { CreatedHooks } from '../hooks/create-hooks';
+import type { SavedAsks } from '../display-clock';
 import type { DurableEventHistory, DurableEventProducer } from '../durable-event-history';
 import type { FileAgentRuntime } from '../agent-file-runtime';
 import type { FireReviewFollower } from '../fire-review-follower';
@@ -85,6 +89,7 @@ import type {
   createCatalogSettlementTracker,
 } from '../catalog-run-settlement';
 import type { createChatContentPurge } from '../chat-content-purge';
+import type { DefinitionEditorStore } from '../definition-editor';
 import type { createChatSpendLedger } from '../chat-spend-ledger';
 import type { createChildTopologyStore } from '../child-topology-store';
 import type { createDiagnosticDispatcher, subscribeEventFeed } from '../bureau-event-forwarders.ts';
@@ -276,6 +281,12 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly ownsStore: boolean;
   /** The clock, timers and identifiers every seam uses. */
   readonly runtimeServices: RuntimeServices;
+  /** The display clock the host gave, when it gave one (`BureauOptions.displayClock`). */
+  readonly displayClock: RuntimeClock | undefined;
+  /** The clock of the times a person reads: `displayClock`, else `runtimeServices.clock`. */
+  readonly shownClock: RuntimeClock;
+  /** When the approvals restored from a saved chat were asked, on the runtime's clock. */
+  readonly savedAsks: SavedAsks;
   /** When construction started, on `runtimeServices.clock`. */
   readonly constructedAtMilliseconds: number;
   /** The run store. */
@@ -586,6 +597,12 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly tryAgents: ReturnType<typeof createTryAgents>;
   /** The flow controller, if configured. */
   readonly flowController: FlowController | undefined;
+  /** Who last edited each definition (COR-3421). */
+  readonly definitionEditors: DefinitionEditorStore;
+  /** Everyone who shaped each run (COR-3422). */
+  readonly runContributors: RunContributorStore;
+  /** The people the definition a run was resolved from names (COR-3422). */
+  readonly agentContributors: AgentContributors;
   /** The hook origins of schedules. */
   readonly scheduleHookOrigins: ReturnType<typeof createRunHookOrigins>['scheduleHookOrigins'];
   /** The run creation ledger, with a key-value store. */

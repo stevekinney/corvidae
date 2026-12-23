@@ -45,6 +45,8 @@ export async function buildProduction(options: {
   mode?: "development" | "production";
   /** Global CSS inputs to load as a single group before all route-local styles in production. */
   sharedStylesheets?: readonly string[];
+  /** Load styles exclusive to dynamic imports before their modules resolve in production. */
+  deferStylesheets?: boolean;
   /** Trusted application build plugins, applied only to browser inputs. */
   browserPlugins?: readonly Bun.BunPlugin[];
   /** Trusted application plugins for server inputs. */
@@ -66,6 +68,10 @@ export async function buildProduction(options: {
    * `"workers"` resolves packages to their Cloudflare Workers builds (`workerd`, `worker`).
    */
   runtime?: ServerRuntime;
+  /** Reuse Svelte compilation results across development generations. */
+  compileCache?: CompileCache;
+  /** Observe the source bytes used by each development compilation. */
+  observeComponentSource?: (target: "browser" | "server", path: string, source: string) => void;
   /**
    * Build the server half of a hot-updating session, as `velveteen dev` does. Components render
    * the markup a hot-updating browser bundle hydrates, documents link no stylesheets because that
@@ -124,6 +130,7 @@ export async function buildProduction(options: {
       basePath,
       transportModule,
       sharedStylesheets: options.sharedStylesheets,
+      deferStylesheets: options.deferStylesheets,
       browserPlugins: options.browserPlugins,
       serverPlugins: options.serverPlugins,
       optimizeImports: options.optimizeImports,
@@ -134,6 +141,8 @@ export async function buildProduction(options: {
       serverConditions: [...(options.serverConditions ?? [])],
       runtime: options.runtime ?? "bun",
       hotUpdates: options.hotUpdates,
+      compileCache: options.mode === "development" ? options.compileCache : undefined,
+      observeComponentSource: options.mode === "development" ? options.observeComponentSource : undefined,
     });
     await onBuildMetadata?.(result.metadata);
     return await publishProductionGeneration({

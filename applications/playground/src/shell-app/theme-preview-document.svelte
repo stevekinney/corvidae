@@ -5,14 +5,17 @@
    * the scenes the checks use, or every example of one component. An id that resolves to
    * nothing shows Everything rather than anything the lists do not name.
    */
-  import { tick } from 'svelte';
+  import { setContext, tick } from 'svelte';
 
+  import ChatPreview from './chat-preview.svelte';
   import Example from './theme-preview-example.svelte';
   import Everything, { EVERYTHING_EXAMPLES } from './theme-preview-everything.svelte';
   import {
     loadPreviewComponent,
     loadPreviewExample,
+    loadExampleDescriptions,
     previewComponentMatrix,
+    PREVIEW_EXAMPLE_VERSIONS,
   } from './theme-preview-examples.ts';
   import Matrix from './theme-preview-matrix.svelte';
   import { previewSelectionOrEverything } from './theme-preview-selection.ts';
@@ -22,8 +25,10 @@
     sceneId: string;
     /** Called once the selection's examples have loaded and the page shows them all. */
     onShown?: (() => void) | undefined;
+    exampleVersions: Readonly<Record<string, string>>;
   };
-  let { sceneId, onShown }: Props = $props();
+  let { sceneId, onShown, exampleVersions }: Props = $props();
+  setContext(PREVIEW_EXAMPLE_VERSIONS, () => exampleVersions);
 
   const selection = $derived(previewSelectionOrEverything(sceneId));
   const category = $derived(
@@ -53,6 +58,7 @@
     if (selection.kind === 'everything') return Object.values(EVERYTHING_EXAMPLES).flat();
     if (selection.kind === 'component') {
       const { name, scenarios } = selection.component;
+      if (name === 'chat') return EVERYTHING_EXAMPLES.chat;
       return scenarios.map((scenario) => `${name}/${scenario}`);
     }
     if (selection.id === 'foundations/specimens') return [];
@@ -64,10 +70,23 @@
   const matrix = $derived(
     selection.kind === 'component' ? previewComponentMatrix(selection.component.name) : null,
   );
+  const chatStates = $derived(
+    exampleIds.some((id) => id.startsWith('chat/'))
+      ? loadExampleDescriptions('chat').then((states) =>
+          states.toSorted((left, right) =>
+            left.scenario < right.scenario ? -1 : left.scenario > right.scenario ? 1 : 0,
+          ),
+        )
+      : Promise.resolve([]),
+  );
   // Settled, not all: an example that fails shows its own one-line problem in place.
   const loaded = $derived(
     Promise.allSettled([
-      ...exampleIds.map(loadPreviewExample),
+      ...exampleIds.map((id) => loadPreviewExample(id, exampleVersions[id])),
+      chatStates,
+      ...(selection.kind === 'component' && selection.component.name !== 'chat'
+        ? [loadExampleDescriptions(selection.component.name)]
+        : []),
       ...(matrix !== null && selection.kind === 'component'
         ? [loadPreviewComponent(selection.component.name)]
         : []),
@@ -76,12 +95,13 @@
 
   $effect(() => {
     const current = loaded;
+    const isEverything = selection.kind === 'everything';
     let live = true;
     void (async () => {
       await current;
       // After the examples' own blocks have drawn from the same loads.
       await tick();
-      if (live) onShown?.();
+      if (live && !isEverything) onShown?.();
     })();
     return () => {
       live = false;
@@ -89,16 +109,36 @@
   });
 </script>
 
+{#snippet chat(phase: 'picker' | 'composer' | 'conversation')}
+  {#await chatStates then states}
+    <ChatPreview examples={states}>
+      {#snippet children(scenario)}
+        {#if phase !== 'picker'}
+          <Example
+            id={`chat/${scenario}`}
+            prefix={`preview-chat-${scenario}`}
+            loading={phase === 'composer'}
+          />
+        {/if}
+      {/snippet}
+    </ChatPreview>
+  {:catch}
+    <p role="alert">Chat examples could not be loaded.</p>
+  {/await}
+{/snippet}
+
 <main class="stage" data-scene={selection.id} data-category={category}>
   {#await loaded}
     <p class="stage__loading" role="status">Loading the examples</p>
   {:then}
     {#if selection.kind === 'everything'}
       <h1 class="sr-only">Everything</h1>
-      <Everything />
+      <Everything {chat} {onShown} />
     {:else}
       <h1 class="scene-title">{selection.title}</h1>
-      {#if selection.kind === 'component'}
+      {#if selection.id === 'component:chat'}
+        {@render chat('conversation')}
+      {:else if selection.kind === 'component'}
         {#if matrix !== null}
           <Matrix
             name={selection.component.name}

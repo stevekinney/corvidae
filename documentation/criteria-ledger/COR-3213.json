@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3213",
+  "branch": "steve/cor-3213-budget-vectors",
+  "checkedAt": "41a40e1ca0298f6037f4bdef8b39c6b8d061d431",
+  "briefVersion": "7a0b7656c875",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3213 AC1",
+      "status": "met-on-branch",
+      "evidence": "18 vectors in packages/backchannel/src/__fixtures__/budget-transition-vectors-v1.json cover reserve, replay, identity conflict, stale revision, uncertainty, receipt-backed release, settlement, duplicate confirmation, overrun and late arrival. bun test packages/operative/src/mediated-budget.test.ts packages/operative/src/mediated-budget-vectors.test.ts passed 32 cases."
+    },
+    {
+      "id": "COR-3213 AC2",
+      "status": "met-on-branch",
+      "evidence": "Operative: the replay holds an uncertain reservation through a canceled repeat, cancel, expiry and time-out steps and releases offered on those claims, and every refused or rejected step writes no record. The refusal of those releases is the host receipt verifier's decision, supplied by the test. The hosted side was read, not executed."
+    },
+    {
+      "id": "COR-3213 AC3",
+      "status": "met-on-branch",
+      "evidence": "Every amount is parsed as a decimal string with a declared unit. The vector amounts-past-the-safe-integer-range settles 9007199254740992 of a 9007199254740993 hold, and a rounded expectation fails the replay. missing-usage-is-not-zero-usage rejects an absent debit and settles a zero one."
+    },
+    {
+      "id": "COR-3213 AC4",
+      "status": "met-on-branch",
+      "evidence": "The pull request body carries the crosswalk in four tables (acceptance rules, storage, hierarchy, provider trust) and the pass and divergence matrix."
+    }
+  ]
+}

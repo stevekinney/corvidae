@@ -1,5 +1,7 @@
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { BureauWorkflows } from '../workflow-runtime';
+import type { DefinitionEditor, DefinitionReference } from '../definition-editor';
+import type { RunContributors } from '../run-contributors';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { BureauWorkerDeployments } from '../worker-deployments';
 import type {
@@ -7,6 +9,7 @@ import type {
   EventObservableOptions,
   ObservableLike,
   Observer,
+  RuntimeClock,
   RuntimeServices,
   Subscription,
 } from '@lostgradient/lifecycle';
@@ -461,6 +464,8 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * the adapter too and not only the bureau.
    */
   readonly runtimeServices: RuntimeServices;
+  /** {@link BureauOptions.displayClock}, for an adapter that stamps what a person reads. */
+  readonly displayClock?: RuntimeClock | undefined;
   readonly memory: GovernedMemory | undefined;
   /**
    * The model namespace: the catalog the deployment offers (`catalog()`, `replace(rows)`), the
@@ -593,6 +598,32 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    *   without one, such as a deletion that bypassed Bureau, has no owner.
    */
   ownerOf(resource: OwnedResource): Promise<string | undefined>;
+
+  /**
+   * Who last edited a schedule, hook, agent or workflow definition (COR-3421): who last changed
+   * what it does or when it runs. For the host's own use; no transport carries it.
+   *
+   * With no `revision`, `workflowVersion` or `firedInput` it answers for the definition as it is
+   * now; with one, for that one, so a run can be asked about at the moment it starts. It answers
+   * `unknown` whenever it cannot be sure: a definition changed outside Bureau, one written before
+   * editors were recorded, or one that is not there.
+   */
+  editorOf(reference: DefinitionReference): Promise<DefinitionEditor>;
+
+  /**
+   * Everyone who shaped run `runId` (COR-3422): who started it, the last editors of the
+   * definitions it uses, everyone recorded on the run that started it, and whoever has since sent
+   * it input or a signal. For the host's own use; no transport carries it.
+   *
+   * It answers `{ known: false }` when it cannot be sure: no record, one that could not be written
+   * or read, one inherited from a record not yet written, more than 64 people, an editor nobody
+   * can name. A `person` here is a credential's principal and does not prove a human.
+   *
+   * Some changes are not recorded, so a caller must cover them before it relies on `known: true`:
+   * steering a session (`contexts.steer`), and calls a host relays straight to Weft (signal, bulk
+   * signal, start-or-signal, update). A review decision is not counted.
+   */
+  contributorsOf(runId: string): Promise<RunContributors>;
 
   /**
    * The durable Weft engine this bureau composed, or `undefined` when none is composed. It is the

@@ -16,6 +16,16 @@
  */
 
 import type { BackendDescriptor } from '@lostgradient/operative';
+import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import {
+  createDefinitionEditorStore,
+  type DefinitionEditor,
+  type DefinitionEditorStore,
+  definitionEditorKey,
+  DEPLOYMENT_EDITOR,
+  editorOfActor,
+  UNKNOWN_EDITOR,
+} from './definition-editor';
 
 import {
   type AgentContributions,
@@ -71,6 +81,17 @@ export interface CodeAgentOverrides {
     overrides: AgentOverrides,
     options: { readonly expectedHash: string } & AgentFileSaveOptions,
   ): Promise<AgentOverrideWriteResult>;
+  /**
+   * COR-3421 — who last edited code agent `id`, or its override version `version`; `undefined`
+   * when `id` is not a code agent the catalog runs.
+   */
+  editorOf(id: string, version?: number, hash?: string): Promise<DefinitionEditor | undefined>;
+  /**
+   * COR-3422 — who saved each version of code agent `id` whose overrides hash `hash`, which is what
+   * a run pins: a revert repeats a hash, and the exact version cannot be told. `undefined` for any
+   * other agent.
+   */
+  editorsOfHash(id: string, hash: string): Promise<readonly DefinitionEditor[] | undefined>;
   /** The saved versions of code agent `id`, newest first; empty for any other identifier. */
   versions(id: string): Promise<readonly AgentOverrideVersionRecord[]>;
   /**
@@ -136,6 +157,8 @@ export interface CodeAgentOverridesOptions {
    * (COR-2118). Omitted, no configuration is checked, as no guardrail resolves.
    */
   readonly contributions?: AgentContributions | undefined;
+  /** Where the last editor of each version is kept (COR-3421). Omit for one kept in memory. */
+  readonly definitionEditors?: DefinitionEditorStore | undefined;
 }
 
 function refused(
@@ -423,15 +446,67 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     owner: ownerOrLocal(undefined),
   });
 
+  const editors =
+    options.definitionEditors ??
+    createDefinitionEditorStore(textValueStore(new MemoryStorage()), () => {});
+  const editorKeyOf = (id: string, version: number): string =>
+    definitionEditorKey('override', id, version);
+
+  /** COR-3421 — a save that made a version names its saver; one that changed nothing, nobody new. */
+  async function savingWithEditor(
+    id: string,
+    { expectedHash, savedBy }: { readonly expectedHash: string } & AgentFileSaveOptions,
+    save: () => Promise<AgentOverrideWriteResult>,
+  ): Promise<AgentOverrideWriteResult> {
+    const result = await save();
+    if (result.version !== null && result.hash !== expectedHash) {
+      const key = editorKeyOf(id, result.version);
+      await editors.record(key, result.hash, editorOfActor(savedBy));
+    }
+    return result;
+  }
+
   return {
     isCodeAgent,
     async get(id) {
       return isCodeAgent(id) ? store.current(id) : undefined;
     },
+    async editorOf(id, version, hash) {
+      if (!isCodeAgent(id)) return undefined;
+      if (version !== undefined) {
+        return (await editors.read(editorKeyOf(id, version), hash)) ?? UNKNOWN_EDITOR;
+      }
+      const state = await store.current(id);
+      // An agent nobody has changed is the host's code and its plugins'.
+      if (state.version === null) return DEPLOYMENT_EDITOR;
+      return (await editors.read(editorKeyOf(id, state.version), state.hash)) ?? UNKNOWN_EDITOR;
+    },
+    async editorsOfHash(id, hash) {
+      if (!isCodeAgent(id)) return undefined;
+      // The oldest versions are the ones removed, so the version a run was resolved from, the
+      // newest then, is among these.
+      const listed = await store.list(id);
+      const matching = listed.filter((record) => record.hash === hash);
+      if (matching.length === 0) {
+        // The host's own code and its plugins', when the overrides are none and no save made them:
+        // which only a history with nothing removed can say.
+        const unsaved = hash === hashAgentOverrides({}) && (await store.history(id)) !== undefined;
+        return [unsaved ? DEPLOYMENT_EDITOR : UNKNOWN_EDITOR];
+      }
+      return Promise.all(
+        matching.map(
+          async (record) =>
+            (await editors.read(editorKeyOf(id, record.version), hash)) ?? UNKNOWN_EDITOR,
+        ),
+      );
+    },
     async save(id, overrides, writeOptions) {
+      // Read before the first await: the caller owns `writeOptions`.
+      const saveOptions = saveOptionsOf(writeOptions);
+      const writer = { expectedHash: saveOptions.expectedHash, savedBy: writeOptions.savedBy };
       const checked = check(id, overrides);
       return writing(id, async () => ({
-        result: await store.save(id, checked, saveOptionsOf(writeOptions)),
+        result: await savingWithEditor(id, writer, () => store.save(id, checked, saveOptions)),
         overrides: checked,
       }));
     },
@@ -439,13 +514,15 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
       return isCodeAgent(id) ? store.list(id) : [];
     },
     async restore(id, version, writeOptions) {
+      const saveOptions = saveOptionsOf(writeOptions);
+      const writer = { expectedHash: saveOptions.expectedHash, savedBy: writeOptions.savedBy };
       requireOverridable(id);
       const versions = await store.list(id);
       const restored = versions.find((record) => record.version === version);
       // Checked again: a tool or model a version named may have gone from the deployment since.
       if (restored !== undefined) check(id, restored.overrides);
       return writing(id, async () => ({
-        result: await store.restore(id, version, saveOptionsOf(writeOptions)),
+        result: await savingWithEditor(id, writer, () => store.restore(id, version, saveOptions)),
         overrides: restored?.overrides ?? {},
       }));
     },

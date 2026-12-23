@@ -450,8 +450,10 @@ export class ThemeBuilderCore {
     edit?: DraftEdit;
     state?: EditableState;
     inputKey?: string;
+    isCurrent?: () => boolean;
   }): Promise<CommitOutcome> {
     return this.#serialized(async () => {
+      if (spec.isCurrent?.() === false) return { ok: false, message: SUPERSEDED, path: null };
       const entry = this.active;
       if (entry === null) return { ok: false, message: 'No theme is open.', path: null };
       const { draft } = entry;
@@ -479,7 +481,7 @@ export class ThemeBuilderCore {
         spec.label,
         editableState(result.draft.envelope),
       );
-      return this.#install(entry, result.draft, history, spec.label);
+      return this.#install(entry, result.draft, history, spec.label, spec.isCurrent);
     });
   }
 
@@ -488,6 +490,7 @@ export class ThemeBuilderCore {
     draft: ThemeDraft,
     history: ThemeHistory,
     label: string,
+    isCurrent?: () => boolean,
   ): Promise<CommitOutcome> {
     // Check the edit in the context the preview is heading to. A context switch made while the
     // check runs supersedes its request; the edit is still valid, so check it again in the
@@ -501,9 +504,11 @@ export class ThemeBuilderCore {
       !this.stopped &&
       this.active?.draft.envelope.id === entry.draft.envelope.id
     ) {
+      if (isCurrent?.() === false) break;
       context = this.workbench.requestedContext;
       values = await this.#valuesFor(draft.envelope, draft.revision, context);
     }
+    if (isCurrent?.() === false) return { ok: false, message: SUPERSEDED, path: null };
     if (!values.ok) {
       this.rejection = { message: values.message, path: values.path };
       return { ok: false, message: values.message, path: values.path };

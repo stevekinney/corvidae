@@ -9,6 +9,7 @@ import {
   collectExtensionOrigins,
   collectGroups,
   collectTokens,
+  hasGroupExtension,
   isObject,
   isToken,
   isTokenGroup,
@@ -38,12 +39,15 @@ export function mergeAndExpandExtends(
   lookupDocuments: TokenDocument[] = documents,
   sourceByDocument?: ReadonlyMap<object, string>,
 ): TokenDocument {
+  // Source lookup also validates the documents when inheritance is absent.
   const extensionOrigins: ExtensionOrigins | undefined = sourceByDocument
     ? new WeakMap()
     : undefined;
-  if (extensionOrigins)
+  if (sourceByDocument && extensionOrigins)
     for (const document of new Set([...lookupDocuments, ...documents]))
-      collectExtensionOrigins(document, '', sourceByDocument?.get(document), extensionOrigins);
+      collectExtensionOrigins(document, '', sourceByDocument.get(document), extensionOrigins);
+  // A lookup stack can contribute members only through an authored extension.
+  if (!documents.some(hasGroupExtension)) return mergeDocuments(documents);
   const merged = mergeDocuments(documents, extensionOrigins);
   const groups = new Map<string, TokenGroup>();
   const lookupGroups = new Map<string, TokenGroup>();
@@ -96,15 +100,19 @@ function buildTokenIndex(documents: TokenDocument[]): {
   return { tokens, rawRefs, rootTokenPaths, groups };
 }
 
-/** Resolves group inheritance, whole-token aliases, and property-level aliases. */
-export function resolveDocuments(documents: TokenDocument[]): Record<string, DesignToken> {
+/** Resolve the private index once. Validation only reads it and needs no detached output copy. */
+export function resolvedTokenIndex(documents: TokenDocument[]): ReadonlyMap<string, DesignToken> {
   const { tokens, rawRefs, rootTokenPaths, groups } = buildTokenIndex(documents);
   const completed = new Set<string>();
-  const resolved: Record<string, DesignToken> = Object.create(null);
   for (const path of tokens.keys())
-    resolved[path] = clone(
-      resolveToken(path, tokens, rawRefs, rootTokenPaths, new Set(), groups, completed),
-    );
+    resolveToken(path, tokens, rawRefs, rootTokenPaths, new Set(), groups, completed);
+  return tokens;
+}
+
+/** Resolves group inheritance, whole-token aliases, and property-level aliases. */
+export function resolveDocuments(documents: TokenDocument[]): Record<string, DesignToken> {
+  const resolved: Record<string, DesignToken> = Object.create(null);
+  for (const [path, token] of resolvedTokenIndex(documents)) resolved[path] = clone(token);
   return resolved;
 }
 
@@ -220,7 +228,8 @@ function mergeToken(base: DesignToken, override: DesignToken): DesignToken {
   // Every namespace the base declares survives, not just Cinder's: the format
   // requires unknown extension data to survive resolution, and an override has
   // no way to restate a namespace it knows nothing about.
-  const extensions: TokenExtensions = { ...clone(baseExtensions), ...clone(merged.$extensions) };
+  // Both inputs already belong to this merge. Only the maps we write need a new identity.
+  const extensions: TokenExtensions = { ...baseExtensions, ...merged.$extensions };
 
   const baseCinder = baseExtensions[CINDER_EXTENSION_NAMESPACE];
   if (isObject(baseCinder)) {
@@ -234,10 +243,10 @@ function mergeToken(base: DesignToken, override: DesignToken): DesignToken {
     // makes "absent" mean "no recipe" whether the override omitted the key or
     // the whole block.
     const overrideCinder = merged.$extensions?.[CINDER_EXTENSION_NAMESPACE];
-    const cinder: Record<string, unknown> = isObject(overrideCinder) ? clone(overrideCinder) : {};
+    const cinder: Record<string, unknown> = isObject(overrideCinder) ? overrideCinder : {};
     for (const key of INHERITED_EXTENSION_KEYS) {
       if (cinder[key] === undefined && baseCinder[key] !== undefined) {
-        cinder[key] = clone(baseCinder[key]);
+        cinder[key] = baseCinder[key];
       }
     }
     extensions[CINDER_EXTENSION_NAMESPACE] = cinder;

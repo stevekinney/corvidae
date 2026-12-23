@@ -2,8 +2,6 @@
 
 Dropdown select for choosing a single option from a predefined list: the platform `<select>` by default, or a drawn listbox (`presentation="listbox"`) when the options need descriptions, group headings, a check on the current one or a footer.
 
-Import `NativeSelect` from `@lostgradient/cinder` when the field always uses the platform picker. It shares Select’s native field, validation and value binding, and lets bundlers omit the custom listbox and its overlays.
-
 Option group headings follow Cinder’s [group label pattern](../../../../core/documentation/interface-guide.md#group-labels).
 
 ## Usage
@@ -22,6 +20,10 @@ Option group headings follow Cinder’s [group label pattern](../../../../core/d
 
 <Select id="plan" bind:value={plan} {options} label="Plan" />
 ```
+
+### Native presentation
+
+Import `NativeSelect` from `@lostgradient/cinder/native-select` when the field always uses the platform picker. It shares Select’s native field, validation and value binding, and lets bundlers omit the custom listbox, its overlays and their styles.
 
 ### Ghost variant
 
@@ -79,7 +81,7 @@ A `default` select stretches to fill its container. Set `width="auto"` to size i
 
 ## Appearance and the inline variant
 
-The native select never shows the browser's caret: it uses `appearance: none` and Cinder's masked chevron (18px, 12px from the end, with 40px of end padding), in every appearance. `appearance="filled"` draws an inset fill inside the 1px `--cinder-control-border` edge with a 12px radius, and under `data-density="comfortable"` a select with no `appearance` is filled and 48px tall; `appearance="outlined"` opts out. The ghost variant has no fill and ignores `appearance`; the inline variant is outlined unless `appearance="filled"`.
+The native select never shows the browser's caret: it uses `appearance: none` and Cinder's clipped chevron (18px, 12px from the end, with 40px of end padding), in every appearance. `appearance="filled"` draws an inset fill inside the 1px `--cinder-control-border` edge with a 12px radius, and under `data-density="comfortable"` a select with no `appearance` is filled and 48px tall; `appearance="outlined"` opts out. The ghost variant has no fill and ignores `appearance`; the inline variant is outlined unless `appearance="filled"`.
 
 `variant="inline"` is for a select inside a sentence. It takes the surrounding text size and weight, the `sm` height and an auto width, whatever `size` says. The field is an inline-level box, but it holds block-level children, so put it in a `div` or a flex row rather than a `p`:
 

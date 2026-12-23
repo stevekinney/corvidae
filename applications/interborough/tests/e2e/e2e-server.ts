@@ -83,7 +83,11 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
-import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
+import {
+  captureDisplayClock,
+  fixtureEngineClock,
+  sampleWorldSeedClock,
+} from './capture-host-clock.ts';
 import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
 import {
@@ -446,18 +450,21 @@ const showcaseStartup = trackStartupPromise(
     return started;
   }),
 );
+// In a capture the times this host shows in a chat hold still; otherwise it has no such clock.
+const hostDisplayClock = captureDisplayClock();
 const host = await startHost({
+  ...(hostDisplayClock === undefined ? {} : { displayClock: hostDisplayClock }),
   extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
   extraAgents: {
     agents: {
       ...createBarrierAgents(barrier),
       ...createEchoAgents(),
       ...createTextEchoAgents(),
-      ...createQuestionAgents(),
+      ...createQuestionAgents(hostDisplayClock?.now),
       ...createModelAgents(),
-      ...createRegenerationProofAgent(),
+      ...createRegenerationProofAgent(hostDisplayClock),
       ...createFailingAgents(),
-      [CODEX_DELEGATION_AGENT]: codexDelegationAgent(() => host.bureau, scratch),
+      [CODEX_DELEGATION_AGENT]: codexDelegationAgent(() => host.bureau, scratch, hostDisplayClock),
     },
     withBureauTools: {
       'workflow-revision': workflowRevisionAgent,
@@ -748,10 +755,12 @@ const secondaryResults = await Promise.allSettled([
         ['chat-owner-browser-key', 'chat-owner-browser-subject'],
         ['chat-reader-browser-key', 'chat-reader-browser-subject'],
       ]);
+      const displayClock = captureDisplayClock();
       let started: Host | undefined;
       try {
         started = await startHost({
           environment: { INTERBOROUGH_HOME: sharingHome },
+          ...(displayClock === undefined ? {} : { displayClock }),
           extraAgents: { agents: createTextEchoAgents() },
           port: E2E_CHAT_SHARING_PORT,
           buildDirectory,

@@ -1,9 +1,7 @@
 <script lang="ts" module>
   export const title = 'Composed input — context inheritance';
   export const description =
-    'Input inside FormField inherits aria-describedby and aria-invalid from context. ' +
-    'Partial override: Input has its own description; FormField provides the error. ' +
-    'Final aria-describedby joins both ids.';
+    'Input inside FormField inherits aria-describedby and aria-invalid from context. Partial override: Input has its own description; FormField provides the error. Final aria-describedby joins both ids.';
 </script>
 
 <script lang="ts">

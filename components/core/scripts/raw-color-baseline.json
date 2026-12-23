@@ -15,7 +15,7 @@
     "allowedCount": 1
   },
   {
-    "filePath": "src/components/select/select.css",
+    "filePath": "src/components/select/native-select.css",
     "colorClass": "oklch",
     "allowedCount": 1
   },

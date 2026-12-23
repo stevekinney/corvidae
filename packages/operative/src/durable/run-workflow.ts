@@ -1,8 +1,8 @@
-import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { upstreamFailureOf, workflow } from '@lostgradient/weft';
 import { Conversation, isConversation, type MultiModalContent } from 'conversationalist';
 
 import { appendAgentInput } from '../agent-input';
+import { runConversationEnvironment } from '../display-clock';
 import { type AgentRunErrorCode, type AgentRunErrorKind, toAgentRunError } from '../errors';
 import { RunErrorEvent } from '../events';
 import { retainSeededInput } from '../generated-media';
@@ -188,9 +188,10 @@ export function createRunWorkflow(
             ? seededOptions.conversation
             : // AB-321: forwards the resolved runtime into the seeded
               // Conversation's own environment seam.
-              new Conversation(seededOptions.conversation, {
-                runtime: seededOptions.runtime ?? createDefaultRuntimeServices(),
-              });
+              new Conversation(
+                seededOptions.conversation,
+                runConversationEnvironment(seededOptions),
+              );
           // Only a normal run appends `input.prompt` here; a scheduled fire's
           // prompt is already seeded into `options.conversation` by the resolver
           // (and ScheduledAgentRunInput has no `prompt` field), so appending again
@@ -523,9 +524,10 @@ export function createRunWorkflow(
               if (!handler) return { kind: 'noop' as const };
               // AB-321: forwards the resolved runtime — see the identical
               // per-step rehydration above.
-              const conversation = Conversation.from(snapshot, {
-                runtime: deps.options.runtime ?? createDefaultRuntimeServices(),
-              });
+              const conversation = Conversation.from(
+                snapshot,
+                runConversationEnvironment(deps.options),
+              );
               try {
                 // COR-716: the same derivation as `executeLoop`'s tail.
                 const media = await createStepMediaAdmission({

@@ -89,6 +89,8 @@ export class ThemeWorkbenchState {
   paletteOpen = $state(false);
   /** Whether an editor's Advanced section is open; it stays as chosen from token to token. */
   advancedOpen = $state(false);
+  /** Keep the dependent colors visible when the editor moves between the column and sheet. */
+  colorDependentsOpen = $state(false);
   /**
    * Whether a scale preset lists every value before applying; off, it applies at once (UX audit
    * B7). It stays as chosen from token to token and from spacing to radius.

@@ -23,5 +23,6 @@
     }
   ],
   "related": ["marquee", "image", "hero", "call-to-action", "grid"],
-  "rationale": "Nearest alternative: Marquee — an auto-scrolling strip, which this component deliberately never does; LogoCloud is static, so every logo is visible, linkable and readable at once."
+  "rationale": "Nearest alternative: Marquee — an auto-scrolling strip, which this component deliberately never does; LogoCloud is static, so every logo is visible, linkable and readable at once.",
+  "exampleOrder": ["row", "grid", "split"]
 }

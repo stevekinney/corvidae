@@ -17,7 +17,13 @@
     <strong>Acme</strong>
   {/snippet}
   {#snippet menuToggle(attrs)}
-    <Button {...attrs} variant="ghost" iconOnly label={mobileMenuOpen ? 'Close menu' : 'Open menu'}>
+    <Button
+      {...attrs}
+      variant="ghost"
+      quiet
+      iconOnly
+      label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+    >
       {#snippet leadingIcon()}
         {#if mobileMenuOpen}<X size={16} aria-hidden="true" />{:else}<Menu
             size={16}

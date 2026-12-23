@@ -12,7 +12,7 @@ Mount `ModalRegion` once in a context boundary and call `useModal().openModal` o
 
 <ModalRegion>
   {#snippet children()}
-    {@const modal = useModal()}
+    {const modal = useModal()}
     <Button
       onclick={() =>
         modal.confirm({

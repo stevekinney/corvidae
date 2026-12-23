@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Session row with independent actions';
   export const description =
-    'The full main body opens the session while Rename and Temporal Web remain sibling actions with their own Tab stops.';
+    'The full main body opens the session while Rename and Temporal Web remain sibling actions with their own Tab stops. The primary action is at least 44px tall on touch, including at condensed density. Pass meta unconditionally. An empty snippet takes no room.';
 </script>
 
 <script lang="ts">

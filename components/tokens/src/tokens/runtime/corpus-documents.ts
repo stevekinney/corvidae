@@ -3,7 +3,7 @@ import {
   validateModifierSetExpansionOrder,
   validateModifierTokenPaths,
 } from './corpus-validation.ts';
-import { resolveDocuments } from './resolve.ts';
+import { resolvedTokenIndex } from './resolve.ts';
 import {
   buildContextSourcesIndex,
   combinations,
@@ -159,8 +159,7 @@ function stackKey(documents: readonly object[]): string {
 function assertResolvedTokensValid(documents: TokenDocument[]): void {
   const key = stackKey(documents);
   if (validatedStacks.has(key)) return;
-  const resolved = resolveDocuments(documents);
-  for (const [path, token] of Object.entries(resolved)) validateResolvedToken(token, path);
+  for (const [path, token] of resolvedTokenIndex(documents)) validateResolvedToken(token, path);
   validatedStacks.add(key);
   if (validatedStacks.size > REMEMBERED_STACKS) {
     const oldest = validatedStacks.values().next().value;

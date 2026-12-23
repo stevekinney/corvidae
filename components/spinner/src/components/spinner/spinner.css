@@ -26,6 +26,9 @@
   }
 
   .cinder-spinner[data-cinder-variant='arc'] {
+    /* Only the circular track rotates. Contain the empty corners of the SVG's
+       rotated square so they cannot create scrollable overflow in a small slot. */
+    overflow: clip;
     border: 0;
     animation: none;
   }

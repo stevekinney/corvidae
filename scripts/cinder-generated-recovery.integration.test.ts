@@ -10,25 +10,20 @@ import {
   TOKENS_GENERATED_OUTPUTS,
 } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { HangGuardProgress, runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
-import { linkNodeModules } from './chef/text-guards.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 
 // Cinder's generated files are not tracked, so a fresh checkout has none. Interborough's build
-// entry, which the release build and the design-review capture call without Turbo, must regenerate
-// them. No CI lane takes that path cold: every browser shard reaches the build through Turbo, whose
-// cache restores Cinder's `metadata` outputs with fresh modification times first.
+// entry calls token preparation without Turbo. It must build both graphs without generating the
+// component catalog. Browser shards usually reach the build through Turbo instead.
 //
-// The other entry points that skip Turbo call the same `ensureCinderGenerated()`, so one cold
-// regeneration stands for them. What decides whether it regenerates (missing or stale outputs, and
-// reuse when they are fresh) is covered by `components/core/scripts/ensure-cinder-generated.slow
-// .test.ts` and `.integration.test.ts`, and `scripts/cinder-generated-consumers.test.ts` checks that
-// every Turbo task and root script reaching Cinder generates it first.
+// Full catalog recovery is covered separately by the Cinder recovery tests; the root consumer test
+// checks the Turbo dependencies for paths that consume it.
 //
 // The scenario runs in an isolated detached worktree of HEAD, never the shared checkout: another
 // test, a parallel Turbo task or another session reads the real files, and deleting them under it
 // would be a flake. The worktree has no generated files (they are untracked), which is the fresh
-// checkout under test. It borrows this checkout's installed `node_modules` rather than installing
-// its own, and is removed afterwards.
+// checkout under test. Install its own workspace links so imports resolve to the tokens generated
+// in this checkout, even when the parent checkout has never generated anything.
 
 const root = join(import.meta.dir, '..');
 const progress = new HangGuardProgress();
@@ -55,8 +50,8 @@ async function verifyRecovery(): Promise<void> {
   try {
     const added = await run(['git', 'worktree', 'add', '--detach', copy, 'HEAD'], root);
     if (added.code !== 0) return void (setup = added);
-    linkNodeModules(root, copy);
-    setup = { code: 0, output: '' };
+    setup = await run([process.execPath, 'install', '--frozen-lockfile'], copy);
+    if (setup.code !== 0) return;
     // Fresh checkout: nothing generated yet.
     freshMissing = missing();
     const output = join(scratch, 'build');
@@ -88,9 +83,9 @@ test('the isolated checkout is created with no generated files', () => {
   expect(freshMissing).toEqual([...TOKENS_GENERATED_OUTPUTS, ...CINDER_GENERATED_OUTPUTS]);
 });
 
-test("Interborough's build entry regenerates Cinder's files and builds", () => {
+test("Interborough's build entry generates only tokens and builds both document graphs", () => {
   rethrow(scenario);
   expect(buildResult?.code, buildResult?.output).toBe(0);
   expect(buildResult?.built).toBe(true);
-  expect(buildResult?.missing).toEqual([]);
+  expect(buildResult?.missing).toEqual(CINDER_GENERATED_OUTPUTS);
 });

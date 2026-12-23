@@ -1,8 +1,11 @@
 import type { BuildArtifact } from 'bun';
+import { existsSync, realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
 
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
+import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 import { repositoryRelativePath } from './playground-paths.ts';
 
 export const FIXTURE_BUNDLE_PUBLIC_PATH = '/fixture-bundle/';
@@ -17,6 +20,7 @@ export const PLAYGROUND_IMPORT_OPTIMIZATION = ['@lostgradient/cinder'];
 
 export const SHARED_BUILD_OPTIONS = {
   plugins: [
+    generatedFilesPlugin(liveGeneratedFiles),
     createSveltePlugin({
       css: 'injected',
       development: readEnvironmentConfiguration().nodeEnv !== 'production',
@@ -61,6 +65,42 @@ export const SHARED_BUILD_OPTIONS = {
 
 export const fixtureArtifactByPath = new Map<string, string>();
 export const fixtureBuildPromiseByKey = new Map<string, Promise<string | null>>();
+const UNKNOWN_BUILD_INPUT = '\0unknown-build-input';
+
+/** Record both the build's paths and their real paths for workspace symlinks. */
+export function buildInputPaths(metadata: Bun.BuildMetafile): Set<string> {
+  const result = new Set<string>();
+  for (const input of Object.keys(metadata.inputs)) {
+    const path = resolve(input);
+    result.add(path);
+    if (existsSync(path)) {
+      try {
+        result.add(realpathSync(path));
+      } catch {
+        result.add(UNKNOWN_BUILD_INPUT);
+      }
+    }
+  }
+  return result;
+}
+
+/** Missing files widen invalidation because their former symlink target is no longer knowable. */
+export function buildInputsAffected(
+  inputs: ReadonlySet<string>,
+  paths: ReadonlySet<string>,
+): boolean {
+  if (inputs.has(UNKNOWN_BUILD_INPUT)) return true;
+  for (const input of paths) {
+    const path = resolve(input);
+    if (!existsSync(path) || inputs.has(path)) return true;
+    try {
+      if (inputs.has(realpathSync(path))) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
 
 export type BuildGcCoordinator = {
   build<T>(task: () => Promise<T>): Promise<T>;

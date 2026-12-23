@@ -206,6 +206,33 @@ test("a new shared sheet precedes an existing layout and both are reused", async
   expect(result).toEqual({ value: "layout", count: 2 });
 });
 
+test("a feature opened later inserts its overrides before the shared theme", async () => {
+  const result = await page.evaluate(async () => {
+    const { signal } = new AbortController();
+    const reset = "data:text/css,html{--order:reset}";
+    const widget = "data:text/css,html{--order:widget}";
+    const theme = "data:text/css,html{--order:theme}";
+    await globalThis.ensureStylesheets([reset], signal, [widget, theme]);
+    await globalThis.ensureStylesheets([theme], signal);
+    const links = () =>
+      [
+        ...document.querySelectorAll<HTMLLinkElement>(
+          'link[href^="data:text/css,html"]',
+        ),
+      ].map((link) => link.href);
+    const initial = links();
+    await globalThis.ensureStylesheets([widget], signal, [theme]);
+    return {
+      initial: initial.join() === [reset, theme].join(),
+      ordered: links().join() === [reset, widget, theme].join(),
+      value: getComputedStyle(document.documentElement).getPropertyValue(
+        "--order",
+      ),
+    };
+  });
+  expect(result).toEqual({ initial: true, ordered: true, value: "theme" });
+});
+
 test("failed stylesheets are removed so a subsequent retry can start cleanly", async () => {
   await page.evaluate(async () => {
     const controller = new AbortController();

@@ -6,7 +6,7 @@
    * each item carries its canonical documentation URL as its value; selecting
    * one hands that URL to the single navigation seam.
    */
-  import { CommandItem, CommandPalette } from '@lostgradient/cinder';
+  import { Button, CommandItem, CommandPalette } from '@lostgradient/cinder';
   import { getNavigation, navigationContextKey } from '@lostgradient/velveteen/navigation';
   import { hasContext, tick } from 'svelte';
 
@@ -51,7 +51,7 @@
   bind:open
   bind:query
   label={COMPONENT_SEARCH_LABEL}
-  placeholder="Search components…"
+  placeholder="Button, Chat, Table…"
   triggerRef={returnFocusTo}
 >
   {#snippet items({ query })}
@@ -66,7 +66,18 @@
     {/each}
   {/snippet}
 
-  {#snippet empty()}
-    {COMPONENT_SEARCH_EMPTY_TEXT}
+  {#snippet empty({ clear })}
+    <div class="empty">
+      <span>{COMPONENT_SEARCH_EMPTY_TEXT}</span>
+      <Button variant="secondary" size="sm" label="Clear search" onclick={clear} />
+    </div>
   {/snippet}
 </CommandPalette>
+
+<style>
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--cinder-space-3);
+  }
+</style>

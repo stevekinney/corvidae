@@ -98,6 +98,7 @@
   let trailingElement = $state<HTMLDivElement | null>(null);
   let actionsMeasureElement = $state<HTMLDivElement | null>(null);
   let textFormattingChunkElement = $state<HTMLDivElement | null>(null);
+  let textFormattingMoreElement = $state<HTMLDivElement | null>(null);
   let linksChunkElement = $state<HTMLDivElement | null>(null);
   let listsChunkElement = $state<HTMLDivElement | null>(null);
   let blockOperationsChunkElement = $state<HTMLDivElement | null>(null);
@@ -110,6 +111,7 @@
     groups: {
       leading: leadingElement,
       'text-formatting': textFormattingChunkElement,
+      'text-formatting-more': textFormattingMoreElement,
       links: linksChunkElement,
       lists: listsChunkElement,
       'block-operations': blockOperationsChunkElement,
@@ -199,57 +201,80 @@
   </div>
 {/snippet}
 
-{#snippet textFormattingChunk()}
+{#snippet textFormattingButtons()}
+  <ToolbarButton
+    icon={Bold}
+    label="Bold"
+    shortcut={getShortcutDisplay('Mod-b')}
+    toggle
+    pressed={activeMarks.bold}
+    {disabled}
+    onclick={handleBold}
+    data-testid="toolbar-bold"
+  />
+  <ToolbarButton
+    icon={Italic}
+    label="Italic"
+    shortcut={getShortcutDisplay('Mod-i')}
+    toggle
+    pressed={activeMarks.italic}
+    {disabled}
+    onclick={handleItalic}
+    data-testid="toolbar-italic"
+  />
+{/snippet}
+
+{#snippet moreTextFormattingButtons()}
+  <!-- A part of the group that overflows before Bold and Italic do. `display: contents` keeps
+       its buttons laid out as the group's own. -->
   <div
-    class="toolbar-chunk"
-    data-toolbar-flex-group-id="text-formatting"
+    class="toolbar-group-part"
+    data-toolbar-flex-part="text-formatting-more"
     data-toolbar-instance-id={toolbarInstanceId}
-    bind:this={textFormattingChunkElement}
+    bind:this={textFormattingMoreElement}
   >
-    <ToolbarSeparator />
-    <div class="toolbar-group" role="group" aria-label="Text formatting">
-      <ToolbarButton
-        icon={Bold}
-        label="Bold"
-        shortcut={getShortcutDisplay('Mod-b')}
-        toggle
-        pressed={activeMarks.bold}
-        {disabled}
-        onclick={handleBold}
-        data-testid="toolbar-bold"
-      />
-      <ToolbarButton
-        icon={Italic}
-        label="Italic"
-        shortcut={getShortcutDisplay('Mod-i')}
-        toggle
-        pressed={activeMarks.italic}
-        {disabled}
-        onclick={handleItalic}
-        data-testid="toolbar-italic"
-      />
-      <ToolbarButton
-        icon={Code}
-        label="Inline Code"
-        shortcut={getShortcutDisplay('Mod-e')}
-        toggle
-        pressed={activeMarks.code}
-        {disabled}
-        onclick={handleCode}
-        data-testid="toolbar-code"
-      />
-      <ToolbarButton
-        icon={Strikethrough}
-        label="Strikethrough"
-        shortcut={getShortcutDisplay('Mod-Shift-s')}
-        toggle
-        pressed={activeMarks.strikethrough}
-        {disabled}
-        onclick={handleStrikethrough}
-        data-testid="toolbar-strikethrough"
-      />
-    </div>
+    <ToolbarButton
+      icon={Code}
+      label="Inline Code"
+      shortcut={getShortcutDisplay('Mod-e')}
+      toggle
+      pressed={activeMarks.code}
+      {disabled}
+      onclick={handleCode}
+      data-testid="toolbar-code"
+    />
+    <ToolbarButton
+      icon={Strikethrough}
+      label="Strikethrough"
+      shortcut={getShortcutDisplay('Mod-Shift-s')}
+      toggle
+      pressed={activeMarks.strikethrough}
+      {disabled}
+      onclick={handleStrikethrough}
+      data-testid="toolbar-strikethrough"
+    />
   </div>
+{/snippet}
+
+{#snippet textFormattingChunk(primary: boolean, more: boolean)}
+  {#if primary || more}
+    <div
+      class="toolbar-chunk"
+      data-toolbar-flex-group-id={primary ? 'text-formatting' : 'text-formatting-more'}
+      data-toolbar-instance-id={toolbarInstanceId}
+      bind:this={textFormattingChunkElement}
+    >
+      <ToolbarSeparator />
+      <div class="toolbar-group" role="group" aria-label="Text formatting">
+        {#if primary}
+          {@render textFormattingButtons()}
+        {/if}
+        {#if more}
+          {@render moreTextFormattingButtons()}
+        {/if}
+      </div>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet linksChunk()}
@@ -352,9 +377,10 @@
        `computeToolbarOverflow` says they fit. Each keeps its own
        `role="group"`/`aria-label` and leading separator whether it renders
        here or inside the popover below -- same snippet, different slot. -->
-  {#if !isOverflowing('text-formatting')}
-    {@render textFormattingChunk()}
-  {/if}
+  {@render textFormattingChunk(
+    !isOverflowing('text-formatting'),
+    !isOverflowing('text-formatting-more'),
+  )}
   {#if !isOverflowing('links')}
     {@render linksChunk()}
   {/if}
@@ -389,9 +415,10 @@
         {#if isOverflowing('leading')}
           {@render leadingChunk()}
         {/if}
-        {#if isOverflowing('text-formatting')}
-          {@render textFormattingChunk()}
-        {/if}
+        {@render textFormattingChunk(
+          isOverflowing('text-formatting'),
+          isOverflowing('text-formatting-more'),
+        )}
         {#if isOverflowing('links')}
           {@render linksChunk()}
         {/if}
@@ -463,6 +490,10 @@
     display: flex;
     align-items: center;
     gap: var(--cinder-space-0-5);
+  }
+
+  .toolbar-group-part {
+    display: contents;
   }
 
   .toolbar-leading,

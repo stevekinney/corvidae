@@ -199,7 +199,7 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
    */
   presentation?: ComboboxPresentation;
   /**
-   * Picker only: placeholder, and accessible name, of the search field in the open panel
+   * Picker only: persistent label and accessible name of the search field in the open panel
    * ("Search workflows").
    * @default "Search"
    */

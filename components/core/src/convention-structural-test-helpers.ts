@@ -1,6 +1,9 @@
 /** Structural and namespace convention collection for public components. */
 
-import { hasSubstantiveTest } from '@lostgradient/component-tooling/scripts/component-conventions-tests.ts';
+import {
+  delegatesClassMerging,
+  hasSubstantiveTest,
+} from '@lostgradient/component-tooling/scripts/component-conventions-tests.ts';
 import {
   cinderPackageRoots,
   componentsDirectoriesOf,
@@ -10,7 +13,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse } from 'svelte/compiler';
 import {
-  delegatesClassMerging,
   findPropsDeclaration,
   findPropsObjectPattern,
   findRestElementName,
@@ -239,7 +241,7 @@ function checkSourceRules(
 ): string[] {
   return [
     ...checkBindableArguments(source, file),
-    ...checkClassMerging(source, file, name, propsDeclaration),
+    ...checkClassMerging(source, file, name),
     ...checkOptionalSnippets(source, file),
     ...checkShapeB(source, file, ast, propsDeclaration),
   ];
@@ -258,16 +260,10 @@ function checkBindableArguments(source: string, file: string): string[] {
   return errors;
 }
 
-function checkClassMerging(
-  source: string,
-  file: string,
-  name: string,
-  propsDeclaration: unknown,
-): string[] {
+function checkClassMerging(source: string, file: string, name: string): string[] {
   if (NO_CLASS_MERGING_ALLOW_LIST.has(name) || source.includes('classNames(')) return [];
-  const restName = findRestElementName(findPropsObjectPattern(propsDeclaration));
   const directory = dirname(componentFilePath(file));
-  const delegates = delegatesClassMerging(source, restName, (sibling) =>
+  const delegates = delegatesClassMerging(source, (sibling) =>
     readFileSync(join(directory, sibling), 'utf-8'),
   );
   return delegates ? [] : [`${file}: must use classNames() for class merging`];

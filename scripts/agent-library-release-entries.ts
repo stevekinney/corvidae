@@ -13,6 +13,7 @@ import credentials from '../packages/credentials/package.json';
 import cryptography from '../packages/cryptography/package.json';
 import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
+import modelConnections from '../packages/model-connections/package.json';
 import operativeAnthropic from '../packages/operative-anthropic/package.json';
 import operativeOpenai from '../packages/operative-openai/package.json';
 import operativeOpenrouter from '../packages/operative-openrouter/package.json';
@@ -40,6 +41,7 @@ export const libraryManifests = {
   cryptography,
   hoard,
   mcp,
+  'model-connections': modelConnections,
   operative,
   'operative-anthropic': operativeAnthropic,
   'operative-openai': operativeOpenai,
@@ -72,6 +74,7 @@ export const releaseEntries = {
   credentials: credentials.exports,
   cryptography: cryptography.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
+  // `./worker-testing` imports neither, so a consumer can run it against its own host.
   backchannel: {
     '.': backchannel.exports['.'],
     './client': backchannel.exports['./client'],
@@ -80,12 +83,23 @@ export const releaseEntries = {
     './semantic-events': backchannel.exports['./semantic-events'],
     './semantic-events-v2': backchannel.exports['./semantic-events-v2'],
     './worker-contracts': backchannel.exports['./worker-contracts'],
+    './worker-testing': backchannel.exports['./worker-testing'],
+    './accounting': backchannel.exports['./accounting'],
+    './accounting-testing': backchannel.exports['./accounting-testing'],
   },
   // `./provider` is a Svelte component with a hand-written declaration, so the manifest's
   // condition object stays as it is.
   'backchannel-svelte': backchannelSvelte.exports,
   'backchannel-mcp': backchannelMcp.exports,
   mcp: mcp.exports,
+  // The `./testing` and `./credential-store/testing` entries stay in the workspace for now: an entry
+  // is easy to add later and breaking to remove.
+  'model-connections': {
+    '.': modelConnections.exports['.'],
+    './chatgpt-account': modelConnections.exports['./chatgpt-account'],
+    './credential-store': modelConnections.exports['./credential-store'],
+    './sign-in-store': modelConnections.exports['./sign-in-store'],
+  },
   // The settings packages publish every manifest entry. Their `./ui` entries are Svelte components
   // with hand-written declarations, so the condition objects stay as they are.
   'api-key-settings': apiKeySettings.exports,

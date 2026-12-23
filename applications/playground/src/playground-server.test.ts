@@ -31,12 +31,10 @@ import { discoverComponentDefinitions } from './discover.ts';
 import { classifyPlaygroundSrcChange } from './file-watcher.ts';
 import { loadFixtureFile } from './fixture-loader.ts';
 import {
-  PORT,
-  analyzeComponentDefinitions,
   createSharedDisposer,
   handleRequest,
-  mergeGeneratedSchemaMetadata,
-  readGeneratedComponentSchema,
+  PORT,
+  readComponentDefinitions,
 } from './playground-server.ts';
 import { advertiseLiveReload, triggerReload } from './sse-broadcast.ts';
 import {
@@ -107,10 +105,7 @@ if (!(await Bun.file(fixturePath).exists())) {
 }
 
 /*
- * Component manifests come from a ts-morph analysis cached for the life of the process, and a
- * package's first page pays for its source project. Analyze every component here, untimed,
- * through the same route the manifest tests exercise. Nothing in this file clears that cache
- * afterwards.
+ * Warm the prepared component manifests through the same route the manifest tests exercise.
  */
 const manifestWarmup = await handleRequest(req('/api/manifest'));
 if (!manifestWarmup.ok) {
@@ -808,101 +803,8 @@ describe('/api/manifest/:name', () => {
   });
 });
 
-describe('generated schema metadata', () => {
-  it('falls back when a generated schema disappears or is malformed during a read', async () => {
-    expect(
-      await readGeneratedComponentSchema({
-        exists: () => Promise.resolve(true),
-        json: () => Promise.reject(new SyntaxError('partial schema')),
-      }),
-    ).toBeNull();
-  });
-
-  it.each([null, 42, 'schema', []])(
-    'rejects a generated schema with the wrong root shape: %p',
-    async (value) => {
-      expect(
-        await readGeneratedComponentSchema({
-          exists: () => Promise.resolve(true),
-          json: () => Promise.resolve(value),
-        }),
-      ).toBeNull();
-    },
-  );
-
-  it.each([
-    { properties: null },
-    { properties: { value: null } },
-    { metadata: null },
-    { metadata: { unsupportedProps: {} } },
-    { metadata: { unsupportedProps: [null] } },
-    { metadata: { unsupportedProps: [{ name: 42 }] } },
-    { metadata: { unsupportedProps: [{ name: 'value', required: 'yes' }] } },
-    { metadata: { unsupportedProps: [{ name: 'value', reason: 42 }] } },
-  ])('rejects an invalid generated schema member shape: %p', async (value) => {
-    expect(
-      await readGeneratedComponentSchema({
-        exists: () => Promise.resolve(true),
-        json: () => Promise.resolve(value),
-      }),
-    ).toBeNull();
-  });
-
-  it('overlays defaults without adding private props or losing analyzer-owned bindability', () => {
-    const analyzedManifest: ComponentManifest = {
-      name: 'Input',
-      kebabName: 'input',
-      file: '/components/input/input.svelte',
-      importPath: 'example-package',
-      props: [
-        {
-          name: 'value',
-          control: { kind: 'text' },
-          bindable: true,
-          optional: true,
-        },
-      ],
-    };
-
-    const merged = mergeGeneratedSchemaMetadata(analyzedManifest, {
-      properties: {
-        value: { default: '' },
-        class: { default: 'schema-only-private-prop' },
-      },
-    });
-
-    expect(merged.props).toEqual([
-      {
-        name: 'value',
-        control: { kind: 'text' },
-        bindable: true,
-        optional: true,
-        defaultValue: '',
-      },
-    ]);
-  });
-
-  it('preserves schema metadata when no properties block is present', () => {
-    const analyzedManifest: ComponentManifest = {
-      name: 'Snippet',
-      kebabName: 'snippet',
-      file: '/components/snippet/snippet.svelte',
-      importPath: 'example-package',
-      props: [],
-    };
-
-    expect(
-      mergeGeneratedSchemaMetadata(analyzedManifest, {
-        metadata: {
-          unsupportedProps: [{ name: 'children', required: true, reason: 'function-or-snippet' }],
-        },
-      }).isCompound,
-    ).toBe(true);
-  });
-});
-
 describe('manifests analyzed in bulk', () => {
-  // `analyzeComponentDefinitions` is the bulk path: `getManifests` hands it every
+  // `readComponentDefinitions` is the bulk path: `getManifests` hands it every
   // discovered definition, a started server warms it, every `/api/manifest` route reads
   // it, and what it returns is published into the manifest caches that later
   // single-component reads (documentation, pages) hit first. These cases hand it the
@@ -910,7 +812,7 @@ describe('manifests analyzed in bulk', () => {
   // analyzer sees.
   async function analyzeBulk(...componentNames: string[]): Promise<ComponentManifest[]> {
     const definitions = await discoverComponentDefinitions();
-    return analyzeComponentDefinitions(
+    return readComponentDefinitions(
       componentNames.map((componentName) => {
         const definition = definitions.find((candidate) => candidate.name === componentName);
         if (definition === undefined) throw new Error(`no component named ${componentName}`);

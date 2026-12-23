@@ -69,6 +69,7 @@ import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgra
 import { type Tool, type ToolRequestContext } from 'armorer';
 import type { PluginHost } from '@lostgradient/interborough-plugin';
 import { shutdownThenRethrow } from './composition-failure';
+import { bureauClocks } from './display-clock';
 import {
   BUREAU_PLUGIN_NAME,
   validateBuiltInPluginOptions,
@@ -88,6 +89,7 @@ import {
   type AgentNames,
   createAgentCatalog,
   type CreateAgentCatalogOptions,
+  type AgentEditorRead,
 } from './agent-catalog';
 import { rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
@@ -253,6 +255,10 @@ import {
 import { createTaskResync, type TaskResync } from './task-resync';
 import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
+import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
+import type { CodeAgentOverrides } from './code-agent-overrides';
+import { combineContributions, createRunContributorStore } from './run-contributors';
+import { createAgentContributors } from './run-definition-contributors';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -346,6 +352,7 @@ import {
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
+import { displayReviews } from './reviews/displayed-reviews';
 import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
 import { routeEngineSchedules } from './schedules/engine-schedules';
@@ -822,6 +829,12 @@ async function constructBureau<const D extends AgentDefinitions>(
   // (not `runtime`) to avoid colliding with the pre-existing local `runtime`
   // below, which names the unrelated `RuntimeComposition` value.
   const runtimeServices: RuntimeServices = options.runtime ?? createDefaultRuntimeServices();
+  // COR-3319 — a stamp a chat shows, and whatever compares one, reads `shownClock`; everything else
+  // reads `runtimeServices.clock`.
+  const { displayClock, shownClock, approvalNow, savedAsks } = bureauClocks(
+    options.displayClock,
+    runtimeServices,
+  );
   // COR-1524: when this Bureau was built, on its own clock, for telling a reference left by an
   // earlier process apart. COR-2009: a plugin that did not load needs attention from here, and a
   // missed window that began before it is the catch-up after the host was off. Every time it is
@@ -1645,7 +1658,24 @@ async function constructBureau<const D extends AgentDefinitions>(
    * only record of the commands it ended.
    */
   const expiredSteeringTransitions = new Map<string, readonly SteeringGateTransition[]>();
+  // COR-3421 — who last edited each definition, for Bureau's own reads only.
+  const definitionEditors = createBureauDefinitionEditors(runtime.kv, diagnose);
+  // COR-3422 — who shaped each run, for Bureau's own reads only. The reads of the agents' editors
+  // arrive with the agent catalog, built below.
+  const runContributors = createRunContributorStore(runtime.kv, diagnose);
+  let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;
+  let editorsOfHash: CodeAgentOverrides['editorsOfHash'] = async () => undefined;
+  const agentContributors = createAgentContributors({
+    editorOfAgent: (id, revision, hash) => editorOfAgent(id, revision, hash),
+    editorsOfHash: (id, hash) => editorsOfHash(id, hash),
+    runContributors,
+    diagnose: (message, cause) =>
+      diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
+  });
   const core: BureauCore<D> = {
+    definitionEditors,
+    runContributors,
+    agentContributors,
     terminalReviewReleases: composedPlugins.terminalReviewReleases,
     options,
     workspace,
@@ -1654,6 +1684,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     pluginRegistry,
     ownsStore,
     runtimeServices,
+    displayClock,
+    shownClock,
+    savedAsks,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -2586,6 +2619,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     updateSchedule,
     rewriteRenamedAgentSchedule,
     engineScheduleRecords,
+    editorOfSchedule,
   } = createScheduleOperations<D>(core, peers);
   const {
     deliverHumanWaitDecision,
@@ -2878,6 +2912,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         expectedHash: string,
         definition?: AgentFileDefinitionInput,
         referenceDocuments?: readonly AgentReferenceDocument[],
+        actor?: string,
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -3243,6 +3278,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         toolCatalog: () => agentToolCatalog,
         contributions: options.agentContributions,
         approvalSecret: options.agentApprovalSecret,
+        approvalNow,
         ...(runtime.secretAnswers === undefined
           ? {}
           : { secretResolver: secretResolverOf(runtime.secretAnswers) }),
@@ -3301,6 +3337,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             files: createAgentFileCatalog({
               source: options.agentSource,
               codexFileAgent: options.codexFileAgent,
+              definitionEditors,
               reservedIdentifiers: new Set(Object.keys(agentsSnapshot)),
               tools: agentToolCatalog,
               bureauToolNames,
@@ -3314,6 +3351,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               ...(options.agentApprovalSecret === undefined
                 ? {}
                 : { approvalSecret: options.agentApprovalSecret }),
+              approvalNow,
               // COR-1828: a tool a person allowed for the rest of the chat skips its `on-changes` ask.
               rememberedTools: approvalGrantsOfRun,
               contributions: options.agentContributions,
@@ -3400,15 +3438,22 @@ async function constructBureau<const D extends AgentDefinitions>(
       selectorAvailable: true,
       addTools: addHostTools,
       files: fileAgents?.files,
+      definitionEditors,
+      publishEditorOf: (read) => {
+        editorOfAgent = read;
+      },
+      publishEditorsOfHash: (read) => {
+        editorsOfHash = read;
+      },
       supportsSavedAgentRename:
         options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true,
-      rename: async (from, to, expectedHash, definition, referenceDocuments) => {
+      rename: async (from, to, expectedHash, definition, referenceDocuments, actor) => {
         if (renameSavedAgent === undefined)
           throw new BureauError(
             'Saved-agent identifier changes are unavailable during startup.',
             'CONFLICT',
           );
-        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments);
+        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments, actor);
       },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,
@@ -3581,6 +3626,9 @@ async function constructBureau<const D extends AgentDefinitions>(
             // COR-2250: what each contributed trigger did, on the Bureau's feed.
             onTriggerEvent: (event) =>
               emitter.dispatch(new TriggerLifecycleEvent(event.kind, event)),
+            // COR-3422 — who shaped each instance.
+            contributors: runContributors,
+            generateWorkflowId: options.generateWorkflowId,
             diagnose: (message, cause) =>
               diagnose({
                 level: 'error',
@@ -3594,6 +3642,8 @@ async function constructBureau<const D extends AgentDefinitions>(
             // The trail is built later in construction; a write only happens after it exists.
             audit: async (entry) => auditTrailInstance?.record(entry),
             hookOrigins: scheduleHookOrigins,
+            definitionEditors,
+            keepsEditor: (context) => renameDependentWrites.has(context),
           });
     workflowFileTypes.current = workflowRuntime?.isRegisteredType;
   } catch (error) {
@@ -3742,6 +3792,20 @@ async function constructBureau<const D extends AgentDefinitions>(
         ...(childContext === undefined ? context : { ...context, ...childContext }),
         ...catalogRunGuardrailsContext(agent),
       });
+      // COR-3422 — recovery may resume a code agent on a newer definition than the run began on,
+      // so that definition's editors are recorded before the run goes on, and nobody is taken off.
+      // A file agent resumes on its own snapshot. A write that fails leaves the run not fully
+      // known. Written after the drift check and the resolver, so it stands between neither.
+      if (recorded !== undefined && agentBinding === undefined && runId !== '') {
+        await runContributors.join(
+          runId,
+          agentContributors(
+            { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
+            runId,
+          ),
+          { existingOnly: true },
+        );
+      }
       const resolution: CatalogAgentRunOptionsResolution = {
         status: 'resolved',
         options: resolvedOptions,
@@ -4355,6 +4419,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose,
     serializeError: serializeUnknownError,
     runtime: runtimeServices,
+    displayClock,
   });
   const { loadConversation, saveSession, persistSessionUpdate } = sessionPersistence;
 
@@ -4595,6 +4660,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       }
       await childTopologyStore.remove(runId);
       await childTopologyStore.deletePeerCalls(runId);
+      // COR-3422: a run with no durable workflow to purge still has who shaped it.
+      await runContributors.forget(runId);
     },
     purgeSurfaces: async (runId) => {
       await surfaces?.removeTask(runId);
@@ -4872,6 +4939,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // review of the parent run, held only while its tool call waits in this process.
   const childApprovals = createChildApprovals({
     now: runtimeServices.clock.now,
+    shownNow: shownClock.now,
     parentOf: (runId) => {
       const run = store.getRun(runId);
       const sessionId = run === undefined ? '' : getRunSessionIdentifier(run);
@@ -4943,6 +5011,8 @@ async function constructBureau<const D extends AgentDefinitions>(
         ),
       trackSubordinateRun,
       fileAgents,
+      // COR-3422 — who shaped each run dispatched here.
+      contributors: { store: runContributors, ofAgent: agentContributors },
       // COR-1577 — `requestHumanInput` for a durable `bureau.run()` run.
       humanInput: runtime.durable !== undefined ? options.humanInput : false,
       decideToolFor: (owner, offered) =>
@@ -5092,6 +5162,19 @@ async function constructBureau<const D extends AgentDefinitions>(
     host: goalWorkflowHost,
     getDurable: () => runtime.durable,
     planAgent: planChildRun,
+    recordContributors: async (goalRunId, principal) =>
+      runContributors.beginGoal(
+        goalRunId,
+        // No principal here is a goal nobody can name the people of.
+        principal === undefined
+          ? undefined
+          : await runContributors.starterContribution(principal, goalRunId),
+      ),
+    recordEdit: async (goalRunId, editedBy) =>
+      runContributors.joinGoal(
+        goalRunId,
+        await runContributors.changeContribution(editedBy, goalRunId),
+      ),
     startAttemptRun: startGoalAttemptRun,
     cancelRun: cancelDurableRun,
     readRunRecord: (runId) => runtime.loadCatalogRunRecoveryRecord(runId),
@@ -5137,7 +5220,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
   });
-  const reviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
+  const routedReviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
     audit: recordEngineAudit,
     unaudited: (reviewId) =>
       diagnose({
@@ -5145,6 +5228,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         scope: 'audit-trail',
         message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
       }),
+  });
+  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
+    displayClock,
+    savedAsks,
   });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
@@ -5181,7 +5268,14 @@ async function constructBureau<const D extends AgentDefinitions>(
   );
   const schedules = routedSchedules.schedules;
 
-  renameSavedAgent = async (from, to, expectedHash, targetDefinition, referenceDocuments) => {
+  renameSavedAgent = async (
+    from,
+    to,
+    expectedHash,
+    targetDefinition,
+    referenceDocuments,
+    actor,
+  ) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
         'Saved-agent identifier changes require an exclusive source and schedule owner.',
@@ -5330,12 +5424,19 @@ async function constructBureau<const D extends AgentDefinitions>(
         // A delete can commit before its refresh reports an interruption. The active exact
         // cutover journal authorizes treating an absent source as that delete's replay; any
         // present source still goes through the writer's hash fence.
+        // COR-3421: the renamer is the editor of the agent under its new identifier, stamped here
+        // so that a resumed change names the one who made the journal.
+        await fileAgents?.files.recordRenamer(
+          record.to,
+          record.target?.hash ?? record.sourceHash,
+          await agentIdRenames.renamer(record),
+        );
         if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
           expectedHash: record.sourceHash,
         });
       },
-    }).rename(from, to, expectedHash, target);
+    }).rename(from, to, expectedHash, target, editorOfActor(actor));
   };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
@@ -5643,6 +5744,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       }),
     },
     runtimeServices,
+    displayClock,
     memory: runtime.memory,
     surfaces,
     get lifecycle() {
@@ -5724,6 +5826,25 @@ async function constructBureau<const D extends AgentDefinitions>(
       }
       if (resource.kind === 'audit') return auditOwnerOf(resource.runId, resource.detail);
       return ownerOf(resource);
+    },
+    // Read before the first await: a string, which nothing can change.
+    contributorsOf: (runId) => runContributors.contributorsOf(runId),
+    editorOf: async (reference) => {
+      switch (reference.kind) {
+        case 'agent':
+          return editorOfAgent(reference.id, reference.revision, reference.hash);
+        case 'workflow':
+          return (
+            (await workflowRuntime?.editorOf(reference.id, reference.workflowVersion)) ??
+            UNKNOWN_EDITOR
+          );
+        case 'schedule':
+          return editorOfSchedule(reference.id, reference.firedInput);
+        case 'hook':
+          return (
+            (await hooksInstance?.editorOf(reference.id, reference.revision)) ?? UNKNOWN_EDITOR
+          );
+      }
     },
     durableEngine,
     maintain,
@@ -5959,6 +6080,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     auditTrail: auditTrailInstance,
     diagnose,
     workflows: () => workflowRuntime?.workflows,
+    // COR-3422: a hook's instance records the hook's editor, and nobody as its starter.
+    startFromHook: () => workflowRuntime?.startFromHook,
     notifications: () => notificationsComposition.notifications,
     // COR-1940: a run a hook started, or any run beneath it, raises events no `start-workflow`
     // hook acts on. The instance carries the hook's tag; a step, child or attempt reaches it
@@ -5968,6 +6091,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     publish: (event) => emitter.dispatch(event),
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
     declaredEvents: () => pluginRegistry.plugins.events(),
+    definitionEditors,
+    keepsEditor: (input) => renameDependentWrites.has(input),
     admitAgentScopeWrite: (scope, input) =>
       !renameDependentWrites.has(input) && savedAgentRenameAdmissionEnabled
         ? admitSavedAgentHookWrite(agentIdRenames, scope, () =>
@@ -6193,7 +6318,36 @@ async function constructBureau<const D extends AgentDefinitions>(
   scheduledSessionKnownHandler.resolve(async (session) => {
     await tasks.bindIncarnation(session.runId, session.incarnation);
   });
-  scheduledFireServicesHandler.resolve(registerScheduledFireReviews);
+  scheduledFireServicesHandler.resolve(async (fire, services) => {
+    // COR-3422 — who shaped the fire, before its services are handed to the engine.
+    const fired = fire.definitions;
+    if (fired !== undefined) {
+      const shaped = async () => {
+        // A person who started it by hand is not told here, so nobody can name everyone.
+        const schedule = fired.manual
+          ? undefined
+          : await runContributors.editorContribution(
+              [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
+              fire.runId,
+            );
+        return combineContributions(schedule, await agentContributors(fired.agent, fire.runId));
+      };
+      // A read that fails records the fire as not fully known and changes nothing else about it.
+      await runContributors.begin(
+        fire.runId,
+        shaped().catch((error: unknown) => {
+          diagnose({
+            level: 'error',
+            scope: 'durable-maintenance',
+            message: `[bureau] Could not read who shaped fire "${fire.runId}": ${serializeUnknownError(error)}`,
+            cause: error,
+          });
+          return undefined;
+        }),
+      );
+    }
+    await registerScheduledFireReviews(fire, services);
+  });
 
   // Wire the online eval sampler (AB-53) now that the audit trail exists (a sampled score is
   // recorded to it; a threshold breach is published on the event feed, COR-2251). Created when at
@@ -6316,7 +6470,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             terminalReviewSessions.set(restoredRunId, {
               sessionId: session.id,
               agentName: session.agentName,
-              requestedAt: Date.parse(session.updatedAt) || runtimeServices.clock.now(),
+              requestedAt: savedAsks.askedAt(session),
             });
             await restoreTerminalReviewSession(session, restoredRunId, committed);
           }
@@ -6535,14 +6689,21 @@ async function constructBureau<const D extends AgentDefinitions>(
         toolName: review.kind === 'tool-approval' ? review.approval.toolName : undefined,
       })),
   });
-  void pluginRegistry.start((plugin) => pluginHostApiOf(bureau as unknown as Bureau, plugin));
+  void pluginRegistry.start((plugin, isStarting) =>
+    pluginHostApiOf(bureau as unknown as Bureau, plugin, isStarting),
+  );
 
   /**
    * COR-1879 — the slice of `bureau` plugin `plugin` may call, and nothing else. What it causes is
    * the plugin's: the schedule it creates announces `schedule.created` with `source: plugin`, and
    * the goal it creates stores the plugin, so every `goal.*` event of the goal carries it.
    */
-  function pluginHostApiOf(host: Bureau, plugin: string): PluginHost {
+  function pluginHostApiOf(
+    host: Bureau,
+    plugin: string,
+    // COR-3421: given only to the host `start` is handed, so only it creates the deployment's.
+    isStarting: () => boolean = () => false,
+  ): PluginHost {
     const record = composedPlugins.records.find(
       (candidate) => candidate.entry.descriptor.name === plugin,
     );
@@ -6562,7 +6723,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         // COR-3185: an engine that runs its own schedules creates the plugin's too.
         create: (definition) =>
           routedSchedules.createFrom === undefined
-            ? createSchedule(definition, undefined, plugin)
+            ? createSchedule(definition, undefined, plugin, isStarting())
             : routedSchedules.createFrom(definition, undefined, plugin),
         list: (filter) => host.schedules.list(filter),
       },

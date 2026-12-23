@@ -189,14 +189,19 @@ async function findHeroHeading(name: string): Promise<HTMLHeadingElement> {
 
 describe('component-page live reload', () => {
   /** An `EventSource` that records the address and event names the page asked for. */
-  function installRecordingEventSource(): { urls: string[]; registeredNames: string[] } {
-    const recorded = { urls: [] as string[], registeredNames: [] as string[] };
+  function installRecordingEventSource() {
+    const recorded = {
+      urls: [] as string[],
+      registeredNames: [] as string[],
+      handlers: new Map<string, EventListener>(),
+    };
     class RecordingEventSource {
       constructor(url: string) {
         recorded.urls.push(url);
       }
-      addEventListener(name: string): void {
+      addEventListener(name: string, handler: EventListener): void {
         recorded.registeredNames.push(name);
+        recorded.handlers.set(name, handler);
       }
       removeEventListener(): void {}
       close(): void {}
@@ -232,6 +237,21 @@ describe('component-page live reload', () => {
     expect(recorded.urls).toEqual(['/events']);
     expect(recorded.registeredNames).toContain('reload');
     expect(recorded.registeredNames).toContain('shell-reload');
+    unmount();
+  });
+
+  test('shows a refresh failure while retaining the current page', async () => {
+    const recorded = installRecordingEventSource();
+    advertiseStream();
+    const { unmount } = render(ComponentPage, { props: { sidebarComponents: ['button'] } });
+    await tick();
+    recorded.handlers.get('refresh-error')?.(
+      new MessageEvent('refresh-error', { data: JSON.stringify('invalid metadata') }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('invalid metadata'),
+    );
+    expect(document.querySelector('[data-component-page]')).not.toBeNull();
     unmount();
   });
 
@@ -279,7 +299,9 @@ describe('component-page single-scroll layout', () => {
     // Specifically in the sidebar, which renders on the landing page too — so
     // the theme toggle stays reachable there.
     expect(container.querySelector('nav.dx-nav .dx-nav__footer')).not.toBeNull();
-    expect(toolbar?.querySelector('[data-tooltip="View source on GitHub"]')).not.toBeNull();
+    expect(
+      toolbar?.querySelector('[data-tooltip="View source on GitHub (opens in a new tab)"]'),
+    ).not.toBeNull();
     expect(toolbar?.querySelector('[data-tooltip="Preview theme: switch to dark"]')).not.toBeNull();
     expect(toolbar?.querySelectorAll('button[aria-label^="Preview theme: switch to"]').length).toBe(
       1,
@@ -633,7 +655,7 @@ describe('component-page single-scroll layout', () => {
 
     const note = document.querySelector('.dx-play__note');
     expect(note?.textContent).toContain('no adjustable props');
-    expect(screen.queryByRole('group', { name: 'Stage width' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Stage width' })).toBeTruthy();
 
     unmount();
     await tick();
@@ -687,6 +709,7 @@ describe('component-page single-scroll layout', () => {
     // Their controls would only mutate hidden local state: the featured example
     // remains authoritative, so the panel does not present inert inputs.
     expect(play?.querySelector('.dx-play__controls')).toBeNull();
+    // This fixture has neither a mountable preview nor any example to resize.
     expect(screen.queryByRole('group', { name: 'Stage width' })).toBeNull();
 
     unmount();

@@ -9,8 +9,22 @@
     "Selecting a low and high bound together via the range mode."
   ],
   "avoidWhen": [
-    { "reason": "Entering a precise numeric value typed by the user — use number-input instead." },
-    { "reason": "Displaying read-only completion — use progress instead." }
+    {
+      "reason": "Entering a precise numeric value typed by the user — use number-input instead."
+    },
+    {
+      "reason": "Displaying read-only completion — use progress instead."
+    }
   ],
-  "related": ["number-input", "progress"]
+  "related": ["number-input", "progress"],
+  "exampleOrder": [
+    "basic",
+    "disabled",
+    "inside-form-field",
+    "range",
+    "with-ticks",
+    "with-value-text",
+    "compact-header-and-value",
+    "reversible-preview"
+  ]
 }

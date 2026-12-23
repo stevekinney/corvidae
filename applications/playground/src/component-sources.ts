@@ -2,7 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cinderExampleRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
+  cinderExampleRoots,
+  familyPackageRoots,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
 import { resolveSafePath } from './traversal-guard.ts';
@@ -73,6 +76,7 @@ export const EDITOR_COMPONENT_NAMES: readonly string[] = [
   'diff-review-comments',
   'diff-viewer',
   'markdown-editor',
+  'markdown-field',
   'review-editor',
 ];
 
@@ -94,7 +98,7 @@ export type ComponentSource = {
   manifestPath: string;
   /**
    * Every directory that holds this source's component directories: `componentsRoot`, and for
-   * Cinder the `src/components` of each family dependency its manifest lists a component from.
+   * Cinder the `src/components` of each current family dependency.
    */
   componentRoots(): readonly string[];
   /**
@@ -150,11 +154,8 @@ function ownRootLocations(
 }
 
 /**
- * Cinder's source, locating each component through the `sourceDirectory` of its manifest entry:
- * core's manifest lists the components still inside core and those in its family dependencies, so a
- * family added to core's dependencies is found with no other edit. A name the manifest does not
- * list is looked for in core's own components root, where its page and examples fail to resolve
- * the way an unknown component's do. A test builds one over a synthetic repository's core.
+ * Cinder's source locates existing components through the manifest and discovers family roots
+ * from core's current dependencies, including families added since metadata was prepared.
  *
  * @public
  */
@@ -171,10 +172,10 @@ export function createCinderComponentSource(
     componentsRoot,
     manifestPath,
     componentRoots() {
-      const roots = new Set<string>([componentsRoot]);
-      for (const sourceDirectory of manifestSourceDirectories(source).values()) {
-        roots.add(dirname(join(repositoryRoot, sourceDirectory)));
-      }
+      const roots = new Set<string>([
+        componentsRoot,
+        ...familyPackageRoots(packageRoot).map((root) => join(root, 'src', 'components')),
+      ]);
       // Core holds no `src/components` once every family has moved out; a root that is not on
       // disk holds no component, and a caller that reads or watches each root would fail on it.
       return [...roots].filter((root) => existsSync(root));
@@ -182,16 +183,20 @@ export function createCinderComponentSource(
     exampleRoots: () => cinderExampleRoots(packageRoot),
     componentFile: (relativePath) => fileInRoots(source.componentRoots(), relativePath),
     componentDirectory(componentName) {
-      const sourceDirectory = manifestSourceDirectories(source).get(componentName);
-      return sourceDirectory === undefined
-        ? join(componentsRoot, componentName)
-        : join(repositoryRoot, sourceDirectory);
+      const known = manifestSourceDirectories(source).get(componentName);
+      if (known !== undefined && existsSync(join(repositoryRoot, known)))
+        return join(repositoryRoot, known);
+      return (
+        source
+          .componentRoots()
+          .map((root) => join(root, componentName))
+          .find(existsSync) ?? join(componentsRoot, componentName)
+      );
     },
     sourceDirectory(componentName) {
-      return (
-        manifestSourceDirectories(source).get(componentName) ??
-        relative(repositoryRoot, join(componentsRoot, componentName)).split(sep).join('/')
-      );
+      return relative(repositoryRoot, source.componentDirectory(componentName))
+        .split(sep)
+        .join('/');
     },
     // The Cinder set is discovered from its large, evolving source tree.
     componentNames: null,
@@ -238,31 +243,47 @@ function readManifestTables(manifestPath: string): ManifestTables {
       `${manifestPath} does not exist: run \`bunx turbo run metadata\` from the repository root first.`,
     );
   }
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ComponentManifestFile;
+  return tablesFromManifest(
+    JSON.parse(readFileSync(manifestPath, 'utf8')) as ComponentManifestFile,
+  );
+}
+
+function tablesFromManifest(manifest: ComponentManifestFile): ManifestTables {
   const exportNames = new Map<string, string>();
   const sourceDirectories = new Map<string, string>();
   if (!Array.isArray(manifest.components)) return { exportNames, sourceDirectories };
   for (const component of manifest.components as ManifestComponent[]) {
     if (typeof component.id !== 'string' || typeof component.exportName !== 'string') continue;
     exportNames.set(component.id, component.exportName);
-    if (typeof component.sourceDirectory === 'string') {
+    if (typeof component.sourceDirectory === 'string')
       sourceDirectories.set(component.id, component.sourceDirectory);
-    }
   }
   return { exportNames, sourceDirectories };
 }
 
 const manifestTablesByPath = new Map<string, ManifestTables>();
+const liveManifestTablesByPath = new Map<string, ManifestTables>();
 let cinderComponentNameByExport: ReadonlyMap<string, string> | undefined;
 let cinderNamesSource: ComponentSource | undefined;
 
 function manifestTables(source: ComponentSource): ManifestTables {
+  const live = liveManifestTablesByPath.get(source.manifestPath);
+  if (live) return live;
   let tables = manifestTablesByPath.get(source.manifestPath);
   if (tables === undefined) {
     tables = readManifestTables(source.manifestPath);
     manifestTablesByPath.set(source.manifestPath, tables);
   }
   return tables;
+}
+
+export function setComponentManifestOverride(
+  source: ComponentSource,
+  manifest?: ComponentManifestFile,
+): void {
+  if (manifest === undefined) liveManifestTablesByPath.delete(source.manifestPath);
+  else liveManifestTablesByPath.set(source.manifestPath, tablesFromManifest(manifest));
+  resetComponentExportNames();
 }
 
 function exportNamesByComponentId(source: ComponentSource): ReadonlyMap<string, string> {
@@ -462,6 +483,41 @@ function implementationDependencies(
   }
 }
 
+function includeCinderDependencies(
+  cinderSource: ComponentSource,
+  cinderDependencyNames: Set<string>,
+): void {
+  // The workbench or an example can import a Cinder component whose implementation composes more
+  // primitives. Iterating the growing Set follows that complete graph instead
+  // of stopping at the example's direct import (for example, ConfirmDialog →
+  // Modal on Card's danger-zone examples).
+  const visitedImplementationPaths = new Set<string>();
+  const cinderRoots = cinderSource.componentRoots();
+  for (const dependencyName of cinderDependencyNames) {
+    implementationDependencies(
+      cinderRoots,
+      true,
+      join(cinderSource.componentDirectory(dependencyName), `${dependencyName}.svelte`),
+      cinderDependencyNames,
+      visitedImplementationPaths,
+    );
+  }
+}
+
+/** Follow the editor's imports, including dialogs and composed controls. Its iframe has its own document. */
+export function themeBuilderStylesheetComponents(): string[] {
+  const shell = join(import.meta.dirname, 'shell-app');
+  const dependencies = new Set<string>();
+  implementationDependencies([shell], false, join(shell, 'theme-workbench.svelte'), dependencies);
+  includeCinderDependencies(CINDER_COMPONENT_SOURCE, dependencies);
+  const owners = new Set([...dependencies].map(stylesheetOwner));
+  return [...owners]
+    .filter((owner) =>
+      existsSync(join(CINDER_COMPONENT_SOURCE.componentDirectory(owner), `${owner}.css`)),
+    )
+    .toSorted();
+}
+
 /** What a package component's implementation graph brings onto its documentation page. */
 type ImplementationGraphStyles = {
   /** Side-effect stylesheets that are not a component's own `<name>/<name>.css` sidecar. */
@@ -572,6 +628,8 @@ export function documentationExampleStylesheetUrls(
   scenarios: readonly string[],
 ): string[] {
   const cinderDependencyNames = new Set<string>();
+  // The Chat Playground uses a searchable picker outside the examples themselves.
+  if (componentName === 'chat') cinderDependencyNames.add('combobox');
   const packageDependencyNames = new Set<string>([componentName]);
   for (const scenario of scenarios) {
     const source = readFileSync(examplePath(componentSource, componentName, scenario), 'utf8');
@@ -619,21 +677,7 @@ export function documentationExampleStylesheetUrls(
     cinderDependencyNames.add(cinderName);
   }
 
-  // Examples can import a Cinder component whose implementation composes more
-  // primitives. Iterating the growing Set follows that complete graph instead
-  // of stopping at the example's direct import (for example, ConfirmDialog →
-  // Modal on Card's danger-zone examples).
-  const visitedImplementationPaths = new Set<string>();
-  const cinderRoots = cinderSource.componentRoots();
-  for (const dependencyName of cinderDependencyNames) {
-    implementationDependencies(
-      cinderRoots,
-      true,
-      join(cinderSource.componentDirectory(dependencyName), `${dependencyName}.svelte`),
-      cinderDependencyNames,
-      visitedImplementationPaths,
-    );
-  }
+  includeCinderDependencies(cinderSource, cinderDependencyNames);
 
   const cinderStylesheetUrls = [...cinderDependencyNames]
     .toSorted()

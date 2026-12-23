@@ -9,7 +9,6 @@ import { MANIFEST_PATH, manifestSlugs } from './evidence-plan.ts';
 import { landingPlan } from './landing-plan.ts';
 import type { Runner } from './process-runner.ts';
 import {
-  fitUnitLanes,
   inputsFromPlan,
   OVERSIZE_RULE,
   validateInputs,
@@ -143,6 +142,43 @@ describe('deriveInputs', () => {
 });
 
 describe('unit lanes', () => {
+  test('the root runs browser fixture tests while Examples keeps its component tests', () => {
+    const fixture = 'components/examples/browser/fixture-support/scripts/chat-stress-cases.test.ts';
+    const component = 'components/examples/src/card.test.ts';
+    const inventory = 'components/examples/browser/fixture-support/src/capture-inventory.test.ts';
+    const script = 'scripts/chef/targeted-run.test.ts';
+    const inputs = deriveInputs([fixture, component, inventory, script]);
+    expect(inputs.unitLanes).toEqual([
+      { workspace: '.', paths: [script, fixture], config: '' },
+      {
+        workspace: 'components/examples',
+        paths: ['browser/fixture-support/src/capture-inventory.test.ts', 'src/card.test.ts'],
+        config: '',
+      },
+    ]);
+    const { dependencies } = fake(
+      [],
+      [fixture, component, inventory, script, 'components/examples/package.json'],
+    );
+    expect(validateInputs(inputs, dependencies)).toEqual([]);
+    const explicit = run(
+      [
+        '--dry-run',
+        '--json',
+        '--ref',
+        'b',
+        '--unit-workspace',
+        'components/examples',
+        '--unit-path',
+        './browser/fixture-support/scripts/chat-stress-cases.test.ts',
+      ],
+      dependencies,
+    );
+    expect(JSON.parse(explicit.output).inputs.unitLanes).toEqual([
+      { workspace: '.', paths: [fixture], config: '' },
+    ]);
+  });
+
   test('an Interborough UI test runs under bunfig.ui.toml, a host test under the default', () => {
     expect(
       deriveInputs(['applications/interborough/src/application/view-frame.test.ts']).unitLanes,
@@ -281,33 +317,45 @@ describe('unit lanes', () => {
     const lanes = [
       { workspace: 'packages/a', paths: ['src/b.test.ts', 'test/a.test.ts'], config: '' },
     ];
-    expect(fitUnitLanes(lanes)).toEqual(lanes);
+    const mapped = inputsFromPlan({
+      ...planOf([]),
+      unit_tests: lanes.map((lane) => ({ ...lane, full: false })),
+    });
+    expect(mapped.inputs.unitLanes).toEqual(lanes);
+    expect(mapped.undispatchable).toEqual([]);
   });
 
-  test('lanes over the dispatch budget become the folders that hold them, never a drop', () => {
+  test('oversized file lists never widen to a folder containing other kinds of tests', () => {
     const paths = Array.from(
       { length: 900 },
-      (_, index) => `src/components/component-${index % 150}/component-${index}.test.ts`,
+      (_, index) => `tests/panels/review-panel-${index}.test.ts`,
     );
-    const fitted = fitUnitLanes([
-      {
-        workspace: 'components/core',
-        paths: [...paths, 'root.test.ts', 'test/a.test.ts'],
-        config: '',
-      },
+    const workspace = 'applications/interborough';
+    const selected = [...paths, 'root.test.ts', 'test/a.test.ts'];
+    const mapped = inputsFromPlan({
+      ...planOf([]),
+      unit_tests: [{ workspace, paths: selected, full: false }],
+    });
+    expect(mapped.inputs.unitLanes).toEqual([]);
+    expect(mapped.undispatchable).toEqual([
+      '902 test files across 1 unit lane exceed the dispatch input limit',
     ]);
-    const folders = fitted?.[0]?.paths ?? [];
-    for (const path of paths) expect(folders.some((folder) => path.startsWith(folder))).toBe(true);
-    // A file at the workspace root keeps its name, and a path outside src keeps its folder.
-    expect(folders).toEqual(expect.arrayContaining(['root.test.ts', 'test/']));
+    expect(selected).toEqual([...paths, 'root.test.ts', 'test/a.test.ts']);
   });
 
-  test('lanes that do not fit even as folders fit nothing: undefined, never a truncation', () => {
+  test('lanes spanning many directories are never truncated', () => {
     const paths = Array.from(
       { length: 4000 },
       (_, index) => `src/area-${index}/deeper-${index}/file-${index}.test.ts`,
     );
-    expect(fitUnitLanes([{ workspace: 'packages/a', paths, config: '' }])).toBeUndefined();
+    const mapped = inputsFromPlan({
+      ...planOf([]),
+      unit_tests: [{ workspace: 'packages/a', paths, full: false }],
+    });
+    expect(mapped.inputs.unitLanes).toEqual([]);
+    expect(mapped.undispatchable).toEqual([
+      '4000 test files across 1 unit lane exceed the dispatch input limit',
+    ]);
   });
 });
 
@@ -421,6 +469,42 @@ describe('run', () => {
     expect(parsed.command.slice(0, 5)).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref']);
     expect(parsed.command.join(' ')).not.toContain('plan_digest');
     expect(run(['--dry-run'], dependencies).output).toContain(OVERSIZE_RULE);
+    expect(calls.some((call) => call[0] === 'gh')).toBe(false);
+  });
+
+  test('oversized automatic and explicit lists in one directory use the full workflow', () => {
+    const workspace = 'applications/interborough';
+    const paths = Array.from(
+      { length: 900 },
+      (_, index) => `tests/panels/review-panel-${index}.test.ts`,
+    );
+    const changed = paths.map((path) => `${workspace}/${path}`);
+    const { dependencies, calls } = fake(changed, [
+      ...changed,
+      `${workspace}/package.json`,
+      `${workspace}/./bunfig.ui.toml`,
+      `${workspace}/tests/panels/`,
+    ]);
+    for (const selection of [
+      [],
+      ['--unit-workspace', workspace, ...paths.flatMap((path) => ['--unit-path', path])],
+    ]) {
+      const result = run(['--dry-run', '--json', ...selection], dependencies);
+      const parsed = JSON.parse(result.output);
+      expect(parsed.requiresFullRun).toBe(true);
+      expect(parsed.command).toEqual([
+        'gh',
+        'workflow',
+        'run',
+        'main.yml',
+        '--ref',
+        'chef/x',
+        '-f',
+        'heavy_suites=true',
+      ]);
+      expect(parsed.inputs.unitLanes).toEqual([]);
+      expect(run(['--dry-run', ...selection], dependencies).output).toContain(OVERSIZE_RULE);
+    }
     expect(calls.some((call) => call[0] === 'gh')).toBe(false);
   });
 

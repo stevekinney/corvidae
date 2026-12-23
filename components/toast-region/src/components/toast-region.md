@@ -28,13 +28,13 @@ Wrap the app inside the region so route components (descendants) can call `useTo
 | `defaultDuration` | `number` | `5000` | Auto-dismiss duration in milliseconds. `0` makes a toast sticky. Overridable per-call via `ToastOptions.duration`. |
 | `position` | `'top-left' \| 'top-center' \| 'top-right' \| 'bottom-left' \| 'bottom-center' \| 'bottom-right'` | `'bottom-right'` | Viewport anchor for both live-region channels. |
 | `class` | `string` | — | Additional class names merged with `.cinder-toast-region`. |
-| `children` | `Snippet` | — | Optional snippet rendered inside the region. Supply it when callers need access to this region's `useToast()` context — either via `{@const toast = useToast()}` inside the snippet, or in any descendant component rendered through `{@render children()}`. Callers outside the region's subtree cannot dispatch to it. |
+| `children` | `Snippet` | — | Optional snippet rendered inside the region. Supply it when callers need access to this region's `useToast()` context — either via `{const toast = useToast()}` inside the snippet, or in any descendant component rendered through `{@render children()}`. Callers outside the region's subtree cannot dispatch to it. |
 
 The `ToastRegionProps` type is re-exported from the package root for wrapper components.
 
 ## `useToast()`
 
-Import the hook from the toast-region subpath. Call `useToast()` from anywhere inside the region's subtree: a descendant component's `<script>`, or a `{@const}` binding inside a `{#snippet children()}` of the region. Both resolve the same context.
+Import the hook from the toast-region subpath. Call `useToast()` from anywhere inside the region's subtree: a descendant component's `<script>`, or a `{const}` declaration inside a `{#snippet children()}` of the region. Both resolve the same context.
 
 ```svelte
 <script lang="ts">
@@ -156,7 +156,7 @@ By default the toast dismisses immediately after `onAction` fires. Set `keepOpen
 <Modal bind:open title="Edit profile">
   <ToastRegion>
     {#snippet children()}
-      {@const toast = useToast()}
+      {const toast = useToast()}
       <!-- form inputs… -->
       <Button label="Save" onclick={() => toast.show('Saved.', { variant: 'success' })} />
     {/snippet}

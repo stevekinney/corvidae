@@ -13,7 +13,7 @@
  * .metadata/decisions.json         the settled-decisions ledger, `components/ui.decisions.json` as written (cinder only)
  * .metadata/<id>/schema.json       each component's props schema
  * .metadata/<id>/variables.json    the custom properties it declares
- * .metadata/<id>/examples.json     a copy of its authored <id>.examples.json, when it has one
+ * .metadata/<id>/examples.json     generated from Cinder scenarios or copied from a private sidecar
  * .metadata/<id>/constraints.json  a copy of its authored <id>.constraints.json, when it has one
  * .metadata/<id>/<id>-enhancement.ts  a copy of its runtime enhancement module, when it has one
  * ```
@@ -28,10 +28,86 @@
  * command that makes it.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, linkSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { ComponentSchema } from '../../src/schema-types.ts';
+import type { FileEvidence } from './producer-inputs.ts';
+import { publishProducerReceipt } from './producer-receipt.ts';
+
+type StagedPublication = {
+  stage: string;
+  stagedMetadata: string;
+  liveMetadata: string;
+  receiptPath?: string;
+  inputs?: FileEvidence[];
+  outputs: FileEvidence[];
+};
+
+export class MetadataRollbackError extends AggregateError {}
+
+/** Validate the entire batch before replacing any live directory. */
+export function publishStagedMetadata(
+  publications: readonly StagedPublication[],
+  validate: () => void,
+): void {
+  validate();
+  const completed: Array<{
+    publication: StagedPublication;
+    metadataBackedUp: boolean;
+    receiptBackedUp: boolean;
+    receiptReady: boolean;
+    installed: boolean;
+  }> = [];
+  try {
+    for (const publication of publications) {
+      const { stage, stagedMetadata, liveMetadata, receiptPath, inputs, outputs } = publication;
+      const state = {
+        publication,
+        metadataBackedUp: false,
+        receiptBackedUp: false,
+        receiptReady: false,
+        installed: false,
+      };
+      completed.push(state);
+      if (receiptPath !== undefined && existsSync(receiptPath)) {
+        renameSync(receiptPath, join(stage, 'previous-receipt'));
+        state.receiptBackedUp = true;
+      }
+      state.receiptReady = true;
+      if (existsSync(liveMetadata)) {
+        renameSync(liveMetadata, join(stage, 'previous'));
+        state.metadataBackedUp = true;
+      }
+      renameSync(stagedMetadata, liveMetadata);
+      state.installed = true;
+      if (receiptPath !== undefined && inputs !== undefined)
+        publishProducerReceipt(receiptPath, { version: 1, inputs, outputs });
+    }
+  } catch (error) {
+    const failures: unknown[] = [];
+    for (const state of completed.toReversed()) {
+      try {
+        const { stage, liveMetadata, receiptPath } = state.publication;
+        if (state.installed) rmSync(liveMetadata, { recursive: true, force: true });
+        if (state.metadataBackedUp) renameSync(join(stage, 'previous'), liveMetadata);
+        if (receiptPath !== undefined && state.receiptReady) {
+          rmSync(receiptPath, { force: true });
+          if (state.receiptBackedUp) renameSync(join(stage, 'previous-receipt'), receiptPath);
+        }
+      } catch (rollbackError) {
+        failures.push(rollbackError);
+      }
+    }
+    if (failures.length)
+      throw new MetadataRollbackError(
+        [error, ...failures],
+        'Metadata rollback failed; staging backups were retained',
+      );
+    throw error;
+  }
+}
 
 /**
  * The text of a JSON document copied from `fromPath` to `toPath`, with a relative `$schema`
@@ -59,6 +135,30 @@ export type ComponentMetadataKind = 'schema' | 'variables' | 'examples' | 'const
 
 export function metadataRoot(packageRoot: string): string {
   return join(packageRoot, METADATA_DIRECTORY);
+}
+
+/** Reuse identical live files in a complete private staging tree without changing their mtimes. */
+export function reuseUnchangedMetadata(stage: string, live: string): void {
+  for (const entry of readdirSync(stage, { withFileTypes: true })) {
+    const staged = join(stage, entry.name);
+    const previous = join(live, entry.name);
+    if (entry.isDirectory()) {
+      reuseUnchangedMetadata(staged, previous);
+    } else if (entry.isFile()) {
+      const candidate = `${staged}.${randomUUID()}.reuse`;
+      try {
+        try {
+          linkSync(previous, candidate);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+          throw error;
+        }
+        if (readFileSync(candidate).equals(readFileSync(staged))) renameSync(candidate, staged);
+      } finally {
+        rmSync(candidate, { force: true });
+      }
+    }
+  }
 }
 
 export function componentMetadataPath(

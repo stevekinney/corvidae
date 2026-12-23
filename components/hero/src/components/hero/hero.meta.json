@@ -19,5 +19,6 @@
     }
   ],
   "related": ["page-header", "container", "button", "badge", "image"],
-  "rationale": "Nearest alternative: PageHeader's hero variant — a full-bleed band for in-application overviews with facts, a focal value and dark tones; Hero is the marketing opener, with media layouts and an announcement pill."
+  "rationale": "Nearest alternative: PageHeader's hero variant — a full-bleed band for in-application overviews with facts, a focal value and dark tones; Hero is the marketing opener, with media layouts and an announcement pill.",
+  "exampleOrder": ["centered", "split", "backdrop"]
 }

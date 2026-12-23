@@ -325,7 +325,11 @@ export type {
 } from '@lostgradient/command-menu/components/command-menu/index.ts';
 
 export { default as CommandPalette } from '@lostgradient/command-palette/components/command-palette/index.ts';
-export type { CommandPaletteProps } from '@lostgradient/command-palette/components/command-palette/index.ts';
+export type {
+  CommandPaletteProps,
+  CommandPaletteStatus,
+  CommandPaletteStatusKind,
+} from '@lostgradient/command-palette/components/command-palette/index.ts';
 
 export { default as ConfirmDialog } from '@lostgradient/confirm-dialog/components/confirm-dialog/index.ts';
 export type { ConfirmDialogProps } from '@lostgradient/confirm-dialog/components/confirm-dialog/index.ts';
@@ -534,6 +538,7 @@ export type {
   EventCalendarEvent,
   EventCalendarProps,
   EventCalendarTone,
+  EventCalendarToolbar,
 } from '@lostgradient/event-calendar/components/event-calendar/index.ts';
 
 export { default as Faq } from '@lostgradient/faq/components/faq/index.ts';
@@ -1192,12 +1197,14 @@ export type {
 
 export {
   default as ScheduleBuilder,
+  describeSchedule,
   describeScheduleFields,
 } from '@lostgradient/schedule-builder/components/schedule-builder/index.ts';
 export type {
   ScheduleBuilderProps,
   ScheduleBuilderSchemaProps,
   ScheduleBuilderVariant,
+  ScheduleCalendarUnit,
   ScheduleFieldSummary,
   ScheduleFire,
   ScheduleIntervalUnit,
@@ -1845,12 +1852,6 @@ export type {
 
 export { default as ZoomPanViewer } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from '@lostgradient/zoom-pan-viewer/components/zoom-pan-viewer/index.ts';
-
-export { default as MarkdownField } from '@lostgradient/markdown-view/components/markdown-field/index.ts';
-export type {
-  MarkdownFieldMode,
-  MarkdownFieldProps,
-} from '@lostgradient/markdown-view/components/markdown-field/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.

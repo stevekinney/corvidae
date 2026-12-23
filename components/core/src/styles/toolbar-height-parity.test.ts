@@ -134,7 +134,7 @@ const searchField: ControlRow = {
   frame: 2 * BORDER,
 };
 const select: ControlRow = {
-  path: '../../../select/src/components/select/select.css',
+  path: '../../../select/src/components/select/native-select.css',
   base: '.cinder-select',
   property: 'min-height',
   frame: 0,

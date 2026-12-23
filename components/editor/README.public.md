@@ -5,10 +5,10 @@ Svelte components and headless tools for Markdown editing, threaded review, and 
 ## Installation
 
 ```sh
-bun add @lostgradient/editor svelte
+bun add @lostgradient/editor @lostgradient/cinder svelte
 ```
 
-Use Svelte 5 and a bundler that compiles Svelte components, such as Vite with `@sveltejs/vite-plugin-svelte`. Install the compatible peer dependencies declared by the package; package managers that install peers automatically resolve these during installation.
+Use Svelte 5 and a bundler that compiles Svelte components, such as Vite with `@sveltejs/vite-plugin-svelte`. Cinder is a peer dependency, so the editor uses the copy your application installs. Install the other compatible peer dependencies declared by the package; package managers that install peers automatically resolve these during installation.
 
 ## Usage
 

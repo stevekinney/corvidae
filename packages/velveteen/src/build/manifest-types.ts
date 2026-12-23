@@ -52,6 +52,7 @@ export type ProductionGraphOptions = {
   basePath?: string | undefined;
   transportModule?: string | undefined;
   sharedStylesheets?: readonly string[] | undefined;
+  deferStylesheets?: boolean | undefined;
   browserPlugins?: readonly Bun.BunPlugin[] | undefined;
   serverPlugins?: readonly Bun.BunPlugin[] | undefined;
   optimizeImports?: string[] | undefined;
@@ -62,6 +63,8 @@ export type ProductionGraphOptions = {
   serverConditions?: readonly string[] | undefined;
   runtime?: ServerRuntime | undefined;
   hotUpdates?: { compileCache: CompileCache } | undefined;
+  compileCache?: CompileCache | undefined;
+  observeComponentSource?: ((target: "browser" | "server", path: string, source: string) => void) | undefined;
 };
 /** Where the server graph runs: Bun or Node through a Fetch host, or Cloudflare Workers. */
 export type ServerRuntime = "bun" | "workers";

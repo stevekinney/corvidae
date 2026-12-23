@@ -178,6 +178,43 @@ describe('deriving an identifier from a name', () => {
 });
 
 describe('workflows-create', () => {
+  // COR-3421: the editor is the run that called the tool, whatever the call also claims.
+  it('records the calling run as the editor, and refuses a call that names one', async () => {
+    const harness = await start();
+    const input = { name: 'Claimed', trigger: TRIGGER, steps: STEPS };
+    const editor = () => harness.bureau.editorOf({ kind: 'workflow', id: 'claimed' });
+
+    const forged = await harness.callTool('bureau__workflows-create', {
+      ...input,
+      actor: 'api-key:alice',
+    });
+    expect(forged.result).toMatchObject({ status: 'invalid', code: 'invalid-document' });
+    expect(await editor()).toEqual({ by: 'unknown' });
+
+    await harness.callTool('bureau__workflows-create', input);
+    expect(await editor()).toEqual({ by: 'agent-run', runId: expect.any(String) });
+  });
+
+  it('records the run whose tool updated it, in place of the run that created it', async () => {
+    const harness = await start();
+    const editor = () => harness.bureau.editorOf({ kind: 'workflow', id: 'digest' });
+    const created = await harness.callTool('bureau__workflows-create', {
+      name: 'Digest',
+      trigger: TRIGGER,
+      steps: STEPS,
+    });
+    expect(await editor()).toEqual({ by: 'agent-run', runId: created.runId });
+
+    const updated = await harness.callTool('bureau__workflows-update', {
+      id: 'digest',
+      expectedHash: hashOf(harness, 'digest'),
+      trigger: { kind: 'schedule', spec: '2h' },
+      steps: STEPS,
+    });
+    expect(updated.runId).not.toBe(created.runId);
+    expect(await editor()).toEqual({ by: 'agent-run', runId: updated.runId });
+  });
+
   it('writes a file owned by the calling agent, active as the call returns, and derives the identifier', async () => {
     const harness = await start();
 

@@ -12,8 +12,11 @@
     {
       "reason": "Rows need a status column, details or a disclosure — use data-list with stacked-list-item."
     },
-    { "reason": "Comparing values across columns — use table." }
+    {
+      "reason": "Comparing values across columns — use table."
+    }
   ],
   "related": ["grouped-list-item", "section", "data-list"],
-  "rationale": "Nearest alternative: DataList — a grouped list is one rounded surface with separators that start at the text, where a data list draws a border under every row."
+  "rationale": "Nearest alternative: DataList — a grouped list is one rounded surface with separators that start at the text, where a data list draws a border under every row.",
+  "exampleOrder": ["basic", "lead-and-action", "quick-add", "more"]
 }

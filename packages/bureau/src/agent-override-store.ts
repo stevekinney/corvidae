@@ -198,6 +198,11 @@ export interface AgentOverrideStore {
   /** Every stored version of `id`, newest first. A record that is not valid is skipped. */
   list(id: string): Promise<readonly AgentOverrideVersionRecord[]>;
   /**
+   * COR-3422 — every version `id` ever had, newest first, or `undefined` when some are gone (the
+   * oldest are removed past the limit) or a record cannot be read.
+   */
+  history(id: string): Promise<readonly AgentOverrideVersionRecord[] | undefined>;
+  /**
    * Saves `overrides` as the next version of `id`, if the overrides in force still hash to
    * `options.expectedHash`. Overrides equal to those in force write nothing and report the current
    * version. Fails with `AgentFileConflictError` `agent-file-changed`, carrying the current hash,
@@ -465,6 +470,20 @@ export function createAgentOverrideStore(options: AgentOverrideStoreOptions): Ag
     async list(id) {
       const versions = await stored(id);
       return versions.map((entry) => entry.record);
+    },
+
+    async history(id) {
+      const versions = await stored(id);
+      // Versions are numbered from 1 with no gaps, and every key held must have been read.
+      const keys = [
+        ...(await store.list(keyPrefixOf(id))),
+        ...(id.includes(':') ? [] : await store.list(legacyKeyPrefixOf(id))),
+      ];
+      const held = new Set(keys.map((key) => Number(key.slice(key.lastIndexOf(':') + 1))));
+      const whole =
+        held.size === versions.length &&
+        versions.every((entry, index) => entry.record.version === versions.length - index);
+      return whole ? versions.map((entry) => entry.record) : undefined;
     },
 
     async save(id, overrides, saveOptions) {

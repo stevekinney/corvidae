@@ -28,7 +28,7 @@ if (typeof HTMLDialogElement !== 'undefined') {
   }
 }
 
-const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
+const { render, fireEvent, cleanup, waitFor } = await import('@testing-library/svelte');
 
 // Unmount renders between tests; shared document.body otherwise leaks activeElement/nodes.
 afterEach(() => {
@@ -263,7 +263,7 @@ describe('ConfirmDialog', () => {
     }
   });
 
-  test('cancel button carries autofocus; confirm button does not', () => {
+  test('opening focuses cancel, without the autofocus a sandboxed frame blocks', async () => {
     const { container } = render(ConfirmDialog, {
       props: {
         open: true,
@@ -273,11 +273,10 @@ describe('ConfirmDialog', () => {
         onConfirm: () => {},
       },
     });
-    const [cancelBtn, confirmBtn] = footerButtons(container);
     // Cancel is first, confirm is second (per plan's footer snippet ordering).
-    // Svelte 5 processes autofocus as a DOM property (not an HTML attribute) via $.autofocus(),
-    // so we check the .autofocus property rather than hasAttribute().
-    expect(cancelBtn.autofocus).toBe(true);
+    const [cancelBtn, confirmBtn] = footerButtons(container);
+    await waitFor(() => expect(document.activeElement === cancelBtn).toBe(true));
+    expect(cancelBtn.autofocus).toBeFalsy();
     expect(confirmBtn.autofocus).toBeFalsy();
   });
 
@@ -520,7 +519,7 @@ describe('ConfirmDialog', () => {
     document.body.removeChild(trigger);
   });
 
-  test('reopen after cancel/confirm cycle — cancel button still has autofocus', async () => {
+  test('reopen after cancel/confirm cycle — cancel button takes focus again', async () => {
     let openValue = true;
     const { container, rerender } = render(ConfirmDialog, {
       props: {
@@ -537,7 +536,16 @@ describe('ConfirmDialog', () => {
     });
 
     const [cancelBtn] = footerButtons(container);
+    await waitFor(() => expect(document.activeElement === cancelBtn).toBe(true));
     await fireEvent.click(cancelBtn); // cancel → closes
+    cancelBtn.blur();
+    // The component wrote `open` itself, so the parent's value has to change for a reopen to reach it.
+    await rerender({
+      open: false,
+      title: 'Delete account?',
+      confirmLabel: 'Delete',
+      onConfirm: () => {},
+    });
 
     openValue = true;
     await rerender({
@@ -548,7 +556,7 @@ describe('ConfirmDialog', () => {
     });
 
     const [reopenedCancelBtn] = footerButtons(container);
-    expect(reopenedCancelBtn.autofocus).toBe(true);
+    await waitFor(() => expect(document.activeElement === reopenedCancelBtn).toBe(true));
   });
 
   test('omitting optional onCancel does not throw when cancel is clicked', async () => {
@@ -629,8 +637,8 @@ describe('ConfirmDialog', () => {
   // They will fail if ConfirmDialog loses the cancel-first focus default or if the
   // component is made to behave like a sticky alertdialog.
 
-  test('boundary: ConfirmDialog defaults focus to the cancel button on open (default cancelLabel)', () => {
-    // cancelLabel defaults to "Cancel" — verify autofocus goes to cancel without providing it.
+  test('boundary: ConfirmDialog defaults focus to the cancel button on open (default cancelLabel)', async () => {
+    // cancelLabel defaults to "Cancel" — verify focus goes to cancel without providing it.
     const { container } = render(ConfirmDialog, {
       props: {
         open: true,
@@ -639,9 +647,8 @@ describe('ConfirmDialog', () => {
         onConfirm: () => {},
       },
     });
-    const [cancelBtn, confirmBtn] = footerButtons(container);
-    expect(cancelBtn.autofocus).toBe(true);
-    expect(confirmBtn.autofocus).toBeFalsy();
+    const [cancelBtn] = footerButtons(container);
+    await waitFor(() => expect(document.activeElement === cancelBtn).toBe(true));
   });
 
   test('boundary: ConfirmDialog IS dismissable by Escape (native cancel event fires onCancel)', async () => {

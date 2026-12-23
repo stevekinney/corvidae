@@ -26,7 +26,8 @@
     color: var(--cinder-text-muted);
     background: transparent;
     border: none;
-    border-bottom: 2px solid transparent;
+    /* Balance the selection mark so the text stays centred inside the control. */
+    border-block: var(--cinder-ring-width) solid transparent;
     border-radius: var(--cinder-radius-sm) var(--cinder-radius-sm) 0 0;
 
     cursor: pointer;
@@ -181,7 +182,7 @@
     font-weight: var(--cinder-font-medium);
     /* Unitless, so the line grows with the text: 20px for 13px, and a larger size is never clipped. */
     line-height: 1.5385;
-    border-bottom: none;
+    border-block: none;
     border-radius: var(--cinder-radius-sm);
   }
 

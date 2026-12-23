@@ -29,6 +29,7 @@
   import CodeHighlighterRoot from './code-highlighter-root.svelte';
   import GithubMark from './github-mark.svelte';
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
+  import ChatPreview from './shell-app/chat-preview.svelte';
   import ComponentSearch from './shell-app/component-search.svelte';
   import { humanizeComponentName } from './shell-app/humanize.ts';
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
@@ -266,10 +267,19 @@
   function handleLiveReload(): void {
     window.location.reload();
   }
+  let refreshError = $state<string | null>(null);
+  function handleRefreshError(event: MessageEvent): void {
+    const message: unknown = JSON.parse(event.data);
+    refreshError = typeof message === 'string' ? message : 'The playground could not refresh.';
+  }
   // The dev server sends `reload` for example-only edits and `shell-reload` when component or
   // shell source changes. A named event reaches only a listener registered under that name, so
   // every surface listens for both.
-  const liveReloadEvents = { reload: handleLiveReload, 'shell-reload': handleLiveReload };
+  const liveReloadEvents = {
+    reload: handleLiveReload,
+    'shell-reload': handleLiveReload,
+    'refresh-error': handleRefreshError,
+  };
 
   // --- Theme toggle -----------------------------------------------------
   // Cinder's built tokens switch on `data-theme` (Bun lowers their `light-dark()`
@@ -808,7 +818,9 @@
    * module loads.
    */
   const livePreviewPossible = $derived(canGenerateFromProps && canMountBare);
-  const hasFocusablePreview = $derived(overviewExample !== undefined || livePreviewPossible);
+  const hasResizableStage = $derived(
+    hasGeneratedControls || overviewExample !== undefined || livePreviewPossible,
+  );
 
   const bareComponent = $derived(
     documentation === null || !canMountBare || previewRecipe?.prefersFeaturedExample === true
@@ -961,10 +973,10 @@
     class="canonical-preview"
     data-component-preview
     {@attach createEventSource(() => liveReloadUrl, {
-      debounceMs: 100,
       events: liveReloadEvents,
     })}
   >
+    {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
     {#if overviewExample === undefined}
       <h1 class="snapshot-empty-heading">{humanizeComponentName(componentName)}</h1>
     {:else}
@@ -986,7 +998,6 @@
     class="snapshot-examples"
     data-component-page
     {@attach createEventSource(() => liveReloadUrl, {
-      debounceMs: 100,
       events: liveReloadEvents,
     })}
     {@attach exampleOwner === undefined ? undefined : openFirstOwnerPopup()}
@@ -1028,10 +1039,10 @@
   <div
     class="dx-shell"
     {@attach createEventSource(() => liveReloadUrl, {
-      debounceMs: 100,
       events: liveReloadEvents,
     })}
   >
+    {#if refreshError}<p role="alert">Could not refresh: {refreshError}</p>{/if}
     {@render overlays?.()}
     <div
       class={[
@@ -1057,9 +1068,7 @@
             </div>
             <h1 id="landing-title">cinder</h1>
             <p class="dx-hero__lede">
-              Components for product interfaces. Browse runnable examples, inspect component
-              contracts, and use the README as the starting point for installing and shipping
-              Cinder.
+              Try the components, explore their props, and learn how to install Cinder.
             </p>
             <p class="dx-hero__meta">
               <a class="dx-landing-cta" href={buildComponentHref(sidebarComponents[0] ?? 'button')}>
@@ -1134,7 +1143,7 @@
                the stage; the documentation follows below it at full width. A
                38rem rail pinned beside the prose starved both, so the two stack
                rather than sit side by side. -->
-          <div class="dx-playground" role="region" aria-label="Playground">
+          <div class="dx-playground" role={isFocusMode ? 'main' : 'region'} aria-label="Playground">
             <div
               class="dx-playground__stage"
               style:--dx-stage-w={previewWidth === null ? undefined : `${previewWidth}px`}
@@ -1142,13 +1151,13 @@
               <!-- Stage controls. Width simulation and focus mode used to live on
                      the shell's top bar and act on an iframe; they now sit with the
                      stage they resize, and work by constraining a plain container. -->
-              {#if hasGeneratedControls || hasFocusablePreview || isFocusMode}
+              {#if hasResizableStage || isFocusMode}
                 <div
                   class="dx-viewport"
                   role="group"
-                  aria-label={hasGeneratedControls ? 'Stage width' : 'Preview controls'}
+                  aria-label={hasResizableStage ? 'Stage width' : 'Preview controls'}
                 >
-                  {#if hasGeneratedControls}
+                  {#if hasResizableStage}
                     <div class="dx-viewport__sizes">
                       {#each PREVIEW_WIDTHS as option (option.label)}
                         <button
@@ -1205,7 +1214,7 @@
                featured-example branch and the client the live branch on
                its hydration pass — a mismatch. The live preview swaps in
                immediately after mount. -->
-              {#if isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
+              {#if componentName !== 'chat' && isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
                 {#snippet previewChildren()}
                   {#if previewRecipe?.childrenHtml !== undefined}
                     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -1261,26 +1270,37 @@
                 <div class="dx-stage">
                   <div class="dx-stage__bar">
                     <span class="dx-stage__dot" aria-hidden="true"></span>
-                    <span class="dx-stage__label">Featured example</span>
+                    <span class="dx-stage__label"
+                      >{componentName === 'chat' ? 'Live preview' : 'Featured example'}</span
+                    >
                   </div>
                   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
                   <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                    {#if mountErrors[`playground-mount-${overviewExample.scenario}`] !== undefined}
-                      {@const error = mountErrors[`playground-mount-${overviewExample.scenario}`]}
-                      <Callout variant="danger" title="This preview failed to render">
-                        <p>{error?.message}</p>
-                      </Callout>
+                    {#snippet mountedExample(scenario: string)}
+                      {#if mountErrors[`playground-mount-${scenario}`] !== undefined}
+                        {@const error = mountErrors[`playground-mount-${scenario}`]}
+                        <Callout variant="danger" title="This preview failed to render">
+                          <p>{error?.message}</p>
+                        </Callout>
+                      {/if}
+                      <div
+                        class="example-preview"
+                        id="playground-mount-{scenario}"
+                        {@attach mountScenario(scenario)}
+                      ></div>
+                    {/snippet}
+                    {#if componentName === 'chat'}
+                      <ChatPreview {examples} children={mountedExample} />
+                    {:else}
+                      {@render mountedExample(overviewExample.scenario)}
                     {/if}
-                    <div
-                      class="example-preview"
-                      id="playground-mount-{overviewExample.scenario}"
-                      {@attach mountScenario(overviewExample.scenario)}
-                    ></div>
                   </div>
                   <p class="dx-stage__note">
-                    {canGenerateFromProps
-                      ? 'Shows the featured example. Adjust the controls to update the snippet.'
-                      : 'Shows the featured example.'}
+                    {componentName === 'chat'
+                      ? 'Choose a conversation to try. Restart clears changes to this example.'
+                      : canGenerateFromProps
+                        ? 'Shows the featured example. Adjust the controls to update the snippet.'
+                        : 'Shows the featured example.'}
                   </p>
                 </div>
               {:else if !snapshotMode && composesInto !== undefined && !livePreviewPossible}
@@ -1344,131 +1364,139 @@
                 </div>
               {/if}
             </div>
-            <aside class="dx-playground__panel" aria-label="Props">
-              <!-- The snippet is the one piece a synthesis failure really
+            {#if componentName !== 'chat'}
+              <aside
+                class={[
+                  'dx-playground__panel',
+                  canGenerateFromProps && 'dx-playground__panel--interactive',
+                ]}
+                aria-label="Props"
+              >
+                <!-- The snippet is the one piece a synthesis failure really
                          does invalidate: with an unsatisfiable required prop it
                          would not compile if pasted. Withhold IT, and say why
                          below — rather than withholding the whole section. -->
-              {#if canGenerateFromProps}
-                <CodeBlock
-                  highlighter={depictHighlighter}
-                  code={playgroundSnippet}
-                  language="svelte"
-                  copyable
-                />
-              {/if}
-              {#if playgroundNote !== null}
-                <p class="dx-play__note">
-                  {#if playgroundNote.kind === 'example-only'}
-                    {#if playgroundNote.reason === 'structured-children'}
-                      This component is documented through its examples — it requires structured
-                      child composition the playground can't synthesize.
-                    {:else}
-                      This component is documented through its examples — its behavior depends on
-                      data, callbacks, or an anchored interaction the playground can't synthesize.
-                    {/if}
-                  {:else if playgroundNote.kind === 'unsatisfied'}
-                    No generated snippet:
-                    <code>{playgroundNote.props.join(', ')}</code>
-                    {playgroundNote.props.length === 1
-                      ? "is a required prop the playground can't synthesize a value for."
-                      : "are required props the playground can't synthesize values for."}
-                    {playgroundNote.hasFallback
-                      ? 'The featured example above is a real, working instance.'
-                      : ''}
-                  {:else}
-                    This component has no adjustable props. See the examples for usage.
-                  {/if}
-                </p>
-              {/if}
-              {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
-                <p class="dx-play__skipped">
-                  Not adjustable here: {playgroundModel.skipped.join(', ')}.
-                </p>
-              {/if}
-              {#if canGenerateFromProps && playgroundModel.seeds.length > 0}
-                <div class="dx-play__seeds">
-                  <div class="dx-play__controls-head">Supplied values</div>
-                  {#each playgroundModel.seeds as seed (seed.name)}
-                    <div class="dx-seed">
-                      <div class="dx-seed__name">{seed.name}</div>
-                      <code class="dx-seed__value">{seed.source}</code>
-                    </div>
-                  {/each}
+                {#if canGenerateFromProps}
+                  <CodeBlock
+                    highlighter={depictHighlighter}
+                    code={playgroundSnippet}
+                    language="svelte"
+                    copyable
+                  />
+                {/if}
+                {#if playgroundNote !== null}
                   <p class="dx-play__note">
-                    Placeholder data, so the preview renders a real instance. Not adjustable here —
-                    the snippet above copies with these values.
+                    {#if playgroundNote.kind === 'example-only'}
+                      {#if playgroundNote.reason === 'structured-children'}
+                        This component is documented through its examples — it requires structured
+                        child composition the playground can't synthesize.
+                      {:else}
+                        This component is documented through its examples — its behavior depends on
+                        data, callbacks, or an anchored interaction the playground can't synthesize.
+                      {/if}
+                    {:else if playgroundNote.kind === 'unsatisfied'}
+                      No generated snippet:
+                      <code>{playgroundNote.props.join(', ')}</code>
+                      {playgroundNote.props.length === 1
+                        ? "is a required prop the playground can't synthesize a value for."
+                        : "are required props the playground can't synthesize values for."}
+                      {playgroundNote.hasFallback
+                        ? 'The featured example above is a real, working instance.'
+                        : ''}
+                    {:else}
+                      This component has no adjustable props. See the examples for usage.
+                    {/if}
                   </p>
-                </div>
-              {/if}
-              {#if hasGeneratedControls}
-                <div class="dx-play__controls">
-                  <div class="dx-play__controls-head">
-                    <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
-                    Props
+                {/if}
+                {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
+                  <p class="dx-play__skipped">
+                    Not adjustable here: {playgroundModel.skipped.join(', ')}.
+                  </p>
+                {/if}
+                {#if canGenerateFromProps && playgroundModel.seeds.length > 0}
+                  <div class="dx-play__seeds">
+                    <div class="dx-play__controls-head">Supplied values</div>
+                    {#each playgroundModel.seeds as seed (seed.name)}
+                      <div class="dx-seed">
+                        <div class="dx-seed__name">{seed.name}</div>
+                        <code class="dx-seed__value">{seed.source}</code>
+                      </div>
+                    {/each}
+                    <p class="dx-play__note">
+                      Placeholder data, so the preview renders a real instance. Not adjustable here
+                      — the snippet above copies with these values.
+                    </p>
                   </div>
-                  {#each playgroundModel.controls as control (control.name)}
-                    <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
-                      <div class="dx-ctl__text">
-                        <div class="dx-ctl__name" title={control.name}>{control.name}</div>
-                        {#if control.description !== undefined}
-                          <div class="dx-ctl__desc">
-                            {@html renderPropDescription(control.description)}
-                          </div>
+                {/if}
+                {#if hasGeneratedControls}
+                  <div class="dx-play__controls">
+                    <div class="dx-play__controls-head">
+                      <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
+                      Props
+                    </div>
+                    {#each playgroundModel.controls as control (control.name)}
+                      <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
+                        <div class="dx-ctl__text">
+                          <div class="dx-ctl__name" title={control.name}>{control.name}</div>
+                          {#if control.description !== undefined}
+                            <div class="dx-ctl__desc">
+                              {@html renderPropDescription(control.description)}
+                            </div>
+                          {/if}
+                        </div>
+                        {#if control.kind === 'boolean'}
+                          <Toggle
+                            id="pg-{control.name}"
+                            label={control.name}
+                            labelVisible={false}
+                            bind:checked={
+                              () => Boolean(playgroundValues[control.name]),
+                              (next) => (playgroundValues[control.name] = next)
+                            }
+                          />
+                        {:else if control.kind === 'select'}
+                          <select
+                            class="dx-ctl__select"
+                            aria-label={control.name}
+                            value={String(playgroundValues[control.name] ?? control.value)}
+                            onchange={(event) =>
+                              (playgroundValues[control.name] = (
+                                event.currentTarget as HTMLSelectElement
+                              ).value)}
+                          >
+                            {#each control.options as option (option)}
+                              <option value={option}>{option}</option>
+                            {/each}
+                          </select>
+                        {:else if control.kind === 'number'}
+                          <input
+                            class="dx-ctl__input"
+                            type="number"
+                            aria-label={control.name}
+                            value={Number(playgroundValues[control.name] ?? control.value)}
+                            oninput={(event) =>
+                              (playgroundValues[control.name] = Number(
+                                (event.currentTarget as HTMLInputElement).value,
+                              ))}
+                          />
+                        {:else}
+                          <input
+                            class="dx-ctl__input"
+                            type="text"
+                            aria-label={control.name}
+                            value={String(playgroundValues[control.name] ?? control.value)}
+                            oninput={(event) =>
+                              (playgroundValues[control.name] = (
+                                event.currentTarget as HTMLInputElement
+                              ).value)}
+                          />
                         {/if}
                       </div>
-                      {#if control.kind === 'boolean'}
-                        <Toggle
-                          id="pg-{control.name}"
-                          label={control.name}
-                          labelVisible={false}
-                          bind:checked={
-                            () => Boolean(playgroundValues[control.name]),
-                            (next) => (playgroundValues[control.name] = next)
-                          }
-                        />
-                      {:else if control.kind === 'select'}
-                        <select
-                          class="dx-ctl__select"
-                          aria-label={control.name}
-                          value={String(playgroundValues[control.name] ?? control.value)}
-                          onchange={(event) =>
-                            (playgroundValues[control.name] = (
-                              event.currentTarget as HTMLSelectElement
-                            ).value)}
-                        >
-                          {#each control.options as option (option)}
-                            <option value={option}>{option}</option>
-                          {/each}
-                        </select>
-                      {:else if control.kind === 'number'}
-                        <input
-                          class="dx-ctl__input"
-                          type="number"
-                          aria-label={control.name}
-                          value={Number(playgroundValues[control.name] ?? control.value)}
-                          oninput={(event) =>
-                            (playgroundValues[control.name] = Number(
-                              (event.currentTarget as HTMLInputElement).value,
-                            ))}
-                        />
-                      {:else}
-                        <input
-                          class="dx-ctl__input"
-                          type="text"
-                          aria-label={control.name}
-                          value={String(playgroundValues[control.name] ?? control.value)}
-                          oninput={(event) =>
-                            (playgroundValues[control.name] = (
-                              event.currentTarget as HTMLInputElement
-                            ).value)}
-                        />
-                      {/if}
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-            </aside>
+                    {/each}
+                  </div>
+                {/if}
+              </aside>
+            {/if}
           </div>
           <div class="dx-layout">
             <nav class="dx-toc" aria-label="On this page">
@@ -2014,22 +2042,26 @@
         <a class="dx-nav__brand" href="/">CINDER</a>
         <ComponentSearch components={sidebarComponents} />
         <div class="dx-nav__filter">
-          <label class="cinder-sr-only" for="sidebar-filter">Filter components</label>
+          <label class="dx-nav__filter-label" for="sidebar-filter">Filter components</label>
           <input
             id="sidebar-filter"
             class="dx-nav__filter-input"
             type="search"
             autocomplete="off"
-            placeholder="Filter components…"
+            placeholder="Button, Chat, Table…"
             bind:value={navFilter}
           />
         </div>
+        <span id="component-destination" class="cinder-sr-only"
+          >Component documentation and examples</span
+        >
         <ul class="dx-nav__list">
           {#each navigationGroups as group (group.name)}
             <li>
               <a
                 class="dx-nav__link"
                 href={buildComponentHref(group.name)}
+                aria-describedby="component-destination"
                 aria-current={group.name === componentName ? 'page' : undefined}
               >
                 {humanizeComponentName(group.name)}
@@ -2041,6 +2073,7 @@
                       <a
                         class="dx-nav__link dx-nav__link--child"
                         href={buildComponentHref(child)}
+                        aria-describedby="component-destination"
                         aria-current={child === componentName ? 'page' : undefined}
                       >
                         {humanizeComponentName(child)}
@@ -2071,21 +2104,24 @@
              buttons. The sidebar renders on the landing page too, so the
              theme toggle stays reachable there. -->
           <div class="dx-nav__footer" role="toolbar" aria-label="Page controls">
-            <Tooltip text="View source on GitHub" placement="bottom">
-              <a
-                class="dx-iconbtn"
+            <Tooltip text="View source on GitHub (opens in a new tab)" placement="bottom">
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 href="https://github.com/stevekinney/cinder"
                 target="_blank"
                 rel="noreferrer"
-                aria-label="View source on GitHub"
+                aria-label="View source on GitHub (opens in a new tab)"
               >
                 <GithubMark size={17} strokeWidth={1.5} aria-hidden="true" />
-              </a>
+              </Button>
             </Tooltip>
             <Tooltip text={themeToggleLabel} placement="bottom">
-              <button
-                type="button"
-                class="dx-iconbtn"
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 onclick={toggleTheme}
                 aria-label={themeToggleLabel}
               >
@@ -2094,7 +2130,7 @@
                 {:else}
                   <Moon size={17} strokeWidth={1.5} aria-hidden="true" />
                 {/if}
-              </button>
+              </Button>
             </Tooltip>
             {@render toolbarActions?.()}
           </div>
@@ -2143,6 +2179,24 @@
 {/snippet}
 
 <style>
+  :global(html:has(.dx-shell)) {
+    scrollbar-gutter: stable;
+  }
+  /* A stable root gutter also clips the top layer. During scroll lock, reserve
+     that same space on the body so the sheet and its backdrop span the viewport.
+     Size the gutters from the reserved width in both states. */
+  :global(html:has(.dx-shell):has(dialog:modal)) {
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
+  }
+  :global(html:has(.dx-shell):has(dialog:modal) body) {
+    scrollbar-gutter: stable;
+    container-type: inline-size;
+  }
+  :global(html:has(dialog:modal)) .dx {
+    --dx-gutter: clamp(1.25rem, 4cqi, 3.5rem);
+  }
+
   /* Page surface: pure white in light mode, the system surface in dark. Set
      LOCALLY on the page root via `light-dark()` (which follows `color-scheme`,
      the same switch cinder tokens use) so the global --cinder-surface-canvas token — and
@@ -2173,6 +2227,8 @@
    */
   /* Single root for the documentation branch; see the template comment. */
   .dx-shell {
+    /* Let the rail grow with the text without taking over a narrow tablet. */
+    --dx-nav-width: min(13.75rem, 36vw);
     display: contents;
   }
 
@@ -2181,7 +2237,7 @@
     inset-block: 0;
     inset-inline-start: 0;
     z-index: 20;
-    width: 220px;
+    width: var(--dx-nav-width);
     overflow-y: auto;
     /* Scrolling past the end of the component list stops there instead of scrolling the page. */
     overscroll-behavior: contain;
@@ -2208,6 +2264,13 @@
     padding: 0 var(--cinder-space-4) var(--cinder-space-3);
   }
 
+  .dx-nav__filter-label {
+    display: block;
+    margin-block-end: var(--cinder-space-1);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+  }
   .dx-nav__filter-input {
     appearance: none;
     width: 100%;
@@ -2353,12 +2416,9 @@
     }
   }
 
-  /*
-   * The nav is fixed at the inline start with a 220px width, so the
-   * documentation column reclaims that space.
-   */
+  /* The fixed navigation and the documentation column share one edge. */
   .dx--with-sidebar {
-    margin-inline-start: 220px;
+    margin-inline-start: var(--dx-nav-width);
   }
 
   /* Narrow viewports: the nav becomes a bar fixed to the bottom edge, so the
@@ -2371,14 +2431,15 @@
       inset-inline: 0;
       width: auto;
       flex-direction: row;
-      /* At a large text size the controls no longer fit one row; they wrap onto more rows
-         instead of squeezing the search button's label to a column of single letters. */
+      /* Keep room for two rows at enlarged text sizes. Scale the text and controls,
+         but cap the empty space so the fixed bar leaves the document readable. */
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--cinder-space-2);
+      gap: min(12px, var(--cinder-space-4)) min(8px, var(--cinder-space-2));
       overflow: visible;
-      padding: var(--cinder-space-2) var(--cinder-space-3)
-        calc(var(--cinder-space-2) + env(safe-area-inset-bottom));
+      --bar-padding: min(8px, var(--cinder-space-2));
+      padding: var(--bar-padding) min(12px, var(--cinder-space-3))
+        calc(var(--bar-padding) + env(safe-area-inset-bottom));
       border-inline-end: 0;
       border-block-start: 1px solid var(--cinder-border);
     }
@@ -2388,8 +2449,9 @@
     }
 
     .dx-nav :global(.dx-nav__search) {
-      flex: 1 1 5rem;
-      min-width: 0;
+      /* Leave the wordmark on the search row when the trigger uses its short label. */
+      flex: 1 0 min(10.5rem, 168px);
+      max-inline-size: 100%;
       padding: 0;
     }
 
@@ -2398,30 +2460,31 @@
       display: none;
     }
 
-    /* In the bar, the dock's two children are items of the row itself. */
+    /* Keep the four shortcuts together. When they get a row of their own,
+       there is room to name the theme builder as well. */
     .dx-nav__dock {
-      display: contents;
+      position: static;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 1 0 12.5rem;
+      max-inline-size: 100%;
+      container-type: inline-size;
     }
 
     .dx-nav__action {
+      position: relative;
       flex: none;
       justify-content: center;
       padding: var(--cinder-space-2);
       border-block-start: 0;
     }
 
-    /* The bar is for thumbs: each icon control is drawn at 2rem and reaches a 44px target
-       through an overlay that takes no layout space. */
-    .dx-nav__action,
-    .dx-nav .dx-iconbtn {
-      position: relative;
-    }
-
-    .dx-nav__action::after,
-    .dx-nav .dx-iconbtn::after {
+    .dx-nav__action::after {
       content: '';
       position: absolute;
-      inset: -0.375rem;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
     .dx-nav__action-label {
@@ -2433,8 +2496,29 @@
       white-space: nowrap;
     }
 
+    /* The icon aligns with the brand even when the text beside it no longer fits. */
+    @container (min-width: 272px) {
+      .dx-nav__action {
+        padding: var(--cinder-space-1) 0;
+      }
+      .dx-nav__action :global(svg) {
+        width: max(16px, 1em);
+        height: max(16px, 1em);
+      }
+    }
+
+    @container (min-width: 17rem) {
+      .dx-nav__action-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+      }
+    }
+
     .dx-nav__footer {
-      gap: var(--cinder-space-3);
+      gap: min(16px, var(--cinder-space-4));
       padding: 0;
       border-block-start: 0;
     }
@@ -2464,42 +2548,6 @@
     margin-inline: auto;
     padding-inline: var(--dx-gutter);
     min-width: 0;
-  }
-
-  /* ===== Top bar ===== */
-  .dx-iconbtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--cinder-radius-md);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--cinder-text-muted);
-    cursor: pointer;
-    transition:
-      background 120ms ease,
-      color 120ms ease,
-      border-color 120ms ease;
-  }
-  @media (hover: hover) {
-    .dx-iconbtn:hover {
-      background: var(--cinder-surface-hover);
-      color: var(--cinder-text-default);
-      border-color: var(--cinder-border-control);
-    }
-  }
-  .dx-iconbtn:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-  @media (forced-colors: active) {
-    .dx-iconbtn:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
-      box-shadow: none;
-    }
   }
 
   .dx-error-region {
@@ -2545,7 +2593,7 @@
   .dx-hero__lede {
     margin: var(--cinder-space-5) 0 0;
     font-size: clamp(var(--cinder-text-lg), 2.2vw, var(--cinder-text-2xl));
-    line-height: var(--cinder-leading-snug);
+    line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     max-width: 34ch;
     text-wrap: pretty;
@@ -2664,6 +2712,9 @@
     padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(1rem, 2vw, 1.5rem);
     align-items: start;
   }
+  .dx-playground__stage:only-child {
+    grid-column: 1 / -1;
+  }
   .dx-playground__stage {
     display: flex;
     flex-direction: column;
@@ -2671,24 +2722,25 @@
     min-width: 0;
   }
   .dx-playground__panel {
-    position: sticky;
-    top: calc(var(--dx-topbar-h) + 1.5rem);
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
-    max-height: calc(100vh - var(--dx-topbar-h) - 3rem);
-    overflow: auto;
-    overscroll-behavior: contain;
     min-width: 0;
+  }
+  /* A note alone belongs in the page flow. Fractional line boxes can otherwise
+     create a separate scroll region with no keyboard target. */
+  @media (width > 1000px) {
+    .dx-playground__panel--interactive {
+      position: sticky;
+      top: calc(var(--dx-topbar-h) + 1.5rem);
+      max-height: calc(100vh - var(--dx-topbar-h) - 3rem);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
   }
   @media (max-width: 1000px) {
     .dx-playground {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .dx-playground__panel {
-      position: static;
-      max-height: none;
-      overflow: visible;
     }
   }
   .dx-toc {
@@ -2749,7 +2801,7 @@
   .dx-viewport__expand {
     padding: var(--cinder-space-1) var(--cinder-space-2);
     border: 1px solid transparent;
-    border-radius: var(--cinder-radius-sm);
+    border-radius: max(0px, calc(var(--cinder-radius-md) - var(--cinder-space-1) - 1px));
     background: transparent;
     color: var(--cinder-text-muted);
     font-family: var(--cinder-font-mono);
@@ -2821,6 +2873,7 @@
    * scrolls horizontally to it.
    */
   .dx-playground__stage .dx-stage {
+    margin-block-start: 0;
     width: var(--dx-stage-w, 100%);
     max-width: none;
     margin-inline: auto;
@@ -2839,8 +2892,12 @@
     min-width: 0;
     overflow-x: auto;
   }
+  .dx-stage__canvas:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+  }
   .dx.is-focus-mode .dx-playground__stage .dx-stage {
-    flex: 1;
+    flex: 1 0 auto;
   }
 
   /* Synthesized structural values — shown read-only so the reader can see what
@@ -2886,6 +2943,7 @@
      show, rather than standing in for the section. */
   .dx-play__note {
     margin: 0;
+    overflow-wrap: anywhere;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: 1.5;
@@ -3155,14 +3213,33 @@
     border-radius: 0;
     background: transparent;
   }
+  @media (max-width: 720px) {
+    .readme-content :global(pre),
+    .readme-content :global(pre code) {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .readme-content :global(:is(th, td)) {
+      padding-inline: var(--cinder-space-2);
+    }
+  }
   /* Inline code in prose wraps rather than widening the page: an API name such as
    * `exportAggregateReviewJson()` in a README list item is wider than a phone column. */
+  .readme-content :global(a),
   .readme-content :global(:not(pre) > code) {
     overflow-wrap: anywhere;
+  }
+  /* Let table columns budget for complete identifiers. The table already owns
+     a keyboard-scrollable region if a path cannot fit even at a slash. */
+  .readme-content :global(td > code) {
+    overflow-wrap: normal;
   }
   .readme-content :global(pre code) {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
+  }
+  .readme-content :global(th) {
+    border-block-end-width: var(--cinder-border-width);
   }
   .readme-content :global(table) {
     width: 100%;

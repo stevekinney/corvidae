@@ -256,7 +256,11 @@ export function createWorkerBinding(
       generation: known,
       session: loaded.record?.session ?? 0,
       discard: loaded.record?.discard ?? [],
-      unpairedRevocation: loaded.record?.unpairedRevocation,
+      // It is about the control plane it was recorded with, and must not be read as about another.
+      unpairedRevocation:
+        loaded.record && sameControlPlane(loaded.record)
+          ? loaded.record.unpairedRevocation
+          : undefined,
       binding: {
         state: 'pairing',
         attemptId: randomId(),

@@ -5,7 +5,12 @@
   "purpose": "Meter composition for quota usage with a visible figure, hard or fair-use limits, and reset and unlimited states.",
   "tags": ["quota-meter"],
   "useWhen": ["Showing usage against a plan or account limit."],
-  "avoidWhen": [{ "reason": "Showing task completion." }],
+  "avoidWhen": [
+    {
+      "reason": "Showing task completion."
+    }
+  ],
   "related": [],
-  "rationale": "Nearest alternative: Meter — QuotaMeter adds quota-specific accessible value text."
+  "rationale": "Nearest alternative: Meter — QuotaMeter adds quota-specific accessible value text.",
+  "exampleOrder": ["basic", "soft-limit", "limit-states"]
 }

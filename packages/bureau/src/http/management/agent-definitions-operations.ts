@@ -892,8 +892,10 @@ const agentDefinitionsRenameOperation = defineOperation<
         const kept = current?.definition?.model;
         await refuseHiddenModel(host, principal, input.definition.model, kept);
       }
+      const actor = ownerOfPrincipal(principal);
       const result = await definitions.agents.rename(input.id, input.to, {
         expectedHash: input.expectedHash,
+        ...(actor === undefined ? {} : { actor }),
         ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
         ...(input.referenceDocuments === undefined
           ? {}

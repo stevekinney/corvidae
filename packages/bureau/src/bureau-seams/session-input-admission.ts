@@ -160,6 +160,15 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     if (!runtime.durable)
       throw new BureauError('Durable engine not configured', 'NOT_CONFIGURED', 'durable');
     const runId = await requireSessionRunId(sessionId);
+    // COR-3422 — a signal outside a review decision names no sender, so the run it reaches is not
+    // fully known from here on. Written before the checks below, and the run is read again after,
+    // so nothing added here stands between a check and the delivery.
+    if (signalId === undefined) {
+      await core.runContributors.join(runId, undefined);
+      if ((await requireSessionRunId(sessionId)) !== runId) {
+        throw new BureauError(`Session ${sessionId} has no active run`, 'NOT_FOUND');
+      }
+    }
     const requestContext = runRequestContexts.get(runId);
     if (
       requestContext &&

@@ -60,6 +60,7 @@ import {
   recoveredMarkerSessionId,
   removeLastScheduledFireTranscript,
 } from '../schedule-run-marker';
+import { definitionUseOf } from '../run-definition-contributors';
 import type { RunHookTiers } from '../run-hook-tiers';
 import {
   SessionOwnerConflictError,
@@ -122,6 +123,28 @@ export interface ScheduledRunServicesPeers {
     recorded?: CatalogRunRecordedDefinition,
     session?: SessionTaintSource,
   ) => Promise<SessionAgentRunResolution>;
+}
+
+/**
+ * COR-3422 — what a launched fire was resolved from. The engine tells the revision only as the
+ * fire is launched, never to its recovery, which therefore records nothing.
+ */
+function firedDefinitions(
+  info: WorkflowServicesResolverInfo,
+  agentName: string,
+  agent: SessionAgentRun | undefined,
+): Pick<ScheduledFireServicesNotice, 'definitions'> {
+  const scheduleRevision = info.schedule?.revision;
+  if (info.schedule === undefined || scheduleRevision === undefined) return {};
+  return {
+    definitions: {
+      scheduleId: info.schedule.id,
+      scheduleRevision,
+      manual: info.schedule.manual === true,
+      input: info.input,
+      agent: definitionUseOf(agentName, agent),
+    },
+  };
 }
 
 /**
@@ -976,7 +999,16 @@ export function createScheduledRunServices(
     humanInputServices.current = services;
     // Scheduled fires have no interactive ActiveRun surface. The recovery hook
     // monitors them without attaching live event forwarding.
-    await reportScheduledServices({ runId, sessionId, agentName, requestContext }, services);
+    await reportScheduledServices(
+      {
+        runId,
+        sessionId,
+        agentName,
+        requestContext,
+        ...firedDefinitions(info, agentName, fireAgent),
+      },
+      services,
+    );
     return { status: 'available', services };
   }
 

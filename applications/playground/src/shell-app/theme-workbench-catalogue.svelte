@@ -21,7 +21,6 @@
   import {
     CATALOGUE_GROUPS,
     catalogueRowByPath,
-    catalogueRows,
     describeValue,
     filterRows,
     filterRowsBy,
@@ -88,18 +87,8 @@
    * A derived color’s swatch: what it resolves to in the theme, read in the browser once the
    * page starts (UX audit B2). The row’s text still names the tokens it comes from.
    */
-  const COLOR_PROPERTIES = catalogueRows
-    .filter((row) => row.type === 'color')
-    .map((row) => row.cssProperty);
   let resolver = $state<HTMLElement>();
   let derivedColors = $state.raw<ReadonlyMap<string, string>>(new Map());
-  $effect(() => {
-    const host = resolver;
-    if (host === undefined) return;
-    const draft = controller?.draftValues;
-    const values = draft !== undefined && draft.size > 0 ? draft : seed;
-    derivedColors = resolveDerivedColors(host, values, COLOR_PROPERTIES);
-  });
 
   function swatchOf(row: CatalogueRow, value: string | undefined): string | undefined {
     return isLiteralColor(value) ? value : derivedColors.get(row.cssProperty);
@@ -146,6 +135,21 @@
   const shownRows = $derived(
     shownSections.flatMap((section) => section.rows.map((entry) => entry.row)),
   );
+  $effect(() => {
+    const host = resolver;
+    if (host === undefined) return;
+    const draft = controller?.draftValues;
+    const values = draft !== undefined && draft.size > 0 ? draft : seed;
+    const properties = shownRows
+      .filter((row) => row.type === 'color')
+      .map((row) => row.cssProperty);
+    // Batch the initial computed-style reads with the list's first layout. A newer
+    // draft or filter cancels the old measurement before it can replace the swatches.
+    const frame = requestAnimationFrame(() => {
+      derivedColors = resolveDerivedColors(host, values, properties);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   const tabStopPath = $derived(
     shownRows.some((row) => row.path === workbench.selectedTokenPath)
       ? workbench.selectedTokenPath
@@ -335,10 +339,15 @@
         {/each}
       </SegmentedControl>
     {/if}
+    <label
+      id="theme-builder-token-filter-label"
+      class="tokens__search-label"
+      for="theme-builder-token-filter">Search tokens</label
+    >
     <SearchField
       id="theme-builder-token-filter"
-      aria-label="Search tokens"
-      placeholder="Search by name or property"
+      aria-labelledby="theme-builder-token-filter-label"
+      placeholder="Name or CSS property"
       size="sm"
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
@@ -413,6 +422,7 @@
   {:else}
     <div
       class="tokens__list"
+      class:starting={controller === undefined}
       data-scroll-region="catalogue"
       bind:this={listElement}
       {@attach rovingFocus}
@@ -428,28 +438,25 @@
         {/if}
         <section class="family" aria-labelledby={`token-family-${section.id}`}>
           <h3 id={`token-family-${section.id}`}>{section.label}</h3>
-          <ul>
+          <ul style:--row-count={section.rows.length}>
             {#each section.rows as entry (entry.row.path)}
               {@const row = entry.row}
               {@const value = draftOf(row)}
+              {@const rowChanged = isChanged(row)}
               <li>
                 <button
                   type="button"
                   class="row"
+                  class:row--changed={rowChanged}
                   data-token-row-button
                   data-token-path={row.path}
                   tabindex={row.path === tabStopPath ? 0 : -1}
                   aria-current={row.path === workbench.selectedTokenPath ? 'true' : undefined}
-                  aria-label={`${row.name}${isChanged(row) ? ', changed' : ''}`}
+                  aria-label={`${row.name}${rowChanged ? ', changed' : ''}`}
                   aria-describedby={`token-value-${row.path.replaceAll('.', '-')}`}
                   onclick={() => choose(row)}
                 >
-                  <span class="row__name">
-                    {entry.label}
-                    {#if isChanged(row)}
-                      <span class="row__changed" aria-hidden="true"></span>
-                    {/if}
-                  </span>
+                  <span class="row__name">{entry.label}</span>
                   <span class="row__value" id={`token-value-${row.path.replaceAll('.', '-')}`}>
                     {#if row.type === 'color'}
                       {@const swatch = swatchOf(row, value)}
@@ -469,7 +476,7 @@
                     <span class="row__text" data-testid="row-value"
                       >{value === undefined ? '…' : describeValue(value)}</span
                     >
-                    {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
+                    {#if rowChanged && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
                     {/if}
                   </span>
@@ -506,6 +513,11 @@
   .tokens__controls > :global(*) {
     min-width: 0;
   }
+  .tokens__search-label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+  }
   .tokens__start {
     display: flex;
     flex-wrap: wrap;
@@ -521,6 +533,11 @@
     line-height: var(--cinder-leading-relaxed);
   }
   @media (min-width: 768px) {
+    /* Give the list a scrollable row even when enlarged controls fill the column. */
+    .tokens {
+      grid-template-rows: auto minmax(7rem, 1fr);
+      overflow: auto;
+    }
     .tokens__start {
       display: none;
     }
@@ -532,10 +549,10 @@
     gap: 6px;
   }
   .tokens__count {
-    margin-inline-start: auto;
+    flex: 1 1 min-content;
+    text-align: end;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
-    white-space: nowrap;
   }
   .tokens__none {
     margin: 0;
@@ -584,9 +601,15 @@
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
   }
+  /* Defer offscreen groups for the first paint only. Once the editor starts or a row
+     takes focus, use measured heights so a jump to another group stays in view. */
+  .tokens__list.starting:not(:focus-within) .family ul {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--row-count) * 3.25rem);
+  }
   .family ul {
     margin: 0;
-    padding: 0 6px;
+    padding: 0;
     list-style: none;
   }
   .row {
@@ -599,9 +622,9 @@
     min-height: 2rem;
     /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
     scroll-margin-block-start: 2.5rem;
-    padding: 4px 8px;
+    padding: 4px 12px;
     border: 0;
-    border-radius: var(--cinder-radius-md);
+    border-radius: 0;
     background: transparent;
     color: var(--cinder-text-default);
     font: inherit;
@@ -617,12 +640,15 @@
   /* The selected row carries a start bar and a weight as well as a fill, so it never relies on color. */
   .row[aria-current='true'] {
     background: var(--cinder-surface-inset);
-    box-shadow: inset 3px 0 0 var(--cinder-accent-solid);
+    border-inline-start: 3px solid var(--cinder-accent-solid);
+    padding-inline-start: 9px;
     font-weight: var(--cinder-font-semibold);
   }
   .row:focus-visible {
+    /* Like a tab at the end of a strip, a row can sit flush with the scrolling edge. */
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    outline-offset: calc(var(--cinder-ring-width) * -1);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   /* The name keeps the room it needs; the value takes the rest of the row, not a fixed share. */
   .row__name {
@@ -634,7 +660,8 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .row__changed {
+  .row--changed .row__name::after {
+    content: '';
     flex: none;
     width: 6px;
     height: 6px;
@@ -679,7 +706,6 @@
     width: 14px;
     height: 14px;
     border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-sm);
     background:
       linear-gradient(var(--swatch), var(--swatch)),
       repeating-conic-gradient(var(--cinder-checker-tile) 0 25%, var(--cinder-checker-base) 0 50%) 0
@@ -715,10 +741,9 @@
   @media (forced-colors: active) {
     .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: -2px;
     }
     .row[aria-current='true'] {
-      outline: 2px solid Highlight;
+      border-inline-start-color: Highlight;
     }
   }
 </style>

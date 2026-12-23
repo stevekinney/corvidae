@@ -18,12 +18,12 @@ import { setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { flushSync, tick } from 'svelte';
 
+import { readExampleMetadata } from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
 import { createExampleMountHelpers } from './component-page-example-mounts.ts';
 import { describeOverviewStage, selectOverviewExample } from './component-page-overview-stage.ts';
 import { discoverExamples } from './discover.ts';
 import type { MountErrorDetail } from './example-error.ts';
 import { exampleFilePath, listExampleFiles } from './example-files.test-support.ts';
-import { readExampleMetadata } from './example-metadata.ts';
 
 setupHappyDom();
 
@@ -106,6 +106,7 @@ describe('featured example mounted twice', () => {
         cleanups.push(mountScenario(featured.scenario)(element));
         return element;
       });
+      await Promise.resolve();
       flushSync();
       await tick();
 

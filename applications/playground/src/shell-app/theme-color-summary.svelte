@@ -32,10 +32,18 @@
     context: ThemePreviewContext;
     /** The color the controls currently show. */
     color: DtcgColor;
+    dependentsOpen?: boolean;
     /** Select a dependent in the catalogue. */
     onFollow: (path: string) => void;
   };
-  let { row, envelope, context, color, onFollow }: Props = $props();
+  let {
+    row,
+    envelope,
+    context,
+    color,
+    dependentsOpen = $bindable(false),
+    onFollow,
+  }: Props = $props();
 
   const spaceLabel = $derived(spaceDefinition(color.colorSpace)?.label ?? color.colorSpace);
   const gamut = $derived(gamutInfo(color));
@@ -66,7 +74,6 @@
   );
 
   // Dependents trace the whole theme, so they are computed only once the disclosure is open.
-  let dependentsOpen = $state(false);
   let dependents = $state<TokenDependents | null>(null);
   $effect(() => {
     const target = envelope;

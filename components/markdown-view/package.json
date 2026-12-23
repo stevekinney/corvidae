@@ -11,7 +11,6 @@
     "./styles": "./src/styles/index.css",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
-    "./*/examples": "./.metadata/*/examples.json",
     "./*/constraints": "./.metadata/*/constraints.json",
     "./components/*.ts": {
       "types": "./.types/src/components/*.d.ts",
@@ -31,19 +30,13 @@
     "test:browser": "bun browser/harness.ts prepare && bun ../../scripts/chef/ci-replay.ts isolated -- bun --bun playwright test --config browser/playwright.config.ts --project=chromium --workers=4"
   },
   "dependencies": {
-    "@lostgradient/button": "workspace:*",
     "@lostgradient/code-block": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/markdown": "workspace:*",
-    "@lostgradient/segmented-control": "workspace:*",
-    "@lostgradient/textarea": "workspace:*",
-    "@lostgradient/toolbar": "workspace:*",
-    "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {
     "@lostgradient/component-tooling": "workspace:*",
-    "@lostgradient/form-field": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@testing-library/svelte": "catalog:",

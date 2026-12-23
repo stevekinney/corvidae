@@ -13,6 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { isInternalPackage } from './release-ranges.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
 const version = '0.0.0-local.0';
@@ -62,6 +63,11 @@ const packs = [
       '--conversationalist-version',
       version,
     ],
+  },
+  {
+    library: 'model-connections',
+    tarball: `lostgradient-model-connections-${version}.tgz`,
+    flags: [],
   },
 ];
 
@@ -121,6 +127,10 @@ for (const { library, pack, manifest, declarations } of results) {
       for (const name of Object.keys(parsed[field] ?? {})) {
         expect(forbiddenDependencies, `${field}.${name}`).not.toContain(name);
       }
+    }
+    // An exact dependency on one of our packages installs a second copy beside any other version.
+    for (const [name, range] of Object.entries(parsed['dependencies'] ?? {})) {
+      if (isInternalPackage(name)) expect(range, `dependencies.${name}`).toStartWith('>=');
     }
     if (library === 'workerd-testing') {
       expect(declarations?.exitCode, declarations?.stderr).toBe(0);

@@ -4,8 +4,9 @@
   /* ========================================
  * EVENT CALENDAR
  *
- * A month view with events in its day cells. A named size container decides between the grid and
- * the agenda list at 40rem, so the server HTML is right at every width and no script measures it.
+ * A month view with events in its day cells, or a run of days side by side. A named size container
+ * decides between the grid and the agenda list at 40rem, and between columns and a list of days at
+ * 35rem, so the server HTML is right at every width and no script measures it.
  * ======================================== */
 
   .cinder-event-calendar {
@@ -383,6 +384,208 @@
     color: var(--cinder-text-muted);
   }
 
+  /* Days: a run of days side by side, parted by hairlines, and a list in a narrow container. */
+
+  .cinder-event-calendar__days {
+    display: grid;
+    grid-template-columns: repeat(var(--_cinder-event-calendar-day-count), minmax(0, 1fr));
+    /* The headings share a row, so one that wraps moves every day's entries down with it. */
+    grid-template-rows: auto 1fr;
+    /* A page sets --cinder-event-calendar-day-min-block-size for taller or shorter columns. The
+       rule above them is this box's own, so it is added. */
+    min-block-size: calc(
+      var(--cinder-event-calendar-day-min-block-size, 22.5rem) + var(--cinder-border-width)
+    );
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-event-calendar__day-column {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: var(--cinder-space-1);
+    align-items: start;
+    min-inline-size: 0;
+    padding: var(--cinder-space-2);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-event-calendar__day-heading {
+    margin: 0 0 var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-heading);
+    overflow-wrap: anywhere;
+  }
+
+  /* The date stays whole and "today" wraps under it, unless the column is narrower than the date. */
+  .cinder-event-calendar__day-date {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+
+  /* The heading's words also say today, unless the caller's own words leave it out. */
+  .cinder-event-calendar__day-column[data-today] .cinder-event-calendar__day-heading {
+    color: var(--cinder-accent-text);
+  }
+
+  .cinder-event-calendar__entries {
+    display: grid;
+    gap: var(--cinder-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  /* Three looks, told apart by fill, inset surface and dashed outline, never by hue alone. */
+  .cinder-event-calendar__entry {
+    display: flex;
+    min-inline-size: 0;
+    margin: 0;
+    border: var(--cinder-border-width) solid transparent;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-accent-solid);
+    color: var(--cinder-accent-contrast);
+  }
+
+  .cinder-event-calendar__entry:hover {
+    background: var(--cinder-accent-solid-hover);
+  }
+
+  .cinder-event-calendar__entry[data-look='all-day'] {
+    background: var(--cinder-surface-inset);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-event-calendar__entry[data-look='marked'] {
+    border: var(--cinder-border-width) dashed var(--cinder-text-subtle);
+    background: transparent;
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-event-calendar__entry:is([data-look='all-day'], [data-look='marked']):hover {
+    background: var(--cinder-surface-hover);
+  }
+
+  .cinder-event-calendar__entry[data-continues-before] .cinder-event-calendar__entry-control {
+    padding-inline-start: var(--cinder-space-5);
+  }
+
+  .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control {
+    padding-inline-end: var(--cinder-space-5);
+  }
+
+  .cinder-event-calendar__entry[data-continues-before]
+    .cinder-event-calendar__entry-control::before,
+  .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control::after {
+    position: absolute;
+    inset: 0 var(--cinder-space-1);
+    display: grid;
+    align-content: center;
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: 1;
+  }
+
+  .cinder-event-calendar__entry[data-continues-before]
+    .cinder-event-calendar__entry-control::before {
+    content: '‹' / '';
+    justify-content: start;
+  }
+
+  .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control::after {
+    content: '›' / '';
+    justify-content: end;
+  }
+
+  .cinder-event-calendar__entry-control {
+    position: relative;
+    appearance: none;
+    flex: 1;
+    display: grid;
+    align-content: center;
+    min-inline-size: 0;
+    padding: var(--cinder-space-1) var(--cinder-space-1-5);
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    line-height: 1.35;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .cinder-event-calendar__entry-control:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-event-calendar__entry[data-look='timed']
+    .cinder-event-calendar__entry-control:focus-visible {
+    box-shadow: var(--_cinder-focus-ring-filled-shadow);
+  }
+
+  .cinder-event-calendar__entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-event-calendar__entry:not([data-look='timed']) .cinder-event-calendar__entry-meta {
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-event-calendar__entry-title {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-event-calendar__days-empty {
+    display: none;
+  }
+
+  @container cinder-event-calendar (max-width: 35rem) {
+    .cinder-event-calendar__days {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      min-block-size: 0;
+      border: 0;
+    }
+
+    /* The rule is above each day, so none is left under the last one shown. */
+    .cinder-event-calendar__day-column {
+      grid-row: auto;
+      grid-template-rows: none;
+      padding: var(--cinder-space-3) 0;
+      border: 0;
+      border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+    }
+
+    .cinder-event-calendar__days[data-empty-days='hidden']
+      > .cinder-event-calendar__day-column[data-empty] {
+      display: none;
+    }
+
+    .cinder-event-calendar__days-empty {
+      display: block;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .cinder-event-calendar__entry-control {
+      min-block-size: var(--cinder-touch-target-min);
+    }
+  }
+
   /* Both trees are in the server HTML in the automatic layout; the container picks one. A forced
      layout renders only its own tree. */
   .cinder-event-calendar[data-layout='auto'] .cinder-event-calendar__agenda {
@@ -401,6 +604,7 @@
 
   @media (forced-colors: active) {
     .cinder-event-calendar__control:focus-visible,
+    .cinder-event-calendar__entry-control:focus-visible,
     .cinder-event-calendar__day:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 1px;
@@ -409,6 +613,15 @@
 
     .cinder-event-calendar__event {
       border: 1px solid ButtonText;
+    }
+
+    /* Fills are dropped here, so weight tells a timed entry from an all-day one. */
+    .cinder-event-calendar__entry {
+      border-color: ButtonText;
+    }
+
+    .cinder-event-calendar__entry[data-look='timed'] {
+      border-width: 2px;
     }
 
     .cinder-event-calendar__dot {

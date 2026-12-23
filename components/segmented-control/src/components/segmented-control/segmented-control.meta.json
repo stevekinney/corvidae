@@ -13,9 +13,26 @@
     "Showing an unavailable option with disabled text and flat fill."
   ],
   "avoidWhen": [
-    { "reason": "Toggling a single binary on or off — use toggle or checkbox instead." },
-    { "reason": "Switching between panels of associated content — use tabs instead." }
+    {
+      "reason": "Toggling a single binary on or off — use toggle or checkbox instead."
+    },
+    {
+      "reason": "Switching between panels of associated content — use tabs instead."
+    }
   ],
   "related": ["toggle", "checkbox", "tabs", "button-group"],
-  "compound": { "parts": ["segment"] }
+  "compound": {
+    "parts": ["segment"]
+  },
+  "exampleOrder": [
+    "basic",
+    "multiple",
+    "navigation",
+    "compact-spacing",
+    "disabled-option",
+    "sizing",
+    "tablist",
+    "counts",
+    "pending-counts"
+  ]
 }

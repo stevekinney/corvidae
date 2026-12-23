@@ -14,11 +14,16 @@
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { ExportReadiness } from './theme-check-types.ts';
   import ThemeInterchange from './theme-interchange.svelte';
+  import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchLibrary from './theme-workbench-library.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
-  type Props = { workbench: ThemeWorkbenchState; controller?: ThemeBuilderController | undefined };
-  let { workbench, controller }: Props = $props();
+  type Props = {
+    workbench: ThemeWorkbenchState;
+    layout: WorkbenchLayout;
+    controller?: ThemeBuilderController | undefined;
+  };
+  let { workbench, controller, layout }: Props = $props();
 
   /** What the checks button says about exporting the checked revision. */
   const READINESS_LABELS: Record<ExportReadiness, string> = {
@@ -79,9 +84,8 @@
             disabled
             aria-label={`Theme: ${workbench.themeName}`}
           >
-            <span class="app-bar__theme-name" data-testid="theme-name">{workbench.themeName}</span>
+            <span class="theme-name" data-testid="theme-name">{workbench.themeName}</span>
           </Dropdown.Trigger>
-          <Dropdown.Menu></Dropdown.Menu>
         </Dropdown>
       </div>
     {/if}
@@ -187,22 +191,26 @@
         >
           <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
         </Dropdown.Trigger>
-        <Dropdown.Menu>
-          <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
-            {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
-          </Dropdown.Item>
-          <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
-            {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
-          </Dropdown.Item>
-          <Dropdown.Item
-            disabled={(controller?.draft ?? null) === null}
-            onclick={() => (importing = true)}
-          >
-            Import a theme
-          </Dropdown.Item>
-          <Dropdown.Separator />
-          <Dropdown.Item href="/" data-velveteen-reload>Back to the components</Dropdown.Item>
-        </Dropdown.Menu>
+        <!-- The trigger sets the phone bar's first-paint size. The closed menu has no
+             layout and is only reachable on a phone, including after a resize. -->
+        {#if layout === 'mobile'}
+          <Dropdown.Menu>
+            <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
+              {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+            </Dropdown.Item>
+            <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
+              {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+            </Dropdown.Item>
+            <Dropdown.Item
+              disabled={(controller?.draft ?? null) === null}
+              onclick={() => (importing = true)}
+            >
+              Import a theme
+            </Dropdown.Item>
+            <Dropdown.Separator />
+            <Dropdown.Item href="/" data-velveteen-reload>Back to the components</Dropdown.Item>
+          </Dropdown.Menu>
+        {/if}
       </Dropdown>
     </div>
   </div>
@@ -275,15 +283,17 @@
     align-items: center;
     min-width: 0;
   }
-  .app-bar__theme-name {
+  /* The disabled and live triggers share this rule. Let the font size the line so tall glyphs
+     fit at large text sizes. Remove just the outer leading to keep a one-line label one em tall. */
+  .app-bar :global(.theme-name) {
     display: inline-block;
     min-width: 0;
     max-width: 16rem;
     white-space: normal;
     overflow-wrap: break-word;
     text-align: start;
-    line-height: 1.25;
-    margin-block: -0.125em;
+    line-height: normal;
+    margin-block: calc((1em - 1lh) / 2);
     vertical-align: bottom;
   }
   /*
@@ -360,6 +370,17 @@
   .app-bar__more {
     display: none;
   }
+  @media (min-width: 768px) and (max-width: 959.98px) {
+    .app-bar {
+      padding-inline: 12px;
+      gap: 8px;
+    }
+    /* Reserve the width of the save state before deciding to wrap the toolbar. */
+    .app-bar__status {
+      flex-basis: 5rem;
+      min-width: 5rem;
+    }
+  }
   /*
    * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,
    * Export and More on the end. The page's title is read to screen readers and the lede below
@@ -385,6 +406,7 @@
     }
     .app-bar__end {
       flex: 0 1 auto;
+      margin-inline-start: auto;
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 4px;
@@ -421,6 +443,10 @@
     .app-bar__more {
       display: block;
     }
+    .app-bar :global([data-testid='open-export']),
+    .app-bar :global([data-testid='open-checks']) {
+      padding-inline: 8px;
+    }
     /*
      * The issue count hangs off the Checks button's corner rather than widening it: inline, it
      * pushed Export and More to a second row at 375px whenever the checks found anything.
@@ -433,7 +459,7 @@
        toward the start, and the count sits in the top-end corner, over the button's edge and the
        bar's padding, clear of the label and of Export. */
     .app-bar :global([data-testid='open-checks']:has(.app-bar__count)) {
-      padding-inline: 0.25em 1.6em;
+      padding-inline: 0 1.6em;
     }
     .app-bar :global([data-testid='open-checks'] .app-bar__count) {
       position: absolute;
@@ -455,6 +481,12 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  /* At double text size, keep More on the same row as Checks and Export. */
+  @media (max-width: 359.98px) {
+    .app-bar {
+      padding-inline: 8px;
     }
   }
 </style>

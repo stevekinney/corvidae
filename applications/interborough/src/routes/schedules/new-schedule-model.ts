@@ -15,6 +15,7 @@ import type { ScheduleOverlapPolicy } from '@lostgradient/weft';
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { bureauSpecOf, type AgentScheduleInput } from '~/src/lib/bureau-schedules.ts';
 import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import { storableInterval } from '~/src/lib/storable-schedule.ts';
 import type { CatalogRow, WorkflowResolution } from '~/src/lib/workflow-catalog.ts';
 import {
   runSetupTarget,
@@ -216,7 +217,7 @@ export function defaultNameOf(
   if (draft.workflowType === '') return '';
   if (isChatDraft(draft)) return draft.agentName;
   if ('cron' in draft.cadence) return workflow;
-  const { count, unit } = draft.cadence.every;
+  const { count, unit } = storableInterval(draft.cadence);
   return copy.intervalName(workflow, intervalAmount(count, unit));
 }
 

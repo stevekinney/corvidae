@@ -4,10 +4,6 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<svelte:head>
-  <link rel="stylesheet" href="/styles/all.css" />
-</svelte:head>
-
 {@render children()}
 
 <style>
@@ -19,6 +15,7 @@
 
   :global(html) {
     color-scheme: light dark;
+    scrollbar-gutter: stable;
   }
 
   :global(html),

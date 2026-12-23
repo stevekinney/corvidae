@@ -1770,7 +1770,7 @@ describe('attachments', () => {
     ]);
     // The composer's own line names the file and the limit, and offers Remove.
     expect(container.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      'photo.png is over the 10 MB limit.',
+      'photo.png is over the 10\u00a0MB limit.',
     );
     expect(state.methods).toEqual([]);
   });
@@ -1798,7 +1798,7 @@ describe('attachments', () => {
       'a.zip. Can’t attach: ZIP files aren’t supported. Use PNG, JPG.',
     ]);
     expect(container.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      '1 file is over the 3 MB limit. 1 file can’t be attached.',
+      '1\u00a0file is over the 3\u00a0MB limit. 1\u00a0file can’t be attached.',
     );
     expect(state.methods).toEqual([]);
   });

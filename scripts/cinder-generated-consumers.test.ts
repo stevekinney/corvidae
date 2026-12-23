@@ -64,6 +64,17 @@ test('every task of a workspace that reaches Cinder waits for Cinder metadata', 
     const scripts = scriptsOf(workspace.directory);
     for (const task of TASKS) {
       if (scripts[task] === undefined) continue;
+      if (workspace.name === '@lostgradient/interborough' && (task === 'build' || task === 'dev')) {
+        expect(effective(workspace.name, task)).toContain('@lostgradient/tokens#metadata');
+        expect(effective(workspace.name, task)).not.toContain('^metadata');
+        continue;
+      }
+      if (workspace.name === '@lostgradient/playground' && task === 'dev') {
+        // The launch integration test exercises both workspace and Turbo entry points.
+        expect(scripts['dev']).toContain('bun run prepare:metadata &&');
+        expect(scripts['prepare:metadata']).toBeDefined();
+        continue;
+      }
       // A task with no Turbo definition is never run by Turbo; the paths that run it directly call
       // `ensureCinderGenerated()` (`ensure-cinder-generated.integration.test.ts` and the recovery test).
       if (

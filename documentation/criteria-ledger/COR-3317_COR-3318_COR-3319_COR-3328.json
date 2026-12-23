@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3317_COR-3318_COR-3319_COR-3328",
+  "branch": "steve/chef-chat-capture-clock",
+  "checkedAt": "acf11c858d6dcda2c3dc0e55ebd1b84d1d45752a",
+  "briefVersion": "110a9ec59d15",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3317/AC1",
+      "status": "met-on-branch",
+      "evidence": "container-query stack in chat-conversation.svelte; round 1 review of comparison 50890045979 at 6f30aedf6c matched at 320 and 375"
+    },
+    {
+      "id": "COR-3317/AC2",
+      "status": "met-on-branch",
+      "evidence": "wide layout CSS unchanged; round 1 review matched at 1280 and 1920"
+    },
+    {
+      "id": "COR-3317/AC3",
+      "status": "met-on-branch",
+      "evidence": "expectStoppedNoticeLayout in chat-tool-call-turn.spec.ts; fails with the change reverted at fdb4c0679a (Sprite run p1-layout-no3317: stop sentence 58.5px, expected at most 40) and passes at the branch head"
+    },
+    {
+      "id": "COR-3317/AC4",
+      "status": "met-on-branch",
+      "evidence": "comparison 50890045979 at 6f30aedf6c, reviewed in round 1; the approach has not changed since"
+    },
+    {
+      "id": "COR-3318/AC1",
+      "status": "met-on-branch",
+      "evidence": "the outlet scrolled by its trailing spacer (20px at 375x900, 24px at 1280x900) and, under a failed-refresh notice on a new chat, by the notice (117px on the branch, 141px on main 5d7e5fdf98); both removed"
+    },
+    {
+      "id": "COR-3318/AC2",
+      "status": "met-on-branch",
+      "evidence": "outlet stays a scroller; its spacer has no height on the panes and they are laid out under a refresh notice. Where the transcript rests is the code of main 7766c3c8f1. The hosted capture step, run on the 375 Codex delegation case at 24c433b222 and on the same source before its tests (18 light and 18 dark), rested at the end with Review whole every time, frames byte-identical to main; the head before it, c57c4b4d78 merged with the same main, hid Review at 320 in 21 of 24. Outside a capture the same case, resized 60 times, still rests at the start at 320 in a few runs on both trees (5 of 60 here, one of which recovered, and 3 of 60 on main): a race on main that this branch leaves as it is"
+    },
+    {
+      "id": "COR-3318/AC3",
+      "status": "met-on-branch",
+      "evidence": "the header against top bar assertion in expectStoppedNoticeLayout; fails with the change reverted at fdb4c0679a (Sprite run p1-layout-no3318, 375 and 1280: header at 40, expected at least 51.5) and passes at the branch head"
+    },
+    {
+      "id": "COR-3318/AC4",
+      "status": "met-on-branch",
+      "evidence": "Hosted comparison 50984550740 at e06f1bf2e8, both themes: 30 unchanged, 90 changed; independent design review approved, with no screen worse than main."
+    },
+    {
+      "id": "COR-3319/AC1",
+      "status": "met-on-branch",
+      "evidence": "in a capture every time the four specs show reads a held display clock (BureauOptions.displayClock), while leases and timers keep the runtime clock; packages/bureau/src/display-clock.test.ts covers it with real time behind and ahead, and undoing each line fails its own test; at 1206ca04cb1ec78979162b3bb8d7e125846adcb4, the merge with main 0fbaca3be0, focused checks exit 0 locally, and the display clock tests, the host, Bureau and Operative integration files, the sample world files and the chat-tool-call-turn, chat-page, chat-states, chat-responsive, chat-archive and shell-navigation specs exit 0 on Sprites"
+    },
+    {
+      "id": "COR-3319/AC2",
+      "status": "not-met",
+      "evidence": "waits for the merge: the coordinator repeats the same-revision comparisons of the four specs on main. The doubled capture at f99980d656 found one real difference, chat-tool-call-turn direct codex review restored after restart. Cause: under reduced motion Cinder gives every element a 0.01ms transition on all properties, so the route outlet kept Chat’s zero padding for a frame and the Reviews panes measured 1090px instead of 1042px, which opened the list 363px wide in most runs and 380px in a few, on main too. Fix: transition-property: none on .weft-shell-outlet. The test in shell-navigation.spec.ts fails 6 of 6 on the old stylesheet and passes 6 of 6 on the new one, and at 2067ccbc2b six light captures of the case were identical with a 380px list. The held clock also made one case of 31-reviews.spec.ts, a queue refresh, fail in captures from f17089f185: an answer equal to the last one left the shared inbox entry marked stale, and the page then ignored every later event. Traced runs at f17089f185 fail in 6 of 15, 12 at 0fbaca3be0 all pass, because a running clock ages each waiting review. An empty inbox does the same on a running clock, so main has the fault. The page now takes the mark off, also after a failed read; the event tests in reviews-page.test.ts fail without it"
+    },
+    {
+      "id": "COR-3319/AC3",
+      "status": "met-on-branch",
+      "evidence": "e2e-codex-chat-host.integration.test.ts: the timestamp cases fail on fdb4c0679a and the folder case fails on d020532601; all pass at 9017264f01; at 1206ca04cb1ec78979162b3bb8d7e125846adcb4, the merge with main 0fbaca3be0, focused checks exit 0 locally, and the display clock tests, the host, Bureau and Operative integration files, the sample world files and the chat-tool-call-turn, chat-page, chat-states, chat-responsive, chat-archive and shell-navigation specs exit 0 on Sprites"
+    },
+    {
+      "id": "COR-3328/AC1",
+      "status": "met-on-branch",
+      "evidence": "design-review-capture run 50984991088 passed the exact A3 case of chat-states.spec.ts at e06f1bf2e8, the branch that merged as 0fbaca3be0: light and dark at 320, 375, 1280 and 1920, all 8 expected frames. The case keeps its assertions on the two rows, action labels, amounts and irreversible indicators"
+    },
+    {
+      "id": "COR-3328/AC2",
+      "status": "met-on-branch",
+      "evidence": "question rests clear (cdcc503362); 07eca0831d keeps the old shift where question and decision row cannot both show, unit test fails at fdb4c0679a (167, expected 187) and passes at head"
+    }
+  ]
+}

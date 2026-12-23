@@ -689,6 +689,50 @@ describe('injected workspace transport authority', () => {
     }
   });
 
+  // COR-3421: a Weft update would change what a schedule runs without Bureau naming who did it.
+  test('refuses a member and an administrator Weft’s own schedule operations', async () => {
+    const { host } = await authenticatedHost();
+    const schedule = await host.bureau.schedules.create({
+      agentName: 'fixture',
+      input: 'x',
+      spec: '24h',
+      principal: 'owner-member',
+    });
+    const before = await host.bureau.schedules.get(schedule!.id);
+    const path = `/api/v1/schedules/${schedule!.id}`;
+    const writes = [
+      ['PATCH', path, { spec: '1h' }],
+      ['DELETE', path, undefined],
+      ['POST', `${path}/pause`, {}],
+      ['POST', `${path}/resume`, {}],
+      ['POST', '/api/v1/schedules', { type: 'agentRun', every: '1h' }],
+    ] as const;
+    for (const actor of ['member', 'administrator']) {
+      for (const [method, target, body] of writes) {
+        const response = await request(host, target, actor, {
+          method,
+          headers: { 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        expect(response.status, `${actor}: ${method} ${target}`).toBe(403);
+      }
+      for (const target of ['/jsonrpc', '/api/v1/jsonrpc']) {
+        const response = await request(host, target, actor, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'weft.schedules.pause',
+            params: { id: schedule!.id },
+          }),
+        });
+        expect(response.status, `${actor}: ${target}`).toBe(403);
+      }
+    }
+    expect(await host.bureau.schedules.get(schedule!.id)).toEqual(before);
+  });
+
   test('requires current membership again on reconnect', async () => {
     const { host, members } = await authenticatedHost();
     const admitted = await request(host, '/api/v1/principal', 'member');

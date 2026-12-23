@@ -655,6 +655,11 @@
   $effect(() => {
     const element = formElement;
     const footerLeft = footerLeftElement;
+    // With only the screen reader shortcut in this row, there is nothing to fold.
+    if (!allowAttachments && !toolbar && !controls) {
+      folded = false;
+      return;
+    }
     if (element === null || typeof ResizeObserver === 'undefined') return;
     const remInPixels =
       Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -2096,6 +2101,9 @@
                     title={failureLineParts.name}>{failureLineParts.name}</span
                   >{failureLineParts.after}{:else}{failureLineText}{/if}</span
               >
+              {#if failureLine.type === 'many' && failureLine.reasons.length > 1}
+                <span>{labels.attachmentFailureDetailsHint}</span>
+              {/if}
               {#snippet action()}
                 {#if failureLine.type !== 'many' && (failureLine.action === 'retry' || failureLine.action === 'remove')}
                   <!-- One file, one obvious act: a glyph says it, the way the chip's own remove does.
@@ -2120,14 +2128,11 @@
                     {/if}
                   </Button>
                 {:else if failureLine.type === 'many'}
-                  <!-- Several files: the action is its words, drawn as every notice's worded
-                       action is, a compact secondary button. It offers only what can work: Retry
-                       all when every file can be tried again, Retry N with Remove failed for the
-                       rest when only some can, and Remove all failed when none can. -->
+                  <!-- Keep retrying a file visually distinct from removing it from the draft. -->
                   {#if failureLine.action === 'retry-some'}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="soft-danger"
                       size="sm"
                       class="chat-input-attachment-reason-action"
                       label={labels.removeFailedAttachments}
@@ -2151,7 +2156,7 @@
                   {:else}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="soft-danger"
                       size="sm"
                       class="chat-input-attachment-reason-action"
                       label={labels.removeAllFailedAttachments}
@@ -2450,10 +2455,8 @@
     grid-row: 1;
   }
 
-  /* The composer is elevated (COR-2327 AC2, owner decision 2026-11-13): it floats on a shadow, with
-   * a large radius and no outline. Its 1 px border stays, transparent, so a drag can dash it and
-   * forced colours can draw it. Focus in the box draws the focus ring around the whole composer;
-   * a draft that would send says so with Send filled with the accent, not with the box's edge. */
+  /* Keep the elevated composer legible on a matching background. Its field edge stays
+   * neutral until a draft is ready. Focus draws a ring around the entire composer. */
   .chat-input {
     --_chat-input-radius: calc(var(--cinder-radius-lg) * 2);
     position: relative;
@@ -2462,7 +2465,7 @@
     flex-direction: column;
     gap: var(--cinder-space-0-5, 0.125rem);
     background: var(--cinder-control-background);
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--_chat-input-radius);
     box-shadow: var(--cinder-shadow-md);
     padding: var(--cinder-space-0-5, 0.125rem) 0;
@@ -2630,9 +2633,9 @@
     display: flex;
     flex: none;
     min-inline-size: 0;
-    /* A chip is never wider than 14rem or 70% of the strip, whichever is less: a long name
-     * ellipsizes sooner, and two short chips can share a row. */
-    max-inline-size: min(70%, 14rem);
+    /* Let a narrow strip use the whole row when 70% would leave no room for
+     * the file name between the glyph and the remove button. */
+    max-inline-size: min(100%, clamp(8rem, 70%, 14rem));
   }
 
   /* The failure is Cinder's danger Callout: its box, glyph, tone and action slot are the notice's
@@ -2724,6 +2727,8 @@
 
   .chat-input-editor :global(.ProseMirror) {
     display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     min-block-size: var(--_chat-input-row-height);
     max-block-size: min(12rem, 35dvh);
     overflow-y: auto;

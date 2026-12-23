@@ -43,7 +43,7 @@ function flatten(path: string): string {
 
 const inputCss = flatten('../../../input/src/components/input/input.css');
 const textareaCss = flatten('../../../textarea/src/components/textarea/textarea.css');
-const selectCss = flatten('../../../select/src/components/select/select.css');
+const selectCss = flatten('../../../select/src/components/select/native-select.css');
 const comboboxCss = flatten('../../../combobox/src/components/combobox/combobox.css');
 const multiSelectCss = flatten(
   '../../../multi-select/src/components/multi-select/multi-select.css',
@@ -351,7 +351,6 @@ describe('Select chevron and inline variant', () => {
     expect(chevron).toContain('margin-inline: auto var(--cinder-space-3);');
     expect(chevron).toContain('inline-size: 1.125rem;');
     expect(chevron).toContain('block-size: 1.125rem;');
-    expect(chevron).toContain('mask-size: 1.125rem 1.125rem;');
   });
 
   test('Input and Select default to the md height', () => {

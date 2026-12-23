@@ -272,8 +272,9 @@ export function validateModifierTokenPaths(
   // Expand the same `$extends` inheritance used by the resolver and generator
   // before collecting paths. Otherwise a modifier that overrides an inherited
   // member is reported as having no matching base token.
-  collectDeclaredTokenPaths(mergeAndExpandExtends(baseDocuments), '', basePaths);
-  const baseMetadata = semanticGroupMetadataByPath(mergeAndExpandExtends(baseDocuments));
+  const expandedBase = mergeAndExpandExtends(baseDocuments);
+  collectDeclaredTokenPaths(expandedBase, '', basePaths);
+  const baseMetadata = semanticGroupMetadataByPath(expandedBase);
   const issues = [];
   for (const [modifierName, modifier] of Object.entries(resolver.modifiers)) {
     for (const contextName of Object.keys(modifier.contexts)) {
@@ -281,17 +282,15 @@ export function validateModifierTokenPaths(
       const contextDocuments = expandContextSources(resolver, modifierName, contextName).map(
         (source) => documentsByPath.get(normalizeSourcePath(source.$ref))!,
       );
-      const explicitlyDeclaredPaths = new Set<string>();
       const semanticGroupMetadataPaths = new Set<string>();
       const expandedContext = mergeAndExpandExtends(contextDocuments, [
         ...baseDocuments,
         ...contextDocuments,
       ]);
-      collectDeclaredTokenPaths(expandedContext, '', declaredPaths);
       // `$extends` can contribute the effective token leaves of an override
       // context. Treat those expanded paths as explicit too, otherwise group
       // metadata validation reports inherited members as unoverridden.
-      collectDeclaredTokenPaths(expandedContext, '', explicitlyDeclaredPaths);
+      collectDeclaredTokenPaths(expandedContext, '', declaredPaths);
       collectSemanticGroupMetadataPaths(expandedContext, '', semanticGroupMetadataPaths);
       const contextMetadata = semanticGroupMetadataByPath(expandedContext);
       for (const tokenPath of declaredPaths) {
@@ -323,7 +322,7 @@ export function validateModifierTokenPaths(
         const unoverriddenBasePath = [...basePaths].find(
           (basePath) =>
             (groupPath === '' || basePath === groupPath || basePath.startsWith(`${groupPath}.`)) &&
-            !explicitlyDeclaredPaths.has(basePath),
+            !declaredPaths.has(basePath),
         );
         if (unoverriddenBasePath === undefined) continue;
         issues.push({

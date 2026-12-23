@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 
@@ -51,11 +51,23 @@ async function exercisePackedConsumers() {
       await Bun.file(join(repository, 'components/core/README.public.md')).text(),
     );
     const dist = join(extracted, 'package/dist');
+    const facts = await Bun.file(
+      join(repository, 'components/button/.metadata/component-facts.json'),
+    ).json();
+    expect(facts['button']).toBeDefined();
+    expect(
+      await Bun.file(join(repository, 'components/core/.metadata/component-facts.json')).exists(),
+    ).toBe(false);
+    expect(await Bun.file(join(extracted, 'package/.metadata/component-facts.json')).exists()).toBe(
+      false,
+    );
     let compiledFiles = 0;
     for await (const path of new Bun.Glob('**/*.js').scan({ cwd: dist })) {
       compiledFiles += 1;
       const source = await Bun.file(join(dist, path)).text();
       expect(source, path).not.toContain('corvidae-cinder-release-');
+      expect(source, path).not.toContain(repository);
+      expect(source, path).not.toContain(repository.slice(parse(repository).root.length));
     }
     expect(compiledFiles).toBeGreaterThan(0);
     await run([

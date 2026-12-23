@@ -1,8 +1,7 @@
 <script lang="ts" module>
   export const title = 'Responsive grid';
   export const description =
-    'Container-query-driven layout: the grid follows the width of its container, not the viewport. ' +
-    'Below 40rem: 1 column. At 40rem: 2 columns (for columns≥2). At 60rem: 3 (for columns≥3). At 80rem: 4.';
+    'Container-query-driven layout: the grid follows the width of its container, not the viewport. Below 40rem: 1 column. At 40rem: 2 columns (for columns≥2). At 60rem: 3 (for columns≥3). At 80rem: 4.';
 </script>
 
 <script lang="ts">

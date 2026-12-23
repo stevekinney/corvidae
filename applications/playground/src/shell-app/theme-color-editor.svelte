@@ -61,10 +61,13 @@
   let scopeChoice = $state<EditScope>(untrack(startingScope));
   let working = $state<DtcgColor | null>(null);
   let pickerEngaged = $state(false);
+  let actionsHeight = $state(0);
   let textError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   /** A brand color being drawn into its palette and fitted to the checks, which takes a moment. */
-  let drawing = $state(false);
+  let drawingText = $state<string | null>(null);
+  let drawingSequence = 0;
+  const drawing = $derived(drawingText !== null);
 
   const idBase = $derived(`theme-builder-color-${row.path.replaceAll('.', '-')}`);
   const draft = $derived(controller.draft);
@@ -242,19 +245,20 @@
 
   /** The brand color drawn into its family, fitted to the checks, kept as one undo step. */
   async function applyPalette(color: DtcgColor): Promise<void> {
-    if (drawing) return;
+    if (drawingText === text) return;
     // Busy until the palette is kept, and an earlier note about where a color went is cleared,
     // so nothing on screen describes the last color while the next one is drawn.
-    drawing = true;
+    const sequence = ++drawingSequence;
+    drawingText = text;
     notice = null;
     try {
-      await drawPalette(color);
+      await drawPalette(color, sequence);
     } finally {
-      drawing = false;
+      if (sequence === drawingSequence) drawingText = null;
     }
   }
 
-  async function drawPalette(color: DtcgColor): Promise<void> {
+  async function drawPalette(color: DtcgColor, sequence: number): Promise<void> {
     if (envelope === null || family === undefined || draft === null) return;
     // The fit takes a moment. An undo, another edit or a switch of theme meanwhile makes the
     // state it was drawn from stale, and committing it would overwrite that change.
@@ -264,6 +268,7 @@
     const { revision } = draft;
     const typedText = text;
     const isCurrent = (): boolean =>
+      sequence === drawingSequence &&
       controller.draft?.envelope.id === id &&
       controller.draft.revision === revision &&
       text === typedText;
@@ -294,8 +299,11 @@
       label: `Set the ${family} color`,
       edit: { kind: 'replace', state: fitted.state },
       inputKey: key,
+      isCurrent,
     });
+    if (sequence !== drawingSequence) return;
     if (!outcome.ok) {
+      if (!isCurrent()) return;
       const message = `${outcome.path ?? row.path}: ${outcome.message}`;
       controller.setInputBuffer(key, { text, error: message });
       controller.announcement = message;
@@ -374,12 +382,18 @@
       discardDraft();
     }
   }
+  const applyDisabled = $derived(!dirty || textError !== null || drawingText === text);
 </script>
 
 {#if mode === 'css-only' || shown === null}
   <GenericTokenEditor {controller} {workbench} {row} {compact} />
 {:else}
-  <div class="color-editor" data-testid="color-token-editor" onfocusin={revealFocused}>
+  <div
+    class="color-editor"
+    data-testid="color-token-editor"
+    style:--_theme-actions-height={`${actionsHeight}px`}
+    onfocusin={revealFocused}
+  >
     {#snippet valuesList()}
       <dl class="values">
         <div>
@@ -549,6 +563,7 @@
               {envelope}
               {context}
               color={shown}
+              bind:dependentsOpen={workbench.colorDependentsOpen}
               onFollow={(path) => workbench.followToken(path, row.path)}
             />
           {/if}
@@ -560,11 +575,23 @@
          Advanced is in view: placed before it, the row scrolled away from a phone's picker. -->
     <!-- Discarding what was typed and going back to Cinder's value were one "Reset field"
          (UX audit A3): each is now its own action, and the reset names its reach. -->
-    <div class="actions">
+    {#if applyDisabled}
+      <p class="note" id={`${idBase}-apply-reason`}>
+        {drawingText === text
+          ? 'Wait for the palette to finish drawing.'
+          : linked
+            ? 'Detach this color to edit it.'
+            : textError !== null
+              ? 'Enter a valid color to enable Apply.'
+              : 'Change the color to enable Apply.'}
+      </p>
+    {/if}
+    <div class="actions" bind:offsetHeight={actionsHeight}>
       <Button
         label="Apply"
         variant="primary"
-        disabled={!dirty || textError !== null || drawing}
+        disabled={applyDisabled}
+        aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
         onclick={(event) => {
           const button = event.currentTarget;
           void apply().then(() => keepFocusAfterApply(button, event));
@@ -635,20 +662,12 @@
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
   }
+  /* A narrowed column or larger text can wrap the actions. Measure the whole row so
+     a focused control clears it both in the inspector and in the phone sheet. */
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  /*
-   * The color picker sits between the value fields and Apply, so a value typed above it left
-   * Apply off screen. In the inspector column the row pins to the bottom of the column while the
-   * editor is in view, beside whatever field is being edited. The phone's sheet is too short to
-   * give a pinned row the room.
-   */
-  /* Apply stays in view below the controls that change it, in the inspector column and in the
-     phone's editor sheet: one row of two buttons, so it never takes much of a short sheet. */
-  .actions {
     position: sticky;
     /* The phone's sheet pads its end, and a row pinned at 0 stopped above that padding with
        text showing beneath it: the sheet pins the row to its edge (--_theme-editor-end-inset). */
@@ -662,6 +681,7 @@
   /* A control scrolled into view to be edited, or reached with Tab, stops above the pinned row
      instead of under it: fields, selects and buttons alike. */
   .color-editor :global(:is(a[href], button, input, select, textarea)) {
-    scroll-margin-block-end: 4.5rem;
+    scroll-margin-block-start: var(--cinder-space-2);
+    scroll-margin-block-end: calc(var(--_theme-actions-height) + var(--cinder-space-2));
   }
 </style>

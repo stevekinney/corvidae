@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildProduction } from '@lostgradient/velveteen/build';
-import { ensureCinderGenerated } from '../../../components/core/scripts/ensure-cinder-generated.ts';
+import { ensureTokensGenerated } from '../../../components/core/scripts/ensure-cinder-generated.ts';
 import {
   BROWSER_BUILD_GENERATIONS,
   BUILD_INFO_FILE,
@@ -124,7 +124,7 @@ export async function buildApplication(
   const buildNative = options.buildNative ?? buildNativeDocuments;
   const buildPrivate = options.buildPrivate ?? buildProduction;
   const generationStarted = performance.now();
-  const generated = await (options.ensureGenerated ?? ensureCinderGenerated)();
+  const generated = await (options.ensureGenerated ?? ensureTokensGenerated)();
   const profiling = processEnvironment()['INTERBOROUGH_STARTUP_PROFILE'] === '1';
   if (profiling) {
     console.error(

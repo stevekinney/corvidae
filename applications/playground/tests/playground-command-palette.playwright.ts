@@ -137,7 +137,7 @@ async function sidebarLabels(page: Page): Promise<string[]> {
 
 const consoleProblems = new WeakMap<Page, string[]>();
 
-test.beforeEach(async ({ page }) => {
+async function observePage(page: Page) {
   const problems: string[] = [];
   consoleProblems.set(page, problems);
   page.on('console', (message) => {
@@ -147,7 +147,9 @@ test.beforeEach(async ({ page }) => {
   });
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
   await instrument(page);
-});
+}
+
+test.beforeEach(({ page }) => observePage(page));
 
 // Any warning or error — a hydration mismatch, a failed showModal on a detached
 // dialog, a chunk that failed to load — fails the test that produced it.
@@ -323,7 +325,11 @@ test.describe('1440px viewport', () => {
 
     await searchInput(page).fill('no such component');
     await expect(palette(page).getByRole('option')).toHaveCount(0);
-    await expect(palette(page).getByRole('status')).toHaveText('No matching components.');
+    await expect(palette(page).getByRole('status')).toContainText('No matching components.');
+    await palette(page).getByRole('button', { name: 'Clear search' }).click();
+    await expect(searchInput(page)).toHaveValue('');
+    await expect(searchInput(page)).toBeFocused();
+    await expect(palette(page).getByRole('option')).toHaveCount(inventory.length);
   });
 
   test('arrow keys move the selection and Enter navigates in place', async ({ page }) => {
@@ -542,6 +548,16 @@ test.describe('390px viewport', () => {
     if (panel === null) throw new Error('The palette is not rendered.');
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+    const input = searchInput(page);
+    await input.fill('no such component');
+    const status = palette(page).getByRole('status');
+    await expect(status).toBeInViewport();
+    const field = await input.boundingBox();
+    const message = await status.boundingBox();
+    if (!field || !message)
+      throw new Error('The search field and empty state must both be visible.');
+    expect(message.y).toBeGreaterThanOrEqual(field.y + field.height);
+    expect(message.y - field.y - field.height).toBeLessThanOrEqual(field.height);
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
   });
@@ -569,4 +585,119 @@ test('the sheet keeps its first result when it opens under a stationary mouse', 
   const second = results.getByRole('option').nth(1);
   await second.hover();
   await expect(second).toHaveAttribute('aria-selected', 'true');
+});
+
+test('component search keeps one line and the landing page commands fit on phones', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const button = trigger(page);
+  await expect(button).toHaveAttribute('data-component-search-listening', '');
+  await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
+  await expect(page.locator('label[for="sidebar-filter"]')).toBeVisible();
+  for (const width of [320, 375, 390, 414, 720]) {
+    await resizeAndSettle(page, { width, height: 844 });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const lines = await button.evaluate((element) => {
+      const range = document.createRange();
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const tops = new Set<number>();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects())
+          if (rect.width > 0) tops.add(Math.round(rect.top));
+      }
+      return tops.size;
+    });
+    expect(lines, `search label at ${width}px`).toBe(1);
+    const brand = await page.locator('.dx-nav__brand').boundingBox();
+    const icon = await page.locator('.dx-nav__action svg').boundingBox();
+    if (width <= 414) {
+      expect(icon!.y).toBeGreaterThan(brand!.y + brand!.height);
+      expect(
+        Math.abs(brand!.x - icon!.x),
+        `navigation row starts at ${width}px`,
+      ).toBeLessThanOrEqual(1);
+    } else {
+      const center = (box: { y: number; height: number }) => box.y + box.height / 2;
+      expect(Math.abs(center(brand!) - center(icon!))).toBeLessThanOrEqual(1);
+    }
+    const shortcuts = page.getByRole('toolbar', { name: 'Page controls' });
+    const bounds = await shortcuts.locator('a, button').evaluateAll((actions) =>
+      actions.map((action) => {
+        const rect = action.getBoundingClientRect();
+        return { size: rect.width, center: rect.left + rect.width / 2 };
+      }),
+    );
+    expect(new Set(bounds.map(({ size }) => size)).size).toBe(1);
+    expect(bounds).toHaveLength(3);
+    expect(bounds[1]!.center - bounds[0]!.center).toBe(bounds[2]!.center - bounds[1]!.center);
+    const samples = page.locator('.readme-content pre');
+    await expect(samples.first()).toBeVisible();
+    expect(
+      await samples.evaluateAll(
+        (blocks) => blocks.filter((block) => block.scrollWidth > block.clientWidth + 1).length,
+      ),
+    ).toBe(0);
+    const imports = samples.locator('code .line').filter({ hasText: /^import .*\/.*';$/ });
+    expect(await imports.count()).toBeGreaterThan(0);
+    const stranded = await imports.evaluateAll((lines) =>
+      lines
+        .filter((line) => {
+          const end = line.lastElementChild;
+          const quote = end?.previousElementSibling;
+          return (
+            end?.textContent === ';' &&
+            quote &&
+            end.getBoundingClientRect().top > quote.getBoundingClientRect().bottom
+          );
+        })
+        .map((line) => line.textContent),
+    );
+    expect(stranded, `punctuation at ${width}px`).toEqual([]);
+  }
+});
+
+test('component search stays in place through open, typing and close with classic scrollbars', async ({
+  playwright,
+  baseURL,
+}) => {
+  await using browser = await playwright.chromium.launch({
+    headless: true,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+    args: ['--disable-features=OverlayScrollbar,FluentOverlayScrollbar'],
+  });
+  if (!baseURL) throw new Error('The Playground base URL is required.');
+  const page = await browser.newPage({ baseURL });
+  await observePage(page);
+  for (const width of [375, 1280]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/');
+    await expect(trigger(page)).toHaveAttribute('data-component-search-listening', '');
+    const layout = () =>
+      page.locator('main').evaluate(async (main) => {
+        await document.fonts.ready;
+        const { left, width } = main.getBoundingClientRect();
+        return { left, width };
+      });
+    const initial = await layout();
+    await trigger(page).click();
+    await expect(searchInput(page)).toBeFocused();
+    expect(await layout()).toEqual(initial);
+    if (width === 375) {
+      const sheet = await palette(page).boundingBox();
+      expect(sheet?.x).toBe(0);
+      expect(sheet?.width).toBe(width);
+    }
+    await searchInput(page).fill('chat');
+    await expect(palette(page).locator('label')).toHaveText(TRIGGER_NAME);
+    await expect(palette(page).locator('label')).toBeVisible();
+    await expect(palette(page).getByRole('option').first()).toBeVisible();
+    expect(await layout()).toEqual(initial);
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toBeHidden();
+    expect(await layout()).toEqual(initial);
+  }
+  expect(consoleProblems.get(page)).toEqual([]);
 });

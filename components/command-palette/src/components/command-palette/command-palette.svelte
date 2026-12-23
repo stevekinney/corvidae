@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import type { CommandPaletteProps } from './command-palette.types.ts';
+  import X from '@lucide/svelte/icons/x';
   import { onDestroy, tick } from 'svelte';
 
   import { trackKeyboardInset } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
@@ -17,6 +18,8 @@
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
+  import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
+  import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import { setCommandListContext } from '@lostgradient/foundation/components/_internal/command-list-context.ts';
   import { createCommandListState } from '@lostgradient/foundation/components/_internal/create-command-list-state.svelte.ts';
   import { createSlidingDialogState } from '@lostgradient/foundation/components/_internal/create-sliding-dialog-state.svelte.ts';
@@ -31,8 +34,12 @@
     items,
     empty,
     footer,
+    status,
+    listLabel,
+    onShiftEnter,
     sheetBelow = PHONE_VIEWPORT_BREAKPOINT,
     closeLabel = 'Close',
+    closeButtonVisible = false,
     escapeHint = 'esc',
     class: className,
   }: CommandPaletteProps = $props();
@@ -149,7 +156,20 @@
   }
 
   // ── Keyboard routing ──────────────────────────────────────────────────────
+  function isPlainShiftEnter(event: KeyboardEvent): boolean {
+    if (event.key !== 'Enter' || !event.shiftKey) return false;
+    if (event.altKey || event.ctrlKey || event.metaKey) return false;
+    // Return that ends text composition is typing, as in the shared list's own handling.
+    return !event.isComposing && event.keyCode !== 229;
+  }
+
   function handleKeydown(event: KeyboardEvent) {
+    if (onShiftEnter && isPlainShiftEnter(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      onShiftEnter({ query });
+      return;
+    }
     const handled = commandList.handleKeydown({
       event,
       onEnter: (id) => commandList.activateItemById(id),
@@ -160,6 +180,11 @@
     // Bring the group heading and end padding into view along with the boundary option.
     if (event.key === 'Home') listboxElement.scrollTop = 0;
     if (event.key === 'End') listboxElement.scrollTop = listboxElement.scrollHeight;
+  }
+
+  function clear(): void {
+    query = '';
+    inputElement?.focus();
   }
 
   function handleInput(event: Event) {
@@ -179,7 +204,27 @@
       commandList.registrationsReady &&
       commandList.registrations.length === 0,
   );
+
+  // ── Status ────────────────────────────────────────────────────────────────
+  const StatusGlyph = $derived(
+    status === undefined || status.kind === 'info' ? undefined : statusGlyph(status.kind),
+  );
+  const closeTitle = $derived(escapeHint === false ? closeLabel : `${closeLabel} (${escapeHint})`);
+
+  function handleStatusAction(): void {
+    const onSelect = status?.action?.onSelect;
+    // The action usually replaces the status that holds its button, which would drop focus.
+    inputElement?.focus();
+    onSelect?.();
+  }
 </script>
+
+{#snippet statusText(title: string, description: string | undefined)}
+  <span class="cinder-command-palette__status-title">{title}</span>
+  {#if description}
+    <span class="cinder-command-palette__status-description">{description}</span>
+  {/if}
+{/snippet}
 
 {#if dialogState.hydrated}
   <dialog
@@ -204,6 +249,7 @@
         {#if sheet}
           <div class="cinder-command-palette__grabber" aria-hidden="true"></div>
         {/if}
+        <label for={inputId} class="cinder-command-palette__label">{label}</label>
         <div class="cinder-command-palette__search">
           <svg
             class="cinder-command-palette__search-icon"
@@ -218,7 +264,6 @@
               clip-rule="evenodd"
             />
           </svg>
-          <label for={inputId} class="cinder-sr-only">{label}</label>
           <input
             bind:this={inputElement}
             id={inputId}
@@ -237,7 +282,20 @@
             oninput={handleInput}
             onkeydown={handleKeydown}
           />
-          {#if sheet}
+          {#if closeButtonVisible}
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              quiet
+              class="cinder-command-palette__close"
+              aria-label={closeLabel}
+              title={closeTitle}
+              onclick={() => dialogState.requestClose()}
+            >
+              {#snippet leadingIcon()}<X />{/snippet}
+            </Button>
+          {:else if sheet}
             <Button
               variant="ghost"
               size="sm"
@@ -256,16 +314,50 @@
           bind:this={listboxElement}
           id={listboxId}
           role="listbox"
+          aria-label={listLabel}
           class="cinder-command-palette__listbox"
         >
           {@render items({ query })}
         </ul>
 
-        {#if showEmpty && empty}
+        {#if showEmpty && empty && status === undefined}
           <div class="cinder-command-palette__empty" role="status">
-            {@render empty()}
+            {@render empty({ clear })}
           </div>
         {/if}
+
+        <!-- Both live regions stay in the page while the palette is open, because a region that
+             arrives together with its words is often not announced. -->
+        <div class="cinder-command-palette__status" data-cinder-status={status?.kind}>
+          {#if status?.kind === 'loading'}
+            <span class="cinder-command-palette__status-icon" aria-hidden="true">
+              <Spinner size="sm" />
+            </span>
+          {:else if StatusGlyph}
+            <span class="cinder-command-palette__status-icon" aria-hidden="true">
+              <StatusGlyph />
+            </span>
+          {/if}
+          <div class="cinder-command-palette__status-text" role="status">
+            {#if status && status.kind !== 'error'}
+              {@render statusText(status.title, status.description)}
+            {/if}
+          </div>
+          <div class="cinder-command-palette__status-text" role="alert">
+            {#if status?.kind === 'error'}
+              {@render statusText(status.title, status.description)}
+            {/if}
+          </div>
+          {#if status?.action}
+            <Button
+              variant="secondary"
+              size="sm"
+              class="cinder-command-palette__status-action"
+              label={status.action.label}
+              onclick={handleStatusAction}
+            />
+          {/if}
+        </div>
 
         {#if footer}
           <div class="cinder-command-palette__footer">

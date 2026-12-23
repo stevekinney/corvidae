@@ -11,8 +11,12 @@
     "Using touchFace to draw the full 44px target on coarse pointers."
   ],
   "avoidWhen": [
-    { "reason": "Toggling a binary on or off state — use toggle instead." },
-    { "reason": "Selecting one of a small fixed set of options — use segmented-control instead." }
+    {
+      "reason": "Toggling a binary on or off state — use toggle instead."
+    },
+    {
+      "reason": "Selecting one of a small fixed set of options — use segmented-control instead."
+    }
   ],
   "related": ["button-group", "copy-button"],
   "rules": [
@@ -29,5 +33,22 @@
       "note": "On a touch screen a button keeps its painted face and gains a hit area of at least 44px, a pseudo-element that takes no layout space, so a compact button is a 44px target without growing.",
       "test": "components/button/src/components/button/button-hit-area.test.ts"
     }
+  ],
+  "exampleOrder": [
+    "as-link",
+    "shortcut",
+    "disabled",
+    "icon-only",
+    "loading",
+    "primary",
+    "sizes",
+    "touch-face",
+    "soft",
+    "text-with-icons",
+    "variants",
+    "loading-labels",
+    "long-labels",
+    "inert",
+    "top-bar-icons"
   ]
 }

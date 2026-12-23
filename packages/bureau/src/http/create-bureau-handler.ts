@@ -343,6 +343,7 @@ export type BureauHandlerSource = Pick<
   | 'id'
   | 'workspaceBinding'
   | 'runtimeServices'
+  | 'displayClock'
   | 'durableEngine'
   | 'ownerOf'
   | 'lifecycle'
@@ -1454,6 +1455,7 @@ export function buildBureauHandlerHost(
       : { reviewPolicy: bureau.internals.reviewPolicy }),
     reviewedProvenance: bureau.internals.reviewedProvenance,
     reviewedRunState: bureau.internals.reviewedRunState,
+    displayClock: bureau.displayClock,
     reviews: {
       mayRemember: (review) => bureau.reviews.mayRemember(review),
       list: () => bureau.reviews.list(),

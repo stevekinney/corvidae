@@ -9,11 +9,15 @@
     "Telling the reader which fields are required and what type each one takes."
   ],
   "avoidWhen": [
-    { "reason": "The schema must be edited.", "alternative": "json-schema-editor" },
+    {
+      "reason": "The schema must be edited.",
+      "alternative": "json-schema-editor"
+    },
     {
       "reason": "You are showing a value rather than the shape it must have.",
       "alternative": "payload-inspector"
     }
   ],
-  "related": ["json-schema-editor", "payload-inspector", "json-viewer", "description-list"]
+  "related": ["json-schema-editor", "payload-inspector", "json-viewer", "description-list"],
+  "exampleOrder": ["nested-schema", "workflow-schema", "choice", "empty", "long-values"]
 }

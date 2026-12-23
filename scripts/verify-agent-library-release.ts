@@ -2,17 +2,38 @@ import { $ } from 'bun';
 import { appendFile, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { z } from 'zod';
 import { catalog } from '../package.json';
+import { verifyInstalledBackchannel } from '../packages/backchannel/scripts/verify-installed.ts';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
+import { verifyInstalledCredentials } from '../packages/credentials/scripts/verify-installed.ts';
+import { verifyInstalledModelConnections } from '../packages/model-connections/scripts/verify-installed.ts';
 import { verifyInstalledAnthropic } from '../packages/operative-anthropic/scripts/verify-installed.ts';
 import { verifyInstalledOperative } from '../packages/operative/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { withWorker } from '../testing/workerd/src/index.ts';
+import {
+  candidateReceiptSchema,
+  checkCandidateArchive,
+  expectedArchiveOf,
+  integrityOf,
+  packFromCommit,
+  readSourceSha,
+} from './agent-library-candidate.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
+import { oldestAcceptedInstalls, openReleaseRange } from './release-ranges.ts';
 
+const { values, positionals } = parseArgs({
+  args: process.argv.slice(2),
+  allowPositionals: true,
+  options: {
+    pack: { type: 'string' },
+    receipt: { type: 'string' },
+    outdir: { type: 'string' },
+  },
+});
 const library = z
   .enum([
     'api-key-settings',
@@ -30,6 +51,7 @@ const library = z
     'cryptography',
     'hoard',
     'mcp',
+    'model-connections',
     'operative',
     'operative-anthropic',
     'operative-openai',
@@ -41,10 +63,73 @@ const library = z
     'velveteen',
     'workerd-testing',
   ])
-  .parse(process.argv[2]);
-const tarballs = process.argv.slice(3).map((file) => resolve(file));
+  .parse(positionals[0]);
+const tarballs = positionals.slice(1).map((file) => resolve(file));
+
+// A local candidate (COR-3240): `--pack <version>` packs it from the commit of a clean tree into
+// `--outdir` and, once it has passed every check, writes its receipt beside it. `--receipt` checks an
+// archive against a receipt written earlier.
+if (
+  (values.pack !== undefined || values.receipt !== undefined) &&
+  library !== 'model-connections'
+) {
+  throw new Error('--pack and --receipt are only wired for model-connections');
+}
+if (values.outdir !== undefined && values.pack === undefined) {
+  throw new Error('--outdir only names where --pack writes');
+}
+let receipt =
+  values.receipt === undefined
+    ? undefined
+    : candidateReceiptSchema.parse(await Bun.file(resolve(values.receipt)).json());
+let sourceSha = receipt === undefined ? undefined : await readSourceSha();
+const candidateDirectory = resolve(
+  values.outdir ?? join(import.meta.dir, '../tmp/model-connections-candidate'),
+);
+const receiptFile = join(candidateDirectory, 'candidate.json');
+if (values.pack !== undefined) {
+  if (tarballs.length > 0 || receipt !== undefined) {
+    throw new Error('--pack makes its own archive: pass no tarball and no --receipt');
+  }
+  sourceSha = await readSourceSha();
+  const tarball = join(candidateDirectory, `lostgradient-model-connections-${values.pack}.tgz`);
+  // An earlier run's files must not outlive a run that is refused. Only these two are this
+  // command's to remove: `--outdir` may hold other files.
+  await rm(receiptFile, { force: true });
+  await rm(tarball, { force: true });
+  await packFromCommit({
+    sourceSha,
+    library,
+    version: values.pack,
+    destination: candidateDirectory,
+  });
+  tarballs.push(tarball);
+  receipt = {
+    name: libraryManifests[library].name,
+    version: values.pack,
+    sourceSha,
+    integrity: await integrityOf(tarball),
+    published: false,
+  };
+}
 if (tarballs.length < 1 || tarballs.length > 4) {
   throw new Error('Pass the package tarball and optionally its unpublished dependency tarballs');
+}
+// Every archive these consumers install is scanned before it is installed.
+if (library === 'model-connections' || library === 'credentials') {
+  for (const [index, tarball] of tarballs.entries()) {
+    await checkCandidateArchive(
+      index === 0
+        ? {
+            tarball,
+            name: libraryManifests[library].name,
+            exportKeys: Object.keys(releaseEntries[library]),
+            receipt,
+            sourceSha,
+          }
+        : { tarball, ...(await expectedArchiveOf(tarball)) },
+    );
+  }
 }
 
 // Protokit published `@lostgradient/mcp` up to 0.2.6 before Corvidae took the package over. The
@@ -523,7 +608,17 @@ async function assertSingleInstalledCopy(root: string, name: string): Promise<vo
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
 try {
   await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
-  await $`npm install --ignore-scripts --no-audit --no-fund ${tarballs}`.cwd(consumer);
+  // Model connections installs its own archive first: the rest is its optional integration, which
+  // its check installs only after showing that the package works without it.
+  const installedFirst = library === 'model-connections' ? tarballs.slice(0, 1) : tarballs;
+  // The oldest of each of our packages the tarball accepts, not the newest npm would choose.
+  const oldest = oldestAcceptedInstalls(
+    await $`tar -xOzf ${tarballs[0] ?? ''} package/package.json`.json(),
+    tarballs,
+  );
+  await $`npm install --ignore-scripts --no-audit --no-fund ${[...installedFirst, ...oldest]}`.cwd(
+    consumer,
+  );
   const packageName = libraryManifests[library].name;
   if (
     library === 'armorer' &&
@@ -544,7 +639,9 @@ try {
   ) {
     await assertSingleInstalledCopy(consumer, '@lostgradient/operative');
   }
-  if (library === 'bureau-sdk') {
+  if (library === 'model-connections') {
+    await verifyInstalledModelConnections(consumer, tarballs[0] ?? '', tarballs.slice(1));
+  } else if (library === 'bureau-sdk') {
     await assertSingleInstalledCopy(consumer, '@lostgradient/backchannel');
     await verifyInstalledBureauSdk(consumer);
   } else if (library === 'hoard') {
@@ -576,8 +673,8 @@ try {
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
   } else if (library === 'bungalow') {
-    // Bungalow shares Hoard's types with its callers, so it depends on the one installed Hoard at
-    // its exact version and ships no copy of Hoard's source.
+    // Bungalow shares Hoard's types with its callers, so it depends on a range that accepts the one
+    // installed Hoard and ships no copy of Hoard's source.
     const installedRoot = join(consumer, 'node_modules/@lostgradient');
     const bungalowManifest = (await Bun.file(
       join(installedRoot, 'bungalow/package.json'),
@@ -587,8 +684,10 @@ try {
     const hoardManifest = (await Bun.file(join(installedRoot, 'hoard/package.json')).json()) as {
       version: string;
     };
-    if (bungalowManifest.dependencies?.['@lostgradient/hoard'] !== hoardManifest.version) {
-      throw new Error('Bungalow does not depend on the installed Hoard at its exact version');
+    const expectedHoard = openReleaseRange(hoardManifest.version);
+    const declaredHoard = bungalowManifest.dependencies?.['@lostgradient/hoard'];
+    if (declaredHoard !== expectedHoard) {
+      throw new Error(`Bungalow depends on Hoard ${declaredHoard}, not ${expectedHoard}`);
     }
     if (
       await Bun.file(
@@ -957,12 +1056,63 @@ try {
     await $`node ${workerVerificationFile}`.cwd(consumer);
     await $`bun ${workerVerificationFile}`.cwd(consumer);
 
+    const accountingSpecifier = packageName + '/accounting';
+    // Every module the accounting entry reaches, directly or not.
+    const accountingModules = new Set(['./accounting.js']);
+    const accountingPackages = new Set<string>();
+    for (const module of accountingModules) {
+      const file = join(consumer, 'node_modules', packageName, 'dist', module);
+      const transpiler = new Bun.Transpiler({ loader: 'js' });
+      for (const { path } of transpiler.scanImports(await Bun.file(file).text())) {
+        (path.startsWith('./') ? accountingModules : accountingPackages).add(path);
+      }
+    }
+    const reached = [...accountingModules, ...accountingPackages].toSorted().join(' ');
+    if (reached !== './accounting-copy.js ./accounting-schemas.js ./accounting.js zod') {
+      throw new Error(`The installed accounting entry reaches: ${reached}`);
+    }
+    const accountingVerificationFile = join(consumer, 'verify-accounting.mjs');
+    await Bun.write(
+      accountingVerificationFile,
+      `
+      import { deepStrictEqual, ok } from 'node:assert';
+      import { readFile } from 'node:fs/promises';
+      import {
+        accountingVectors,
+        expectedAccountingSteps,
+        replayAccountingVector,
+      } from ${JSON.stringify(accountingSpecifier + '-testing')};
+
+      const packageDirectory = new URL('./node_modules/' + ${JSON.stringify(packageName)} + '/', import.meta.url);
+      const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+      for (const name of ['budget-transition-vectors-v1', 'accounting-extension-vectors-v1']) {
+        const path = 'src/__fixtures__/' + name + '.json';
+        ok(readme.includes('](' + path + ')'), 'Missing installed README fixture link to ' + path);
+        const document = JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+        // The hosted ledger's notes stay in the repository: the package ships the transitions only.
+        deepStrictEqual(Object.keys(document), ['version', 'vectors']);
+        const { vectors } = document;
+        ok(vectors.every((vector) => !Object.hasOwn(vector, 'hosted')), path + ' carries hosted notes');
+        const exported = accountingVectors.filter((vector) => vector.source === name);
+        deepStrictEqual(exported.map(({ id }) => id), vectors.map(({ id }) => id));
+      }
+      for (const vector of accountingVectors) {
+        deepStrictEqual(replayAccountingVector(vector), expectedAccountingSteps(vector), vector.id);
+      }
+      console.log('Installed accounting entries replayed every packaged vector.');
+    `,
+    );
+    await $`node ${accountingVerificationFile}`.cwd(consumer);
+    await $`bun ${accountingVerificationFile}`.cwd(consumer);
+
     for (const browserSpecifier of [
       packageName,
       packageName + '/client',
       semanticSpecifier,
       revision2Specifier,
       workerSpecifier,
+      accountingSpecifier,
+      accountingSpecifier + '-testing',
     ]) {
       const browserEntry = join(consumer, 'browser.js');
       await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
@@ -971,6 +1121,8 @@ try {
         throw new Error(browser.logs.map((log) => log.message).join('\n'));
       }
     }
+    // COR-3230: the released reader of revision 1 and this package, reading each other's events.
+    await verifyInstalledBackchannel(consumer);
   } else if (library === 'backchannel-svelte') {
     // Svelte components load only through a Svelte-aware bundler, so Node cannot import this
     // package by itself. The consumer bundles it as an application would, renders the provider on
@@ -1193,9 +1345,10 @@ try {
     const installed: { peerDependencies: Record<string, string> } = await Bun.file(
       join(consumer, 'node_modules', packageName, 'package.json'),
     ).json();
-    if (installed.peerDependencies['@lostgradient/cinder'] !== '^' + cinderVersion) {
+    const expectedCinder = openReleaseRange(cinderVersion);
+    if (installed.peerDependencies['@lostgradient/cinder'] !== expectedCinder) {
       throw new Error(
-        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ^${cinderVersion}`,
+        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ${expectedCinder}`,
       );
     }
     await $`npm install --ignore-scripts --no-audit --no-fund ${'@lostgradient/cinder@' + cinderVersion}`.cwd(
@@ -1331,23 +1484,30 @@ try {
       peerDependencies: Record<string, string>;
       exports: Record<string, unknown>;
     } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
-    // The peer is the exact Storage Postgres release the workflow was given, never a range.
-    const expectedStoragePostgres = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
-    if (!expectedStoragePostgres) {
+    // The peer starts at the Storage Postgres release the workflow was given, which the consumer
+    // installs.
+    const storagePostgresVersion = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
+    if (!storagePostgresVersion) {
       throw new Error(
         'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',
       );
     }
+    const expectedStoragePostgres = openReleaseRange(storagePostgresVersion);
     if (installed.peerDependencies['@lostgradient/storage-postgres'] !== expectedStoragePostgres) {
       throw new Error(
-        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not exactly ${expectedStoragePostgres}`,
+        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not ${expectedStoragePostgres}`,
       );
     }
     const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
     try {
       await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');
       const peers = ['@lostgradient/storage-postgres', 'pg'].map(
-        (name) => name + '@' + (installed.peerDependencies[name] ?? ''),
+        (name) =>
+          name +
+          '@' +
+          (name === '@lostgradient/storage-postgres'
+            ? storagePostgresVersion
+            : (installed.peerDependencies[name] ?? '')),
       );
       await $`npm install --ignore-scripts --no-audit --no-fund ${[...tarballs, ...peers]}`.cwd(
         peerConsumer,
@@ -1743,6 +1903,7 @@ try {
     await Bun.write(verificationFile, tests.join('\n'));
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
+    if (library === 'credentials') await verifyInstalledCredentials(consumer, tarballs);
     // The provider scenarios run after the entry-point check, each as its own module under Node and
     // then Bun, so the installed tarball is the one exercised.
     const providerScenarios =
@@ -1770,4 +1931,21 @@ try {
   if (library === 'armorer') await $`npm audit --omit=dev --audit-level=high`.cwd(consumer);
 } finally {
   await rm(consumer, { recursive: true, force: true });
+}
+if (receipt !== undefined) {
+  // Written last, so a run that fails or is interrupted leaves no receipt.
+  if (values.pack !== undefined) {
+    await Bun.write(receiptFile, JSON.stringify(receipt, undefined, 2) + '\n');
+  }
+  process.stdout.write(
+    [
+      'Local candidate, unpublished: nothing was published, tagged or uploaded.',
+      `package: ${receipt.name}`,
+      `version: ${receipt.version}`,
+      `source SHA: ${receipt.sourceSha}`,
+      `integrity: ${receipt.integrity}`,
+      `archive: ${tarballs[0]}`,
+      '',
+    ].join('\n'),
+  );
 }

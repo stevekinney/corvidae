@@ -1,4 +1,4 @@
-import { $inputRule, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { $inputRule, $prose, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
@@ -7,6 +7,7 @@ import {
   replaceBeforeCaret,
 } from './caret-completion.ts';
 import { preloadCommandRuntime } from './commands.ts';
+import type { DocumentEditHook } from './document-edit-hook.ts';
 import { notifySelection } from './editor-selection.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
@@ -343,6 +344,7 @@ function configureView(
   ariaLabel: string | undefined,
   setPendingInternalChange: (pending: boolean) => void,
   noteTransaction: (transaction: Parameters<EditorState['view']['dispatch']>[0]) => void,
+  ondocumentedit: DocumentEditHook['ondocumentedit'],
 ): void {
   const dispatchTransaction = view.props.dispatchTransaction;
   view.setProps({
@@ -352,6 +354,8 @@ function configureView(
       noteTransaction(transaction);
       if (transaction.docChanged && !isDestroyed() && !isExternalUpdate()) {
         setPendingInternalChange(true);
+        // Heading-id upkeep changes the document outside history and is no one's edit.
+        if (transaction.getMeta('addToHistory') !== false) ondocumentedit?.();
       }
     },
   });
@@ -376,8 +380,8 @@ export async function createEditor(
     { history },
     { listener, listenerCtx },
     { placeholderPlugin },
-    { clipboardPlugin },
-    { linkInputRulePlugin },
+    { createClipboardPlugin },
+    { createLinkInputRule },
     { markRule },
   ] = await Promise.all([
     import('@milkdown/kit/core'),
@@ -462,8 +466,10 @@ export async function createEditor(
     listener,
     commonmark,
     gfm,
-    linkInputRulePlugin,
-    clipboardPlugin,
+    // Register with the schema that was loaded above. A second dynamic import here
+    // yields to another browser task while Milkdown is waiting for the editor state.
+    $inputRule((ctx) => createLinkInputRule(ctx.get(core.schemaCtx))),
+    $prose((ctx) => createClipboardPlugin(ctx, core)),
     history,
     placeholderPlugin,
     createEditorKeymapWithCallbacks(onlinkshortcut, onCommentShortcut),
@@ -526,6 +532,7 @@ export async function createEditor(
       hasPendingInternalChange = pending;
     },
     (transaction) => versions.noteTransaction(transaction),
+    (config as EditorConfig & DocumentEditHook).ondocumentedit,
   );
 
   function cancelPendingChange(): void {

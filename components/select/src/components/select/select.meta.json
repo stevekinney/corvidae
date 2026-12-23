@@ -10,8 +10,24 @@
     "Keeping a drawn listbox anchored to the field inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
-    { "reason": "Filtering a long list by typing — use combobox instead." },
-    { "reason": "Building a custom-styled menu trigger — use dropdown instead." }
+    {
+      "reason": "Filtering a long list by typing — use combobox instead."
+    },
+    {
+      "reason": "Building a custom-styled menu trigger — use dropdown instead."
+    }
   ],
-  "related": ["combobox", "dropdown", "radio-group"]
+  "related": ["combobox", "dropdown", "radio-group"],
+  "exampleOrder": [
+    "basic",
+    "disabled-option",
+    "typed-options",
+    "with-error",
+    "ghost",
+    "permissions",
+    "agent-picker",
+    "model-picker",
+    "model-states",
+    "accent-tone"
+  ]
 }

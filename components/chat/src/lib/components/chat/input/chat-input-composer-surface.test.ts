@@ -283,6 +283,17 @@ describe('the controls snippet is told when the composer is narrow', () => {
   const reading = (target: HTMLElement) =>
     target.querySelector('[data-testid="controls"]')?.textContent;
 
+  test('an empty footer has no controls to measure or fold', async () => {
+    composerWidth = 340;
+    const { container } = render(ChatInput, { id: 'surface-empty', allowAttachments: false });
+    await tick();
+    const footer = container.querySelector('.chat-input-footer-left')!;
+    expect(observers.some(({ element }) => element === footer)).toBe(false);
+    expect(container.querySelector('form.chat-input')!.hasAttribute('data-controls-folded')).toBe(
+      false,
+    );
+  });
+
   test('a wide composer gets the full row', async () => {
     composerWidth = COMPOSER_FOLD_WIDTH * 16 + 100;
     const { target } = mountWithControls();
@@ -447,7 +458,7 @@ describe('attachments', () => {
       'photo.png. Can’t attach: 240 KB is over the 100 B limit.',
     );
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      'photo.png is over the 100 B limit.',
+      'photo.png is over the 100\u00a0B limit.',
     );
     // A file the composer refused cannot be retried; it is removed with the same cross as any tile.
     expect(item.querySelector('button[aria-label="Retry photo.png"]')).toBeNull();
@@ -475,7 +486,7 @@ describe('attachments', () => {
     expect(send.disabled).toBe(false);
     const reason = target.querySelector<HTMLElement>('.chat-input-attachment-reason')!;
     const words = reason.querySelector<HTMLElement>('.chat-input-attachment-reason-text')!;
-    expect(words.textContent).toBe('photo.png is over the 100 B limit.');
+    expect(words.textContent).toBe('photo.png is over the 100\u00a0B limit.');
     // The recovery notice identifies the omitted file while Send remains available.
     expect(send.getAttribute('aria-describedby')?.split(' ')).toContain(words.id);
     expect(reason.contains(words)).toBe(true);
@@ -539,7 +550,7 @@ describe('attachments', () => {
     expect(token.textContent).toBe('photo.png');
     expect(token.getAttribute('title')).toBe('photo.png');
     expect(notice.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      'photo.png is over the 100 B limit.',
+      'photo.png is over the 100\u00a0B limit.',
     );
     // The action is in the Callout's action slot, a glyph named for the file.
     const action = notice.querySelector<HTMLButtonElement>('.cinder-callout__action button')!;
@@ -554,7 +565,7 @@ describe('attachments', () => {
     await tick();
 
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      '2 files are over the 1 KB limit.',
+      '2\u00a0files are over the 1\u00a0KB limit.',
     );
     expect(target.querySelectorAll('.chat-input-attachment-reason')).toHaveLength(1);
     expect(target.textContent).not.toContain('3 files');

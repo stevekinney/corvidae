@@ -3,7 +3,61 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
+import { parse } from 'svelte/compiler';
 import { Node, Project, type CallExpression, type SourceFile } from 'ts-morph';
+
+import { extractPropsFromSvelteAst } from './lib/svelte-props.ts';
+
+/** Follow the same direct rest-prop spread as the playground, including a keyed remount. */
+export function delegatesClassMerging(
+  source: string,
+  readSibling: (sibling: string) => string,
+): boolean {
+  const wrapper = parse(source, { modern: true });
+  const roots = wrapper.fragment.nodes.filter(
+    (node) => node.type !== 'Comment' && (node.type !== 'Text' || node.data.trim() !== ''),
+  );
+  const [root] = roots;
+  const { bindings, forwarded } = extractPropsFromSvelteAst(
+    source,
+    roots.length === 1 && root?.type === 'KeyBlock'
+      ? { ...wrapper, fragment: root.fragment }
+      : wrapper,
+  );
+  if (
+    !forwarded ||
+    forwarded.overridden.has('class') ||
+    bindings.some((prop) => prop.name === 'class')
+  )
+    return false;
+
+  const sibling = readSibling(forwarded.source);
+  const child = parse(sibling, { modern: true });
+  const consumer = extractPropsFromSvelteAst(sibling, child).bindings.find(
+    (prop) => prop.name === 'class',
+  );
+  if (!consumer?.localName) return false;
+  return child.fragment.nodes.some((node) => {
+    if (
+      node.type !== 'Component' &&
+      node.type !== 'RegularElement' &&
+      node.type !== 'SvelteElement'
+    )
+      return false;
+    return node.attributes.some((attribute) => {
+      if (attribute.type !== 'Attribute' || attribute.name !== 'class') return false;
+      const value = attribute.value;
+      if (value === true || Array.isArray(value) || value.type !== 'ExpressionTag') return false;
+      const call = value.expression;
+      return (
+        call.type === 'CallExpression' &&
+        call.callee.type === 'Identifier' &&
+        call.callee.name === 'classNames' &&
+        call.arguments.some((arg) => arg.type === 'Identifier' && arg.name === consumer.localName)
+      );
+    });
+  });
+}
 
 // ---------------------------------------------------------------------------
 

@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { AxeBuilder } from '@axe-core/playwright';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Request } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../scripts/static-playground-cases.ts';
 import { readEnvironmentConfiguration } from '../src/environment-configuration.ts';
 import { COMPOUND_COMPONENT_PARENTS } from '../src/shell-app/compound-families.generated.ts';
+import { THEME_BUILDER_PATH } from '../src/theme-builder-page.ts';
 import {
   type FailedRequest,
   isMediaCancellation,
@@ -73,6 +74,10 @@ const test = base.extend<{ diagnostics: string[]; checkRequests: () => Promise<v
     async ({ page, baseURL }, use, testInfo) => {
       const origin = new URL(baseURL ?? 'http://127.0.0.1').origin;
       const diagnostics: string[] = [];
+      const pending = new Set<Request>();
+      page.on('request', (request) => pending.add(request));
+      page.on('requestfinished', (request) => pending.delete(request));
+      page.on('requestfailed', (request) => pending.delete(request));
       page.on('pageerror', (error) => diagnostics.push(`pageerror: ${error.message}`));
       page.on('console', (message) => {
         if (message.type() === 'error' || message.type() === 'warning') {
@@ -84,6 +89,13 @@ const test = base.extend<{ diagnostics: string[]; checkRequests: () => Promise<v
         diagnostics.push(`response ${response.status()}: ${response.url()}`);
       });
       await use(diagnostics);
+      if (testInfo.status !== testInfo.expectedStatus) {
+        for (const request of pending) {
+          const url = new URL(request.url());
+          if (url.origin === origin)
+            diagnostics.push(`pending ${request.resourceType()}: ${url.pathname}`);
+        }
+      }
       await testInfo.attach('browser-diagnostics', {
         body: JSON.stringify(diagnostics),
         contentType: 'application/json',
@@ -146,9 +158,26 @@ for (const testCase of cases.filter((candidate) => candidate.view !== 'navigatio
       await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
       await expect(page.locator('.dx-layout')).toBeVisible();
       await expectMountedPlayground(page, testCase.route);
+      // A mounted example can still be loading its editor. Wait for every composer before
+      // running the accessibility scan and inspecting the page's final diagnostics.
+      await expect(page.locator('.chat-input-editor:not([data-ready])')).toHaveCount(0);
+    } else if (testCase.route === THEME_BUILDER_PATH) {
+      // The builder evaluates the draft in a worker. Its frame can still be rendering examples
+      // when requests stop, and unrelated requests can keep going after the preview is ready.
+      await page.getByTestId('draft-ready').waitFor({ state: 'attached' });
+      await page.locator('[data-testid="preview-pane"][data-preview-applied="true"]').waitFor();
+      const frame = page.frameLocator('[data-testid="theme-preview-frame"]');
+      const preview = frame.locator(
+        '#theme-preview-root[aria-busy="false"] [data-testid="everything"]',
+      );
+      await preview.waitFor({ state: 'attached' });
+      await expect(preview.locator('[data-example]').first()).toBeVisible();
+      await expect(preview.locator('.example__problem')).toHaveCount(0);
+    } else {
+      // The landing documentation hydrates in place, just like a component page.
+      await expect(page.locator('[data-page-hydrated]')).toBeAttached();
     }
 
-    await page.waitForLoadState('networkidle');
     await expectNoHorizontalOverflow(page, testCase);
     await expectAccessible(page, testCase.id);
     await checkRequests();

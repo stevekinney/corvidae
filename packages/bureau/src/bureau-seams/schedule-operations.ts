@@ -50,7 +50,19 @@ import {
   recoverRunWorkspaceAuthority,
   validateRunWorkspaceAuthority,
 } from '../run-authority.ts';
+import {
+  canonicalJson,
+  type DefinitionEditor,
+  DEPLOYMENT_EDITOR,
+  editorOfActor,
+  UNKNOWN_EDITOR,
+} from '../definition-editor';
 import { markEventActor } from '../event-actor';
+import {
+  createScheduleEditors,
+  decidingScheduleInput,
+  storedScheduleState,
+} from '../schedule-editor';
 import { markEventSource } from '../event-source';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record';
 import { bureauNameOf, weftNameOf } from '../namespaced-identifier';
@@ -106,6 +118,10 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   peers: ScheduleOperationsPeers,
 ) {
   const { workspace, runtimeServices, emitter, runtime, diagnose } = core;
+  const scheduleEditors = createScheduleEditors(
+    () => runtime.durable?.engine,
+    core.definitionEditors,
+  );
 
   /**
    * Under a workspace Bureau a schedule may continue only a chat its own owner holds, so a session
@@ -140,10 +156,17 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleOptions?: CreateScheduleOptions,
     // COR-1879 — the plugin whose host API creates the schedule; its `schedule.created` names it.
     source?: string,
+    // COR-3421: whether that plugin's `start` is what creates it, which no caller can say.
+    atStartup = false,
   ): Promise<import('@lostgradient/weft').ScheduleSummary | undefined> {
     definition = structuredClone(definition);
     // The caller's own options are read once, here, before the first await (COR-2545).
-    const actor = scheduleOptions?.actor;
+    const actor = actorNow(scheduleOptions?.actor);
+    // COR-3421: a run whose tool creates the schedule is its editor, else whoever asked.
+    const createdByRun = scheduleOptions?.createdByRun;
+    const editor = atStartup
+      ? DEPLOYMENT_EDITOR
+      : editorOfActor(createdByRun === undefined ? actor?.principal : `agent-run:${createdByRun}`);
     // A chat Bureau names itself is unguessable and not yet made, so it is not another owner's to
     // refuse: the schedule's first fire makes it, owned by the schedule's owner.
     const allocatedChat = definition.continueChat === true;
@@ -253,6 +276,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     } finally {
       await peers.finishSavedAgentScheduleWrite(definition.agentName, scheduleId);
     }
+    await scheduleEditors.created(scheduleId, editor);
     // The schedule is already registered at this point — a `describe()`
     // rejection here means only its locator (summary) is unavailable, not
     // that registration failed. Wrap it in a typed error naming the
@@ -326,7 +350,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const workflowInput: unknown = structuredClone(definition.workflowInput ?? null);
     const owner = ownerFromPrincipal(definition.principal, toBadRequest);
     // Who asks is read with the definition, before the first await (COR-2545).
-    const actor = options?.actor;
+    const actor = actorNow(options?.actor);
+    const editor = editorOfActor(actor?.principal);
     if (!runtime.durable) return undefined;
     if (workspace !== undefined) {
       // A workspace schedule carries the authority of its owner, which an input the workflow
@@ -349,6 +374,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         metadata: workflowScheduleMetadata(owner),
       },
     );
+    await scheduleEditors.created(scheduleId, editor);
     // The schedule exists from here, so its creation is announced before the locator read below
     // can fail: its audit trail then has a creation beside its pause, resume and cancel.
     const created = new AgentScheduledEvent({
@@ -579,6 +605,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleId: string,
     guard?: ScheduleRevisionGuard,
   ): Promise<true | undefined> {
+    guard = guardNow(guard);
     const durable = runtime.durable;
     if (!durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -618,6 +645,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleId: string,
     guard?: ScheduleRevisionGuard,
   ): Promise<true | undefined> {
+    guard = guardNow(guard);
     const durable = runtime.durable;
     if (!durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -982,6 +1010,19 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     }
   }
 
+  /**
+   * COR-3421 — who asks, copied: an entry point reads it before its first await, so its audit entry
+   * and its editor name the same caller, whatever the caller does with its object afterwards.
+   */
+  function actorNow(actor: ScheduleActor | undefined): ScheduleActor | undefined {
+    return actor === undefined ? undefined : pendingActorOf(actor);
+  }
+
+  function guardNow(guard: ScheduleRevisionGuard | undefined): ScheduleRevisionGuard | undefined {
+    // Always a copy: an actor the caller adds to its own object afterwards is not who asked.
+    return guard && { ...guard, ...(guard.actor && { actor: pendingActorOf(guard.actor) }) };
+  }
+
   /** The actor as the pending record keeps it, with no key an absent panel would leave as `undefined`. */
   function pendingActorOf(actor: ScheduleActor): { principal: string; panelUri?: string } {
     return {
@@ -1077,7 +1118,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     // given, not as it is after the first await.
     update = structuredClone(update);
     // Who asks is read with it, before the first await, for the audit entry written after the commit.
-    const actor = guard?.actor;
+    const actor = actorNow(guard?.actor);
+    const editor = editorOfActor(actor?.principal);
     if (update.overlap !== undefined && update.overlap !== 'skip' && update.overlap !== 'allow') {
       throw new BureauError(
         `overlap policy '${String(update.overlap)}' is not supported by Bureau; only 'skip' and 'allow' are offered`,
@@ -1285,20 +1327,58 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     if (admittedAgent !== undefined)
       await peers.beginSavedAgentScheduleWrite(admittedAgent, scheduleId);
     try {
-      await engine.updateSchedule(scheduleId, toScheduleSpec(update.spec), {
-        ...(update.description === undefined ? {} : { description: update.description }),
-        ...(update.overlap === undefined ? {} : { overlap: update.overlap }),
-        ...(update.timeZone === undefined ? {} : { timeZone: update.timeZone }),
-        ...(nextInput === undefined ? {} : { input: nextInput }),
-        ...targetFields,
-        ...(expectedRevision === undefined ? {} : { expectedRevision }),
-      });
+      // COR-3421: the rename cutover's rewrite keeps the editor the schedule had.
+      await scheduleEditors.edited(
+        scheduleId,
+        editor,
+        () =>
+          engine.updateSchedule(scheduleId, toScheduleSpec(update.spec), {
+            ...(update.description === undefined ? {} : { description: update.description }),
+            ...(update.overlap === undefined ? {} : { overlap: update.overlap }),
+            ...(update.timeZone === undefined ? {} : { timeZone: update.timeZone }),
+            ...(nextInput === undefined ? {} : { input: nextInput }),
+            ...targetFields,
+            ...(expectedRevision === undefined ? {} : { expectedRevision }),
+          }),
+        allowRetainedSessionAgentMismatch,
+      );
     } finally {
       if (admittedAgent !== undefined)
         await peers.finishSavedAgentScheduleWrite(admittedAgent, scheduleId);
     }
     await recordScheduleUpdated(scheduleId, update, actor);
     return true;
+  }
+
+  /**
+   * COR-3421 — who last edited the schedule. A workflow file's schedule has its workflow's editor,
+   * and one the execution engine runs has none this Bureau knows.
+   */
+  async function editorOfSchedule(
+    scheduleId: string,
+    firedInput?: unknown,
+    /** COR-3422 — the revision a fire was launched from: a later one has another editor. */
+    firedRevision?: number,
+  ): Promise<DefinitionEditor> {
+    const engine = runtime.durable?.engine;
+    // Read before the first await: the caller owns it.
+    const fired = firedInput === undefined ? undefined : structuredClone(firedInput);
+    // A schedule the execution engine runs has no stored state here.
+    if (engine === undefined) return UNKNOWN_EDITOR;
+    const state = await storedScheduleState(engine, scheduleId);
+    if (state === undefined) return UNKNOWN_EDITOR;
+    if (firedRevision !== undefined && state.revision !== firedRevision) return UNKNOWN_EDITOR;
+    if (
+      fired !== undefined &&
+      canonicalJson(decidingScheduleInput(state.workflowType, fired)) !==
+        canonicalJson(decidingScheduleInput(state.workflowType, state.input))
+    ) {
+      return UNKNOWN_EDITOR;
+    }
+    if (core.workflowRuntime !== undefined && parseWorkflowScheduleId(scheduleId) !== undefined) {
+      return core.workflowRuntime.editorOfSchedule(scheduleId, state);
+    }
+    return (await scheduleEditors.read(scheduleId, state)) ?? UNKNOWN_EDITOR;
   }
 
   /** The saved-agent executor is the only cutover path that may retain its historical chat. */
@@ -1415,6 +1495,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     listScheduleMissed,
     updateSchedule,
     rewriteRenamedAgentSchedule,
+    editorOfSchedule,
     engineScheduleRecords,
   };
 }

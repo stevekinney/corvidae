@@ -16,5 +16,14 @@
       "reason": "You only need a semantic read-only table — use DataTable or the Table family instead."
     }
   ],
-  "related": ["data-table", "table"]
+  "related": ["data-table", "table"],
+  "exampleOrder": [
+    "orders",
+    "virtualized",
+    "editable-orders",
+    "resizable-reorderable",
+    "searchable-orders",
+    "zoom-controls",
+    "csv-import"
+  ]
 }

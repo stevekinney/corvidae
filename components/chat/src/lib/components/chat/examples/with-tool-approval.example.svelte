@@ -37,8 +37,8 @@
             risk: 'high',
             operation: {
               kind: 'command',
-              command: 'deploy_to_production',
-              argsPreview: { environment: 'production', version: '2.4.1', replicas: 3 },
+              command: 'deploy --environment production --version 2.4.1',
+              argsPreview: { environment: 'production', version: '2.4.1' },
             },
             policyVersion: 'deployment-policy-1',
             idempotencyKey: 'call-deploy-prod',
@@ -67,11 +67,9 @@
   }
 </script>
 
-<div style="height: 34rem;">
-  <Chat
-    id="playground-tool-approval-chat"
-    {conversation}
-    capabilities={{ attachments: false }}
-    onApprovalResolve={handleApprovalResolve}
-  />
-</div>
+<Chat
+  id="playground-tool-approval-chat"
+  {conversation}
+  capabilities={{ attachments: false }}
+  onApprovalResolve={handleApprovalResolve}
+/>

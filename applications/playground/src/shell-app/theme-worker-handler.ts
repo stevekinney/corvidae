@@ -5,15 +5,26 @@
  */
 
 import type { ThemeBase } from './theme-draft-types.ts';
+import { searchForeground } from './theme-remediation.ts';
 import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
-import type { EvaluationRequest, EvaluationResponse } from './theme-worker-evaluator.ts';
+import type { EvaluationResponse, WorkerRequest } from './theme-worker-evaluator.ts';
 
 export function createEvaluationHandler(
   reply: (response: EvaluationResponse) => void,
-): (request: EvaluationRequest) => void {
+): (request: WorkerRequest) => void {
   const evaluator = createRuntimeEvaluator();
   const bases = new Map<number, ThemeBase>();
-  return ({ id, baseId, base, source, revision, context }) => {
+  return (request) => {
+    const { id } = request;
+    if ('search' in request) {
+      try {
+        reply({ id, search: searchForeground(request.search) });
+      } catch (error) {
+        reply({ id, failure: error instanceof Error ? error.message : String(error) });
+      }
+      return;
+    }
+    const { baseId, base, source, revision, context } = request;
     if (base !== undefined) bases.set(baseId, base);
     const known = bases.get(baseId);
     if (known === undefined) {

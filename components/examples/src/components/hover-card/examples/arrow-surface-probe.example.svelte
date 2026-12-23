@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Arrow indicator';
   export const description =
-    'Shows its pointer arrow, pointing back at the trigger that opened it. The card starts open so the arrow shows; Hide card closes it, and it opens again on hover or focus of the link, or from the Show card button, which is the route a touch screen has; a card is a preview, so what it says is also true of where the link goes.';
+    'Shows its pointer arrow, pointing back at the trigger that opened it. The card starts open so the arrow shows; Hide card closes it, and it opens again on hover or focus of the trigger, or from the Show card button, which is the route a touch screen has.';
 </script>
 
 <script lang="ts">

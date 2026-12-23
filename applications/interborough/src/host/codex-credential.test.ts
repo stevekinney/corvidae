@@ -27,6 +27,9 @@ test('Codex changes from ChatGPT billing to a saved key only after sign-out', as
   expect(await codex.status()).toMatchObject({ billing: undefined, planNeedsAttention: true });
   plan = { ...plan, planUse: 'not_granted' };
   expect(await codex.status()).toMatchObject({ billing: undefined });
+  // An expired sign-in names no plan use, and is not a sign-out either.
+  plan = { available: true, pending: false, signedIn: false, expired: true, models: [] };
+  expect(await codex.status()).toMatchObject({ billing: undefined, planNeedsAttention: true });
   plan = { available: true, pending: false, signedIn: false, models: [] };
   expect(await codex.status()).toMatchObject({ billing: 'api-key' });
 });

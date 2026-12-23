@@ -3,11 +3,11 @@
  * the worker's messages and reads neither the network nor storage.
  */
 
-import type { EvaluationRequest, EvaluationResponse } from './theme-worker-evaluator.ts';
+import type { EvaluationResponse, WorkerRequest } from './theme-worker-evaluator.ts';
 import { createEvaluationHandler } from './theme-worker-handler.ts';
 
 type WorkerScope = {
-  addEventListener(type: 'message', listener: (event: { data: EvaluationRequest }) => void): void;
+  addEventListener(type: 'message', listener: (event: { data: WorkerRequest }) => void): void;
   postMessage(message: EvaluationResponse): void;
 };
 

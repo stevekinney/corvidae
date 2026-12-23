@@ -1003,6 +1003,8 @@ export const goalsUpdateOperation = defineOperation<
     // The predicate has decided who may change the goal, so the Bureau's trusted call is used.
     const outcome = await host.goals.update(input.goalRunId, {
       expectedRevision: input.expectedRevision,
+      // COR-3422: who is changing it, for the record alone.
+      editedBy: principal.method === 'unauthenticated' ? undefined : ownerOfPrincipal(principal),
       ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
       ...(input.agentName === undefined ? {} : { agentName: input.agentName }),
       ...(input.validator === undefined ? {} : { validator: input.validator }),

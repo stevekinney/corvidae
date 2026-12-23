@@ -5,24 +5,35 @@
  * places changed, so it can say so, or say that the change does not show in this view.
  *
  * An inherited change (text color, font) is counted once, at the highest element it changed: a
- * paragraph whose color changed is one place, not one per word inside it. Transitions are turned
- * off while the styles are read, since a transition would report the old value at its start.
+ * paragraph whose color changed is one place, not one per word inside it. Finish CSS transitions
+ * before reading styles, since a transition would report the old value at its start.
  *
  * The outlines use fixed colors, not theme tokens: a change to the tokens must never hide the
  * marks that point at it.
  */
 
-const COMPARED = [
+const COLOR = [
   'color',
   'background-color',
   'background-image',
   'border-top-color',
-  'border-top-width',
-  'border-top-left-radius',
   'box-shadow',
   'outline-color',
   'fill',
   'stroke',
+] as const;
+
+const RADIUS = [
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+] as const;
+
+const COMPARED = [
+  ...COLOR,
+  ...RADIUS,
+  'border-top-width',
   'font-family',
   'font-size',
   'font-weight',
@@ -52,7 +63,6 @@ const INHERITED = new Set<string>([
 ]);
 
 const MARKS_ATTRIBUTE = 'data-theme-preview-marks';
-const STILL_ATTRIBUTE = 'data-theme-preview-measuring';
 /** At most this many outlines are drawn; the count still includes every place. */
 const MAXIMUM_MARKS = 80;
 /** How long the outlines, and the builder's note that names them, stay. */
@@ -111,7 +121,7 @@ function measured(root: Element): Element[] {
   );
 }
 
-function read(elements: readonly Element[]): Snapshot {
+function read(elements: readonly Element[], fields: readonly string[]): Snapshot {
   const view = elements[0]?.ownerDocument.defaultView;
   const snapshot: Snapshot = new Map();
   if (view == null) return snapshot;
@@ -119,14 +129,14 @@ function read(elements: readonly Element[]): Snapshot {
     const style = view.getComputedStyle(element);
     snapshot.set(
       element,
-      COMPARED.map((name) => style.getPropertyValue(name)),
+      fields.map((name) => style.getPropertyValue(name)),
     );
   }
   return snapshot;
 }
 
 /** The elements whose own look differs between two snapshots, inherited runs counted once. */
-function changedBetween(before: Snapshot, after: Snapshot): Element[] {
+function changedBetween(before: Snapshot, after: Snapshot, fields: readonly string[]): Element[] {
   const changed: Element[] = [];
   for (const [element, next] of after) {
     const previous = before.get(element);
@@ -135,7 +145,7 @@ function changedBetween(before: Snapshot, after: Snapshot): Element[] {
       element.parentElement === null ? undefined : after.get(element.parentElement);
     const parentPrevious =
       element.parentElement === null ? undefined : before.get(element.parentElement);
-    const differs = COMPARED.some((name, index) => {
+    const differs = fields.some((name, index) => {
       if (previous[index] === next[index]) return false;
       if (!INHERITED.has(name) || parentNext === undefined || parentPrevious === undefined) {
         return true;
@@ -149,27 +159,34 @@ function changedBetween(before: Snapshot, after: Snapshot): Element[] {
   return changed;
 }
 
-/**
- * Run `apply` and return the elements under `root` whose look it changed. Transitions are held
- * off for the two reads, so each read sees the settled value.
- */
-export function measureChange(root: Element, apply: () => void): Element[] {
-  const document = root.ownerDocument;
-  const hold = document.createElement('style');
-  hold.setAttribute(STILL_ATTRIBUTE, '');
-  hold.textContent = '*, *::before, *::after { transition-property: none !important; }';
-  document.head.append(hold);
-  try {
-    const before = read(measured(root));
-    apply();
-    const after = read(measured(root));
-    return changedBetween(before, after).filter((element) => shownBox(element) !== null);
-  } finally {
-    // Read once more so the held style is flushed before it goes: removing it must not start
-    // transitions from the old values.
-    void root.getBoundingClientRect();
-    hold.remove();
+// Reading animations flushes the pending style change. Settle only CSS transitions so
+// other animations keep running and the browser need not restyle every node twice
+// to add and remove a universal transition override.
+function settleTransitions(document: Document): void {
+  const view = document.defaultView;
+  if (!view?.CSSTransition) return;
+  for (const animation of document.getAnimations()) {
+    if (animation instanceof view.CSSTransition) animation.cancel();
   }
+}
+
+/** Run `apply` and return the elements under `root` whose settled look changed. */
+export function measureChange(
+  root: Element,
+  apply: () => void,
+  change: 'color' | 'radius' | 'all',
+): Element[] {
+  const document = root.ownerDocument;
+  const fields = change === 'color' ? COLOR : change === 'radius' ? RADIUS : COMPARED;
+  settleTransitions(document);
+  // Applying theme variables is synchronous and does not replace any nodes. Only
+  // elements with an original box can change, and shownBox checks the result.
+  const elements = measured(root);
+  const before = read(elements, fields);
+  apply();
+  settleTransitions(document);
+  const after = read(elements, fields);
+  return changedBetween(before, after, fields);
 }
 
 /** Outlines over changed elements, drawn in the frame's own document and gone after a moment. */
@@ -189,11 +206,20 @@ export class ChangeMarks {
     this.#layer = null;
   }
 
-  show(elements: readonly Element[], reducedMotion: boolean): void {
+  /** Measure each change once, counting every visible place even when the drawing limit is reached. */
+  show(elements: readonly Element[], reducedMotion: boolean): Element[] {
     this.clear();
-    if (elements.length === 0) return;
     const view = this.#document.defaultView;
-    if (view === null) return;
+    if (view === null) return [];
+    const visible: Element[] = [];
+    const boxes: DOMRect[] = [];
+    for (const element of elements) {
+      const box = shownBox(element);
+      if (box === null) continue;
+      visible.push(element);
+      if (boxes.length < MAXIMUM_MARKS) boxes.push(box);
+    }
+    if (visible.length === 0) return visible;
     const layer = this.#document.createElement('div');
     layer.setAttribute(MARKS_ATTRIBUTE, '');
     layer.setAttribute('aria-hidden', 'true');
@@ -205,10 +231,6 @@ export class ChangeMarks {
       pointerEvents: 'none',
       zIndex: '2147483647',
     });
-    const boxes = elements
-      .map(shownBox)
-      .filter((box) => box !== null)
-      .slice(0, MAXIMUM_MARKS);
     for (const box of boxes) {
       const mark = this.#document.createElement('div');
       Object.assign(mark.style, {
@@ -223,24 +245,26 @@ export class ChangeMarks {
         // A dark ring parts the pink from a pink or red surface; a white one would glow in dark mode.
         boxShadow: '0 0 0 2px oklch(0% 0 0 / 0.45)',
       });
-      if (!reducedMotion) {
-        mark.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
-          duration: MARK_MILLISECONDS,
-          fill: 'forwards',
-        });
-      }
       layer.append(mark);
+    }
+    // Every outline fades on the same schedule.
+    if (!reducedMotion) {
+      layer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
+        duration: MARK_MILLISECONDS,
+        fill: 'forwards',
+      });
     }
     this.#document.body.append(layer);
     this.#layer = layer;
     // Nothing that changed is on screen: bring the first place into view.
     const inView = boxes.some((box) => box.bottom > 0 && box.top < view.innerHeight);
     if (!inView) {
-      elements[0]?.scrollIntoView({
+      visible[0]?.scrollIntoView({
         block: 'center',
         behavior: reducedMotion ? 'instant' : 'smooth',
       });
     }
     this.#timer = setTimeout(() => this.clear(), MARK_MILLISECONDS);
+    return visible;
   }
 }

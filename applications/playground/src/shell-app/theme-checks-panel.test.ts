@@ -11,7 +11,11 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { awakeTurns } from '@lostgradient/testing/wait-until';
+import {
+  restoreRealTimers,
+  useFakeTimers,
+  waitForCondition,
+} from '@lostgradient/testing/fake-timers';
 import ThemeChecksPanel from './theme-checks-panel.svelte';
 import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { createDraft } from './theme-draft.ts';
@@ -51,14 +55,24 @@ for (const envelope of [dimmedText, twoFailures, grayCanvas]) {
 let target: HTMLElement;
 let mounted: ReturnType<typeof mount> | null = null;
 
+// The panel debounces each revision. Advance its real scheduled callbacks on
+// a virtual clock and put the test runner's tracked timers back after each mount.
+const trackedTimers = { setTimeout, clearTimeout, setInterval, clearInterval };
+
 function openTarget(): void {
+  useFakeTimers();
   target = document.createElement('div');
   document.body.append(target);
 }
 function closeTarget(): void {
-  if (mounted !== null) void unmount(mounted);
-  mounted = null;
-  target.remove();
+  try {
+    if (mounted !== null) void unmount(mounted);
+    mounted = null;
+    target.remove();
+  } finally {
+    restoreRealTimers();
+    Object.assign(globalThis, trackedTimers);
+  }
 }
 
 beforeEach(openTarget);
@@ -70,13 +84,14 @@ afterEach(closeTarget);
 const { group, scenario, warmScenarios } = warmedTests({ before: openTarget, after: closeTarget });
 
 async function until(condition: () => boolean): Promise<void> {
-  for await (const _ of awakeTurns()) {
-    if (condition()) break;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    flushSync();
-    await tick();
-  }
-  if (!condition()) throw new Error('The panel never reached the expected state.');
+  await waitForCondition(
+    async () => {
+      flushSync();
+      await tick();
+      return condition();
+    },
+    { intervalMs: 25, label: 'the panel to reach the expected state' },
+  );
 }
 
 async function open(

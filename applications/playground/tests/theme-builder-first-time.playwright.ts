@@ -8,6 +8,7 @@ import {
   openChecks,
   previewFrame,
   showInPreview,
+  trackConsoleProblems,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
 import { offScaleText, typePairs } from './support/type-scale.ts';
@@ -21,6 +22,15 @@ import { offScaleText, typePairs } from './support/type-scale.ts';
 
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 375, height: 812 };
+
+test('the first Tab stop skips the toolbar and moves focus to the builder', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to the theme builder' });
+  await expect(skip).toBeFocused();
+  await skip.press('Enter');
+  await expect(page.getByRole('main', { name: 'Theme builder' })).toBeFocused();
+});
 
 const colorText = (page: Page) => page.locator('[id="theme-builder-color-accent-solid-text"]');
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
@@ -42,12 +52,90 @@ async function signUpBackground(page: Page): Promise<string> {
     .evaluate((element) => getComputedStyle(element).backgroundColor);
 }
 
+async function expectStyledFirstPaint(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint', 'paint').length > 0,
+  );
+  const order = await page.evaluate(() => {
+    const [paint] = performance.getEntriesByName('first-contentful-paint', 'paint');
+    const stylesheet = performance
+      .getEntriesByType('resource')
+      .find((entry) =>
+        new URL(entry.name).pathname.endsWith('/playground-styles/theme-builder.css'),
+      ) as PerformanceResourceTiming | undefined;
+    return {
+      loadedBeforePaint: !!(paint && stylesheet && stylesheet.responseEnd <= paint.startTime),
+      token: getComputedStyle(document.documentElement)
+        .getPropertyValue('--cinder-font-sans')
+        .trim(),
+    };
+  });
+  expect(order.loadedBeforePaint).toBe(true);
+  expect(order.token).not.toBe('');
+}
+
+test('loads Cinder styles before the first contentful paint of a builder document', async ({
+  page,
+}) => {
+  const problems = trackConsoleProblems(page);
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  await expectStyledFirstPaint(page);
+  expect(problems).toEqual([]);
+});
+
+test('keeps the builder unpainted until its stylesheet arrives after a link click', async ({
+  page,
+}) => {
+  let releaseStyles!: () => void;
+  const stylesReleased = new Promise<void>((resolve) => {
+    releaseStyles = resolve;
+  });
+  const problems = trackConsoleProblems(page);
+  await page.route('**/playground-styles/theme-builder.css', async (route) => {
+    await stylesReleased;
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.locator('#svelte-announcer')).toBeAttached();
+  const link = page.getByRole('link', { name: 'Edit color tokens', exact: true });
+  await expect(link).toHaveAttribute('data-velveteen-reload');
+  // Observe the new document from outside its render-blocking stylesheet.
+  const session = await page.context().newCDPSession(page);
+  await session.send('Page.enable');
+  await session.send('Page.setLifecycleEventsEnabled', { enabled: true });
+  const painted = new Set<string>();
+  session.on('Page.lifecycleEvent', ({ name, loaderId }) => {
+    if (name === 'firstContentfulPaint') painted.add(loaderId);
+  });
+  const stylesheet = page.waitForRequest('**/playground-styles/theme-builder.css');
+  const navigation = link.click();
+  try {
+    await stylesheet;
+    const {
+      frameTree: { frame },
+    } = await session.send('Page.getFrameTree');
+    expect(new URL(frame.url).pathname).toBe('/theme-builder');
+    expect(painted.has(frame.loaderId)).toBe(false);
+  } finally {
+    releaseStyles();
+  }
+  await navigation;
+  await expect(page).toHaveURL(/\/theme-builder\?filter=color$/);
+  await expect(page.getByTestId('draft-ready')).toBeAttached();
+  await expectStyledFirstPaint(page);
+  await session.detach();
+  expect(problems).toEqual([]);
+});
+
 test.describe('a first visit', () => {
   test('says what the page is for and opens the editor on the brand color', async ({ page }) => {
     await openBuilder(page, DESKTOP);
     await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
     await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
     await expect(page.getByTestId('start-here')).toBeVisible();
+    await expect(apply(page)).toBeDisabled();
+    await expect(apply(page)).toHaveAccessibleDescription('Change the color to enable Apply.');
     // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
     await expect(page.getByTestId('start-brand-color')).toBeHidden();
     // The developer facts fold away in the editor's one Advanced section, last, until asked for
@@ -65,6 +153,7 @@ test.describe('a first visit', () => {
     await expect(page.locator('#theme-builder-preview-show')).toContainText('Everything');
     const frame = await previewFrame(page);
     await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'everything');
+    await expect(frame.getByTestId('preview-cover')).toHaveCount(0);
     const everything = frame.locator('[data-testid="everything"]');
     await expect(everything).toBeVisible();
     // Controls, forms, feedback, data, navigation, writing and overlays, all at once.
@@ -87,6 +176,14 @@ test.describe('a first visit', () => {
       'text-decoration-line',
       'underline',
     );
+    const code = everything
+      .getByRole('region', { name: 'Writing' })
+      .locator('.cinder-code-block')
+      .first();
+    await expect(code).toBeVisible();
+    const edge = await code.evaluate((block) => getComputedStyle(block, '::after').boxShadow);
+    expect(edge).toContain('inset');
+    expect(edge).not.toContain('rgba(0, 0, 0, 0)');
     expect(await offScaleText(everything)).toEqual([]);
     // The preview is a page of its own: UI-024 allows it 11 size and weight pairs.
     const pairs = await typePairs(frame.locator('body'));
@@ -101,11 +198,30 @@ test.describe('a first visit', () => {
       await page.goto('/theme-builder/preview');
       const everything = page.getByTestId('everything');
       await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
+      const grade = everything
+        .locator('[data-example="data-table/roster"]')
+        .getByText('98', { exact: true });
+      await expect(grade).toBeVisible();
+      const roster = everything.locator('[data-example="data-table/roster"]');
+      await expect(roster).toContainText('1–4 of 8');
+      await roster.getByRole('button', { name: 'Go to next page' }).click();
+      await expect(roster).toContainText('5–8 of 8');
+      await expect(grade).toHaveCount(0);
+      await expect(roster).toContainText('Katherine Johnson');
+      await roster.getByRole('button', { name: 'Go to previous page' }).click();
+      await expect(grade).toBeVisible();
+      const email = everything
+        .locator('[data-example="form-section/account-settings"]')
+        .getByLabel('Email address');
+      await email.fill('ada@example.org');
+      await expect(email).toHaveAccessibleDescription('Use an address like jane@example.com.');
       // Cinder controls reach a focus ring's width past their box (Breadcrumbs,
       // SegmentedControl); the example wrapper and the page keep that reach inside their padding,
       // so neither an example nor the stage is wider than its own box.
       const wide = await page
-        .locator('main.stage, [data-testid="everything"], [data-example]')
+        .locator(
+          'main.stage, [data-testid="everything"], [data-example], [data-example="data-table/roster"] .cinder-table-scroll',
+        )
         .evaluateAll((nodes) =>
           nodes
             .filter((node) => node.scrollWidth > node.clientWidth + 1)
@@ -118,13 +234,38 @@ test.describe('a first visit', () => {
     }
   });
 
+  test('a short landscape window keeps the color field and Apply reachable below the preview', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 844, height: 390 });
+    await expect(page.getByTestId('theme-preview-frame')).toBeInViewport();
+    const field = colorText(page);
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await field.click();
+    await expect(field).toBeFocused();
+    await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+    await expect(apply(page)).toBeDisabled();
+    await expect(apply(page)).toBeInViewport({ ratio: 1 });
+  });
+
   test('a brand color edit visibly changes Everything and says how many places changed', async ({
     page,
   }) => {
     await openBuilder(page, DESKTOP);
+    const frame = await previewFrame(page);
+    const signUp = frame.getByTestId('everything').getByRole('button', { name: 'Sign up' }).first();
+    await signUp.evaluate((element) => {
+      element.style.transition = 'background-color 30s';
+    });
     const before = await signUpBackground(page);
     await changeBrandColor(page, 'oklch(0.6 0.2 30)');
     await expect.poll(() => signUpBackground(page)).not.toBe(before);
+    expect(
+      await signUp.evaluate((element) =>
+        element.getAnimations().some((animation) => animation instanceof CSSTransition),
+      ),
+    ).toBe(false);
     const report = page.getByTestId('change-report');
     await expect(report).toBeVisible();
     await expect(report).toContainText(/Changed \d+ places in the preview/);
@@ -134,7 +275,6 @@ test.describe('a first visit', () => {
     expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
     const pairs = await typePairs(page.locator('body'));
     expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
-    const frame = await previewFrame(page);
     expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
   });
 
@@ -301,4 +441,112 @@ test.describe('on a touch phone', () => {
     // Focus goes to the editor's heading, so a screen reader keeps its place.
     await expect(page.locator('#editor-heading')).toBeFocused();
   });
+});
+
+test('the preview stays at reading size and variant rows keep space between controls', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  await expect(page.locator('label[for="theme-builder-token-filter"]')).toBeVisible();
+  const context = page.getByRole('group', { name: 'Preview context' });
+  await expect(context.getByText('Motion', { exact: true })).toBeVisible();
+  await expect(context.getByText('Color mode', { exact: true })).toBeVisible();
+  const preview = page.getByTestId('theme-preview-frame');
+  expect(
+    await preview.evaluate(
+      (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
+    ),
+  ).toBeCloseTo(1);
+  for (const width of [320, 375, 1280]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/theme-builder/preview');
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
+    const actions = page.getByRole('region', { name: 'Actions' });
+    await expect(actions.getByRole('button', { name: 'Primary' })).toBeVisible();
+    for (const component of ['chip', 'badge', 'button']) {
+      const row = actions.locator(`[data-example="${component}/variants"] .example-preview-row`);
+      const { collisions, rowSizes } = await row.evaluate((element) => {
+        const boxes = [...element.children].map((node) => node.getBoundingClientRect());
+        const rows = new Map<number, number>();
+        for (const { top } of boxes) {
+          const y = Math.round(top);
+          rows.set(y, (rows.get(y) ?? 0) + 1);
+        }
+        const collisions = boxes.flatMap((box, index) =>
+          boxes
+            .slice(index + 1)
+            .filter(
+              (next) =>
+                Math.max(
+                  next.left - box.right,
+                  box.left - next.right,
+                  next.top - box.bottom,
+                  box.top - next.bottom,
+                ) < 4,
+            ),
+        );
+        return { collisions, rowSizes: [...rows.values()] };
+      });
+      expect(collisions, `${component} at ${width}px`).toEqual([]);
+      expect(rowSizes, `${component} at ${width}px`).not.toContain(1);
+    }
+    const status = await actions.locator('[data-example="segmented-control/counts"]').boundingBox();
+    const group = await actions.locator('[data-example="button-group/basic"]').boundingBox();
+    expect(status!.y).toBeGreaterThanOrEqual(group!.y + group!.height);
+    if (width <= 375) {
+      const banner = page.locator('[data-example="banner/basic"] .cinder-banner');
+      for (const size of ['100%', '200%']) {
+        await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+        if (size === '200%') {
+          for (const component of ['chip', 'badge', 'button']) {
+            const variants = actions.locator(
+              `[data-example="${component}/variants"] .example-preview-row`,
+            );
+            const edges = await variants.evaluate((element) =>
+              [...element.children].map((node) => Math.round(node.getBoundingClientRect().left)),
+            );
+            expect(new Set(edges).size, `${component} at ${width}px and ${size}`).toBe(1);
+          }
+        }
+        const signup = page.getByRole('button', { name: 'Sign up', exact: true });
+        const archive = actions.getByRole('button', { name: 'Archive', exact: true });
+        const roster = page.locator('[data-example="data-table/roster"]');
+        const subject = roster.getByText('Mathematics', { exact: true });
+        const pager = roster.locator('.cinder-pagination__step').last();
+        for (const [name, control] of Object.entries({ signup, archive, subject, pager })) {
+          await expect(control).toBeVisible();
+          const fits = await control.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const frame = element.closest('[data-example]')!.getBoundingClientRect();
+            return (
+              bounds.left >= frame.left - 1 &&
+              bounds.right <= frame.right + 1 &&
+              element.scrollWidth <= element.clientWidth + 1
+            );
+          });
+          expect(fits, `${name} at ${width}px and ${size}`).toBe(true);
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        ).toBeLessThanOrEqual(0);
+        const message = banner.locator('.cinder-banner__content');
+        const lines = await message.evaluate((element) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const time = /\d+:\d+\s+[AP]M/.exec(node.textContent ?? '');
+            if (!time) continue;
+            const range = new Range();
+            range.setStart(node, time.index);
+            range.setEnd(node, time.index + time[0].length);
+            return range.getClientRects().length;
+          }
+          throw new Error('The maintenance time is missing.');
+        });
+        expect(lines, `maintenance time at ${size}`).toBe(1);
+        expect(
+          await message.evaluate((element) => element.scrollWidth - element.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  }
 });

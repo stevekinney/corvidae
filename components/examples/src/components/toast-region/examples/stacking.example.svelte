@@ -11,7 +11,7 @@
 
 <ToastRegion maxStack={5} defaultDuration={0}>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <Button
       label="Add five toasts"
       onclick={() => {

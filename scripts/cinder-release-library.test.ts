@@ -1,16 +1,17 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import editorManifest from '../components/editor/package.json';
+import tokensManifest from '../components/tokens/package.json';
 import {
   rejectionOf,
   throwingRejectionOf,
 } from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
+  copyBundledDependencies,
   isExampleDirectory,
   isTestArtifact,
-  linkBundledDependencies,
 } from './cinder-release-files.ts';
 import {
   editorEntries,
@@ -21,6 +22,7 @@ import {
   librarySideEffect,
   missingTargets,
   publishedSourcePath,
+  releaseDependencyFields,
   releaseExportTarget,
   releaseWorkspaceDirectories,
   rewriteModuleSpecifiers,
@@ -63,16 +65,43 @@ test('the bundled package resolves locally first and falls back to the hoisted i
     ['other', 'hoisted'],
   ] as const) {
     const scratch = await stage({});
-    await linkBundledDependencies(scratch, [join(root, workspace), root], ['@icons/core']);
+    await copyBundledDependencies(scratch, [join(root, workspace), root], ['@icons/core']);
     expect(await Bun.file(join(scratch, 'node_modules/@icons/core/index.js')).text()).toBe(
       `export default "${expected}";`,
     );
+    // Bun records the real source path in emitted module comments. Resolving outside
+    // the release directory would leak the build checkout into the tarball.
+    const staged = join('node_modules', '@icons', 'core', 'index.js');
+    expect(await realpath(join(scratch, staged))).toBe(join(await realpath(scratch), staged));
     expect(await Bun.file(join(scratch, 'node_modules/unrelated/index.js')).exists()).toBe(false);
   }
   const empty = await stage({});
   expect(
-    await throwingRejectionOf(linkBundledDependencies(empty, [empty], ['@icons/core'])),
+    await throwingRejectionOf(copyBundledDependencies(empty, [empty], ['@icons/core'])),
   ).toThrow('@icons/core');
+});
+
+describe('the Cinder a packed release accepts', () => {
+  test('comes from the application alone, so a later minor installs no second copy', () => {
+    const { dependencies, peerDependencies } = releaseDependencyFields({
+      dependencies: new Map([
+        ['@lostgradient/cinder', '0.36.0'],
+        ['@lostgradient/markdown', '0.8.0'],
+        ['esm-env', '^1.2.0'],
+      ]),
+      isPeer: (name) => name.startsWith('@lostgradient/'),
+      svelte: '5.61.1',
+    });
+    expect(dependencies).toEqual({
+      '@lostgradient/markdown': '>=0.8.0 <1.0.0',
+      'esm-env': '^1.2.0',
+    });
+    expect(peerDependencies).toEqual({
+      svelte: '^5.61.1',
+      '@lostgradient/cinder': '>=0.36.0 <1.0.0',
+      '@lostgradient/markdown': '>=0.8.0 <1.0.0',
+    });
+  });
 });
 
 describe('the exports map of a packed release', () => {
@@ -402,6 +431,19 @@ describe('releaseWorkspaceDirectories', () => {
 });
 
 describe('the workspace specifiers a release vendors', () => {
+  test('keeps the private token generator out of vendored release exports', () => {
+    const workspace = {
+      ...tokensManifest.exports,
+      './tooling/generate-artifacts': './scripts/tokens/generate-artifacts.ts',
+      './tooling/generated-outputs': './scripts/tokens/generated-outputs.ts',
+      './tooling/load-corpus': './scripts/tokens/generate.ts',
+    };
+    const exports = vendoredSourceExports(workspace);
+    expect(exports['./runtime']).toBe(tokensManifest.exports['./runtime']);
+    expect(exports['./tooling/generate-artifacts']).toBeUndefined();
+    expect(exports['./tooling/generated-outputs']).toBeUndefined();
+    expect(exports['./tooling/load-corpus']).toBeUndefined();
+  });
   const exports = {
     '.': './src/index.ts',
     './runtime': './src/tokens/runtime/index.ts',

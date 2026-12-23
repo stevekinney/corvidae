@@ -12,6 +12,13 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 - **Key hints**: give a `CommandItem` `keys={['G', 'H']}` and the row ends with "G then H", each key a `Kbd`; `keys={['C']}` shows the single key. The hint is text in the row, so it is part of the option's accessible name.
 - **Prefixes**: filtering stays with the page, which receives the query in `items`. `parseCommandQuery(query, [{ prefix: '>', scope: 'actions' }, { prefix: '@', scope: 'agents' }])` reads a leading prefix off the query and returns `{ scope, term }`, so typing `>` narrows to actions and `@` to agents. Say so in the footer snippet: "> actions", "@ agents", "Enter to open".
 
+## Status, list name, Close button and Shift+Return
+
+- **Status**: `status` shows one message under the rows, which stay usable: `{ kind: 'loading', title: 'Searching…' }`, or `info`, `success`, `warning` and `error`, each with an optional `description` and an `action` such as "Try again". The query and the selected row stay as they are. An `error` is an alert and the rest are polite. Use `empty` when there are no rows at all; it isn't shown while `status` is set.
+- **List name**: `listLabel="Results"` names the listbox.
+- **Close button**: `closeButtonVisible` closes every form of the palette with an icon button, in place of the centred panel's key hint and the sheet's text button, with the key in its tooltip ("Close (esc)").
+- **Shift+Return**: `onShiftEnter` receives `{ query }` and makes Shift+Return an action of its own, while Return still chooses the selected row. Without it, Shift+Return acts like Return. Show the shortcut in the row or the footer.
+
 ## Usage
 
 ```svelte
@@ -54,8 +61,8 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 
 <CommandPalette bind:open label="Basic palette" {triggerRef}>
   {#snippet items({ query })}
-    {@const filteredCommands = commands.filter((command) =>
-      command.label.toLowerCase().includes(query.toLowerCase()),
+    {const filteredCommands = $derived(
+      commands.filter((command) => command.label.toLowerCase().includes(query.toLowerCase())),
     )}
     {#each filteredCommands as command (command.value)}
       <CommandItem
@@ -101,17 +108,21 @@ A backdrop click closes the palette only when the press starts and the click end
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Class merged onto the palette panel. |
-| `closeLabel` | `string` | no | `"Close"` | Accessible name and visible text of the Close button the sheet form shows beside the search field. |
+| `closeButtonVisible` | `boolean` | no | `false` | Whether every form of the palette closes with an icon button at the end of the search row, which gives the key in its tooltip, "Close (esc)". It takes the place of the centred panel's key hint and of the sheet's text button. |
+| `closeLabel` | `string` | no | `"Close"` | Accessible name of the Close button beside the search field, and its visible text in the sheet form. |
 | `escapeHint` | `string` \| `false` | no | `"esc"` | The key hint at the end of the search field, drawn as a `Kbd` ("esc"), which says how to close the palette. `false` leaves it out. The bottom sheet shows a Close button instead and never the hint. |
 | `label` | `string` | no | — | Accessible name for the dialog, wired via `aria-label`. |
+| `listLabel` | `string` | no | — | Accessible name of the list of results, such as "Results". The list is unnamed without it. |
 | `open` | `boolean` | yes | — | Bindable open state. The component mutates `open = false` on Escape, backdrop click, or any explicit close path, then fires `onClose`. |
 | `placeholder` | `string` | no | — | Placeholder rendered inside the search input. |
 | `query` | `string` | no | — | Bindable search query. Mutated by the input's oninput handler. Exposed to the items snippet so consumers can filter. Reset to an empty string each time the palette opens. |
 | `sheetBelow` | `string` \| `false` | no | `"640px"` | Viewport width below which the palette opens as a bottom sheet instead of a centred panel: it docks to the bottom edge with a grabber, a search field with a Close button, 44px rows, and a height capped so the list scrolls inside it. It rides above the on-screen keyboard and respects the bottom safe area. A CSS length such as `"640px"`, or `false` to keep the centred panel at every width. |
-| `empty` | `(opaque)` | no | — | Rendered when zero items are registered after filtering. Not expressible in JSON Schema; see the component types for the signature. |
+| `empty` | `(opaque)` | no | — | Rendered when no items match. `clear` restores the full list and focuses the search field. Not expressible in JSON Schema; see the component types for the signature. |
 | `footer` | `(opaque)` | no | — | Optional footer, e.g. for keybinding hints. Not part of the listbox. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | Receives the current query so consumers can filter. Not expressible in JSON Schema; see the component types for the signature. |
 | `onClose` | `(opaque)` | no | — | Fired after any close path routed through the palette close lifecycle. Not expressible in JSON Schema; see the component types for the signature. |
+| `onShiftEnter` | `(opaque)` | no | — | Shift and Return pressed in the search field, as an action of its own, whatever the query or the rows are. Return still chooses the selected row. Without this, Shift and Return act like Return. Not expressible in JSON Schema; see the component types for the signature. |
+| `status` | `(opaque)` | no | — | A message shown under the rows while they stay usable: loading, nothing else matched, failed, offline or done. An `error` is an alert and the rest are polite, and each is announced once. The query and the selected row stay as they are. While it is set, `empty` is not shown. Not expressible in JSON Schema; see the component types for the signature. |
 | `triggerRef` | `(opaque)` | no | — | Element to restore focus to on close. Falls back to `captureFocus()`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

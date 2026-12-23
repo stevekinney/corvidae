@@ -15,8 +15,9 @@
  */
 
 import type { BureauPluginEntry, BureauPluginSettings } from '@lostgradient/bureau';
+import type { RuntimeClock } from '@lostgradient/operative';
 import anthropic from '@lostgradient/plugin-anthropic';
-import demo from '@lostgradient/plugin-demo';
+import demo, { createDemoPlugin } from '@lostgradient/plugin-demo';
 import gemini from '@lostgradient/plugin-gemini';
 import github from '@lostgradient/plugin-github';
 import inspectors from '@lostgradient/plugin-inspectors';
@@ -30,9 +31,12 @@ import { ProviderConfigurationError } from './provider-configuration-error.ts';
 /**
  * The plugins the workspace ships, in load order. `HostOptions.plugins` replaces this list for a
  * host that must load others, such as a test. A workspace plugin adds its entry here, with
- * `source: 'package'` and its package name as `location`.
+ * `source: 'package'` and its package name as `location`. `displayClock` is the host's, when it
+ * has one: the demo's approvals are signed on it (COR-3319).
  */
-export function workspacePlugins(): readonly BureauPluginEntry[] {
+export function workspacePlugins(displayClock?: RuntimeClock): readonly BureauPluginEntry[] {
+  const demoDescriptor =
+    displayClock === undefined ? demo : createDemoPlugin({ approvalNow: displayClock.now });
   return [
     { descriptor: anthropic, source: 'package', location: '@lostgradient/plugin-anthropic' },
     { descriptor: openai, source: 'package', location: '@lostgradient/plugin-openai' },
@@ -40,7 +44,7 @@ export function workspacePlugins(): readonly BureauPluginEntry[] {
     { descriptor: openrouter, source: 'package', location: '@lostgradient/plugin-openrouter' },
     { descriptor: typesafe, source: 'package', location: '@lostgradient/plugin-typesafe' },
     { descriptor: inspectors, source: 'package', location: '@lostgradient/plugin-inspectors' },
-    { descriptor: demo, source: 'package', location: '@lostgradient/plugin-demo' },
+    { descriptor: demoDescriptor, source: 'package', location: '@lostgradient/plugin-demo' },
     { descriptor: workspace, source: 'package', location: '@lostgradient/plugin-workspace' },
     // Off until the owner enables it (`enabled: false`): it listens for nothing until then.
     { descriptor: github, source: 'package', location: '@lostgradient/plugin-github' },

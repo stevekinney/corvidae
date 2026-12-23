@@ -25,6 +25,25 @@
     --_cinder-checkbox-line: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
   }
 
+  /* Align the indicator with the text even when a taller label centres its contents.
+     A zero-width space gives the row the same first baseline as the label without
+     adding a visible mark or changing the hit target. Bare boxes keep their own size. */
+  .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row,
+  .cinder-checkbox-field > .cinder-form-field__label {
+    align-self: first baseline;
+  }
+
+  .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row {
+    block-size: var(--_cinder-checkbox-hit);
+  }
+
+  .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row::before {
+    content: '\200b';
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-normal);
+  }
+
   /* The label takes the rest of the line and wraps inside it. Without this a long label's
      max-content width does not fit beside the box, flex-wrap moves the whole label to a second
      line, and the box is left alone above it. The description and error keep their own full-width
@@ -48,7 +67,8 @@
   /* The row is the hit area. The painted box is 18px (20px for the task variant); the row pads it
      out to 24px, and to 44px under a coarse pointer (WCAG 2.5.8 and 2.5.5). Equal negative margins
      take the padding back, so the row occupies exactly the box in layout and only the area that
-     answers a press grows. A press on the padding is forwarded to the input by the component. */
+     answers a press grows. A labelled row under a coarse pointer is the exception, below. A press
+     on the padding is forwarded to the input by the component. */
   .cinder-checkbox-row {
     --_cinder-checkbox-size: 1.125rem;
     --_cinder-checkbox-glyph: 0.875rem;
@@ -72,6 +92,13 @@
     cursor: pointer;
   }
 
+  /* Shown only where the row keeps its full height in layout, so it never covers a neighbour. */
+  .cinder-checkbox-row__hit-area {
+    display: none;
+    position: absolute;
+    inset: 0;
+  }
+
   .cinder-checkbox-row:has(.cinder-checkbox:disabled, .cinder-checkbox[aria-disabled='true']) {
     cursor: not-allowed;
   }
@@ -85,6 +112,24 @@
   @media (any-pointer: coarse) {
     .cinder-checkbox-row {
       --_cinder-checkbox-hit: 2.75rem;
+    }
+
+    /* A labelled row keeps its full 44px in layout. With the margins above it overlapped the next
+       control, which then took a tap near the row's lower edge (COR-3446). The row and the label
+       still share a first baseline, so the box stays beside the first line. A bare box keeps the
+       compact layout, because its table cell or list row owns the space around it. */
+    .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row {
+      position: relative;
+      margin-block: 0;
+    }
+
+    /* Space alone is not enough. Chromium moves a tap near an edge to the nearest thing it counts as
+       tappable, and it does not count the row's padding. The hit area behind the box does count,
+       because it listens for clicks itself. */
+    .cinder-checkbox-field:has(> .cinder-form-field__label)
+      > .cinder-checkbox-row
+      > .cinder-checkbox-row__hit-area {
+      display: block;
     }
   }
 
@@ -145,7 +190,7 @@
   }
 
   /* Checked state — paint the box with the accent color. The visible glyph is
- * drawn by the aria-hidden sibling indicator with `mask-image` so the icon
+ * drawn by the aria-hidden sibling indicator with `clip-path` so the icon
  * color tracks `--cinder-accent-contrast` through theme switches. */
   .cinder-checkbox:checked {
     background: var(--cinder-accent-solid);
@@ -166,8 +211,17 @@
   }
 
   .cinder-checkbox-field__indicator {
-    --_cinder-checkbox-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.7 4.3L6.5 10.6 3.3 7.4 2 8.7l4.5 4.5 7.6-7.6z'/%3E%3C/svg%3E");
-    --_cinder-checkbox-indeterminate-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='7' width='10' height='2' rx='1'/%3E%3C/svg%3E");
+    /* The glyphs are clip shapes, not images: a policy of `default-src 'none'` would block an
+       image mask. */
+    --_cinder-checkbox-check-shape: polygon(
+      79.375% 26.875%,
+      40.625% 66.25%,
+      20.625% 46.25%,
+      12.5% 54.375%,
+      40.625% 82.5%,
+      88.125% 35%
+    );
+    --_cinder-checkbox-indeterminate-shape: inset(43.75% 18.75% round 6.25%);
     position: absolute;
     inset-block-start: 50%;
     left: 50%;
@@ -179,25 +233,17 @@
     opacity: 0;
     color: var(--cinder-accent-contrast);
     background-color: currentColor;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
   }
 
   .cinder-checkbox:checked + .cinder-checkbox-field__indicator,
   .cinder-checkbox--indicator[data-cinder-checked] + .cinder-checkbox-field__indicator {
     opacity: 1;
-    -webkit-mask-image: var(--_cinder-checkbox-check-mask);
-    mask-image: var(--_cinder-checkbox-check-mask);
+    clip-path: var(--_cinder-checkbox-check-shape);
   }
 
   .cinder-checkbox:indeterminate + .cinder-checkbox-field__indicator {
     opacity: 1;
-    -webkit-mask-image: var(--_cinder-checkbox-indeterminate-mask);
-    mask-image: var(--_cinder-checkbox-indeterminate-mask);
+    clip-path: var(--_cinder-checkbox-indeterminate-shape);
   }
 
   @media (forced-colors: active) {

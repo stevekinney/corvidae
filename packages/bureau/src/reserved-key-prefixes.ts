@@ -146,7 +146,15 @@ export const BUREAU_RESERVED_KEY_FAMILIES: readonly ReservedKeyFamily[] = [
   purged('bureau-child:record:'),
   contentFree('bureau-delegation:grant:', 'a delegation’s ids and budget amounts'),
   contentFree('bureau-delegation:ledger:', 'a delegation’s ids and spent amounts'),
+  kept(
+    'bureau-definition-editor:v1:',
+    'who last edited a definition; a definition is not a chat’s',
+  ),
   kept('bureau-hook:v1:', 'a hook’s definition, the owner’s and not a chat’s'),
+  contentFree(
+    'bureau-run-contributors:v1:',
+    'the principals that shaped a run, removed with the run',
+  ),
   purged('bureau-hook-delivery:v1:'),
   contentFree('bureau-hook-delivery-index-built:v1', 'the marker that the pending index was built'),
   contentFree(

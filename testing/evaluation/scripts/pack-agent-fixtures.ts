@@ -6,6 +6,8 @@ import { parseArgs } from 'node:util';
 
 import { runWithHangGuard } from '@lostgradient/testing';
 
+import { openReleaseRange } from '../../../scripts/release-ranges.ts';
+
 const { values } = parseArgs({
   options: {
     version: { type: 'string' },
@@ -115,7 +117,7 @@ try {
         engines: { node: '>=22.3' },
         files: ['dist'],
         exports,
-        dependencies: { armorer, zod: catalog.catalog.zod },
+        dependencies: { armorer: openReleaseRange(armorer), zod: catalog.catalog.zod },
       },
       null,
       2,

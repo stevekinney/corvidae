@@ -166,7 +166,11 @@ describe('ChoiceGridItem size CSS contract', () => {
     expect(tiles[0]?.querySelector('.cinder-sr-only')).toBeNull();
     expect(tiles[1]?.querySelector('.cinder-sr-only')?.textContent).toBe('Correct');
     expect(tiles[2]?.querySelector('.cinder-sr-only')?.textContent).toBe('Incorrect');
-    expect(styles).toMatch(/\[data-cinder-state\]:not\(\[data-cinder-variant='row'\]\)::after/);
+    expect(
+      [...tiles].map((tile) =>
+        tile.querySelector('[data-cinder-mark]')?.getAttribute('data-cinder-mark'),
+      ),
+    ).toEqual([undefined, 'correct', 'incorrect']);
   });
 
   test('a disabled unselected tile takes the disabled fill, not only dimmer text', () => {
@@ -192,13 +196,6 @@ describe('ChoiceGridItem selection, focus and hover cues (layout cannot run here
     const rule = /\.cinder-choice-grid-item:focus-visible \{([^}]*)\}/.exec(source)?.[1] ?? '';
     expect(rule).toContain('box-shadow');
     expect(rule).not.toContain('border-color');
-  });
-
-  test('a picked tile draws a check beside the tint and edge', async () => {
-    const source = await css();
-    expect(source).toMatch(
-      /\[data-cinder-selected\]:not\(\[data-cinder-state\]\):not\(\s*\[data-cinder-variant\]\s*\)::after \{[^}]*mask:/,
-    );
   });
 
   test('hovering an unpicked tile changes its fill, not only its border', async () => {

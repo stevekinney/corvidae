@@ -2,6 +2,21 @@ name: Release check
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      source-sha:
+        type: string
+        required: true
+      reuse-existing:
+        type: boolean
+        required: true
+    secrets:
+      TURBO_TOKEN:
+        required: false
+    outputs:
+      checked-sha:
+        description: Commit checked inside this workflow, empty when reusing a standalone check.
+        value: ${{ jobs.release-check.outputs.checked-sha }}
 
 permissions:
   contents: read
@@ -9,16 +24,55 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: '1'
   DO_NOT_TRACK: '1'
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 
 jobs:
-  release-check:
-    name: Check the published surface and serial test durations
+  resolve:
+    if: ${{ inputs.reuse-existing }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      mode: ${{ steps.resolve.outputs.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            package.json
+            scripts
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Reuse or wait for a standalone check of this commit
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source-sha }}
+        run: |
+          if [[ "$SOURCE" == "$GITHUB_SHA" ]]; then
+            bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$SOURCE" --prepare >> "$GITHUB_OUTPUT"
+          else
+            bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$SOURCE"
+            echo "mode=standalone" >> "$GITHUB_OUTPUT"
+          fi
+
+  release-check:
+    name: Check the published surface and serial test durations
+    needs: resolve
+    # A manual dispatch always runs the full suite. A caller first looks for existing evidence.
+    if: ${{ !cancelled() && (!inputs.reuse-existing || (needs.resolve.result == 'success' && needs.resolve.outputs.mode == 'inline')) }}
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+    outputs:
+      checked-sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
@@ -35,7 +89,12 @@ jobs:
       - run: printf '%s\n' /usr/lib/postgresql/*/bin | tail -n 1 >> "$GITHUB_PATH"
       - run: bunx turbo run metadata
       # The release script forces every report-producing task to run serially.
-      - run: bun run release:check
+      - id: check
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bun run release:check
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
