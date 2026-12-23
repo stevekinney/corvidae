@@ -27,6 +27,31 @@ async function open(page: Page, width: number): Promise<void> {
   await expect(page.getByTestId('fit-columns').locator('table')).toBeVisible();
 }
 
+test('a linked row header leaves room for the whole focus ring inside its clip', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${fixtureRoute('table')}&rowHeaderWeight=1`, { waitUntil: 'load' });
+  const link = page.getByTestId('row-header-weight').getByRole('link', { name: 'order-1024' });
+  await expect(link).toBeVisible();
+  const room = await link.evaluate((element) => {
+    const title = element.closest('.cinder-table__cell-title')!;
+    const inner = element.getBoundingClientRect();
+    const outer = title.getBoundingClientRect();
+    return {
+      clips: getComputedStyle(title).overflow,
+      start: inner.left - outer.left,
+      above: inner.top - outer.top,
+      below: outer.bottom - inner.bottom,
+    };
+  });
+  expect(room.clips).toBe('hidden');
+  // The ring is 2px wide, drawn just outside the link.
+  expect(room.start).toBeGreaterThanOrEqual(2);
+  expect(room.above).toBeGreaterThanOrEqual(2);
+  expect(room.below).toBeGreaterThanOrEqual(2);
+});
+
 for (const { width, hasTouch, stacked } of [
   { width: 1280, hasTouch: false, stacked: false },
   { width: 1024, hasTouch: false, stacked: false },
