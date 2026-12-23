@@ -770,14 +770,19 @@
     max-inline-size: none;
     /* The rows and the footer run to the sheet's own edges, so their tint is no box inside it and
        their words start under the sheet's title. This element scrolls, so the margin is its own:
-       it would cut one its content had. The footer's tint ends the sheet, so nothing shows under it. */
+       it would cut one its content had. */
     margin-inline: calc(-1 * var(--cinder-space-5));
-    margin-block-end: calc(-1 * var(--cinder-space-4));
   }
 
   .weft-notification-popover[data-cinder-sheet='drawer']
     :is(.weft-notification-panel__item, .weft-notification-panel__links) {
     padding-inline: var(--cinder-space-5);
+  }
+
+  /* The sheet keeps clear space under its content, where a tinted footer would end short of the
+     screen's edge: on the sheet the line above it is enough. */
+  .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel__links {
+    background: none;
   }
 
   .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel__bar {

@@ -371,7 +371,7 @@ test.describe('the search palette on the sample world', () => {
 
     // A tool: its name for a person, then its identifier small and monospaced, "tool", and who uses it.
     const tool = group('Agents and tools').getByRole('option', { name: /^Issue refund,/ });
-    expect(await rowText(tool)).toEqual(['Issue refund', 'issue-refund, tool, Tool runner']);
+    expect(await rowText(tool)).toEqual(['Issue refund', 'issue-refund tool Tool runner']);
     const identifier = tool.locator('.cinder-command-item__meta code.ib-identifier');
     await expect(identifier).toHaveText('issue-refund');
     const [codeFont, metaFont] = await Promise.all([

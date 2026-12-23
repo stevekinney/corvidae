@@ -235,8 +235,11 @@ async function expectCompactMissedRuns(
   await expect(show).toBeEnabled();
   expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
   for (const [index, fragment] of read.fragments.entries()) {
-    // A first fragment below the status is itself a continuation.
-    if (index === 0 && fragment.middle <= (read.inlineBottom ?? 0)) continue;
+    // Beside the status, or after another fact on the same line: only a line's own start is held to
+    // the title's edge. A first fragment below the status starts a line.
+    if (fragment.middle <= (read.inlineBottom ?? 0)) continue;
+    const before = read.fragments[index - 1];
+    if (before !== undefined && Math.abs(before.middle - fragment.middle) < 2) continue;
     expect(Math.abs(fragment.left - read.titleLeft)).toBeLessThanOrEqual(0.5);
   }
 }

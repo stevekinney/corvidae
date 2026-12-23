@@ -663,7 +663,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     // A row has one button: the opener. Correct and Forget are on the open memory.
     await expect(row.locator('xpath=ancestor::li').getByRole('button')).toHaveCount(1);
     await expect(row.locator('[data-memory-line]')).toContainText(
-      new RegExp(`^${MEMORY_COPY.kind.fact}, From `),
+      new RegExp(`^${MEMORY_COPY.kind.fact} From `),
     );
     await expect(row).not.toContainText('Episodic');
 
