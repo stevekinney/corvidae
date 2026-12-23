@@ -951,7 +951,8 @@ body:has(.weft-shell[data-connection='unreachable'])
  * panel, so the panel carries no padding and the rows run to the rule's edge. */
 .weft-quick-settings-popover {
   padding: 0;
-  inline-size: 300px;
+  /* "Sidebar" beside its two choices needs 303px; at 300px the control ran past the row's end. */
+  inline-size: 19rem;
   max-inline-size: calc(100vw - var(--cinder-space-8));
 }
 

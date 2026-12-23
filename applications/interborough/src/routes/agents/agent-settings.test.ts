@@ -140,6 +140,17 @@ describe('the Settings form (rows 38u to 38w)', () => {
     await waitFor(() => expect(note.textContent?.trim()).toBe('Saving makes Version 5.'));
   });
 
+  test('says why Save changes is off while nothing has changed', async () => {
+    landAt('/agents/researcher/settings');
+    serve();
+    const { findByRole } = mount();
+
+    const save = await findByRole('button', { name: copy.save });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const reason = document.getElementById(save.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent?.trim()).toBe(copy.unchanged);
+  });
+
   test('says the provider is not connected, why the agent cannot answer, and where to connect one', async () => {
     landAt('/agents/researcher/settings');
     serve({}, [{ name: 'anthropic', hasKey: false, connected: false }]);

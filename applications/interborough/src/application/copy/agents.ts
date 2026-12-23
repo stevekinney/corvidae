@@ -999,6 +999,8 @@ export const AGENT_PAGE_COPY = {
     /** The form's actions and what a save makes (row 38w). */
     save: 'Save changes',
     discard: 'Discard',
+    /** Why Save changes is off. */
+    unchanged: 'No changes to save.',
     saveNote: (next: number | null): string =>
       next === null ? 'Saving makes a new version.' : `Saving makes Version ${String(next)}.`,
     saved: (revision: number | null): string =>
