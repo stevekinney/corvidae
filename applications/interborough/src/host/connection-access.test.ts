@@ -692,18 +692,28 @@ describe('the record', () => {
     grantee: string,
     expectedRevision?: number,
     current: () => Promise<boolean> = async () => true,
-  ) =>
-    home.access.createGrant(
+  ) => {
+    const named = expectedRevision ?? (await revisionOf(home));
+    return home.access.createGrant(
       home.directory.get('alice')!,
       home.plan,
       {
         grantee: `team:${grantee}`,
         permissions: ['use'],
         expiresAt: null,
-        expectedRevision: expectedRevision ?? (await read(home)).revision,
+        expectedRevision: named,
       },
       current,
     );
+  };
+  const revisionOf = async (home: Awaited<ReturnType<typeof workspace>>) => {
+    const listed = await read(home);
+    return listed.revision;
+  };
+  const grantsOf = async (home: Awaited<ReturnType<typeof workspace>>) => {
+    const listed = await read(home);
+    return listed.grants;
+  };
 
   test('of two grants made from one reading, the second is made after reading again', async () => {
     const home = await workspace();
@@ -711,7 +721,7 @@ describe('the record', () => {
     expect(made.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
     const { grants } = await read(home);
     await make(home, grants[0]!.grantee === 'team:bob' ? 'carol' : 'bob');
-    expect((await read(home)).grants).toHaveLength(2);
+    expect(await grantsOf(home)).toHaveLength(2);
   });
 
   test('writes the grant as it was asked for, whatever the caller does with its input', async () => {
@@ -766,7 +776,7 @@ describe('the record', () => {
       home.fault.write = step;
       await rejectionOf(make(home, 'bob'));
       await make(home, 'bob');
-      expect((await read(home)).grants).toHaveLength(1);
+      expect(await grantsOf(home)).toHaveLength(1);
 
       home.fault.write = step;
       await rejectionOf(
@@ -790,7 +800,7 @@ describe('the record', () => {
     await home.access.end(home.directory.get('alice'), home.plan);
     expect(await rejectionOf(make(home, 'carol', 1))).toMatchObject({ code: 'unknown' });
     await home.access.claim(home.plan, 'team:alice');
-    expect((await read(home)).grants).toEqual([]);
+    expect(await grantsOf(home)).toEqual([]);
   });
 
   test('a grant names a current person other than the holder', async () => {

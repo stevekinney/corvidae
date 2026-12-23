@@ -101,35 +101,36 @@ describe('a workspace with members', () => {
     const workspace = await sharedWorkspace();
     const { operation, run, responses, signIn } = workspace;
     await signIn('admin');
-    const listed = (await operation('admin', 'list')).result as {
-      connections: Array<{ id: string; kind: string }>;
-    };
+    const answered = await operation('admin', 'list');
+    const listed = answered.result as { connections: Array<{ id: string; kind: string }> };
     const connectionId = listed.connections.find((entry) => entry.kind === 'plan')!.id;
-    const read = async () =>
-      (await operation('admin', 'grants.list', { connectionId })).result as {
-        grants: unknown[];
-        revision: number;
-      };
+    const read = async () => {
+      const grants = await operation('admin', 'grants.list', { connectionId });
+      return grants.result as { grants: unknown[]; revision: number };
+    };
+    const first = await read();
     const share = {
       connectionId,
       grantee: 'team:bob',
       permissions: ['use'],
-      expectedRevision: (await read()).revision,
+      expectedRevision: first.revision,
     };
 
-    expect((await operation('admin', 'grants.create', share)).fault).toBeUndefined();
+    const created = await operation('admin', 'grants.create', share);
+    expect(created.fault).toBeUndefined();
     await operation('admin', 'grants.revoke', { connectionId, grantee: 'team:bob' });
     // The same request again, as after a lost answer.
     const repeated = await operation('admin', 'grants.create', share);
     expect(repeated.fault, repeated.text).toBe('Conflict');
-    expect((await read()).grants).toEqual([]);
+    const since = await read();
+    expect(since.grants).toEqual([]);
     await run('bob');
     expect(responses()).toBe(0);
 
     // A share made on purpose names what its owner read since.
     const anew = await operation('admin', 'grants.create', {
       ...share,
-      expectedRevision: (await read()).revision,
+      expectedRevision: since.revision,
     });
     expect(anew.fault, anew.text).toBeUndefined();
     await run('bob');

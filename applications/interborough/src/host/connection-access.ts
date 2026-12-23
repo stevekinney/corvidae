@@ -481,7 +481,8 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     },
     /** Who holds the connection now, or held it: what a sign-in is judged against when it ends. */
     async holderOf(connectionId: string): Promise<PlanHolder> {
-      const held = ownershipOf((await load()).sharing, connectionId);
+      const { sharing } = await load();
+      const held = ownershipOf(sharing, connectionId);
       return { owner: held?.owner, ended: held?.ended };
     },
     /**
@@ -531,7 +532,8 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      */
     async mayKnowOf(connectionId: string, runOwner: string | undefined): Promise<boolean> {
       if (runOwner === undefined) return false;
-      const held = ownershipOf((await load()).sharing, connectionId);
+      const { sharing } = await load();
+      const held = ownershipOf(sharing, connectionId);
       if (held?.ended === true) return held.owner === runOwner;
       return everyMayUse(connectionId, [runOwner]);
     },

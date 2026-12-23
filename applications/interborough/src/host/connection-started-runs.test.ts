@@ -46,7 +46,8 @@ async function ending(workspace: Workspace, actor: string, runId: unknown): Prom
   let status = '';
   await waitUntil(async () => {
     const answered = await bureau(workspace, actor, 'bureau.workflows.runs.get', { runId });
-    status = String(answered.result?.['status'] ?? '');
+    const answeredStatus = answered.result?.['status'];
+    status = typeof answeredStatus === 'string' ? answeredStatus : '';
     return status === 'completed' || status === 'failed';
   });
   return status;
@@ -142,9 +143,10 @@ describe('a run in a workspace with members', () => {
 
     const own = await ok(workspace, 'admin', 'bureau.agents.try', { definition, message: 'try' });
     const taskId = own['taskId'] as string;
-    await waitUntil(
-      async () => (await workspace.host.bureau.tasks.get(taskId))?.status === 'failed',
-    );
+    await waitUntil(async () => {
+      const task = await workspace.host.bureau.tasks.get(taskId);
+      return task?.status === 'failed';
+    });
     // Bureau names nobody as the writer of a definition that was never saved.
     expect(await workspace.host.bureau.contributorsOf(taskId)).toEqual({ known: false });
     // Another member is not told the model exists.

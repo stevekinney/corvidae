@@ -39,13 +39,13 @@ async function surfaces(workspace: Workspace, actor: string): Promise<Record<str
     });
     return `${reply.status} ${reply.text}`;
   };
-  await waitUntil(async () =>
-    (await read('bureau.tasks.get', { taskId: runId })).includes('"failed"'),
-  );
+  await waitUntil(async () => {
+    const reply = await read('bureau.tasks.get', { taskId: runId });
+    return reply.includes('"failed"');
+  });
   const errors = stream.split('\n').filter((line) => line.includes('RUN_ERROR'));
-  const task = JSON.parse((await read('bureau.tasks.get', { taskId: runId })).slice(4)) as {
-    result: Record<string, unknown>;
-  };
+  const answered = await read('bureau.tasks.get', { taskId: runId });
+  const task = JSON.parse(answered.slice(4)) as { result: Record<string, unknown> };
   const { status, finishReason, statusMessage, failure } = task.result;
   const rest = async (method: string, params: object) =>
     withoutParticulars(await read(method, params));
@@ -59,9 +59,8 @@ async function surfaces(workspace: Workspace, actor: string): Promise<Record<str
 }
 
 async function planId(workspace: Workspace): Promise<string> {
-  const listed = (await workspace.operation('admin', 'list')).result as {
-    connections: { id: string; kind: string }[];
-  };
+  const answered = await workspace.operation('admin', 'list');
+  const listed = answered.result as { connections: { id: string; kind: string }[] };
   return listed.connections.find((connection) => connection.kind === 'plan')!.id;
 }
 

@@ -44,7 +44,8 @@ async function filesUnder(directory: string): Promise<Array<readonly [string, st
       .filter((entry) => entry.isFile())
       .map(async (entry) => {
         const path = join(entry.parentPath, entry.name);
-        return [path, (await readFile(path)).toString('latin1')] as const;
+        const bytes = await readFile(path);
+        return [path, bytes.toString('latin1')] as const;
       }),
   );
 }
@@ -73,9 +74,10 @@ describe('the plan’s tokens and account identifiers', () => {
         const runId = /"runId":"(run-[\w-]+)","sessionId":"(session-[\w-]+)"/u.exec(stream);
         expect(runId, stream).not.toBeNull();
         const [, run, session] = runId!;
-        await waitUntil(async () =>
-          /"(completed|failed)"/u.test(await rpc(actor, 'bureau.tasks.get', { taskId: run })),
-        );
+        await waitUntil(async () => {
+          const task = await rpc(actor, 'bureau.tasks.get', { taskId: run });
+          return /"(completed|failed)"/u.test(task);
+        });
         await rpc(actor, 'bureau.tasks.explain', { runId: run });
         await rpc(actor, 'bureau.runs.timeline', { runId: run });
         await rpc(actor, 'bureau.sessions.get', { sessionId: session });
@@ -94,17 +96,22 @@ describe('the plan’s tokens and account identifiers', () => {
           'interborough.connections.list',
         ])
           await rpc(actor, method);
-        for (const path of ['/host/providers', '/host/status'])
-          answers.push((await workspace.call(actor, 'GET', path)).text);
         // The holder's own status is where their email belongs.
-        if (actor !== 'admin')
-          answers.push((await workspace.call(actor, 'GET', '/host/chatgpt')).text);
+        const paths = ['/host/providers', '/host/status'];
+        if (actor !== 'admin') paths.push('/host/chatgpt');
+        for (const path of paths) {
+          const reply = await workspace.call(actor, 'GET', path);
+          answers.push(reply.text);
+        }
       }
       const listed = await workspace.operation('admin', 'list');
       const plan = (listed.result as { connections: { id: string }[] }).connections[0]!.id;
-      for (const name of ['get', 'grants.list', 'disconnect'])
-        answers.push((await workspace.operation('admin', name, { connectionId: plan })).text);
-      answers.push((await workspace.call('admin', 'GET', '/host/chatgpt')).text);
+      for (const name of ['get', 'grants.list', 'disconnect']) {
+        const outcome = await workspace.operation('admin', name, { connectionId: plan });
+        answers.push(outcome.text);
+      }
+      const status = await workspace.call('admin', 'GET', '/host/chatgpt');
+      answers.push(status.text);
     });
 
     const tokens = workspace.issuer.issuedTokens;
