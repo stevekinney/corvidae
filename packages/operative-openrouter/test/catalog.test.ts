@@ -1,9 +1,16 @@
 /** `fetchOpenRouterRows` (AC7) and `openRouterSeedRows` (AC8). */
 import { describe, expect, it } from 'bun:test';
 
-import { fetchOpenRouterRows, openRouterRowsFromModels, openRouterSeedRows } from '../src/index.ts';
+import {
+  fetchOpenRouterRows,
+  OpenRouterCatalogError,
+  openRouterRowsFromModels,
+  openRouterSeedRows,
+  type OpenRouterCatalogFailure,
+} from '../src/index.ts';
 import { OPENROUTER_SEED_RECORDS } from '../src/openrouter-seed.ts';
 import recorded from '../src/test/openrouter-models-response.json' with { type: 'json' };
+import zdrRecording from '../src/test/openrouter-zdr-response.json' with { type: 'json' };
 
 const recordedRows = openRouterRowsFromModels(recorded).rows;
 const seedModels = openRouterSeedRows().map((row) => row.model);
@@ -132,6 +139,166 @@ describe('fetchOpenRouterRows', () => {
     expect(seen).toBe(controller.signal);
     expect(added).toEqual(['abort']);
     expect(removed).toEqual(['abort']);
+  });
+});
+
+/** A `fetch` serving the trimmed recordings of the model list and the zero-data-retention list. */
+function lists(endpoints: () => Response | Promise<Response>, models?: () => Response) {
+  const requests: Array<{ url: string; headers: Headers }> = [];
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    requests.push({ url: request.url, headers: request.headers });
+    if (request.url.endsWith('/endpoints/zdr')) return endpoints();
+    return models?.() ?? Response.json(zdrRecording.models);
+  };
+  return { requests, fetch };
+}
+
+const recordedEndpoints = () => Response.json(zdrRecording.endpoints);
+
+async function catalogError(run: () => Promise<unknown>): Promise<OpenRouterCatalogError> {
+  const error = await run().then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(error).toBeInstanceOf(OpenRouterCatalogError);
+  return error as OpenRouterCatalogError;
+}
+
+describe('fetchOpenRouterRows with zdr', () => {
+  it('lists only models with an endpoint that keeps nothing, from both public lists', async () => {
+    const { requests, fetch } = lists(recordedEndpoints);
+
+    const rows = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    // gpt-6.3-astra has only Safety Retention endpoints, and claude-opus-5.6 none on the list.
+    expect(rows.map((row) => row.model)).toEqual(['z-ai/glm-5', 'z-ai/glm-5.4']);
+    expect(requests.map((request) => request.url).sort()).toEqual([
+      'https://openrouter.ai/api/v1/endpoints/zdr',
+      'https://openrouter.ai/api/v1/models',
+    ]);
+    expect(requests.some((request) => request.headers.has('authorization'))).toBe(false);
+    expect(Object.isFrozen(rows)).toBe(true);
+    expect(rows.every((row) => Object.isFrozen(row))).toBe(true);
+  });
+
+  it('reads tool and structured-output support from those endpoints alone', async () => {
+    const { fetch } = lists(recordedEndpoints);
+    const all = openRouterRowsFromModels(zdrRecording.models).rows;
+
+    const [glm, full] = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    // The model record says glm-5 takes structured output; only an endpoint that keeps data does.
+    expect(all.find((row) => row.model === 'z-ai/glm-5')!.structuredOutput).toBe(true);
+    expect(glm!.structuredOutput).toBe(false);
+    expect(glm!.tools).toBe(true);
+    expect(full).toMatchObject({ tools: true, parallelTools: true, structuredOutput: true });
+  });
+
+  it('gives no tool support the model record alone claims', async () => {
+    const { fetch } = lists(() =>
+      Response.json({
+        data: [{ model_id: 'z-ai/glm-5.4', supported_parameters: [], safety_retention: false }],
+      }),
+    );
+
+    const [row] = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    expect(row).toMatchObject({ tools: false, parallelTools: false, structuredOutput: false });
+  });
+
+  it('leaves out a model whose records do not say they keep nothing', async () => {
+    const { fetch } = lists(() =>
+      Response.json({
+        data: [
+          { model_id: 'z-ai/glm-5', supported_parameters: ['tools'], safety_retention: false },
+          { model_id: 'z-ai/glm-5.4', supported_parameters: ['tools'] },
+          { model_id: 'z-ai/glm-5.4', supported_parameters: ['tools'], safety_retention: 'false' },
+          { model_id: 'z-ai/glm-5.4', safety_retention: false },
+          null,
+        ],
+      }),
+    );
+
+    const rows = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    expect(rows.map((row) => row.model)).toEqual(['z-ai/glm-5']);
+  });
+
+  const TEXT = 'do-not-repeat';
+  const failures: Array<[string, OpenRouterCatalogFailure, () => Response | Promise<Response>]> = [
+    ['the request fails', 'request-failed', () => Promise.reject(new TypeError(TEXT))],
+    ['the status is not a success', 'request-failed', () => new Response(TEXT, { status: 503 })],
+    ['the body is not JSON', 'malformed-response', () => new Response(TEXT)],
+    ['there is no body', 'malformed-response', () => new Response(null)],
+    ['the body is null', 'malformed-response', () => Response.json(null)],
+    ['the list is not an array', 'malformed-response', () => Response.json({ data: { TEXT } })],
+    ['the list is empty', 'malformed-response', () => Response.json({ data: [] })],
+    ['no record is well formed', 'malformed-response', () => Response.json({ data: [TEXT] })],
+    [
+      'the body passes the size bound',
+      'response-too-large',
+      () => new Response(new Uint8Array(16 * 1024 * 1024 + 1)),
+    ],
+  ];
+  for (const [name, reason, respond] of failures) {
+    it(`throws a typed error and no rows when ${name}`, async () => {
+      const error = await catalogError(() =>
+        fetchOpenRouterRows({ fetch: lists(respond).fetch, zdr: true }),
+      );
+
+      expect(error.reason).toBe(reason);
+      expect(error.cause).toBeUndefined();
+      expect(error.message).not.toContain(TEXT);
+    });
+  }
+
+  it('throws, without the seed rows, when the model list cannot be read', async () => {
+    for (const models of [
+      () => new Response('down', { status: 503 }),
+      () => Response.json({ error: 'nope' }),
+    ]) {
+      const { fetch } = lists(recordedEndpoints, models);
+
+      await catalogError(() => fetchOpenRouterRows({ fetch, zdr: true }));
+    }
+  });
+
+  it('throws without a request when the signal is already aborted', async () => {
+    const { requests, fetch } = lists(recordedEndpoints);
+
+    const error = await catalogError(() =>
+      fetchOpenRouterRows({ fetch, zdr: true, signal: AbortSignal.abort() }),
+    );
+
+    expect(error.reason).toBe('aborted');
+    expect(requests).toEqual([]);
+  });
+
+  it('throws when the signal aborts a request that never settles', async () => {
+    const controller = new AbortController();
+    let started!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const fetch = () => {
+      started();
+      return new Promise<Response>(() => {});
+    };
+
+    const pending = catalogError(() =>
+      fetchOpenRouterRows({ fetch, zdr: true, signal: controller.signal }),
+    );
+    await requested;
+    controller.abort();
+
+    expect((await pending).reason).toBe('aborted');
+  });
+
+  it('treats a malformed zdr as required', async () => {
+    const { fetch } = lists(() => new Response('down', { status: 503 }));
+
+    await catalogError(() => fetchOpenRouterRows({ fetch, zdr: 'false' as unknown as boolean }));
   });
 });
 

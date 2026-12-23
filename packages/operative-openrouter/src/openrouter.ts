@@ -33,10 +33,13 @@ import {
   assertOpenRouterStop,
   bodyErrorToProviderError,
   choiceErrorOf,
+  markRefusalsNotRetryable,
+  toNoEligibleEndpointError,
   toOpenRouterError,
 } from './openrouter-errors.ts';
 import {
   OPENROUTER_BASE_URL,
+  requiresZeroDataRetention,
   type OpenRouterChatCompletion,
   type OpenRouterChatCompletionChunk,
   type OpenRouterChatCompletionCreateRequest,
@@ -130,6 +133,9 @@ type PendingToolCall = {
 function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
   callerOptions: Omit<OpenRouterProviderOptions, 'client'> & { client?: Client | undefined },
 ) {
+  // Read by property, not from the snapshot: a spread drops an inherited `zdr` or a prototype
+  // getter, and the request would then go without the flag.
+  const zdr = requiresZeroDataRetention(callerOptions.zdr);
   // A snapshot: the options object is the caller's, and the request is built after an `await`.
   const options = { ...callerOptions };
   const providerRoute =
@@ -145,7 +151,7 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
     (row) => row.provider === PROVIDER && row.model === model,
   );
   const takesReasoning = rows.some((row) => row.effort.nativeMapping === 'native');
-  const dataCollection = options.dataCollection === 'allow' ? 'allow' : 'deny';
+  const dataCollection = !zdr && options.dataCollection === 'allow' ? 'allow' : 'deny';
   let clientPromise: Promise<Client> | undefined;
 
   function getClient(): Promise<Client> {
@@ -165,12 +171,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
       const OpenAI = module.default ?? module.OpenAI;
       // `organization` and `project` are set so the SDK's environment fallbacks never attach an
       // OpenAI organization or project header to a request bound for OpenRouter.
+      const fetch = zdr ? markRefusalsNotRetryable(options.fetch) : options.fetch;
       return new OpenAI({
         apiKey,
         baseURL: OPENROUTER_BASE_URL,
         organization: null,
         project: null,
-        ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+        ...(fetch === undefined ? {} : { fetch }),
       }) as unknown as Client;
     });
     return clientPromise;
@@ -191,7 +198,7 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
     const params: OpenRouterChatCompletionCreateRequest = {
       model,
       messages,
-      provider: { data_collection: dataCollection },
+      provider: { data_collection: dataCollection, ...(zdr ? { zdr: true } : {}) },
     };
     if (providerRoute !== undefined) {
       params.provider.order = [providerRoute.name];
@@ -212,6 +219,8 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
       const adapted = toOpenAIResponseFormat(responseFormat);
       if (adapted !== undefined) params['response_format'] = adapted;
     }
+    // A zero-data-retention endpoint that ignores the response format would answer in free text.
+    if (zdr && params['response_format'] !== undefined) params.provider.require_parameters = true;
     if (options.requestMetadata) params['metadata'] = options.requestMetadata;
     if (common.temperature !== undefined) params['temperature'] = common.temperature;
     if (common.topP !== undefined) params['top_p'] = common.topP;
@@ -219,7 +228,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
     return { params, lineage };
   }
 
-  return { model, rows, getClient, effortFor, buildRequest };
+  /** The error either factory throws. Only a zero-data-retention caller gets the refusal's own type. */
+  function toRequestError(error: unknown, usage: GenerateResponse['usage'] | undefined) {
+    const providerError = toOpenRouterError(error, usage);
+    return zdr ? toNoEligibleEndpointError(providerError, model) : providerError;
+  }
+
+  return { model, rows, getClient, effortFor, buildRequest, toRequestError };
 }
 
 /**
@@ -233,7 +248,7 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
  * `options.apiKey`.
  */
 export function createOpenRouterProvider(options: OpenRouterProviderOptions): GenerateFunction {
-  const { model, rows, getClient, effortFor, buildRequest } = prepare(options);
+  const { model, rows, getClient, effortFor, buildRequest, toRequestError } = prepare(options);
 
   const generate: GenerateFunction = async (
     context: GenerateContext,
@@ -307,7 +322,7 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
         lineage,
       );
     } catch (error) {
-      throw toOpenRouterError(error, usage);
+      throw toRequestError(error, usage);
     }
   };
 
@@ -326,7 +341,7 @@ export function createOpenRouterProviderStream(
     client?: OpenAIStreamingClient | undefined;
   },
 ): StreamingGenerateFunction {
-  const { model, rows, getClient, effortFor, buildRequest } = prepare(options);
+  const { model, rows, getClient, effortFor, buildRequest, toRequestError } = prepare(options);
 
   const generate: StreamingGenerateFunction = async (
     context: GenerateContext & { streaming: StreamingHandle },
@@ -526,7 +541,7 @@ export function createOpenRouterProviderStream(
         lineage,
       );
     } catch (error) {
-      throw toOpenRouterError(error, usage);
+      throw toRequestError(error, usage);
     }
   };
 

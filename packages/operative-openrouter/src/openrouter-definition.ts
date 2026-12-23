@@ -7,9 +7,10 @@ import type {
 } from '@lostgradient/operative/provider-kit';
 
 import { openRouterSeedRows } from './openrouter-catalog.ts';
-import type {
-  OpenRouterPluginConfiguration,
-  OpenRouterProviderConfiguration,
+import {
+  requiresZeroDataRetention,
+  type OpenRouterPluginConfiguration,
+  type OpenRouterProviderConfiguration,
 } from './openrouter-types.ts';
 import { createOpenRouterProvider, createOpenRouterProviderStream } from './openrouter.ts';
 
@@ -50,7 +51,8 @@ export type OpenRouterDefinition = ProviderDefinition<
  *
  * `generate` and `stream` hand the configuration to the matching factory with the definition's
  * rows, and the plugin configuration's `dataCollection`: `'allow'` lets OpenRouter route to
- * endpoints that collect data, and anything else sends `deny`. A `client` in the configuration
+ * endpoints that collect data, and anything else sends `deny`. A `zdr` in either configuration
+ * requires zero data retention, which the other cannot turn off. A `client` in the configuration
  * wins over the definition's.
  */
 export function createOpenRouterDefinition(
@@ -64,6 +66,8 @@ export function createOpenRouterDefinition(
     client: configuration.client ?? options.client,
     rows: options.rows,
     dataCollection: plugin?.dataCollection,
+    // Both read by property, so a prototype getter the spread above drops still counts.
+    zdr: requiresZeroDataRetention(configuration.zdr) || requiresZeroDataRetention(plugin?.zdr),
   });
   return {
     name: 'openrouter',

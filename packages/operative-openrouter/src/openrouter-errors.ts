@@ -9,7 +9,7 @@ import {
   type GenerateResponse,
   type ProviderStop,
 } from '@lostgradient/operative/provider-kit';
-import type { OpenRouterBodyError } from './openrouter-types.ts';
+import type { OpenRouterBodyError, OpenRouterFetch } from './openrouter-types.ts';
 
 const PROVIDER = 'openrouter';
 
@@ -85,6 +85,86 @@ export function bodyErrorToProviderError(
     usage,
     message: `[provider:${PROVIDER}] ${body.message ?? 'OpenRouter reported an error'}`,
   });
+}
+
+// OpenRouter's refusals when the routing preferences leave no endpoint: "No endpoints found matching
+// your data policy (Zero data retention)", "No endpoints available matching your guardrail
+// restrictions and data policy", and "No endpoints found that can handle the requested parameters".
+// An unknown model is "... is not a valid model ID" or "No endpoints found for <model>", neither of
+// which this matches.
+const NO_ELIGIBLE_ENDPOINT = /^No endpoints (?:found|available)\b.*(?:data policy|requested param)/;
+
+/**
+ * Thrown when a zero-data-retention request is refused because no endpoint of the model qualifies.
+ * It is never retryable: the same request would be refused again.
+ */
+export class OpenRouterNoEligibleEndpointError extends ProviderError {
+  /** The model that was asked for. */
+  readonly model: string;
+
+  constructor(options: {
+    model: string;
+    cause: unknown;
+    refusal: string;
+    usage?: GenerateResponse['usage'];
+  }) {
+    super({
+      provider: PROVIDER,
+      cause: options.cause,
+      // The status OpenRouter answers the refusal with, whatever carried it here, so that neither
+      // a retry nor a fallover chain treats it as a server failure.
+      statusCode: 404,
+      usage: options.usage,
+      message: `[provider:${PROVIDER}] no zero-data-retention endpoint can serve model "${options.model}": ${options.refusal}`,
+    });
+    this.model = options.model;
+  }
+}
+
+/** The text of a request error without the provider and status prefixes it arrived with. */
+function refusalOf(message: string): string {
+  return message.replace(/^\[provider:openrouter\] /, '').replace(/^\d{3} /, '');
+}
+
+/** `error` as {@link OpenRouterNoEligibleEndpointError} when it is that refusal, else unchanged. */
+export function toNoEligibleEndpointError(error: ProviderError, model: string): ProviderError {
+  const refusal = refusalOf(error.message);
+  if (!NO_ELIGIBLE_ENDPOINT.test(refusal)) return error;
+  return new OpenRouterNoEligibleEndpointError({
+    model,
+    cause: error.cause,
+    refusal,
+    usage: error.usage,
+  });
+}
+
+/**
+ * A `fetch` that tells the OpenAI SDK not to retry the refusal above. OpenRouter documents 503 for
+ * a request no provider satisfies, and the SDK retries a 503 unless the response says not to.
+ */
+export function markRefusalsNotRetryable(fetch: OpenRouterFetch | undefined): OpenRouterFetch {
+  const send: OpenRouterFetch = fetch ?? ((input, init) => globalThis.fetch(input, init));
+  return async (input, init) => {
+    const response = await send(input, init);
+    if (response.ok) return response;
+    const text = await response.text();
+    let body: unknown;
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      body = undefined;
+    }
+    const message = bodyErrorOf(body)?.message;
+    const headers = new Headers(response.headers);
+    if (message !== undefined && NO_ELIGIBLE_ENDPOINT.test(message)) {
+      headers.set('x-should-retry', 'false');
+    }
+    return new Response(text, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
 }
 
 /**

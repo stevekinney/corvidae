@@ -20,6 +20,15 @@ export type OpenRouterFetch = (input: RequestInfo | URL, init?: RequestInit) => 
 /** Whether OpenRouter may route a request to an endpoint that logs or trains on prompts. */
 export type OpenRouterDataCollection = 'allow' | 'deny';
 
+/**
+ * Whether a caller's `zdr` requires zero data retention. Only an absent value or `false` turns it
+ * off: a malformed one, such as `'true'` or `1` from untyped configuration, turns it on, so a
+ * request is never sent without the flag because a value was not the expected type.
+ */
+export function requiresZeroDataRetention(zdr: unknown): boolean {
+  return zdr !== undefined && zdr !== false;
+}
+
 /** A named OpenRouter upstream to use without silently falling back to another endpoint. */
 export interface OpenRouterProviderRoute {
   /** The exact OpenRouter upstream name, for example `Together` or `Google AI Studio`. */
@@ -38,6 +47,11 @@ export interface OpenRouterPluginConfiguration {
    * sends `deny`: the privacy-preserving default.
    */
   readonly dataCollection?: OpenRouterDataCollection | undefined;
+  /**
+   * Requires zero data retention, as {@link OpenRouterProviderOptions.zdr} does. It is required when
+   * either this or the configuration's `zdr` asks for it.
+   */
+  readonly zdr?: boolean | undefined;
 }
 
 /** Options for {@link createOpenRouterProvider} and {@link createOpenRouterProviderStream}. */
@@ -53,6 +67,16 @@ export interface OpenRouterProviderOptions extends BaseProviderOptions {
   fetch?: OpenRouterFetch | undefined;
   /** The data-collection policy sent with every request. Defaults to `'deny'`. */
   dataCollection?: OpenRouterDataCollection | undefined;
+  /**
+   * Requires zero data retention. Every request then carries `zdr: true` and
+   * `data_collection: 'deny'`, whatever `dataCollection` says, and one with a response format also
+   * carries `require_parameters: true`. Off by default. Any value but `false` or none turns it on.
+   *
+   * OpenRouter's `zdr` also reaches Safety Retention endpoints, which may keep prompts, unless the
+   * account or a guardrail is set to "ZDR only". No request field excludes them. It does not cover
+   * plugins or tool backends.
+   */
+  zdr?: boolean | undefined;
   /** An explicit upstream route. When set, OpenRouter fallback is disabled. */
   providerRoute?: OpenRouterProviderRoute | undefined;
   /**
@@ -77,6 +101,7 @@ export type OpenRouterChatCompletionCreateRequest = OpenAIChatCompletionCreateRe
   /** OpenRouter routing preferences. An explicit route never permits fallback. */
   provider: {
     data_collection: OpenRouterDataCollection;
+    zdr?: boolean;
     order?: readonly string[];
     allow_fallbacks?: boolean;
     require_parameters?: boolean;
