@@ -31,17 +31,26 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 
 Set `zdr: true` in a factory's options, or in either of the definition's configurations, to require [zero data retention](https://openrouter.ai/docs/guides/features/zdr). It is off by default, and any value but `false` or none turns it on.
 
+**The promise:** with `zdr: true`, your prompt goes only to model endpoints OpenRouter lists as zero-retention, plus [Safety Retention](https://openrouter.ai/docs/guides/features/zdr) endpoints that may keep prompts to check for abuse unless your OpenRouter account or guardrail is set to "ZDR only", and OpenRouter may still keep content its child-safety screening flags. The account setting is in your [privacy settings](https://openrouter.ai/settings/privacy) or a [guardrail](https://openrouter.ai/docs/guides/features/guardrails); no request field excludes Safety Retention.
+
+The promise is about the request this package sends. Account features that you turn on still copy prompts: [Input & Output Logging](https://openrouter.ai/docs/guides/features/input-output-logging) stores them and [Broadcast](https://openrouter.ai/docs/guides/features/broadcast) sends them on. An endpoint you declare zero-retention on your own provider key is OpenRouter's to trust.
+
 - Every request, whole or streamed and on each SDK retry, carries `provider: { data_collection: "deny", zdr: true }`, whatever `dataCollection` says. One with a response format also carries [`require_parameters: true`](https://openrouter.ai/docs/guides/routing/provider-selection).
-- When no endpoint of the model qualifies, the call throws `OpenRouterNoEligibleEndpointError`, which names the model and is never retryable. It is recognized by OpenRouter's "No endpoints found" and "No endpoints available" refusals; any other error arrives as before.
-- `fetchOpenRouterRows({ zdr: true })` lists only models on [OpenRouter's zero-data-retention endpoint list](https://openrouter.ai/api/v1/endpoints/zdr), and reads tool and structured-output support from those endpoints alone. If either list cannot be read it throws `OpenRouterCatalogError`, with a `reason`, and never returns the seed rows. `openrouterProvider` and `openRouterSeedRows()` are not filtered.
+- Every request carries `plugins: [{ id: "web", enabled: false }]`, which [turns off a web search your account enables by default](https://openrouter.ai/docs/guides/features/plugins). The exception: an account that sets "Prevent overrides" for web search keeps it on. Other default plugins are not turned off.
+- Perplexity Sonar models are allowed. They search the web, and their endpoints are on the zero-retention list.
+- When no endpoint qualifies, the call throws `OpenRouterNoEligibleEndpointError`, which names the model and is never retryable. It is recognized by OpenRouter's `error_type` and its "No endpoints found matching your data policy", "No endpoints found that can handle the requested parameters" and [routing 503](https://openrouter.ai/docs/api_reference/errors-and-debugging) sentences. Any other 404 says it may be an unknown model or one with no zero-retention endpoint.
 
-Three limits are OpenRouter's, and a request field cannot close them:
+Some requests could send the prompt somewhere `zdr` does not reach, so they throw `OpenRouterUnsentRequestError`, with a `reason`, and nothing is sent:
 
-- `zdr: true` also reaches Safety Retention endpoints, which may keep prompts, unless the account or a guardrail is set to "ZDR only". Set that for a strict promise. The catalog leaves those endpoints out either way, so it lists fewer models than an account that allows them can reach.
-- It does not cover plugins or tool backends, such as the web search that an `:online` model suffix or an account default turns on.
-- An endpoint you declare zero-data-retention on your own provider key is OpenRouter's to trust.
+| `reason` | Refused |
+| --- | --- |
+| `model` | An `@` ([presets](https://openrouter.ai/docs/guides/features/presets)), any `openrouter/` model, `typesafe/jev-router`, `nvidia/switchyard` and `~unbiased/pareto-latest` ([routers](https://openrouter.ai/docs/guides/routing/routers/overview)), and any [suffix](https://openrouter.ai/docs/guides/routing/model-variants/overview) but `:free`, `:nitro`, `:floor`, `:exacto`, `:thinking` and `:extended`, so never `:online` |
+| `document` | A document part: OpenRouter reads a [PDF](https://openrouter.ai/docs/guides/overview/multimodal/pdfs) for a model without file input with its own OCR key. Send the text instead |
+| `tool-name` | A tool named `web_search…` or `openrouter:…`, which OpenRouter may [run itself](https://openrouter.ai/docs/guides/routing/model-variants/online). Rename it |
 
-A client you inject receives the same request body, and its own retry settings apply.
+`fetchOpenRouterRows({ zdr: true })` lists only models on [OpenRouter's zero-data-retention endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) that a request accepts, without Safety Retention endpoints, so it lists fewer models than an account that allows them can reach. Each row's tool and structured-output support is what any qualifying endpoint has. Its context window and output limit are the smallest among them, so a request routed to any of them fits. Its prices are those of the endpoint whose prompt and completion prices sum lowest. No row takes a document. If either list cannot be read, or yields nothing well formed, it throws `OpenRouterCatalogError`, with a `reason`, and never returns the seed rows. `openrouterProvider` and `openRouterSeedRows()` are not filtered.
+
+A client you inject receives the same request body, and its own retry settings apply. The setting is this provider's alone: an Operative fallover chain can move a failed call to a provider without it.
 
 ## Rows
 

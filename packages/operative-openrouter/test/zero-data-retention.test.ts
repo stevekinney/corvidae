@@ -3,9 +3,10 @@
  * `buildRequest` is the one place a request body is built; both factories and the definition go
  * through it.
  */
-import { createToolbox } from 'armorer';
+import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { z } from 'zod';
 
 import {
   ProviderError,
@@ -20,7 +21,10 @@ import {
   createOpenRouterProvider,
   createOpenRouterProviderStream,
   OpenRouterNoEligibleEndpointError,
+  openRouterRowsFromModels,
+  OpenRouterUnsentRequestError,
   type OpenRouterProviderOptions,
+  type OpenRouterUnsentReason,
 } from '../src/index.ts';
 import { servingScripts, type VendorScript } from './chat-completions-fake.ts';
 
@@ -73,10 +77,11 @@ function recording(failures: readonly (() => Response)[] = [], script: VendorScr
 }
 
 /** A failure the SDK waits one millisecond to retry. */
-function failure(status: number, message: string) {
+function failure(status: number, message: string, errorType?: string) {
+  const metadata = errorType === undefined ? {} : { metadata: { error_type: errorType } };
   return () =>
     Response.json(
-      { error: { code: status, message } },
+      { error: { code: status, message, ...metadata } },
       { status, headers: { 'retry-after-ms': '1' } },
     );
 }
@@ -96,7 +101,7 @@ describe('zdr on the request', () => {
     it(`carries the flags on each SDK retry, over an allowed data collection, ${mode}`, async () => {
       const { bodies, fetch } = recording([
         failure(429, 'slow down'),
-        failure(503, 'no available model provider'),
+        failure(503, 'Provider is overloaded', 'provider_overloaded'),
       ]);
 
       await call(mode, {
@@ -341,5 +346,228 @@ describe('no qualifying endpoint', () => {
     const error = await errorOf(() => call('whole', { model: MODEL, apiKey: 'sk-or-test', fetch }));
 
     expect(error).not.toBeInstanceOf(OpenRouterNoEligibleEndpointError);
+  });
+});
+
+const ROUTING = 'There is no available model provider that meets your routing requirements';
+
+/** Every attempt the SDK makes gets the same failure. */
+async function failing(
+  mode: Mode,
+  status: number,
+  message: string,
+  errorType?: string,
+): Promise<{ requests: number; error: ProviderError }> {
+  const refuse = failure(status, message, errorType);
+  const { bodies, fetch } = recording([refuse, refuse, refuse]);
+  const error = await errorOf(() =>
+    call(mode, { model: MODEL, apiKey: 'sk-or-test', fetch, zdr: true }),
+  );
+  return { requests: bodies.length, error };
+}
+
+describe('the documented routing refusal and what only resembles it', () => {
+  for (const mode of MODES) {
+    it(`does not retry the documented 503, ${mode}`, async () => {
+      const { requests, error } = await failing(mode, 503, ROUTING);
+
+      expect(requests).toBe(1);
+      expectRefusal(error, ROUTING);
+    });
+
+    it(`retries an overload, whatever its message says, ${mode}`, async () => {
+      const { requests, error } = await failing(mode, 503, ROUTING, 'provider_overloaded');
+
+      expect(requests).toBe(3);
+      expect(error).not.toBeInstanceOf(OpenRouterNoEligibleEndpointError);
+      expect(error.retryable).toBe(true);
+    });
+  }
+
+  it('retries a 503 that says nothing about routing', async () => {
+    const { requests, error } = await failing('whole', 503, 'Service temporarily unavailable');
+
+    expect(requests).toBe(3);
+    expect(error.retryable).toBe(true);
+  });
+
+  for (const message of [
+    ROUTING,
+    `No endpoints found for ${MODEL}.`,
+    `No endpoints found for ${MODEL}. Check your data policy settings.`,
+    'Resource not found',
+  ]) {
+    it(`says a 404 may be either, without guessing: ${message}`, async () => {
+      const { error } = await failing('whole', 404, message);
+
+      expect(error).not.toBeInstanceOf(OpenRouterNoEligibleEndpointError);
+      expect(error.statusCode).toBe(404);
+      expect(error.message).toContain(message);
+      expect(error.message).toContain('unknown model, or one with no zero-data-retention endpoint');
+    });
+  }
+
+  it('says nothing of the model for an image that was not found', async () => {
+    const { error } = await failing('whole', 404, 'Image not found', 'image_not_found');
+
+    expect(error.message).not.toContain('unknown model');
+  });
+});
+
+const PDF_MESSAGE = [
+  { type: 'text', text: 'Read this' },
+  {
+    type: 'document',
+    source: { kind: 'data-url', url: 'data:application/pdf;base64,JVBERi0xLjQK' },
+    mimeType: 'application/pdf',
+  },
+] as const;
+
+function documentContext(): GenerateContext {
+  const conversation = new Conversation();
+  conversation.appendUserMessage([...PDF_MESSAGE]);
+  return { conversation, step: 0, toolbox: createToolbox([]) };
+}
+
+function toolContext(name: string): GenerateContext {
+  const tool = createTool({
+    name,
+    description: 'A tool',
+    input: z.object({ query: z.string() }),
+    execute: () => 'ok',
+  });
+  return context({ toolbox: createToolbox([tool]) });
+}
+
+/** A row for `model` that does or does not take documents. */
+function rowsTaking(document: boolean): OpenRouterProviderOptions['rows'] {
+  return openRouterRowsFromModels({
+    data: [
+      {
+        id: MODEL,
+        context_length: 1000,
+        pricing: { prompt: '0', completion: '0' },
+        architecture: {
+          input_modalities: document ? ['text', 'file'] : ['text'],
+          output_modalities: ['text'],
+        },
+      },
+    ],
+  }).rows;
+}
+
+/** Runs `options` and expects no request at all. */
+async function unsent(
+  mode: Mode,
+  options: Partial<Options>,
+  generateContext: GenerateContext,
+  reason: OpenRouterUnsentReason,
+): Promise<ProviderError> {
+  const { bodies, fetch } = recording();
+  const error = await errorOf(() =>
+    call(
+      mode,
+      { model: MODEL, apiKey: 'sk-or-test', fetch, zdr: true, ...options },
+      generateContext,
+    ),
+  );
+
+  expect(bodies).toEqual([]);
+  expect(error).toBeInstanceOf(OpenRouterUnsentRequestError);
+  expect((error as OpenRouterUnsentRequestError).reason).toBe(reason);
+  expect(error.retryable).toBe(false);
+  return error;
+}
+
+async function bodyOf(
+  mode: Mode,
+  options: Partial<Options>,
+  generateContext: GenerateContext = context(),
+) {
+  const { bodies, fetch } = recording();
+  await call(mode, { model: MODEL, apiKey: 'sk-or-test', fetch, ...options }, generateContext);
+  return bodies[0]!;
+}
+
+describe('a request that could reach past the zero-data-retention endpoints', () => {
+  for (const mode of MODES) {
+    for (const model of [
+      '@preset/mine',
+      'openai/gpt-4@preset/mine',
+      'openrouter/auto',
+      'openrouter/fusion',
+      'OpenRouter/Auto',
+      'typesafe/jev-router',
+      'typesafe/jev-router:nitro',
+      'nvidia/switchyard',
+      '~unbiased/pareto-latest',
+      'openai/gpt-5.2:online',
+      'openai/gpt-5.2:nitro:online',
+      'openai/gpt-5.2:online:free',
+      'openai/gpt-5.2:ONLINE',
+      'openai/gpt-5.2:batch',
+      'z-ai/glm-5:tee',
+      'openai/gpt-5.2:anything',
+      'openai/gpt-5.2:',
+      ' openrouter/auto',
+    ]) {
+      it(`is not sent for the model "${model}", ${mode}`, async () => {
+        const error = await unsent(mode, { model }, context(), 'model');
+
+        expect(error.message).toContain(model);
+      });
+    }
+
+    for (const model of [
+      'z-ai/glm-5:free',
+      'z-ai/glm-5:nitro',
+      'z-ai/glm-5:floor',
+      'z-ai/glm-5:exacto',
+      'z-ai/glm-5:thinking',
+      'z-ai/glm-5:extended',
+      'z-ai/glm-5:free:nitro',
+      'perplexity/sonar',
+      '~anthropic/claude-sonnet-latest',
+    ]) {
+      it(`is sent for the model "${model}", ${mode}`, async () => {
+        const body = await bodyOf(mode, { model, zdr: true });
+
+        expect(body['model']).toBe(model);
+      });
+    }
+
+    for (const native of [true, false]) {
+      it(`is not sent with a document, native file input ${native}, ${mode}`, async () => {
+        await unsent(mode, { rows: rowsTaking(native) }, documentContext(), 'document');
+      });
+    }
+
+    it(`turns the web search plugin off, ${mode}`, async () => {
+      const body = await bodyOf(mode, { zdr: true });
+
+      expect(body['plugins']).toEqual([{ id: 'web', enabled: false }]);
+      expect(await bodyOf(mode, {})).not.toHaveProperty('plugins');
+    });
+
+    for (const name of ['web_search', 'web_search_preview', 'Web_Search', 'openrouter:web_fetch']) {
+      it(`is not sent with a tool named ${name}, ${mode}`, async () => {
+        const error = await unsent(mode, {}, toolContext(name), 'tool-name');
+
+        expect(error.message).toContain(`"${name}" itself; rename the tool`);
+      });
+    }
+  }
+
+  it('sends an ordinary tool, and a refused name that is not exposed', async () => {
+    expect(await bodyOf('whole', { zdr: true }, toolContext('search_web'))).toHaveProperty('tools');
+    expect(
+      await bodyOf('whole', { zdr: true, toolChoice: 'none' }, toolContext('web_search')),
+    ).not.toHaveProperty('tools');
+  });
+
+  it('changes nothing for a caller that did not ask for zdr', async () => {
+    const model = 'openrouter/auto';
+    expect(await bodyOf('whole', { model }, toolContext('web_search'))).toHaveProperty('tools');
+    expect(await bodyOf('whole', {}, documentContext())).not.toHaveProperty('plugins');
   });
 });

@@ -4,8 +4,9 @@
  */
 import { deepFreeze, type BackendDescriptor } from '@lostgradient/operative/provider-kit';
 
-import { isModelList, openRouterRowsFromModels } from './openrouter-rows.ts';
+import { openRouterRowsFromModels } from './openrouter-rows.ts';
 import { OPENROUTER_BASE_URL, type OpenRouterFetch } from './openrouter-types.ts';
+import { refusesZeroDataRetentionModel } from './openrouter-zero-data-retention-request.ts';
 
 /** The most bytes either list may be. Both were near 1.3 MB on 2026-12-23. */
 const MAXIMUM_LIST_BYTES = 16 * 1024 * 1024;
@@ -39,46 +40,145 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** What a model's zero-data-retention endpoints support, any one of them counting. */
-interface EndpointSupport {
+/** What a model's qualifying endpoints offer. */
+interface EndpointOffer {
+  /** Support any one endpoint has. */
   tools: boolean;
   parallelTools: boolean;
   structuredOutput: boolean;
+  /** Limits every endpoint has, so that a request routed to any of them fits. */
+  contextLength: number;
+  maximumOutputTokens: number;
+  /** The whole price list of the endpoint whose prompt and completion prices sum lowest. */
+  pricing: Record<string, unknown>;
+  price: number;
+}
+
+function positiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+/** A price as OpenRouter writes it, a string of dollars per token, or `NaN`. */
+function priceOf(value: unknown): number {
+  if (typeof value !== 'string' || value.trim() === '') return Number.NaN;
+  const price = Number(value);
+  return price >= 0 ? price : Number.NaN;
 }
 
 /**
- * The support of each model with a zero-data-retention endpoint. A record that names no model,
- * lists no parameters or does not say whether it uses Safety Retention is left out, and so is one
- * that does: such an endpoint may keep prompts. A list with no well-formed record is malformed.
+ * What one well-formed record offers, under its model. A record is well formed when it names a
+ * model, lists its parameters, says whether it uses Safety Retention, and states its context
+ * window and prices.
  */
-function supportOf(body: unknown): ReadonlyMap<string, EndpointSupport> {
+function offerOf(
+  record: unknown,
+): { model: string; safetyRetention: boolean; offer: EndpointOffer } | undefined {
+  if (!isRecord(record)) return undefined;
+  const model = record['model_id'];
+  const parameters = record['supported_parameters'];
+  const safetyRetention = record['safety_retention'];
+  const contextLength = record['context_length'];
+  const completion = record['max_completion_tokens'];
+  const pricing = record['pricing'];
+  if (typeof model !== 'string' || model === '' || !Array.isArray(parameters)) return undefined;
+  if (typeof safetyRetention !== 'boolean') return undefined;
+  if (!positiveInteger(contextLength) || !isRecord(pricing)) return undefined;
+  const price = priceOf(pricing['prompt']) + priceOf(pricing['completion']);
+  if (Number.isNaN(price)) return undefined;
+  const tools = parameters.includes('tools');
+  return {
+    model,
+    safetyRetention,
+    offer: {
+      tools,
+      parallelTools: tools && parameters.includes('parallel_tool_calls'),
+      structuredOutput:
+        parameters.includes('structured_outputs') || parameters.includes('response_format'),
+      contextLength,
+      maximumOutputTokens: positiveInteger(completion)
+        ? Math.min(completion, contextLength)
+        : contextLength,
+      pricing,
+      price,
+    },
+  };
+}
+
+function combined(first: EndpointOffer, second: EndpointOffer): EndpointOffer {
+  const cheaper = second.price < first.price ? second : first;
+  return {
+    tools: first.tools || second.tools,
+    parallelTools: first.parallelTools || second.parallelTools,
+    structuredOutput: first.structuredOutput || second.structuredOutput,
+    contextLength: Math.min(first.contextLength, second.contextLength),
+    maximumOutputTokens: Math.min(first.maximumOutputTokens, second.maximumOutputTokens),
+    pricing: cheaper.pricing,
+    price: cheaper.price,
+  };
+}
+
+/**
+ * The offer of each model with a zero-data-retention endpoint. A malformed record is left out, and
+ * so is a Safety Retention one: such an endpoint may keep prompts. A list with no well-formed
+ * record is malformed.
+ */
+function offersOf(body: unknown): ReadonlyMap<string, EndpointOffer> {
   const data = isRecord(body) ? body['data'] : undefined;
   if (!Array.isArray(data)) throw new OpenRouterCatalogError('malformed-response');
-  const support = new Map<string, EndpointSupport>();
+  const offers = new Map<string, EndpointOffer>();
   let wellFormed = 0;
   for (const record of data as readonly unknown[]) {
-    if (!isRecord(record)) continue;
-    const model = record['model_id'];
-    const parameters = record['supported_parameters'];
-    const safetyRetention = record['safety_retention'];
-    if (typeof model !== 'string' || model === '' || !Array.isArray(parameters)) continue;
-    if (typeof safetyRetention !== 'boolean') continue;
+    const found = offerOf(record);
+    if (found === undefined) continue;
     wellFormed += 1;
-    if (safetyRetention) continue;
-    const found = support.get(model) ?? {
-      tools: false,
-      parallelTools: false,
-      structuredOutput: false,
-    };
-    const tools = parameters.includes('tools');
-    found.tools ||= tools;
-    found.parallelTools ||= tools && parameters.includes('parallel_tool_calls');
-    found.structuredOutput ||=
-      parameters.includes('structured_outputs') || parameters.includes('response_format');
-    support.set(model, found);
+    if (found.safetyRetention) continue;
+    const existing = offers.get(found.model);
+    offers.set(found.model, existing === undefined ? found.offer : combined(existing, found.offer));
   }
   if (wellFormed === 0) throw new OpenRouterCatalogError('malformed-response');
-  return support;
+  return offers;
+}
+
+/**
+ * The rows of the listed models that have an offer and that a zero-data-retention request would
+ * accept, with the offer's support, limits and price. No row takes a document: a request with one
+ * is not sent.
+ */
+function offeredRows(
+  models: unknown,
+  offers: ReadonlyMap<string, EndpointOffer>,
+): readonly BackendDescriptor[] {
+  const data = isRecord(models) ? models['data'] : undefined;
+  // A list that yields no row, empty or all malformed, was not read.
+  if (!Array.isArray(data) || openRouterRowsFromModels(models).rows.length === 0) {
+    throw new OpenRouterCatalogError('malformed-response');
+  }
+  const priced = (data as readonly unknown[]).flatMap((record) => {
+    const id = isRecord(record) ? record['id'] : undefined;
+    if (!isRecord(record) || typeof id !== 'string') return [];
+    const offer = refusesZeroDataRetentionModel(id) ? undefined : offers.get(id);
+    if (offer === undefined) return [];
+    return [
+      {
+        ...record,
+        context_length: offer.contextLength,
+        pricing: offer.pricing,
+        top_provider: { max_completion_tokens: offer.maximumOutputTokens },
+      },
+    ];
+  });
+  const rows = openRouterRowsFromModels({ data: priced }).rows.map((row) => {
+    const { tools, parallelTools, structuredOutput } = offers.get(row.model)!;
+    return deepFreeze({
+      ...row,
+      tools,
+      parallelTools,
+      structuredOutput,
+      modalities: { ...row.modalities, document: { input: false, output: false, sourceForms: [] } },
+      mimeFamilies: ['text', 'image'],
+    } satisfies BackendDescriptor);
+  });
+  return Object.freeze(rows);
 }
 
 /** Reads a response's JSON, stopping as soon as it passes {@link MAXIMUM_LIST_BYTES}. */
@@ -118,8 +218,9 @@ async function getList(
 /**
  * The rows of the models that have a zero-data-retention endpoint, from `GET /api/v1/models`
  * narrowed by `GET /api/v1/endpoints/zdr`, neither of which needs a key. Tool and
- * structured-output support is read from those endpoints alone. Every failure to read either list
- * is an {@link OpenRouterCatalogError}; built-in rows are never returned.
+ * structured-output support, context window, output limit and price are read from those endpoints
+ * alone. Every failure to read either list is an {@link OpenRouterCatalogError}; built-in rows are
+ * never returned.
  */
 export async function fetchZeroDataRetentionRows(
   fetch: OpenRouterFetch,
@@ -137,13 +238,7 @@ export async function fetchZeroDataRetentionRows(
       Promise.all([getList(fetch, '/models', signal), getList(fetch, '/endpoints/zdr', signal)]),
       aborted,
     ]);
-    if (!isModelList(models)) throw new OpenRouterCatalogError('malformed-response');
-    const support = supportOf(endpoints);
-    const rows = openRouterRowsFromModels(models).rows.flatMap((row) => {
-      const found = support.get(row.model);
-      return found === undefined ? [] : [deepFreeze({ ...row, ...found })];
-    });
-    return Object.freeze(rows);
+    return offeredRows(models, offersOf(endpoints));
   } catch (error) {
     if (error instanceof OpenRouterCatalogError) throw error;
     throw new OpenRouterCatalogError(signal?.aborted ? 'aborted' : 'request-failed');

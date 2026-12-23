@@ -19,8 +19,10 @@ export type { OpenRouterDefinition, OpenRouterDefinitionOptions } from './openro
 export {
   OpenRouterNoEligibleEndpointError,
   OpenRouterOutputLimitError,
+  OpenRouterUnsentRequestError,
   isOpenRouterOutputLimitError,
 } from './openrouter-errors.ts';
+export type { OpenRouterUnsentReason } from './openrouter-errors.ts';
 export { openRouterRowsFromModels } from './openrouter-rows.ts';
 export type { OpenRouterRowsOptions, OpenRouterRowsResult } from './openrouter-rows.ts';
 export { OPENROUTER_BASE_URL } from './openrouter-types.ts';

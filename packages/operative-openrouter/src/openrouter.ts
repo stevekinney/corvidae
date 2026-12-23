@@ -34,8 +34,10 @@ import {
   bodyErrorToProviderError,
   choiceErrorOf,
   markRefusalsNotRetryable,
-  toNoEligibleEndpointError,
+  OpenRouterUnsentRequestError,
   toOpenRouterError,
+  toZeroDataRetentionError,
+  type OpenRouterUnsentReason,
 } from './openrouter-errors.ts';
 import {
   OPENROUTER_BASE_URL,
@@ -46,6 +48,11 @@ import {
   type OpenRouterProviderOptions,
 } from './openrouter-types.ts';
 import { buildOpenRouterUsage } from './openrouter-usage.ts';
+import {
+  carriesParsedContent,
+  refusesZeroDataRetentionModel,
+  serverToolNameIn,
+} from './openrouter-zero-data-retention-request.ts';
 
 const PROVIDER = 'openrouter';
 
@@ -189,17 +196,30 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
     return takesReasoning ? requested : undefined;
   }
 
+  function unsent(reason: OpenRouterUnsentReason, detail?: string) {
+    return new OpenRouterUnsentRequestError({ model, reason, detail });
+  }
+
   async function buildRequest(context: GenerateContext, stepEffort: Effort | undefined) {
+    if (zdr && refusesZeroDataRetentionModel(model)) throw unsent('model');
     const { messages, lineage } = toOpenAIMessagesGrouped(context.conversation.current, {
       sources: context.resolvedSources,
     });
     const tools = await context.toolbox.toOpenAITools();
     const hasTools = tools.length > 0;
+    if (zdr) {
+      if (carriesParsedContent(messages)) throw unsent('document');
+      const serverTool = options.toolChoice === 'none' ? undefined : serverToolNameIn(tools);
+      if (serverTool !== undefined) throw unsent('tool-name', serverTool);
+    }
     const params: OpenRouterChatCompletionCreateRequest = {
       model,
       messages,
       provider: { data_collection: dataCollection, ...(zdr ? { zdr: true } : {}) },
     };
+    // An account can turn web search on by default, which `zdr` does not reach:
+    // https://openrouter.ai/docs/guides/features/plugins
+    if (zdr) params.plugins = [{ id: 'web', enabled: false }];
     if (providerRoute !== undefined) {
       params.provider.order = [providerRoute.name];
       params.provider.allow_fallbacks = false;
@@ -231,7 +251,7 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
   /** The error either factory throws. Only a zero-data-retention caller gets the refusal's own type. */
   function toRequestError(error: unknown, usage: GenerateResponse['usage'] | undefined) {
     const providerError = toOpenRouterError(error, usage);
-    return zdr ? toNoEligibleEndpointError(providerError, model) : providerError;
+    return zdr ? toZeroDataRetentionError(providerError, model) : providerError;
   }
 
   return { model, rows, getClient, effortFor, buildRequest, toRequestError };

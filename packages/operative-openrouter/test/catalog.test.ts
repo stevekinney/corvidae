@@ -156,6 +156,30 @@ function lists(endpoints: () => Response | Promise<Response>, models?: () => Res
 
 const recordedEndpoints = () => Response.json(zdrRecording.endpoints);
 
+/** A well-formed endpoint record that keeps nothing, with `fields` over it. */
+function endpoint(model: string, fields: Record<string, unknown> = {}) {
+  return {
+    model_id: model,
+    supported_parameters: ['tools'],
+    safety_retention: false,
+    context_length: 1000,
+    max_completion_tokens: 100,
+    pricing: { prompt: '0.000001', completion: '0.000002' },
+    ...fields,
+  };
+}
+
+/** A model list record for `id`, priced and sized unlike any endpoint. */
+function listed(id: string) {
+  return {
+    id,
+    context_length: 9_999_999,
+    pricing: { prompt: '0.0000001', completion: '0.0000001' },
+    architecture: { input_modalities: ['text', 'file'], output_modalities: ['text'] },
+    supported_parameters: ['tools', 'structured_outputs'],
+  };
+}
+
 async function catalogError(run: () => Promise<unknown>): Promise<OpenRouterCatalogError> {
   const error = await run().then(
     () => undefined,
@@ -172,7 +196,7 @@ describe('fetchOpenRouterRows with zdr', () => {
     const rows = await fetchOpenRouterRows({ fetch, zdr: true });
 
     // gpt-6.3-astra has only Safety Retention endpoints, and claude-opus-5.6 none on the list.
-    expect(rows.map((row) => row.model)).toEqual(['z-ai/glm-5', 'z-ai/glm-5.4']);
+    expect(rows.map((row) => row.model)).toEqual(['z-ai/glm-5', 'z-ai/glm-5.4', 'tencent/hy4']);
     expect(requests.map((request) => request.url).toSorted()).toEqual([
       'https://openrouter.ai/api/v1/endpoints/zdr',
       'https://openrouter.ai/api/v1/models',
@@ -197,9 +221,7 @@ describe('fetchOpenRouterRows with zdr', () => {
 
   it('gives no tool support the model record alone claims', async () => {
     const { fetch } = lists(() =>
-      Response.json({
-        data: [{ model_id: 'z-ai/glm-5.4', supported_parameters: [], safety_retention: false }],
-      }),
+      Response.json({ data: [endpoint('z-ai/glm-5.4', { supported_parameters: [] })] }),
     );
 
     const [row] = await fetchOpenRouterRows({ fetch, zdr: true });
@@ -207,14 +229,76 @@ describe('fetchOpenRouterRows with zdr', () => {
     expect(row).toMatchObject({ tools: false, parallelTools: false, structuredOutput: false });
   });
 
+  it('takes the price of the cheapest qualifying endpoint, not the model list price', async () => {
+    const { fetch } = lists(recordedEndpoints);
+    const all = openRouterRowsFromModels(zdrRecording.models).rows;
+
+    const rows = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    const hy4 = rows.find((row) => row.model === 'tencent/hy4')!;
+    expect(all.find((row) => row.model === 'tencent/hy4')!.pricing!.inputPerMillionTokens).toBe(
+      0.417,
+    );
+    expect(hy4.pricing).toMatchObject({
+      inputPerMillionTokens: 0.834,
+      outputPerMillionTokens: 2.501,
+    });
+    expect(hy4.maxOutputTokens).toBe(64_000);
+    expect(rows[0]!.contextWindowTokens).toBe(202_752);
+  });
+
+  it('gives the limits every qualifying endpoint has, and ignores the others', async () => {
+    const { fetch } = lists(
+      () =>
+        Response.json({
+          data: [
+            endpoint('a/model', { context_length: 800, max_completion_tokens: null }),
+            endpoint('a/model', {
+              context_length: 900,
+              max_completion_tokens: 700,
+              pricing: { prompt: '0.000003', completion: '0' },
+            }),
+            endpoint('a/model', {
+              safety_retention: true,
+              context_length: 10,
+              pricing: { prompt: '0', completion: '0' },
+            }),
+          ],
+        }),
+      () => Response.json({ data: [listed('a/model')] }),
+    );
+
+    const [row] = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    expect(row).toMatchObject({ contextWindowTokens: 800, maxOutputTokens: 700 });
+    expect(row!.pricing).toMatchObject({ inputPerMillionTokens: 1, outputPerMillionTokens: 2 });
+    expect(row!.modalities.document.input).toBe(false);
+    expect(row!.mimeFamilies).toEqual(['text', 'image']);
+  });
+
+  it('never lists a model a zero-data-retention request refuses', async () => {
+    const refused = ['a/model:online', 'a/model:tee', 'openrouter/fusion', 'typesafe/jev-router'];
+    const models = ['a/model', 'a/model:free', ...refused];
+    const { fetch } = lists(
+      () => Response.json({ data: models.map((model) => endpoint(model)) }),
+      () => Response.json({ data: models.map((model) => listed(model)) }),
+    );
+
+    const rows = await fetchOpenRouterRows({ fetch, zdr: true });
+
+    expect(rows.map((row) => row.model)).toEqual(['a/model', 'a/model:free']);
+  });
+
   it('leaves out a model whose records do not say they keep nothing', async () => {
     const { fetch } = lists(() =>
       Response.json({
         data: [
-          { model_id: 'z-ai/glm-5', supported_parameters: ['tools'], safety_retention: false },
-          { model_id: 'z-ai/glm-5.4', supported_parameters: ['tools'] },
-          { model_id: 'z-ai/glm-5.4', supported_parameters: ['tools'], safety_retention: 'false' },
-          { model_id: 'z-ai/glm-5.4', safety_retention: false },
+          endpoint('z-ai/glm-5'),
+          endpoint('z-ai/glm-5.4', { safety_retention: undefined }),
+          endpoint('z-ai/glm-5.4', { safety_retention: 'false' }),
+          endpoint('z-ai/glm-5.4', { supported_parameters: undefined }),
+          endpoint('z-ai/glm-5.4', { context_length: undefined }),
+          endpoint('z-ai/glm-5.4', { pricing: { prompt: '-1', completion: '0' } }),
           null,
         ],
       }),
@@ -257,6 +341,8 @@ describe('fetchOpenRouterRows with zdr', () => {
     for (const models of [
       () => new Response('down', { status: 503 }),
       () => Response.json({ error: 'nope' }),
+      () => Response.json({ data: [] }),
+      () => Response.json({ data: [{ id: 'a/model' }] }),
     ]) {
       const { fetch } = lists(recordedEndpoints, models);
 

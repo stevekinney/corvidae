@@ -90,9 +90,75 @@ export function bodyErrorToProviderError(
 // OpenRouter's refusals when the routing preferences leave no endpoint: "No endpoints found matching
 // your data policy (Zero data retention)", "No endpoints available matching your guardrail
 // restrictions and data policy", and "No endpoints found that can handle the requested parameters".
-// An unknown model is "... is not a valid model ID" or "No endpoints found for <model>", neither of
-// which this matches.
-const NO_ELIGIBLE_ENDPOINT = /^No endpoints (?:found|available)\b.*(?:data policy|requested param)/;
+// "No endpoints found for <model>" can be an unknown model, so nothing that starts that way matches.
+const NO_ELIGIBLE_ENDPOINT =
+  /^No endpoints (?:found|available) (?:matching your (?:guardrail restrictions and )?data policy|that can handle the requested parameters)/;
+
+// The 503 that https://openrouter.ai/docs/api_reference/errors-and-debugging documents for a
+// request no provider satisfies.
+const NO_PROVIDER_FOR_ROUTING =
+  /^There is no available model provider that meets your routing requirements/i;
+
+// The `error_type`s of a failure that may pass, from the same page's "Typed Error Codes".
+const PASSING_ERROR_TYPES = new Set([
+  'provider_overloaded',
+  'provider_unavailable',
+  'rate_limit_exceeded',
+  'timeout',
+  'server',
+]);
+
+/** `error.metadata.error_type`, OpenRouter's typed code for a failure. */
+function errorTypeOf(error: unknown): string | undefined {
+  const metadata = isRecord(error) ? error['metadata'] : undefined;
+  const type = isRecord(metadata) ? metadata['error_type'] : undefined;
+  return typeof type === 'string' ? type : undefined;
+}
+
+/** Whether a failure says that no endpoint qualifies: its typed fields first, then its sentence. */
+function isNoEligibleEndpoint(
+  status: number | undefined,
+  errorType: string | undefined,
+  message: string,
+): boolean {
+  if (errorType !== undefined && PASSING_ERROR_TYPES.has(errorType)) return false;
+  if (NO_ELIGIBLE_ENDPOINT.test(message)) return true;
+  return status === 503 && NO_PROVIDER_FOR_ROUTING.test(message);
+}
+
+/** Why {@link OpenRouterUnsentRequestError} was thrown. */
+export type OpenRouterUnsentReason = 'model' | 'document' | 'tool-name';
+
+/**
+ * Thrown, before anything is sent, for a zero-data-retention request that could reach beyond the
+ * zero-data-retention endpoints. It is never retryable.
+ */
+export class OpenRouterUnsentRequestError extends ProviderError {
+  /** What in the request was refused. */
+  readonly reason: OpenRouterUnsentReason;
+  /** The model that was asked for. */
+  readonly model: string;
+
+  constructor(options: {
+    model: string;
+    reason: OpenRouterUnsentReason;
+    /** The refused tool's name. */
+    detail?: string | undefined;
+  }) {
+    const why: Record<OpenRouterUnsentReason, string> = {
+      model: `the model "${options.model}" is a preset, a router or a variant that can send the prompt elsewhere`,
+      document: 'OpenRouter may parse a document part outside the model; send its text instead',
+      'tool-name': `OpenRouter may run the tool "${options.detail}" itself; rename the tool`,
+    };
+    super({
+      provider: PROVIDER,
+      cause: undefined,
+      message: `[provider:${PROVIDER}] not sent with zero data retention: ${why[options.reason]}`,
+    });
+    this.reason = options.reason;
+    this.model = options.model;
+  }
+}
 
 /**
  * Thrown when a zero-data-retention request is refused because no endpoint of the model qualifies.
@@ -126,15 +192,30 @@ function refusalOf(message: string): string {
   return message.replace(/^\[provider:openrouter\] /, '').replace(/^\d{3} /, '');
 }
 
-/** `error` as {@link OpenRouterNoEligibleEndpointError} when it is that refusal, else unchanged. */
-export function toNoEligibleEndpointError(error: ProviderError, model: string): ProviderError {
+/**
+ * What a failed zero-data-retention request throws: {@link OpenRouterNoEligibleEndpointError} for
+ * that refusal, and for any other 404 the same error saying what it may mean.
+ */
+export function toZeroDataRetentionError(error: ProviderError, model: string): ProviderError {
+  // The SDK's errors hold the body's `error`; an error reported inside a 200 is that object.
+  const body: unknown = bodyErrorOf(error.cause) ?? error.cause;
+  const errorType = errorTypeOf(body);
   const refusal = refusalOf(error.message);
-  if (!NO_ELIGIBLE_ENDPOINT.test(refusal)) return error;
-  return new OpenRouterNoEligibleEndpointError({
-    model,
+  if (isNoEligibleEndpoint(error.statusCode, errorType, refusal)) {
+    return new OpenRouterNoEligibleEndpointError({
+      model,
+      cause: error.cause,
+      refusal,
+      usage: error.usage,
+    });
+  }
+  if (error.statusCode !== 404 || errorType === 'image_not_found') return error;
+  return new ProviderError({
+    provider: PROVIDER,
     cause: error.cause,
-    refusal,
+    statusCode: 404,
     usage: error.usage,
+    message: `${error.message} (this may be an unknown model, or one with no zero-data-retention endpoint)`,
   });
 }
 
@@ -154,9 +235,13 @@ export function markRefusalsNotRetryable(fetch: OpenRouterFetch | undefined): Op
     } catch {
       body = undefined;
     }
-    const message = bodyErrorOf(body)?.message;
+    const failure = bodyErrorOf(body);
     const headers = new Headers(response.headers);
-    if (message !== undefined && NO_ELIGIBLE_ENDPOINT.test(message)) {
+    const message = failure?.message;
+    if (
+      message !== undefined &&
+      isNoEligibleEndpoint(response.status, errorTypeOf(failure), message)
+    ) {
       headers.set('x-should-retry', 'false');
     }
     return new Response(text, {

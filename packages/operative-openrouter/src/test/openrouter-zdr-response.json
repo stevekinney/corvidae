@@ -30,7 +30,10 @@
           "top_k",
           "top_logprobs",
           "top_p"
-        ]
+        ],
+        "top_provider": {
+          "max_completion_tokens": 128000
+        }
       },
       {
         "id": "z-ai/glm-5.4",
@@ -66,7 +69,10 @@
           "top_k",
           "top_logprobs",
           "top_p"
-        ]
+        ],
+        "top_provider": {
+          "max_completion_tokens": 943718
+        }
       },
       {
         "id": "openai/gpt-6.3-astra",
@@ -91,7 +97,10 @@
           "tool_choice",
           "tools",
           "verbosity"
-        ]
+        ],
+        "top_provider": {
+          "max_completion_tokens": 128000
+        }
       },
       {
         "id": "anthropic/claude-opus-5.6",
@@ -116,7 +125,48 @@
           "tool_choice",
           "tools",
           "verbosity"
-        ]
+        ],
+        "top_provider": {
+          "max_completion_tokens": 128000
+        }
+      },
+      {
+        "id": "tencent/hy4",
+        "context_length": 1048576,
+        "pricing": {
+          "prompt": "0.000000417",
+          "completion": "0.0000012505"
+        },
+        "architecture": {
+          "input_modalities": ["text", "image"],
+          "output_modalities": ["text"]
+        },
+        "supported_parameters": [
+          "frequency_penalty",
+          "include_reasoning",
+          "logit_bias",
+          "logprobs",
+          "max_completion_tokens",
+          "max_tokens",
+          "min_p",
+          "presence_penalty",
+          "reasoning",
+          "reasoning_effort",
+          "repetition_penalty",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_logprobs",
+          "top_p"
+        ],
+        "top_provider": {
+          "max_completion_tokens": 65536
+        }
       }
     ]
   },
@@ -125,6 +175,12 @@
       {
         "model_id": "z-ai/glm-5",
         "provider_name": "Amazon Bedrock",
+        "context_length": 202752,
+        "max_completion_tokens": 131072,
+        "pricing": {
+          "prompt": "0.000001",
+          "completion": "0.0000032"
+        },
         "supported_parameters": [
           "reasoning",
           "include_reasoning",
@@ -142,6 +198,13 @@
       {
         "model_id": "z-ai/glm-5.4",
         "provider_name": "InferenceNet",
+        "context_length": 1048576,
+        "max_completion_tokens": 943718,
+        "pricing": {
+          "prompt": "0.0000014",
+          "completion": "0.00000435",
+          "input_cache_read": "0.00000025"
+        },
         "supported_parameters": [
           "reasoning",
           "include_reasoning",
@@ -169,6 +232,13 @@
       {
         "model_id": "z-ai/glm-5.4",
         "provider_name": "InferenceNet",
+        "context_length": 1048576,
+        "max_completion_tokens": 943718,
+        "pricing": {
+          "prompt": "0.00000135",
+          "completion": "0.0000042",
+          "input_cache_read": "0.00000021"
+        },
         "supported_parameters": [
           "reasoning",
           "include_reasoning",
@@ -196,6 +266,13 @@
       {
         "model_id": "openai/gpt-6.3-astra",
         "provider_name": "OpenAI",
+        "context_length": 1050000,
+        "max_completion_tokens": 128000,
+        "pricing": {
+          "prompt": "0.000016",
+          "completion": "0.00008",
+          "input_cache_read": "0.0000008"
+        },
         "supported_parameters": [
           "reasoning",
           "include_reasoning",
@@ -214,6 +291,13 @@
       {
         "model_id": "openai/gpt-6.3-astra",
         "provider_name": "Azure",
+        "context_length": 1050000,
+        "max_completion_tokens": 128000,
+        "pricing": {
+          "prompt": "0.000008",
+          "completion": "0.00004",
+          "input_cache_read": "0.0000004"
+        },
         "supported_parameters": [
           "reasoning",
           "include_reasoning",
@@ -227,6 +311,101 @@
           "reasoning_effort"
         ],
         "safety_retention": true,
+        "status": 0
+      },
+      {
+        "model_id": "tencent/hy4",
+        "provider_name": "Venice",
+        "context_length": 1048576,
+        "max_completion_tokens": 64000,
+        "pricing": {
+          "prompt": "0.0000010425",
+          "completion": "0.00000312625",
+          "input_cache_read": "0.0000000525"
+        },
+        "supported_parameters": [
+          "reasoning",
+          "include_reasoning",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "stop",
+          "frequency_penalty",
+          "presence_penalty",
+          "top_k",
+          "response_format",
+          "structured_outputs",
+          "tools",
+          "reasoning_effort"
+        ],
+        "safety_retention": false,
+        "status": 0
+      },
+      {
+        "model_id": "tencent/hy4",
+        "provider_name": "DeepInfra",
+        "context_length": 1048576,
+        "max_completion_tokens": 131072,
+        "pricing": {
+          "prompt": "0.000000834",
+          "completion": "0.000002501",
+          "input_cache_read": "0.000000042"
+        },
+        "supported_parameters": [
+          "reasoning",
+          "include_reasoning",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "stop",
+          "frequency_penalty",
+          "presence_penalty",
+          "repetition_penalty",
+          "top_k",
+          "seed",
+          "min_p",
+          "logit_bias",
+          "response_format",
+          "structured_outputs",
+          "tools",
+          "tool_choice",
+          "reasoning_effort"
+        ],
+        "safety_retention": false,
+        "status": 0
+      },
+      {
+        "model_id": "tencent/hy4",
+        "provider_name": "Together",
+        "context_length": 1048576,
+        "max_completion_tokens": 943718,
+        "pricing": {
+          "prompt": "0.000000834",
+          "completion": "0.000002501",
+          "input_cache_read": "0.000000042"
+        },
+        "supported_parameters": [
+          "reasoning",
+          "include_reasoning",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "stop",
+          "frequency_penalty",
+          "presence_penalty",
+          "top_k",
+          "repetition_penalty",
+          "logit_bias",
+          "min_p",
+          "response_format",
+          "structured_outputs",
+          "tools",
+          "tool_choice",
+          "logprobs",
+          "top_logprobs",
+          "reasoning_effort"
+        ],
+        "safety_retention": false,
         "status": 0
       }
     ]

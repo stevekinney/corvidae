@@ -69,12 +69,13 @@ export interface OpenRouterProviderOptions extends BaseProviderOptions {
   dataCollection?: OpenRouterDataCollection | undefined;
   /**
    * Requires zero data retention. Every request then carries `zdr: true` and
-   * `data_collection: 'deny'`, whatever `dataCollection` says, and one with a response format also
-   * carries `require_parameters: true`. Off by default. Any value but `false` or none turns it on.
+   * `data_collection: 'deny'`, whatever `dataCollection` says, turns the web search plugin off,
+   * and with a response format also carries `require_parameters: true`. A model, document or tool
+   * name that could send the prompt elsewhere throws {@link OpenRouterUnsentRequestError} instead.
+   * Off by default. Any value but `false` or none turns it on.
    *
    * OpenRouter's `zdr` also reaches Safety Retention endpoints, which may keep prompts, unless the
-   * account or a guardrail is set to "ZDR only". No request field excludes them. It does not cover
-   * plugins or tool backends.
+   * account or a guardrail is set to "ZDR only". No request field excludes them.
    */
   zdr?: boolean | undefined;
   /** An explicit upstream route. When set, OpenRouter fallback is disabled. */
@@ -106,6 +107,8 @@ export type OpenRouterChatCompletionCreateRequest = OpenAIChatCompletionCreateRe
     allow_fallbacks?: boolean;
     require_parameters?: boolean;
   };
+  /** Turns off an account's default web search. Sent only with zero data retention. */
+  plugins?: ReadonlyArray<{ id: 'web'; enabled: false }>;
   /** The reasoning controls; only `effort` is set. */
   reasoning?: { effort: string } | undefined;
 };
