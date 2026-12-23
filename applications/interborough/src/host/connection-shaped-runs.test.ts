@@ -37,7 +37,48 @@ async function holderSchedule(workspace: Workspace): Promise<string> {
   return made['id'] as string;
 }
 
-/** Edits the schedule to fire at once, and answers the run the clock starts for it. */
+/** A schedule of `actor`'s own, which fires only when it is told to. */
+async function ownSchedule(workspace: Workspace, actor: string): Promise<string> {
+  const made = await bureau(workspace, actor, 'bureau.schedules.create', {
+    agentName: 'planner',
+    spec: '12h',
+    input: 'plan',
+  });
+  return made['id'] as string;
+}
+
+async function planId(workspace: Workspace): Promise<string> {
+  const answered = await workspace.operation('admin', 'list');
+  const listed = answered.result as { connections: { id: string; kind: string }[] };
+  return listed.connections.find((connection) => connection.kind === 'plan')!.id;
+}
+
+/** Everything the owner reads of run `runId`, with what is particular to the home taken out. */
+async function readsOf(workspace: Workspace, runId: string): Promise<Record<string, string>> {
+  const answers: Record<string, string> = {};
+  for (const [name, method, params] of [
+    ['get', 'bureau.tasks.get', { taskId: runId }],
+    ['explain', 'bureau.tasks.explain', { runId }],
+    ['list', 'bureau.tasks.list', {}],
+    ['timeline', 'bureau.runs.timeline', { runId }],
+  ] as const) {
+    answers[name] = JSON.stringify(await bureau(workspace, 'admin', method, params))
+      .replaceAll(/schedule-\d+-[\da-f-]{36}/gu, 'SCHEDULE')
+      .replaceAll(/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gu, 'ID')
+      .replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/gu, 'TIME')
+      .replaceAll(/"(timestamp|duration)":\d+/gu, '"$1":0');
+  }
+  return answers;
+}
+
+/** The holder's schedule after another administrator changed it, fired, and what its owner reads. */
+async function refusedSchedule(workspace: Workspace) {
+  const runId = await fireAs(workspace, 'other-admin', await holderSchedule(workspace));
+  await outcome(workspace, runId);
+  return { runId, answers: await readsOf(workspace, runId) };
+}
+
+/** Edits the schedule to fire at once,and answers the run the clock starts for it. */
 async function fireAs(workspace: Workspace, actor: string, scheduleId: string): Promise<string> {
   await bureau(workspace, actor, 'bureau.schedules.update', {
     scheduleId,
@@ -139,6 +180,103 @@ describe('a run someone else shaped', () => {
     // Who may not use the plan is told what a home with none says.
     const refused = await rejectionOf(planCall(workspace, ran['taskId'] as string));
     expect(refused).toMatchObject({ message: expect.stringContaining('holds no "gpt-5" model') });
+  });
+
+  test('gets no plan from the holder’s own schedule, run by hand by another', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const scheduleId = await holderSchedule(workspace);
+    const before = workspace.requests.length;
+
+    // The other administrator may not press “Run now” on the holder’s schedule over the API.
+    const refused = await workspace.call('other-admin', 'POST', '/bureau/jsonrpc', {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'bureau.schedules.runnow',
+      params: { scheduleId },
+    });
+    expect(refused.text).toContain('"NotFound"');
+    // A press the host makes for them, which the Bureau records as theirs.
+    const ran = await workspace.host.bureau.schedules.runNow(scheduleId, {
+      actor: { principal: 'team:other-admin' },
+    });
+    if (ran?.outcome !== 'started') throw new Error(`The press started nothing: ${ran?.outcome}`);
+    const runId = ran.workflowId;
+    const ended = await outcome(workspace, runId);
+
+    expect(ended).toContain('"failed"');
+    expect(await workspace.host.bureau.contributorsOf(runId)).toMatchObject({
+      known: true,
+      people: expect.arrayContaining(['team:other-admin']),
+    });
+    expect(workspace.requests.slice(before)).toEqual([]);
+  });
+
+  test('keeps why it was refused, for who may use the plan', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const scheduleId = await holderSchedule(workspace);
+    const fired = await fireAs(workspace, 'other-admin', scheduleId);
+    await outcome(workspace, fired);
+    const pressed = await bureau(workspace, 'admin', 'bureau.schedules.runnow', { scheduleId });
+    const byHand = pressed['taskId'] as string;
+    await outcome(workspace, byHand);
+
+    for (const runId of [fired, byHand]) {
+      const task = await bureau(workspace, 'admin', 'bureau.tasks.get', { taskId: runId });
+      expect(task).toMatchObject({ status: 'failed', refusal: 'plan-not-for-this-run' });
+      const explained = await bureau(workspace, 'admin', 'bureau.tasks.explain', { runId });
+      expect(explained).toMatchObject({
+        refusal: 'plan-not-for-this-run',
+        summary: expect.stringContaining('refused the plan'),
+      });
+    }
+  });
+
+  test('tells someone the plan was shared with, until it is not', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const connectionId = await planId(workspace);
+    await workspace.operation('admin', 'grants.create', {
+      connectionId,
+      grantee: 'team:other-admin',
+      permissions: ['use'],
+    });
+    // Only the record is stood in for: a run of the grantee's whose shaping is not fully known.
+    workspace.host.bureau.contributorsOf = async () => ({ known: false });
+    const scheduleId = await ownSchedule(workspace, 'other-admin');
+    const ran = await bureau(workspace, 'other-admin', 'bureau.schedules.runnow', { scheduleId });
+    const runId = ran['taskId'] as string;
+    await outcome(workspace, runId);
+    const read = () => bureau(workspace, 'other-admin', 'bureau.tasks.get', { taskId: runId });
+
+    expect(await read()).toHaveProperty('refusal', 'plan-not-for-this-run');
+    await workspace.operation('admin', 'grants.revoke', {
+      connectionId,
+      grantee: 'team:other-admin',
+    });
+    expect(await read()).not.toHaveProperty('refusal');
+  });
+
+  // The one person who can read a run that holds a reason without being allowed the plan is its
+  // owner, once they have lost it.
+  test('reads, to an owner who has lost the plan, as it does where none was connected', async () => {
+    const without = await sharedWorkspace();
+    const baseline = await refusedSchedule(without);
+
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const refused = await refusedSchedule(workspace);
+    expect(refused.answers['get']).toContain('plan-not-for-this-run');
+
+    workspace.lookups.before = (owner) => {
+      if (owner === 'team:admin') throw new Error('the directory is down');
+    };
+    expect(await readsOf(workspace, refused.runId)).toEqual(baseline.answers);
+    workspace.lookups.before = undefined;
+    const signedOut = await workspace.call('admin', 'DELETE', '/host/chatgpt');
+    expect(signedOut.status, signedOut.text).toBe(200);
+    expect(await readsOf(workspace, refused.runId)).toEqual(baseline.answers);
   });
 
   test('tells its owner in the chat, and what to do', async () => {
