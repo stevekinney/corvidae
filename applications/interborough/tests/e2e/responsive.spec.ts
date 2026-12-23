@@ -127,8 +127,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   // The list prints the seeded chats' titles, among them the memory thread's 300-character one.
   '/chats': /Say hello/,
   '/chats/:chat': /Say hello/,
-  // The list prints each agent's identifier at every width; a phone row leaves the description to the agent's page.
-  '/agents': /responsive-long-description/,
+  // The list names each agent at every width; a phone row leaves out its identifier.
+  '/agents': /responsive.long.description/i,
   '/capabilities': /Reads|Changes things|Dangerous|Not classified/,
   // The empty form prints its footer's summary before any test has passed (row 33n).
   '/capabilities/connect': /Test the connection to choose tools/,

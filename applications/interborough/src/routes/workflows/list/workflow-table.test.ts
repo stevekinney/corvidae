@@ -49,9 +49,9 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
         ],
       },
     });
-    expect(container.querySelector('.weft-workflows-table__status-note')?.textContent).toBe(
-      'Stopped at the Charge card step',
-    );
+    expect(
+      container.querySelector('.weft-workflows-table__status-words')?.textContent?.trim(),
+    ).toMatch(/^Failed\s+at the Charge card step$/);
     const tags = [...container.querySelectorAll('.weft-workflows-table__tag')];
     expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['schedule:nightly']);
   });

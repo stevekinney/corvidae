@@ -20,11 +20,12 @@
    * Workflow ID share the remaining space. The
    * table fits its container at every width (Cinder's `fit`), and below its
    * stack width each row stacks as flat lines: the workflow's name leads (the
-   * row header, a link to the run) with its age at the end, then its status
-   * and what started it on one line, then, only when there is something to say, the step a failed
-   * run stopped at and that it ran a version that is not the active one. The run identifier, the
+   * row header, a link to the run) with its age at the end, then its status,
+   * with the step a failed run stopped at, and what started it, then, only when it is so, that it
+   * ran a version that is not the active one. The run identifier, the
    * revision and the tags are on the run's own page (owner, 2026-12-23). On a page of one
-   * workflow's runs the name would repeat the heading, so the row leads with when it started.
+   * workflow's runs the name would repeat the heading, so the row leads with when it started,
+   * and a stacked one leaves out its age, which would say the same time again.
    * The name is what a person calls the workflow, with its type in the title. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
    * text shown whole and broken only after its separators (a `<wbr>` after
@@ -171,15 +172,17 @@
         >
           <Table.Cell stack="status">
             <span class="weft-workflows-table__status">
-              <StatusLabel word={workflowRunStatusWord(row.status)} />
+              <span class="weft-workflows-table__status-words">
+                <StatusLabel word={workflowRunStatusWord(row.status)} />
+                {#if row.failedStep !== undefined}
+                  <span class="weft-workflows-table__status-step"
+                    >at the {row.failedStep.label} step</span
+                  >
+                {/if}
+              </span>
               {#if workflowOrigin === undefined && startedBy !== undefined}
                 <!-- A stacked row's one line for its state and its cause; the ID cell says it on a wide one. -->
                 <span class="weft-workflows-table__status-origin">{startedBy}</span>
-              {/if}
-              {#if row.failedStep !== undefined}
-                <span class="weft-workflows-table__status-note" data-tone="danger"
-                  >Stopped at the {row.failedStep.label} step</span
-                >
               {/if}
               {#if comparison === 'stale'}
                 <span class="weft-workflows-table__status-note">Not the active version</span>
@@ -247,7 +250,11 @@
               <Badge variant="neutral" size="xs">Unpinned</Badge>
             {/if}
           </Table.Cell>
-          <Table.Cell align="right" stack="end">
+          <Table.Cell
+            align="right"
+            stack="end"
+            {...oneType ? { class: 'weft-workflows-table__updated--repeats' } : {}}
+          >
             <span
               class="weft-workflows-table__time"
               title={`Updated ${new Date(row.updatedAt).toISOString()}. Created ${new Date(row.createdAt).toISOString()}.`}

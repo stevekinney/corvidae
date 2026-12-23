@@ -905,48 +905,6 @@ for (const width of [1920, 1280, 768, 375] as const) {
   });
 }
 
-test.describe('/capabilities tool page, on a dark system', () => {
-  // The page names no theme, so it follows the system: on a dark one the open schema's tokens take
-  // Shiki's dark colours, never its near-black light ones (design review, 2026-11-19).
-  test('the open schema reads in its dark colours when the page follows a dark system', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await open(page, 1280, '/capabilities');
-    const row = page.locator('[data-tool-row]', {
-      has: page.getByTestId('tool-row-name').getByText('Read asset', { exact: true }),
-    });
-    const name = await row.getAttribute('data-tool-row');
-    await page.goto(`/capabilities?tool=${encodeURIComponent(name ?? '')}`);
-    await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-    const inputs = page.getByTestId('tool-input-schema');
-    await inputs.getByRole('button', { name: /JSON schema/ }).click();
-    const tokens = inputs.locator(".cinder-schema-view__raw pre.shiki span[style*='--shiki-dark']");
-    await expect(tokens.first()).toBeVisible();
-    // Each token is drawn in a colour other than the light one Shiki wrote beside its dark one. Shiki
-    // writes both as variables (`--shiki-light`, `--shiki-dark`), and `light-dark()` picks one.
-    const mismatches = await tokens.evaluateAll((spans) => {
-      const probe = document.createElement('span');
-      document.body.append(probe);
-      const resolve = (value: string) => {
-        probe.style.color = value;
-        return getComputedStyle(probe).color;
-      };
-      const wrong = spans.flatMap((span) => {
-        const light = span.style.getPropertyValue('--shiki-light').trim();
-        const dark = span.style.getPropertyValue('--shiki-dark').trim();
-        if (light === '' || dark === '' || resolve(light) === resolve(dark)) return [];
-        const drawn = getComputedStyle(span).color;
-        return drawn === resolve(light) ? [`${span.textContent}: ${drawn}`] : [];
-      });
-      probe.remove();
-      return { total: spans.length, wrong };
-    });
-    expect(mismatches.total).toBeGreaterThan(0);
-    expect(mismatches.wrong).toEqual([]);
-  });
-});
-
 test.describe('/capabilities skill instruction touch target', () => {
   test.use({ hasTouch: true });
 

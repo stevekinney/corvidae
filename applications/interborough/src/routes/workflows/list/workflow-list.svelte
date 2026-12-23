@@ -325,7 +325,14 @@
       {@render headerActions()}
     </div>
   {:else}
-    <PageHeader title={heading} {headingLevel} description={snapshot} actions={headerActions} />
+    <!-- On a phone one workflow's runs need no note: its breadcrumb is the link to the workflow, and
+         Filter holds Live updates (owner, 2026-12-23). -->
+    <PageHeader
+      title={heading}
+      {headingLevel}
+      {...phoneViewport.current && scopedType !== undefined ? {} : { description: snapshot }}
+      actions={headerActions}
+    />
   {/if}
 
   {#if listGate.disabled}

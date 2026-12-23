@@ -369,9 +369,11 @@
     }
 
     /* The search icon ends the row, and its 44px hit area hangs 6px past its 32px face. The row
-       holds that room itself, so the hit area is whole and never widens the row's scroll width. */
+       holds that room itself, past the bar's end, so the hit area is whole, never widens the row's
+       scroll width, and the painted icon still ends on the edge the page's other controls end on. */
     .cinder-filter-bar__row:has(.cinder-filter-bar__search-button) {
       padding-inline-end: var(--cinder-space-1-5);
+      margin-inline-end: calc(-1 * var(--cinder-space-1-5));
     }
 
     .cinder-filter-bar__chip-trigger,

@@ -396,17 +396,21 @@
   font-size: var(--cinder-text-xs);
 }
 
-.weft-workflows-table__status-note[data-tone='danger'] {
+/* It ends the status's own sentence ("Failed at the agent step"), so it reads as one. */
+.weft-workflows-table__status-step {
+  display: none;
   color: var(--cinder-status-danger-text);
+  font-size: var(--cinder-text-sm);
 }
 
 @container cinder-table not (min-width: 26rem) {
   /* The status words share one slot, so what started each run lines up down the list. */
-  .weft-workflows-table__status > :first-child {
+  .weft-workflows-table__status-words {
     min-inline-size: 5.25rem;
   }
 
-  .weft-workflows-table__status-origin {
+  .weft-workflows-table__status-origin,
+  .weft-workflows-table__status-step {
     display: inline;
   }
 
@@ -418,6 +422,7 @@
   .weft-workflows-table__id-column:not(.weft-workflows-table__id-column--called),
   .weft-workflows-table__id-line,
   .weft-workflows-table__tags,
+  .weft-workflows-table__updated--repeats,
   .weft-workflows-table__revision-column {
     display: none;
   }
