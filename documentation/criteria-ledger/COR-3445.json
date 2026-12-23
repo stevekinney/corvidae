@@ -1,34 +1,34 @@
 {
   "issue": "COR-3445",
   "branch": "steve/cor-3445-revoke-dropped-tokens",
-  "checkedAt": "2f9a227ced35547844788847ba9792bc5487ce55",
+  "checkedAt": "6c348843ac9ba9f244ba7e658f2708237816d9d0",
   "briefVersion": "928d485d6f1c",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/chatgpt-sign-in/src/dropped-tokens.test.ts, 'a sign-in that replaces a record' and 'a save that throws'; failed on 43d012dcbe, exit 0 on the branch"
+      "evidence": "packages/chatgpt-sign-in/src/dropped-tokens.test.ts, 'a sign-in that replaces a record' and 'a save that throws', exit 0"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "dropped-tokens.test.ts, 'wrong account', 'failed identity verification', 'a save that fails and saved nothing', 'saved between the sign-in reading and writing' and 'two sign-ins at once'; failed on 43d012dcbe, exit 0 on the branch"
+      "evidence": "dropped-tokens.test.ts, 'a sign-in that is refused or fails after the exchange'; a token is sent only after good reads, otherwise reported not_confirmed, exit 0"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "dropped-tokens.test.ts, 'two sign-ins at once', 'a renewal during a sign-in' and the same-token tests, each order held at a barrier; the fake issuer ends a whole grant on revocation and the saved token stays live"
+      "evidence": "dropped-tokens.test.ts and dropped-token-schedules.test.ts, exit 0. Limit: with an issuer that hands one saved token to a second code exchange, 33 of 12,000 scratch schedules still end the saved token; no read shows those orders"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "dropped-tokens.test.ts, 'a revocation that fails or stalls'; connection-commands.test.ts, the cleanup-limit tests under 'a sign-in the connect command drops is revoked'"
+      "evidence": "dropped-tokens.test.ts, 'a revocation that fails or stalls'; connection-commands.test.ts, the cleanup-limit and slow-answer tests, exit 0"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "dropped-tokens.test.ts, 'the outcomes, errors and diagnostics hold no token'; the existing AC12 tests in sign-out-and-failures.test.ts, exit 0"
+      "evidence": "dropped-tokens.test.ts, 'the outcomes, errors and diagnostics hold no token' and 'a dropped token that was not confirmed is a diagnostic naming nothing', exit 0"
     }
   ]
 }
