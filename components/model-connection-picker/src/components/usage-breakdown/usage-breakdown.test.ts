@@ -453,6 +453,11 @@ describe('usage breakdown', () => {
     expect(container.textContent.split(note)).toHaveLength(2);
     cleanup();
 
+    for (const usage of [record({ tokens: counts }), record({ charge: charged(paid('1')) })]) {
+      expect(show(usage).container.textContent).toContain(note);
+      cleanup();
+    }
+
     const unknown = show(
       record({
         tokens: { input: { quality: 'unknown' }, output: { quality: 'unknown' } },

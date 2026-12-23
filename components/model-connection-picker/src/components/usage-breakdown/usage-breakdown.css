@@ -31,7 +31,8 @@
     min-inline-size: 0;
   }
 
-  .usage-breakdown__label {
+  /* Two classes, so it beats `Text`'s own weight whichever stylesheet loads first. */
+  .usage-breakdown .usage-breakdown__label {
     font-weight: var(--cinder-font-semibold);
   }
 
