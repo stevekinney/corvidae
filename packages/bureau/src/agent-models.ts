@@ -161,6 +161,16 @@ function ownModel(
   return { provider, model: model.join('/') };
 }
 
+/** Whether the model `agent` itself runs on is one `hides` withholds. */
+export function withholdsOwnModel(
+  hides: HiddenModel,
+  agent: object,
+  descriptors: readonly BackendDescriptor[],
+): boolean {
+  const own = ownModel(agent, descriptors);
+  return own !== null && hides(own);
+}
+
 /**
  * {@link describeAgentModels} for a caller from whom `hides` withholds rows: the answer over the
  * rows they may read, with the agent's own model, when withheld, listed as unavailable. A withheld

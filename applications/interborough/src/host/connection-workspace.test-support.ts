@@ -51,7 +51,10 @@ function streamedAnswer(): string {
 }
 
 /** A shared workspace on a local home: two administrators and one member. */
-export async function sharedWorkspace() {
+export async function sharedWorkspace(
+  /** Files written into the home before the host opens, by path. */
+  files: Readonly<Record<string, string>> = {},
+) {
   const requests: string[] = [];
   /** What each request of the plan's model carried. */
   const sent: string[] = [];
@@ -88,6 +91,9 @@ export async function sharedWorkspace() {
     join(home, 'agents', 'open.md'),
     '---\nname: Open\nmodel: anthropic/sonnet\n---\nAnswer.\n',
   );
+  for (const [path, text] of Object.entries(files)) {
+    await writeFile(join(home, path), text);
+  }
   const directory = new Map<string, WorkspaceMembership>(
     ['admin', 'other-admin', 'bob'].map((actorId) => [
       actorId,

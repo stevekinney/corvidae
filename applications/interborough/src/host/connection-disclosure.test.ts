@@ -93,4 +93,29 @@ describe('a member who may not see the plan', () => {
     expect(workspace.responses()).toBe(0);
     expect(await planId(workspace)).toBeString();
   });
+
+  test('cannot start an agent file that names its model, with a plan connected or not', async () => {
+    const workspace = await sharedWorkspace({
+      'agents/filed.md': '---\nname: Filed\nmodel: chatgpt/gpt-5\n---\nAnswer.\n',
+    });
+    const start = async (actor: string) => {
+      const answered = await workspace.call(actor, 'POST', '/bureau/ag-ui/agents/filed/run', {
+        threadId: 'session-filed',
+        runId: crypto.randomUUID(),
+        messages: [{ id: crypto.randomUUID(), role: 'user', content: 'plan' }],
+        tools: [],
+        context: [],
+        state: {},
+        forwardedProps: {},
+      });
+      return `${answered.status} ${withoutParticulars(answered.text)}`;
+    };
+    const before = await start('bob');
+    expect(before).toContain('THREAD_NOT_FOUND');
+    await workspace.signIn('admin');
+    await waitUntil(() => workspace.host.bureau.agents.find('filed') !== undefined);
+    expect(await start('bob')).toBe(before);
+    expect(await start('other-admin')).toBe(before);
+    expect(await start('admin')).toContain('RUN_STARTED');
+  });
 });

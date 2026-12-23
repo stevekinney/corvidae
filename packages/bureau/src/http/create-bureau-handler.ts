@@ -77,7 +77,7 @@ import {
   defineBureauEventsSubscriptionOperation,
 } from '../bureau-events-operation.ts';
 import { type AgentDefinitions, mediaCapabilitiesOf } from '../agent-catalog.ts';
-import type { HiddenModel } from '../agent-models.ts';
+import { type HiddenModel, withholdsOwnModel } from '../agent-models.ts';
 import { agentExamplesSchema } from '../agent-examples.ts';
 import { readFileAgentBinding } from '../agent-file-catalog.ts';
 import { AGENT_IDENTIFIER_PATTERN } from '../agent-file.ts';
@@ -1206,16 +1206,32 @@ function listedAgentsOf(
  * A tried agent (COR-1911) is in no catalog, so it is not decided here: its name is a way to a
  * chat only in the context it was started with, by its owner, which Bureau checks when the run
  * starts (a name held for no context, another context or another owner is `NOT_FOUND`).
+ *
+ * An agent whose own model is withheld from the caller (`hiddenModels`) is answered as one that
+ * cannot be started, which is what it is while the model is not connected (COR-3235).
  */
 function createStartable(
   bureau: BureauHandlerSource,
   a2aAgents: readonly string[],
-): { readonly includes: (agentName: string, principal: Principal) => boolean } {
+  hiddenModels: BureauHandlerOptions['hiddenModels'],
+): {
+  readonly includes: (agentName: string, principal: Principal) => Promise<boolean>;
+} {
   return {
-    includes: (agentName, principal) =>
-      isTryAgentName(agentName) ||
-      (bureau.agents.find(agentName) !== undefined &&
-        mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents))),
+    includes: async (agentName, principal) => {
+      if (isTryAgentName(agentName)) return true;
+      const agent = bureau.agents.find(agentName);
+      if (
+        agent === undefined ||
+        !mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents))
+      ) {
+        return false;
+      }
+      const hides = await hiddenModels?.(principal);
+      return (
+        hides === undefined || !withholdsOwnModel(hides, agent, bureau.models.catalog().descriptors)
+      );
+    },
   };
 }
 
@@ -1743,7 +1759,7 @@ export function createBureauHandler(
                 mayAccess: host.ownership.mayAccess,
                 ownerOf: (resource) => bureau.ownerOf(resource),
               },
-              createStartable(bureau, options.a2aAgents ?? []),
+              createStartable(bureau, options.a2aAgents ?? [], options.hiddenModels),
               options.agUi,
             ),
             'private-owned',
