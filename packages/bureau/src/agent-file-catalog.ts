@@ -114,7 +114,7 @@ import {
   referenceIdentity,
   renderInstructions,
 } from './agent-reference-documents';
-import { createFileAgentCompactor } from './file-agent-compaction';
+import { bindCompactionToRuns, createFileAgentCompactor } from './file-agent-compaction';
 import { isNamespacedIdentifier } from './namespaced-identifier';
 import { createFileAgentGenerate, ModelPolicyDeniedError } from './file-agent-generate';
 import {
@@ -1514,6 +1514,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
             },
           }),
     }) as AnyRunnableAgent;
+    if (definition.compaction?.enabled === true) bindCompactionToRuns(agent);
     if (definition.limits?.cost !== undefined) {
       fileAgentCostBudgets.set(agent, {
         budget: definition.limits.cost,

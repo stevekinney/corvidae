@@ -74,6 +74,7 @@ import { type ActionEvent, ScorerThresholdBreachedEvent } from './events';
 import { BUREAU_VERSION } from './bureau-version';
 import type { Bureau } from './bureau-types/facade';
 import { BUREAU_PLUGIN_NAME } from './plugins/bureau-plugin';
+import { duringRun } from './model-call-run';
 import { PluginNeedsSetupError } from './plugins/plugin-secret-gate';
 import { settledTaskState } from './task-registry';
 import type { VersionedCatalogSource } from './versioned-catalog';
@@ -1010,7 +1011,10 @@ export function createScorerSampler<D extends AgentDefinitions = AgentDefinition
     try {
       const returned = await raceAgainstAbort(
         // A `RunResult` has no run id, so the scorer is told it (COR-2204).
-        Promise.resolve(entry.judge.score(runResult, scorerSignal, { runId })),
+        // COR-3235 — what it asks a model is asked for the run it scores.
+        Promise.resolve(
+          duringRun(runId, () => entry.judge.score(runResult, scorerSignal, { runId })),
+        ),
         scorerSignal,
       );
       return signal?.aborted ? undefined : readScore(returned);

@@ -12,7 +12,7 @@ import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { afterEach, expect } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { startHost, type Host } from './host.ts';
 
@@ -92,6 +92,7 @@ export async function sharedWorkspace(
     '---\nname: Open\nmodel: anthropic/sonnet\n---\nAnswer.\n',
   );
   for (const [path, text] of Object.entries(files)) {
+    await mkdir(dirname(join(home, path)), { recursive: true });
     await writeFile(join(home, path), text);
   }
   const directory = new Map<string, WorkspaceMembership>(

@@ -103,6 +103,7 @@ import {
   goalTransitionId,
   isTerminalGoalStatus,
 } from './goal-state';
+import { duringRun } from './model-call-run';
 import type { GoalStore } from './goal-store';
 import type { GoalValidatorCatalog } from './goal-validator-catalog';
 import { ownerOrLocal } from './owner-of-record';
@@ -641,28 +642,31 @@ export function createGoalPorts(dependencies: GoalPortsDependencies): GoalWorkfl
       );
     }
 
-    const execution = await executeValidator(
-      resolution.entry.validator,
-      {
-        goalRunId: request.goalRunId,
-        attemptId: request.attemptId,
-        attemptIndex: request.attemptIndex,
-        result: reading.result,
-        history: record.attempts.slice(0, request.attemptIndex).map(toAttemptRecord),
-        // COR-2117: the configuration travels in the request beside the identity, read in the same
-        // load of the record, so a validator is never run with another validator's configuration
-        // when the goal is updated between that load and this check.
-        ...(request.validatorConfiguration === undefined
-          ? {}
-          : { configuration: request.validatorConfiguration }),
-        // COR-2123: a validator that spends (a judge's model call) does it as the goal's owner.
-        principal: ownerOrLocal(record.principal),
-      },
-      // The activity's signal, which Weft aborts when the controller is cancelled
-      // or the try times out; the executor composes it with the validator's own
-      // timeout, so either stops a validator that honors its signal.
-      signal ?? noAbort,
-      { timeoutMs: request.validatorTimeoutMs, runtime },
+    // COR-3235 — what the validator asks a model is asked for the attempt it validates.
+    const execution = await duringRun(attempt.runId, () =>
+      executeValidator(
+        resolution.entry.validator,
+        {
+          goalRunId: request.goalRunId,
+          attemptId: request.attemptId,
+          attemptIndex: request.attemptIndex,
+          result: reading.result,
+          history: record.attempts.slice(0, request.attemptIndex).map(toAttemptRecord),
+          // COR-2117: the configuration travels in the request beside the identity, read in the same
+          // load of the record, so a validator is never run with another validator's configuration
+          // when the goal is updated between that load and this check.
+          ...(request.validatorConfiguration === undefined
+            ? {}
+            : { configuration: request.validatorConfiguration }),
+          // COR-2123: a validator that spends (a judge's model call) does it as the goal's owner.
+          principal: ownerOrLocal(record.principal),
+        },
+        // The activity's signal, which Weft aborts when the controller is cancelled
+        // or the try times out; the executor composes it with the validator's own
+        // timeout, so either stops a validator that honors its signal.
+        signal ?? noAbort,
+        { timeoutMs: request.validatorTimeoutMs, runtime },
+      ),
     );
     const projected = projectValidatorResult({
       identity: resolution.entry.identity,

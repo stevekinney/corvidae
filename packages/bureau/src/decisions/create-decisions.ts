@@ -15,6 +15,7 @@ import type { HiddenModel } from '../agent-models.ts';
 import { canonicalJson } from '../command-ledger.ts';
 import { DecisionMadeEvent } from '../events.ts';
 import { ModelPolicyDeniedError } from '../file-agent-generate.ts';
+import { forCurrentRun } from '../model-call-run.ts';
 import { type BureauModelPolicyOptions, modelPolicyDenialOf } from '../model-policy.ts';
 import { findDecisionRow, type Models, type ModelsOptions } from '../models/create-models.ts';
 import type { SettingsValues } from '../settings/settings-schema.ts';
@@ -352,7 +353,10 @@ export function createDecisions(dependencies: DecisionsDependencies): DecisionsC
     }
     try {
       return {
-        model: llmDecisionModel({ generate: dependencies.models.generate(row), descriptor: row }),
+        model: llmDecisionModel({
+          generate: forCurrentRun(dependencies.models.generate(row)),
+          descriptor: row,
+        }),
         path: 'fallback',
         row,
       };
@@ -411,7 +415,10 @@ export function createDecisions(dependencies: DecisionsDependencies): DecisionsC
       }
       if (row.structuredOutput && !nativeOnly) {
         return {
-          model: llmDecisionModel({ generate: dependencies.models.generate(row), descriptor: row }),
+          model: llmDecisionModel({
+            generate: forCurrentRun(dependencies.models.generate(row)),
+            descriptor: row,
+          }),
           path: 'adapter',
           row,
         };
