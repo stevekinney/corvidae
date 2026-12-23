@@ -10,7 +10,7 @@ import { PostgresStorage } from '@lostgradient/storage-postgres';
 import { spawnPipedWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
-import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
+import { bundleWorkflowCode, DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
 import { closingDevelopmentServer, developmentServerReady } from './diagnostics';
 import {
@@ -351,10 +351,14 @@ async function createHarness(
       return row.receipts.map((entry) => entry.receipt.state);
     },
     async replay() {
-      const workflowsPath = await realpath(join(directory, 'workflow.ts'));
+      // Bundled once: given a path, every replay would bundle the Workflow code again.
+      const workflowBundle = await bundleWorkflowCode({
+        workflowsPath: await realpath(join(directory, 'workflow.ts')),
+        logger: new DefaultLogger('ERROR'),
+      });
       for (const run of runs) {
         const history = await handle(run).fetchHistory();
-        await Worker.runReplayHistory({ workflowsPath }, history, run.workflowId);
+        await Worker.runReplayHistory({ workflowBundle }, history, run.workflowId);
       }
     },
     async close() {

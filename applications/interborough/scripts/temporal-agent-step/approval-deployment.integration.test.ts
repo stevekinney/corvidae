@@ -16,7 +16,10 @@ const scenarios = ['decisions', 'recovery'] as const;
 /** Each scenario process's exit code and diagnostics, in the order of `scenarios`. */
 const outcomes: ({ exitCode: number | null } & ReturnType<typeof temporalDiagnostics>)[] = [];
 
-/** Install the example outside the workspace once, then run each scenario in its own Node process. */
+/**
+ * Install the example outside the workspace once, then run the scenarios at the same time, each in
+ * its own Node process with its own server, provider, task queue and budget scope.
+ */
 async function deploy() {
   // Throws without a database: these scenarios fail rather than skip.
   await using database = await createPostgresTestServer();
@@ -41,15 +44,19 @@ async function deploy() {
       scenarios.map((name) => join(import.meta.dir, `approval-${name}-verification.ts`)),
     );
     try {
-      for (const entry of bundle.files) {
-        const result = await runWithHangGuard([node, '--trace-deprecation', entry, folder], {
-          env: { ...Bun.env, EXAMPLE_POSTGRES_URL: database.url },
-        });
-        outcomes.push({
-          exitCode: result.exitCode,
-          ...temporalDiagnostics(result.stderr.toString()),
-        });
-      }
+      // Both settle before the bundle is removed, so one that throws cannot cut the other short.
+      const processes = await Promise.allSettled(
+        bundle.files.map(async (entry, index) => {
+          const result = await runWithHangGuard([node, '--trace-deprecation', entry, folder], {
+            env: { ...Bun.env, EXAMPLE_POSTGRES_URL: database.url },
+          });
+          outcomes[index] = {
+            exitCode: result.exitCode,
+            ...temporalDiagnostics(result.stderr.toString()),
+          };
+        }),
+      );
+      for (const settled of processes) if (settled.status === 'rejected') throw settled.reason;
     } finally {
       await rm(bundle.directory, { recursive: true, force: true });
     }

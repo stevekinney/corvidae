@@ -4,11 +4,15 @@ import { WorkflowFailedError } from '@temporalio/client';
 
 import { verifyApproval, type Run } from './approval-verification';
 
+/** The case under way. The cases run one after another, so a failure belongs to it. */
+let current = 'startup';
+
 await verifyApproval('recovery', async (harness) => {
   const { provider } = harness;
   let worker = harness.startWorker();
 
   async function approve(label: string, arrange: (run: Run) => void = () => {}) {
+    current = label;
     const run = await harness.start(label);
     arrange(run);
     const { approvalId, revision, actionDigest } = await harness.openApproval(run);
@@ -125,4 +129,7 @@ await verifyApproval('recovery', async (harness) => {
   assert.deepEqual(await harness.reservation(canceled), ['reserved', 'uncertain']);
   assert.equal(await harness.allocated(), '60');
   assert.equal(provider.effects.size, 1);
+  current = 'replay';
+}).catch((error: unknown) => {
+  throw new Error(`The "${current}" case of the recovery scenario failed.`, { cause: error });
 });
