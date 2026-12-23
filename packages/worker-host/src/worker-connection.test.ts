@@ -75,8 +75,9 @@ function memoryCredentialStore() {
       return structuredClone(entries.get(key));
     },
     async write(key: string, value: unknown, revision: string | undefined) {
-      if (entries.get(key)?.revision !== revision)
-        return { ok: false as const, reason: 'conflict' };
+      if (entries.get(key)?.revision !== revision) {
+        return { ok: false as const, reason: 'conflict' as const };
+      }
       revisions += 1;
       const next = String(revisions);
       entries.set(key, { value: structuredClone(value), revision: next });
@@ -324,16 +325,17 @@ describe('a permitted Activity', () => {
   test('uses the request and arguments as they were when run was called', async () => {
     const alpha = await installation('alpha');
     const held = alpha.gate.at('credential', 1);
-    const request = alpha.request() as { model: string; tools: string[] };
+    const tools = ['search'];
+    const request = { ...alpha.request(), tools };
     const input = { prompt: 'hello' };
-    const result = alpha.module.run(request as WorkerConnectionRequest, input, alpha.context);
+    const result = alpha.module.run(request, input, alpha.context);
     await reached(held, result);
     request.model = 'model-two';
-    request.tools.push('shell');
+    tools.push('shell');
     input.prompt = 'changed';
     held.release();
 
-    expect((await result).status).toBe('completed');
+    expect(await result).toMatchObject({ status: 'completed' });
     expect(alpha.calls[0]).toMatchObject({
       model: 'model-one',
       tools: ['search'],
@@ -649,7 +651,7 @@ describe('a sent request that fails', () => {
       // Only the person's new explicit selection re-arms the connection.
       await alpha.policy.select(alpha.planId);
       alpha.state.respond = async () => ({ text: 'again' });
-      expect((await alpha.run()).status).toBe('completed');
+      expect(await alpha.run()).toMatchObject({ status: 'completed' });
     },
   );
 
@@ -707,10 +709,8 @@ describe('summaries', () => {
   test('name only approved and eligible connections, with no credential read', async () => {
     const alpha = await installation('alpha');
     const bravo = await installation('bravo');
-    expect((await alpha.module.summaries()).map((summary) => summary.reference.id)).toEqual([
-      'plan-alpha',
-      'key-alpha',
-    ]);
+    const approved = await alpha.module.summaries();
+    expect(approved.map((summary) => summary.reference.id)).toEqual(['plan-alpha', 'key-alpha']);
 
     reconnect(alpha, { revision: 2 });
     alpha.state.grants = [...alpha.state.grants, bravo.planGrant];
