@@ -14,7 +14,7 @@ import { createConnectionRegistry } from '@lostgradient/model-connections/sign-i
 import { describe, expect, test } from 'bun:test';
 
 import type { ChatgptPlan } from './chatgpt-plan.ts';
-import { createHostConnections, PLAN_NOT_FOR_THIS_RUN } from './connection-host.ts';
+import { createHostConnections } from './connection-host.ts';
 import { PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 
 type RunContributors = Awaited<ReturnType<Bureau['contributorsOf']>>;
@@ -210,7 +210,7 @@ describe('a run in a workspace with members', () => {
   test('says why only to an owner who may use the plan', async () => {
     const shared = await home();
     const why = () => shared.connections.planOptions.refusalMessage!(RUN);
-    expect(await why()).toBe(PLAN_NOT_FOR_THIS_RUN);
+    expect(await why()).toContain('can’t be used for this run');
     shared.run.owner = 'team:carol';
     expect(await why()).toBeUndefined();
   });

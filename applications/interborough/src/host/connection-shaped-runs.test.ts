@@ -8,8 +8,10 @@ import { createToolbox } from 'armorer';
 import { describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
-import { PLAN_NOT_FOR_THIS_RUN } from './connection-host.ts';
 import { sharedWorkspace } from './connection-workspace.test-support.ts';
+
+/** What a refusal says when it is about who shaped the run, not the sign-in or the plan's limit. */
+const NOT_FOR_THIS_RUN = /can’t be used for this run/u;
 
 type Workspace = Awaited<ReturnType<typeof sharedWorkspace>>;
 
@@ -88,7 +90,7 @@ describe('a run someone else shaped', () => {
     expect(workspace.responses(), ended).toBe(0);
     // What a call of the plan for that run throws, which is the run's failure.
     const refused = await rejectionOf(planCall(workspace, runId));
-    expect(refused).toMatchObject({ message: PLAN_NOT_FOR_THIS_RUN });
+    expect(refused).toMatchObject({ message: expect.stringMatching(NOT_FOR_THIS_RUN) });
     expect(workspace.responses()).toBe(0);
   });
 
@@ -123,7 +125,7 @@ describe('a run someone else shaped', () => {
 
     expect(workspace.responses(), ended).toBe(1);
     const refused = await rejectionOf(planCall(workspace, ran['taskId'] as string));
-    expect(refused).toMatchObject({ message: PLAN_NOT_FOR_THIS_RUN });
+    expect(refused).toMatchObject({ message: expect.stringMatching(NOT_FOR_THIS_RUN) });
   });
 
   test('tells its owner in the chat, and what to do', async () => {
@@ -136,7 +138,7 @@ describe('a run someone else shaped', () => {
 
     expect(workspace.responses(), answer).toBe(0);
     expect(answer).toContain('RUN_ERROR');
-    expect(answer).toContain(PLAN_NOT_FOR_THIS_RUN);
+    expect(answer).toMatch(NOT_FOR_THIS_RUN);
   });
 
   // The engine relay is the deployment operator's, and a workspace that authenticates has none.

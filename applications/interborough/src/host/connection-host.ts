@@ -55,7 +55,7 @@ export type HostConnectionsOptions = {
 };
 
 /** What the run of someone who may use the plan says when the run itself may not. */
-export const PLAN_NOT_FOR_THIS_RUN =
+const PLAN_NOT_FOR_THIS_RUN =
   'The ChatGPT plan can’t be used for this run, because of how it was started or changed. Start it as a new chat of your own, or choose another model.';
 
 /** A plan that reads as signed out: what a runtime that cannot say whose work it is gets. */
