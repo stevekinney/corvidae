@@ -1161,7 +1161,7 @@
                   <Segment value={choice.value} disabled={choice.disabled}>{choice.label}</Segment>
                 {/each}
               </SegmentedControl>
-              <p class="ib-hook-editor__plain">
+              <p class="ib-hook-editor__hint">
                 {isNew
                   ? remote
                     ? copy.action.chooseRemote
@@ -1413,6 +1413,7 @@
      grows only as it wraps. */
   :global(.ib-hook-url) {
     min-block-size: 0;
+    padding-block: var(--cinder-space-1-5);
     resize: none;
   }
 
@@ -1556,6 +1557,11 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
+  }
+
+  /* A line under a control is set as the fields' own descriptions are. */
+  .ib-hook-editor__hint {
+    font-size: var(--cinder-text-xs);
   }
 
   .ib-hook-editor__alert-title {

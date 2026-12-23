@@ -240,6 +240,7 @@
           schema={choice.configuration}
           value={form.configuration}
           hosted
+          size="md"
           disabled={locked || busy}
           issues={form.configurationIssues}
           noFieldsText={copy.checkConfigurationNone}

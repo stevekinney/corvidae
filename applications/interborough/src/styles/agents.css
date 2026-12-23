@@ -161,9 +161,11 @@
   font-family: var(--cinder-font-mono);
 }
 
+/* The name says who the agent is, so its identifier is quieter than it, inside a bold title too. */
 .ib-agent-id {
   color: var(--cinder-text-muted);
   font-family: var(--cinder-font-mono);
+  font-weight: var(--cinder-font-normal);
   font-size: var(--cinder-text-sm);
 }
 

@@ -18,7 +18,7 @@
    * banner after the restart.
    */
   import { Banner, Button } from '@lostgradient/cinder';
-  import { RotateCw, TriangleAlert } from '@lucide/svelte';
+  import { ChevronRight, RotateCw, TriangleAlert } from '@lucide/svelte';
 
   import { RESTART_COPY } from '~/src/application/copy/restart.ts';
   import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
@@ -196,7 +196,13 @@
     {:else if collapsedLayout}
       <div class="weft-settings-restart__disclosure" data-testid="settings-restart-summary">
         <details bind:open={detailsOpen}>
-          <summary>{copy.title(labels.length)}</summary>
+          <summary>
+            <ChevronRight
+              class="weft-settings-restart__chevron"
+              aria-hidden="true"
+              size={14}
+            />{copy.title(labels.length)}
+          </summary>
           <p>{@render message()}</p>
         </details>
         <div class="weft-settings-restart__actions">{@render actions()}</div>
@@ -261,10 +267,24 @@
 
   .weft-settings-restart__disclosure summary {
     position: relative;
-    align-content: center;
+    display: flex;
+    gap: var(--cinder-space-1-5);
+    align-items: center;
+    list-style: none;
     min-block-size: var(--cinder-space-6);
     cursor: pointer;
     font-weight: var(--cinder-font-semibold);
+  }
+
+  .weft-settings-restart__disclosure summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .weft-settings-restart__disclosure
+    details[open]
+    > summary
+    > :global(.weft-settings-restart__chevron) {
+    transform: rotate(90deg);
   }
 
   @media (pointer: coarse) {

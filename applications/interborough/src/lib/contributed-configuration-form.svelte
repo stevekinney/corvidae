@@ -44,6 +44,8 @@
      * input do: it is then a group, not a `<form>` of its own, and its groups draw no borders.
      */
     hosted?: boolean;
+    /** The size of its controls (`SchemaForm`'s `size`): `md` beside full-size fields. */
+    size?: 'sm' | 'md';
     /**
      * Whether the draft the form shows at mount is reported once, so an untouched form saves what
      * it displays. A step's input turns it off: a step is given its starting input when it is
@@ -81,6 +83,7 @@
     value,
     onChange,
     hosted = false,
+    size,
     reportInitialDraft = true,
     variant = 'default',
     disabled = false,
@@ -154,6 +157,7 @@
         jsonEditable={false}
         submitVisible={false}
         {hosted}
+        {...size === undefined ? {} : { size }}
         {variant}
         {disabled}
         {issues}

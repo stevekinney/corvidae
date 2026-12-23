@@ -4,8 +4,8 @@
  * kind first: `Workflow, Chat with an agent, Assistant, Every day at 3:00 AM (9:00 AM UTC),
  * Last run Oct 29`. A reason the schedule will not start comes straight after the kind and the
  * cadence comes after it, so when the line is too long for its row the cadence is what is cut,
- * never the reason. On a phone the status moves to line two beside the kind, and a third line says
- * the reason, what happened last, and the cadence last, wrapping instead of being cut.
+ * never the reason. On a phone the status moves to line two beside the cadence, and the lines under
+ * them say the reason, or the next run when nothing stops it, then what happened last.
  *
  * Three things keep a schedule from starting, and the row says the first that applies: its
  * workflow's file cannot load, its workflow was deleted, or no model provider is connected and an
@@ -205,6 +205,10 @@ function missedOf(
 
 /** What a schedule whose agent needs a model says while no provider is connected. */
 const PROVIDER_REASON: RowSegment = [{ text: 'won’t run until a provider is connected' }];
+/** The same reason as a phone says it, on a line of its own. */
+const PHONE_PROVIDER_REASON: RowSegment = [
+  { text: 'Won’t run until a provider is connected', tone: 'warning' },
+];
 
 function nextText(
   schedule: ScheduleSummary,
@@ -329,9 +333,9 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
       case 'cannot-load':
         return [{ text: `${blocker.label} can’t load`, tone: 'danger' }];
       case 'deleted':
-        return [{ text: `${blocker.workflowType} was deleted` }];
+        return [{ text: `${blocker.workflowType} was deleted`, tone: 'danger' }];
       case 'provider':
-        return PROVIDER_REASON;
+        return PHONE_PROVIDER_REASON;
     }
   });
   // The count of missed runs is the status's qualifier, so the lines never say it again.

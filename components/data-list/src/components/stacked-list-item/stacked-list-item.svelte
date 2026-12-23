@@ -48,7 +48,6 @@
     title,
     badge,
     titleLines = 2,
-    compactTimeBeforeTitle = false,
     tooltip,
     time,
     description,
@@ -161,8 +160,8 @@
   // Line two's text: on a phone the compact form when the row has one, else `meta`. Only one is
   // drawn, so line two is read once.
   const lineMeta = $derived(phone && metaCompact !== undefined ? metaCompact : meta);
-  // Under `wrapMeta` a phone row reads line two as one run of text (the dot, the word, then the
-  // meta), so a wrapped line returns to the row's leading edge. The status is drawn once, either in
+  // Under `wrapMeta` a phone row's line two is the status, then the meta beside it when it fits and
+  // whole on the line below when it doesn't, on the row's leading edge. The status is drawn once, either in
   // its column or at the start of line two, never both: a second copy would be a second image with
   // the same name to a screen reader and a second match to a text query. The script decides, from
   // the same row width as the phone form, and the stylesheet keys line two's span on the class this
@@ -291,7 +290,6 @@
     wrapMeta && 'cinder-stacked-list-item--wrap-meta',
     statusInline && 'cinder-stacked-list-item--status-inline',
     isLines && `cinder-stacked-list-item--status-${statusPlacement}`,
-    compactTimeBeforeTitle && 'cinder-stacked-list-item--compact-time-before-title',
     linkHref !== undefined && 'cinder-stacked-list-item--linked',
     hasSingleAction && 'cinder-stacked-list-item--single-action',
     actionsAsMenu && 'cinder-stacked-list-item--collapsed-actions',

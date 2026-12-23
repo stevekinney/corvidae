@@ -968,7 +968,7 @@ test.describe('the Hooks list on a coarse-pointer phone', () => {
 });
 
 // R10-01 and R10-02 on the narrowest phones, measured: the status word whole, the Plugin badge just
-// after the name it marks, and the time broken only between its day and its clock.
+// after the name it marks, and the time beside the status and not on the name's line.
 for (const width of [320, 375] as const) {
   test(`[default-hooks] at ${width} pixels each status word is whole and each Plugin badge sits just after its name`, async ({
     page,
@@ -1017,47 +1017,12 @@ for (const width of [320, 375] as const) {
         });
         expect(whole, `${id}: the status word is whole`).toBe(true);
       }
-      for (const part of await row.locator('.cinder-stacked-list-item__time-part').all()) {
-        const { lines } = await textLines(part);
-        expect(lines, `${id}: a day or a clock is never broken`).toBe(1);
-      }
-      // The time gives way before the name: its column is no wider than its widest line, the day
-      // or the clock, so the name keeps the rest of line one. A hook row on a phone no wider than
-      // 375px (`compactTimeBeforeTitle`) puts the time on a line of its own above the name instead,
-      // where nothing shares its line: the day and the clock then sit on one line, and the time is
-      // no wider than the two of them together.
-      const time = row.locator('.cinder-stacked-list-item__time-text');
-      if ((await time.count()) > 0) {
-        const measured = await time.evaluate((text) => {
-          const parts = [...text.querySelectorAll('.cinder-stacked-list-item__time-part')].map(
-            (part) => part.getBoundingClientRect(),
-          );
-          const widest = Math.max(...parts.map((box) => box.width));
-          const box = text.getBoundingClientRect();
-          const title = text
-            .closest('.cinder-stacked-list-item')
-            ?.querySelector('.cinder-stacked-list-item__title')
-            ?.getBoundingClientRect();
-          return {
-            above: title !== undefined && box.bottom <= title.top + 0.5,
-            spare: box.width - widest,
-            overhang: box.width - parts.reduce((sum, part) => sum + part.width, 0),
-            oneLine: parts.every((part) => Math.abs(part.top - (parts[0]?.top ?? 0)) < 1),
-          };
-        });
-        if (measured.above) {
-          expect(measured.oneLine, `${id}: a time above the name is one line`).toBe(true);
-          expect(
-            measured.overhang,
-            `${id}: the time is no wider than its day and clock`,
-          ).toBeLessThanOrEqual(8);
-        } else {
-          expect(
-            measured.spare,
-            `${id}: the time is no wider than its widest line`,
-          ).toBeLessThanOrEqual(1);
-        }
-      }
+      // A phone says the time beside the word it belongs to, so nothing shares the name's line but
+      // the badge and the switch.
+      await expect(
+        row.locator('.cinder-stacked-list-item__time'),
+        `${id}: no time on the name's line`,
+      ).toHaveCount(0);
       const badge = row.getByTestId('hook-plugin-badge');
       if ((await badge.count()) === 0) continue;
       const titleBox = row.locator('.cinder-stacked-list-item__title');

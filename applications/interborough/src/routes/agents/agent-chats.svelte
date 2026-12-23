@@ -97,11 +97,10 @@
 
   const copy = AGENT_PAGE_COPY.chats;
   const PAGE_SIZE = 20;
-  // The session store cuts a chat's title at 80 characters and its latest message at 120 with no
-  // mark (`packages/operative/src/session/create-session-store.ts`), so a value that long was cut
-  // and the row ends it in an ellipsis rather than mid-word.
+  // The session store cuts a chat's title at 80 characters with no mark
+  // (`packages/operative/src/session/create-session-store.ts`), so a title that long was cut and the
+  // row ends it in an ellipsis rather than mid-word. The store ends a cut message in one itself.
   const STORED_TITLE_LIMIT = 80;
-  const STORED_PREVIEW_LIMIT = 120;
 
   /**
    * `text` with an ellipsis when it is as long as the store keeps, so a cut value never looks whole.
@@ -319,9 +318,7 @@
                   </time>
                 {/if}
               {/snippet}
-              {#snippet meta()}<span class="ib-agent-chats__line"
-                  >{endCutText(row.snippet, STORED_PREVIEW_LIMIT)}</span
-                >{/snippet}
+              {#snippet meta()}<span class="ib-agent-chats__line">{row.snippet}</span>{/snippet}
             </StackedListItem>
           {/snippet}
         </DataList>

@@ -335,10 +335,10 @@ describe('a schedule that is a workflow file’s trigger', () => {
     // The reason is plain words in the line's own style: no slug in monospace, no red.
     expect(row.lineTwo[1]).toEqual([{ text: 'Release notes can’t load' }]);
     expect(row.next.tone).toBeUndefined();
-    // A phone says both reasons on its third line, the workflow first, and the cadence last.
+    // A phone says both reasons under the status, the workflow first.
     expect(row.phoneLineThree).toEqual([
       [{ text: 'Release notes can’t load', tone: 'danger' }],
-      [{ text: 'won’t run until a provider is connected' }],
+      [{ text: 'Won’t run until a provider is connected', tone: 'warning' }],
     ]);
   });
 });

@@ -103,19 +103,19 @@ for (const width of WIDTHS) {
         'normal',
       );
     } else {
-      // A phone says each fact on a line of its own: the cadence, the workflow, then the provider.
+      // A phone puts the cadence beside the status, then each reason on a line of its own.
       const facts = refund.getByTestId('schedule-line-three').locator('.ib-schedule-fact');
-      await expect(facts.filter({ hasText: /^Mondays at/ })).toHaveCount(1);
+      await expect(refund.locator('.cinder-stacked-list-item__meta')).toHaveText(/^\s*Mondays at/);
       await expect(facts.filter({ hasText: 'Order refund can’t load' })).toHaveCount(1);
       await expect(
-        facts.filter({ hasText: 'won’t run until a provider is connected' }),
+        facts.filter({ hasText: 'Won’t run until a provider is connected' }),
       ).toHaveCount(1);
       // Rows are at least 44px tall.
       for (const row of await words.all()) {
         const box = await row.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
-      // The next run leads the third line and is never broken ("Next Fri Nov / 6, 11:00 AM",
+      // The next run is a line of its own and is never broken ("Next Fri Nov / 6, 11:00 AM",
       // COR-2181); a title keeps line one to itself, so it is never squeezed into two lines.
       for (const next of await main.getByTestId('schedule-next').all()) {
         const { lines } = await textLines(next);

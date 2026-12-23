@@ -460,15 +460,21 @@ describe('on a phone', () => {
     expect(refund?.dataset['statusKey']).toBe('active');
     expect(refund?.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
 
-    // Each fact is a line of its own: the workflow and agent open it, with no "Workflow" before
-    // them, and the next run is a line after them with no comma between.
+    // The cadence sits beside the status, and what matters next is on a line of its own under them.
+    const cadence = (row: HTMLElement | undefined): string =>
+      (row?.querySelector('.cinder-stacked-list-item__meta')?.textContent ?? '')
+        .replaceAll(/\s+/g, ' ')
+        .trim();
+    expect(cadence(daily)).toMatch(/^every day at /);
+    expect(cadence(refund)).toMatch(/^Mondays at /);
+    // A workflow file words its own cadence, so its schedule says "every Friday" (row 10x).
+    expect(cadence(release)).toMatch(/^every Friday at /);
     const facts = (row: HTMLElement): string[] =>
       [...row.querySelectorAll('.ib-schedule-fact')].map((fact) =>
         (fact.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
       );
-    expect(facts(daily as HTMLElement)[0]).toBe('Chat with an agent');
-    expect(facts(daily as HTMLElement)[1]).toBe('Assistant');
-    expect(facts(daily as HTMLElement)[2]).toMatch(/^Next /);
+    // What it runs and as whom is on its page and in the tooltip, not another line of the list.
+    expect(facts(daily as HTMLElement).join(' ')).not.toContain('Chat with an agent');
     for (const row of rows(container)) {
       for (const fact of facts(row)) expect(fact).not.toMatch(/,$/);
     }
@@ -485,25 +491,18 @@ describe('on a phone', () => {
         ...(row?.querySelectorAll('[data-testid="schedule-line-three"] .ib-schedule-fact') ?? []),
       ].map((fact) => (fact.textContent ?? '').replaceAll(/\s+/g, ' ').trim());
     // The missed count is the status's qualifier alone, so no line repeats it.
-    expect(third(daily)).toHaveLength(2);
+    expect(third(daily)).toHaveLength(1);
     expect(third(daily)[0]).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM)$/);
-    expect(third(daily)[1]).toMatch(/^every day at /);
     expect((daily as HTMLElement).textContent).not.toContain('Missed 4 times');
-    expect(third(refund)[0]).toMatch(/^Next /);
-    expect(third(refund).slice(1, 3)).toEqual([
-      expect.stringMatching(/^Mondays at /),
+    // A schedule that will not start says why, and never a next run it will not keep.
+    expect(third(refund)).toEqual([
       'Order refund can’t load',
+      'Won’t run until a provider is connected',
     ]);
-    expect(third(refund)[3]).toBe('won’t run until a provider is connected');
-    // A workflow file words its own cadence, so its schedule says "every Friday" (row 10x).
     expect(third(release)).toEqual([
       expect.stringMatching(/^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/),
-      expect.stringMatching(/^every Friday at /),
       expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}/),
     ]);
-    expect(third(inbox)).toEqual([
-      expect.stringMatching(/^every day at /),
-      expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}$/),
-    ]);
+    expect(third(inbox)).toEqual([expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}$/)]);
   });
 });

@@ -18,10 +18,12 @@
 
   /* The row hairlines are inset to meet the row's text, which left them short of the list's edge
    * on the left and unequal on the right. At every width the rule runs the list's full width and
-   * only the text keeps its inset. */
+   * only the text keeps its inset. A group header's rule is one of them, so a grouped list never
+   * mixes two lengths. */
   .cinder-edge-to-edge-list
     :is(.cinder-data-list, .cinder-data-list-group__items)
-    > .cinder-stacked-list-item::after {
+    > .cinder-stacked-list-item::after,
+  .cinder-edge-to-edge-list .cinder-data-list-group__header.cinder-group-label--ruled::after {
     inset-inline: 0;
   }
 }

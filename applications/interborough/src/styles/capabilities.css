@@ -31,9 +31,10 @@
   flex-grow: 1;
 }
 
-/* ListDetail scrolls each pane inside this height. Its divider separates the panes. */
+/* ListDetail scrolls each pane inside this height. Its divider separates the panes. The frame ends
+ * at the page's own end space: 14.25rem is the bar, the header, the tabs and that space. */
 .ib-capabilities__frame {
-  block-size: max(28rem, calc(100dvh - 18rem));
+  block-size: max(28rem, calc(100dvh - 14.25rem));
   min-inline-size: 0;
   overflow: hidden;
 }
