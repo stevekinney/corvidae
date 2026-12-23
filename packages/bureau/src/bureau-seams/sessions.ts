@@ -421,6 +421,8 @@ export function createSessions<D extends AgentDefinitions>(
       throw new Error(`The durable workflow of run "${runId}" was not purged and is still stored`);
     }
     await durable.checkpointStore.clear(runId);
+    // COR-3422: the record of who shaped the run goes with its workflow.
+    await core.runContributors.forget(runId);
   }
 
   /** The statuses after which a durable workflow no longer changes. */

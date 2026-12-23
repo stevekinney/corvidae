@@ -919,6 +919,7 @@ export function createWorkflowTools(host: WorkflowToolHost): Record<string, Tool
       const result = await calling.workflows.signal(input.name, input.payload ?? null, {
         signalId: input.signalId,
         owner: calling.owner,
+        origin: { kind: 'agent-run' as const, runId: calling.runId, agentId: calling.agent },
         maySignalRun: async (runId) => {
           const identity = await host.runIdentity(runId);
           return identity.owner === calling.owner;

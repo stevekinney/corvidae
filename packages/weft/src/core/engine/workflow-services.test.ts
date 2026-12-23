@@ -1061,7 +1061,8 @@ describe('ctx.services — scheduled workflow (engine.schedule)', () => {
     expect(resolverCalls).toBeGreaterThanOrEqual(1);
     expect(resolverContext[0]).toEqual({
       launchOptions: expect.objectContaining({ id: expect.any(String) }),
-      schedule: { id: 'scheduled-services', occurrence: description.nextFireAt },
+      // A launch carries the revision of the schedule it fired from.
+      schedule: { id: 'scheduled-services', revision: 1, occurrence: description.nextFireAt },
     });
     expect(results).toEqual(['from-resolver']);
     await engine[Symbol.asyncDispose]();
@@ -1106,7 +1107,7 @@ describe('ctx.services — scheduled workflow (engine.schedule)', () => {
 
       await tickEngine(firstEngine, clock, occurrence);
       await flush();
-      expect(liveScheduleContexts).toEqual([{ id: scheduleId, occurrence }]);
+      expect(liveScheduleContexts).toEqual([{ id: scheduleId, revision: 1, occurrence }]);
       await firstEngine[Symbol.asyncDispose]();
 
       const recoveredScheduleContexts: unknown[] = [];
@@ -1180,6 +1181,7 @@ describe('ctx.services — scheduled workflow (engine.schedule)', () => {
     });
     expect(liveScheduleContexts[1]).toEqual({
       id: 'scheduled-queue-drain-recovery-schedule',
+      revision: 1,
       occurrence: queuedOccurrence,
     });
     await firstEngine[Symbol.asyncDispose]();

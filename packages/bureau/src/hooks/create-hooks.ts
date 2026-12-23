@@ -106,7 +106,7 @@ import type { HookDeliveryFailedEvent, HookDeliveryGaveUpEvent } from '../events
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record.ts';
 import type { BureauNotifications } from '../notifications/notification-types.ts';
 import { NOTIFICATION_FIELD_LIMITS } from '../notifications/notification-types.ts';
-import type { BureauWorkflows } from '../workflow-runtime.ts';
+import type { BureauWorkflows, WorkflowRuntime } from '../workflow-runtime.ts';
 import type { BureauEventEnvelope } from '../bureau-event-feed.ts';
 import { BUREAU_EVENT_CATALOG, type BureauEventOrigin } from '../bureau-event-catalog.ts';
 import {
@@ -510,6 +510,11 @@ export interface HooksDependencies {
   readonly workflows?:
     | (() => Pick<BureauWorkflows, 'start' | 'assertStartable' | 'findStart'> | undefined)
     | undefined;
+  /**
+   * COR-3422 — how a `start-workflow` action starts its instance, so it records the hook's editor
+   * and no starter. A Bureau always supplies it; a composition without it keeps no record.
+   */
+  readonly startFromHook?: (() => WorkflowRuntime['startFromHook'] | undefined) | undefined;
   /** The Bureau's notifications, read when needed. */
   readonly notifications?: (() => Pick<BureauNotifications, 'create'> | undefined) | undefined;
   /**
@@ -615,6 +620,7 @@ function deliveryViewOf(record: HookDeliveryRecord): HookDelivery {
   const {
     version: _version,
     workspaceAuthority: _authority,
+    definitionEditor: _editor,
     leaseUntil: _lease,
     revision: _revision,
     ...delivery
@@ -1428,14 +1434,19 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
           throw new HookActionError(message, purged === 'IdempotencyKeyPurgedError');
         }
         try {
-          const started = await workflows.start(work.workflowId, {
+          const startOptions = {
             input: work.input,
             owner: context.owner,
-            surface: 'api',
+            surface: 'api' as const,
             idempotencyKey: key,
             // Marks the instance as a hook's, so the events of its runs start nothing (see `dispatch`).
             tags: [hookOriginTag(context.hookId)],
-          });
+          };
+          const startFromHook = dependencies.startFromHook?.();
+          const started =
+            startFromHook === undefined
+              ? await workflows.start(work.workflowId, startOptions)
+              : await startFromHook(work.workflowId, startOptions, context.definitionEditor);
           return { runId: started.runId };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -1547,6 +1558,8 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     workspace: dependencies.workspace,
     engine,
     actions: actionRunner,
+    // A read of the hooks this composition answers, which this runs after.
+    editorOfHook: (hookId, revision) => editorOfHook(hookId, revision),
     store,
     secrets,
     keys: dependencies.keys,
@@ -2486,17 +2499,19 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
     engine.track(work);
   }
 
+  async function editorOfHook(hookId: string, revision?: number): Promise<DefinitionEditor> {
+    const stored = await store.getHook(hookId);
+    if (stored === undefined) return UNKNOWN_EDITOR;
+    const { record } = stored;
+    if (revision !== undefined && revision !== record.revision) return UNKNOWN_EDITOR;
+    // Only its plugin writes what a default hook does.
+    if (record.declaredBy !== undefined) return DEPLOYMENT_EDITOR;
+    return (await editors.read(editorKeyOf(hookId), hookDigest(record))) ?? UNKNOWN_EDITOR;
+  }
+
   return {
     hooks,
-    async editorOf(hookId, revision) {
-      const stored = await store.getHook(hookId);
-      if (stored === undefined) return UNKNOWN_EDITOR;
-      const { record } = stored;
-      if (revision !== undefined && revision !== record.revision) return UNKNOWN_EDITOR;
-      // Only its plugin writes what a default hook does.
-      if (record.declaredBy !== undefined) return DEPLOYMENT_EDITOR;
-      return (await editors.read(editorKeyOf(hookId), hookDigest(record))) ?? UNKNOWN_EDITOR;
-    },
+    editorOf: editorOfHook,
     dispatch,
     async resume() {
       // Opened first, so an event published while the held ones are dispatched is not held behind them.
