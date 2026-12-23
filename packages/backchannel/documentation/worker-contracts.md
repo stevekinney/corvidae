@@ -159,7 +159,7 @@ These are refused anywhere in a field: a URL (`://`), a run of 40 or more token 
 
 Inside other text, a shape is refused only where a token or a path starts:
 
-- A token starts at the start of the field or after any character that is not a letter or a digit, so `task-queue` holds no `sk-` key. A prefix alone is ordinary there (`keys/pk-import`), so what follows it must look like a key: an AWS key identifier is `AKIA` or `ASIA` and 16 capitals or digits; `eyJ` starts a run of 16 or more; `sk`, `pk` and `rk` are followed by a digit and by a part of 12 or more letters and digits; a GitHub or GitLab prefix is followed by 16 or more characters, and a Slack one by 10 or more with a digit.
+- A token starts at the start of the field or after any character that is not a letter or a digit, so `task-queue` holds no `sk-` key. A prefix alone is ordinary there (`keys/pk-import`), so what follows it must look like a key: an AWS key identifier is `AKIA` or `ASIA` and 16 capitals or digits; `eyJ` starts a part, between `-` or `_`, of 16 or more; `sk`, `pk` and `rk` are followed by a digit and by a part of 12 or more letters and digits; a GitHub or GitLab prefix is followed by 16 or more characters, and a Slack one by 10 or more with a digit.
 - `Bearer`, `Basic` or `Token` must be followed by at least six credential characters that include a digit, so `access token model` is accepted.
 - A path starts after a space or one of `=` `:` `,` `;` `|` `(` `[` `{` `<` or a quotation mark, and is `/` followed by a name, `~/`, `~name/`, `./`, `../` or a drive letter and `/`. So `task-queue/orders.v2` and `orders / payments` are accepted.
 
