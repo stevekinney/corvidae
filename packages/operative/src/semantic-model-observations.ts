@@ -260,8 +260,9 @@ function hasFinalUsage(error: unknown): boolean {
   const stop = own(error, 'stop');
   if (typeof stop === 'string') {
     if (stop === 'no-terminal-signal' || stop === 'provider-error') return false;
-    // An unrecognized stop with no value of the provider's is a response that stated none.
-    return stop !== 'unrecognized' || own(error, 'rawStop') !== undefined;
+    // With no value of the provider's, the response stated no stop: a refusal is read from the
+    // message, and a whole response can omit its reason.
+    return own(error, 'rawStop') !== undefined;
   }
   // The output-limit errors of the OpenAI and OpenRouter adapters name their finish reason instead.
   if (own(error, 'finishReason') === 'length') return true;

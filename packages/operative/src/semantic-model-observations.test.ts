@@ -718,6 +718,17 @@ describe('failed and canceled calls', () => {
       }),
     },
     {
+      // A refusal is read from the message, so a stream can carry one and be cut off.
+      situation: 'a refusal whose response stated no stop reason',
+      error: new ProviderStopError({
+        provider: 'openai',
+        stop: 'refusal',
+        rawStop: undefined,
+        usage: partial,
+        toolCallCount: 0,
+      }),
+    },
+    {
       situation: 'a contract error that billed nothing it could say',
       error: new ProviderContractError({
         provider: 'openai',
@@ -946,7 +957,7 @@ describe('failed and canceled calls', () => {
         throw new ProviderStopError({
           provider: 'anthropic',
           stop,
-          rawStop: undefined,
+          rawStop: 'vendor-value',
           usage: partial,
           toolCallCount: 0,
         });
