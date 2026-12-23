@@ -130,6 +130,18 @@ export function headersFor(configuration: StaticHostConfiguration, pathname: str
   return headers;
 }
 
+/**
+ * The `_headers` file for `/assets/*`, the only paths Cloudflare serves without running the Worker
+ * (`run_worker_first` in `wrangler.jsonc`). It carries the headers the Worker would have set, so a
+ * `static-host.json` header rule must cover all of `/assets/` or none of it.
+ */
+export function assetHeadersFile(configuration: StaticHostConfiguration): string {
+  const headers = headersFor(configuration, '/assets/file');
+  return ['/assets/*', ...[...headers].map(([name, value]) => `  ${name}: ${value}`), ''].join(
+    '\n',
+  );
+}
+
 /** Resolve a legacy redirect before asking the static host for an asset. */
 export function staticRedirect(
   configuration: StaticHostConfiguration,
