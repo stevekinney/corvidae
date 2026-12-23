@@ -14,8 +14,9 @@ type SharedHtmlAttributes = WithoutDataAttributes<Omit<HTMLAttributes<HTMLElemen
 type PaginationMode =
   | {
       buildHref?: undefined;
-      previousHref?: undefined;
-      nextHref?: undefined;
+      // `never`, not `undefined`: passing either, even as `undefined`, selects cursor links.
+      previousHref?: never;
+      nextHref?: never;
       /** Total number of pages. Omit when only previous/next availability is known. Required with `buildHref`. */
       totalPages?: number;
       /**

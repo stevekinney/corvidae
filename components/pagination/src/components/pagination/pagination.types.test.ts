@@ -15,6 +15,7 @@ const accepted: PaginationProps[] = [
   { ...numbered, currentPage: 2, totalCount: 30, countLabel: (count) => `${count} posts` },
   previous,
   next,
+  { previousHref: undefined, nextHref: undefined },
   { ...previous, ...next, currentPage: 2, totalPages: 3 },
   { ...next, totalCount: 30, countLabel: (count) => `${count} runs` },
   { totalPages: 3, hasPreviousPage: true, hasNextPage: true, onPrevious: call, onNext: call },
@@ -47,6 +48,11 @@ const nextHasPrevious: PaginationProps = { ...next, hasPreviousPage: true };
 // @ts-expect-error a next cursor link takes no hasNextPage.
 const nextHasNext: PaginationProps = { ...next, hasNextPage: true };
 
+// @ts-expect-error a cursor link with no URL is still a cursor link, so it takes no hasNextPage.
+const emptyPreviousHasNext: PaginationProps = { previousHref: undefined, hasNextPage: true };
+// @ts-expect-error a cursor link with no URL is still a cursor link, so it takes no hasPreviousPage.
+const emptyNextHasPrevious: PaginationProps = { nextHref: undefined, hasPreviousPage: true };
+
 // @ts-expect-error page links and a previous cursor link are different modes.
 const numberedAndPrevious: PaginationProps = { ...numbered, ...previous };
 // @ts-expect-error page links and a next cursor link are different modes.
@@ -55,7 +61,7 @@ const numberedAndNext: PaginationProps = { ...numbered, ...next };
 const numberedWithoutTotal: PaginationProps = { buildHref };
 
 test('Pagination modes are mutually exclusive', () => {
-  expect(accepted).toHaveLength(7);
+  expect(accepted).toHaveLength(8);
   expect([
     numberedPreviousCall,
     numberedNextCall,
@@ -69,8 +75,10 @@ test('Pagination modes are mutually exclusive', () => {
     nextNextCall,
     nextHasPrevious,
     nextHasNext,
+    emptyPreviousHasNext,
+    emptyNextHasPrevious,
     numberedAndPrevious,
     numberedAndNext,
     numberedWithoutTotal,
-  ]).toHaveLength(15);
+  ]).toHaveLength(17);
 });
