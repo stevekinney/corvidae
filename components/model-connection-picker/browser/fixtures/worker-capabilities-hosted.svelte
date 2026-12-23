@@ -37,7 +37,7 @@
       status: 'offline',
       location: { kind: 'hosted' },
       lastSeenAt,
-      actions: [{ id: 'restart', label: 'Restart', disabledReason: 'Your plan is paused.' }],
+      actions: [{ id: 'restart', label: 'Restart', disabledReason: 'Your plan is paused' }],
     },
     {
       id: 'env-revoked',

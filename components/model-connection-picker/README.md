@@ -16,7 +16,7 @@ Leave out `onSelect` for a read-only view, and `onAction` to draw no actions. A 
 
 ## Workers
 
-`@lostgradient/model-connection-picker/workers` presents Workers: identifier, status, where work runs, last seen, capabilities, whether new work may go there, and the actions the host permits. It performs nothing. The host maps its own records to `WorkerPresentation`, owns `selectedWorkerId` and confirms each action.
+`@lostgradient/model-connection-picker/workers` presents Workers: name, status and whether new work may go there, where work runs, last seen, capabilities, and the actions the host permits. A Worker's identifier is shown only when another listed Worker has the same name; it is always in the accessible names. The list performs nothing. The host maps its own records to `WorkerPresentation`, owns `selectedWorkerId` and confirms each action.
 
 ```svelte
 <WorkerList
@@ -28,7 +28,32 @@ Leave out `onSelect` for a read-only view, and `onAction` to draw no actions. A 
 />
 ```
 
-Only a connected, eligible Worker can be chosen. A read-only or revoked Worker draws no control.
+Only a connected Worker with `eligibility: { kind: 'eligible' }` can be chosen. A read-only or revoked Worker draws no control. A status the list does not recognize is treated as `unknown`.
+
+Worker identifiers must be unique in the list: rendering throws when two share one. Action identifiers must be unique within their Worker, or a focused button cannot be held to its action.
+
+## Pending actions
+
+The list does not announce that an action is under way. The host says so, with `disabledReason` on the action and its own live region:
+
+```svelte
+<script lang="ts">
+  let pending = $state<string>();
+  const shown = $derived(
+    workers.map((worker) =>
+      worker.id !== pending
+        ? worker
+        : {
+            ...worker,
+            actions: worker.actions?.map((action) => ({ ...action, disabledReason: 'Draining' })),
+          },
+    ),
+  );
+</script>
+
+<p role="status">{pending === undefined ? '' : `Draining ${pending}`}</p>
+<WorkerList label="Workers" workers={shown} onAction={(workerId) => (pending = workerId)} />
+```
 
 ## Commands
 

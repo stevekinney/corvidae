@@ -5,10 +5,26 @@
     min-inline-size: 0;
   }
 
-  /* Names come from Workers, so a long unbroken one wraps instead of widening the list. */
-  .worker-list__text {
-    display: block;
+  /* The pieces of a line are set apart by space, and wrap onto more lines when they must. */
+  .worker-list__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--cinder-space-3);
     min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* Names come from Workers, so a long unbroken one wraps instead of widening the list. */
+  .worker-list__name,
+  .worker-list__piece {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The list takes focus when the row that held it goes away. */
+  .worker-list [tabindex='-1']:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 }

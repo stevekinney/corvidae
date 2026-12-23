@@ -1,15 +1,20 @@
 /// <reference lib="dom" />
 /**
- * COR-3237: two consumers of one Worker list, an installed health view and a hosted environment
- * view. happy-dom performs no layout and no native button keyboard handling, so widths and key
- * presses are checked here.
+ * COR-3237: one Worker list in an installed health view and a hosted environment view. happy-dom
+ * performs no layout and no native button keyboard handling, so widths, clamping and key presses
+ * are checked here.
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
-const consumers = ['worker-capabilities-installed', 'worker-capabilities-hosted'] as const;
+const consumers = [
+  'worker-capabilities-installed',
+  'worker-capabilities-hosted',
+  'worker-capabilities-access',
+  'worker-capabilities-empty',
+] as const;
 
 function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -45,53 +50,76 @@ for (const consumer of consumers) {
   }
 }
 
-test('worker capabilities keep a pending action on its Worker across a reorder', async ({
-  page,
-}) => {
+test('worker capabilities keep a button on its Worker across a reorder', async ({ page }) => {
+  await open(page, 'worker-capabilities-installed');
+  const held = await page
+    .getByRole('button', { name: 'Drain, Reports worker, wrk-91cc' })
+    .elementHandle();
+  // Dispatched, so nothing but the order changes between holding the button and pressing it.
+  await page.getByRole('button', { name: 'Reorder' }).dispatchEvent('click');
+  await held.click();
+  await page.getByRole('button', { name: 'Confirm drain wrk-91cc' }).click();
+  await expect(page.getByTestId('events')).toHaveText(
+    'action wrk-91cc drain; confirm drain wrk-91cc',
+  );
+});
+
+test('worker capabilities never turn a focused button into another action', async ({ page }) => {
   await open(page, 'worker-capabilities-installed');
   await page.getByRole('button', { name: 'Drain, Reports worker, wrk-91cc' }).focus();
+  await page.getByRole('button', { name: 'Change actions' }).dispatchEvent('click');
+
+  await expect(page.locator('[data-worker="wrk-91cc"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Reorder' }).click();
-  await page.getByRole('button', { name: 'Confirm drain wrk-91cc' }).click();
-  await expect(page.getByTestId('events')).toHaveText('confirm drain wrk-91cc');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('events')).toHaveText('');
 });
 
 test('worker capabilities choose only a connected, eligible Worker by keyboard', async ({
   page,
 }) => {
   await open(page, 'worker-capabilities-installed');
-  await expect(page.getByRole('button', { name: /^Use for new work/u })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Use for new work/u })).toHaveCount(1);
 
-  const choice = page.getByRole('button', { name: 'Use for new work, Reports worker, wrk-7f3a' });
-  await choice.focus();
+  await page.getByRole('button', { name: 'Use for new work, Reports worker, wrk-91cc' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('events')).toHaveText('select wrk-7f3a');
-  await expect(choice).toBeFocused();
-  await expect(choice).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('events')).toHaveText('select wrk-91cc');
+  const chosen = page.getByRole('button', { name: 'Chosen, Reports worker, wrk-91cc' });
+  await expect(chosen).toBeFocused();
+  await expect(chosen).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('events')).toHaveText('select wrk-7f3a');
+  await expect(page.getByTestId('events')).toHaveText('select wrk-91cc');
 });
 
-test('worker capabilities give read-only and revoked rows nothing to reach', async ({ page }) => {
-  await open(page, 'worker-capabilities-installed');
-  for (const id of ['wrk-locked', 'wrk-revoked']) {
-    const row = page.locator(`[data-worker="${id}"]`);
-    await expect(row.locator('button, a[href], input, [tabindex]')).toHaveCount(0);
+test('worker capabilities give read-only and revoked rows nothing that changes them', async ({
+  page,
+}) => {
+  await open(page, 'worker-capabilities-access');
+  const rows = page.locator('[data-worker="wrk-locked"], [data-worker="wrk-revoked"]');
+  for (const row of await rows.all()) {
     await row.click();
+    await page.keyboard.press('Enter');
   }
-  // Tab through everything the page offers and press Enter only on what belongs to those rows.
+
+  // Press Enter on whatever Tab reaches in those rows, so a control there would be recorded.
   const controls = await page.locator('button').count();
+  await page.locator('body').click({ position: { x: 0, y: 0 } });
   for (let index = 0; index < controls; index += 1) {
     await page.keyboard.press('Tab');
     const owner = await page.evaluate(
       () => document.activeElement?.closest('[data-worker]')?.getAttribute('data-worker') ?? null,
     );
-    expect(['wrk-locked', 'wrk-revoked']).not.toContain(owner);
+    if (owner === 'wrk-locked' || owner === 'wrk-revoked') await page.keyboard.press('Enter');
   }
   await expect(page.getByTestId('events')).toHaveText('');
+
+  // The same keys do record where a change is permitted.
+  await page.getByRole('button', { name: 'Forget, Nightly worker, wrk-offline' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('events')).toHaveText('action wrk-offline forget');
 });
 
-test('worker capabilities contain an untrusted name', async ({ page }) => {
+test('worker capabilities contain an untrusted name in two lines', async ({ page }) => {
   await resizeAndSettle(page, { width: 320, height: 900 });
   await open(page, 'worker-capabilities-installed');
   const row = page.locator('[data-worker^="wrk-long-"]');
@@ -103,12 +131,19 @@ test('worker capabilities contain an untrusted name', async ({ page }) => {
     expect(bounds!.x).toBeGreaterThanOrEqual(list!.x);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(list!.x + list!.width + 1);
   }
+
+  const name = row.locator('[data-cinder-clamp]');
+  const clamped = await name.boundingBox();
+  await row.getByRole('button', { name: 'Show more' }).click();
+  const whole = await row.locator('.worker-list__name > div').first().boundingBox();
+  expect(whole!.height).toBeGreaterThan(clamped!.height);
 });
 
 test('worker capabilities hosted view offers only what that viewer may do', async ({ page }) => {
   await open(page, 'worker-capabilities-hosted');
   await expect(page.getByRole('button', { name: /^Use for new work/u })).toHaveCount(0);
   await expect(page.locator('.worker-list button')).toHaveCount(2);
+  await expect(page.locator('[data-worker-disabled-reason]')).toHaveText('Your plan is paused');
 
   await page.getByRole('button', { name: 'Restart, Paused environment, env-off' }).focus();
   await page.keyboard.press('Enter');
@@ -117,4 +152,11 @@ test('worker capabilities hosted view offers only what that viewer may do', asyn
   await page.getByRole('button', { name: 'Restart, Environment, env-3b2e' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('events')).toHaveText('restart env-3b2e');
+});
+
+test('worker capabilities say when no worker is connected', async ({ page }) => {
+  await open(page, 'worker-capabilities-empty');
+  await expect(page.getByRole('heading', { name: 'No workers connected' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a worker' }).click();
+  await expect(page.getByTestId('events')).toHaveText('add');
 });

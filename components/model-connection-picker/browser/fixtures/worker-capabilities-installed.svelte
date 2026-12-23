@@ -6,7 +6,8 @@
   } from '@lostgradient/model-connection-picker/workers';
 
   // The installed health view: a person looking after their own Workers, who may change them.
-  // Every Worker here is made up.
+  // Every Worker here is made up. Four rows, so one capture holds a chosen Worker, two of one
+  // name, a disabled action with its reason and an untrusted long name.
   const lastSeenAt = Date.UTC(2026, 0, 12, 9, 41);
   const drain = { id: 'drain', label: 'Drain' };
 
@@ -40,69 +41,39 @@
       status: 'draining',
       location: { kind: 'own-server' },
       lastSeenAt,
-      actions: [{ id: 'resume', label: 'Resume' }],
-    },
-    {
-      id: 'wrk-offline',
-      name: 'Nightly worker',
-      status: 'offline',
-      location: { kind: 'own-server' },
-      lastSeenAt,
-      actions: [{ id: 'forget', label: 'Forget' }],
-    },
-    {
-      id: 'wrk-stale',
-      name: 'Laptop worker',
-      status: 'stale',
-      location: { kind: 'this-computer' },
-      lastSeenAt,
-      actions: [drain],
-    },
-    {
-      id: 'wrk-unknown',
-      name: 'New worker',
-      status: 'unknown',
-      location: { kind: 'unknown' },
-    },
-    {
-      id: 'wrk-revoked',
-      name: 'Retired worker',
-      status: 'revoked',
-      location: { kind: 'own-server' },
-      lastSeenAt,
-      actions: [{ id: 'forget', label: 'Forget' }],
-    },
-    {
-      id: 'wrk-locked',
-      name: 'Shared worker',
-      status: 'connected',
-      eligibility: { kind: 'eligible' },
-      location: { kind: 'hosted' },
-      lastSeenAt,
-      readOnly: true,
-      actions: [drain],
+      actions: [{ id: 'resume', label: 'Resume', disabledReason: 'Your plan is paused' }],
     },
     {
       id: 'wrk-long-0f8e2d6c4b9a41b7a5e3c1d09f7b5a3c2e1d0f9a8b7c6d5e',
       // Markup, a right-to-left override (U+202E) and a name with nowhere to break.
-      name: `<b>Deploy</b> ${String.fromCodePoint(0x202e)}gnp.exe ${'very'.repeat(12)}longworkername`,
+      name: `<b>Deploy</b> ${String.fromCodePoint(0x202e)}gnp.exe ${'very'.repeat(24)}longworkername`,
       status: 'connected',
-      eligibility: { kind: 'ineligible', reason: 'It is running as much as it can.' },
+      eligibility: { kind: 'ineligible', reason: 'Running as much as it can' },
       location: { kind: 'own-server', label: 'arackwithaverylongnamethathasnowheretobreakatall' },
       lastSeenAt,
       capabilities: [{ id: 'deploy', label: 'Deploy' }],
     },
   ]);
 
-  let selected = $state<string>();
+  let selected = $state('wrk-7f3a');
   let pending = $state<string>();
   let events = $state<string[]>([]);
+
+  /** What a live update does: one Worker's actions change under the person looking at them. */
+  function changeActions() {
+    workers = workers.map((worker) =>
+      worker.id === 'wrk-91cc'
+        ? { ...worker, actions: [{ id: 'forget', label: 'Forget' }] }
+        : worker,
+    );
+  }
 </script>
 
 <Container maxWidth="narrow" padded={false}>
   <Button variant="secondary" size="sm" onclick={() => (workers = workers.toReversed())}>
     Reorder
   </Button>
+  <Button variant="secondary" size="sm" onclick={changeActions}>Change actions</Button>
   <WorkerList
     label="Workers"
     {workers}
@@ -113,6 +84,7 @@
     }}
     onAction={(workerId, actionId) => {
       pending = `${actionId} ${workerId}`;
+      events = [...events, `action ${workerId} ${actionId}`];
     }}
   />
   <!-- The application's confirmation: it holds the identifier it was given, not a position. -->
