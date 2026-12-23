@@ -358,6 +358,11 @@ interface ChatContributorStore {
   ): Promise<void>;
   /** Everyone who shaped the chat of that incarnation, or that they are not fully known. */
   contributorsOf(chatId: string, incarnation: string): Promise<RunContributors>;
+  /**
+   * Whether the chat was opened by {@link open} for first words it does not hold yet, by people
+   * who are all known: it has not been sealed by a save.
+   */
+  opened(chatId: string): Promise<boolean>;
   /** As {@link contributorsOf}, or `undefined` for a chat that nothing was ever recorded for. */
   recorded(chatId: string, incarnation: string): Promise<RunContributors | undefined>;
   /** Removes the record with the chat it describes. Never rejects. */
@@ -828,6 +833,16 @@ export function createRunContributorStore(
       } catch (error) {
         report('Could not read who shaped a chat; it reads as not fully known.', error);
         return NOT_KNOWN;
+      }
+    },
+    async opened(chatId) {
+      try {
+        if (await behind(chatKeyOf(chatId))) return false;
+        const text = await store.get(chatKeyOf(chatId));
+        return text !== null && parseChatContributors(text)?.state === 'pending';
+      } catch (error) {
+        report('Could not read who shaped a chat; it reads as not fully known.', error);
+        return false;
       }
     },
     async recorded(chatId, incarnation) {

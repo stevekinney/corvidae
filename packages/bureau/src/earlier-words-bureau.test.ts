@@ -261,6 +261,24 @@ describe('a schedule run by hand', () => {
     expect(await press(ALICE)).toEqual({ run: known(ALICE, BOB), chat: known(ALICE, BOB) });
   });
 
+  it('has no earlier words while its own new chat is not saved yet', async () => {
+    const { agents, gates, release } = held();
+    const world = await start({ overrides: { agents } });
+    const summary = await world.bureau.schedules.create(
+      { agentName: 'writer', input: 'wait', spec: '1h' },
+      { actor: { principal: ALICE } },
+    );
+    const fired = await world.bureau.schedules.runNow(summary!.id, {
+      actor: { principal: ALICE },
+    });
+    if (fired?.outcome !== 'started') throw new Error('the run did not start');
+    await waitUntil(() => gates.length === 1);
+
+    expect(await world.bureau.contributorsOfContext(fired.workflowId)).toEqual(known());
+    release();
+    expect(await ended(world, fired.workflowId)).toMatchObject({ run: known(ALICE) });
+  });
+
   it('is not fully known when nobody in particular asked', async () => {
     const { press } = await scheduled();
     expect(await press()).toEqual({ run: UNKNOWN, chat: UNKNOWN });
