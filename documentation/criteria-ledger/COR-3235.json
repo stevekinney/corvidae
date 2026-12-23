@@ -1,24 +1,24 @@
 {
   "issue": "COR-3235",
   "branch": "steve/cor-3235-connection-sharing",
-  "checkedAt": "88cb6ab8bf0b1732fb388330331b7b80d0a3d7c6",
+  "checkedAt": "779f2fe07f8a2443239cdc4e7adb91ac5c1334c5",
   "briefVersion": "40aa27ae4043",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts and the workspace conformance case. Residual differences are listed in the pull request."
+      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, workspace-conformance.slow.test.ts"
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "Removal and expiry after preflight are covered, but an administrator's schedule edit spends the holder's plan."
+      "status": "met-on-branch",
+      "evidence": "connection-dispatch.test.ts, connection-shaped-runs.test.ts (the second administrator attack receives no plan request), relayed-changes.test.ts, run-contributors-unknown.test.ts, expiry and removal in connection-access.test.ts"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Zero counts for denied cells, no plan request while a caller without access reads, caller re-checked before writes and answers, canary scan in connection-access.test.ts."
+      "evidence": "denied cells count no provider fetch, refresh or write (connection-access.test.ts); refused runs send no plan request (connection-shaped-runs.test.ts); workspace-lifetime.test.ts and scopes.svelte.test.ts for session changes"
     }
   ]
 }
