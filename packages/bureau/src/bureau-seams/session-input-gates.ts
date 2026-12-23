@@ -6,6 +6,7 @@
  */
 import type { AgentDefinitions } from '../agent-catalog';
 import type { BureauCore, SteeringCursor } from './core';
+import { chatIncarnationFrom } from '../run-contributors';
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import { Conversation } from 'conversationalist';
 import type { DurableRunDeps, SessionInputGate } from '@lostgradient/operative';
@@ -172,7 +173,7 @@ export function createSessionInputGates<D extends AgentDefinitions>(
           sessionId,
           await core.runContributors.recordedContribution(runId),
           incarnation,
-          async () => (await runtime.sessionStore?.load(sessionId))?.incarnation,
+          chatIncarnationFrom(runtime.sessionStore, sessionId),
         );
       },
       onError: (error) =>

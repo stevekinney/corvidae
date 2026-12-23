@@ -259,6 +259,7 @@ import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './
 import type { CodeAgentOverrides } from './code-agent-overrides';
 import {
   combineContributions,
+  chatIncarnationFrom,
   createRunContributorStore,
   type Contribution,
   type RunContributors,
@@ -1668,8 +1669,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   // COR-3422 — who shaped each run, for Bureau's own reads only. The reads of the agents' editors
   // arrive with the agent catalog, built below.
   const runContributors = createRunContributorStore(runtime.kv, diagnose);
-  const incarnationOfChat = (sessionId: string) => async (): Promise<string | undefined> =>
-    (await runtime.sessionStore?.load(sessionId))?.incarnation;
+  const incarnationOfChat = (sessionId: string) =>
+    chatIncarnationFrom(runtime.sessionStore, sessionId);
   let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;
   let editorsOfHash: CodeAgentOverrides['editorsOfHash'] = async () => undefined;
   const agentContributors = createAgentContributors({

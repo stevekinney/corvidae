@@ -46,7 +46,7 @@ import {
 import { type AnyToolbox, createToolbox } from 'armorer';
 import { Conversation, getOwn, type Message } from 'conversationalist';
 import { ownerOrLocal } from '../owner-of-record';
-import { combineContributions } from '../run-contributors';
+import { chatIncarnationFrom, combineContributions } from '../run-contributors';
 import { definitionUseOf } from '../run-definition-contributors';
 
 /** The callables session regeneration reads from elsewhere in `constructBureau`. */
@@ -269,7 +269,7 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
         ? undefined
         : await core.runContributors.recordedContribution(through.runId),
       session.incarnation,
-      async () => (await sessions.load(sessionId))?.incarnation,
+      chatIncarnationFrom(sessions, sessionId),
     );
     // After the write above, so the model is never asked for a request aborted during it.
     if (wasAborted(signal)) {

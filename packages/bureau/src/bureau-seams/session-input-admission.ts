@@ -18,6 +18,7 @@ import {
   snapshotPayload,
 } from '@lostgradient/operative';
 import type { BureauCore, SteeringCursor } from './core';
+import { chatIncarnationFrom } from '../run-contributors';
 import {
   BureauError,
   BureauShuttingDownError,
@@ -170,7 +171,7 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
         sessionId,
         undefined,
         undefined,
-        async () => (await runtime.sessionStore?.load(sessionId))?.incarnation,
+        chatIncarnationFrom(runtime.sessionStore, sessionId),
       );
       if ((await requireSessionRunId(sessionId)) !== runId) {
         throw new BureauError(`Session ${sessionId} has no active run`, 'NOT_FOUND');

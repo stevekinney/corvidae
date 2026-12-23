@@ -305,14 +305,29 @@ function openingChat(people: Contribution, generation: number): StoredChatContri
 const UNRECORDED_CHAT: StoredChatContributors = { state: 'unknown', generation: 0 };
 
 /** The incarnation the chat has now, or `undefined` when there is no such chat. */
-export type ChatIncarnation = () => Promise<string | undefined>;
+type ChatIncarnation = () => Promise<string | undefined>;
+
+/** Reads the incarnation of chat `chatId` from `sessions`, which a host may not have. */
+export function chatIncarnationFrom(
+  sessions:
+    | {
+        load(id: string): Promise<{ readonly incarnation?: string | undefined } | null | undefined>;
+      }
+    | undefined,
+  chatId: string,
+): ChatIncarnation {
+  return async () => {
+    const session = await sessions?.load(chatId);
+    return session?.incarnation;
+  };
+}
 
 /**
  * Everyone who shaped each chat (COR-3235). Someone is added before anything of theirs is in the
  * chat's history, and nobody is ever taken off. Every write here rejects when the chat could be left
  * reading as complete without whom it adds.
  */
-export interface ChatContributorStore {
+interface ChatContributorStore {
   /** Before the first words of a chat that has none. */
   open(chatId: string, people: Contribution, current: ChatIncarnation): Promise<void>;
   /** After the save that made the chat: its opened record is now that incarnation's. */

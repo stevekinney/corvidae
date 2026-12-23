@@ -37,7 +37,7 @@ import {
   savedRunnerState,
 } from '../external-runner-agent';
 import { describeDefinitionDrift } from '../agent-definition-pin';
-import { combineContributions } from '../run-contributors';
+import { chatIncarnationFrom, combineContributions } from '../run-contributors';
 import { definitionUseOf } from '../run-definition-contributors';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
@@ -231,6 +231,17 @@ export interface RunCreationPeers {
   readonly releaseTerminalRunReviewState: (runId: string) => void;
   /** Runs and clears a run's registered stream listeners. */
   readonly disposeRegisteredStreamListeners: (listeners: Array<() => void>) => void;
+}
+
+/** A chat as one read of it found it. */
+interface ChatAsRead {
+  readonly incarnation?: string | undefined;
+  readonly conversationHistory: { readonly ids: readonly unknown[] };
+}
+
+/** Whether a chat holds any message yet. */
+function hasWords(chat: ChatAsRead | null | undefined): boolean {
+  return (chat?.conversationHistory.ids.length ?? 0) > 0;
 }
 
 /**
@@ -834,6 +845,44 @@ export function createRunCreation<D extends AgentDefinitions>(
   }
 
   /**
+   * COR-3235 — everyone on the run joins the chat before the save puts their words in it. A chat
+   * with no words yet is opened, and sealed once the save has given it its incarnation.
+   * `beforeSave` is the chat read before the save; `duringSave` sees it inside the save's update.
+   */
+  async function joinChatBeforeSave(
+    runId: string,
+    sessionId: string,
+    beforeSave: ChatAsRead | null | undefined,
+  ): Promise<{
+    duringSave: (current: ChatAsRead | null | undefined) => void;
+    afterSave: (saved: { readonly incarnation: string } | undefined) => Promise<void>;
+  }> {
+    const chatHadWords = hasWords(beforeSave);
+    if (runtime.sessionStore !== undefined) {
+      const people = await core.runContributors.recordedContribution(runId);
+      const current = chatIncarnationFrom(runtime.sessionStore, sessionId);
+      await (chatHadWords
+        ? core.runContributors.chats.add(sessionId, people, beforeSave?.incarnation, current)
+        : core.runContributors.chats.open(sessionId, people, current));
+    }
+    // Whether the save made the chat's first words, so this start seals the record it opened.
+    let madeFirstWords = false;
+    return {
+      duringSave: (current) => {
+        madeFirstWords = !chatHadWords && !hasWords(current);
+        // The people were recorded for the chat read before the save, not one made since.
+        if (beforeSave && current && current.incarnation !== beforeSave.incarnation) {
+          throw new BureauError('The session was replaced while the run started.', 'CONFLICT');
+        }
+      },
+      afterSave: async (saved) => {
+        if (!madeFirstWords || saved === undefined) return;
+        await core.runContributors.chats.seal(sessionId, saved.incarnation);
+      },
+    };
+  }
+
+  /**
    * COR-3422 — the record goes with a run that never was. A reserved id is retried under the same
    * name, and its retry adds to the record instead.
    */
@@ -1120,18 +1169,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       // and the editors of the definition it was resolved from. It is recorded before the session
       // names the run, so no storage is awaited between the run's promotion and its start.
       await recordRunContributors(runId, sessionId, agentName, sessionAgent, takenUp);
-      // COR-3235 — everyone on the run joins the chat before the save puts their words in it. A
-      // chat with no words yet is opened, and sealed once the save has given it its incarnation.
-      const chatHadWords = (session?.conversationHistory.ids.length ?? 0) > 0;
-      const chatIncarnation = async () =>
-        (await runtime.sessionStore?.load(sessionId))?.incarnation;
-      if (runtime.sessionStore !== undefined) {
-        const people = await core.runContributors.recordedContribution(runId);
-        await (chatHadWords
-          ? core.runContributors.chats.add(sessionId, people, session?.incarnation, chatIncarnation)
-          : core.runContributors.chats.open(sessionId, people, chatIncarnation));
-      }
-      let savedOntoNoWords = false;
+      const chatJoin = await joinChatBeforeSave(runId, sessionId, session);
       const sessionMetadata = () => ({
         lastRunId: runId,
         ordinaryRunId: ordinaryRunProvenance(taskOrigin, agentName, runId),
@@ -1209,11 +1247,7 @@ export function createRunCreation<D extends AgentDefinitions>(
         // COR-2437 — a continuation's own judgment, decided inside the same atomic update.
         (current) => {
           request.startGuard?.(current);
-          savedOntoNoWords = (current?.conversationHistory.ids.length ?? 0) === 0;
-          // COR-3235 — the people were recorded for the chat read above, not one made since.
-          if (session && current && current.incarnation !== session.incarnation) {
-            throw new BureauError('The session was replaced while the run started.', 'CONFLICT');
-          }
+          chatJoin.duringSave(current);
           if (request.reservation === undefined || current === undefined) return;
           const fence = current.metadata['reservedStartFence'];
           if (
@@ -1223,9 +1257,7 @@ export function createRunCreation<D extends AgentDefinitions>(
             throw new BureauError('Reserved session was superseded', 'CONFLICT');
         },
       );
-      if (!chatHadWords && savedOntoNoWords && savedAsRunning !== undefined) {
-        await core.runContributors.chats.seal(sessionId, savedAsRunning.incarnation);
-      }
+      await chatJoin.afterSave(savedAsRunning);
       if (request.reservation !== undefined) await ledgerClaim?.assertCurrent();
       notifySessionSaved(request, runId, savedAsRunning);
 
