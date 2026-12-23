@@ -248,6 +248,7 @@
 .weft-send-tab__result {
   margin: 0;
   padding: var(--cinder-density-pad-block) var(--cinder-space-3);
+  border: 1px solid var(--cinder-border-strong);
   border-radius: var(--cinder-radius-md);
   background: var(--cinder-surface-inset);
   font-family: var(--cinder-font-mono);

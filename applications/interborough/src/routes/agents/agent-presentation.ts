@@ -61,39 +61,49 @@ export function chatCountText(usage: AgentChatUsage | undefined): string {
 export type AgentStatusLine = {
   /** The dot's tone, or `null` for a line with no dot. */
   readonly tone: 'warning' | 'info' | 'neutral' | null;
-  /** "Waiting on you, 3 chats", "Unavailable, 1 chat", "No chats yet" or "3 chats". */
+  /** "Waiting on you, 3 chats started by you", "No chats yet" or "No chats started by you". */
   readonly text: string;
 };
 
 /**
  * The status line under an agent's description (board PageAgent, rows 38b, 39c and 39o): what its
- * chats are doing, in the tone of the dot beside it, then how many chats it has. A chat that waits
+ * chats are doing, in the tone of the dot beside it, then how many the person started. A chat that waits
  * on the person comes first, then one that is running. An agent a disabled plugin ships is
  * unavailable whatever its chats are doing. An agent with no chats says so alone, and one whose
  * chats are all at rest has only its count, with no dot. `undefined` while the chats are not
- * `known`.
+ * `known`. `othersStarted` says a goal or a schedule started a chat with it, so an agent the person
+ * has started none with is not said to have no chats at all.
  */
 export function agentStatusLine(
   usage: AgentChatUsage | undefined,
-  options: { readonly known: boolean; readonly unavailable: boolean },
+  options: {
+    readonly known: boolean;
+    readonly unavailable: boolean;
+    readonly othersStarted?: boolean;
+  },
 ): AgentStatusLine | undefined {
   const words = AGENT_PAGE_COPY.header;
   const count = usage?.count ?? 0;
   if (options.unavailable) {
     const text = options.known
-      ? words.status(words.unavailable, AGENTS_COPY.chatCount(count))
+      ? words.status(words.unavailable, words.chatsStarted(count))
       : words.unavailable;
     return { tone: 'neutral', text };
   }
   if (!options.known) return undefined;
-  if (usage === undefined || count === 0) return { tone: null, text: words.noChats };
+  if (usage === undefined || count === 0) {
+    return {
+      tone: null,
+      text: options.othersStarted === true ? words.chatsStarted(0) : words.noChats,
+    };
+  }
   if (usage.waiting > 0) {
-    return { tone: 'warning', text: words.status(words.waiting, AGENTS_COPY.chatCount(count)) };
+    return { tone: 'warning', text: words.status(words.waiting, words.chatsStarted(count)) };
   }
   if (usage.running > 0) {
-    return { tone: 'info', text: words.status(words.running, AGENTS_COPY.chatCount(count)) };
+    return { tone: 'info', text: words.status(words.running, words.chatsStarted(count)) };
   }
-  return { tone: null, text: AGENTS_COPY.chatCount(count) };
+  return { tone: null, text: words.chatsStarted(count) };
 }
 
 /**
@@ -186,5 +196,5 @@ export function copiedFromNotice(
  */
 export function referenceSizeText(bytes: number | undefined): string | undefined {
   if (bytes === undefined) return undefined;
-  return formatBytes(bytes).replace('.0 ', ' ');
+  return formatBytes(bytes).replace(/\.0(?=\s)/u, '');
 }

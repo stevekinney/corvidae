@@ -936,13 +936,15 @@
       {:else}
         <Tabs.Panel value="overview">
           {#if file !== undefined && file.problem !== null}
-            <WorkflowFileProblem
-              fileName={`${type}.json`}
-              problem={file.problem}
-              {located}
-              actionLabel={copy.page.problem.openCode}
-              onAction={() => writeTab('code')}
-            />
+            <div class="ib-workflow__overview-problem">
+              <WorkflowFileProblem
+                fileName={`${type}.json`}
+                problem={file.problem}
+                {located}
+                actionLabel={copy.page.problem.openCode}
+                onAction={() => writeTab('code')}
+              />
+            </div>
           {/if}
           <WorkflowOverview
             steps={overviewSteps}

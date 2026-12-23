@@ -1058,7 +1058,7 @@ const documentServices = {
   },
 } satisfies Omit<
   DocumentServices,
-  'loadLanding' | 'loadGuide' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+  'loadLanding' | 'loadGuide' | 'loadMcpServer' | 'liveReload' | 'liveRevision' | 'exampleVersions'
 >;
 const nativeDocuments = createNativeDocuments(documentServices);
 const staticDocuments = createNativeDocuments(documentServices, true);

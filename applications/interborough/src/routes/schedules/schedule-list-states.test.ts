@@ -195,7 +195,7 @@ describe('filtered to nothing (rows 70q and 70r)', () => {
     expect(view.getByRole('radio', { name: /^Active\s*,\s*1$/ })).not.toBeNull();
     const paused = view.getByRole('radio', { name: /^Paused\s*,\s*0$/ });
     expect(paused.getAttribute('aria-checked')).toBe('true');
-    expect(view.getByRole('button', { name: /Missed runs\s*0/ })).not.toBeNull();
+    expect(view.getByRole('button', { name: /Has missed runs\s*0/ })).not.toBeNull();
     expect(container.textContent).toContain('Agent: Assistant');
     expect(view.getByRole('button', { name: /Workflow/ })).not.toBeNull();
     expect(headerCreate(container)).not.toBeNull();
@@ -270,7 +270,7 @@ describe('a read in progress (row 70s)', () => {
         view.getByRole('radio', { name: new RegExp(`^${label}\\s*,\\s*loading$`) }),
       ).not.toBeNull();
     }
-    expect(view.getByRole('button', { name: 'Missed runs' })).not.toBeNull();
+    expect(view.getByRole('button', { name: 'Has missed runs' })).not.toBeNull();
     expect(view.queryByRole('button', { name: /Missed runs\s*\d/ })).toBeNull();
     expect(view.getByRole('button', { name: /Agent/ })).not.toBeNull();
     expect(view.getByRole('button', { name: /Workflow/ })).not.toBeNull();
@@ -411,7 +411,7 @@ describe('a read in progress (row 70s)', () => {
     flushSync();
     expect(window.location.search).toContain('status=paused');
 
-    await fireEvent.click(view.getByRole('button', { name: 'Missed runs' }));
+    await fireEvent.click(view.getByRole('button', { name: 'Has missed runs' }));
     flushSync();
     expect(window.location.search).toContain('missed=1');
 

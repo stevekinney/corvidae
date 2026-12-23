@@ -2,7 +2,15 @@
  * COR-3267: connecting, using and removing a model account, in process over a fake issuer, a fake
  * provider and a real loopback listener.
  */
-import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { openLocalBungalow } from '@lostgradient/bungalow';
@@ -1961,37 +1969,63 @@ describe('a removal of unreadable connections that is interrupted', () => {
     return worker;
   }
 
-  test('at any filesystem step, is finished by the next command and still reported', async () => {
-    const whole = await unreadableHome();
-    const counting = dyingAfter(whole, Infinity);
-    await whole.run(removeChatgpt, { ports: counting.ports });
-    const steps = counting.made();
+  /**
+   * One unreadable home, put back before each case: connecting two providers for every case is slow,
+   * and a removal's steps depend on the entries of the home it is counted on.
+   */
+  async function interruptions() {
+    const worker = await unreadableHome();
+    const saved = join(freshDirectory('unreadable'), 'home');
+    cpSync(worker.home, saved, { recursive: true });
+    async function killAfter(last: number): Promise<number> {
+      rmSync(worker.home, { recursive: true });
+      cpSync(saved, worker.home, { recursive: true });
+      const dying = dyingAfter(worker, last);
+      await worker.run(removeChatgpt, { ports: dying.ports });
+      return dying.made();
+    }
+    const steps = await killAfter(Infinity);
     // The rename, one call for each entry, and the last one that forgets.
     expect(steps).toBeGreaterThan(10);
-    expect(removalLeft(whole) || connectionsLeft(whole)).toBe(false);
+    expect(removalLeft(worker) || connectionsLeft(worker)).toBe(false);
+    return { worker, steps, killAfter };
+  }
 
-    for (let last = 0; last < steps; last += 1) {
-      const started = last > 0;
-      for (const [provider, command] of disconnects) {
-        const straight = await killedAfter(last);
-        expect(connectionsLeft(straight)).toBe(!started);
-        expect(await straight.code(command)).toBe(4);
-        expect(removalLeft(straight)).toBe(false);
+  test.each(disconnects)(
+    'at any filesystem step, is finished and reported by a %s disconnect',
+    async (_provider, command) => {
+      const { worker, steps, killAfter } = await interruptions();
 
-        const worker = await killedAfter(last);
+      for (let last = 0; last < steps; last += 1) {
+        expect(await killAfter(last)).toBe(last + 1);
+        expect(connectionsLeft(worker)).toBe(last === 0);
+        expect(await worker.code(command)).toBe(4);
+        expect(removalLeft(worker)).toBe(false);
+      }
+    },
+  );
+
+  test.each(disconnects)(
+    'at any filesystem step, is finished by a read and still reported by a %s disconnect',
+    async (provider, command) => {
+      const { worker, steps, killAfter } = await interruptions();
+      const connect = provider === 'openai' ? connectOpenai : connectChatgpt;
+
+      for (let last = 0; last < steps; last += 1) {
+        const started = last > 0;
+        expect(await killAfter(last)).toBe(last + 1);
         expect(await worker.code(['connections'])).toBe(0);
         // That command finished the removal: what is left says only that one was started.
         if (started)
           expect(readdirSync(join(worker.home, 'model-connections.removing'))).toEqual([]);
         // A removal that never started leaves the unreadable home, which refuses a connect.
-        const connect = provider === 'openai' ? connectOpenai : connectChatgpt;
         expect(await worker.code(connect)).toBe(started ? 0 : 3);
         expect(removalLeft(worker)).toBe(started);
         expect(await worker.code(command)).toBe(4);
         expect(removalLeft(worker)).toBe(false);
       }
-    }
-  });
+    },
+  );
 
   test('is kept through other commands until a disconnect has said so', async () => {
     const worker = await killedAfter(1);

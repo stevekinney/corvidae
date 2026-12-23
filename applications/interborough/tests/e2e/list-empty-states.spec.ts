@@ -212,7 +212,10 @@ for (const list of CAPTURING ? LIST_PAGES : []) {
           const actionOwner = list.view === 'chat' ? state : header;
           const create = actionOwner.locator('.cinder-button').filter({ hasText: list.create });
           await expect(create).toBeVisible();
-          await expect(create).toContainClass('button-variant-primary');
+          // Capabilities' Connect tools is the secondary "+" of rows 31z and 32a.
+          await expect(create).toContainClass(
+            list.view === 'capabilities' ? 'button-variant-secondary' : 'button-variant-primary',
+          );
           if (list.view === 'chat') {
             await expect(create).toHaveText(list.create);
             await expect(create).not.toHaveAttribute('data-cinder-icon-only', /.*/);
@@ -269,7 +272,10 @@ for (const list of CAPTURING ? LIST_PAGES : []) {
         expect(words).not.toContain('bureau:');
 
         // Buttons, never text links, and no controls over nothing.
-        await expect(state.locator('a:not(.cinder-button)')).toHaveCount(0);
+        // On a phone the internal workflows' link joins the state's details (owner, 2026-12-14).
+        await expect(
+          state.locator('a:not(.cinder-button):not([data-testid="internal-workflows-action"])'),
+        ).toHaveCount(0);
         await expect(main.locator('.cinder-filter-bar')).toHaveCount(0);
         await expect(main.getByRole('searchbox')).toHaveCount(0);
         await expect(main.locator('.cinder-segmented-control')).toHaveCount(0);

@@ -29,7 +29,7 @@ import {
   type TaskView,
 } from '~/src/lib/bureau-tasks.ts';
 import { chatgptRunFailure, chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
-import { calendarDay, clockTime, dateLine, zoneLabel } from '~/src/lib/format/clock.ts';
+import { calendarDay, clockTime, dateLine, waitingFor, zoneLabel } from '~/src/lib/format/clock.ts';
 import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
 import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
 import { oneLine } from '~/src/lib/one-line.ts';
@@ -955,23 +955,29 @@ export function dueWords(at: number, now: number, zone: string): string {
 /** How long a run took or has run, in the words of line two: "8 s", "3 min 12 s", "1 h 4 min". */
 export function durationWords(milliseconds: number): string {
   const seconds = Math.max(0, Math.round(milliseconds / 1000));
-  if (seconds < 60) return `${String(seconds)} s`;
+  if (seconds < 60) return `${String(seconds)}\u00a0s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) {
     const rest = seconds % 60;
-    return rest === 0 ? `${String(minutes)} min` : `${String(minutes)} min ${String(rest)} s`;
+    return rest === 0
+      ? `${String(minutes)}\u00a0min`
+      : `${String(minutes)}\u00a0min ${String(rest)}\u00a0s`;
   }
   const hours = Math.floor(minutes / 60);
   const restMinutes = minutes % 60;
-  return restMinutes === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(restMinutes)} min`;
+  return restMinutes === 0
+    ? `${String(hours)}\u00a0h`
+    : `${String(hours)}\u00a0h ${String(restMinutes)}\u00a0min`;
 }
 
-/** How long a run has waited on a person: seconds under a minute, then minutes, then hours. */
+/** How long a run has waited on a person: seconds under a minute, then minutes, hours and days. */
 export function waitedWords(milliseconds: number): string {
-  if (milliseconds < 60_000) return `${String(Math.max(0, Math.floor(milliseconds / 1000)))} s`;
+  if (milliseconds >= 86_400_000) return waitingFor(0, milliseconds).replace(' ', '\u00a0');
+  if (milliseconds < 60_000)
+    return `${String(Math.max(0, Math.floor(milliseconds / 1000)))}\u00a0s`;
   const minutes = Math.round(milliseconds / 60_000);
-  if (minutes < 60) return `${String(minutes)} min`;
-  return `${String(Math.max(1, Math.floor(milliseconds / 3_600_000)))} h`;
+  if (minutes < 60) return `${String(minutes)}\u00a0min`;
+  return `${String(Math.max(1, Math.floor(milliseconds / 3_600_000)))}\u00a0h`;
 }
 
 /** What line two needs besides the row: the clock, the zone, and the name each agent goes by. */

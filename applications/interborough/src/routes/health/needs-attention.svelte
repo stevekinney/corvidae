@@ -118,6 +118,7 @@
           <StackedListItem
             lines
             wrapMeta
+            phoneWidth="viewport"
             leadingTone="warning"
             actions={actionsOf(row)}
             data-attention={row.id}
@@ -141,7 +142,7 @@
 
   .ib-needs-attention__title {
     margin: 0;
-    font-size: var(--cinder-text-md);
+    font-size: var(--cinder-text-lg);
     font-weight: 600;
   }
 

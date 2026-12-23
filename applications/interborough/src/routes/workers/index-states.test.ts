@@ -101,7 +101,9 @@ describe('Workers route with no connected worker (rows 78c to 78e)', () => {
     const state = region.querySelector('.cinder-empty-state');
     expect(state).not.toBeNull();
     expect(state?.closest('[data-cinder-bordered], .cinder-card')).toBeNull();
-    const link = view.getByRole('link', { name: copy.empty.howToConnect });
+    const link = view.getByRole('link', {
+      name: `${copy.empty.howToConnect} (opens in a new tab)`,
+    });
     expect(link.getAttribute('href')).toBe(copy.empty.guideAddress);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');

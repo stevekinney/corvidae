@@ -1393,6 +1393,9 @@ test.describe('/reviews: a question a run asks', () => {
     const threadId = newThreadId('reviews-question');
     await runToEnd(request, 'demo:request-human-input', threadId, 'Ship the release notes fix');
     const review = await waitingReviewOf(request, threadId);
+    const otherThread = newThreadId('reviews-question-other');
+    await runToEnd(request, 'demo:request-human-input', otherThread, 'Ship another fix');
+    const otherReview = await waitingReviewOf(request, otherThread);
     await page.route('**/jsonrpc', async (route) => {
       const call = route.request().postDataJSON() as { method?: string };
       if (call.method !== 'bureau.reviews.list') return route.fallback();
@@ -1408,7 +1411,7 @@ test.describe('/reviews: a question a run asks', () => {
           result: {
             ...body.result,
             reviews: body.result.reviews.map((candidate) =>
-              candidate.id === review.id
+              candidate.id === review.id || candidate.id === otherReview.id
                 ? {
                     ...candidate,
                     prompt: 'Which environment should the release go to?',
@@ -1437,6 +1440,22 @@ test.describe('/reviews: a question a run asks', () => {
     );
     await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
     await expect(disclosure.locator('.ib-review-detail__said-text')).not.toBeVisible();
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await disclosure.getByRole('button').click();
+    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    await disclosure.getByRole('button').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await disclosure.getByRole('button').click();
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await rowOf(page, otherReview).click();
+    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await rowOf(page, review).click();
+    await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
     await checkA11y('a question in the inbox');
     const originalViewport = page.viewportSize();
     if (originalViewport === null) throw new Error('The Reviews test requires a viewport.');

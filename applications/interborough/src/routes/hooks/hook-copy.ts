@@ -407,7 +407,7 @@ export const HOOKS_COPY = {
       eventLine: 'Event',
       saveToStart: 'Save hook to start watching.',
       nameLabel: 'Name',
-      nameDescription: 'Optional. A label for the list.',
+      nameDescription: 'A label for the list.',
       nameTooLong: 'Use at most 100 characters.',
       save: 'Save hook',
       create: 'Save hook',

@@ -79,7 +79,7 @@
     padding-block: var(--cinder-space-2);
   }
 
-  /* The field name truncates on one line, and the required dot stays after the truncated name.
+  /* The field name truncates on one line, and the asterisk stays after the truncated name.
    * Nesting is indentation under the parent's fold control: no rule in the indent, so nothing in
    * a row is a vertical line that a tall row could leave short. Every row keeps a fold-sized slot
    * at its start, so names line up whether or not a row can fold. */
@@ -162,25 +162,14 @@
     color: var(--cinder-text-default);
   }
 
-  /* The required marker is a small red dot after the label, never the word "required". */
-  .cinder-schema-view__required,
-  .cinder-schema-view__legend-dot {
-    flex: 0 0 auto;
-    inline-size: 0.4375rem;
-    block-size: 0.4375rem;
-    border-radius: var(--cinder-radius-full);
-    background: var(--cinder-status-danger-solid);
-  }
-
   /* The type mark: the field's resolved display type on a light wash of its generic kind's hue,
    * with a dot of the full hue. The words are the default text colour, so they read whatever the
    * hue. Each kind keeps one hue everywhere: text green, number blue, yes or no amber, object
    * violet, list teal, choice pink. */
-  /* Inside the label the dot is part of the text, centred on the line, a space after the last word. */
+  /* The asterisk every form label draws, in the label's own colour, just after its last word. */
   .cinder-schema-view__label > .cinder-schema-view__required {
-    display: inline-block;
-    margin-inline-start: var(--cinder-space-1-5);
-    vertical-align: middle;
+    margin-inline-start: var(--cinder-space-0-5);
+    white-space: nowrap;
   }
 
   .cinder-schema-view__type {
@@ -304,11 +293,11 @@
     font-size: var(--cinder-text-xs);
   }
 
-  /* The key to the required dot, at the foot of the table, so the mark never has to be guessed. */
+  /* The key to the asterisk, at the foot of the table, so the mark never has to be guessed. */
   .cinder-schema-view__legend {
     display: flex;
-    align-items: center;
-    gap: var(--cinder-space-1-5);
+    align-items: baseline;
+    gap: var(--cinder-space-1);
     margin: 0;
     padding: var(--cinder-space-2) var(--cinder-space-4);
     border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
@@ -520,11 +509,6 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-schema-view__required,
-    .cinder-schema-view__legend-dot {
-      background: CanvasText;
-    }
-
     .cinder-schema-view__type {
       border: 1px solid CanvasText;
     }

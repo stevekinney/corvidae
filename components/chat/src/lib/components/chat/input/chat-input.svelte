@@ -2943,6 +2943,12 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* Two actions leave the reason a few words a line in a narrow pane, so they wrap first. */
+  .chat-input-blocked:has(.chat-input-blocked-actions > :global(:nth-child(2)))
+    > .chat-input-blocked-message {
+    flex-basis: 14rem;
+  }
+
   /* The glyph is centred on the first line of the words beside it: its offset is half of what one
    * line (of the words' own size, set on the row) has over the 16px glyph, never a tuned number. */
   .chat-input-blocked :global(.chat-input-blocked-glyph) {

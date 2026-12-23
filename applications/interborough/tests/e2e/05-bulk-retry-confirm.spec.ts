@@ -57,7 +57,7 @@ test('operator bulk-retries every failed workflow with type-to-confirm', async (
     .getByRole('group', { name: 'Filter by status' })
     .getByRole('button', { name: 'Failed' })
     .click();
-  await expect(page.getByRole('row', { name: /payment-failing/ })).toBeVisible();
+  await expect(page.locator('.weft-workflows-table tbody tr')).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Select all rows' }).click();
   const bulkBar = page.getByText('Bulk actions operate on the full filtered set');

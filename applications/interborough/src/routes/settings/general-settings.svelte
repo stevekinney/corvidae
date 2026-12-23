@@ -468,7 +468,6 @@
 
   .weft-general__value {
     font-weight: var(--cinder-font-semibold);
-    white-space: nowrap;
   }
 
   /* General is the one Settings section whose header description is intentionally compacted on a

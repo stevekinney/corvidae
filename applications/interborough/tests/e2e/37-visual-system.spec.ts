@@ -7,10 +7,11 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { routes } from '~/src/application/routes.ts';
 import { pageWidth, VIEW_NAMES } from '~/src/application/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
-import { E2E_BUREAU_URL } from './e2e-constants.ts';
+import { E2E_BUREAU_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -36,10 +37,11 @@ async function headerInsetFromFrame(
     const style = getComputedStyle(outlet);
     const box = outlet.getBoundingClientRect();
     const gutter = parseFloat(style.paddingInlineStart);
-    const frameStart = box.left + gutter;
-    const frameEnd = box.right - parseFloat(style.paddingInlineEnd);
+    const frameStart = box.left + outlet.clientLeft + gutter;
+    const frameEnd =
+      box.left + outlet.clientLeft + outlet.clientWidth - parseFloat(style.paddingInlineEnd);
     const contentWidth = 72 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const room = box.width - 2 * gutter;
+    const room = outlet.clientWidth - 2 * gutter;
     const headerBox = header.getBoundingClientRect();
     return {
       start: Math.round(headerBox.left - frameStart),
@@ -88,6 +90,54 @@ const PAGES = [
   '/goals',
   '/health',
 ] as const;
+
+test('the page and the run steps keep their reading width when a scrollbar is needed', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, DESKTOP);
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const examples = [
+    ['/settings', 'main.weft-shell-outlet'],
+    [E2E_SHOWCASE_URL + '/runs/' + encodeURIComponent(world.runs.waiting), '.ib-steps-frame'],
+  ] as const;
+  for (const [path, selector] of examples) {
+    await page.goto(path);
+    const pane = page.locator(selector).first();
+    await expect(pane).toBeVisible();
+    const widths = await pane.evaluate((element) => {
+      const original = element.getAttribute('style');
+      try {
+        element.style.overflowY = 'hidden';
+        const short = element.clientWidth;
+        // Reserve the width of a classic scrollbar even in headless browsers that hide it.
+        element.style.overflowY = 'scroll';
+        element.style.scrollbarGutter = 'stable';
+        return { short, long: element.clientWidth };
+      } finally {
+        if (original === null) element.removeAttribute('style');
+        else element.setAttribute('style', original);
+      }
+    });
+    expect(widths.short, selector).toBe(widths.long);
+  }
+});
+
+test('a pane that fits its content reserves no strip for a scrollbar', async ({ page }) => {
+  await resizeAndSettle(page, DESKTOP);
+  const examples = [
+    ['/agents/new', '.chat-timeline'],
+    [E2E_SHOWCASE_URL + '/reviews', '.cinder-list-detail__rows'],
+    [E2E_SHOWCASE_URL + '/capabilities', '.cinder-list-detail__detail-body'],
+  ] as const;
+  for (const [path, selector] of examples) {
+    await page.goto(path);
+    const pane = page.locator(selector).first();
+    await expect(pane).toBeVisible();
+    // What sits beside the pane (the composer, the header, a filter field) reserves nothing, so a
+    // strip here would put the pane's right edge out of line with it.
+    await expect(pane, selector).toHaveCSS('scrollbar-gutter', 'auto');
+  }
+});
 
 test.describe('the outlet pads a page and nothing else does', () => {
   for (const path of PAGES) {
@@ -193,6 +243,17 @@ test.describe('each route says what kind of page it is, and every page has one d
     });
     expect(column).toBeLessThanOrEqual(720);
     expect(column).toBeGreaterThanOrEqual(700);
+    await resizeAndSettle(page, { ...DESKTOP, width: 1920 });
+    const wideColumn = await outlet.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return (
+        element.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight)
+      );
+    });
+    expect(wideColumn).toBe(720);
+    await resizeAndSettle(page, DESKTOP);
     // Settings is a full-width page whose section navigation sits beside one reading column of at
     // most 46rem (design rows 05f and 47a), which the page header and the content share.
     await page.goto('/settings');
@@ -215,7 +276,17 @@ test.describe('each route says what kind of page it is, and every page has one d
     ] as const) {
       await resizeAndSettle(page, { ...DESKTOP, width });
       const listWidth = await runsList.evaluate((element) => element.getBoundingClientRect().width);
-      expect(listWidth).toBe(expected);
+      const scrollbar = await outlet.evaluate((element) => {
+        if (!(element instanceof HTMLElement)) throw new Error('Expected an HTML outlet.');
+        const style = getComputedStyle(element);
+        return (
+          element.offsetWidth -
+          element.clientWidth -
+          Number.parseFloat(style.borderLeftWidth) -
+          Number.parseFloat(style.borderRightWidth)
+        );
+      });
+      expect(listWidth).toBe(width === 1280 ? expected - scrollbar : expected);
     }
     // A form column starts where a list does, at the outlet's leading gutter, never centred: the
     // empty space is on the right. Each offset is read in one evaluation on its own page.

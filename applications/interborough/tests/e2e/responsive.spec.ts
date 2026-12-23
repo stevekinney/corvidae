@@ -127,8 +127,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   // The list prints the seeded chats' titles, among them the memory thread's 300-character one.
   '/chats': /Say hello/,
   '/chats/:chat': /Say hello/,
-  // The list prints each agent's identifier at every width; a phone row leaves the description to the agent's page.
-  '/agents': /responsive-long-description/,
+  // The list names each agent at every width; a phone row leaves out its identifier.
+  '/agents': /responsive.long.description/i,
   '/capabilities': /Reads|Changes things|Dangerous|Not classified/,
   // The empty form prints its footer's summary before any test has passed (row 33n).
   '/capabilities/connect': /Test the connection to choose tools/,
@@ -154,7 +154,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   // from; the row's text is clamped.
   '/agents/:agent/memory (memory open)': /Came from/,
   '/workflows': /order-processing/,
-  '/workflows/:workflow/runs': /order-processing/,
+  // The heading already names the workflow, so the marker is what only a listed run says.
+  '/workflows/:workflow/runs': /, created /,
   '/workflows/:workflow (file)': /Writes the daily digest/,
   '/workflows/:workflow (file, code tab)': /Write the digest/,
   // Only the Runs tab prints its link to the whole Runs list; its rows or its empty state follow.
@@ -206,7 +207,7 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   '/hooks/:hook': /Test event/,
   // This host's engine holds none of the Bureau's own types; the Bureau's host lists them (26-workflows).
   '/internal-workflows': /No internal workflows/,
-  '/health/runs': /order-processing/,
+  '/health/runs': /Order processing/,
   // The summary line prints once the fleet, its queues and its diagnostics have all been read.
   '/health/workers': /\d+ of \d+ connected/,
   '/health/workers (worker open)': /Last heard from/,
@@ -499,9 +500,10 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   '/health/runs': async (page) => {
     const table = page.locator('table.weft-workflows-table');
-    // The long tag is shown whole, wrapping inside its chip, at every width (stacked rows too).
+    // The long tag is shown whole, wrapping inside its chip; stacked rows leave tags to the run's page.
     const tag = table.locator('.weft-workflows-table__tag', { hasText: LONG_TAG }).first();
-    await expect(tag).toBeVisible();
+    if ((page.viewportSize()?.width ?? 1280) > 640) await expect(tag).toBeVisible();
+    else await expect(tag).toBeHidden();
   },
   // The test delivery's line opens to the tries, each of which got no answer from the address.
   '/hooks/:hook': async (page) => {
@@ -987,6 +989,94 @@ test.describe('the measurement', () => {
 });
 
 for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
+  test(`${pattern} keeps revision and updated readable at doubled text`, async ({ page }) => {
+    await settle(page, pattern, 1280);
+    const table = page.locator('table.weft-workflows-table');
+    await expect(table.locator('tbody .weft-workflows-table__time').first()).toBeVisible();
+    await page.evaluate(() => {
+      const elements = [...document.querySelectorAll('body *')];
+      const sizes = elements.map((item) => Number.parseFloat(getComputedStyle(item).fontSize));
+      elements.forEach((item, index) => {
+        if (item instanceof HTMLElement) item.style.fontSize = `${(sizes[index] ?? 0) * 2}px`;
+      });
+    });
+    const result = await table.evaluate((element) => {
+      const headers = [...element.querySelectorAll('thead th')];
+      const revision = headers.find((header) => header.textContent?.trim() === 'Revision');
+      const updated = headers.find((header) => header.textContent?.trim() === 'Updated');
+      if (!revision || !updated) throw new Error('Workflow headers are missing');
+      const rows = [...element.querySelectorAll('tbody tr')];
+      const times = [...element.querySelectorAll('tbody .weft-workflows-table__time')];
+      const textBox = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect();
+      };
+      return {
+        separation: textBox(updated).left - textBox(revision).right,
+        headersFit: headers
+          .filter((header) => header.textContent?.trim())
+          .every((header) => {
+            const text = textBox(header);
+            const bounds = header.getBoundingClientRect();
+            return text.left >= bounds.left && text.right <= bounds.right;
+          }),
+        statusesFit:
+          rows.length > 0 &&
+          rows.every((row) => {
+            const cell = row.querySelector('[data-cinder-stack="status"]');
+            if (!cell) return false;
+            const text = textBox(cell);
+            const bounds = cell.getBoundingClientRect();
+            return text.left >= bounds.left && text.right <= bounds.right;
+          }),
+        timesFit:
+          times.length === rows.length &&
+          times.length > 0 &&
+          times.every((time) => {
+            const cell = time.closest('td');
+            const visibleText = [...time.childNodes].find(
+              (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+            );
+            if (!cell || !visibleText) return false;
+            const range = document.createRange();
+            range.selectNodeContents(visibleText);
+            const text = range.getBoundingClientRect();
+            const bounds = cell.getBoundingClientRect();
+            return text.left >= bounds.left && text.right <= bounds.right;
+          }),
+      };
+    });
+    expect(result.separation).toBeGreaterThan(0);
+    expect(result.headersFit).toBe(true);
+    expect(result.statusesFit).toBe(true);
+    expect(result.timesFit).toBe(true);
+    if (pattern === '/workflows/:workflow/runs') {
+      await expect(page.locator('.weft-shell-outlet')).toHaveAttribute('data-width', 'content');
+      const open = page.getByRole('link', { name: 'Open the workflow', exact: true });
+      await expect(open).toBeVisible();
+      await expect(page.locator('p').filter({ has: open })).toContainText(
+        'start. Open the workflow',
+      );
+      const search = page.getByRole('searchbox', { name: 'Filter by workflow ID prefix' });
+      await expect(search).toBeVisible();
+      const placeholderFits = await search.evaluate((element) => {
+        if (!(element instanceof HTMLInputElement)) return false;
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (context === null) return false;
+        const style = getComputedStyle(element);
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const available =
+          element.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight);
+        return context.measureText(element.placeholder).width <= available;
+      });
+      expect(placeholderFits).toBe(true);
+    }
+  });
+
   test(`${pattern} at 768 pixels: one Updated column, a Type that tells runs apart, one line for the revision`, async ({
     page,
   }) => {
@@ -1062,7 +1152,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
 
     // Each row leads with the workflow's name, whole, and shows its run identifier whole beside it
     // as secondary monospace text (never cut in the middle).
-    const typeColumn = headers.indexOf('Type');
+    // A workflow's own runs lead with when each started; the fleet's lead with the workflow.
+    const typeColumn = headers.indexOf(pattern === '/health/runs' ? 'Type' : 'Started');
     const idColumn = headers.indexOf('Workflow ID');
     expect(typeColumn).toBeGreaterThanOrEqual(0);
     expect(typeColumn).toBeLessThan(idColumn);
@@ -1292,6 +1383,16 @@ for (const width of [320, 375]) {
           options: Array.from(select.options).map((option) => option.textContent ?? ''),
         };
       });
+    const models = page.locator('[data-section="models"]');
+    const picker = models.getByRole('combobox', { name: 'Sort by', exact: true });
+    await expect(picker).toBeEnabled();
+    for (const column of ['Model', 'Context']) {
+      const header = models.locator('thead th[aria-sort]').filter({ hasText: column });
+      for (const direction of ['ascending', 'descending']) {
+        await picker.selectOption({ label: `${column} ${direction}` });
+        await expect(header).toHaveAttribute('aria-sort', direction);
+      }
+    }
     expect(sort.selectHeight).toBeLessThanOrEqual(36);
     expect(sort.hitHeight).toBeGreaterThanOrEqual(43.5);
     expect(sort.selectWidth).toBeLessThan(sort.boxWidth);

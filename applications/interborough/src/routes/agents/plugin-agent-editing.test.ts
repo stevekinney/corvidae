@@ -248,12 +248,12 @@ describe('the Settings tab of a running plugin’s code agent', () => {
     })) as HTMLTextAreaElement;
     await waitFor(() => expect(field.value).toBe('Repeat the last message.'));
     expect(field.disabled).toBe(false);
-    // One Save, a note that names the version it makes, and no Delete: Restore is the way back.
-    const saveNote = await findByTestId('agent-settings-save-note');
-    expect(saveNote.textContent?.trim()).toBe('Saving makes Version 1.');
+    // One Save, a note that names the version a change makes, and no Delete: Restore is the way back.
     expect(queryByRole('button', { name: copy.settings.deleteAction })).toBeNull();
 
     await fireEvent.input(field, { target: { value: 'Be terse.' } });
+    const saveNote = await findByTestId('agent-settings-save-note');
+    expect(saveNote.textContent?.trim()).toBe('Saving makes Version 1.');
     await fireEvent.click(await findByRole('button', { name: copy.settings.save }));
 
     await waitFor(() => expect(updates(stub)).toHaveLength(1));

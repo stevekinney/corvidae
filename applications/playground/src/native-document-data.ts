@@ -1,3 +1,5 @@
+import type { CodeBlockInfo } from '@lostgradient/markdown';
+
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 import {
   documentationJsonLd,
@@ -30,8 +32,19 @@ export type LandingDocumentData = SidebarData & {
   liveReload: boolean;
 };
 
-export type GuideDocumentData = SidebarData & {
-  readmeHtml: string;
+/** A page written in Markdown: its hero's title and lede, and its rendered prose. */
+export type ProseContent = {
+  /** The page's address, which marks its own link in the navigation as current. */
+  path: string;
+  title: string;
+  lede: string;
+  html: string;
+  /** Every fence's source, in the order its `<pre>` appears in `html`, for the copy buttons. */
+  codeBlocks: CodeBlockInfo[];
+};
+
+export type ProseDocumentData = SidebarData & {
+  prose: ProseContent;
   head: ReturnType<typeof documentHead>;
   liveReload: boolean;
 };
@@ -86,5 +99,6 @@ export type DocumentServices = {
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
   loadLanding: (url: URL) => Promise<LandingDocumentData>;
-  loadGuide: (url: URL) => Promise<GuideDocumentData>;
+  loadGuide: (url: URL) => Promise<ProseDocumentData>;
+  loadMcpServer: (url: URL) => Promise<ProseDocumentData>;
 };

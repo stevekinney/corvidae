@@ -6,9 +6,8 @@
    * why it failed under it and no banner above the page (row 14t). The entries are made from the
    * history the Bureau keeps of the instance (`run-instance.ts`).
    */
-  import { Alert, Button, Section } from '@lostgradient/cinder';
+  import { Button, Section, Text } from '@lostgradient/cinder';
   import type { WorkflowState } from '@lostgradient/weft';
-  import { TriangleAlert } from '@lucide/svelte';
 
   import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import { clockTimeWithSeconds } from '~/src/lib/format/clock.ts';
@@ -21,6 +20,7 @@
   } from './run-instance.ts';
   import { oneLine } from '~/src/lib/one-line.ts';
   import { durationWords } from './run-rows.ts';
+  import RunFailureCard from './run-failure-card.svelte';
   import RunFailureExplanation from './run-failure-explanation.svelte';
   import RunInstancePartial from './run-instance-partial.svelte';
   import type { StreamChunksClient } from '../detail/streams/stream-chunks-data.ts';
@@ -171,30 +171,21 @@
     {/each}
   </ol>
   {#if failed && heading !== undefined}
-    <Alert variant="danger" class="weft-overview-tab__failure" data-testid="run-step-failure">
-      <p class="ib-run-happened__failure-heading">
-        <TriangleAlert aria-hidden="true" size={20} />
-        <span class="ib-run-happened__failure-title">{heading}</span>
-        {#if failedEntry?.offsetMilliseconds !== undefined}
-          <span class="ib-run-happened__offset"
-            >+{durationWords(failedEntry.offsetMilliseconds)}</span
-          >
-        {/if}
-      </p>
+    <RunFailureCard
+      {heading}
+      offset={failedEntry?.offsetMilliseconds === undefined
+        ? undefined
+        : `+${durationWords(failedEntry.offsetMilliseconds)}`}
+      {errorStack}
+      data-testid="run-step-failure"
+    >
       <!-- Why it failed, as the Bureau stored it (COR-2533): the one reason in the block, with the
-           stack behind a disclosure (rows 14t, 55b). The page's own words about the failure show
-           only while the Bureau has no answer, or holds none. The step is named once, in the
-           heading, and the Bureau's remediation is the one next step. -->
-      <RunFailureExplanation
-        {runId}
-        {category}
-        {errorStack}
-        showStep={false}
-        took={tookWords}
-        {fallback}
-      />
+           engine's own record behind a disclosure under it (rows 14t, 55b). The page's own words
+           about the failure show only while the Bureau has no answer, or holds none. The step is
+           named once, in the heading, and the Bureau's remediation is the one next step. -->
+      <RunFailureExplanation {runId} {category} showStep={false} took={tookWords} {fallback} />
       {#if retryKeeps !== undefined}
-        <p class="weft-overview-tab__failure-explanation" data-run-retry-sentence>{retryKeeps}</p>
+        <Text variant="body" data-run-retry-sentence>{retryKeeps}</Text>
       {/if}
       {#if onOpenStep !== undefined && stepNumber !== undefined}
         <div class="ib-run-happened__actions" data-run-failure-actions>
@@ -207,6 +198,6 @@
           />
         </div>
       {/if}
-    </Alert>
+    </RunFailureCard>
   {/if}
 </Section>

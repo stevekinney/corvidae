@@ -112,7 +112,13 @@
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
   import ApprovalCardFailure from './approval-card-failure.svelte';
   import ApprovalCardOutcome from './approval-card-outcome.svelte';
-  import { armedFaceOf, RISK_LABELS, RISK_WORDS, STATE_LABELS } from './approval-card-state.ts';
+  import {
+    armedFaceOf,
+    needsSecondPress,
+    RISK_LABELS,
+    RISK_WORDS,
+    STATE_LABELS,
+  } from './approval-card-state.ts';
   import ApprovalCardInputRows from './approval-card-input-rows.svelte';
   import type { InputRow } from './approval-card-state.ts';
 
@@ -456,7 +462,7 @@
             armedHint="Reverts in 3 seconds."
             armedEscapeHint="Escape cancels."
             {requestKey}
-            requiresSecondPress={irreversible}
+            requiresSecondPress={needsSecondPress(tool)}
             mutating
             disabled={isBusy}
             blocked={disabledReason !== undefined}

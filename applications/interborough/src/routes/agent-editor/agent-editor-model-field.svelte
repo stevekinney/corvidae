@@ -134,8 +134,7 @@
 <div class="weft-agent-model">
   <Combobox
     id="agent-model"
-    aria-label={AGENT_EDITOR_COPY.modelLabel}
-    description={AGENT_EDITOR_COPY.modelDescription}
+    label={AGENT_EDITOR_COPY.modelLabel}
     placeholder={loadFailed ? newCopy.modelsFailed.placeholder : AGENT_EDITOR_COPY.modelPlaceholder}
     required
     presentation="picker"

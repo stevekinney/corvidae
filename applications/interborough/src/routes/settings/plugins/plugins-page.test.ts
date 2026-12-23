@@ -276,7 +276,9 @@ describe('the list', () => {
     expect(container.querySelector('[data-testid="plugins-count"]')?.textContent?.trim()).toBe(
       PLUGINS_COPY.listHeader.count(6),
     );
-    const link = getByRole('link', { name: PLUGINS_COPY.listHeader.howToAdd });
+    const link = getByRole('link', {
+      name: `${PLUGINS_COPY.listHeader.howToAdd} (opens in a new tab)`,
+    });
     expect(link.getAttribute('href')).toBe(PLUGINS_COPY.listHeader.howToAddHref);
   });
 

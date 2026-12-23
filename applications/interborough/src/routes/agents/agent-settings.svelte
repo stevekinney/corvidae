@@ -743,6 +743,7 @@
               size="sm"
               loading={save.isPending}
               disabled={!dirty}
+              aria-describedby={dirty ? undefined : 'agent-settings-unchanged'}
               label={copy.save}
             />
             <Button
@@ -753,9 +754,13 @@
               onclick={discard}
               label={copy.discard}
             />
-            <p class="ib-agent-note" data-testid="agent-settings-save-note">
-              {copy.saveNote(nextVersion)}
-            </p>
+            {#if !dirty}
+              <p class="ib-agent-note" id="agent-settings-unchanged">{copy.unchanged}</p>
+            {:else}
+              <p class="ib-agent-note" data-testid="agent-settings-save-note">
+                {copy.saveNote(nextVersion)}
+              </p>
+            {/if}
           </div>
         </form>
       {/if}

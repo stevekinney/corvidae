@@ -36,7 +36,6 @@
       presentation="listbox"
       variant="ghost"
       tone="accent"
-      flush
       size="sm"
       options={agents}
       bind:value={agent}
@@ -52,7 +51,6 @@
       labelVisible={false}
       presentation="listbox"
       variant="ghost"
-      flush
       size="sm"
       valuePrefix="Permissions"
       options={permissions}

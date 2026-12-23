@@ -31,6 +31,7 @@
   import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
   import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
   import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { approvalRisk, tierOfTool } from '~/src/lib/approval-risk.ts';
   import { uploadAsset } from '~/src/lib/bureau-assets.ts';
   import {
     getBureauReview,
@@ -51,7 +52,6 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
   import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
 
   interface RunWaitProps {
     taskId: string;
@@ -89,8 +89,8 @@
   );
 
   const agentName = useAgentDisplayName();
-  // Whether a model provider is connected, which decides if the run can continue at once. Read only
-  // to say so; the card is the same without it.
+  // Whether a model provider is connected, which decides if the run can continue at once, and the
+  // tier of the tool that asks. Read only to say so; the card can be decided without it.
   const catalog = createQuery(
     () => ({
       queryKey: queryKeys.agents.catalog(),
@@ -101,23 +101,19 @@
   );
   const noProvider = $derived(catalog.data !== undefined && !hasAvailableModel(catalog.data));
   const undoSeconds = $derived(Math.round(answerUndoMilliseconds() / 1000));
-  /** The compact decision gains the approval's durable context only where its narrow view needs it. */
-  const phoneApprovalCaption = $derived.by(() => {
+  /** The decision carries the approval's durable context at every width. */
+  const approvalCaption = $derived.by(() => {
     if (review.data?.kind !== 'tool-approval') return undefined;
     const approval = review.data.approval;
     if (approval.action.type !== 'approval') return undefined;
     const action = approval.action;
+    const risk = approvalRisk(tierOfTool(approval.toolName, catalog.data?.tools), action.risk);
     return {
       source: review.data.agentName === undefined ? undefined : agentName(review.data.agentName),
       requestedAt: ago(review.data.requestedAt),
       toolLabel: humanizeIdentifier(approval.toolName, { casing: 'sentence' }),
       toolName: approval.toolName,
-      risk:
-        action.risk === 'high'
-          ? 'Dangerous'
-          : action.risk === 'medium'
-            ? 'Changes things'
-            : 'Reads',
+      risk: risk === 'high' ? 'Dangerous' : risk === 'medium' ? 'Changes things' : 'Reads',
       irreversible: action.irreversible === true,
       consequence: action.consequence,
     };
@@ -272,25 +268,25 @@
     </div>
   {:else}
     {@const approval = review.data.approval}
-    {#snippet phoneApprovalContext()}
-      {#if phoneApprovalCaption !== undefined}
+    {#snippet approvalContext()}
+      {#if approvalCaption !== undefined}
         <Text variant="caption"
-          >Approval from {phoneApprovalCaption.source ?? 'the agent'}, {phoneApprovalCaption.requestedAt}</Text
+          >Approval from {approvalCaption.source ?? 'the agent'}, {approvalCaption.requestedAt}</Text
         >
       {/if}
     {/snippet}
-    {#snippet phoneApprovalDetails()}
-      {#if phoneApprovalCaption !== undefined}
+    {#snippet approvalDetails()}
+      {#if approvalCaption !== undefined}
         <Text variant="body"
-          >{phoneApprovalCaption.toolLabel}
+          >{approvalCaption.toolLabel}
           <IdentifierText
-            text={phoneApprovalCaption.toolName}
-            identifiers={[phoneApprovalCaption.toolName]}
+            text={approvalCaption.toolName}
+            identifiers={[approvalCaption.toolName]}
           /></Text
         >
-        <Text variant="caption"
-          >{phoneApprovalCaption.risk}{#if phoneApprovalCaption.irreversible}, Can't be undone{/if}{#if phoneApprovalCaption.consequence !== undefined}.
-            {phoneApprovalCaption.consequence}{/if}</Text
+        <Text variant="body"
+          >{approvalCaption.risk}{#if approvalCaption.irreversible}, Can't be undone{/if}{#if approvalCaption.consequence !== undefined}.
+            {approvalCaption.consequence}{/if}</Text
         >
       {/if}
     {/snippet}
@@ -303,11 +299,11 @@
         summary: declaredSummary(approval.action.message, approval.reason),
       })}
       deciding={working}
-      {...phoneViewport.current && phoneApprovalCaption !== undefined
+      {...approvalCaption !== undefined
         ? {
-            context: phoneApprovalContext,
-            details: phoneApprovalDetails,
-            ...(phoneApprovalCaption.risk === 'Dangerous' ? { tone: 'warning' as const } : {}),
+            context: approvalContext,
+            details: approvalDetails,
+            ...(approvalCaption.risk === 'Dangerous' ? { tone: 'warning' as const } : {}),
           }
         : {}}
       onDecide={(decision) => void decide(decision)}
