@@ -556,6 +556,8 @@ describe('the agents list on a phone', () => {
     expect(assistant?.querySelector('[data-testid="agent-needs-you"]')?.textContent).toContain(
       'Waiting on you',
     );
+    // An agent never chatted with says what it does, not that it has no chats.
+    expect(container.textContent).not.toContain('No chats yet');
     // The group says once why it is held back and has the one way on; a row says what its agent does.
     const group = container.querySelector('[data-testid="agents-unavailable"]');
     expect(group?.querySelector('h2')?.textContent).toMatch(/Unavailable/);

@@ -401,6 +401,11 @@
 }
 
 @container cinder-table not (min-width: 26rem) {
+  /* The status words share one slot, so what started each run lines up down the list. */
+  .weft-workflows-table__status > :first-child {
+    min-inline-size: 5.25rem;
+  }
+
   .weft-workflows-table__status-origin {
     display: inline;
   }

@@ -57,10 +57,11 @@
   {phone}
 >
   {#snippet children(lastRunText, lastRun)}
-    {#snippet reasons()}
+    <!-- Two reasons side by side each end in a full stop, so they never read as one sentence. -->
+    {#snippet reasons(stop: string)}
       {#each row.reasons as reason (reason.text)}
         <span class="ib-schedule-fact ib-schedule-reason" data-tone={reason.tone}
-          >{reason.text}</span
+          >{reason.text}{stop}</span
         >
       {/each}
     {/snippet}
@@ -68,7 +69,7 @@
     <!-- A phone says each fact on a line of its own, so no line ends in a stranded comma. -->
     {#snippet phoneFacts()}
       <span class="ib-schedule-facts" data-testid="schedule-line-three">
-        {@render reasons()}
+        {@render reasons('')}
         {#if next !== undefined && row.reasons.length === 0}
           <span
             class="ib-schedule-fact ib-schedule-next"
@@ -81,7 +82,9 @@
     {/snippet}
 
     {#snippet reasonLine()}
-      <span class="ib-schedule-reasons" data-testid="schedule-reasons">{@render reasons()}</span>
+      <span class="ib-schedule-reasons" data-testid="schedule-reasons"
+        >{@render reasons(row.reasons.length > 1 ? '.' : '')}</span
+      >
     {/snippet}
 
     <!-- Line one's right edge is the desktop's: a phone says the next run on its third line. -->

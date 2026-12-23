@@ -104,8 +104,8 @@ for (const width of WIDTHS) {
       await expect(refund.getByTestId('schedule-next')).toHaveText(/^Due /);
       await expect(refund.getByTestId('schedule-next')).not.toContainText('won’t start');
       await expect(refund.locator('.ib-schedule-reason')).toHaveText([
-        'Order refund can’t load',
-        'Won’t run until a provider is connected',
+        'Order refund can’t load.',
+        'Won’t run until a provider is connected.',
       ]);
     } else {
       // A phone puts the cadence beside the status, then each reason on a line of its own.

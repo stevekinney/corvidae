@@ -32,7 +32,7 @@
 .ib-schedule-reasons {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--cinder-space-4);
+  column-gap: var(--cinder-space-1);
 }
 
 .ib-schedule-reason[data-tone='danger'],

@@ -265,7 +265,7 @@ describe('the rows', () => {
     expect(columns(inbox!)[1]).toBe('Triage inbox | Assistant');
     // A schedule that will start has no reason line, so the row is two lines.
     expect(reasons(daily!)).toEqual([]);
-    expect(reasons(refund!)[0]).toBe('Order refund can’t load');
+    expect(reasons(refund!)[0]).toMatch(/^Order refund can’t load\.?$/);
     // Every column a row cuts for room is whole in its tooltip.
     for (const row of listing) {
       const title = row.getAttribute('title') ?? '';

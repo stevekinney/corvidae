@@ -17,8 +17,8 @@
    * while no provider holds a key.
    *
    * On a phone a row is its name and when it was last used, then its status and its chat count. The
-   * buttons, the identifier and "Built in" are on the agent's page. An agent never used says so
-   * once, as its count, and a held-back agent's line is what it does: the group's header says why
+   * buttons, the identifier and "Built in" are on the agent's page. An agent never used says
+   * what it does in place of a count, as a held-back one does: the group's header says why
    * the group is held back and has the one Enable and restart (owner, 2026-12-23).
    */
   import { Button, StackedListItem, StatusDot, Tooltip } from '@lostgradient/cinder';
@@ -44,7 +44,7 @@
 
   let { row, phone, activity, countsKnown, chatBlocked }: Props = $props();
 
-  /** A phone says "No chats yet" once, on line two, and never "No activity yet" beside it too. */
+  /** A phone says when an agent was last used, and nothing for one that never was. */
   const time = $derived(phone && row.usage?.lastChatAt == null ? undefined : activity);
   const status = $derived(countsKnown || row.state === 'unavailable' ? rowStatus(row) : undefined);
   const count = $derived(
@@ -54,6 +54,8 @@
         ? chatCountText(row.usage)
         : undefined,
   );
+  /** An agent never chatted with: a phone's row says what it does in place of "No chats yet". */
+  const unused = $derived(count !== undefined && (row.usage?.count ?? 0) === 0);
   const reasonId = $derived(`${row.id}-new-chat-reason`);
 </script>
 
@@ -82,7 +84,7 @@
 
 {#snippet lineTwo()}
   <span class="ib-agent-row__line-two">
-    {#if phone && row.state !== 'unavailable'}
+    {#if phone && row.state !== 'unavailable' && !(unused && row.description)}
       {#if count !== undefined}
         <span data-testid="agent-chat-count">{count}</span>
       {/if}
