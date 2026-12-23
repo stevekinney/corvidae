@@ -7,6 +7,8 @@
   import Moon from '@lucide/svelte/icons/moon';
   import Sun from '@lucide/svelte/icons/sun';
 
+  import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
+  import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { handleRovingKeydown } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
 
@@ -24,8 +26,22 @@
     onValueChange,
     label = 'Theme',
     disabled = false,
+    'aria-invalid': consumerInvalid,
+    'aria-describedby': consumerDescribedBy,
     class: customClassName,
   }: ThemeSwitchProps = $props();
+
+  const generatedId = $props.id();
+  const formField = getFormFieldContext();
+  const field = $derived(
+    resolveFieldControl({
+      ...(id === undefined ? {} : { id }),
+      generatedId,
+      context: formField,
+      consumerDescribedBy,
+      consumerInvalid,
+    }),
+  );
 
   const buttons = $state<(HTMLButtonElement | undefined)[]>([]);
 
@@ -67,6 +83,8 @@
   role="radiogroup"
   aria-label={label}
   aria-disabled={disabled ? 'true' : undefined}
+  aria-invalid={field.ariaInvalid}
+  aria-describedby={field.describedBy}
   data-cinder-value={selectedValue}
   data-cinder-disabled={disabled ? '' : undefined}
 >
