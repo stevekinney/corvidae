@@ -1,7 +1,7 @@
 {
   "issue": "COR-3232",
   "branch": "steve/cor-3232-model-observations",
-  "checkedAt": "71157567ac1547a543252d1172c88c3e35078e45",
+  "checkedAt": "03fd3d34f6842b7a8e24c675b9fb30942a81e5c4",
   "briefVersion": "18abd8cc18de",
   "status": "READY",
   "criteria": [
@@ -13,17 +13,17 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations.test.ts 'usage and amounts': known zero, estimated, unknown quota, incomplete counts, and charge only from the host"
+      "evidence": "semantic-model-observations.test.ts 'usage and amounts' and 'exports a count the provider did not state as unknown'; unstated-counts.test.ts; unstated-usage.test.ts in the Anthropic, Gemini, OpenAI and OpenRouter packages; codex-delegation.test.ts"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations-recovery.test.ts crash before, during, after the answer and after the save under both ownership modes; 'leaves a call whose outcome is unknown open'"
+      "evidence": "semantic-model-observations-recovery.test.ts crash before, during, after the answer, after the save and a late release, under both ownership modes; 'leaves a lost connection, a timeout and fallover open'"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations.test.ts 'a destination that cannot keep up' and the canary test"
+      "evidence": "semantic-model-observations.test.ts 'a destination that cannot keep up' and the canary test; semantic-model-observations-recovery.test.ts flush, close and failed-read tests"
     }
   ]
 }
