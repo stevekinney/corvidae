@@ -161,6 +161,8 @@ export const CHAT_COPY = {
     selectedDecision: 'Confirm your decision',
     returnToApproval: 'Back to approval controls',
     irreversible: 'Approval can’t be undone.',
+    /** In the deck for a high-risk call that is not said to be irreversible. */
+    dangerous: 'Dangerous',
     /** What "Allow <tool> for …" ends with. */
     rememberScope: 'the rest of this chat',
     /** Written above Deny and Approve while Interborough cannot be reached; both name it as their description. */

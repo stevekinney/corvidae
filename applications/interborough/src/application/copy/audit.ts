@@ -69,7 +69,9 @@ export const AUDIT_COPY = {
   },
   /** What removing a provider's key does, which is the same whichever provider it was. */
   providerRemovedEffect: 'Agents that use a model can’t run until a provider is connected',
-  riskDangerous: 'Dangerous, Can’t be undone',
+  riskDangerous: 'Dangerous',
+  /** After "Dangerous" or "Changes things", only when the approval says the call can't be undone. */
+  cantBeUndone: 'Can’t be undone',
   riskChanges: 'Changes things',
   riskReadOnly: 'Only reads',
   changedWords: {

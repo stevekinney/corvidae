@@ -39,7 +39,7 @@
   const clock = useMinuteClock();
   const reviews = waitingReviewsQuery();
   const agents = useAgentList();
-  // Which tools are dangerous, for "Can’t be undone". A catalog that cannot be read only leaves the
+  // Which tools are dangerous, for "Dangerous". A catalog that cannot be read only leaves the
   // phrase out.
   const catalog = createQuery(() => ({
     queryKey: queryKeys.agents.catalog(),
@@ -81,7 +81,8 @@
         >
           {#snippet title()}{row.title}{/snippet}
           {#snippet subtitle()}
-            {row.kind}{#if row.agent !== undefined}, {row.agent}{/if}{#if row.cantBeUndone}, {copy.cantBeUndone}{/if},
+            {row.kind}{#if row.agent !== undefined}, {row.agent}{/if}{#if row.dangerous}, {copy.dangerous}{/if}{#if row.cantBeUndone},
+              {copy.cantBeUndone}{/if},
             {waitedFor(row.requestedAt, clock())}
           {/snippet}
         </GroupedListItem>

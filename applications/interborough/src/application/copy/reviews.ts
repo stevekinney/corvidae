@@ -20,8 +20,6 @@ export const REVIEWS_COPY = {
   workflowEyebrow: 'Review requested by a workflow',
   /** Said under an approval's heading, ahead of the tool it wants to run. */
   wantsToRun: 'It wants to run',
-  /** How risky the tool is, by the risk the approval declares; a low risk says nothing. */
-  risk: { high: 'Dangerous, Can’t be undone', medium: 'Changes things' },
   /** The disclosure of what an agent said when it asked (row 25f): "Request human input said …". */
   saidHeading: (agent: string): string => `What ${agent} said`,
   said: (agent: string, text: string): string => `${agent} said “${text}”`,

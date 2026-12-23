@@ -154,6 +154,47 @@ describe('the Chats tab', () => {
     expect(lastListed(served)?.['activity']).toBeUndefined();
   });
 
+  test('counts every chat it lists, whoever started it, and leaves the header to the ones a person started', async () => {
+    landAt('/agents/researcher');
+    const all = [
+      { id: 'a', activity: 'idle', origin: 'chat' },
+      { id: 'b', activity: 'idle', origin: 'chat' },
+      { id: 'c', activity: 'running', origin: 'chat' },
+      { id: 'd', activity: 'idle', origin: 'chat' },
+      { id: 'goal', activity: 'awaiting-input', origin: 'goal' },
+      { id: 'put-away', activity: 'idle', origin: 'schedule', archived: true },
+    ];
+    serve({
+      'bureau.contexts.list': (params) => ({
+        contexts: all
+          .filter((chat) => params['origin'] === undefined || chat.origin === params['origin'])
+          .filter((chat) => params['archived'] !== 'exclude' || chat.archived !== true)
+          .map(({ id, activity }) => ({
+            ...CONTEXT,
+            id,
+            title: id,
+            agentName: 'researcher',
+            activity,
+          })),
+        nextOffset: null,
+      }),
+    });
+    const { container, findByRole, findByTestId } = mount();
+
+    await findByRole('radio', { name: /^All/ });
+    const words = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((element) =>
+        (element.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
+      );
+    await waitFor(() =>
+      expect(words('[role="radio"]')).toEqual(['All,5', 'Waiting on you,1', 'Running,1']),
+    );
+    expect(words('[role="tab"]')).toContain('Chats 5');
+    expect(container.querySelectorAll('[data-chat]')).toHaveLength(5);
+    const status = await findByTestId('agent-status');
+    await waitFor(() => expect(status.textContent).toContain('Running, 4 chats started by you'));
+  });
+
   test('marks a chat that is running or waiting on a person, in the order the Bureau cut them', async () => {
     landAt('/agents/researcher');
     serve({

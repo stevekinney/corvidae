@@ -14,6 +14,7 @@ import {
   type FirstRunStepId,
 } from '~/src/application/first-run.ts';
 import { agentLabel } from '~/src/lib/agent-label.ts';
+import { approvalRisk, tierOfTool } from '~/src/lib/approval-risk.ts';
 import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
 import type { AgentSummary, ChatContext } from '~/src/lib/bureau-client.ts';
 import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
@@ -50,7 +51,9 @@ export interface NeedsYouRow {
   readonly kind: string;
   /** The agent that asked, said as a person says it, or `undefined` when none did. */
   readonly agent: string | undefined;
-  /** Whether the tool asking is one whose harm is hard to undo (the catalog's `dangerous` tier). */
+  /** Whether the call is high risk: its tool's tier, else the approval's own word. */
+  readonly dangerous: boolean;
+  /** Whether the approval itself says the call can't be undone; a dangerous tool alone does not. */
   readonly cantBeUndone: boolean;
   /** When it was asked, in epoch milliseconds. */
   readonly requestedAt: number;
@@ -83,6 +86,7 @@ export function needsYouRows(
           title: reviewTitle(review),
           kind: copy.kind.workflow,
           agent: undefined,
+          dangerous: false,
           cantBeUndone: false,
           requestedAt: review.requestedAt,
           action: copy.review,
@@ -91,15 +95,20 @@ export function needsYouRows(
       }
       const isQuestion = review.kind === 'human-wait';
       const toolName = review.kind === 'tool-approval' ? review.approval.toolName : undefined;
+      const action =
+        review.kind === 'tool-approval' && review.approval.action.type === 'approval'
+          ? review.approval.action
+          : undefined;
       return {
         key,
         title: reviewTitle(review),
         kind: isQuestion ? copy.kind.question : copy.kind.approval,
         agent:
           review.agentName === undefined ? undefined : agentLabel(review.agentName, context.agents),
-        cantBeUndone:
+        dangerous:
           toolName !== undefined &&
-          context.tools?.find((tool) => tool.name === toolName)?.tier === 'dangerous',
+          approvalRisk(tierOfTool(toolName, context.tools), action?.risk) === 'high',
+        cantBeUndone: action?.irreversible === true,
         requestedAt: review.requestedAt,
         action: isQuestion ? copy.answer : copy.review,
         href: reviewHref(key),

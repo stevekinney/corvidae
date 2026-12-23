@@ -31,6 +31,7 @@
   import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
   import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
   import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { approvalRisk, tierOfTool } from '~/src/lib/approval-risk.ts';
   import { uploadAsset } from '~/src/lib/bureau-assets.ts';
   import {
     getBureauReview,
@@ -88,8 +89,8 @@
   );
 
   const agentName = useAgentDisplayName();
-  // Whether a model provider is connected, which decides if the run can continue at once. Read only
-  // to say so; the card is the same without it.
+  // Whether a model provider is connected, which decides if the run can continue at once, and the
+  // tier of the tool that asks. Read only to say so; the card can be decided without it.
   const catalog = createQuery(
     () => ({
       queryKey: queryKeys.agents.catalog(),
@@ -106,17 +107,13 @@
     const approval = review.data.approval;
     if (approval.action.type !== 'approval') return undefined;
     const action = approval.action;
+    const risk = approvalRisk(tierOfTool(approval.toolName, catalog.data?.tools), action.risk);
     return {
       source: review.data.agentName === undefined ? undefined : agentName(review.data.agentName),
       requestedAt: ago(review.data.requestedAt),
       toolLabel: humanizeIdentifier(approval.toolName, { casing: 'sentence' }),
       toolName: approval.toolName,
-      risk:
-        action.risk === 'high'
-          ? 'Dangerous'
-          : action.risk === 'medium'
-            ? 'Changes things'
-            : 'Reads',
+      risk: risk === 'high' ? 'Dangerous' : risk === 'medium' ? 'Changes things' : 'Reads',
       irreversible: action.irreversible === true,
       consequence: action.consequence,
     };

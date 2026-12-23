@@ -29,15 +29,15 @@ describe('the status line under an agent’s description', () => {
   test('says a chat waits on the person first, in amber, then the count, with no middle dot', () => {
     expect(agentStatusLine(usage(1, 1), { known: true, unavailable: false })).toEqual({
       tone: 'warning',
-      text: 'Waiting on you, 3 chats',
+      text: 'Waiting on you, 3 chats started by you',
     });
     expect(agentStatusLine(usage(0, 2), { known: true, unavailable: false })).toEqual({
       tone: 'info',
-      text: 'Running, 3 chats',
+      text: 'Running, 3 chats started by you',
     });
     expect(agentStatusLine(usage(0, 0), { known: true, unavailable: false })).toEqual({
       tone: null,
-      text: '3 chats',
+      text: '3 chats started by you',
     });
     expect(agentStatusLine(usage(1, 0), { known: true, unavailable: false })?.text).not.toContain(
       String.fromCodePoint(0xb7),
@@ -49,13 +49,17 @@ describe('the status line under an agent’s description', () => {
       tone: null,
       text: 'No chats yet',
     });
+    // A goal's or a schedule's chat is a chat: only the person has started none.
+    expect(
+      agentStatusLine(undefined, { known: true, unavailable: false, othersStarted: true }),
+    ).toEqual({ tone: null, text: 'No chats started by you' });
     expect(agentStatusLine(undefined, { known: false, unavailable: false })).toBeUndefined();
   });
 
   test('says an agent a disabled plugin ships is unavailable, in a neutral tone, whatever its chats do', () => {
     expect(agentStatusLine(usage(1, 0, 1), { known: true, unavailable: true })).toEqual({
       tone: 'neutral',
-      text: 'Unavailable, 1 chat',
+      text: 'Unavailable, 1 chat started by you',
     });
     expect(agentStatusLine(undefined, { known: false, unavailable: true })).toEqual({
       tone: 'neutral',

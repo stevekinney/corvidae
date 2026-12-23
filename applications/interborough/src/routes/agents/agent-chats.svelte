@@ -71,8 +71,8 @@
     name: string;
     /**
      * How many of the agent's chats are in each state, for the counts the segments carry, or
-     * `undefined` while they are not known. They are the chats a person started (the header's own
-     * count), whatever the filters say.
+     * `undefined` while they are not known. They are every chat the tab lists for
+     * anyone, archived ones left out, whatever the filters say.
      */
     counts: ChatCounts | undefined;
     /** Whether the tab is its empty state: the agent has no chat and no filter is on. */

@@ -61,6 +61,7 @@
     describeInputRows,
     inputRepeatsShownFacts,
     isApprovalActionable,
+    needsSecondPress,
     normalizeArgumentsPreviewValue,
     parseExpirationTimestamp,
     prepareArgumentsPreview,
@@ -858,7 +859,7 @@
           idBase={rootId}
           requestKey={idempotencyKey}
           toolName={tool.label ?? tool.name}
-          irreversible={tool.irreversible === true}
+          requiresSecondPress={needsSecondPress(tool)}
           dangerous={tool.risk === 'high'}
           {rememberScope}
           bind:reason
@@ -1056,7 +1057,7 @@
             idBase={rootId}
             requestKey={idempotencyKey}
             toolName={tool.label ?? tool.name}
-            irreversible={tool.irreversible === true}
+            requiresSecondPress={needsSecondPress(tool)}
             dangerous={tool.risk === 'high'}
             {rememberScope}
             bind:reason

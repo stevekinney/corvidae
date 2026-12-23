@@ -758,9 +758,9 @@ describe('one agent’s page', () => {
     expect(container.textContent).not.toContain('Revision');
     expect(container.querySelector('h1')?.textContent?.trim()).toBe('Researcher');
     expect(
-      // The header counts every chat a person started; the Chats tab asks for this agent's.
+      // The counts read chats in no order; only the Chats tab's own page asks for one.
       served.calls.find(
-        (call) => call.method === 'bureau.contexts.list' && call.params['agentName'] !== undefined,
+        (call) => call.method === 'bureau.contexts.list' && call.params['sortBy'] !== undefined,
       )?.params,
     ).toMatchObject({ agentName: 'researcher', sortBy: 'updatedAt', sortOrder: 'desc' });
   });

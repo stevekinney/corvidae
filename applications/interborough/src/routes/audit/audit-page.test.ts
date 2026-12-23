@@ -462,7 +462,7 @@ describe('the open event', () => {
     const facts = factRows(detail);
     expect(facts).toEqual([
       'Tool Issue refund issue-refund',
-      expect.stringContaining('Risk Dangerous, Can’t be undone'),
+      'Risk Dangerous',
       'Amount $42.00',
       'Status Waiting on you',
     ]);

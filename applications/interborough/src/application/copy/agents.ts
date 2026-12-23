@@ -690,7 +690,14 @@ export const AGENT_PAGE_COPY = {
     running: 'Running',
     unavailable: 'Unavailable',
     noChats: 'No chats yet',
-    /** The status word, then the chat count: "Waiting on you, 3 chats". */
+    /** The header counts only the chats the person started, as the agent list does, and says so. */
+    chatsStarted: (count: number): string =>
+      count === 0
+        ? 'No chats started by you'
+        : count === 1
+          ? '1 chat started by you'
+          : `${count} chats started by you`,
+    /** The status word, then the chat count: "Waiting on you, 3 chats started by you". */
     status: (state: string, chats: string): string => `${state}, ${chats}`,
     needsProvider: 'Can’t answer until a provider is connected,',
     connectProvider: 'Connect a provider',
