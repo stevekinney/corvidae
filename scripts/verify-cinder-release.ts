@@ -24,8 +24,8 @@ try {
     throw new Error(`${name} depends on Cinder, which can install a second copy beside it`);
   }
   // The oldest of each of our packages the tarball accepts, not the newest npm would choose.
-  const oldest = oldestAcceptedInstalls(manifest, supplied);
-  await $`npm install --ignore-scripts --no-audit --no-fund ${[...supplied, ...oldest]}`.cwd(
+  const floors = oldestAcceptedInstalls(manifest, supplied);
+  await $`npm install --ignore-scripts --no-audit --no-fund ${[...supplied, ...floors]}`.cwd(
     scratch,
   );
   if (

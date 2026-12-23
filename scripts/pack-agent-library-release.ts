@@ -360,12 +360,12 @@ function dependencyVersion(name: string): string {
   return isInternalPackage(name) && /^\d/.test(resolved) ? openReleaseRange(resolved) : resolved;
 }
 
-function internalDependency(name: string, dependencyVersion: string) {
+function internalDependency(name: string, builtVersion: string) {
   return publishedInternalDependency({
     packageName,
     version,
     dependency: name,
-    dependencyVersion,
+    dependencyVersion: builtVersion,
   });
 }
 
