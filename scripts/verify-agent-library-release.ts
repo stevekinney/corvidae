@@ -22,6 +22,7 @@ import {
   readSourceSha,
 } from './agent-library-candidate.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { cinderPeerRange } from './cinder-release-library.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
 
 const { values, positionals } = parseArgs({
@@ -1335,9 +1336,10 @@ try {
     const installed: { peerDependencies: Record<string, string> } = await Bun.file(
       join(consumer, 'node_modules', packageName, 'package.json'),
     ).json();
-    if (installed.peerDependencies['@lostgradient/cinder'] !== '^' + cinderVersion) {
+    const expectedCinder = cinderPeerRange(cinderVersion);
+    if (installed.peerDependencies['@lostgradient/cinder'] !== expectedCinder) {
       throw new Error(
-        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ^${cinderVersion}`,
+        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ${expectedCinder}`,
       );
     }
     await $`npm install --ignore-scripts --no-audit --no-fund ${'@lostgradient/cinder@' + cinderVersion}`.cwd(

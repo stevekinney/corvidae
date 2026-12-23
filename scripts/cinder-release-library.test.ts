@@ -14,6 +14,7 @@ import {
   isTestArtifact,
 } from './cinder-release-files.ts';
 import {
+  cinderPeerRange,
   editorEntries,
   emitLibrary,
   exportsMapTarget,
@@ -22,6 +23,7 @@ import {
   librarySideEffect,
   missingTargets,
   publishedSourcePath,
+  releaseDependencyFields,
   releaseExportTarget,
   releaseWorkspaceDirectories,
   rewriteModuleSpecifiers,
@@ -78,6 +80,40 @@ test('the bundled package resolves locally first and falls back to the hoisted i
   expect(
     await throwingRejectionOf(copyBundledDependencies(empty, [empty], ['@icons/core'])),
   ).toThrow('@icons/core');
+});
+
+describe('the Cinder a packed release accepts', () => {
+  test('comes from the application alone, so a later minor installs no second copy', () => {
+    const { dependencies, peerDependencies } = releaseDependencyFields({
+      dependencies: new Map([
+        ['@lostgradient/cinder', '0.36.0'],
+        ['@lostgradient/markdown', '0.8.0'],
+        ['esm-env', '^1.2.0'],
+      ]),
+      isPeer: (name) => name.startsWith('@lostgradient/'),
+      svelte: '5.61.1',
+    });
+    expect(dependencies).toEqual({ '@lostgradient/markdown': '0.8.0', 'esm-env': '^1.2.0' });
+    const { '@lostgradient/cinder': cinder = '', ...otherPeers } = peerDependencies;
+    expect(otherPeers).toEqual({ svelte: '^5.61.1', '@lostgradient/markdown': '0.8.0' });
+    expect(Bun.semver.satisfies('0.37.0', cinder)).toBe(true);
+  });
+
+  test.each([
+    ['0.36.0', '0.35.3', false],
+    ['0.36.0', '0.36.0', true],
+    ['0.36.0', '0.40.2', true],
+    ['0.36.0', '1.0.0', false],
+    ['0.38.0-next.0', '0.38.0-next.0', true],
+    ['0.38.0-next.0', '0.38.0', true],
+    ['1.2.0', '1.3.0', true],
+    ['1.2.0', '2.0.0', false],
+  ])(
+    'a package built against %s, installed beside %s, is accepted: %p',
+    (built, beside, accepted) => {
+      expect(Bun.semver.satisfies(beside, cinderPeerRange(built))).toBe(accepted);
+    },
+  );
 });
 
 describe('the exports map of a packed release', () => {

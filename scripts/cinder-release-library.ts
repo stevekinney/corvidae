@@ -25,6 +25,42 @@ export const releaseWorkspaceDirectories = {
   chat: 'components/chat',
 } as const;
 
+/**
+ * The Cinder versions a package built against `version` accepts from its application: that version
+ * and every later one below the next major (owner decision, 2026-12-22). A caret would not do:
+ * below 1.0 it stops at the next minor, so each Cinder minor would need a release of every package
+ * that names Cinder before an application could take it.
+ */
+export function cinderPeerRange(version: string): string {
+  return `>=${version} <${Number.parseInt(version, 10) + 1}.0.0`;
+}
+
+/**
+ * The dependency fields a Cinder-family release publishes. The application supplies Cinder, so it is
+ * a peer and never a dependency: a package manager that cannot match a dependency to the
+ * application's version silently installs a second copy inside the package.
+ */
+export function releaseDependencyFields(options: {
+  /** Every runtime package the release leaves external, with the version it was built against. */
+  dependencies: ReadonlyMap<string, string>;
+  /** Whether the release also names a package as a peer. Svelte always is one. */
+  isPeer: (name: string) => boolean;
+  /** The oldest Svelte version the release supports. */
+  svelte: string;
+}): { dependencies: Record<string, string>; peerDependencies: Record<string, string> } {
+  const cinder = '@lostgradient/cinder';
+  const entries = [...options.dependencies];
+  return {
+    dependencies: Object.fromEntries(entries.filter(([name]) => name !== cinder)),
+    peerDependencies: Object.fromEntries([
+      ['svelte', `^${options.svelte}`],
+      ...entries
+        .filter(([name]) => options.isPeer(name))
+        .map(([name, version]) => [name, name === cinder ? cinderPeerRange(version) : version]),
+    ]),
+  };
+}
+
 /** Where the stripped-TypeScript library lives in a packed release, beside `dist` and `src`. */
 const libraryDirectory = './lib/';
 

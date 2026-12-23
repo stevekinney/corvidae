@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { catalog } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { importCinderComponentsByPath } from './cinder-component-imports.ts';
+import { cinderPeerRange } from './cinder-release-library.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -114,7 +115,7 @@ if (library === 'api-key-settings' || library === 'connected-apps') {
   );
   publicWorkspaceVersions.set(
     '@lostgradient/cinder',
-    '^' + versionSchema.parse(values['cinder-version']),
+    cinderPeerRange(versionSchema.parse(values['cinder-version'])),
   );
 }
 if (library === 'backchannel-svelte' || library === 'backchannel-mcp' || library === 'bureau-sdk') {

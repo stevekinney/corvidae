@@ -46,7 +46,7 @@ on:
         description: Published Markdown dependency version for Cinder, Editor, and Chat.
         type: string
       cinder-version:
-        description: Published Cinder version for Editor and Chat, and the floor of the caret range API Key Settings and Connected Apps name as their Cinder peer.
+        description: Published Cinder version Editor, Chat, API Key Settings and Connected Apps are built against, and the oldest their Cinder peer range accepts.
         type: string
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.

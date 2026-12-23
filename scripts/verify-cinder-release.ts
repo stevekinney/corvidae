@@ -1,7 +1,7 @@
 import { $ } from 'bun';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { sourceConditionViolations, type ExportTarget } from './cinder-release-library.ts';
 
@@ -14,9 +14,25 @@ if (!name || !['markdown', 'cinder', 'editor', 'chat'].includes(name) || !tarbal
 const scratch = await mkdtemp(join(tmpdir(), 'corvidae-release-consumer-'));
 try {
   await Bun.write(join(scratch, 'package.json'), '{"private":true,"type":"module"}');
-  await $`npm install --ignore-scripts --no-audit --no-fund ${[tarball, ...upstreamTarballs].map((file) => resolve(file))}`.cwd(
-    scratch,
-  );
+  const packages = [tarball, ...upstreamTarballs].map((file) => resolve(file));
+  if (name === 'editor' || name === 'chat') {
+    const cinder = '@lostgradient/cinder';
+    const manifest: {
+      dependencies: Record<string, string>;
+      peerDependencies: Record<string, string>;
+    } = await $`tar -xOzf ${resolve(tarball)} package/package.json`.json();
+    if (Object.hasOwn(manifest.dependencies, cinder)) {
+      throw new Error(`${name} depends on Cinder, which can install a second copy beside it`);
+    }
+    // The application chooses its Cinder, and npm would pick the newest the peer range allows. Test
+    // the oldest, which this release was built against, unless the caller supplies a Cinder tarball.
+    const oldest = /^>=(\S+)/.exec(manifest.peerDependencies[cinder] ?? '')?.[1];
+    if (!oldest) throw new Error(`${name} does not name the oldest Cinder it accepts as a peer`);
+    if (!upstreamTarballs.some((file) => basename(file).startsWith('lostgradient-cinder-'))) {
+      packages.push(`${cinder}@${oldest}`);
+    }
+  }
+  await $`npm install --ignore-scripts --no-audit --no-fund ${packages}`.cwd(scratch);
   if (
     name === 'cinder' &&
     !(await Bun.file(join(scratch, 'node_modules/@lostgradient/cinder/CHANGELOG.md')).exists())
