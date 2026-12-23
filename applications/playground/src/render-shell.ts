@@ -9,20 +9,21 @@ const SITE_NAME = 'Cinder';
 const SOCIAL_IMAGE_PATH = '/social.png';
 const SOCIAL_IMAGE_WIDTH = 1200;
 const SOCIAL_IMAGE_HEIGHT = 630;
-const SOCIAL_IMAGE_ALT = 'Cinder component library interface illustration';
+const SOCIAL_IMAGE_ALT =
+  'Cinder: components for product interfaces, beside a switch, button, checkbox and slider';
 
 /**
- * Favicon: the brick (🧱) emoji rendered inline as an SVG data URI. Inlining
- * (rather than pointing at fav.farm or any external/static-asset URL) keeps the
- * playground fully self-contained — no third-party request on every page and
- * iframe load, works offline and behind a strict CSP, and leaks no usage
- * metadata. The emoji is the glyph the icon shows; the SVG is just the carrier.
+ * Favicon: the i of the Cinder wordmark, with its cyan dot, on the brand's near-black. Drawn
+ * from plain shapes and inlined as an SVG data URI, so a page and every preview frame load it
+ * with no request and no font.
  */
 export const FAVICON_HREF =
   'data:image/svg+xml,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
-      '<text x="50" y="52" font-size="80" text-anchor="middle" dominant-baseline="central">🧱</text>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+      '<rect width="32" height="32" rx="7" fill="#070808"/>' +
+      '<rect x="13" y="13.5" width="6" height="12.5" fill="#fff"/>' +
+      '<circle cx="16" cy="8" r="3.75" fill="#58cef8"/>' +
       '</svg>',
   );
 
@@ -158,6 +159,18 @@ export type DocumentationPageMetadata = {
   title: string;
   description: string;
   componentName?: string;
+  /** The page's own name in its breadcrumb, when it is not the component's. */
+  breadcrumbName?: string;
+};
+
+/** The guide: everything the landing page is too short to say. */
+export const GUIDE_PAGE_METADATA: DocumentationPageMetadata = {
+  canonicalPath: '/guide',
+  title: 'Guide — Cinder',
+  description:
+    'How to install Cinder, load its styles, import components and theme them in a Svelte 5 application.',
+  componentName: 'Cinder',
+  breadcrumbName: 'Guide',
 };
 
 /**
@@ -277,7 +290,7 @@ export function documentationJsonLd(
               {
                 '@type': 'ListItem',
                 position: 2,
-                name: metadata.componentName,
+                name: metadata.breadcrumbName ?? metadata.componentName,
                 item: canonicalUrl,
               },
             ],

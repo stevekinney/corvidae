@@ -333,14 +333,41 @@ describe('component-page .dx-nav compound-family grouping', () => {
     return [...element.children].find((child) => child.classList.contains('dx-nav__sublist'));
   }
 
-  /** The `<li>` under `.dx-nav__list` whose OWN link (not a nested child's) matches `href`. */
+  /** The family `<li>` in any category whose OWN link (not a nested child's) matches `href`. */
   function findTopLevelListItem(href: string): Element | null {
-    const items = document.querySelectorAll('.dx-nav__list > li');
+    const items = document.querySelectorAll('.dx-nav__group > li');
     for (const item of items) {
       if (ownLink(item)?.getAttribute('href') === href) return item;
     }
     return null;
   }
+
+  test('puts each family under its root component’s category', async () => {
+    const { unmount } = render(ComponentPage, {
+      componentName: 'button',
+      documentation: null,
+      sidebarComponents: ['button', 'chat', 'chat-composer-popover', 'tab'],
+      sidebarCategories: [
+        { label: 'Actions', components: ['button', 'chat-composer-popover'] },
+        { label: 'Navigation', components: ['tab'] },
+        { label: 'Domain', components: ['chat'] },
+      ],
+    });
+    await tick();
+
+    const groups = [...document.querySelectorAll('.dx-nav__group')].map((group) => ({
+      label: document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
+      links: [...group.querySelectorAll('a')].map((link) => link.getAttribute('href')),
+    }));
+    expect(groups).toEqual([
+      { label: 'Actions', links: ['/page/button'] },
+      // The root is not listed here, so its only part's category places it.
+      { label: 'Navigation', links: ['/page/tabs', '/page/tab'] },
+      { label: 'Domain', links: ['/page/chat', '/page/chat-composer-popover'] },
+    ]);
+
+    unmount();
+  });
 
   test('groups chat sub-parts under the chat root; unrelated components stay top-level', async () => {
     const { unmount } = render(ComponentPage, {
@@ -360,7 +387,7 @@ describe('component-page .dx-nav compound-family grouping', () => {
     );
     expect(childHrefs).toEqual(['/page/chat-composer-popover', '/page/chat-conversation-header']);
 
-    // chat-composer-popover's link is nested, not a direct .dx-nav__list child.
+    // chat-composer-popover's link is nested, not a direct .dx-nav__group child.
     expect(findTopLevelListItem('/page/chat-composer-popover')).toBeNull();
 
     // button remains a direct top-level entry with no sublist.
@@ -371,10 +398,7 @@ describe('component-page .dx-nav compound-family grouping', () => {
     unmount();
   });
 
-  test('synthesizes the chat group when the nav filter hides the root but keeps a matching child', async () => {
-    // Simulates the filter box hiding "chat" itself while a search still
-    // matches its children — `sidebarComponents` here stands in for whatever
-    // `visibleComponents` filtered down to.
+  test('synthesizes the chat group when only its parts are listed', async () => {
     const { unmount } = render(ComponentPage, {
       componentName: 'button',
       documentation: null,
@@ -418,11 +442,11 @@ describe('component-page .dx-nav compound-family grouping', () => {
 describe('component-page .dx-nav component search', () => {
   function searchTriggers(): HTMLButtonElement[] {
     return [...document.querySelectorAll('button')].filter(
-      (button) => button.textContent?.trim() === 'Search components',
+      (button) => button.getAttribute('aria-label') === 'Search components',
     );
   }
 
-  test('places one "Search components" trigger between the brand and the filter', async () => {
+  test('places one "Search components" trigger between the brand and the component list', async () => {
     const { unmount } = render(ComponentPage, {
       componentName: 'button',
       documentation: null,
@@ -438,13 +462,13 @@ describe('component-page .dx-nav component search', () => {
     expect(trigger.getAttribute('aria-keyshortcuts')).toBe('Meta+K Control+K');
 
     const brand = navigation?.querySelector('.dx-nav__brand');
-    const filter = navigation?.querySelector('#sidebar-filter');
+    const list = navigation?.querySelector('.dx-nav__list');
     expect(brand).not.toBeNull();
-    expect(filter).not.toBeNull();
+    expect(list).not.toBeNull();
     const follows = (earlier: Node, later: Node) =>
       (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     expect(follows(brand!, trigger)).toBe(true);
-    expect(follows(trigger, filter!)).toBe(true);
+    expect(follows(trigger, list!)).toBe(true);
 
     // The palette module is not loaded until the reader reaches for it.
     expect(document.querySelector('dialog')).toBeNull();
