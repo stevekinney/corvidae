@@ -358,6 +358,62 @@ test.each([
   },
 );
 
+/** Commits another host's reservation before every read of the total. */
+class Busy extends BunSQLiteStorage {
+  commit: (() => Promise<unknown>) | undefined;
+  reads = 0;
+
+  override async get(key: string) {
+    if (this.commit && key === balanceKey) {
+      this.reads++;
+      await this.commit();
+    }
+    return super.get(key);
+  }
+}
+
+test.each([
+  { bound: 'the limit', limit: '5', held: '5', refusal: 'capacity' },
+  {
+    bound: '38 digits',
+    limit: '1' + '0'.repeat(45),
+    held: '9'.repeat(36) + '00',
+    refusal: 'limited to 38 digits',
+  },
+])(
+  'a reservation that does not fit $bound is refused while the total keeps changing',
+  async ({ limit, held, refusal }) => {
+    using file = database();
+    using storage = new Busy(file.path);
+    using other = new BunSQLiteStorage(file.path);
+    const others = budgetFor(other, {
+      scope: { ...scope, limit },
+      authorizeOverride: async () => true,
+    });
+    await others.reserve({ ...record, reservationId: 'z', mediatorRequestId: 'z', amount: held });
+    let committed = 0;
+    storage.commit = () => {
+      const id = 'busy' + ++committed;
+      const override = { actor: 'approver', reason: 'launch', evidenceRef: 'approval' };
+      const busy = { ...record, reservationId: id, mediatorRequestId: id, amount: '1', override };
+      return others.reserve(busy);
+    };
+    const answer = await budgetFor(storage, { scope: { ...scope, limit } })
+      .reserve({ ...record, amount: '500' })
+      .then(
+        (result) => (result.outcome === 'refused' ? result.reason : result.outcome),
+        (error: Error) => error.message,
+      );
+    expect(answer).toContain(refusal);
+    // One attempt was enough: the row was still absent, so the total held no twin.
+    expect(storage.reads).toBe(1);
+    const store = textValueStore(other, { disposeUnderlyingStorage: false });
+    expect(
+      await store.get('operative:mediated-budget:v1:provider-accounting:workspace:request:request'),
+    ).toBeNull();
+  },
+);
+
 test('a total smaller than a live hold reports inconsistent storage and writes nothing', async () => {
   using file = database();
   using storage = new BunSQLiteStorage(file.path);

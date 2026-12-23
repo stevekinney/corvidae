@@ -301,8 +301,8 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
   }
 
   /**
-   * Whether the store still holds the total and the row a refusal was judged from. A refusal that
-   * depends on both may come from a commit between their two reads.
+   * Whether the store still holds the total and the row a transition was judged from. A refusal
+   * that depends on both may come from a commit between their two reads.
    */
   async function readsTheSame(key: string, raw: string | null, rawBalance: string | null) {
     // The order matters: the total first, and only then the row. A row is never removed and never
@@ -348,11 +348,12 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         }
         verdict = judge(command, null, scope.limit, allocated, 'verified-by-authority');
       }
-      // A twin of this request committing between the reads above puts its amount in the total and
-      // no row in sight, so confirm these two before refusing: the next attempt replays the twin.
+      // A twin of this request may have committed between the reads above. Its row and its amount in
+      // the total commit together and a row is never removed, so a row still absent now means the
+      // total held no twin. One that has appeared is replayed by the next attempt.
       if (
         (verdict === 'capacity' || verdict === 'size-limit-exceeded') &&
-        !(await readsTheSame(key, raw, rawBalance))
+        (await store.get(key)) !== null
       )
         continue;
       if (verdict === 'capacity') return { outcome: 'refused', reason: 'capacity' };
