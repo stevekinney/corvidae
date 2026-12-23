@@ -772,6 +772,51 @@ describe('a save that throws', () => {
   });
 });
 
+describe('a renewal of the saved sign-in that is held while a sign-in saves', () => {
+  test.each<[string, { lands: boolean; throws: boolean; another: boolean }]>([
+    ['the save commits', { lands: true, throws: false, another: false }],
+    ['the save lands and throws', { lands: true, throws: true, another: false }],
+    [
+      "the save throws after another process's sign-in was saved",
+      { lands: false, throws: true, another: true },
+    ],
+  ])('%s: its token is not sent', async (_name, { lands, throws, another }) => {
+    const { harness, clientId } = await signedIn();
+    const { store } = harness.flaky;
+    const held = barrier();
+    let holding = true;
+    const signIn = anotherProcess(harness, {
+      store: {
+        ...store,
+        async write(key, value, expectedRevision) {
+          if (!holding || !key.startsWith('issued-client-'))
+            return store.write(key, value, expectedRevision);
+          holding = false;
+          const written = lands ? await store.write(key, value, expectedRevision) : undefined;
+          await held.wait();
+          if (throws || written === undefined) throw new Error('the store is unavailable');
+          return written;
+        },
+      },
+    });
+    const completing = signInAgain(harness, signIn, clientId).catch(() => undefined);
+    await waitUntil(held.reached);
+    if (another) await signInAgain(harness, anotherProcess(harness), clientId);
+    harness.clock.time += 58 * minute;
+    harness.flaky.behavior.failWrites = true;
+    await signIn.getAccessToken(clientId);
+    harness.flaky.behavior.failWrites = false;
+    const renewed = newest(harness);
+    held.release();
+    await completing;
+    await settle(signIn);
+    expect(sent(harness)).not.toContain(renewed);
+    await signIn.getAccessToken(clientId);
+    expect(await saved(harness, clientId)).toBe(renewed);
+    expect(harness.issuer.liveRefreshTokens()).toContain(renewed);
+  });
+});
+
 describe('two sign-ins at once', () => {
   test('the loser revokes its own token and the winner the replaced one, once each', async () => {
     const { harness, clientId, first } = await signedIn();

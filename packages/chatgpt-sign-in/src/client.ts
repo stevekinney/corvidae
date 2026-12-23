@@ -591,7 +591,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         'The credential record changed while the sign-in completed.',
         true,
       );
-    dropReplaced(clientId, tokens.refreshToken, existing, issued.before?.has(tokens.refreshToken));
+    const shared = issued.before?.has(tokens.refreshToken);
+    dropReplaced(clientId, tokens.refreshToken, existing, shared, record.idToken);
     try {
       await updateHost((current) => {
         if (current.unclaimedClientId !== clientId) return undefined;
@@ -853,18 +854,22 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   }
 
   /**
-   * After a sign-in's record is saved: the tokens of the sign-ins before it. They are sent only when
-   * `shared` is `false`. `true` says the issuer handed back a token the saved sign-in already held,
-   * so they may belong to the one now saved; `undefined` says the read before the exchange failed.
+   * After a sign-in's record is saved: the tokens of the sign-ins before it. `savedIdToken` names the
+   * sign-in the record holds now. They are sent only when `shared` is `false`. `true` says the issuer
+   * handed back a token the saved sign-in already held, so they may belong to the one now saved;
+   * `undefined` says the read before the exchange failed.
    */
   function dropReplaced(
     clientId: string,
     kept: string,
     existing: Stored | undefined,
     shared: boolean | undefined,
+    savedIdToken: string | undefined,
   ): void {
-    const held = unsaved.get(clientId);
-    unsaved.delete(clientId);
+    // A renewal of the saved sign-in may be held by now: its token is that sign-in's live one.
+    const pending = unsaved.get(clientId);
+    const held = pending?.record.idToken === savedIdToken ? undefined : pending;
+    if (held !== undefined) unsaved.delete(clientId);
     // What an unreadable record held is replaced too, and nothing can send it.
     if (existing !== undefined && existing.record === undefined) leave(clientId);
     const replaced = new Set<string>();
@@ -893,11 +898,13 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     const current = read.record;
     const shared = before?.has(refreshToken);
     if (current?.idToken === record.idToken)
-      return dropReplaced(clientId, refreshToken, existing, shared);
+      return dropReplaced(clientId, refreshToken, existing, shared, record.idToken);
     dropIssued(clientId, refreshToken, before, current);
     // Another sign-in's record: this one may have been saved first, and replaced what was there.
-    if (existing !== undefined && existing.record?.idToken !== current?.idToken)
-      dropReplaced(clientId, current?.tokens?.refreshToken ?? refreshToken, existing, shared);
+    if (existing !== undefined && existing.record?.idToken !== current?.idToken) {
+      const kept = current?.tokens?.refreshToken ?? refreshToken;
+      dropReplaced(clientId, kept, existing, shared, current?.idToken);
+    }
   }
 
   /**
