@@ -461,6 +461,36 @@ describe('what the host confirms', () => {
     expect(await disabled.eligibility.canConnect('plan')).toBe(false);
   });
 
+  test('any one read that fails while a request is admitted denies it', async () => {
+    let failed = 0;
+    // The first read the admission makes fails, then the second, until it makes no more.
+    for (let failing = 1; failing === failed + 1; failing += 1) {
+      const inner = memoryStore();
+      let reads: number | undefined;
+      const store: CredentialStore = {
+        ...inner,
+        read: (key) => {
+          if (reads === undefined || (reads += 1) !== failing) return inner.read(key);
+          failed = failing;
+          return Promise.reject(new Error('down'));
+        },
+      };
+      const { eligibility } = harness(
+        { ...INSTALLED, connection: planConnection, capability: planCapability },
+        store,
+      );
+      await eligibility.select('plan');
+      const bound = await eligibility.bind('plan', 'direct');
+      if (!bound.ok) throw new Error('the plan did not bind');
+      reads = 0;
+
+      const admitted = await bound.admission.admit(bound.connection, bound.request);
+
+      if (failed === failing) expect(admitted.ok, `read ${failing}`).toBe(false);
+    }
+    expect(failed).toBeGreaterThanOrEqual(2);
+  });
+
   test('an unreadable record denies instead of admitting', async () => {
     const store = memoryStore();
     await store.write('eligibility-state', { version: 2 }, undefined);
@@ -870,5 +900,150 @@ describe('a connection whose identifier changed (COR-3248)', () => {
     const { state } = await store.read();
 
     expect(state.selections.get('connection-new')).toEqual(current);
+  });
+});
+
+describe('a connection used for a member (COR-3235)', () => {
+  const setup = async () => {
+    const built = harness({
+      ...INSTALLED,
+      connection: planConnection,
+      capability: planCapability,
+    });
+    await built.eligibility.select(planConnection.id);
+    const member = { allowed: true };
+    const bind = async () => {
+      const bound = await built.eligibility.bind(
+        planConnection.id,
+        'direct',
+        async () => member.allowed,
+      );
+      if (!bound.ok) throw new Error(bound.reason);
+      return bound;
+    };
+    const stillEligible = async () => {
+      const decision = await built.eligibility.decide(planConnection.id, 'direct');
+      return decision.eligible;
+    };
+    return { ...built, member, bind, stillEligible };
+  };
+
+  test('a member who may not use it is refused before any credential read, and spends nothing', async () => {
+    const { host, member, bind, stillEligible } = await setup();
+    member.allowed = false;
+    const bound = await bind();
+    let sent = 0;
+    const result = await bound.admission.dispatch(bound.connection, bound.request, async () => {
+      sent += 1;
+    });
+    expect(result).toMatchObject({ ok: false, record: { outcome: 'denied' } });
+    expect(await bound.admission.admit(bound.connection, bound.request)).toMatchObject({
+      ok: false,
+    });
+    expect(sent).toBe(0);
+    expect(host.reads).toEqual([]);
+    expect(await stillEligible()).toBe(true);
+  });
+
+  test('a membership the host cannot check is refused', async () => {
+    const { host, eligibility } = await setup();
+    const bound = await eligibility.bind(planConnection.id, 'direct', async () => {
+      throw new Error('the directory is down');
+    });
+    if (!bound.ok) throw new Error(bound.reason);
+    expect(await bound.admission.admit(bound.connection, bound.request)).toMatchObject({
+      ok: false,
+    });
+    expect(host.reads).toEqual([]);
+  });
+
+  test('a grant that ends while the credential is read sends nothing', async () => {
+    const { host, member, bind } = await setup();
+    const reading = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    host.gate = async () => {
+      reading.resolve();
+      await release.promise;
+    };
+    const bound = await bind();
+    const admitting = bound.admission.admit(bound.connection, bound.request);
+    await reading.promise;
+    member.allowed = false;
+    release.resolve();
+    expect(await admitting).toMatchObject({ ok: false });
+  });
+
+  test('a grant that ends during the last judgement, after its own read, sends nothing and spends nothing', async () => {
+    const { host, member, bind, stillEligible } = await setup();
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let judgements = 0;
+    host.grantsGate = async () => {
+      judgements += 1;
+      // The third policy read is the judgement made after the resolver returned the credential.
+      if (judgements !== 3) return;
+      held.resolve();
+      await release.promise;
+    };
+    const bound = await bind();
+    const admitting = bound.admission.admit(bound.connection, bound.request);
+    await held.promise;
+    member.allowed = false;
+    release.resolve();
+    expect(await admitting).toMatchObject({ ok: false, record: { reason: 'not-granted' } });
+    host.grantsGate = undefined;
+    expect(await stillEligible()).toBe(true);
+  });
+
+  test.each(['a changed credential', 'another selection'] as const)(
+    'sends nothing admitted before %s during the last permission check, and spends nothing',
+    async (change) => {
+      const built = await setup();
+      const held = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      let checks = 0;
+      let last = 0;
+      const bound = await built.eligibility.bind(planConnection.id, 'direct', async () => {
+        checks += 1;
+        if (checks === last) {
+          held.resolve();
+          await release.promise;
+        }
+        return true;
+      });
+      if (!bound.ok) throw new Error(bound.reason);
+      // Count one admission's checks, then hold the last of the next.
+      expect(await bound.admission.admit(bound.connection, bound.request)).toMatchObject({
+        ok: true,
+      });
+      last = checks * 2;
+
+      const admitting = bound.admission.admit(bound.connection, bound.request);
+      await held.promise;
+      // A sign-out and a new sign-in change both; each is compared on its own.
+      if (change === 'a changed credential') built.host.revision += 2;
+      else await built.eligibility.select(planConnection.id);
+      release.resolve();
+
+      const reason = change === 'a changed credential' ? 'stale' : 'selection';
+      const answered = await admitting;
+      expect(answered).toMatchObject({ ok: false });
+      expect(answered.record.reason).toContain(reason);
+      expect(answered).not.toHaveProperty('handle');
+      // The new sign-in is not marked as failed.
+      expect(await built.stillEligible()).toBe(true);
+    },
+  );
+
+  test('a refusal inside a running call does not spend the owner’s selection', async () => {
+    const { member, bind, stillEligible } = await setup();
+    const bound = await bind();
+    const result = await bound.admission.dispatch(bound.connection, bound.request, async () => {
+      member.allowed = false;
+      const admitted = await bound.admission.admit(bound.connection, bound.request);
+      if (!admitted.ok) throw new Error('refused at the send');
+    });
+    expect(result).toMatchObject({ ok: false, record: { outcome: 'failed' } });
+    expect(await stillEligible()).toBe(true);
   });
 });

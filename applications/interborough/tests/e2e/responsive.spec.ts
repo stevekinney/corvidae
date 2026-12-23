@@ -1162,7 +1162,7 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
         const link = row.querySelector<HTMLElement>('.weft-workflows-table__run-link');
         const id = row.querySelector<HTMLElement>('.weft-workflows-table__id');
         return {
-          name: (link?.textContent ?? '').trim(),
+          name: (link?.innerText ?? '').trim(),
           nameWhole: link !== null && link.scrollWidth <= link.clientWidth + 1,
           nameFamily: link === null ? '' : getComputedStyle(link).fontFamily,
           id: (id?.textContent ?? '').trim(),

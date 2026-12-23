@@ -9,26 +9,32 @@ import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
 import { groupComponentsByCategory } from './component-categories.ts';
 import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
-import { exampleFacadeOutputs, type DevelopmentFacades } from './example-facades.ts';
+import { type DevelopmentFacades, exampleFacadeOutputs } from './example-facades.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { createExampleUpdates } from './example-updates.ts';
 import { landingLooks } from './landing-looks.ts';
-import { renderLandingReadmeHtml } from './landing-readme.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
-import { documentHead, type DocumentServices } from './native-document-data.ts';
+import {
+  documentHead,
+  type DocumentServices,
+  type ProseDocumentData,
+} from './native-document-data.ts';
 import {
   EXAMPLE_UPDATE_DIRECTORY,
   PLAYGROUND_ROOT,
   PLAYGROUND_TEMP_ROOT,
   repositoryRelativePath,
 } from './playground-paths.ts';
+import { type ProseDocumentName, renderProseDocument } from './prose-document.ts';
 import { getDocumentGeneration } from './rebuild-generation.ts';
 import {
   DEPICT_THEME_VARIABLES,
   documentationPageMetadata,
+  type DocumentationPageMetadata,
   FAVICON_HREF,
   GUIDE_PAGE_METADATA,
+  MCP_SERVER_PAGE_METADATA,
   PRE_PAINT_THEME_SCRIPT,
 } from './render-shell.ts';
 import { createDocumentRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
@@ -65,7 +71,12 @@ async function loadSidebar() {
 export function createNativeDocuments(
   services: Omit<
     DocumentServices,
-    'loadLanding' | 'loadGuide' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+    | 'loadLanding'
+    | 'loadGuide'
+    | 'loadMcpServer'
+    | 'liveReload'
+    | 'liveRevision'
+    | 'exampleVersions'
   >,
   prerendering = false,
 ) {
@@ -187,6 +198,19 @@ export function createNativeDocuments(
       sources: exampleSources,
       facades: facadeOutputs,
     });
+    const loadProse = async (
+      name: ProseDocumentName,
+      metadata: DocumentationPageMetadata,
+      url: URL,
+    ): Promise<ProseDocumentData> => {
+      const [sidebar, prose] = await Promise.all([loadSidebar(), renderProseDocument(name)]);
+      return {
+        ...sidebar,
+        prose,
+        head: documentHead(metadata, baseUrl(url)),
+        liveReload: !prerendering && isLiveReloadAdvertised(),
+      };
+    };
     const platform: DocumentServices = {
       ...services,
       liveReload: () => !prerendering && isLiveReloadAdvertised(),
@@ -216,15 +240,8 @@ export function createNativeDocuments(
           liveReload: !prerendering && isLiveReloadAdvertised(),
         };
       },
-      loadGuide: async (url) => {
-        const [sidebar, readmeHtml] = await Promise.all([loadSidebar(), renderLandingReadmeHtml()]);
-        return {
-          ...sidebar,
-          readmeHtml,
-          head: documentHead(GUIDE_PAGE_METADATA, baseUrl(url)),
-          liveReload: !prerendering && isLiveReloadAdvertised(),
-        };
-      },
+      loadGuide: (url) => loadProse('guide', GUIDE_PAGE_METADATA, url),
+      loadMcpServer: (url) => loadProse('mcpServer', MCP_SERVER_PAGE_METADATA, url),
     };
     const hooks: ServerHooks = {
       handle({ event, resolve }) {

@@ -377,6 +377,7 @@ export interface ChildTopologyDependencies {
    */
   readonly planChild: (
     agentName: string,
+    parentRunId: string,
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
@@ -1399,7 +1400,7 @@ export function createChildTopology(dependencies: ChildTopologyDependencies): Ch
     if (reserved !== undefined) {
       return { outcome: 'rejected', code: 'reserved-child-run-id', reason: reserved };
     }
-    const plan = await dependencies.planChild(request.agentName);
+    const plan = await dependencies.planChild(request.agentName, request.parentRunId);
     if (!plan) {
       return {
         outcome: 'rejected',

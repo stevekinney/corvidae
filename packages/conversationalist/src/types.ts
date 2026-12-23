@@ -89,7 +89,7 @@ export interface TokenUsage {
   prompt: number;
   completion: number;
   total: number;
-  /** Tokens written to the prompt cache on this request. Anthropic only. */
+  /** Tokens written to the prompt cache on this request. Not counted in `prompt`. */
   cacheCreationTokens?: number | undefined;
   /** Tokens served from the prompt cache on this request. */
   cacheReadTokens?: number | undefined;
@@ -99,6 +99,11 @@ export interface TokenUsage {
    * estimated from catalog prices is not a reported one.
    */
   reportedCost?: number | undefined;
+  /**
+   * The counts above that the provider did not state. Each holds a placeholder, so a reader that
+   * needs to know a count was reported treats a named one as unknown. Absent when none is.
+   */
+  unstated?: Array<'prompt' | 'completion' | 'total'> | undefined;
 }
 
 /**

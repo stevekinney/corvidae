@@ -4,6 +4,7 @@
  * @module settings-types
  */
 
+import type { HiddenModel } from '../agent-models.ts';
 import type {
   SettingApply,
   SettingKey,
@@ -85,6 +86,8 @@ export interface SettingsUpdateOptions {
   readonly expectedRevision: number;
   /** Who is changing the settings, recorded on the `settings.changed` audit record. */
   readonly principal?: string | undefined;
+  /** The catalog rows this caller may not read: a key naming one is refused as naming no row. */
+  readonly hides?: HiddenModel | undefined;
 }
 
 /** One change, as `subscribe` reports it: the new revision and the keys it changed. */

@@ -696,7 +696,7 @@
 .weft-notification-panel__item-title {
   display: block;
   font-size: var(--cinder-text-base);
-  line-height: var(--_weft-notification-line);
+  line-height: max(20px, 1.4em);
   font-weight: 600;
   overflow-wrap: anywhere;
 }

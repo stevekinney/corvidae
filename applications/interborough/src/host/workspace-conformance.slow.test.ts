@@ -228,6 +228,43 @@ async function call(host: Host, actor: string, method: string, params: unknown) 
   return { status: response.status, text: await response.text() };
 }
 
+/** The operations this host contributes to the Bureau's catalog, each with params naming nothing. */
+const connectionId = 'connection-guessed';
+const grantee = 'workspace-a:bob';
+const CONNECTION_OPERATIONS = [
+  ['interborough.connections.list', {}],
+  ['interborough.connections.get', { connectionId }],
+  ['interborough.connections.authorize', { connectionId }],
+  [
+    'interborough.connections.disconnect',
+    { connectionId, operationId: 'guessed', expectedRevision: null },
+  ],
+  ['interborough.connections.grants.list', { connectionId }],
+  ['interborough.connections.grants.create', { connectionId, grantee, permissions: ['use'] }],
+  ['interborough.connections.grants.revoke', { connectionId, grantee }],
+] as const;
+
+test('the connection operations show and change nothing for a caller with no connection of its own', async () => {
+  const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
+  for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
+    for (const [method, params] of CONNECTION_OPERATIONS) {
+      const { status, text } = await call(a.host, actor, method, params);
+      const cell = `${method} ${actor}`;
+      if (actor === 'foreign' || actor === 'removed') {
+        expect(status, cell).toBe(403);
+        expect(text).toBe('Workspace membership required');
+      } else if (method === 'interborough.connections.list') {
+        expect(JSON.parse(text), cell).toMatchObject({ result: { connections: [] } });
+      } else {
+        expect(JSON.parse(text), cell).toMatchObject({
+          error: { data: { weftCode: 'NotFound' } },
+        });
+      }
+      expect(text).not.toContain('workspace-a-secret');
+    }
+  }
+});
+
 test('two authenticated workspaces share definition names without sharing private tasks', async () => {
   const a = await workspace('workspace-a', ['alice', 'bob', 'grantee', 'admin']);
   const b = await workspace('workspace-b', ['alice', 'admin']);
@@ -241,9 +278,10 @@ test('two authenticated workspaces share definition names without sharing privat
   expect(new Set(aRoutes.map((entry) => entry.key)).size).toBe(aRoutes.length);
   const bureau = aRoutes.find((entry) => entry.key === '* /bureau/*');
   if (bureau?.children === undefined) throw new Error('Bureau inventory is missing');
-  const operations = WORKSPACE_CONFORMANCE_GROUPS.flatMap((group) =>
-    group.operations.map(([name]) => name),
-  );
+  const operations: string[] = [
+    ...WORKSPACE_CONFORMANCE_GROUPS.flatMap((group) => group.operations.map(([name]) => name)),
+    ...CONNECTION_OPERATIONS.map(([name]) => name),
+  ];
   expect(
     bureau.children
       .filter((entry) => entry.kind === 'operation')
@@ -530,9 +568,11 @@ test('two authenticated workspaces share definition names without sharing privat
       `host:${entry.key}`,
       entry.key.startsWith('GET /settings/') || entry.key.startsWith('HEAD /settings/')
         ? 'the private Settings registrations cannot read a document from the public fixture'
-        : entry.key.includes('/access') || entry.key === 'POST /host/connected-apps/jsonrpc'
-          ? 'six machine credentials receive an opaque denial or are refused'
-          : 'six actors exercise current identity or an owned task through the panel',
+        : entry.key.includes(' /host/connections')
+          ? 'six actors are refused or see nothing in the connection routes own case'
+          : entry.key.includes('/access') || entry.key === 'POST /host/connected-apps/jsonrpc'
+            ? 'six machine credentials receive an opaque denial or are refused'
+            : 'six actors exercise current identity or an owned task through the panel',
     );
   for (const key of publicWitnesses)
     hostProjectionConformance.set(

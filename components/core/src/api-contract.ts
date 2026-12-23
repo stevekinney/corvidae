@@ -820,7 +820,6 @@ export const CONTRACT: Record<string, ComponentContract> = {
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
       quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
-      flush: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       presentation: { optional: true, type_kind: 'TSTypeReference', default: L('native') },
       placeholder: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       valuePrefix: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },

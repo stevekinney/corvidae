@@ -103,6 +103,7 @@ import {
   goalTransitionId,
   isTerminalGoalStatus,
 } from './goal-state';
+import { duringRun } from './model-call-run';
 import type { GoalStore } from './goal-store';
 import type { GoalValidatorCatalog } from './goal-validator-catalog';
 import { ownerOrLocal } from './owner-of-record';
@@ -185,9 +186,13 @@ export interface GoalPortsDependencies {
   readonly getDurable: () => DurableActiveRunContext | undefined;
   /** Reads the recovery record that says whose run holds an attempt's deterministic id. */
   readonly readRunRecord: RunRecordReader;
-  /** `undefined` when the catalog has no agent by this name, or a person disabled it (COR-2429). */
+  /**
+   * `undefined` when the catalog has no agent by this name, or a person disabled it (COR-2429), or
+   * it is withheld from `principal`, whose goal this is (COR-3235).
+   */
   readonly planAgent: (
     agentName: string,
+    principal?: string,
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
@@ -426,7 +431,7 @@ export function createGoalPorts(dependencies: GoalPortsDependencies): GoalWorkfl
     // time, and adopting it needs nothing from today's catalog: an agent that
     // was removed or made non-durable since must not strand its finished or
     // running attempt. This is deliberately after the adoption above.
-    const plan = await planAgent(agentName);
+    const plan = await planAgent(agentName, record.principal);
     if (plan === undefined) {
       return failed(
         ATTEMPT_RUN_FAILURE_DETAIL.runStart(`agent "${agentName}" is no longer in the catalog`),
@@ -641,28 +646,31 @@ export function createGoalPorts(dependencies: GoalPortsDependencies): GoalWorkfl
       );
     }
 
-    const execution = await executeValidator(
-      resolution.entry.validator,
-      {
-        goalRunId: request.goalRunId,
-        attemptId: request.attemptId,
-        attemptIndex: request.attemptIndex,
-        result: reading.result,
-        history: record.attempts.slice(0, request.attemptIndex).map(toAttemptRecord),
-        // COR-2117: the configuration travels in the request beside the identity, read in the same
-        // load of the record, so a validator is never run with another validator's configuration
-        // when the goal is updated between that load and this check.
-        ...(request.validatorConfiguration === undefined
-          ? {}
-          : { configuration: request.validatorConfiguration }),
-        // COR-2123: a validator that spends (a judge's model call) does it as the goal's owner.
-        principal: ownerOrLocal(record.principal),
-      },
-      // The activity's signal, which Weft aborts when the controller is cancelled
-      // or the try times out; the executor composes it with the validator's own
-      // timeout, so either stops a validator that honors its signal.
-      signal ?? noAbort,
-      { timeoutMs: request.validatorTimeoutMs, runtime },
+    // COR-3235 — what the validator asks a model is asked for the attempt it validates.
+    const execution = await duringRun(attempt.runId, () =>
+      executeValidator(
+        resolution.entry.validator,
+        {
+          goalRunId: request.goalRunId,
+          attemptId: request.attemptId,
+          attemptIndex: request.attemptIndex,
+          result: reading.result,
+          history: record.attempts.slice(0, request.attemptIndex).map(toAttemptRecord),
+          // COR-2117: the configuration travels in the request beside the identity, read in the same
+          // load of the record, so a validator is never run with another validator's configuration
+          // when the goal is updated between that load and this check.
+          ...(request.validatorConfiguration === undefined
+            ? {}
+            : { configuration: request.validatorConfiguration }),
+          // COR-2123: a validator that spends (a judge's model call) does it as the goal's owner.
+          principal: ownerOrLocal(record.principal),
+        },
+        // The activity's signal, which Weft aborts when the controller is cancelled
+        // or the try times out; the executor composes it with the validator's own
+        // timeout, so either stops a validator that honors its signal.
+        signal ?? noAbort,
+        { timeoutMs: request.validatorTimeoutMs, runtime },
+      ),
     );
     const projected = projectValidatorResult({
       identity: resolution.entry.identity,

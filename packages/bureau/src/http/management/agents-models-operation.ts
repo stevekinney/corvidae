@@ -17,7 +17,7 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
 import { defineOperation } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
-import type { AgentModels } from '../../agent-models.ts';
+import type { AgentModels, HiddenModel, ModelVisibilityHost } from '../../agent-models.ts';
 import { agentsVisibleTo, type BureauDeploymentOperationHost } from './deployment-operations.ts';
 import {
   resourceNotFound,
@@ -26,10 +26,10 @@ import {
 } from './management-schemas.ts';
 
 /** What `bureau.agents.models` reads from the handler's `host`. */
-export type BureauAgentModelsOperationHost = {
+export type BureauAgentModelsOperationHost = ModelVisibilityHost & {
   readonly agentModels: {
     /** What the named agent allows, or `undefined` when the Bureau has no such agent. */
-    describe(agentName: string): AgentModels | undefined;
+    describe(agentName: string, hides?: HiddenModel): AgentModels | undefined;
   };
 };
 
@@ -84,7 +84,10 @@ export const agentsModelsOperation = defineOperation<
     const listed = agentsVisibleTo(principal, host.deployment.agents()).find(
       (agent) => agent.name === input.agentName,
     );
-    const described = listed === undefined ? undefined : host.agentModels.describe(input.agentName);
+    const described =
+      listed === undefined
+        ? undefined
+        : host.agentModels.describe(input.agentName, await host.hiddenModels(principal));
     if (described === undefined) throw resourceNotFound('agent', input.agentName);
     return {
       selectable: described.selectable,

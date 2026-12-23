@@ -1,4 +1,5 @@
 import type { StreamBlock, StreamState } from '../../streaming/types';
+import { unstatedCounts } from '../../unstated-counts';
 
 /** Tracks usage and block state for stream normalizers. */
 export type NormalizerState = {
@@ -35,6 +36,7 @@ export function buildState(state: NormalizerState): StreamState {
           prompt: promptTokens ?? 0,
           completion: completionTokens ?? 0,
           total: (promptTokens ?? 0) + (completionTokens ?? 0),
+          ...unstatedCounts(promptTokens, completionTokens),
         }
       : undefined,
   };

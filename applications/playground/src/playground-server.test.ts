@@ -228,6 +228,7 @@ describe('/', () => {
     expect(html).toContain('dx-nav__heading');
     expect(html).toContain('data-look="lost-gradient"');
     expect(html).toContain('href="/guide"');
+    expect(html).toContain('href="/mcp-server"');
     expect(html).not.toContain('http-equiv="refresh"');
   });
 });
@@ -241,6 +242,31 @@ describe('/guide', () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toContain('href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"');
     expect(html).toContain('dx-nav__heading');
+  });
+});
+
+describe('/mcp-server', () => {
+  it('returns the setup page under one heading, with a copy button on every sample', async () => {
+    const response = await handleRequest(req('/mcp-server'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<title>MCP server');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    const samples = html.match(/data-readme-code-block/g) ?? [];
+    expect(samples.length).toBeGreaterThan(0);
+    expect(html.match(/aria-label="Copy code"/g)).toHaveLength(samples.length);
+  });
+
+  it('is linked from the navigation, which marks it current on this page only', async () => {
+    const linkOn = async (path: string) => {
+      const response = await handleRequest(req(path));
+      const html = await response.text();
+      return html.match(/<a\b[^>]*dx-nav__action[^>]*href="\/mcp-server"[^>]*>/)?.[0];
+    };
+    expect(await linkOn('/mcp-server')).toContain('aria-current="page"');
+    const onGuide = await linkOn('/guide');
+    expect(onGuide).toBeDefined();
+    expect(onGuide).not.toContain('aria-current');
   });
 });
 

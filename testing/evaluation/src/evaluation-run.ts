@@ -69,7 +69,11 @@ export const usageSchema = z.strictObject({
   cacheReadTokens: nonNegative.optional(),
 });
 
-/** Token usage with only the counters {@link usageSchema} keeps. */
+/**
+ * Token usage with only the counters {@link usageSchema} keeps. `TokenUsage.unstated` is left out
+ * on purpose: the schema is strict, so a reader from before the field would refuse a stored record
+ * that carried it. A recorded zero can therefore stand for a count the provider never stated.
+ */
 export function toRecordedUsage(usage: TokenUsage): z.output<typeof usageSchema> {
   const { cacheCreationTokens, cacheReadTokens } = usage;
   return {

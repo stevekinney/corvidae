@@ -60,6 +60,8 @@ export function mapOpenAIMessage(
         blockType: field,
         partIndex: 0,
         usage,
+        // Callers map a message only after its finish reason was checked, or when canceled.
+        stopSeen: true,
       });
     }
   }

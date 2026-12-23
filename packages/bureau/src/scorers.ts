@@ -66,7 +66,7 @@ import {
   MemoryStorage,
   textValueStore,
 } from '@lostgradient/storage';
-import { Conversation } from 'conversationalist';
+import { Conversation, tokenUsageSchema } from 'conversationalist';
 
 import type { AgentDefinitions } from './agent-catalog';
 import type { AuditTrail } from './audit-trail';
@@ -74,6 +74,7 @@ import { type ActionEvent, ScorerThresholdBreachedEvent } from './events';
 import { BUREAU_VERSION } from './bureau-version';
 import type { Bureau } from './bureau-types/facade';
 import { BUREAU_PLUGIN_NAME } from './plugins/bureau-plugin';
+import { duringRun } from './model-call-run';
 import { PluginNeedsSetupError } from './plugins/plugin-secret-gate';
 import { settledTaskState } from './task-registry';
 import type { VersionedCatalogSource } from './versioned-catalog';
@@ -570,13 +571,13 @@ function readDecision(value: unknown): PluginScoreDecision | undefined {
   if (typeof provider !== 'string' || typeof model !== 'string') return undefined;
   if (usage === undefined) return { provider, model };
   if (typeof usage !== 'object' || usage === null) return undefined;
-  const { prompt, completion, total, cacheCreationTokens, cacheReadTokens } = usage as Record<
-    string,
-    unknown
-  >;
+  const { prompt, completion, total, cacheCreationTokens, cacheReadTokens, unstated } =
+    usage as Record<string, unknown>;
   if (!isCount(prompt) || !isCount(completion) || !isCount(total)) return undefined;
   if (cacheCreationTokens !== undefined && !isCount(cacheCreationTokens)) return undefined;
   if (cacheReadTokens !== undefined && !isCount(cacheReadTokens)) return undefined;
+  const counts = tokenUsageSchema.shape.unstated.safeParse(unstated);
+  if (!counts.success) return undefined;
   return {
     provider,
     model,
@@ -586,6 +587,7 @@ function readDecision(value: unknown): PluginScoreDecision | undefined {
       total,
       ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
       ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+      ...(counts.data === undefined ? {} : { unstated: counts.data }),
     },
   };
 }
@@ -1010,7 +1012,10 @@ export function createScorerSampler<D extends AgentDefinitions = AgentDefinition
     try {
       const returned = await raceAgainstAbort(
         // A `RunResult` has no run id, so the scorer is told it (COR-2204).
-        Promise.resolve(entry.judge.score(runResult, scorerSignal, { runId })),
+        // COR-3235 — what it asks a model is asked for the run it scores.
+        Promise.resolve(
+          duringRun(runId, () => entry.judge.score(runResult, scorerSignal, { runId })),
+        ),
         scorerSignal,
       );
       return signal?.aborted ? undefined : readScore(returned);
