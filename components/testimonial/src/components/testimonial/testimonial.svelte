@@ -14,6 +14,7 @@
   import Rating from '@lostgradient/rating/components/rating/rating.svelte';
 
   import type { TestimonialProps } from './testimonial.types.ts';
+  import './testimonial.css';
 
   let {
     quote,

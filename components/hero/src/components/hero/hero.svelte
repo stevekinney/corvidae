@@ -13,6 +13,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { HeroProps } from './hero.types.ts';
+  import './hero.css';
 
   let {
     title,

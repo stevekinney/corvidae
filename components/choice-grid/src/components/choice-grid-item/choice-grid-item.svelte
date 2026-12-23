@@ -9,6 +9,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { rovingTabIndex } from '@lostgradient/foundation/_internal/collection.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './choice-grid-item.css';
 
   // The word a graded tile adds for assistive technology, beside the glyph it draws.
   const FEEDBACK_LABELS = {

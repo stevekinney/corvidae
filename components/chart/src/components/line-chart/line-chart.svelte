@@ -25,6 +25,7 @@
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { LineChartProps } from './line-chart.types.ts';
+  import './line-chart.css';
 
   let {
     label,

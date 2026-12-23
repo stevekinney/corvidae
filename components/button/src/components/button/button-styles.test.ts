@@ -1,8 +1,9 @@
-import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import { collapseSelector, declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { parse, type Rule } from 'postcss';
 import { createRawSnippet } from 'svelte';
 import type { ButtonVariant } from './button.types.ts';
 setupHappyDom();
@@ -69,6 +70,52 @@ function expectColorMixBackgroundHasFallback(block: string): void {
   expect(previousDeclaration).not.toContain('transparent');
 }
 
+function isInMedia(rule: Rule): boolean {
+  return rule.parent?.type === 'atrule' && 'name' in rule.parent && rule.parent.name === 'media';
+}
+
+/**
+ * The private `--_cinder-button-*` values a button of `variant` ends up with, keyed by the part of
+ * the name after the prefix: the base rule's, then every rule that names the variant, in order.
+ */
+function variantFace(variant: ButtonVariant): Record<string, string> {
+  const button = document.createElement('button');
+  button.className = `cinder-button button-variant-${variant}`;
+  const values: Record<string, string> = {};
+  parse(readButtonSource()).walkRules((rule) => {
+    if (isInMedia(rule) || /:hover|:active|:focus/.test(rule.selector)) return;
+    if (!button.matches(collapseSelector(rule.selector))) return;
+    rule.walkDecls(/^--_cinder-button-/, (declaration) => {
+      values[declaration.prop.replace('--_cinder-button-', '')] = declaration.value;
+    });
+  });
+  return values;
+}
+
+// Variants and sizes only set private properties, so these rules are what puts them on the button.
+describe('Button state rules', () => {
+  // The formatter wraps a long selector inside its brackets, which changes nothing it matches.
+  const css = () =>
+    readButtonSource().replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+  const LIVE = ":not(:disabled):not([aria-disabled='true'], [data-cinder-loading])";
+
+  test('each state reads its own private property, once', () => {
+    for (const rule of [
+      ".cinder-button, .cinder-button[class*='button-variant-'] { background: var(--_cinder-button-face); color: var(--_cinder-button-text); border-color: var(--_cinder-button-edge); }",
+      ".cinder-button:is(:disabled, [aria-disabled='true']):not([data-cinder-loading]) { cursor: not-allowed; background: var(--_cinder-button-face-disabled); color: var(--cinder-text-disabled); border-color: var(--_cinder-button-edge-disabled);",
+      `.cinder-button:not(.button-variant-link):hover${LIVE} { background: var(--_cinder-button-face-hover); }`,
+      `.cinder-button:not(.button-variant-link):active${LIVE} { background: var(--_cinder-button-face-pressed); }`,
+      ".cinder-button[class*='button-size-'] { font-size: var(--_cinder-button-text-size); padding: var(--_cinder-button-padding-y) var(--_cinder-button-padding-x); min-height: var(--_cinder-button-height); border-radius: var(--_cinder-button-corner); }",
+    ]) {
+      expect(css().split(rule), rule).toHaveLength(2);
+    }
+  });
+
+  test('press feedback comes after hover, so it wins while both hold', () => {
+    expect(css().indexOf(`:active${LIVE}`)).toBeGreaterThan(css().indexOf(`:hover${LIVE}`));
+  });
+});
+
 describe('Button sizes', () => {
   test('the size ladder stops at lg', () => {
     expect(readTokenSource()).not.toContain('--cinder-button-height-xl');
@@ -129,10 +176,12 @@ describe('Button link variant', () => {
 
   test('is an underlined accent word in the sentence’s type, with no fill, border or padding', () => {
     const source = readButtonSource();
+    expect(variantFace('link')).toMatchObject({
+      face: 'transparent',
+      edge: 'transparent',
+      text: 'var(--cinder-accent-text)',
+    });
     const block = readCssRuleBlock(source, '.cinder-button.button-variant-link');
-    expectDeclaration(block, 'background', 'transparent');
-    expectDeclaration(block, 'border-color', 'transparent');
-    expectDeclaration(block, 'color', 'var(--cinder-accent-text)');
     expectDeclaration(block, 'text-decoration', 'underline');
     expectDeclaration(block, 'padding', '0');
     expectDeclaration(block, 'min-height', '0');
@@ -155,20 +204,10 @@ describe('Button link variant', () => {
 
 describe('Button icon-only ghost CSS contract', () => {
   test('non-icon ghost variants remain transparent at rest', () => {
-    const source = readButtonSource();
-
-    const ghostBlock = readCssRuleBlock(source, '.cinder-button.button-variant-ghost');
-    expectDeclaration(ghostBlock, 'background', 'transparent');
-    expectDeclaration(ghostBlock, 'border-color', 'transparent');
-
-    const ghostDangerBlock = readCssRuleBlock(source, '.cinder-button.button-variant-ghost-danger');
-    expectDeclaration(ghostDangerBlock, 'background', 'transparent');
-    expectDeclaration(ghostDangerBlock, 'border-color', 'transparent');
-
-    const ghostAccentBlock = readCssRuleBlock(source, '.cinder-button.button-variant-ghost-accent');
-    expectDeclaration(ghostAccentBlock, 'background', 'transparent');
-    expectDeclaration(ghostAccentBlock, 'border-color', 'transparent');
-    expectDeclaration(ghostAccentBlock, 'color', 'var(--cinder-accent-text)');
+    for (const variant of ['ghost', 'ghost-danger', 'ghost-accent'] as const) {
+      expect(variantFace(variant)).toMatchObject({ face: 'transparent', edge: 'transparent' });
+    }
+    expect(variantFace('ghost-accent')['text']).toBe('var(--cinder-accent-text)');
   });
 
   test('icon-only ghost variants declare resting chrome', () => {
@@ -203,27 +242,16 @@ describe('Button icon-only ghost CSS contract', () => {
     );
   });
 
-  test('loading icon-only ghost-danger preserves resting chrome', () => {
-    const source = readButtonSource();
-
-    const transparentLoadingBlock = readCssRuleBlock(
-      source,
-      '.cinder-button.button-variant-ghost-danger[data-cinder-loading]',
-    );
-    expectDeclaration(transparentLoadingBlock, 'background', 'transparent');
-    expectDeclaration(transparentLoadingBlock, 'border-color', 'transparent');
-
-    const iconOnlyLoadingBlock = readCssRuleBlock(
-      source,
-      '.cinder-button[data-cinder-icon-only].button-variant-ghost-danger[data-cinder-loading]',
-    );
-    expectDeclaration(iconOnlyLoadingBlock, 'background', 'var(--cinder-status-danger-background)');
-    expectDeclaration(iconOnlyLoadingBlock, 'border-color', 'var(--cinder-status-danger-border)');
-    expectColorMixBackgroundHasFallback(iconOnlyLoadingBlock);
-
-    expect(source.indexOf(iconOnlyLoadingBlock)).toBeGreaterThan(
-      source.indexOf(transparentLoadingBlock),
-    );
+  test('a loading button keeps its resting face, icon-only or not', () => {
+    // A loading link sets `aria-disabled`, so every rule that paints a disabled face must let it alone.
+    const paints: string[] = [];
+    parse(readButtonSource()).walkRules((rule) => {
+      const selector = rule.selector.replace(/\s+/g, ' ');
+      if (!/:is\( ?:disabled, \[aria-disabled='true'\] ?\)/.test(selector)) return;
+      paints.push(selector);
+      expect(selector).toContain(':not([data-cinder-loading])');
+    });
+    expect(paints).toHaveLength(3);
   });
 
   test('forced-colors icon-only ghost variants use system button colors', () => {
@@ -260,20 +288,19 @@ describe('Button is a filled pill by default (COR-2312)', () => {
   });
 
   test('the soft face is a tinted fill with no outline, and primary is unchanged', () => {
-    const source = readButtonSource();
-    const soft = readCssRuleBlock(source, '.cinder-button.button-variant-soft');
-    expectDeclaration(soft, 'border-color', 'transparent');
+    const soft = variantFace('soft');
+    expect(soft['edge']).toBe('transparent');
     // The fill and label are the soft accent pair: 16% accent in light, one step above the 12% of
     // before (Loupe audit decisions, 2026-12-15: the soft fill read as empty space), and 24% in
     // dark with a label mixed 25% toward white, because the 16% fill was 1.3:1 from a dark page and
     // the label read weak (Loupe audit round two, 2026-12-16). The pair's values are pinned in
     // components/tokens/src/tokens/retuned-theme-values.test.ts.
-    expectDeclaration(soft, 'background', 'var(--cinder-accent-soft-background)');
-    expectDeclaration(soft, 'color', 'var(--cinder-accent-soft-text)');
+    expect(soft['face']).toBe('var(--cinder-accent-soft-background)');
+    expect(soft['text']).toBe('var(--cinder-accent-soft-text)');
 
-    const primary = readCssRuleBlock(source, '.cinder-button.button-variant-primary');
-    expectDeclaration(primary, 'background', 'var(--cinder-accent-solid)');
-    expectDeclaration(primary, 'color', 'var(--cinder-accent-contrast)');
+    const primary = variantFace('primary');
+    expect(primary['face']).toBe('var(--cinder-accent-solid)');
+    expect(primary['text']).toBe('var(--cinder-accent-contrast)');
   });
 
   test('every size is a pill', () => {
@@ -287,27 +314,25 @@ describe('Button is a filled pill by default (COR-2312)', () => {
           readButtonSource(),
           `.cinder-button.button-size-${CONTROL_SIZE_NAMES[size]}`,
         ),
-      ).toContain(`border-radius: var(--cinder-button-radius-${size});`);
+      ).toContain(`--_cinder-button-corner: var(--cinder-button-radius-${size});`);
     }
   });
 });
 
 describe('Button secondary surface states', () => {
   test('uses the public component variables for its resting surface', () => {
-    const block = readCssRuleBlock(readButtonSource(), '.cinder-button.button-variant-secondary');
-    expectDeclaration(block, 'background', 'var(--cinder-button-background)');
-    expectDeclaration(block, 'color', 'var(--cinder-button-foreground)');
-    expectDeclaration(block, 'border-color', 'var(--cinder-button-border)');
+    expect(variantFace('secondary')).toMatchObject({
+      face: 'var(--cinder-button-background)',
+      text: 'var(--cinder-button-foreground)',
+      edge: 'var(--cinder-button-border)',
+    });
   });
 
   test('derives hover and pressed feedback from the raised resting fill', () => {
-    const source = readButtonSource();
-    expect(source).toMatch(
-      /\.button-variant-secondary:hover[\s\S]*?background:\s*var\(--cinder-surface-raised-hover\)/,
-    );
-    expect(source).toMatch(
-      /\.button-variant-secondary:active[\s\S]*?background:\s*var\(--cinder-surface-raised-pressed\)/,
-    );
+    expect(variantFace('secondary')).toMatchObject({
+      'face-hover': 'var(--cinder-surface-raised-hover)',
+      'face-pressed': 'var(--cinder-surface-raised-pressed)',
+    });
   });
 });
 
@@ -353,27 +378,34 @@ describe('the current state of a button', () => {
 
   for (const [variant, face] of Object.entries(faces)) {
     test(`${variant} has the expected current face at rest and on hover`, () => {
-      const source = readButtonSource().replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
-      const selector =
-        `.cinder-button[aria-current='true'].button-variant-${variant}` +
-        ":not(:disabled):not([aria-disabled='true'], [data-cinder-loading]):not([aria-pressed='true'])";
-      for (const state of ['', ':where(:hover)']) {
-        const declarations = declarationsFor(source, selector + state);
-        if (face === undefined) {
-          expect(declarations.size).toBe(0);
-          continue;
-        }
-        expect(declarations.get('background')).toBe(
+      const { container } = render(Button, {
+        props: { label: 'Page', variant: variant as ButtonVariant, 'aria-current': 'true' },
+      });
+      const button = container.querySelector('button')!;
+      // The current rules name no hover state and outweigh the hover rule, so one face serves both.
+      const declarations = new Map<string, string>();
+      parse(readButtonSource()).walkRules((rule) => {
+        if (!rule.selector.includes("[aria-current='true']") || isInMedia(rule)) return;
+        expect(rule.selector).not.toContain(':hover');
+        if (!button.matches(collapseSelector(rule.selector))) return;
+        rule.walkDecls((declaration) => {
+          declarations.set(declaration.prop, declaration.value);
+        });
+      });
+      if (face === undefined) {
+        expect(declarations.size).toBe(0);
+        return;
+      }
+      expect(Object.fromEntries(declarations)).toEqual({
+        background:
           face === 'danger'
             ? 'var(--cinder-status-danger-background)'
             : 'var(--cinder-selected-background)',
-        );
-        expect(declarations.get('color')).toBe(
+        color:
           face === 'danger' ? 'var(--cinder-status-danger-text)' : 'var(--cinder-text-default)',
-        );
-        expect(declarations.get('border-color')).toBe('transparent');
-        expect(declarations.get('cursor')).toBe('default');
-      }
+        'border-color': 'transparent',
+        cursor: 'default',
+      });
     });
   }
 });
@@ -399,14 +431,14 @@ describe('Button flush', () => {
   test('pulls the button back by its own inline padding and border at each size', () => {
     const css = readButtonSource().replace(/\s+/g, ' ');
     expect(css).toContain(
-      '.cinder-button[data-cinder-flush] { --_cinder-button-flush-offset: calc(var(--cinder-button-padding-x-sm) + 1px); margin-inline-start: calc(-1 * var(--_cinder-button-flush-offset)); max-inline-size: calc(100% + var(--_cinder-button-flush-offset)); }',
+      '.cinder-button[data-cinder-flush] { margin-inline-start: calc(-1 * (var(--_cinder-button-padding-x) + 1px)); max-inline-size: calc(100% + var(--_cinder-button-padding-x) + 1px); }',
     );
-    for (const size of ['xs', 'md', 'lg'] as const) {
-      expect(css).toContain(
-        `.cinder-button[data-cinder-flush].button-size-${CONTROL_SIZE_NAMES[size]} { --_cinder-button-flush-offset: calc(var(--cinder-button-padding-x-${size}) + 1px); }`,
-      );
+    for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
+      expect(
+        readCssRuleBlock(css, `.cinder-button.button-size-${CONTROL_SIZE_NAMES[size]}`),
+      ).toContain(`--_cinder-button-padding-x: var(--cinder-button-padding-x-${size});`);
     }
-    expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-button-border);');
+    expect(css).toContain('border: var(--cinder-border-width) solid var(--_cinder-button-edge);');
   });
 });
 
@@ -425,7 +457,7 @@ describe('disabled destructive icon button', () => {
   test('keeps a danger edge and a softened danger glyph so it differs from a disabled Edit', () => {
     const source = readButtonSource();
     expect(source).toMatch(
-      /\.cinder-button\[data-cinder-icon-only\]\.button-variant-ghost-danger\[aria-disabled='true'\]:not\(\s*\[data-cinder-loading\]\s*\) \{\s*color: color-mix\(in oklab, var\(--cinder-status-danger-text\), var\(--cinder-surface\) 45%\);\s*border-color: var\(--cinder-status-danger-border\);/,
+      /\.cinder-button\[data-cinder-icon-only\]\.button-variant-ghost-danger:is\(\s*:disabled,\s*\[aria-disabled='true'\]\s*\):not\(\[data-cinder-loading\]\) \{\s*color: color-mix\(in oklab, var\(--cinder-status-danger-text\), var\(--cinder-surface\) 45%\);\s*border-color: var\(--cinder-status-danger-border\);/,
     );
   });
 });

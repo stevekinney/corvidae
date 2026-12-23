@@ -13,6 +13,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
+  import '@lostgradient/foundation/components/_floating-surface.css';
+  import './hover-card.css';
 
   let {
     open = $bindable(false),

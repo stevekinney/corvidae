@@ -21,6 +21,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import ShortcutHint from '@lostgradient/shortcut-hint/components/shortcut-hint/shortcut-hint.svelte';
   import type { ButtonProps } from './button.types.ts';
+  import './button.css';
 
   // Destructured props let the Phase 4 analyzer read names + defaults straight off the AST.
   // `...rest` carries the remaining native HTML attributes through to the underlying element.

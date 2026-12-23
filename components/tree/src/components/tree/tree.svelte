@@ -44,6 +44,7 @@
     toggleIndependentId,
     toggleSelectionScope,
   } from './tree-selection.ts';
+  import './tree.css';
 
   // ---------------------------------------------------------------------------
   // Props

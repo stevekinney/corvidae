@@ -14,6 +14,8 @@
 
   import AccessGateInline from './access-gate-inline.svelte';
   import type { AccessGateProps } from './access-gate.types.ts';
+  import '@lostgradient/foundation/components/_label-value.css';
+  import './access-gate.css';
 
   let {
     granted,

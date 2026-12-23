@@ -1,4 +1,3 @@
-import './map-legend.css';
 import MapLegend from './map-legend.svelte';
 
 export default MapLegend;

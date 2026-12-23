@@ -1,12 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-/* Compound composition aggregation: the log arm renders StatusDot internally,
- * so `cinder/feed/styles` must include its styling when consumers import the
- * component-specific style sidecar. Likewise the Feed.Boundary leaf — its
- * rules live in its own sidecar for standalone use, and the family sidecar
- * pulls them in. */
-@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
-@import '../feed-boundary/feed-boundary.css';
-@import '../feed-event/feed-event.css';
 
 @layer cinder.components {
   /* ========================================

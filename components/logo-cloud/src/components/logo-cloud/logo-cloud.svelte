@@ -12,6 +12,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { LogoCloudLogo, LogoCloudProps } from './logo-cloud.types.ts';
+  import './logo-cloud.css';
 
   let {
     logos,

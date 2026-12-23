@@ -7,6 +7,7 @@
   import CompactActions from '@lostgradient/foundation/_internal/compact-actions.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
+  import './section-heading.css';
 
   let {
     title,

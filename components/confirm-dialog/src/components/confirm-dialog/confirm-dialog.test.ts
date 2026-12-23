@@ -214,13 +214,6 @@ describe('ConfirmDialog', () => {
     ).toBe(false);
   });
 
-  test('confirmation styles include every composed control when imported by subpath', async () => {
-    const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
-    for (const name of ['button', 'callout', 'input', 'modal', 'skeleton']) {
-      expect(css).toContain(`@import '@lostgradient/${name}/components/${name}/${name}.css';`);
-    }
-  });
-
   test('options carry a plain list as flat rows and a note as the muted description (COR-2232)', async () => {
     const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
     // A direct list is flat rows: no bullets, a hairline between rows, no box of its own.

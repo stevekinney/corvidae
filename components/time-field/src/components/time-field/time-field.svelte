@@ -18,6 +18,8 @@
   import { parseTimeString, serializeTimeParts } from '../../_internal/time-parts.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { TimeFieldProps } from './time-field.types.ts';
+  import '@lostgradient/foundation/components/_field-chevron.css';
+  import './time-field.css';
 
   let {
     id,

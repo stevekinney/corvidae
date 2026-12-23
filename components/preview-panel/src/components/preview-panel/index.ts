@@ -1,4 +1,3 @@
-import './preview-panel.css';
 import PreviewPanel from './preview-panel.svelte';
 
 export default PreviewPanel;

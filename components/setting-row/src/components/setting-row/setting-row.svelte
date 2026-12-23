@@ -10,6 +10,9 @@
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import type { SettingRowProps, SettingRowStatus } from './setting-row.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import '@lostgradient/button/components/button/button.css';
+  import '@lostgradient/form-field/components/form-field/form-field.css';
+  import './setting-row.css';
 
   let {
     id,

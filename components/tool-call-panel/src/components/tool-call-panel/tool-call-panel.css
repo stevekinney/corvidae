@@ -1,6 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* The running marker is a Spinner arc, so its styles travel with the panel. */
-@import '@lostgradient/spinner/components/spinner/spinner.css';
 @layer cinder.components {
   /* ========================================
  * TOOL CALL PANEL

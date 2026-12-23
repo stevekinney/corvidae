@@ -1,4 +1,3 @@
-import './inspector.css';
 import Inspector from './inspector.svelte';
 
 export default Inspector;

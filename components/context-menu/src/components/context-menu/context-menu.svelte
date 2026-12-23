@@ -22,6 +22,8 @@
     setDropdownSetOpen,
   } from '@lostgradient/dropdown/components/dropdown/dropdown.context.ts';
   import { setContextMenuContext } from './context-menu.context.ts';
+  import '@lostgradient/dropdown/components/dropdown/dropdown.css';
+  import './context-menu.css';
 
   let {
     open = $bindable(false),

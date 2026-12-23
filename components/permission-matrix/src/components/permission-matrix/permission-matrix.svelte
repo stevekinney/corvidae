@@ -24,6 +24,7 @@
     PermissionMatrixCellState,
     PermissionMatrixProps,
   } from './permission-matrix.types.ts';
+  import './permission-matrix.css';
 
   let {
     label,

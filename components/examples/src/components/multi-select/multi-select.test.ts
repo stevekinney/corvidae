@@ -151,9 +151,9 @@ describe('MultiSelect', () => {
     expect(boxRuleStart).toBeGreaterThan(-1);
     const checkboxBoxRule = css.slice(boxRuleStart, boxRuleEnd);
     expect(checkboxBoxRule).toContain(
-      'border: var(--cinder-border-width) solid var(--cinder-control-border)',
+      'border: var(--cinder-border-width) solid var(--cinder-border-contrast)',
     );
-    expect(checkboxBoxRule).toContain('background: var(--cinder-surface-raised)');
+    expect(checkboxBoxRule).toContain('background: var(--cinder-control-background)');
 
     expect(css).toContain('.cinder-multi-select__checkbox-box[data-cinder-checked] {');
     expect(css).toContain('.cinder-multi-select__checkbox-box[data-cinder-disabled] {');

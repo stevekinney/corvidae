@@ -6,6 +6,7 @@
   import type { FormFieldProps } from './form-field.types.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './form-field.css';
 
   let {
     id,

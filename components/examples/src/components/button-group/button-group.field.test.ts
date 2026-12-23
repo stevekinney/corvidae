@@ -73,9 +73,16 @@ describe('ButtonGroup with an Input and a Button', () => {
         declarationValue(
           'components/button/button.css',
           `.cinder-button.button-size-${CONTROL_SIZE_NAMES[size]}`,
-          'min-height',
+          '--_cinder-button-height',
         ),
       ).toBe(`var(--cinder-button-height-${size})`);
+      expect(
+        declarationValue(
+          'components/button/button.css',
+          ".cinder-button[class*='button-size-']",
+          'min-height',
+        ),
+      ).toBe('var(--_cinder-button-height)');
 
       const inputHeight = `--_cinder-input-height`;
       if (size === 'md') {

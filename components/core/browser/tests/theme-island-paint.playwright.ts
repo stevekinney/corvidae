@@ -70,6 +70,41 @@ test('a dark island in a light page paints its own canvas and text', async ({ pa
   expect(painted.optOut.background).toBe('rgba(0, 0, 0, 0)');
 });
 
+test('semantic aliases follow the innermost theme, however the page is themed', async ({
+  page,
+}) => {
+  await page.goto(fixtureRoute('button'), { waitUntil: 'load' });
+  const colors = await page.evaluate(() => {
+    /** The computed control background inside nested `[data-theme]` elements, outermost first. */
+    const backgroundIn = (...themes: string[]) => {
+      document.documentElement.dataset['theme'] = themes[0]!;
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--cinder-control-background)';
+      let parent: HTMLElement = document.body;
+      for (const theme of themes.slice(1)) {
+        const island = document.createElement('div');
+        island.dataset['theme'] = theme;
+        parent.append(island);
+        parent = island;
+      }
+      parent.append(probe);
+      return getComputedStyle(probe).backgroundColor;
+    };
+    return {
+      light: backgroundIn('light'),
+      dark: backgroundIn('dark'),
+      darkInLight: backgroundIn('light', 'dark'),
+      lightInDark: backgroundIn('dark', 'light'),
+      lightInDarkInLight: backgroundIn('light', 'dark', 'light'),
+    };
+  });
+
+  expect(colors.dark).not.toBe(colors.light);
+  expect(colors.darkInLight).toBe(colors.dark);
+  expect(colors.lightInDark).toBe(colors.light);
+  expect(colors.lightInDarkInLight).toBe(colors.light);
+});
+
 test('a scoped border width controls the Surface frame and Divider stroke', async ({ page }) => {
   await page.goto(fixtureRoute('surface'), { waitUntil: 'load' });
   const surface = page.locator('.cinder-surface').first();

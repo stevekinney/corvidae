@@ -1,4 +1,3 @@
-import './audio-player.css';
 import AudioPlayer from './audio-player.svelte';
 
 export default AudioPlayer;

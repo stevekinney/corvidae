@@ -12,6 +12,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { FeaturedIconProps } from './featured-icon.types.ts';
+  import './featured-icon.css';
 
   let {
     icon,

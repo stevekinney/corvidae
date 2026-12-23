@@ -34,6 +34,8 @@
     isRenderedCandidate,
   } from './speed-dial-focus.ts';
   import type { SpeedDialDirection, SpeedDialProps } from './speed-dial.types.ts';
+  import '@lostgradient/foundation/components/_floating-surface.css';
+  import './speed-dial.css';
 
   const actionsId = $props.id();
   const defaultAriaLabel = 'Quick actions';

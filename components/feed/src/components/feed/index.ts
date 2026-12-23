@@ -1,6 +1,5 @@
 import FeedBoundary from '../feed-boundary/feed-boundary.svelte';
 import FeedEvent from '../feed-event/feed-event.svelte';
-import './feed.css';
 import FeedRoot from './feed.svelte';
 
 /**

@@ -11,6 +11,7 @@
   import { useIntersection } from '@lostgradient/foundation/utilities/use-intersection.svelte.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import './load-more.css';
 
   let {
     onLoadMore = async () => {},

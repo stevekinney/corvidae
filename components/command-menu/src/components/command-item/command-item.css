@@ -1,5 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/kbd/components/kbd/kbd.css';
 @layer cinder.components {
   /* ========================================
  * COMMAND ITEM
