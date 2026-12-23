@@ -710,11 +710,16 @@ for (const width of WIDTHS) {
           document.querySelector('#agent-model .cinder-combobox__trigger-value')!,
         );
         const line = words.getBoundingClientRect();
+        const change = '[data-testid="agent-identifier"] button';
+        const name = document.querySelector('#agent-name')!.getBoundingClientRect();
+        words.selectNodeContents(document.querySelector(change)!);
         return {
           placeholder: Math.abs(line.top + line.height / 2 - middle('#agent-model')),
-          changeIdentifier: Math.abs(
-            middle('[data-testid="agent-identifier"] button') - middle('#agent-name'),
-          ),
+          // In one column the button is under the field instead, its words on the field's edge.
+          changeIdentifier:
+            document.querySelector(change)!.getBoundingClientRect().left >= name.right
+              ? Math.abs(middle(change) - middle('#agent-name'))
+              : Math.abs(words.getBoundingClientRect().left - name.left),
         };
       });
       expect(offCentre.placeholder).toBeLessThanOrEqual(1);

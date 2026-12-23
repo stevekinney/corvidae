@@ -437,11 +437,13 @@ test.describe('the memory page /agents/:agent/memory', () => {
         },
       });
       // The notice of the released hold stands apart from the one about the refresh above it.
-      const released = page
-        .locator('.cinder-alert')
-        .filter({ hasText: MEMORY_COPY.govern.hold.outcome.released.title });
-      const [above, below] = await Promise.all([stale.boundingBox(), released.boundingBox()]);
-      expect(below!.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(8);
+      const { above, below } = await readBoxes(page, {
+        above: stale,
+        below: page
+          .locator('.cinder-alert')
+          .filter({ hasText: MEMORY_COPY.govern.hold.outcome.released.title }),
+      });
+      expect(below.y - (above.y + above.height)).toBeGreaterThanOrEqual(8);
 
       failRefresh = false;
       const retry = stale.getByRole('button', { name: MEMORY_COPY.refreshFailed.retry });
@@ -786,11 +788,11 @@ test.describe('the memory page /agents/:agent/memory', () => {
     for (const spare of room) expect(spare).toBeGreaterThanOrEqual(-1);
     // On a phone the buttons of the open memory stand clear of the rule under "Back to memories".
     await resizeAndSettle(page, { width: 375, height: 667 });
-    const [back, edit] = await Promise.all([
-      page.locator('.cinder-list-detail__back').boundingBox(),
-      detailOf(page).getByRole('button', { name: MEMORY_COPY.correct.iconLabel }).boundingBox(),
-    ]);
-    expect(edit!.y - (back!.y + back!.height)).toBeGreaterThanOrEqual(8);
+    const { back, edit } = await readBoxes(page, {
+      back: page.locator('.cinder-list-detail__back'),
+      edit: detailOf(page).getByRole('button', { name: MEMORY_COPY.correct.iconLabel }),
+    });
+    expect(edit.y - (back.y + back.height)).toBeGreaterThanOrEqual(8);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureForDesignReviewWithPhone(page, {
       route: '/agents/:agent/memory',

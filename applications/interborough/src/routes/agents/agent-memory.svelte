@@ -1020,8 +1020,7 @@
 
   /* On a phone the open memory drops the pane's inset; its first row holds two buttons, which need
      room under the rule that "Back to memories" sits on. */
-  .ib-memory__frame:has(> :global([data-cinder-layout='stacked']))
-    :global(.cinder-list-detail__detail-body) {
+  .ib-memory__frame:has(> :global([data-cinder-layout='stacked'])) :global(.ib-memory-detail) {
     padding-block-start: var(--cinder-space-3);
   }
 
