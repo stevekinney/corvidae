@@ -62,7 +62,9 @@ const SINCE_HELP =
   'Only include changes merged after this date. Leave empty to start from the last release.';
 /** The engine's message and stack sit under the failure card, never inside it. */
 const errorDetails = (page: Page): Locator =>
-  page.locator('[data-section="what-happened"]').getByRole('button', { name: 'Error details' });
+  page
+    .locator('[data-section="what-happened"]')
+    .getByRole('button', { name: 'Error details', exact: true });
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {

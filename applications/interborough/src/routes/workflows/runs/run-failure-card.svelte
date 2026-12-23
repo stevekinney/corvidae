@@ -99,6 +99,11 @@
     min-inline-size: 0;
   }
 
+  /* The inset of the Input and output cards below, so every card's text starts on one line. */
+  .ib-run-failure > :global(.weft-overview-tab__failure) {
+    padding-inline: var(--cinder-space-3);
+  }
+
   .ib-run-failure__heading {
     display: flex;
     align-items: flex-start;
