@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3231",
+  "branch": "steve/cor-3231-shared-accounting",
+  "checkedAt": "adf292712939d2c2fbd59b52a61bb163fd79db03",
+  "briefVersion": "8e8908d28af8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "mediated-budget-races.test.ts (two reservations for one capacity, one provider invocation); mediated-budget-matrix.test.ts (override rows; changed request under the same identity throws)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "mediated-budget-matrix.test.ts (terminal states, stale revisions, unverified receipts keep the hold); mediated-budget-races.test.ts (settle against release, both orders)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "mediated-budget-rows.test.ts reproduces, continues from and replays rows recorded at a7fa225fc9, including amounts past Number.MAX_SAFE_INTEGER; races test replays after reopen"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "mediated-budget-vectors.test.ts runs every budget vector through replayAccountingVector and the stored budget; no exported line of mediated-budget.ts changed"
+    }
+  ]
+}
