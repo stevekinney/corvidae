@@ -1,0 +1,14 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+
+@layer cinder.components {
+  .worker-list {
+    min-inline-size: 0;
+  }
+
+  /* Names come from Workers, so a long unbroken one wraps instead of widening the list. */
+  .worker-list__text {
+    display: block;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
