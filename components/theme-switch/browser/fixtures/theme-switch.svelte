@@ -11,7 +11,7 @@
 </script>
 
 {#if fixture === 'every-value' || fixture === 'invalid'}
-  <div style="display: grid; gap: 1rem; justify-items: start;">
+  <div class="values">
     {#each values as each (each)}
       <ThemeSwitch
         value={each}
@@ -26,9 +26,23 @@
   </div>
 {:else if fixture === 'stretched'}
   <!-- A SettingRow stretches its control like this once the control stacks under the label. -->
-  <div style="display: flex; flex-direction: column; align-items: stretch;">
+  <div class="stretched">
     <ThemeSwitch bind:value label="Color theme" />
   </div>
 {:else}
   <ThemeSwitch bind:value label="Color theme" />
 {/if}
+
+<style>
+  .values {
+    display: grid;
+    gap: var(--cinder-space-4);
+    justify-items: start;
+  }
+
+  .stretched {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+</style>
