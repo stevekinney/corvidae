@@ -31,7 +31,9 @@ export type SemanticUsageSource = 'provider-reported' | 'estimated';
 
 /** What Operative tells the host about one provider call. */
 export interface SemanticDispatch {
+  /** The run that made the call, in the scope the host named. */
   readonly run: Readonly<{ scope: string; id: string }>;
+  /** The run step the call belongs to. */
   readonly step: number;
   /** The call's own identity: the same for every observation of one call. */
   readonly dispatch: Readonly<{ streamId: string; observationId: string }>;
@@ -39,6 +41,7 @@ export interface SemanticDispatch {
   readonly phase: 'started' | 'succeeded' | 'failed';
   /** Redacted unless the run's observations include labels. */
   readonly provider: string;
+  /** Redacted like `provider`. A succeeded call may carry the model its response named. */
   readonly model: string;
 }
 
@@ -74,6 +77,7 @@ export type SemanticDispatchSource = (
 
 /** Choosing revision 2: the host's description of each provider call. */
 export interface SemanticRevision2Options {
+  /** Asked once for each observation of a provider call. */
   readonly describeDispatch: SemanticDispatchSource;
   /** How long a promised description may take before its observation is dropped. Defaults to 5000. */
   readonly deadlineMilliseconds?: number | undefined;
