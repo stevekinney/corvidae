@@ -2274,13 +2274,33 @@ describe('ApprovalCard decision risk', () => {
     });
 
     expect(settled.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
-
-    const irreversible = render(ApprovalCard, {
-      props: refundRow({ layout: 'decision' }),
-    });
-
-    expect(irreversible.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
   });
+
+  test.each([true, false])(
+    'says a high-risk action is dangerous while it waits, with irreversible %p',
+    (irreversible) => {
+      const tool = {
+        name: 'issue-refund',
+        label: 'Issue refund',
+        risk: 'high' as const,
+        irreversible,
+      };
+      const pending = render(ApprovalCard, { props: refundRow({ layout: 'decision', tool }) });
+
+      const risk = pending.container.querySelector('.cinder-approval-card__decision-risk');
+      expect(squash(risk?.textContent)).toBe('Dangerous');
+      expect(pending.container.querySelectorAll('.cinder-approval-card__risk-word')).toHaveLength(
+        1,
+      );
+      cleanup();
+
+      const settled = render(ApprovalCard, {
+        props: refundRow({ layout: 'decision', state: 'approved', tool }),
+      });
+      const settledRisk = settled.container.querySelector('.cinder-approval-card__decision-risk');
+      expect(settledRisk === null).toBe(true);
+    },
+  );
 });
 
 describe('ApprovalCard detail consequence and Done record', () => {
