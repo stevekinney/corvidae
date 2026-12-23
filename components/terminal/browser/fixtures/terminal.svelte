@@ -249,7 +249,7 @@
         }
       : {}),
     ...(props.links ? { onLinkActivate: (url: string) => void events.links.push(url) } : {}),
-    ...(props.recovery ? { onRecoveryRequest: () => void (events.recoveryRequests += 1) } : {}),
+    ...(props.recovery ? { onRecover: () => void (events.recoveryRequests += 1) } : {}),
   });
 
   const lab: TerminalLab = {

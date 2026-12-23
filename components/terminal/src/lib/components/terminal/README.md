@@ -44,7 +44,7 @@ The engine is private. The component never exposes the engine instance, its opti
 | `controller` | The session controller whose output is rendered. Borrowed. |
 | `onGeometryChange` | Called with the engine's measured `{ columns, rows }`, once per accepted change. |
 | `ownerGeometry` | The grid a non-owning view adopts and scrolls locally. |
-| `error`, `onRecoveryRequest` | The frame's recovery message and the handler for its reload control. |
+| `error`, `onRecover` | The frame's recovery message and the handler for its reload control. |
 | `ariaLabel` | Accessible name of the input surface. Defaults to `Terminal`. |
 | `announceOutput` | Mirror output into the engine's bounded live region. Defaults to `false`. |
 | `onLinkActivate` | Turns links on and receives a visible HTTPS address the reader activated. |
@@ -94,7 +94,7 @@ When retained output is larger than a bound, every read keeps the newest content
 
 ## Recovery
 
-The state table of the [experience specification](../../../../../documentation/terminal/experience.md) lists the action each state offers, and the component renders it as a Cinder `Button` in the labelled group `Terminal recovery`, when the host passed the matching handler: `New session` (`empty`, `writable`, `exited`, `disconnected`, `denied`, and `read-only`, where it is shown disabled until the current attachment is cleaned up), `Try again` (`denied`), `Retry` (`failed`), `Check cleanup` (`cleanup-incomplete`) and `Cancel` (`loading` and `connecting`; `backpressured` offers no action, because the client queues no unsent operation and the output stays readable). `engine-load-failed` keeps its own `Retry`, driven by `onRecoveryRequest`; the frame's `Reload` control (shown for a non-empty `error`) appears only there, so a failure never shows both `Reload` and a recovery button. An action without a handler is not rendered, so nothing is inert. In `writable` the restart sits beside the capture controls; it is an explicit action that replays nothing.
+The state table of the [experience specification](../../../../../documentation/terminal/experience.md) lists the action each state offers, and the component renders it as a Cinder `Button` in the labelled group `Terminal recovery`, when the host passed the matching handler: `New session` (`empty`, `writable`, `exited`, `disconnected`, `denied`, and `read-only`, where it is shown disabled until the current attachment is cleaned up), `Try again` (`denied`), `Retry` (`failed`), `Check cleanup` (`cleanup-incomplete`) and `Cancel` (`loading` and `connecting`; `backpressured` offers no action, because the client queues no unsent operation and the output stays readable). `engine-load-failed` keeps its own `Retry`, driven by `onRecover`; the frame's `Reload` control (shown for a non-empty `error`) appears only there, so a failure never shows both `Reload` and a recovery button. An action without a handler is not rendered, so nothing is inert. In `writable` the restart sits beside the capture controls; it is an explicit action that replays nothing.
 
 The component never starts, cancels, retries or checks anything: the handler is the host's, and the host answers by changing `state`. While `cleanupPending` is set, the actions that replace the session (`New session`, and `Retry` after a failure) are disabled, and `cleanup-incomplete` offers only `Check cleanup`. Focus follows the action the reader used: it stays on the button when the button survives the state change, moves to the first action of the new state's group when the button was removed, and falls to the frame when the new state has none.
 
@@ -108,7 +108,7 @@ A view that does not own the grid (every state except `loading`, `connecting`, `
 
 ## Failure
 
-A load, initialization, parse, or render failure disposes the engine and shows `engine-load-failed` with a `Retry` control. The renderer never switches engines, resets silently, drops bytes and carries on, or replays anything. `Retry` loads the engine again; the controller has already been told the renderer failed. `engine-load-failed` is derived by the renderer, so when the host passes that state itself, `Retry` calls `onRecoveryRequest` instead, because only the host can resolve a state it supplied. Without an `onRecoveryRequest` handler there is nothing to ask, so a host-supplied `engine-load-failed` shows the message and no `Retry`.
+A load, initialization, parse, or render failure disposes the engine and shows `engine-load-failed` with a `Retry` control. The renderer never switches engines, resets silently, drops bytes and carries on, or replays anything. `Retry` loads the engine again; the controller has already been told the renderer failed. `engine-load-failed` is derived by the renderer, so when the host passes that state itself, `Retry` calls `onRecover` instead, because only the host can resolve a state it supplied. Without an `onRecover` handler there is nothing to ask, so a host-supplied `engine-load-failed` shows the message and no `Retry`.
 
 ## Engine notes
 

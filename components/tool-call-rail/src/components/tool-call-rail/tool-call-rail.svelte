@@ -40,6 +40,7 @@
     running = false,
     duration,
     open = $bindable(true),
+    onOpenChange,
     selectedId,
     onSelect,
     onRetry,
@@ -52,6 +53,11 @@
     children,
     ...rest
   }: ToolCallRailProps = $props();
+
+  function toggleOpen(): void {
+    open = !open;
+    onOpenChange?.(open);
+  }
 
   const listId = $props.id();
   let rootElement = $state<HTMLElement>();
@@ -540,7 +546,7 @@
         class="cinder-tool-call-rail__summary"
         aria-expanded={open}
         aria-controls={listId}
-        onclick={() => (open = !open)}
+        onclick={toggleOpen}
       >
         <span class="cinder-tool-call-rail__summary-marker" aria-hidden="true">
           {#if open}

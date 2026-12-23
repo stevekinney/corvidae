@@ -12,6 +12,22 @@
 - A `flush` ghost button keeps its word on one line inside a `Banner` and any other container that fits its content. It no longer wraps a word such as "Dismiss" one letter early, or leaves a gap at the end of a wide banner.
 - Under reduced motion, animations and transitions last `0s` instead of `0.01ms`. A transition of `0s` sends no `transitionend`, so code that waits for one from a Cinder element must also handle no transition. Fades that follow the scroll position still show. An open `Popover` now focuses its first control under reduced motion, as it always did otherwise; before, that control was still hidden and the panel itself took focus.
 - A `Button` that is `loading` carries `aria-busy` and no longer `aria-disabled`, so a form's submit button can use `loading` without a reason beside it. It still ignores presses and Enter, keeps focus and looks the same. A test that looks for `aria-disabled` on a loading button should look for `aria-busy`. A loading link still carries `aria-disabled`.
+- Breaking: callbacks are named one way across Cinder. A callback that reports a bindable prop is `on<Prop>Change`, `on<Prop>ChangeRequest` can refuse the change, `onDismiss` means the person closed it, `onExitComplete` means the closing animation finished, and a lowercase name is always the DOM's own event. The old names are gone:
+  - `Checkbox` and `Toggle`: `onValueChange` is `onCheckedChange`, and `onValueChangeRequest` is `onCheckedChangeRequest`.
+  - `Collapsible`, and the detail of a `RunStepTimeline` step: `onToggle` is `onOpenChange`.
+  - `Carousel`: `onSlideChange` is `onActiveIndexChange`.
+  - `KeyValueEditor`: `onValueChange` is `onEntriesChange`.
+  - `Citation`: `onCloseComplete` is `onExitComplete`. `CommandPalette`: `onClose` is `onExitComplete`.
+  - `SelectionPopover`: `onClose` is `onDismiss`.
+  - `DataTable`: `onReachEnd` is `onEndReached`.
+  - `DropZone`: `onFiles` is `onFilesAccepted`.
+  - `StackedListItem`: `onRetryClick` is `onRetry`. `TerminalFrame`: `onReloadRequest` is `onReload`.
+  - `Image`: `onLoad` and `onError` are `onload` and `onerror`.
+- More components say when they change a bindable prop, so a page can listen without binding. Each callback runs only when the component makes the change, never when the page does or when a form resets.
+  - `onOpenChange`: `AlertDialog`, `CommandMenu`, `CommandPalette`, `ConfirmDialog`, `Drawer`, `Dropdown`, `InlineConfirm`, `Modal`, `Popover`, `SpeedDial`, `ToolCallPanel`, `ToolCallRail` and `ToolPicker`. `NavigationBar` has `onMobileMenuOpenChange`.
+  - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
+  - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
+  - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
 
 ## 0.38.0
 

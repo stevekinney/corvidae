@@ -180,7 +180,7 @@
             disabled={locked(skill)}
             mutating
             data-changes
-            onValueChange={(next) => grant(skill.name, next)}
+            onCheckedChange={(next) => grant(skill.name, next)}
           />
         </Table.Cell>
         <Table.Cell as="th">
@@ -212,7 +212,7 @@
             disabled={!form.skillsEditable || !form.isGranted(name)}
             mutating
             data-changes
-            onValueChange={(next) => grant(name, next)}
+            onCheckedChange={(next) => grant(name, next)}
           />
         </Table.Cell>
         <Table.Cell as="th">

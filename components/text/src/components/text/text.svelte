@@ -24,6 +24,7 @@
     children,
     clamp,
     expanded = $bindable(false),
+    onExpandedChange,
     measure = false,
     actions,
     truncate,
@@ -31,6 +32,11 @@
     tailLength = DEFAULT_TAIL_LENGTH,
     ...rest
   }: TextProps = $props();
+
+  function toggleExpanded(): void {
+    expanded = !expanded;
+    onExpandedChange?.(expanded);
+  }
 
   const defaultElements = {
     display: 'h1',
@@ -199,7 +205,7 @@
           class="cinder-text__toggle"
           aria-expanded={expanded}
           aria-controls={rootId}
-          onclick={() => (expanded = !expanded)}
+          onclick={toggleExpanded}
         >
           {expanded ? 'Show less' : 'Show more'}
         </button>

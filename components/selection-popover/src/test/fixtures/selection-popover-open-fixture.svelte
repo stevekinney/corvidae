@@ -13,7 +13,7 @@
   }
 </script>
 
-<SelectionPopover id="selection-quote-fixture" {open} {position} onClose={() => (open = false)}>
+<SelectionPopover id="selection-quote-fixture" {open} {position} onDismiss={() => (open = false)}>
   {#snippet actions({ close })}
     <button type="button" onclick={close}>Quote</button>
   {/snippet}

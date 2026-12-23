@@ -16,6 +16,7 @@
   let {
     id,
     value = $bindable(''),
+    onValueChange,
     label,
     description,
     error,
@@ -31,6 +32,7 @@
     countVisible = false,
     'aria-describedby': consumerDescribedBy,
     'aria-invalid': consumerInvalid,
+    oninput: consumerOninput,
     ...rest
   }: TextareaProps = $props();
 
@@ -54,6 +56,13 @@
       disabled,
     }),
   );
+
+  // Runs only for typing, so a form reset, which `bind:value` follows, reports no change.
+  const handleInput: NonNullable<TextareaProps['oninput']> = (event) => {
+    value = event.currentTarget.value;
+    onValueChange?.(value);
+    consumerOninput?.(event);
+  };
 </script>
 
 {#snippet textareaControl()}
@@ -70,6 +79,7 @@
     aria-invalid={field.ariaInvalid}
     aria-describedby={field.describedBy}
     bind:value
+    oninput={handleInput}
     {...rest}></textarea>
 {/snippet}
 

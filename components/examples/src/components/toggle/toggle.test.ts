@@ -153,13 +153,13 @@ describe('Toggle — disabled state', () => {
 });
 
 describe('Toggle — value interception', () => {
-  test('onValueChangeRequest can veto the proposed checked value', async () => {
+  test('onCheckedChangeRequest can veto the proposed checked value', async () => {
     render(Toggle, {
       props: {
         id: 'veto-toggle',
         checked: false,
         label: 'Veto',
-        onValueChangeRequest: () => false,
+        onCheckedChangeRequest: () => false,
       },
     });
     const toggle = screen.getByRole('switch', { name: 'Veto' });
@@ -169,17 +169,17 @@ describe('Toggle — value interception', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false');
   });
 
-  test('onValueChange is called once with the committed value on click', async () => {
-    const onValueChange = mock((_next: boolean) => {});
+  test('onCheckedChange is called once with the committed value on click', async () => {
+    const onCheckedChange = mock((_next: boolean) => {});
     const { container } = render(Toggle, {
-      props: { id: 'onvaluechange-toggle', checked: false, label: 'Notify', onValueChange },
+      props: { id: 'oncheckedchange-toggle', checked: false, label: 'Notify', onCheckedChange },
     });
     const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
 
     await fireEvent.click(button);
 
-    expect(onValueChange).toHaveBeenCalledTimes(1);
-    expect(onValueChange).toHaveBeenCalledWith(true);
+    expect(onCheckedChange).toHaveBeenCalledTimes(1);
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 });
 

@@ -46,6 +46,10 @@ export const bannedNames = new Map<string, string>([
   ['onLoadmore', 'Use `onLoadMore`.'],
   ['onSelectall', 'Use `onSelectAll`.'],
   ['onFilterchange', 'Use `onFilterChange`.'],
+  ['onReachEnd', 'Use `onEndReached`.'],
+  ['onCloseComplete', 'Use `onExitComplete`.'],
+  ['onRetryClick', 'Use `onRetry`.'],
+  ['onFiles', 'Use `onFilesAccepted`.'],
 ]);
 
 export type PropConventionViolation = {
@@ -226,6 +230,75 @@ function isNativePassthroughHandlerType(propType: ts.Type, checker: ts.TypeCheck
     const parameterType = checker.getTypeOfSymbolAtLocation(firstParameter, declaration);
     return isEventLikeParameterType(parameterType);
   });
+}
+
+const DOM_EVENT_MAPS = new Set([
+  'HTMLVideoElementEventMap',
+  'SVGElementEventMap',
+  'DocumentEventMap',
+  'WindowEventMap',
+]);
+
+/**
+ * Every event the DOM sends an element, by name, with the type it sends. Read from TypeScript's own
+ * DOM library, so a new event needs no entry here.
+ */
+function domEventTypes(program: ts.Program, checker: ts.TypeChecker): Map<string, ts.Type> {
+  const [anySourceFile] = program.getSourceFiles();
+  const events = new Map<string, ts.Type>();
+  if (!anySourceFile) return events;
+  for (const symbol of checker.getSymbolsInScope(anySourceFile, ts.SymbolFlags.Interface)) {
+    if (!DOM_EVENT_MAPS.has(symbol.getName())) continue;
+    for (const event of checker.getDeclaredTypeOfSymbol(symbol).getProperties()) {
+      events.set(event.getName(), checker.getTypeOfSymbol(event));
+    }
+  }
+  if (events.size === 0) {
+    throw new Error('The TypeScript program has no DOM library, so event names cannot be checked.');
+  }
+  return events;
+}
+
+/** `onclick` names the `click` event, and `onclickcapture` its capture phase. */
+function isDomEventHandlerName(propName: string, domEvents: ReadonlyMap<string, ts.Type>): boolean {
+  const eventName = propName.slice(2);
+  return domEvents.has(eventName) || domEvents.has(eventName.replace(/capture$/, ''));
+}
+
+function handlerSignatures(propType: ts.Type): readonly ts.Signature[] {
+  const constituents = propType.isUnion() ? propType.types : [propType];
+  return constituents.flatMap((constituent) => constituent.getCallSignatures());
+}
+
+function returnsNothing(signature: ts.Signature): boolean {
+  return (signature.getReturnType().flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) !== 0;
+}
+
+/**
+ * Whether a camelCase handler only passes on the DOM event it is named after, as `onLoad` does for
+ * `load`. A handler that receives something else (`onSelect` with a MouseEvent) or that the
+ * component waits for (`onSubmit` returning a promise) is the component's own event.
+ */
+function passesOnDomEvent(
+  propType: ts.Type,
+  domEvent: ts.Type | undefined,
+  checker: ts.TypeChecker,
+): boolean {
+  if (!domEvent) return false;
+  const signatures = handlerSignatures(propType);
+  return (
+    signatures.length > 0 &&
+    signatures.every((signature) => {
+      const declaration = signature.getParameters()[0]?.valueDeclaration;
+      if (!declaration) return false;
+      const parameterType = checker.getTypeAtLocation(declaration);
+      return (
+        isEventLikeParameterType(parameterType) &&
+        checker.isTypeAssignableTo(domEvent, parameterType) &&
+        returnsNothing(signature)
+      );
+    })
+  );
 }
 
 const booleanPrefixPattern = /^(show|allow|use|hide|disable|disallow)[A-Z]/;
@@ -425,6 +498,7 @@ export function collectResolvedSurfaceViolations(
   typesFiles: readonly string[],
 ): PropConventionViolation[] {
   const checker = program.getTypeChecker();
+  const domEvents = domEventTypes(program, checker);
   const violations = new Map<string, PropConventionViolation>();
   const typesFileSet = new Set(typesFiles.map((file) => resolve(file)));
   const concepts = new Map<string, { propName: string; filePath: string; line: number }>();
@@ -486,9 +560,9 @@ export function collectResolvedSurfaceViolations(
           }
 
           if (/^on[a-z]/.test(propName)) {
-            // Classified by signature, not by a name allowlist: ANY lowercase
-            // on* prop is legitimate exactly when it is a native passthrough,
-            // i.e. its first parameter extends Event.
+            // ANY lowercase on* prop is legitimate exactly when it is a native
+            // passthrough: it names a DOM event, and its first parameter
+            // extends Event.
             const propType = checker.getTypeOfSymbolAtLocation(property, site.declaration);
             if (!isNativePassthroughHandlerType(propType, checker)) {
               record({
@@ -499,6 +573,43 @@ export function collectResolvedSurfaceViolations(
                   'Lowercase on* props are reserved for native DOM passthrough; this ' +
                   "handler's first parameter does not extend Event. Use a camelCase " +
                   'onNounVerb name (e.g. onValueChange).',
+              });
+            } else if (!isDomEventHandlerName(propName, domEvents)) {
+              record({
+                filePath,
+                line,
+                propName,
+                message:
+                  `Lowercase on* props are reserved for native DOM events, and there is no ` +
+                  `"${propName.slice(2)}" event. Use a camelCase name.`,
+              });
+            }
+          }
+
+          if (/^on[A-Z]/.test(propName) && !bannedMessage) {
+            const propType = checker.getTypeOfSymbolAtLocation(property, site.declaration);
+            const eventName = propName.slice(2).toLowerCase();
+            if (passesOnDomEvent(propType, domEvents.get(eventName), checker)) {
+              record({
+                filePath,
+                line,
+                propName,
+                message: `Passes on the DOM's own "${eventName}" event, so name it \`on${eventName}\`.`,
+              });
+            }
+            const signatures = handlerSignatures(propType);
+            if (
+              propName.endsWith('Request') &&
+              signatures.length > 0 &&
+              signatures.every(returnsNothing)
+            ) {
+              record({
+                filePath,
+                line,
+                propName,
+                message:
+                  'on*Request names a callback whose return value replaces or refuses a change; ' +
+                  'this one returns nothing. Name it for the action, such as `onReload`.',
               });
             }
           }

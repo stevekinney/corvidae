@@ -28,7 +28,7 @@
     expanded = $bindable(false),
     onExpandedChange,
     closeOnSourceRemoval = false,
-    onCloseComplete,
+    onExitComplete,
     children,
     class: customClassName,
     ...rest
@@ -202,7 +202,7 @@
       triggerRef={markerElement}
       onExitComplete={() => {
         preserveMarkerForClose = false;
-        onCloseComplete?.();
+        onExitComplete?.();
       }}
     >
       {#snippet trigger()}{@render marker()}{/snippet}

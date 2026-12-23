@@ -141,6 +141,17 @@ describe('check-prop-conventions type-aware surface pass', () => {
   const FIXTURES: Record<string, string> = {
     'value-callback': 'export type ValueCallbackProps = { onchange?: (value: string) => void };',
     'event-handler': 'export type EventHandlerProps = { onclick?: (event: MouseEvent) => void };',
+    'invented-event':
+      'export type InventedEventProps = { oncomposerkeydown?: (event: KeyboardEvent) => void };',
+    'dom-events':
+      'export type DomEventsProps = { onclickcapture?: (event: MouseEvent) => void; onenterpictureinpicture?: (event: Event) => void; onselectionchange?: (event: Event) => void; onclose?: (event: Event) => void };',
+    'renamed-dom-event':
+      'export type RenamedDomEventProps = { onLoad?: (event: Event) => void; onError?: ((event: Event) => void) | undefined };',
+    // A value, another event than the DOM's, a promise the component waits for, and no DOM event.
+    'own-event':
+      'export type OwnEventProps = { onError?: (error: Error) => void; onSelect?: (event: MouseEvent) => void; onSubmit?: (event: SubmitEvent) => void | Promise<void>; onBeforeKeyDown?: (event: KeyboardEvent) => void };',
+    'request-callback':
+      'export type RequestCallbackProps = { onReloadRequest?: () => void; onOpenChangeRequest?: (next: boolean) => boolean | void };',
     'fence-arm': 'export type FenceArmProps = { onclick?: undefined };',
     'hidden-helper': [
       'type Helper = { onchange?: (value: string) => void };',
@@ -152,7 +163,7 @@ describe('check-prop-conventions type-aware surface pass', () => {
     'pointer-forward':
       'export type PointerForwardProps = { onpointerdown?: (event: PointerEvent) => void; onwheel?: (event: WheelEvent) => void };',
     'non-callable':
-      'export type NonCallableProps = { onchange?: string; onmark?: ((event: Event) => void) | string };',
+      'export type NonCallableProps = { onchange?: string; oninput?:((event: Event) => void) | string };',
     'boolean-prefix':
       'export type BooleanPrefixProps = { showSearch?: boolean; useNativeShare?: boolean | undefined };',
     'non-boolean-prefix':
@@ -235,8 +246,30 @@ describe('check-prop-conventions type-aware surface pass', () => {
     const violations = violationsByFixture.get('non-callable') ?? [];
     expect(violations.map((violation) => violation.propName).toSorted()).toEqual([
       'onchange',
-      'onmark',
+      'oninput',
     ]);
+  });
+
+  const flaggedNames = (fixture: string) =>
+    (violationsByFixture.get(fixture) ?? []).map((violation) => violation.propName).toSorted();
+
+  test('flags a lowercase handler that names no DOM event, and passes every kind that does', () => {
+    expect(flaggedNames('invented-event')).toEqual(['oncomposerkeydown']);
+    expect(violationsByFixture.get('invented-event')?.[0]?.message).toContain('there is no');
+    expect(flaggedNames('dom-events')).toEqual([]);
+  });
+
+  test('flags a camelCase handler that only passes on the DOM event it is named after', () => {
+    expect(flaggedNames('renamed-dom-event')).toEqual(['onError', 'onLoad']);
+    expect(violationsByFixture.get('renamed-dom-event')?.[0]?.message).toContain('`onload`');
+  });
+
+  test("passes a camelCase handler that is the component's own event", () => {
+    expect(flaggedNames('own-event')).toEqual([]);
+  });
+
+  test('flags a Request callback that cannot answer, and passes one that can', () => {
+    expect(flaggedNames('request-callback')).toEqual(['onReloadRequest']);
   });
 
   test('flags a polarity prefix on a boolean-valued prop', () => {

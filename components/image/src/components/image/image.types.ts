@@ -70,8 +70,8 @@ export type ImageProps = Omit<
   class?: string;
   /** Rendered in place of the `<img>` when it fails to load. */
   fallback?: Snippet;
-  /** Forwarded after internal state updates. */
-  onLoad?: (event: Event) => void;
-  /** Forwarded after internal state updates. */
-  onError?: (event: Event) => void;
+  /** The `<img>` element's own `load` event, passed on after internal state updates. */
+  onload?: (event: Event) => void;
+  /** The `<img>` element's own `error` event, passed on after internal state updates. */
+  onerror?: (event: Event) => void;
 };

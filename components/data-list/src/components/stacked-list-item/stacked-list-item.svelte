@@ -59,7 +59,7 @@
     metaLines = 2,
     detail,
     error,
-    onRetryClick,
+    onRetry,
     retryLabel = 'Try again',
     trailing,
     trailingGlyph = false,
@@ -70,6 +70,7 @@
     groupLayout = 'row',
     tone = 'neutral',
     expanded = $bindable(false),
+    onExpandedChange,
     expandLabel = 'Show',
     collapseLabel = 'Hide',
     href,
@@ -78,6 +79,11 @@
     hreflang,
     ...rest
   }: StackedListItemProps = $props();
+
+  function toggleExpanded(): void {
+    expanded = !expanded;
+    onExpandedChange?.(expanded);
+  }
 
   // Density resolution: an explicit per-row `density` prop wins; otherwise the
   // enclosing DataList's list-level density (if any) applies; otherwise the
@@ -322,7 +328,7 @@
           class="cinder-stacked-list-item__band-toggle"
           aria-expanded={expanded}
           aria-controls={detailsId}
-          onclick={() => (expanded = !expanded)}
+          onclick={toggleExpanded}
         >
           {#if expanded}
             <ChevronDown size={14} aria-hidden="true" />
@@ -383,7 +389,7 @@
                   class="cinder-stacked-list-item__disclosure"
                   aria-expanded={expanded}
                   aria-controls={detailsId}
-                  onclick={() => (expanded = !expanded)}
+                  onclick={toggleExpanded}
                 >
                   {expanded ? collapseLabel : expandLabel}
                   {#if expanded}
@@ -401,12 +407,12 @@
                 <TriangleAlert size={14} />
               </span>
               <span id={errorId} class="cinder-stacked-list-item__error-message">{error}</span>
-              {#if onRetryClick}
+              {#if onRetry}
                 <Button
                   variant="secondary"
                   size="sm"
                   aria-describedby={errorId}
-                  onclick={() => onRetryClick?.()}
+                  onclick={() => onRetry?.()}
                 >
                   {retryLabel}
                 </Button>

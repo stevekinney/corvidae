@@ -40,7 +40,7 @@ describe('ChatInput — formatting', () => {
     const { container, component } = render(ChatInput, {
       id: 'markdown-host-first',
       value: 'hi',
-      oncomposerkeydown: (event: KeyboardEvent) => {
+      onComposerKeyDown: (event: KeyboardEvent) => {
         if (event.key === 'b') event.preventDefault();
       },
     });

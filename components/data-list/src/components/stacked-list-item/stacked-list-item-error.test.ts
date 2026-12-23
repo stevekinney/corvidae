@@ -27,7 +27,7 @@ const row = {
 describe('StackedListItem failed row', () => {
   test('line two carries the message, a decorative glyph and the retry button', () => {
     const { container } = render(StackedListItem, {
-      props: { ...row, error: 'Couldn’t load this run’s details.', onRetryClick: () => {} },
+      props: { ...row, error: 'Couldn’t load this run’s details.', onRetry: () => {} },
     });
     const root = container.querySelector('.cinder-stacked-list-item');
     expect(root?.classList.contains('cinder-stacked-list-item--failed')).toBe(true);
@@ -50,18 +50,18 @@ describe('StackedListItem failed row', () => {
     }
   });
 
-  test('choosing Try again calls onRetryClick', async () => {
+  test('choosing Try again calls onRetry', async () => {
     let attempts = 0;
     const { container } = render(StackedListItem, {
-      props: { ...row, error: 'Nope.', onRetryClick: () => (attempts += 1) },
+      props: { ...row, error: 'Nope.', onRetry: () => (attempts += 1) },
     });
     await fireEvent.click(container.querySelector('.cinder-stacked-list-item__error button')!);
     expect(attempts).toBe(1);
   });
 
-  test('retryLabel renames the button, and no onRetryClick draws no button', () => {
+  test('retryLabel renames the button, and no onRetry draws no button', () => {
     const named = render(StackedListItem, {
-      props: { ...row, error: 'Nope.', onRetryClick: () => {}, retryLabel: 'Reload this row' },
+      props: { ...row, error: 'Nope.', onRetry: () => {}, retryLabel: 'Reload this row' },
     });
     expect(
       named.container.querySelector('.cinder-stacked-list-item__error button')?.textContent,

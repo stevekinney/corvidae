@@ -35,7 +35,7 @@ export type TerminalFrameProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 
    * recovery UI (and this button) show whenever `error` is a non-empty
    * string, regardless of the current `status`—see that prop.
    */
-  onReloadRequest?: () => void;
+  onReload?: () => void;
   /**
    * Called with `{ cols, rows }` whenever the character-cell size changes,
    * so the host can resize its PTY. A new measurement is never taken—and

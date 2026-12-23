@@ -198,7 +198,7 @@
               mutating
               checked={hook.enabled}
               disabled={switching.isPending || withdrawn}
-              onValueChangeRequest={(next) => {
+              onCheckedChangeRequest={(next) => {
                 switching.mutate({ hook, enabled: next });
                 // The switch follows the list once it has been read again, not the press. Cinder takes
                 // the returned boolean as the value to show, so hand back the saved one: a refused
