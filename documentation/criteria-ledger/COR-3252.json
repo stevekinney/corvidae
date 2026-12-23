@@ -1,7 +1,7 @@
 {
   "issue": "COR-3252",
   "branch": "steve/cor-3252-worker-connections",
-  "checkedAt": "4c6162cf5f8e4784a1fea9e5ef67d29b677b2a58",
+  "checkedAt": "6a0f375437f18f7854f546cc5f24ca9990d7b373",
   "briefVersion": "5fb958c66540",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "worker-connection.test.ts 'a request this machine does not permit', 'the scope an approval was made in', the 'before the call' and 'while ... waits' rows, zero provider calls, exit 0"
+      "evidence": "worker-connection.test.ts 'a request this machine does not permit', 'the pairing an approval belongs to' (with the real binding), the 'before the call' and 'while ... waits' rows, zero provider calls, exit 0"
     },
     {
       "id": "AC3",
