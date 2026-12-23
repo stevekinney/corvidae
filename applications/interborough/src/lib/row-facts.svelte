@@ -19,7 +19,9 @@
     last?: Snippet | undefined;
     /**
      * Whether a fact may break across lines like prose. It suits a line that holds a sentence, and
-     * one its row cuts with an ellipsis, which would drop a fact kept whole altogether.
+     * one its row cuts with an ellipsis, which would drop a fact kept whole altogether. A line that
+     * wraps instead sets `--ib-later-fact-display: inline-block`, so only its first fact breaks: a
+     * name broken after the first would read as two facts.
      */
     prose?: boolean;
   }
@@ -50,6 +52,10 @@
   }
 
   .ib-row-facts[data-prose] .ib-row-facts__fact {
+    display: var(--ib-later-fact-display, inline);
+  }
+
+  .ib-row-facts[data-prose] .ib-row-facts__fact:first-child {
     display: inline;
   }
 

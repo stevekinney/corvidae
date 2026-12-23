@@ -187,7 +187,7 @@
               {/if}{#snippet fact(words: string)}
                 <!-- An address breaks only after its separators, never inside a word. -->
                 {#each words.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr />{/each}
-              {/snippet}<RowFacts facts={text.facts} {fact} prose={!phoneViewport.current} />
+              {/snippet}<RowFacts facts={text.facts} {fact} prose />
             </span>
           {/if}
         {/snippet}
@@ -240,6 +240,7 @@
 
   /* A long sentence (a webhook's address) ends at the second line with an ellipsis; an unbroken value wraps anywhere. */
   .ib-hooks__line {
+    --ib-later-fact-display: inline-block;
     display: -webkit-box;
     overflow: hidden;
     overflow-wrap: anywhere;

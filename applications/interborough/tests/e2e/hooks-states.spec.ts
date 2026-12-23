@@ -515,6 +515,14 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row).toContainText(
           'When a review is approved, send a webhook to audit.example.com only for Tool runner',
         );
+        // The sentence starts beside the event it explains, never on the line below it.
+        const drop = await row.evaluate((element) => {
+          const event = element.querySelector('.ib-hooks__event');
+          const sentence = element.querySelector('.ib-row-facts__fact')?.getClientRects()[0];
+          if (event === null || sentence === undefined) throw new Error('The row lost its line.');
+          return sentence.top - event.getBoundingClientRect().bottom;
+        });
+        expect(drop).toBeLessThan(0);
         // A phone says the time beside the status, not on the name's line.
         await expect(
           row.locator(

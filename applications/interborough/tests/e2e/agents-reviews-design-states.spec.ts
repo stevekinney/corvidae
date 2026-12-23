@@ -344,6 +344,38 @@ test('draining routes lets a slower answer finish after a quicker one', async ({
   }
 });
 
+for (const { route, line } of [
+  { route: '/reviews', line: '.ib-review-row__from' },
+  { route: '/hooks', line: '.ib-hooks__line' },
+] as const) {
+  test(`${route} keeps each fact after the first in one piece where its line wraps`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await page.goto(`${E2E_SHOWCASE_URL}${route}`);
+    await expect(page.locator(line).first()).toBeVisible();
+    const read = await page.locator(line).evaluateAll((lines) => {
+      const linesOf = (element: Element): number => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+      };
+      return {
+        wrapped: lines.filter((element) => linesOf(element) > 1).length,
+        broken: lines.flatMap((element) =>
+          [...element.querySelectorAll('.ib-row-facts__fact:not(:first-child)')]
+            .filter((fact) => linesOf(fact) > 1)
+            .map((fact) => fact.textContent),
+        ),
+      };
+    });
+    expect(read.wrapped, 'a line wraps at this width, or the check sees nothing').toBeGreaterThan(
+      0,
+    );
+    expect(read.broken).toEqual([]);
+  });
+}
+
 /** The phone list must keep its readable facts inside their row. */
 async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
   return page.locator('[data-agent]').evaluateAll(
