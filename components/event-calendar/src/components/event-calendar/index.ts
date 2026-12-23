@@ -6,5 +6,6 @@ export type {
   EventCalendarEvent,
   EventCalendarProps,
   EventCalendarTone,
+  EventCalendarToolbar,
 } from './event-calendar.types.ts';
 export { EventCalendar };
