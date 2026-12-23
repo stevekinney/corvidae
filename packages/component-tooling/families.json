@@ -297,7 +297,6 @@
         "foundation",
         "inline-confirm",
         "json-editor",
-        "json-viewer",
         "link",
         "payload-inspector",
         "source-diff-viewer",
@@ -1381,6 +1380,7 @@
         "src/_internal/viewport-below.test.ts",
         "src/_internal/zoned-time.test.ts",
         "src/_internal/zoned-time.ts",
+        "src/ambient.d.ts",
         "src/components/_internal/.gitkeep",
         "src/components/_internal/chart-data-table.css",
         "src/components/_internal/checkbox-indicator-shell.svelte",
@@ -1449,7 +1449,6 @@
         "src/styles/status-surface-outline.test.ts",
         "src/styles/suggested-contrast.test.ts",
         "src/styles/text-on-surface-contrast.test.ts",
-        "src/styles/theme-arm-parity.test.ts",
         "src/styles/theme-island-paint.test.ts",
         "src/styles/tokens-light-ladder.test.ts",
         "src/styles/tokens.slow.test.ts",
@@ -1983,8 +1982,7 @@
         "json-viewer",
         "segmented-control",
         "source-diff-viewer",
-        "table",
-        "tooltip"
+        "table"
       ],
       "modules": []
     },
@@ -2006,7 +2004,7 @@
       "kind": "family",
       "layer": 5,
       "components": ["phone-input"],
-      "dependencies": ["form-field", "foundation", "input", "select"],
+      "dependencies": ["foundation", "input", "select"],
       "modules": ["src/test/fixtures/form-field-phone-input-fixture.svelte"]
     },
     "pin-input": {
@@ -2144,7 +2142,6 @@
         "chip",
         "combobox",
         "date-picker",
-        "form-field",
         "foundation",
         "input",
         "number-input",
@@ -2985,6 +2982,8 @@
     "src/_internal/chart/chart-utilities.ts": ["statistic"],
     "src/_internal/code-highlighter-context.ts": ["core"],
     "src/_internal/full-text-tooltip.svelte": ["badge", "table", "text"],
+    "src/components/_internal/chart-tooltip.css": ["core"],
+    "src/components/_internal/media-controls.css": ["core"],
     "src/components/_internal/media-player-state.svelte.ts": ["video-thumbnail"],
     "src/components/_sortable-item.svelte": ["kanban-board"],
     "src/components/chart.types.ts": ["core", "statistic"],
