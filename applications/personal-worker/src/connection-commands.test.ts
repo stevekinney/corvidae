@@ -1693,13 +1693,20 @@ describe('a removal of unreadable connections that is interrupted', () => {
     },
   );
 
-  test.each(disconnects)(
-    'at any filesystem step, is finished by a read and still reported by a %s disconnect',
-    async (provider, command) => {
+  // Every step signs in again, which is too much for one test: each provider's steps are shared
+  // between `shares` tests, and between them they stop at every step.
+  const shares = 4;
+  test.each(
+    disconnects.flatMap(([provider, command]) =>
+      Array.from({ length: shares }, (_, first) => [provider, first, command] as const),
+    ),
+  )(
+    'at any filesystem step, is finished by a read and still reported by a %s disconnect (share %i)',
+    async (provider, first, command) => {
       const { worker, steps, killAfter } = await interruptions();
       const connect = provider === 'openai' ? connectOpenai : connectChatgpt;
 
-      for (let last = 0; last < steps; last += 1) {
+      for (let last = first; last < steps; last += shares) {
         const started = last > 0;
         expect(await killAfter(last)).toBe(last + 1);
         expect(await worker.code(['connections'])).toBe(0);
