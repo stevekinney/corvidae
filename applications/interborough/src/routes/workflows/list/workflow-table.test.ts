@@ -120,7 +120,7 @@ describe('WorkflowTable', () => {
   });
 
   test('says what started a run in words, and lists none of the system’s tags', () => {
-    const { container, getByText } = render(WorkflowTable, {
+    const { container, getAllByText } = render(WorkflowTable, {
       props: {
         rows: [
           summary({
@@ -134,9 +134,10 @@ describe('WorkflowTable', () => {
       },
     });
 
-    expect(getByText('Started by a chat')).not.toBeNull();
-    expect(getByText('Started by Interborough')).not.toBeNull();
-    expect(getByText('Started by a workflow')).not.toBeNull();
+    // Said beside the status in a stacked row and under the ID in a wide one; the styles show one.
+    expect(getAllByText('Started by a chat')).toHaveLength(2);
+    expect(getAllByText('Started by Interborough')).toHaveLength(2);
+    expect(getAllByText('Started by a workflow')).toHaveLength(2);
     const chips = [...container.querySelectorAll('.weft-workflows-table__tag')];
     expect(chips.map((chip) => chip.textContent)).toEqual(['prod']);
     expect(container.textContent).not.toContain('origin');

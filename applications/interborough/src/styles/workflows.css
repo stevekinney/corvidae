@@ -370,9 +370,30 @@
 
 /* Stacked (Cinder's `fit` form, below 26rem), a run is its name, status, identifier and origin. The
  * copy button follows the identifier, and the revision shows only when it is not the active one. */
+.weft-workflows-table__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--cinder-space-3);
+}
+
+.weft-workflows-table__status-origin {
+  display: none;
+  color: var(--cinder-text-subtle);
+  font-size: var(--cinder-text-xs);
+}
+
 @container cinder-table not (min-width: 26rem) {
   .weft-workflows-table__id {
     flex: 0 1 auto;
+  }
+
+  .weft-workflows-table__status-origin {
+    display: inline;
+  }
+
+  .weft-workflows-table__origin--wide {
+    display: none;
   }
 
   .weft-workflows-table__revision-column:not(.weft-workflows-table__revision-column--differs),

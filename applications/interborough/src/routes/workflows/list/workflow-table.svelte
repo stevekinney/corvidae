@@ -20,8 +20,8 @@
    * Workflow ID share the remaining space. The
    * table fits its container at every width (Cinder's `fit`), and below its
    * stack width each row stacks as flat lines: the workflow's name leads (the
-   * row header, a link to the run) with its age at the end, then its status,
-   * its run identifier and what started it, none of them labelled. A revision
+   * row header, a link to the run) with its age at the end, then its status
+   * and what started it on one line, then its run identifier, none of them labelled. A revision
    * shows there only when it differs from the active one. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
    * text shown whole and broken only after its separators (a `<wbr>` after
@@ -155,7 +155,13 @@
             : {}}
         >
           <Table.Cell stack="status">
-            <StatusLabel word={workflowRunStatusWord(row.status)} />
+            <span class="weft-workflows-table__status">
+              <StatusLabel word={workflowRunStatusWord(row.status)} />
+              {#if workflowOrigin === undefined && startedBy !== undefined}
+                <!-- A stacked row's one line for its state and its cause; the ID cell says it on a wide one. -->
+                <span class="weft-workflows-table__status-origin">{startedBy}</span>
+              {/if}
+            </span>
           </Table.Cell>
           <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-name">
             <a
@@ -188,7 +194,9 @@
                   <a href={router.href(workflowDetailPath(workflowOrigin.runId))}>Calling run</a>
                 </span>
               {:else if startedBy !== undefined}
-                <span class="weft-workflows-table__origin">{startedBy}</span>
+                <span class="weft-workflows-table__origin weft-workflows-table__origin--wide"
+                  >{startedBy}</span
+                >
               {/if}
             </span>
           </Table.Cell>
