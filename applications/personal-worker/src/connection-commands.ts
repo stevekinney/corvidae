@@ -680,7 +680,7 @@ async function signOut(
   home: ConnectionHome,
   ports: ConnectionPorts,
   exchanges: IssuerExchanges,
-): Promise<{ confirmed: boolean; refused: boolean }> {
+): Promise<{ confirmed: boolean }> {
   const account = chatgptAccount(home, ports, { removing: true, exchanges });
   const results = [await account.signOut()];
   const registrations = chatgptRegistrations(home, ports, exchanges);
@@ -696,7 +696,6 @@ async function signOut(
   const refused = results.some((result) => result.revocation === 'not_confirmed');
   // Nothing sent confirms nothing, and a token no record names was never sent.
   return {
-    refused,
     confirmed: exchanges.revocationSent && !refused && home.state().unsettled.length === 0,
   };
 }
@@ -753,10 +752,13 @@ async function removeChatgpt(
   // The pointer goes with any damaged record: it must not go on naming one that was removed.
   if (damaged.length > 0)
     for (const record of new Set([accountPointerKey, ...damaged])) await destroy(home, record);
+  // Read before the stored token is revoked and cleared, which may leave a note of its own: a note
+  // here is a sign-in this home can no longer revoke, whatever the provider answers next.
+  const earlier = home.state().unsettled.length > 0;
   const exchanges = createIssuerExchanges(home);
-  const { confirmed, refused } = await signOut(home, ports, exchanges);
+  const { confirmed } = await signOut(home, ports, exchanges);
   return {
-    earlier: !refused && home.state().unsettled.length > 0,
+    earlier,
     removal: {
       local: 'removed',
       remoteRevocation: confirmed ? 'confirmed' : 'unconfirmed',
@@ -868,20 +870,25 @@ async function removeProvider(
     await requireNothingNewer(home, ports);
     const remove = provider === 'openai' ? removeApiKey : removeChatgpt;
     const found = await remove(home, ports, unfinished);
-    await home.registry.remove(connectionSources[provider]);
     // What an unfinished removal took was never confirmed, whatever this one confirms.
     const removed: Removed = unfinished
       ? { ...found, unfinished, removal: { ...found.removal, remoteRevocation: 'unconfirmed' } }
       : found;
     const marked = provider === 'chatgpt' && home.state().unsettled.length > 0;
-    await report(
-      removed,
-      unfinished
-        ? 'The next disconnect reports the earlier removal again.'
-        : marked
-          ? 'The next disconnect --provider chatgpt reports it again.'
-          : undefined,
-    );
+    const again = unfinished
+      ? 'The next disconnect reports the earlier removal again.'
+      : marked
+        ? 'The next disconnect --provider chatgpt reports it again.'
+        : undefined;
+    try {
+      await home.registry.remove(connectionSources[provider]);
+    } catch (error) {
+      // The credential is already gone, so a later disconnect may find nothing to say this about.
+      throw new CommandFailure(
+        `The connection was removed, but the home could not be updated (${errorCode(error) ?? 'no error code'}). ${removalText(provider, removed)}${again === undefined ? '' : ` ${again}`}`,
+      );
+    }
+    await report(removed, again);
     // It is reported: a failure to forget it only has a later disconnect report it again.
     if (provider === 'chatgpt')
       await home.save({ ...home.state(), unsettled: [] }).catch(() => undefined);
@@ -898,15 +905,15 @@ function removalText(provider: ProviderName, { removal, earlier, unfinished }: R
   if (unfinished === true)
     return `${provider}: removed here. An earlier removal of the stored connections was not reported until now; end the sessions and revoke the keys in each account’s settings.`;
   if (removal.remoteRevocation === 'not_applicable')
-    return 'openai: removed here. The key still works until it is revoked at the provider.';
+    return 'openai: removed here. Any key this home held still works until it is revoked at the provider.';
   if (removal.remoteRevocation === 'confirmed')
     return `${provider}: removed here and revoked at the provider.`;
   if (provider === 'openai')
-    return 'openai: removed here. The stored key could not be read; revoke it at the provider.';
+    return 'openai: removed here. The stored key could not be read; revoke any key this home held at the provider.';
+  if (earlier)
+    return `${provider}: removed here.${removal.requestSent ? '' : ' No request was sent to the provider.'} An earlier sign-in may still be active; end the sessions in the account's settings.`;
   if (!removal.requestSent)
     return `${provider}: removed here. No request was sent to the provider; end the session in the account's settings.`;
-  if (earlier)
-    return `${provider}: removed here. An earlier sign-in may still be active; end the sessions in the account's settings.`;
   return `${provider}: removed here. The provider did not confirm revocation; end the session in the account's settings.`;
 }
 

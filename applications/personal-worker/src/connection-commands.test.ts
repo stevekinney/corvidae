@@ -67,6 +67,8 @@ async function installation(world?: ProviderWorld) {
       /** The limit on taking a sign-in back, which never ends unless a test ends it. */
       cleanup?: AbortSignal;
       onKeyRead?: () => void;
+      /** The API key read from standard input, where it is not the usual one. */
+      key?: string;
       writeOutput?: (text: string) => unknown;
     } = {},
   ) {
@@ -75,7 +77,7 @@ async function installation(world?: ProviderWorld) {
       readTerminal: () => Promise.reject(new Error('The key comes from standard input.')),
       readProtected: () => {
         overrides.onKeyRead?.();
-        return Promise.resolve(`${API_KEY}\n`);
+        return Promise.resolve(`${overrides.key ?? API_KEY}\n`);
       },
       end: () => undefined,
     };
@@ -1960,7 +1962,7 @@ describe('a report that cannot be written', () => {
       'an API key, which still works',
       removeOpenai,
       (worker) => worker.run(connectOpenai),
-      'openai: removed here. The key still works until it is revoked at the provider.',
+      'openai: removed here. Any key this home held still works until it is revoked at the provider.',
       5,
     ],
     [
@@ -1972,7 +1974,7 @@ describe('a report that cannot be written', () => {
           await opened.writeApiKey('');
         });
       },
-      'openai: removed here. The stored key could not be read; revoke it at the provider.',
+      'openai: removed here. The stored key could not be read; revoke any key this home held at the provider.',
       5,
     ],
     [
@@ -2009,6 +2011,31 @@ describe('a report that cannot be written', () => {
     expect(result.code).toBe(3);
     expect(await worker.code(command)).toBe(next);
   });
+});
+
+test('a removed API key is still said to work when a later write fails', async () => {
+  let last = 0;
+  for (let failingFrom = 1; last < 4; failingFrom += 1) {
+    const worker = await installation();
+    await worker.run(connectOpenai);
+    let writes = 0;
+
+    const result = await worker.run(removeOpenai, {
+      ports: {
+        beforeWrite: () => {
+          writes += 1;
+          if (writes >= failingFrom) throw Object.assign(new Error('read-only'), { code: 'EROFS' });
+        },
+      },
+    });
+    if (writes < failingFrom) break;
+    last = failingFrom;
+
+    // Whichever write failed, this run or the next says that the key still works.
+    const next = await worker.run(removeOpenai);
+    expect(`${result.errors}${next.output}`).toContain('still works until it is revoked');
+  }
+  expect(last).toBeGreaterThanOrEqual(3);
 });
 
 test('a set-aside directory that cannot be removed after the report is named', async () => {
@@ -2096,4 +2123,194 @@ describe('a provider answer of 403', () => {
       expect(worker.world.providerCalls).toHaveLength(2);
     },
   );
+});
+
+/** The refresh tokens the home's readable records hold, which are the ones it could revoke. */
+async function heldTokens(home: string): Promise<Set<string>> {
+  const held = new Set<string>();
+  const opened = await openConnectionHome({
+    installation: readInstallation(home)!,
+    access: 'read',
+  }).catch(() => undefined);
+  if (opened === undefined) return held;
+  for (const client of opened.state().clients) {
+    const record = await opened.signInStore.read(client).catch(() => undefined);
+    const value = record?.value as { tokens?: { refreshToken?: string } } | undefined;
+    if (value?.tokens?.refreshToken !== undefined) held.add(value.tokens.refreshToken);
+  }
+  opened.close();
+  return held;
+}
+
+type StoredState = {
+  readonly arrange: (worker: Installation) => Promise<unknown>;
+  /** Whether an earlier command already removed both providers, unreported. */
+  readonly removedBoth?: boolean;
+  /** Whether a second API key replaced the first. */
+  readonly replacedKey?: boolean;
+};
+
+async function connectBoth(worker: Installation): Promise<void> {
+  await worker.run(connectChatgpt);
+  await worker.run(connectOpenai);
+}
+
+async function damageSignIn(worker: Installation): Promise<void> {
+  await put(worker.home, registrationOf, { version: 1, junk: true });
+}
+
+/** A removal of the unreadable home whose report reached nobody. */
+async function removeUnreported(worker: Installation): Promise<void> {
+  await connectBoth(worker);
+  await emptySealingKey(worker.home);
+  await worker.run(removeChatgpt, { writeOutput: () => Promise.reject(new Error('closed')) });
+}
+
+const storedStates: Record<string, StoredState> = {
+  'one sign-in': { arrange: connectBoth },
+  'two sign-ins': {
+    arrange: async (worker) => {
+      await connectBoth(worker);
+      await worker.run(connectChatgpt);
+      await worker.run(connectOpenai, { key: 'sk-synthetic-KEY-BRAVO-1111111111' });
+    },
+    replacedKey: true,
+  },
+  'a refused sign-in with another account': {
+    arrange: async (worker) => {
+      await connectBoth(worker);
+      const { subject } = worker.world.browser;
+      worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+      await worker.run(connectChatgpt);
+      worker.world.browser.subject = subject;
+    },
+  },
+  'a lost renewal': {
+    arrange: async (worker) => {
+      await connectBoth(worker);
+      await worker.run(refresh, { ports: failingSave(worker, Infinity) });
+    },
+  },
+  'an unfinished removal': { arrange: removeUnreported, removedBoth: true },
+  'an unfinished removal, then new connections': {
+    arrange: async (worker) => {
+      await removeUnreported(worker);
+      await connectBoth(worker);
+    },
+    removedBoth: true,
+  },
+  'a damaged record': {
+    arrange: async (worker) => {
+      await connectBoth(worker);
+      await damageSignIn(worker);
+    },
+  },
+  'a damaged record after two sign-ins': {
+    arrange: async (worker) => {
+      await connectBoth(worker);
+      await worker.run(connectChatgpt);
+      await damageSignIn(worker);
+    },
+  },
+  'a damaged API key': {
+    arrange: async (worker) => {
+      await connectBoth(worker);
+      await alterRecords(worker.home, (opened) => opened.writeApiKey(''));
+    },
+  },
+};
+
+type Revocation = (worker: Installation) => Partial<ConnectionPorts>;
+
+const revocations: Record<string, Revocation> = {
+  confirmed: () => ({}),
+  refused: (worker) => {
+    worker.world.issuer.state.onRevocation = () => new Response('', { status: 503 });
+    return {};
+  },
+  unanswered: (worker) => ({
+    fetch: (input, init) =>
+      input.endsWith('/oauth/revoke')
+        ? Promise.reject(new TypeError('no answer'))
+        : worker.world.fetch(input, init),
+  }),
+  'not permitted on this machine': (worker) => {
+    worker.setProbes(inContainer);
+    return {};
+  },
+};
+
+const outputs = ['text', 'JSON', 'a closed pipe'] as const;
+
+/** Every way a sign-out's report can leave out something still live at the provider. */
+async function untruths(
+  state: StoredState,
+  provider: 'chatgpt' | 'openai',
+  revocation: Revocation,
+  output: (typeof outputs)[number],
+): Promise<string[]> {
+  const worker = await installation();
+  await state.arrange(worker);
+  const held = await heldTokens(worker.home);
+  const ports = revocation(worker);
+  const result = await worker.run(
+    ['disconnect', '--provider', provider, ...(output === 'JSON' ? ['--json'] : [])],
+    {
+      ports,
+      ...(output === 'a closed pipe'
+        ? { writeOutput: () => Promise.reject(new Error('closed')) }
+        : {}),
+    },
+  );
+  const said = output === 'a closed pipe' ? result.errors : result.output;
+  const report =
+    output === 'JSON' ? (JSON.parse(result.output) as Record<string, unknown>) : undefined;
+  const everything = state.removedBoth === true || report?.['removedEveryConnection'] === true;
+  const inScope = (name: string) => provider === name || everything;
+  const live = inScope('chatgpt') ? liveTokens(worker) : [];
+  // A token the home no longer holds is from a sign-in it can no longer revoke.
+  const orphaned = live.filter((token) => !held.has(token));
+  const wrong: string[] = [];
+  const must = (truth: boolean, what: string) => {
+    if (!truth) wrong.push(`${output}: ${what}: ${said.trim()}`);
+  };
+  must((output === 'a closed pipe' ? [3] : [0, 4]).includes(result.code), `exit ${result.code}`);
+  if (report === undefined) {
+    if (live.length > 0) {
+      must(/end the sessions?/.test(said), 'does not say a session is live');
+      must(!said.includes('revoked at the provider'), 'claims a revocation');
+    }
+    if (orphaned.length > 0) must(said.includes('sessions'), 'names one session of several');
+    // An API key is always live: nothing here can revoke it. A replaced one is live too.
+    const mentioned = state.replacedKey === true ? /any key|the keys/i : /key/;
+    if (inScope('openai')) must(mentioned.test(said), 'leaves a key unmentioned');
+  } else {
+    const confirmed = report['remoteRevocation'] === 'confirmed';
+    const hedged =
+      report['earlier'] === true ||
+      report['unfinished'] === true ||
+      report['removedEveryConnection'] === true;
+    if (live.length > 0) must(!confirmed || hedged, 'claims confirmed');
+    if (orphaned.length > 0) must(hedged, 'no word of an earlier sign-in');
+    if (provider === 'openai') must(!confirmed, 'claims a key was revoked');
+  }
+  return wrong;
+}
+
+describe('no sign-out leaves out something still live', () => {
+  const combinations = Object.keys(storedStates).flatMap((stored) =>
+    (['chatgpt', 'openai'] as const).flatMap((provider) =>
+      Object.keys(revocations).map((revocation) => [provider, stored, revocation] as const),
+    ),
+  );
+
+  test.each(combinations)('of %s with %s, revocation %s', async (provider, stored, revocation) => {
+    const wrong: string[] = [];
+    for (const output of outputs)
+      wrong.push(
+        ...(await untruths(storedStates[stored]!, provider, revocations[revocation]!, output)),
+      );
+
+    expect(wrong).toEqual([]);
+  });
 });

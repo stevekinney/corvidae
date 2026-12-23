@@ -108,7 +108,7 @@ With `--json`, `connections`, `models` and `disconnect` print these:
 { "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed", "requestSent": true, "removedEveryConnection": false, "earlier": false, "unfinished": false }
 ```
 
-In the `disconnect` object, `earlier` and `unfinished` are always present. `earlier` says a sign-in this home can no longer revoke may still be active. `unfinished` says the object also reports an earlier removal of the stored connections that nothing had yet been told of, so end the sessions and revoke the keys in each account's settings.
+In the `disconnect` object, `earlier` and `unfinished` are always present. `earlier` is about the provider named: it says the home held a note of a sign-in it can no longer revoke, which may still be active whatever happened to the current one, so end every session in the account's settings. A damaged credential record counts as such a sign-in. `false` does not clear a removal the home could not read: when `removedEveryConnection` or `unfinished` is true, end the sessions and revoke the keys in each account's settings whatever `earlier` says. `unfinished` says the object also reports an earlier removal of the stored connections that nothing had yet been told of. For an API key, `remoteRevocation` speaks for every key the home held, including one that a later `connect` replaced.
 
 `billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. `requestSent` says whether a revocation request was sent at all. A failure prints no JSON, apart from a removal that could not be done: its exit code and `(reason: …)` say what happened.
 

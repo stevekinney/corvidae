@@ -452,7 +452,8 @@ async function disconnectIntoClosedPipe(
       "chatgpt: removed here. No request was sent to the provider; end the session in the account's settings. The next disconnect --provider chatgpt reports it again.",
     'an unreadable home':
       'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings. The next disconnect reports it again.',
-    'an API key': 'openai: removed here. The key still works until it is revoked at the provider.',
+    'an API key':
+      'openai: removed here. Any key this home held still works until it is revoked at the provider.',
   }[arrange];
   // With standard error in the same pipe there is nobody to tell, and only the exit code is left.
   expect(errors).toBe(
