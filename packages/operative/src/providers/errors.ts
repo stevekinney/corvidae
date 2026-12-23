@@ -145,6 +145,12 @@ export class ProviderContractError extends ProviderError {
   /** The block's position in the provider's own sequence; an unlisted block never becomes a part. */
   readonly partIndex: number;
   override readonly usage: TokenUsage | undefined;
+  /**
+   * Whether the adapter saw the response's terminal stop before raising this. Only then is `usage`
+   * the provider's final count; a stream that carried an unmapped part and was then cut off holds
+   * only what had arrived. Omitted, the counts are not taken as final.
+   */
+  readonly stopSeen: boolean;
 
   constructor(options: {
     provider: ProviderName;
@@ -152,6 +158,7 @@ export class ProviderContractError extends ProviderError {
     blockType: string;
     partIndex: number;
     usage: TokenUsage | undefined;
+    stopSeen?: boolean | undefined;
   }) {
     const what =
       options.reason === 'unadvertised-modality'
@@ -169,6 +176,7 @@ export class ProviderContractError extends ProviderError {
     this.blockType = options.blockType;
     this.partIndex = options.partIndex;
     this.usage = options.usage;
+    this.stopSeen = options.stopSeen === true;
   }
 }
 

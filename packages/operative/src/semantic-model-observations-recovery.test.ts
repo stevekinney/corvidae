@@ -16,7 +16,7 @@ import { HookRegistry } from '@lostgradient/lifecycle';
 import { textValueStore } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation, createConversationHistory } from 'conversationalist';
@@ -50,7 +50,8 @@ const continuing: GenerateResponse = {
   toolCalls: [{ name: 'absent', arguments: {} }],
 };
 
-function observationsOf() {
+/** `answerWhen` holds each description until it resolves. */
+function observationsOf(answerWhen?: () => Promise<void>) {
   const events: ModelEvent[] = [];
   const exporter = createSemanticEventExporter({
     write(observation) {
@@ -63,13 +64,15 @@ function observationsOf() {
     exporter,
     scope: 'host',
     revision2: {
-      describeDispatch: () =>
-        ({
+      describeDispatch: () => {
+        const described = {
           billing: 'plan',
           purpose: 'model-inference',
           senderClaim: { runtime: 'hosted' },
           usage: { inputTokens: 'provider-reported', outputTokens: 'provider-reported' },
-        }) as const,
+        } as const;
+        return answerWhen === undefined ? described : answerWhen().then(() => described);
+      },
     },
   };
   return { events, exporter, semanticEvents };
@@ -325,6 +328,7 @@ describe('a durable run that does not crash', () => {
     observed: ReturnType<typeof observationsOf>,
     loadSteps: (read: CheckpointStore['loadSteps']) => CheckpointStore['loadSteps'],
     id = runId,
+    generate: RunOptions['generate'] = async () => answer,
   ) {
     const path = createTemporaryPath('semantic-commit', '.sqlite');
     const storage = new BunSQLiteStorage(path);
@@ -340,7 +344,7 @@ describe('a durable run that does not crash', () => {
     });
     const run = createActiveRun(
       {
-        generate: async () => answer,
+        generate,
         toolbox: createToolbox([]),
         conversation: new Conversation(),
         stopWhen: noToolCalls(),
@@ -397,6 +401,28 @@ describe('a durable run that does not crash', () => {
     await flush;
     expect(shape(observed.events)).not.toContain('succeeded/committed');
     read.release();
+  });
+
+  it('delivers a run whose calls all failed, when its descriptions answer late', async () => {
+    const release = Promise.withResolvers<void>();
+    const observed = observationsOf(() => release.promise);
+    using started = await startDurable(
+      observed,
+      (read) => read,
+      runId,
+      async () => {
+        throw new ProviderError({ provider: 'openai', cause: 'no', statusCode: 400 });
+      },
+    );
+    await started.run.result;
+    let flushed = false;
+    const flush = observed.exporter.flush().then(() => (flushed = true));
+    await awakeTurns(5);
+    expect(flushed).toBe(false);
+    release.resolve();
+    await flush;
+    observed.exporter.close();
+    expect(shape(observed.events)).toEqual(['started/provisional', 'failed/provisional']);
   });
 
   it('counts a commit read that fails, and sends nothing of its error', async () => {

@@ -250,19 +250,26 @@ function isKnownFailure(error: unknown, canceled: boolean): boolean {
 }
 
 /**
- * Whether a failed response's usage is the provider's final count. A response that ended with a stop
- * the provider stated, or that drained before an adapter refused to map it, carries one. A stream cut
- * off carries only what it had reported so far.
+ * Whether a failed response's usage is the provider's final count, which takes a terminal stop the
+ * adapter saw. A stream cut off carries only what it had reported so far.
  */
 function hasFinalUsage(error: unknown): boolean {
   // Thrown only once the response has ended: see the class.
   if (isToolCallParseError(error)) return true;
   if (!isProviderContractError(error)) return false;
   const stop = own(error, 'stop');
-  if (typeof stop === 'string') return stop !== 'no-terminal-signal' && stop !== 'provider-error';
+  if (typeof stop === 'string') {
+    if (stop === 'no-terminal-signal' || stop === 'provider-error') return false;
+    // An unrecognized stop with no value of the provider's is a response that stated none.
+    return stop !== 'unrecognized' || own(error, 'rawStop') !== undefined;
+  }
   // The output-limit errors of the OpenAI and OpenRouter adapters name their finish reason instead.
   if (own(error, 'finishReason') === 'length') return true;
-  return error.reason === 'unlisted-block' || error.reason === 'unadvertised-modality';
+  // An unmapped part is found as the response arrives, so the adapter says whether it ended.
+  return (
+    (error.reason === 'unlisted-block' || error.reason === 'unadvertised-modality') &&
+    own(error, 'stopSeen') === true
+  );
 }
 
 const DESCRIBED_MEMBERS = [
@@ -314,6 +321,11 @@ export interface ModelObserverContext {
   reject(): void;
   /** Counts saved-step commits that could not be made. */
   unconfirmed(steps: number): void;
+  /**
+   * Takes every piece of work that may still offer an observation, as it starts. `holdProcess` keeps
+   * the process open for its deadlines while someone waits on it.
+   */
+  pending(work: Promise<unknown>, holdProcess: (held: boolean) => void): void;
 }
 
 /** Lets a timer be scheduled that does not, by itself, keep the process open. */
@@ -337,9 +349,20 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
   let awaited = false;
 
   /** A source that never answers must not keep the process open, unless a flush waits on it. */
-  function holdProcess(timer: Referenceable): void {
+  function holdTimer(timer: Referenceable): void {
     if (awaited) timer.ref?.();
     else timer.unref?.();
+  }
+
+  function holdProcess(held: boolean): void {
+    awaited = held;
+    for (const timer of deadlines) holdTimer(timer);
+  }
+
+  /** Reports work under way, so a `flush` waits for what it may still offer. */
+  function track<Value>(work: MaybePromise<Value>): MaybePromise<Value> {
+    if (work instanceof Promise) context.pending(work, holdProcess);
+    return work;
   }
 
   function reject(): undefined {
@@ -361,7 +384,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
         const timer = runtime.timers.setTimeout(() => settle(undefined), deadline);
         if (typeof timer === 'object' && timer !== null) {
           deadlines.add(timer);
-          holdProcess(timer);
+          holdTimer(timer);
         }
         void Promise.resolve(answer as PromiseLike<unknown>).then(settle, () => settle(undefined));
       });
@@ -393,7 +416,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
     phase: SemanticDispatch['phase'],
     outcome: { readonly model: string; readonly counts?: Counts | undefined },
   ): MaybePromise<ModelEvent | undefined> {
-    return after(call.identity, (identity) => {
+    const observed = after(call.identity, (identity) => {
       if (identity === undefined) return reject();
       const { streamId } = identity;
       const answer = describe(
@@ -433,6 +456,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
         }
       });
     });
+    return track(observed);
   }
 
   function identify(step: number): Call['identity'] {
@@ -487,8 +511,6 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
     if (readStepExecution === undefined) return;
     const succeeded = calls.filter((call) => call.success !== undefined);
     if (succeeded.length === 0) return;
-    awaited = true;
-    for (const timer of deadlines) timer.ref?.();
     // Steps with a successful call that no saved record has yet confirmed.
     const unconfirmed = new Set(succeeded.map((call) => call.step));
     try {
@@ -525,7 +547,12 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
     select(step: number, provider: string, model: string): void {
       selected = { step, provider, model };
     },
-    commit,
+    /** Commits the saved steps' calls. Settles when done; a `flush` waits for it either way. */
+    commit: (readSavedSteps: () => Promise<readonly number[]>): Promise<void> => {
+      const committing = commit(readSavedSteps);
+      context.pending(committing, holdProcess);
+      return committing;
+    },
     /** A step that starts is a new execution of it, so its name is read again. */
     began(step: number): void {
       if (readStepExecution !== undefined) void name(step);

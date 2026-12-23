@@ -11,11 +11,12 @@ import {
 } from '@lostgradient/backchannel/semantic-events-v2';
 import { createManualRuntimeServices, HookRegistry } from '@lostgradient/lifecycle';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { z } from 'zod';
+import { observeSemanticExecution } from './semantic-events';
 
 import { noToolCalls } from './conditions/predicates';
 import { createActiveRun } from './create-run';
@@ -199,6 +200,52 @@ describe('the revision 2 wire format', () => {
     expect(reads).toBe(2);
   });
 
+  it('names a call with the cursor held as it is asked, not after the token answers', async () => {
+    let cursor = 3;
+    const token = Promise.withResolvers<{ workflowExecutionToken: string }>();
+    const reader = stepExecutionReader(
+      {
+        get: () => token.promise,
+        getCurrentCheckpointStep: async () => cursor,
+        getTimeline: async () => [],
+      },
+      'run',
+    );
+    const asked = reader.current();
+    cursor = 4;
+    token.resolve({ workflowExecutionToken: 'token' });
+    expect(await asked).toBe(JSON.stringify(['token', 3]));
+  });
+
+  it('reads the execution token again after a read that failed', async () => {
+    let reads = 0;
+    const reader = stepExecutionReader(
+      {
+        get: async () => {
+          reads += 1;
+          if (reads === 1) throw new Error('unavailable');
+          return { workflowExecutionToken: 'token' };
+        },
+        getCurrentCheckpointStep: async () => 3,
+        getTimeline: async () => [],
+      },
+      'run',
+    );
+    expect(await throwingRejectionOf(reader.current())).toThrow('unavailable');
+    expect(await reader.current()).toBe(JSON.stringify(['token', 3]));
+  });
+
+  it('reads the counts of an answer whose `unstated` is not a list, and throws nothing', async () => {
+    const { events, call } = observerOf({ options: { describeDispatch: () => reported } });
+    await call({ ...answer, usage: { ...answer.usage!, unstated: 5 as never } });
+    await waitUntil(() => events.length === 2);
+    const succeeded = events[1] as ModelEvent;
+    expect(succeeded.observation.usage.outputTokens).toEqual({
+      source: 'provider-reported',
+      tokens: 2,
+    });
+  });
+
   it('gives the host the run, step, call identity and redacted labels, frozen', async () => {
     const asked: SemanticDispatch[] = [];
     const { events, run } = await observe({
@@ -252,6 +299,7 @@ describe('the revision 2 wire format', () => {
       offer: (event) => events.push(event),
       reject: () => {},
       unconfirmed: (steps) => unconfirmed.push(steps),
+      pending: () => {},
       ...rest,
     });
     const context = { conversation: new Conversation() } as GenerateContext;
@@ -361,34 +409,132 @@ describe('the revision 2 wire format', () => {
     ).toEqual(['api-key', 'api-key']);
   });
 
-  it('lets a pending deadline close the process, until a commit waits on the answer', async () => {
-    const runtime = createManualRuntimeServices();
-    const held: string[] = [];
-    const timers = {
-      ...runtime.timers,
-      setTimeout: () => ({
-        ref: () => held.push('ref'),
-        unref: () => held.push('unref'),
-      }),
-      clearTimeout: () => {},
-    };
-    const answered = Promise.withResolvers<typeof description>();
-    const { observer, call, savedSteps } = observerOf({
-      runtime: { ...runtime, timers },
-      options: { describeDispatch: () => answered.promise },
-    });
-    await call();
-    await waitUntil(() => held.length === 2);
-    expect(held).toEqual(['unref', 'unref']);
-    const commit = observer.commit(savedSteps);
-    expect(held).toEqual(['unref', 'unref', 'ref', 'ref']);
-    answered.resolve(description);
-    await commit;
-  });
-
   it('never marks a run held in memory as committed', async () => {
     const { events } = await observe();
     expect(events.map((event) => event.phase)).toEqual(['provisional', 'provisional']);
+  });
+});
+
+describe('flush and a description under way', () => {
+  /** A source that answers only when released. */
+  function heldSource() {
+    const release = Promise.withResolvers<void>();
+    return {
+      source: () => release.promise.then(() => reported),
+      release: () => release.resolve(),
+    };
+  }
+
+  function watch(flush: Promise<void>) {
+    const state = { settled: false };
+    void flush.then(() => (state.settled = true));
+    return state;
+  }
+
+  it.each([
+    { call: 'a successful', generate: async () => answer, expected: ['started', 'succeeded'] },
+    {
+      call: 'a failed',
+      generate: async (): Promise<GenerateResponse> => {
+        throw new ProviderError({ provider: 'openai', cause: new Error('no'), statusCode: 400 });
+      },
+      expected: ['started', 'failed'],
+    },
+  ])('waits for the descriptions of $call call', async ({ generate, expected }) => {
+    const held = heldSource();
+    const { run, exporter, observations } = start({ generate, source: held.source });
+    await run.result;
+    const flush = exporter.flush();
+    const state = watch(flush);
+    await awakeTurns(5);
+    expect(state.settled).toBe(false);
+    held.release();
+    await flush;
+    exporter.close();
+    expect(outcomes(modelEvents(observations))).toEqual(expected);
+  });
+
+  it('waits for the writes of an answer that arrives during the flush', async () => {
+    const held = heldSource();
+    const sink = Promise.withResolvers<void>();
+    const written: SemanticExecutionObservation[] = [];
+    const exporter = createSemanticEventExporter({
+      async write(observation) {
+        await sink.promise;
+        written.push(observation);
+      },
+    });
+    const { run } = start({ exporter, source: held.source });
+    await run.result;
+    const flush = exporter.flush();
+    const state = watch(flush);
+    held.release();
+    await waitUntil(() => exporter.stats().pending === 2);
+    await awakeTurns(5);
+    expect(state.settled).toBe(false);
+    sink.resolve();
+    await flush;
+    expect(written).toHaveLength(2);
+  });
+
+  it('waits for a call whose execution has not been read yet', async () => {
+    const written: SemanticExecutionObservation[] = [];
+    const exporter = createSemanticEventExporter({
+      write: (observation) => {
+        written.push(observation);
+      },
+    });
+    const read = Promise.withResolvers<string>();
+    const emitter = new EventTarget();
+    observeSemanticExecution(
+      emitter as never,
+      'run',
+      createManualRuntimeServices(),
+      { scope: 'host', exporter, revision2: { describeDispatch: () => reported } },
+      { current: () => read.promise, saved: async () => () => undefined },
+    );
+    const context = { conversation: new Conversation() } as GenerateContext;
+    await observedGenerate(emitter, async () => answer)(context);
+    const flush = exporter.flush();
+    const state = watch(flush);
+    await awakeTurns(5);
+    expect(state.settled).toBe(false);
+    read.resolve('execution');
+    await flush;
+    expect(written).toHaveLength(2);
+  });
+
+  it('holds the process for a pending description only while a flush waits on it', async () => {
+    const runtime = createManualRuntimeServices();
+    /** Whether each deadline keeps the process open, in the order they started. */
+    const holds: boolean[] = [];
+    const timers = {
+      ...runtime.timers,
+      setTimeout: () => {
+        const index = holds.push(true) - 1;
+        return { ref: () => (holds[index] = true), unref: () => (holds[index] = false) };
+      },
+      clearTimeout: () => {},
+    };
+    const held = heldSource();
+    const answered = Promise.withResolvers<GenerateResponse>();
+    const { run, exporter } = start({
+      source: held.source,
+      generate: () => answered.promise,
+      run: { runtime: { ...runtime, timers } },
+    });
+    await waitUntil(() => holds.length === 1);
+    expect(holds).toEqual([false]);
+    const flush = exporter.flush();
+    expect(holds).toEqual([true]);
+    // A deadline that starts while the flush waits holds the process too.
+    answered.resolve(answer);
+    await run.result;
+    expect(holds).toEqual([true, true]);
+    exporter.close();
+    await flush;
+    expect(holds).toEqual([false, false]);
+    held.release();
   });
 });
 
@@ -526,6 +672,7 @@ describe('failed and canceled calls', () => {
           blockType: 'new',
           partIndex: 0,
           usage: partial,
+          stopSeen: true,
         });
       },
     });
@@ -533,6 +680,57 @@ describe('failed and canceled calls', () => {
       outcome: 'failed',
       usage: { inputTokens: { source: 'provider-reported', tokens: 8 } },
     });
+  });
+
+  it.each([
+    {
+      situation: 'an unmapped block whose response stated no stop',
+      error: new ProviderContractError({
+        provider: 'anthropic',
+        reason: 'unlisted-block',
+        blockType: 'new',
+        partIndex: 0,
+        usage: partial,
+      }),
+    },
+    {
+      situation: 'an unadvertised modality whose response stated no stop',
+      error: new ProviderContractError({
+        provider: 'gemini',
+        reason: 'unadvertised-modality',
+        blockType: 'audio',
+        partIndex: 0,
+        usage: partial,
+      }),
+    },
+    {
+      situation: 'a response that stated no stop reason at all',
+      error: new ProviderStopError({
+        provider: 'anthropic',
+        stop: 'unrecognized',
+        rawStop: undefined,
+        usage: partial,
+        toolCallCount: 0,
+      }),
+    },
+    {
+      situation: 'a contract error that billed nothing it could say',
+      error: new ProviderContractError({
+        provider: 'openai',
+        reason: 'truncated-stream',
+        blockType: 'text',
+        partIndex: 0,
+        usage: undefined,
+      }),
+    },
+  ])('reports $situation as failed with unknown counts', async ({ error }) => {
+    const { events } = await observe({
+      generate: async () => {
+        throw error;
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage).toEqual(unknownUsage);
   });
 
   it('leaves a call whose outcome is unknown open: no success, failure or charge', async () => {
@@ -676,6 +874,7 @@ describe('failed and canceled calls', () => {
         blockType: 'audio',
         partIndex: 0,
         usage: partial,
+        stopSeen: true,
       }),
     },
   ])('keeps the counts of a response ended by $situation', async ({ error }) => {
