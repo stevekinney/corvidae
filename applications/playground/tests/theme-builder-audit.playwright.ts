@@ -327,7 +327,7 @@ for (const size of [
   { width: 375, height: 740 },
   { width: 320, height: 640 },
 ]) {
-  test(`B4: at ${size.width} by ${size.height} the phone sheet opens with the value field in view and the picker in Advanced`, async ({
+  test(`B4: at ${size.width} by ${size.height} the phone sheet opens with the value field in view and the picker under it`, async ({
     page,
   }) => {
     await resizeAndSettle(page, size);
@@ -337,10 +337,12 @@ for (const size of [
     await page.locator('[data-token-path="accent.solid"]').click();
     await expect(page.getByTestId('color-token-editor')).toBeVisible();
     await expect.poll(() => valueFieldClear(page)).toBe(true);
-    // One disclosure in the sheet: the picker is with the rest in Advanced.
+    // The picker is there without opening anything: folded into Advanced, it went unnoticed.
     await expect(page.getByRole('button', { name: 'More ways to set the color' })).toHaveCount(0);
-    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
     // Apply stays pinned in view while the picker is, so a picked color can be applied.
     await page.getByTestId('color-picker-region').scrollIntoViewIfNeeded();

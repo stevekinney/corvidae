@@ -22,6 +22,9 @@
   }
 
   .cinder-drawer::backdrop {
+    /* Safari on a phone lets the page show between a sheet and the keyboard, below the viewport
+     * the backdrop fills, so the backdrop runs on past it. */
+    inset-block-end: -50lvh;
     background-color: var(--cinder-overlay-backdrop);
     backdrop-filter: blur(var(--cinder-overlay-blur));
     transition:
@@ -407,6 +410,13 @@
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: calc(var(--cinder-ring-width) * -1);
     }
+  }
+
+  /* Safari matches `:focus-visible` when a tap opens the drawer, and ringed the whole body. */
+  :root[data-cinder-input-modality='pointer'] .cinder-drawer__body:focus {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+    box-shadow: none;
   }
 
   .cinder-drawer__footer {

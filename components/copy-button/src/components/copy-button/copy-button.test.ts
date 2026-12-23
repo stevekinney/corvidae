@@ -98,6 +98,29 @@ describe('CopyButton', () => {
     expect(button.getAttribute('aria-label')).toBe('Copy token');
   });
 
+  // On a phone the tooltip stayed open over the page after the tap.
+  test('after a tap has said Copied, the tooltip goes instead of offering to copy again', async () => {
+    mockClipboard();
+    const originalMatchMedia = window.matchMedia.bind(window);
+    const matchMedia = spyOn(window, 'matchMedia').mockImplementation((query) =>
+      originalMatchMedia(query.includes('pointer: fine') ? 'not all' : query),
+    );
+    try {
+      const { container } = render(CopyButton, {
+        value: 'hello',
+        label: 'Copy token',
+        confirmDuration: 10,
+      });
+      const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+      await fireEvent.click(button);
+      await waitFor(() => expect(button.hasAttribute('data-cinder-copied')).toBe(true));
+      await waitFor(() => expect(button.hasAttribute('data-cinder-copied')).toBe(false));
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    } finally {
+      matchMedia.mockRestore();
+    }
+  });
+
   test('textVisible puts the words after the icon, both laid out so the width never changes', async () => {
     mockClipboard();
     const { container } = render(CopyButton, { value: 'hello', textVisible: true });

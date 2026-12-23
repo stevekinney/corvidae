@@ -286,7 +286,9 @@ export class ThemeBuilderCore {
     }
     this.evaluationError = null;
     this.draftValues = values.map;
+    const endsPreview = this.workbench.proposalPreview || this.workbench.livePreview;
     this.workbench.setProperties(values.list);
+    if (endsPreview) this.workbench.restoredRevision = this.workbench.revision;
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
     const painted = this.workbench.revision;
@@ -529,6 +531,7 @@ export class ThemeBuilderCore {
     if (switched || this.shippedValues.size === 0) void this.#renderShipped(draft.envelope);
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
+    this.workbench.edited = true;
     this.announcement = label;
     this.syncStatus();
     this.persistSoon(0);

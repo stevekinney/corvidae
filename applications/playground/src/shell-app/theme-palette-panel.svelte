@@ -22,7 +22,8 @@
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import { colorsByMode } from './theme-color-editing.ts';
-  import { displayText } from './theme-color-model.ts';
+  import { displayText, readableCss } from './theme-color-model.ts';
+  import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemePaletteRoles from './theme-palette-roles.svelte';
   import {
     applyPaletteState,
@@ -340,7 +341,7 @@
         labelVisible={false}
         format="oklch"
         value={seed}
-        onValueCommit={chooseSeed}
+        onValueCommit={(value: string) => chooseSeed(readableCss(value))}
       />
     </div>
   {/if}
@@ -399,23 +400,25 @@
 
   <!-- Apply comes straight after the choices and stays pinned in view; the per-color list is
        long, so it folds away below rather than pushing Apply several screens down (UX audit B6). -->
-  <div class="footer">
-    <div class="actions">
-      <Button
-        label="Apply palette"
-        variant="primary"
-        disabled={chosen.length === 0 || (fitted === null && !fitting)}
-        loading={applying || applyWhenFitted}
-        loadingStatus="Fitting the palette to the contrast checks"
-        onclick={() => void apply()}
-      />
-      <Button label="Cancel" variant="secondary" onclick={cancel} />
-      <p class="count" aria-live="polite" data-testid="palette-count">
-        {chosen.length}
-        {chosen.length === 1 ? 'color' : 'colors'} will change.
-      </p>
+  <ThemeEditorActions {workbench} {inSheet}>
+    <div class:footer={!inSheet}>
+      <div class="actions">
+        <Button
+          label="Apply palette"
+          variant="primary"
+          disabled={chosen.length === 0 || (fitted === null && !fitting)}
+          loading={applying || applyWhenFitted}
+          loadingStatus="Fitting the palette to the contrast checks"
+          onclick={() => void apply()}
+        />
+        <Button label="Cancel" variant="secondary" onclick={cancel} />
+        <p class="count" aria-live="polite" data-testid="palette-count">
+          {chosen.length}
+          {chosen.length === 1 ? 'color' : 'colors'} will change.
+        </p>
+      </div>
     </div>
-  </div>
+  </ThemeEditorActions>
 
   {#if proposal !== null}
     <Collapsible variant="flat" trigger="Review each color" data-testid="palette-review">
@@ -533,7 +536,7 @@
   /* Pinned like the editor's Apply row, over the surface the editor sits on. */
   .footer {
     position: sticky;
-    inset-block-end: calc(-1 * var(--_theme-editor-end-inset, 0px));
+    inset-block-end: 0;
     z-index: 1;
     padding-block: 8px;
     border-block-start: 1px solid var(--cinder-border-muted);
@@ -567,6 +570,10 @@
     border: 1px solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-md);
     forced-color-adjust: none;
+  }
+  /* In the phone's sheet the hue slider clears the footer's fade, which made it look disabled. */
+  .palette[data-in-sheet] :global(.cinder-color-picker__gradient) {
+    aspect-ratio: 16 / 9;
   }
   /* The picker fills the sheet, in line with the field above it. */
   .picker > :global(.cinder-color-picker) {

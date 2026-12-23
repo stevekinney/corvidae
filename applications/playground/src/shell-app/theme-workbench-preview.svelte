@@ -130,6 +130,7 @@
       sceneId: workbench.sceneId,
       properties: workbench.properties,
       fonts: webFonts?.ready ?? [],
+      restores: workbench.revision === workbench.restoredRevision,
     });
   }
 
@@ -522,7 +523,9 @@
       min-height: 0;
     }
     .preview[data-expanded='true'] .preview__frame {
-      height: 70dvh;
+      /* The bars above and below it take 16rem. The button that shrinks it again has to stay
+         above Safari's own toolbar, which swallows taps in the strip it covers. */
+      height: max(14rem, calc(100svh - 16rem));
     }
     .preview__stage {
       padding-block: 8px;

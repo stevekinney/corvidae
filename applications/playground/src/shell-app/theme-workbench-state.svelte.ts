@@ -13,6 +13,7 @@
  */
 
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
+import type { Snippet } from 'svelte';
 import {
   catalogueRowByPath,
   groupStartPath,
@@ -61,6 +62,10 @@ export class ThemeWorkbenchState {
    * edit, so only revisions after it are reported as changes.
    */
   openedRevision = $state<number | null>(null);
+  /** Whether the theme has changed since the builder opened; a value only previewed has not. */
+  edited = $state(false);
+  /** The revision that last ended a preview by putting the saved theme back, which is no change. */
+  restoredRevision: number | null = null;
   /** The latest revision requested of the preview; it only ever grows. */
   revision = $state(0);
   /** The committed variable map the preview renders. */
@@ -69,6 +74,8 @@ export class ThemeWorkbenchState {
   checksOpen = $state(false);
   /** Whether the editor sheet is open; only the phone layout shows the editor in a sheet. */
   editorSheetOpen = $state(false);
+  /** The open editor's Apply row, which the phone's sheet draws as its footer. */
+  sheetActions = $state.raw<Snippet | null>(null);
   /** The height the phone's editor sheet rests at: half the screen, or nearly all of it. */
   editorSheetDetent = $state<'medium' | 'large'>('medium');
   /** Whether the phone layout shows the preview at full height instead of as a strip. */

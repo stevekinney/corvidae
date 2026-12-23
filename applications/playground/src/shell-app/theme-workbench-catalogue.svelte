@@ -309,7 +309,7 @@
          change. Wider screens open the editor on the brand color with the same words, so a media
          query hides it there: the server does not know the width, and renders it for a phone, so
          loading moves nothing. -->
-    {#if START.path !== null && (workbench.openedRevision === null || workbench.revision === workbench.openedRevision)}
+    {#if START.path !== null && !workbench.edited}
       <div class="tokens__start" data-testid="start-brand-color">
         <p>
           Start with your brand color: it is on primary buttons, checked boxes and selected tabs.

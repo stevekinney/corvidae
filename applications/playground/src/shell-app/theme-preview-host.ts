@@ -84,6 +84,7 @@ export class ThemePreviewHost {
     sceneId: string;
     properties: readonly ThemePreviewProperty[];
     fonts?: readonly string[];
+    restores?: boolean;
   }): boolean {
     this.#revision = input.revision;
     this.#context = { colorMode: input.context.colorMode, motion: input.context.motion };
@@ -96,6 +97,7 @@ export class ThemePreviewHost {
       context: { colorMode: input.context.colorMode, motion: input.context.motion },
       properties: input.properties.map(({ name, value }) => ({ name, value })),
       ...(input.fonts === undefined || input.fonts.length === 0 ? {} : { fonts: [...input.fonts] }),
+      ...(input.restores === true ? { restores: true } : {}),
     });
     try {
       frame.postMessage(message, this.#options.origin);

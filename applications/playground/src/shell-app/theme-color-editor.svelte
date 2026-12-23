@@ -50,6 +50,7 @@
   import { PaletteFitCancelled } from './theme-palette-contrast.ts';
   import { fittedPaletteState, paletteDraftState } from './theme-palette-from-color.ts';
   import { anchoredFamily, familyMembers } from './theme-palette-proposal.ts';
+  import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
@@ -450,18 +451,19 @@
           id={`${idBase}-text`}
           label="Color value"
           data-editor-field
-          description="Any CSS color, such as #3366ff."
+          {...compact ? {} : { description: 'Any CSS color, such as #3366ff.' }}
           value={text}
           {...error === undefined ? {} : { error }}
           onValueChange={editText}
         />
       </div>
-      {@render scopeSelect()}
-      {#if !compact}
-        <div class="editing" onkeydown={keydown} role="presentation">
-          {@render picker()}
-        </div>
-      {/if}
+      <!-- In the phone's half-height sheet the picker comes straight after the value: in Advanced
+           it went unnoticed, and a color could only be typed. -->
+      {#if !compact}{@render scopeSelect()}{/if}
+      <div class="editing" class:editing--compact={compact} onkeydown={keydown} role="presentation">
+        {@render picker()}
+      </div>
+      {#if compact}{@render scopeSelect()}{/if}
     {/if}
 
     <!-- Setting a family's main color for one color mode left dark mode on the shipped blue
@@ -546,15 +548,10 @@
     <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
       {#snippet extra()}
         <div class="editing" data-testid="color-advanced">
-          <!-- The phone's sheet is half height (owner decision, 2026-12-15): the value field and
-               Apply fit, and the comparison and the picker wait here with the rest. -->
+          <!-- The phone's sheet is half height (owner decision, 2026-12-15): the value field, the
+               picker and Apply fit, and the comparison waits here with the rest. -->
           {#if compact}
             {@render valuesList()}
-          {/if}
-          {#if compact && !linked}
-            <div class="editing" onkeydown={keydown} role="presentation">
-              {@render picker()}
-            </div>
           {/if}
           {#if !linked}
             <!-- Enter applies and Escape discards from a channel field as from the value. -->
@@ -597,37 +594,39 @@
               : 'Change the color to enable Apply.'}
       </p>
     {/if}
-    <div class="actions" bind:offsetHeight={actionsHeight}>
-      <Button
-        label="Apply"
-        leadingIcon={applyIcon}
-        variant="primary"
-        disabled={applyDisabled}
-        aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
-        onclick={(event) => {
-          const button = event.currentTarget;
-          void apply().then(() => keepFocusAfterApply(button, event));
-        }}
-      />
-      <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
+    <ThemeEditorActions {workbench} inSheet={compact}>
+      <div class="actions" class:actions--pinned={!compact} bind:offsetHeight={actionsHeight}>
+        <Button
+          label="Apply"
+          leadingIcon={applyIcon}
+          variant="primary"
+          disabled={applyDisabled}
+          aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
+          onclick={(event) => {
+            const button = event.currentTarget;
+            void apply().then(() => keepFocusAfterApply(button, event));
+          }}
+        />
+        <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
            value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
-      {#if drafted}
-        <Button
-          label="Discard draft"
-          leadingIcon={discardIcon}
-          variant="secondary"
-          onclick={discardDraft}
-        />
-      {:else}
-        <Button
-          label={wholePalette ? `Reset the ${family} color` : 'Reset to Cinder’s value'}
-          leadingIcon={resetIcon}
-          variant="ghost"
-          disabled={!overridden || drawing}
-          onclick={() => void resetField()}
-        />
-      {/if}
-    </div>
+        {#if drafted}
+          <Button
+            label="Discard draft"
+            leadingIcon={discardIcon}
+            variant="secondary"
+            onclick={discardDraft}
+          />
+        {:else}
+          <Button
+            label={wholePalette ? `Reset the ${family} color` : 'Reset to Cinder’s value'}
+            leadingIcon={resetIcon}
+            variant="ghost"
+            disabled={!overridden || drawing}
+            onclick={() => void resetField()}
+          />
+        {/if}
+      </div>
+    </ThemeEditorActions>
   </div>
 {/if}
 
@@ -657,6 +656,10 @@
   /* The picker fills the column, in line with the fields above it. */
   .picker > :global(.cinder-color-picker) {
     inline-size: 100%;
+  }
+  /* Short enough that the hue slider is in view above Apply when the half-height sheet opens. */
+  .editing--compact :global(.cinder-color-picker__gradient) {
+    aspect-ratio: 3 / 1;
   }
   .values > div {
     display: grid;
@@ -698,10 +701,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .actions--pinned {
     position: sticky;
-    /* The phone's sheet pads its end, and a row pinned at 0 stopped above that padding with
-       text showing beneath it: the sheet pins the row to its edge (--_theme-editor-end-inset). */
-    inset-block-end: calc(-1 * var(--_theme-editor-end-inset, 0px));
+    inset-block-end: 0;
     z-index: 1;
     padding-block: 8px;
     border-block-start: 1px solid var(--cinder-border-muted);

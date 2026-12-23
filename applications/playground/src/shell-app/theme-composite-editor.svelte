@@ -53,6 +53,7 @@
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
@@ -354,37 +355,39 @@
             : 'Change a field to enable Apply.'}
     </p>
   {/if}
-  <div class="actions">
-    <Button
-      label="Apply"
-      leadingIcon={applyIcon}
-      variant="primary"
-      disabled={applyDisabled}
-      aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
-      onclick={(event) => {
-        const button = event.currentTarget;
-        void apply().then(() => keepFocusAfterApply(button, event));
-      }}
-    />
-    <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
+  <ThemeEditorActions {workbench} inSheet={compact}>
+    <div class="actions">
+      <Button
+        label="Apply"
+        leadingIcon={applyIcon}
+        variant="primary"
+        disabled={applyDisabled}
+        aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
+        onclick={(event) => {
+          const button = event.currentTarget;
+          void apply().then(() => keepFocusAfterApply(button, event));
+        }}
+      />
+      <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
          value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
-    {#if drafted}
-      <Button
-        label="Discard draft"
-        leadingIcon={discardIcon}
-        variant="secondary"
-        onclick={discardDraft}
-      />
-    {:else}
-      <Button
-        label="Reset to Cinder’s value"
-        leadingIcon={resetIcon}
-        variant="ghost"
-        disabled={!overridden || locked}
-        onclick={() => void resetField()}
-      />
-    {/if}
-  </div>
+      {#if drafted}
+        <Button
+          label="Discard draft"
+          leadingIcon={discardIcon}
+          variant="secondary"
+          onclick={discardDraft}
+        />
+      {:else}
+        <Button
+          label="Reset to Cinder’s value"
+          leadingIcon={resetIcon}
+          variant="ghost"
+          disabled={!overridden || locked}
+          onclick={() => void resetField()}
+        />
+      {/if}
+    </div>
+  </ThemeEditorActions>
   <ThemeEditorAdvanced {controller} {workbench} {row} {compact} />
 </div>
 

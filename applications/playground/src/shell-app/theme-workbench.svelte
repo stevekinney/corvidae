@@ -58,6 +58,7 @@
     innerHeight.current === undefined || previewHeight * 2 < innerHeight.current,
   );
   const compact = $derived(layout === 'mobile');
+  const sheetHasNote = $derived(workbench.hasPreviewNote && !workbench.paletteOpen);
   const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
   onMount(() => {
@@ -132,7 +133,7 @@
         // However the sheet closed, the palette closes with it, once it has slid out of view.
         if (!workbench.editorSheetOpen) workbench.paletteOpen = false;
       }}
-      {...workbench.hasPreviewNote && !workbench.paletteOpen ? { footer: sheetNote } : {}}
+      {...workbench.sheetActions !== null || sheetHasNote ? { footer: sheetFooter } : {}}
     >
       <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
@@ -143,11 +144,21 @@
   {/if}
 </div>
 
-{#snippet sheetNote()}
-  <div class="sheet-note"><ThemePreviewNote {workbench} place="sheet" /></div>
+{#snippet sheetFooter()}
+  <div class="sheet-footer">
+    {@render workbench.sheetActions?.()}
+    {#if sheetHasNote}
+      <div class="sheet-note"><ThemePreviewNote {workbench} place="sheet" /></div>
+    {/if}
+  </div>
 {/snippet}
 
 <style>
+  .sheet-footer {
+    display: grid;
+    gap: 8px;
+    inline-size: 100%;
+  }
   /* Under Apply in the phone's editor sheet: a line of text, not a card inside the sheet. */
   .sheet-note {
     inline-size: 100%;

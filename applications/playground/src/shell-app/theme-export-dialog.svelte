@@ -337,40 +337,42 @@ import './{artifact.files[0].filename}';</code
                   {:else}
                     <span class="export__file-label">{file.label}</span>
                   {/if}
-                  {#if plain === null}
-                    <Button
-                      iconOnly
-                      variant="ghost"
-                      size="sm"
-                      class="export__download"
+                  <span class="export__file-actions">
+                    {#if plain === null}
+                      <Button
+                        iconOnly
+                        variant="ghost"
+                        size="sm"
+                        class="export__download"
+                        disabled={!current && renaming === null}
+                        aria-label={`Download ${file.filename}`}
+                        title={`Download ${file.filename}`}
+                        onclick={() => void download(artifact.kind, index)}
+                      >
+                        {@render downloadIcon()}
+                      </Button>
+                    {:else}
+                      <Button
+                        label={plain.download}
+                        leadingIcon={downloadIcon}
+                        variant={artifact.kind === 'css' ? 'primary' : 'secondary'}
+                        size="sm"
+                        disabled={!current && renaming === null}
+                        aria-label={`${plain.download}, ${file.filename}`}
+                        onclick={() => void download(artifact.kind, index)}
+                      />
+                    {/if}
+                    <CopyButton
+                      value={file.text}
+                      label={`Copy ${file.filename}`}
+                      copiedLabel={`Copied ${file.filename}`}
                       disabled={!current && renaming === null}
-                      aria-label={`Download ${file.filename}`}
-                      title={`Download ${file.filename}`}
-                      onclick={() => void download(artifact.kind, index)}
-                    >
-                      {@render downloadIcon()}
-                    </Button>
-                  {:else}
-                    <Button
-                      label={plain.download}
-                      leadingIcon={downloadIcon}
-                      variant={artifact.kind === 'css' ? 'primary' : 'secondary'}
-                      size="sm"
-                      disabled={!current && renaming === null}
-                      aria-label={`${plain.download}, ${file.filename}`}
-                      onclick={() => void download(artifact.kind, index)}
+                      onCopiedChange={(done) => {
+                        if (done) void copied(artifact.kind, index);
+                      }}
+                      onError={() => void copyFailed(artifact.kind, index)}
                     />
-                  {/if}
-                  <CopyButton
-                    value={file.text}
-                    label={`Copy ${file.filename}`}
-                    copiedLabel={`Copied ${file.filename}`}
-                    disabled={!current && renaming === null}
-                    onCopiedChange={(done) => {
-                      if (done) void copied(artifact.kind, index);
-                    }}
-                    onError={() => void copyFailed(artifact.kind, index)}
-                  />
+                  </span>
                 </li>
               {/each}
             </ul>
@@ -515,6 +517,12 @@ import './{artifact.files[0].filename}';</code
   .export__files li {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  /* Download and copy move to the next line together, never copy alone. */
+  .export__file-actions {
+    display: flex;
     align-items: center;
     gap: 8px;
   }

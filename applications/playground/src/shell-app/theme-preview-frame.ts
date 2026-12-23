@@ -111,8 +111,12 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     // opens the frame with no values, then sends the whole draft, which on a touch screen
     // also replaces the coarse-pointer sizes and was outlined and scrolled to on load.
     const stage = frameWindow.document.querySelector('main.stage');
+    // Closing a palette or a typed value that was only previewed puts the theme back: no edit.
+    const restores =
+      message.type === THEME_PREVIEW_MESSAGE_TYPES.apply && message.restores === true;
     const measurable =
       stage !== null &&
+      !restores &&
       context !== null &&
       applier.appliedNames().length > 0 &&
       lastSceneId === message.sceneId &&

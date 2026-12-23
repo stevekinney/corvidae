@@ -135,7 +135,9 @@
         </div>
       {/snippet}
       {#if row.path === STARTING_PATH}
-        <p class="editor__start" data-testid="start-here">
+        <!-- The phone's list says this beside the button that opens the sheet, and the picker needs
+             the room. -->
+        <p class="editor__start" class:sr-only={inSheet} data-testid="start-here">
           Your brand color appears on primary buttons, checked boxes and selected tabs.
         </p>
       {/if}
@@ -230,8 +232,6 @@
     /* The drawer body already insets its content to the title's edge; the editor's own padding
        doubled it to 36px a side, which wrapped Apply and Reset onto two rows at 320px. */
     padding: 0;
-    /* The drawer body's end padding, which a pinned row covers to sit on the sheet's edge. */
-    --_theme-editor-end-inset: var(--cinder-space-4);
   }
   .editor__header {
     display: grid;

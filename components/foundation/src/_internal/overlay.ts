@@ -145,6 +145,7 @@ export function lockBodyScroll(): () => void {
   if (scrollLockCount === 0) {
     originalBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    stopHoldingPage = holdPageWhileTyping();
   }
   scrollLockCount += 1;
   let released = false;
@@ -153,9 +154,48 @@ export function lockBodyScroll(): () => void {
     released = true;
     scrollLockCount = Math.max(0, scrollLockCount - 1);
     if (scrollLockCount === 0) {
+      stopHoldingPage?.();
+      stopHoldingPage = null;
       document.body.style.overflow = originalBodyOverflow ?? '';
       originalBodyOverflow = null;
     }
+  };
+}
+
+let stopHoldingPage: (() => void) | null = null;
+
+/** The fields that bring up the on-screen keyboard. */
+const TYPED_FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * Safari on a phone scrolls the page under a dialog to bring a focused field above the keyboard,
+ * locked or not, and leaves it there when the dialog closes. Nobody can scroll a locked page, so
+ * any move while a field has focus is the browser's: put the page back when the field lets go.
+ */
+function holdPageWhileTyping(): () => void {
+  const isTyped = (target: EventTarget | null): boolean =>
+    target instanceof Element && target.matches(TYPED_FIELD);
+  // A field focused as the overlay opened had focus before this lock began listening.
+  let held = isTyped(document.activeElement) ? { x: window.scrollX, y: window.scrollY } : null;
+  const letGo = (): void => {
+    if (held === null) return;
+    const { x, y } = held;
+    held = null;
+    if (window.scrollX === x && window.scrollY === y) return;
+    window.scrollTo({ left: x, top: y, behavior: 'instant' });
+  };
+  const onFocusIn = (event: FocusEvent): void => {
+    if (isTyped(event.target)) held ??= { x: window.scrollX, y: window.scrollY };
+  };
+  const onFocusOut = (event: FocusEvent): void => {
+    if (!isTyped(event.relatedTarget)) letGo();
+  };
+  document.addEventListener('focusin', onFocusIn);
+  document.addEventListener('focusout', onFocusOut);
+  return () => {
+    document.removeEventListener('focusin', onFocusIn);
+    document.removeEventListener('focusout', onFocusOut);
+    letGo();
   };
 }
 
@@ -166,6 +206,8 @@ export function lockBodyScroll(): () => void {
 export function resetScrollLock(): void {
   scrollLockCount = 0;
   originalBodyOverflow = null;
+  stopHoldingPage?.();
+  stopHoldingPage = null;
   if (typeof document !== 'undefined') {
     document.body.style.overflow = '';
   }

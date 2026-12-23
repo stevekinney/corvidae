@@ -195,10 +195,9 @@ test.describe('on a phone', () => {
         return fieldBox.y + fieldBox.height <= applyBox.y;
       })
       .toBe(true);
-    // The half-height sheet folds the picker away, which once pushed Apply out of view.
-    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    // The picker sits in the half-height sheet without pushing Apply out of view.
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
+    await expect(apply(page)).toBeInViewport();
   });
 
   test('Enter on a button in the editor presses that button instead of applying the color', async ({

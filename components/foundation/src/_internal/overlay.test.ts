@@ -104,6 +104,28 @@ describe('body scroll lock', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
+  // Safari on a phone scrolls a locked page to show the focused field above the keyboard.
+  test('puts the page back where the keyboard found it, and leaves other scrolling alone', () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    window.scrollTo(0, 40);
+    const release = lockBodyScroll();
+    try {
+      field.focus();
+      window.scrollTo(0, 600);
+      field.blur();
+      expect(window.scrollY).toBe(40);
+
+      window.scrollTo(0, 300);
+      release();
+      expect(window.scrollY).toBe(300);
+    } finally {
+      release();
+      field.remove();
+      window.scrollTo(0, 0);
+    }
+  });
+
   test('returns a no-op release when document is unavailable', () => {
     const originalDocument = globalThis.document;
     (globalThis as unknown as { document: unknown }).document = undefined;
