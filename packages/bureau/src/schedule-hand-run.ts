@@ -7,22 +7,29 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 const presses = new AsyncLocalStorage<{ note: ((runId: string) => void) | undefined }>();
 
-/** Runs `press`, calling `note` with the id of the run it makes. */
-export function notingPressedRun<T>(
+/**
+ * Runs `press`, calling `note` with every id made until it answers. A schedule that changes under
+ * the press is decided again under another id, so no one id is known to be the run's. A run that
+ * starts one of its own meanwhile has whoever pressed on it already.
+ */
+export async function notingPressedRun<T>(
   note: (runId: string) => void,
   press: () => Promise<T>,
 ): Promise<T> {
-  return presses.run({ note }, press);
+  const pressed: { note: ((runId: string) => void) | undefined } = { note };
+  try {
+    return await presses.run(pressed, press);
+  } finally {
+    // What the press left running keeps this context, and asked nobody for what it starts later.
+    pressed.note = undefined;
+  }
 }
 
 /** The engine's identifiers: the host's own or a random one, told to the press making them. */
 export function pressedRunIdentifiers(generate: (() => string) | undefined): () => string {
   return () => {
     const runId = generate?.() ?? crypto.randomUUID();
-    const press = presses.getStore();
-    // The first id only: what a run of this press goes on to start was not asked for by it.
-    press?.note?.(runId);
-    if (press !== undefined) press.note = undefined;
+    presses.getStore()?.note?.(runId);
     return runId;
   };
 }
