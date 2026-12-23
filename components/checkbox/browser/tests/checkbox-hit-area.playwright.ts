@@ -184,6 +184,14 @@ test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () 
             });
             element.insertAdjacentElement(position, button);
           }
+          // Put both boundaries on whole pixels. Chromium rounds a tap's position, so a tap 1px from
+          // a fractional boundary can land on either side of it, whatever the styles are.
+          const above = element.firstElementChild as HTMLElement;
+          const below = element.lastElementChild as HTMLElement;
+          const { bottom } = above.getBoundingClientRect();
+          element.style.marginBlockStart = `${Math.ceil(bottom) - bottom}px`;
+          const { top } = below.getBoundingClientRect();
+          below.style.marginBlockStart = `${Math.ceil(top) - top}px`;
         });
         const input = column.locator('.cinder-checkbox');
         const row = column.locator('.cinder-checkbox-row');
