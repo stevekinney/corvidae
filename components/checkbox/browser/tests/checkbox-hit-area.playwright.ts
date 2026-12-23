@@ -192,10 +192,14 @@ test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () 
         const hit = await boxOf(row);
         const x = (hit.left + hit.right) / 2;
 
-        await page.touchscreen.tap(x, hit.top + 1);
-        await expect(input).toBeChecked();
-        await page.touchscreen.tap(x, hit.bottom - 1);
-        await expect(input).not.toBeChecked();
+        // Chromium can move a tap to a tappable neighbour a few pixels away, so check more than the
+        // outermost pixel.
+        for (const inset of [1, 5, 9]) {
+          await page.touchscreen.tap(x, hit.top + inset);
+          await expect(input, `${inset}px inside the top edge`).toBeChecked();
+          await page.touchscreen.tap(x, hit.bottom - inset);
+          await expect(input, `${inset}px inside the bottom edge`).not.toBeChecked();
+        }
         await expect(column.locator('[data-taps]')).toHaveCount(0);
 
         // The edges that face the checkbox, where an overlapping row would take the tap.
@@ -220,8 +224,10 @@ test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () 
       const items = await boxOf(
         page.locator('[data-testid="coarse-group"] .cinder-checkbox-group__items'),
       );
-      expect((await boxOf(first)).top).toBeGreaterThanOrEqual(items.top - 0.5);
-      expect((await boxOf(second)).bottom).toBeLessThanOrEqual(items.bottom + 0.5);
+      const firstBox = await boxOf(first);
+      const secondBox = await boxOf(second);
+      expect(firstBox.top).toBeGreaterThanOrEqual(items.top - 0.5);
+      expect(secondBox.bottom).toBeLessThanOrEqual(items.bottom + 0.5);
     } finally {
       await close();
     }
@@ -237,7 +243,8 @@ test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () 
       const { first, second } = await groupRows(page);
       await first.scrollIntoViewIfNeeded();
       const firstBox = await boxOf(first);
-      expect((await boxOf(second)).top - firstBox.bottom).toBeGreaterThanOrEqual(8);
+      const secondBox = await boxOf(second);
+      expect(secondBox.top - firstBox.bottom).toBeGreaterThanOrEqual(8);
 
       await page.touchscreen.tap((firstBox.left + firstBox.right) / 2, firstBox.bottom - 1);
       await expect(page.locator('#coarse-first')).toBeChecked();
