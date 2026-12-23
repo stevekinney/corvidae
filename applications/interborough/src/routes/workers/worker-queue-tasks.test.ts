@@ -154,7 +154,7 @@ describe('failed tasks', () => {
       within(row as HTMLElement).getByRole('link', { name: 'Release notes run' }),
     ).not.toBeNull();
     expect(row?.textContent).toContain('Oct 30');
-    expect(row?.textContent).toContain('Failed after 5 tries, GitHub didn’t answer (HTTP 503).');
+    expect(row?.textContent).toContain('Failed after 5 tries: GitHub didn’t answer (HTTP 503).');
   });
 
   test('each has Retry, Clear, and View payload that name that task', async () => {

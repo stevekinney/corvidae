@@ -131,16 +131,16 @@ describe('attentionRows', () => {
 
   test('lists the sample world’s three problems as the board does, storage first and the provider last', () => {
     const rows = attentionRows(SAMPLE_ATTENTION, context);
-    expect(rows.map((row) => [row.title, row.detail, row.action.label])).toEqual([
-      ['Storage is over its warning level', '1.6\u00a0GB used', 'Review storage'],
+    expect(rows.map((row) => [row.title, row.facts, row.action.label])).toEqual([
+      ['Storage is over its warning level', ['1.6\u00a0GB used'], 'Review storage'],
       [
         'Daily summary missed 4 runs since Oct 30',
-        'Schedule, Assistant, Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)',
+        ['Schedule', 'Assistant', 'Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)'],
         'View schedule',
       ],
       [
         'No model provider connected',
-        'Model agents can’t answer until one is connected. Assistant works now.',
+        ['Model agents can’t answer until one is connected. Assistant works now.'],
         'Connect a provider',
       ],
     ]);
@@ -165,7 +165,7 @@ describe('attentionRows', () => {
       ],
       context,
     );
-    expect(`${row?.title} ${row?.detail}`).not.toMatch(/threshold|capacity|limit|of /i);
+    expect(`${row?.title} ${row?.facts.join(' ')}`).not.toMatch(/threshold|capacity|limit|of /i);
   });
 
   test('words the rules this host measures besides storage, and one it has no sentence for', () => {
@@ -203,9 +203,9 @@ describe('attentionRows', () => {
       'Slowest steps are over their warning level',
       'queue.depth is over its warning level',
     ]);
-    expect(rows[0]?.detail).toBe('12.3% of recent runs failed');
-    expect(rows[1]?.detail).toBe('Slowest steps take 1m 30s');
-    expect(rows[2]?.detail).toBeUndefined();
+    expect(rows[0]?.facts).toEqual(['12.3% of recent runs failed']);
+    expect(rows[1]?.facts).toEqual(['Slowest steps take 1m 30s']);
+    expect(rows[2]?.facts).toEqual([]);
   });
 
   test('words a hook that failed or gave up, and a plugin that did not load', () => {
@@ -243,10 +243,10 @@ describe('attentionRows', () => {
       },
     ];
     const rows = attentionRows(items, context);
-    expect(rows.map((row) => [row.title, row.detail, row.action.label])).toEqual([
-      ['Notify Slack’s last delivery failed', '410 from hooks.slack.com', 'View hook'],
-      ['A hook’s delivery gave up', 'connection refused', 'View hook'],
-      ['voyage did not load', 'secret-missing', 'View plugins'],
+    expect(rows.map((row) => [row.title, row.facts, row.action.label])).toEqual([
+      ['Notify Slack’s last delivery failed', ['410 from hooks.slack.com'], 'View hook'],
+      ['A hook’s delivery gave up', ['connection refused'], 'View hook'],
+      ['voyage did not load', ['secret-missing'], 'View plugins'],
     ]);
     expect(rows[0]?.action.href).toBe('/hooks/hook-1');
   });
@@ -286,7 +286,7 @@ describe('attentionRows', () => {
   test('says a missed-runs row from the problem alone while the schedules are not read', () => {
     const [row] = attentionRows([SAMPLE_ATTENTION[2]!], { ...context, schedules: undefined });
     expect(row?.title).toBe('Daily summary missed 4 runs since Oct 30');
-    expect(row?.detail).toBe('Schedule');
+    expect(row?.facts).toEqual(['Schedule']);
   });
 
   test('says a schedule with no description of its own as a schedule, and one run as a run', () => {
@@ -456,8 +456,7 @@ describe('runningRows', () => {
       {
         key: 'run-daily',
         title: 'Daily summary',
-        line: 'Running, Schedule, Assistant, started 10:44\u00a0AM',
-        detail: 'Schedule, Assistant, started 10:44\u00a0AM',
+        facts: ['Schedule', 'Assistant', 'started 10:44\u00a0AM'],
         href: '/runs/run-daily',
       },
     ]);
@@ -489,9 +488,10 @@ describe('runningRows', () => {
 
   test('says a start before today by its day, and leaves out what it cannot name', () => {
     const yesterday = { ...daily, createdAt: '2026-11-01T16:12:00-06:00', agentName: null };
-    expect(runningRows([yesterday], context)[0]?.line).toBe(
-      'Running, Schedule, started Yesterday, 4:12\u00a0PM',
-    );
+    expect(runningRows([yesterday], context)[0]?.facts).toEqual([
+      'Schedule',
+      'started Yesterday, 4:12\u00a0PM',
+    ]);
   });
 });
 

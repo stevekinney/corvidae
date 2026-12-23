@@ -146,8 +146,8 @@ if (CAPTURING) {
     });
     await openWorkflows(page, 1280);
     const code = row(page, 'captioned-code-workflow');
-    await expect(code.getByTestId('workflow-run-counts')).toHaveText(
-      '1 run today, 1 running, last 2m ago',
+    await expect(code.locator('.cinder-stacked-list-item__meta')).toHaveText(
+      '1 run today 1 running last 2m ago',
     );
     await expect(code.getByTestId('workflow-last-run')).toHaveCount(0);
     await captureForDesignReview(page, {

@@ -466,9 +466,10 @@
   overflow-wrap: anywhere;
 }
 
+/* The timeline's end fade falls on this line, so it keeps full ink: muted text is too faint under it. */
 .ib-new-chat .ib-new-chat__description {
   max-inline-size: 40rem;
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-default);
   overflow-wrap: anywhere;
 }
 

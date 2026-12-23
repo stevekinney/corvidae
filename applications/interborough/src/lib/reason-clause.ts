@@ -1,9 +1,9 @@
 /**
- * A reason set after a comma, inside a line ("Assistant, took 6 s, the answer doesn't mention the
- * fix"): its first letter is lower-cased when its first word is a plain capitalised word, one
+ * A reason said as one of a run's facts or inside a line ("failed at step 2 of 4", then "the check
+ * timed out"): its first letter is lower-cased when its first word is a plain capitalised word, one
  * capital and then lower-case letters, other than "I". A proper noun or an acronym with a capital
  * inside it ("GitHub", "HTTP") keeps its case, as does a reason that starts with anything else.
- * Used by the goal page's attempt rows and the Runs list's line two.
+ * Used by the Runs list's line two and the run page's header.
  */
 export function reasonClause(reason: string): string {
   const trimmed = reason.trim();
