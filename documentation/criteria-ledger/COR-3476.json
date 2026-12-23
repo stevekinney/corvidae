@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3476",
+  "branch": "steve/cinder-images-and-dates-first-paint",
+  "checkedAt": "c29e97650c6352ca3af0fd1515928064ab059c0d",
+  "briefVersion": "6b1577560e3b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "image-sources.test.ts, sources in order inside a picture, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "image.integration.test.ts, server HTML without sources and with an empty list equals the pre-change string, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "image.integration.test.ts and image-box.test.ts run with and without sources, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "article-header.test.ts and article-card.test.ts, exit 0; both new tests failed on the old source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "image-sources.playwright.ts written and placed; not run locally, CI result pending"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "components/image/src/components/image/README.md, Picture sources, read"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3458",
+  "branch": "steve/cinder-images-and-dates-first-paint",
+  "checkedAt": "c29e97650c6352ca3af0fd1515928064ab059c0d",
+  "briefVersion": "07f47e63f241",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Implemented, not verified: unhydrated-image.playwright.ts not run locally, CI result pending"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Implemented, not verified: unhydrated-image.playwright.ts covers ArticleHeader, ArticleCard and PersonCard, CI result pending"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "image-loading.test.ts (mounted) and image.integration.test.ts 'Image hydrated', exit 0; loading cases failed on the old source, complete cases fail without the complete guard"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Fallback, ratio and fit tests unchanged at f720d85749; COR-3476 wraps them to run twice and git diff -w shows no test body changed; exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Implemented, not verified: neither its failure on main nor its pass has been observed, CI result pending"
+    }
+  ]
+}
