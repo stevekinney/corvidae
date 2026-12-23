@@ -1,6 +1,6 @@
 # Cinder changelog
 
-## Unreleased
+## 0.38.0
 
 - `ThemeSwitch` accepts `aria-invalid` and `aria-describedby`, and takes both from a surrounding `FormField` or `SettingRow` with an `error`, so it can show and announce that a choice wasn't saved. An invalid switch draws the danger edge.
 - The edge of the `ThemeSwitch` track, and the edge of its selected thumb, clear 3:1 against what is behind them in light and dark. `--cinder-theme-switch-sky-border` is darker in light, and `--cinder-theme-switch-night-border` is lighter in dark.
