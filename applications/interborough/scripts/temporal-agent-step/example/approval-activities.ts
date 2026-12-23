@@ -22,6 +22,8 @@ import type { Provider } from './provider';
 /** What one approved call costs against the budget. */
 const callCost = '10';
 const noReservation = 'Mediated reservation is unavailable.';
+const reservationMovedOn =
+  'Mediated transition conflicts with the current reservation revision or state.';
 
 export function createApprovalActivities(options: {
   readonly client: Client;
@@ -62,7 +64,10 @@ export function createApprovalActivities(options: {
     }
   }
 
-  /** Whether there was a reservation to hold. Repeating this returns the first receipt. */
+  /**
+   * Mark an outstanding reservation uncertain. Answers whether there is a reservation: repeating
+   * this returns the first receipt, and one that already moved on is left as it is.
+   */
   async function holdAsUncertain(operationId: string): Promise<boolean> {
     try {
       await budget.reconcile({
@@ -76,6 +81,7 @@ export function createApprovalActivities(options: {
       return true;
     } catch (error) {
       if (error instanceof Error && error.message === noReservation) return false;
+      if (error instanceof Error && error.message === reservationMovedOn) return true;
       throw error;
     }
   }
@@ -156,8 +162,9 @@ export function createApprovalActivities(options: {
       );
     } catch (error) {
       if (!dispatched) throw error;
-      // The request left this process. Only the provider knows what happened to it.
-      const receipt = await provider.lookup(operationId);
+      // The request left this process. Only the provider knows what happened to it, and one that
+      // cannot be asked has told us nothing.
+      const receipt = await provider.lookup(operationId).catch(() => undefined);
       if (receipt !== undefined) return recorded(receipt);
       await holdAsUncertain(operationId);
       throw unknownOutcome(error);
@@ -179,6 +186,7 @@ export function createApprovalActivities(options: {
   }
 
   return {
+    holdUnreportedCall: holdAsUncertain,
     async describeApproval(subject) {
       return { actionDigest: actionDigest(subject) };
     },

@@ -7,6 +7,7 @@ import {
 import type { ConversationHistory } from 'conversationalist';
 
 import type { ToolArguments } from './approval-contract';
+import { toolArgumentsSchema } from './tool-arguments';
 
 export interface StepSnapshot {
   readonly version: 1;
@@ -51,8 +52,7 @@ export async function runOperativeStep(
           pending: {
             callId: call.callId,
             toolName: call.toolName,
-            // The tool's own input schema already validated these arguments.
-            arguments: call.arguments as unknown as ToolArguments,
+            arguments: toolArgumentsSchema.parse(call.arguments),
           },
         }),
   };

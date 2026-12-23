@@ -1,5 +1,6 @@
 import { encodeStorageKeyComponent, MemoryStorage, textValueStore } from '@lostgradient/storage';
 import type { PostgresStorage } from '@lostgradient/storage-postgres';
+import { rejectionOf } from '@lostgradient/testing';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { DefaultLogger } from '@temporalio/worker';
 import { describe, expect, test } from 'bun:test';
@@ -111,7 +112,7 @@ const answering: Provider = {
 describe('the approved call', () => {
   test('is held as uncertain when the provider cannot be asked after dispatch', async () => {
     const { perform, states } = harness(outage());
-    await expect(perform()).rejects.toMatchObject({ type: 'UnknownProviderOutcome' });
+    expect(await rejectionOf(perform())).toMatchObject({ type: 'UnknownProviderOutcome' });
     expect(await states()).toEqual(['reserved', 'uncertain']);
   });
 
@@ -124,7 +125,7 @@ describe('the approved call', () => {
       },
       Date.now() + 5_000,
     );
-    await expect(perform()).resolves.toEqual({ status: 'recorded', receipt });
+    expect(await perform()).toEqual({ status: 'recorded', receipt });
   });
 });
 
@@ -137,7 +138,7 @@ describe('holding an unreported call', () => {
 
   test('holds an outstanding reservation once, however often it is asked', async () => {
     const { activities, perform, states } = harness(outage());
-    await expect(perform()).rejects.toThrow();
+    expect(await rejectionOf(perform())).toBeInstanceOf(Error);
     expect(await activities.holdUnreportedCall(subject.operationId)).toBe(true);
     expect(await activities.holdUnreportedCall(subject.operationId)).toBe(true);
     expect(await states()).toEqual(['reserved', 'uncertain']);

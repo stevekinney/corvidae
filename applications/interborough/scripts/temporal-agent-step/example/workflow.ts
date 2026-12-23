@@ -1,13 +1,14 @@
 import {
-  ActivityFailure,
   ApplicationFailure,
+  CancellationScope,
   CancelledFailure,
   condition,
   defineSignal,
   isCancellation,
+  log,
   proxyActivities,
   setHandler,
-  TimeoutFailure,
+  TemporalFailure,
   workflowInfo,
 } from '@temporalio/workflow';
 import { openApproval } from 'sempiternal-web/approval/workflow';
@@ -16,13 +17,13 @@ import {
   approvedActionTarget,
   approvedActionVersion,
   reviseApprovalSignal,
-  unknownProviderOutcome,
   withdrawApprovalSignal,
   type ApprovalActivities,
   type ApprovalSubject,
   type ToolArguments,
 } from './approval-contract';
 import type { ExampleStep } from './deployment';
+import { toolArgumentsSchema, withdrawalReasonSchema } from './tool-arguments';
 
 interface ExampleRun {
   readonly sessionId: string;
@@ -47,7 +48,7 @@ interface ApprovedRun extends ExampleRun {
   readonly approvalLifetimeMilliseconds?: number;
 }
 
-const { describeApproval } = proxyActivities<ApprovalActivities>({
+const { describeApproval, holdUnreportedCall } = proxyActivities<ApprovalActivities>({
   startToCloseTimeout: '1 minute',
 });
 const { performApprovedCall } = proxyActivities<ApprovalActivities>({
@@ -56,8 +57,18 @@ const { performApprovedCall } = proxyActivities<ApprovalActivities>({
   retry: { maximumAttempts: 2, initialInterval: '1 millisecond' },
 });
 
-const reviseApproval = defineSignal<[ToolArguments]>(reviseApprovalSignal);
-const withdrawApproval = defineSignal<[string]>(withdrawApprovalSignal);
+// A Signal payload is unchecked input, so each handler parses it.
+const reviseApproval = defineSignal<[unknown]>(reviseApprovalSignal);
+const withdrawApproval = defineSignal<[unknown]>(withdrawApprovalSignal);
+
+/** A request the protocol refuses fails the Run. A plain error would retry its Workflow Task forever. */
+function requestFailure(error: unknown) {
+  if (error instanceof TemporalFailure) return error;
+  return ApplicationFailure.nonRetryable(
+    'The approval request could not be opened or revised.',
+    'InvalidApprovalRequest',
+  );
+}
 
 /**
  * One agent step proposes a side-effecting call and parks. A reviewer decides on that exact call
@@ -74,12 +85,16 @@ export async function runApprovedAgent({
   const revisions: ToolArguments[] = [];
   let withdrawal: string | undefined;
   let approval: ReturnType<typeof openApproval> | undefined;
-  setHandler(reviseApproval, (next) => {
-    revisions.push(next);
+  setHandler(reviseApproval, (payload) => {
+    const next = toolArgumentsSchema.safeParse(payload);
+    if (next.success) revisions.push(next.data);
+    else log.warn('Ignored a revision the tool would refuse.');
   });
-  setHandler(withdrawApproval, (reason) => {
-    withdrawal = reason;
-    approval?.withdraw(reason);
+  setHandler(withdrawApproval, (payload) => {
+    // A withdrawal closes the request whatever its reason looks like.
+    const reason = withdrawalReasonSchema.safeParse(payload);
+    withdrawal = reason.success ? reason.data : 'Withdrawn without a readable reason';
+    approval?.withdraw(withdrawal);
   });
 
   const first = await step({ definition, input: { prompt } });
@@ -107,10 +122,9 @@ export async function runApprovedAgent({
     },
     expiresAt,
   });
-  approval = openApproval(await request(subject));
-  if (withdrawal !== undefined) approval.withdraw(withdrawal);
-
   try {
+    approval = openApproval(await request(subject));
+    if (withdrawal !== undefined) approval.withdraw(withdrawal);
     while (approval.state.status === 'open') {
       await condition(() => approval?.state.status !== 'open' || revisions.length > 0);
       const next = revisions.shift();
@@ -123,8 +137,8 @@ export async function runApprovedAgent({
       subject = revised;
     }
   } catch (error) {
-    // The approval closes itself as canceled; its settlement reports that.
-    if (!isCancellation(error)) throw error;
+    // An open approval closes itself as canceled; its settlement reports that.
+    if (approval === undefined || !isCancellation(error)) throw requestFailure(error);
   }
   const result = await approval.settled;
 
@@ -137,24 +151,21 @@ export async function runApprovedAgent({
   if (result.status === 'expired') return { ...run, status: 'expired' as const };
   if (result.receipt.outcome === 'rejected') return { ...run, status: 'rejected' as const };
 
-  const needsReconciliation = {
-    ...run,
-    status: 'needs-reconciliation' as const,
-    operationId: subject.operationId,
-  };
   let outcome;
   try {
     outcome = await performApprovedCall(subject);
   } catch (error) {
-    // An unreported outcome is unknown, whether the Activity said so or stopped answering.
-    if (
-      error instanceof ActivityFailure &&
-      (error.cause instanceof TimeoutFailure ||
-        (error.cause instanceof ApplicationFailure && error.cause.type === unknownProviderOutcome))
-    ) {
-      return needsReconciliation;
-    }
-    throw error;
+    // Once budget is reserved, a call that reports no outcome may have been sent, however it
+    // stopped reporting. The reservation says so even when no Activity attempt could.
+    const reserved = await CancellationScope.nonCancellable(() =>
+      holdUnreportedCall(subject.operationId),
+    );
+    if (isCancellation(error) || !reserved) throw error;
+    return {
+      ...run,
+      status: 'needs-reconciliation' as const,
+      operationId: subject.operationId,
+    };
   }
   if (outcome.status !== 'recorded') {
     return { ...run, status: outcome.status, reason: outcome.reason };

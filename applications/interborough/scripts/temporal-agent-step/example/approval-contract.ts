@@ -39,4 +39,6 @@ export type ApprovedCallOutcome =
 export interface ApprovalActivities {
   describeApproval(subject: ApprovalSubject): Promise<{ readonly actionDigest: string }>;
   performApprovedCall(subject: ApprovalSubject): Promise<ApprovedCallOutcome>;
+  /** Mark any reservation for this call uncertain. Answers whether there is a reservation. */
+  holdUnreportedCall(operationId: string): Promise<boolean>;
 }
