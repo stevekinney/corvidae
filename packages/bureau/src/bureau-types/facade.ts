@@ -638,14 +638,6 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
   contributorsOfContext(runId: string): Promise<RunContributors>;
 
   /**
-   * Records that run `runId` was changed by someone who cannot be named, so it, and every run
-   * started from it, reads as not fully known from now on (COR-3235). What a host calls before it
-   * relays a change of a run straight to Weft. It rejects when the record could not be written, so
-   * the caller can hold the change back.
-   */
-  markContributorsUnknown(runId: string): Promise<void>;
-
-  /**
    * The durable Weft engine this bureau composed, or `undefined` when none is composed. It is the
    * engine that checkpoints and owns this bureau's runs, so a host that serves Weft's own API or
    * console over the same runs hands out this one rather than building a second engine over the

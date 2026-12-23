@@ -141,8 +141,9 @@ describe('a run someone else shaped', () => {
     expect(answer).toMatch(NOT_FOR_THIS_RUN);
   });
 
-  // The engine relay is the deployment operator's, and a workspace that authenticates has none.
-  test('cannot be changed by a member through a call relayed to Weft', async () => {
+  // The engine relay is the deployment operator's, and a workspace that authenticates has none:
+  // Bureau would not record who changed a run through it, so it must stay closed here.
+  test('cannot be changed by anyone through a call relayed to Weft', async () => {
     const workspace = await sharedWorkspace();
     await workspace.signIn('admin');
     const runId = await fireAs(workspace, 'admin', await holderSchedule(workspace));
@@ -159,6 +160,15 @@ describe('a run someone else shaped', () => {
         });
         expect(reply.status, `${actor} ${path}`).toBe(403);
       }
+    // Nor the local operator, whom a home with one person knows by sending no credential.
+    for (const path of paths) {
+      const reply = await fetch(new URL(path, workspace.host.url), {
+        method: 'POST',
+        headers: { origin: workspace.host.url.origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'weft.workflows.list', params: {} }),
+      });
+      expect(reply.status, `no credential ${path}`).toBe(401);
+    }
 
     expect(await workspace.host.bureau.contributorsOf(runId)).toMatchObject({ known: true });
   });

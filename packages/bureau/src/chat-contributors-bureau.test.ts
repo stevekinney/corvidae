@@ -137,15 +137,6 @@ describe('who shaped a chat', () => {
     expect(await first.answer()).toEqual(known(ALICE, BOB));
   });
 
-  it('is not known once a relayed change reaches one of its runs', async () => {
-    const world = await start();
-    const first = await turn(world, ALICE);
-    await world.bureau.markContributorsUnknown(first.run);
-    const second = await turn(world, ALICE, first.chat);
-
-    expect(await second.answer()).toEqual(UNKNOWN);
-  });
-
   it('is not known for a chat with words and no record, however often it is written in', async () => {
     const world = await start();
     const first = await turn(world, ALICE);

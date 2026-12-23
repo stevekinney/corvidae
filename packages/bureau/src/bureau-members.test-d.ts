@@ -292,7 +292,6 @@ type TopLevelMembers =
   | 'editorOf'
   | 'contributorsOf'
   | 'contributorsOfContext'
-  | 'markContributorsUnknown'
   | 'recovery'
   | 'maintain'
   | 'frames'

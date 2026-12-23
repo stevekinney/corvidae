@@ -579,16 +579,6 @@
       ]
     },
     {
-      "path": "host/relayed-changes.ts",
-      "classification": "boundary",
-      "transport": "the private engine server's own request handlers",
-      "owner": "Interborough host",
-      "reason": "Wraps the handlers Weft's server was given, to see which changes a relayed request made; it sends and reads no catalog.",
-      "expressions": [
-        "markingRelayedChanges sha256:9d847e0e6c6c6a934d798ad04f6c53c8a39b217ffa5978e7f359bc62478beae7"
-      ]
-    },
-    {
       "path": "lib/host-clean-up.ts",
       "classification": "exceptional",
       "transport": "HTTP /host/clean-up",

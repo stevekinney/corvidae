@@ -312,7 +312,6 @@ import { providerAttention } from './provider-attention.ts';
 import { createProviderManager, type ProviderManager } from './provider-manager.ts';
 import { providerRoutes } from './provider-routes.ts';
 import { contributedProviders, type ModelSelection } from './providers.ts';
-import { markingRelayedChanges } from './relayed-changes.ts';
 import {
   allowedHosts,
   createRequestGuard,
@@ -2541,13 +2540,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // HostOptions exposes timing options only; this listener serves the built-in registry.
     const engineInventory = inventoryEngineRelay();
     const server = serve({
-      // In a workspace with members, a run a relayed call changes is marked first (COR-3235).
-      host: markingRelayedChanges({
-        shared: options.workspaceAuthentication !== undefined,
-        engine,
-        mark: (runId) => bureau.markContributorsUnknown(runId),
-        host: bunServerHost,
-      }),
+      host: bunServerHost,
       engine,
       // The engine runs on the runtime's clock, so the event frames and the fleet feed's
       // `emittedAtMs` read it too: a sample world's Workflow activity then shows its story's times,
