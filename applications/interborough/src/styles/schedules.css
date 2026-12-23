@@ -274,9 +274,10 @@
 
 /* Where the file went wrong ("order-refund.json, line 12") is its own line under the reason, whole,
    and breaks only at the comma. */
-.ib-schedule__blocker-where {
-  color: var(--cinder-text-muted);
+.ib-identifier.ib-schedule__blocker-where {
+  /* Under the title in size too: `.ib-identifier` alone takes the size of the text around it. */
   font-size: var(--cinder-text-sm);
+  color: var(--cinder-text-muted);
   overflow-wrap: normal;
   word-break: normal;
 }

@@ -791,15 +791,15 @@
     },
     "edge": {
       "$type": "color",
-      "$value": "{border.strong}",
-      "$description": "The structural edge separating the code field from its surrounding surface.",
+      "$value": "{border}",
+      "$description": "The block's edge: the structural hairline every panel draws, so the code field keeps a complete frame (1.5:1 or more on a card, Loupe UI-300) without outweighing the panel around it. A host with the same inset fill sets the stronger edge, as Chat and ApprovalCard do.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-code-block-edge",
           "public": true,
           "category": "color",
           "component": "code-block",
-          "cssRecipe": "var(--cinder-border-strong)"
+          "cssRecipe": "var(--cinder-border)"
         }
       }
     },

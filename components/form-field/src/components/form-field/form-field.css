@@ -47,6 +47,8 @@
     color: var(--cinder-text-muted);
     /* Keeps a long description to 75 characters a line, however wide its field. */
     max-inline-size: 52ch;
+    /* A sentence a little too long for one line breaks into even lines, not a lone last word. */
+    text-wrap: balance;
     margin: 0;
   }
 

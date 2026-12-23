@@ -795,7 +795,7 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | Token | Default | Description |
 | --- | --- | --- |
 | `--cinder-code-block-background` | `var(--cinder-surface-inset)` | Code surface background: the recessed inset well in both themes (owner, 2026-11-16), so a code block inside a white card or panel reads as sunk into it rather than as a second white box. Shiki's github-light colors that fall under AA on the light inset are lifted to Cinder text roles in code-block.css; see check-token-contrast-code-block.test.ts. |
-| `--cinder-code-block-edge` | `var(--cinder-border-strong)` | The structural edge separating the code field from its surrounding surface. |
+| `--cinder-code-block-edge` | `var(--cinder-border)` | The block's edge: the structural hairline every panel draws, so the code field keeps a complete frame (1.5:1 or more on a card, Loupe UI-300) without outweighing the panel around it. A host with the same inset fill sets the stronger edge, as Chat and ApprovalCard do. |
 | `--cinder-code-block-font-size` | `var(--cinder-text-sm)` | Code text font size. |
 | `--cinder-code-block-height` | `auto` | Block height. Real value is CSS `auto` (intrinsic content height); DTCG's dimension type has no keyword form, so `$value` is a non-authoritative placeholder and `cssRecipe` governs emission. Flagged in the CIN-472 PR body as a type-system limitation, not a design decision. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer applying `$value` literally does not collapse the block to zero height. |
 | `--cinder-code-block-line-height` | `var(--cinder-leading-relaxed)` | Code text line height. |

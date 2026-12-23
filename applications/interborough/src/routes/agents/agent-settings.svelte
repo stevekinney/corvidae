@@ -756,10 +756,11 @@
             />
             {#if !dirty}
               <p class="ib-agent-note" id="agent-settings-unchanged">{copy.unchanged}</p>
+            {:else}
+              <p class="ib-agent-note" data-testid="agent-settings-save-note">
+                {copy.saveNote(nextVersion)}
+              </p>
             {/if}
-            <p class="ib-agent-note" data-testid="agent-settings-save-note">
-              {copy.saveNote(nextVersion)}
-            </p>
           </div>
         </form>
       {/if}

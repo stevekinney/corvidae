@@ -699,7 +699,7 @@ for (const width of WIDTHS) {
         source: 'agent-editor.spec.ts',
       });
       // The words in each box sit on its middle: the model's placeholder in its own field, and
-      // "Change the ID" beside the Name field rather than up at its label.
+      // "Change ID" beside the Name field rather than up at its label.
       const offCentre = await page.evaluate(() => {
         const middle = (selector: string) => {
           const box = document.querySelector(selector)!.getBoundingClientRect();

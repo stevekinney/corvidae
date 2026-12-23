@@ -30,7 +30,7 @@ export const AGENT_EDITOR_COPY = {
     /** What follows the identifier while it follows the name (row 41e). */
     setFromName: ', set from the name',
     /** The link that turns the identifier into a field (rows 41e, 42x), and its accessible name. */
-    changeIdentifierLabel: 'Change the ID',
+    changeIdentifierLabel: 'Change ID',
     /** The hint under the identifier field once it can be changed (row 42x). */
     identifierHint:
       'Lowercase letters, numbers and hyphens. It appears in URLs and wherever you type the agent’s name.',
@@ -289,6 +289,8 @@ export const AGENT_EDITOR_COPY = {
     model: 'Model',
     /** Over a new agent's two choices, whose first field is itself labeled "Model". */
     modelAndEffort: 'Model and effort',
+    /** The same section for a Codex agent: its model, its folder and what it asks before doing. */
+    modelAndPermissions: 'Model and permissions',
     instructions: 'Instructions',
     tools: 'Tools',
     limits: 'Guardrails and limits',

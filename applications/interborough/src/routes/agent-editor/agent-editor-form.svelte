@@ -309,7 +309,11 @@
 
   <!-- A new agent's model and default effort describe one choice and share the desktop row. -->
   <FormSection
-    heading={creating && !editor.codex ? copy.sections.modelAndEffort : copy.sections.model}
+    heading={!creating
+      ? copy.sections.model
+      : editor.codex
+        ? copy.sections.modelAndPermissions
+        : copy.sections.modelAndEffort}
     columns={creating ? 2 : 1}
   >
     {#if creating && editor.codex}
@@ -586,8 +590,9 @@
     max-inline-size: 48rem;
   }
 
+  /* More between sections than between the fields of one, so a heading belongs to what follows it. */
   .weft-agent-form--runtime {
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-6);
   }
 
   .weft-agent-form__wide {
@@ -604,15 +609,15 @@
   .weft-agent-form__identifier {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--cinder-space-2);
+    gap: 0 var(--cinder-space-3);
     align-items: baseline;
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
   }
 
-  /* With no name yet the button stands alone, and its words start where the fields do. */
-  .weft-agent-form__identifier > :global(button:first-child) {
+  /* The button can start a line, alone or wrapped, so its words always start where the fields do. */
+  .weft-agent-form__identifier > :global(button) {
     margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
   }
 
@@ -674,6 +679,7 @@
 
   .weft-agent-form__danger-text {
     display: flex;
+    flex: 1 1 20rem;
     flex-direction: column;
     gap: var(--cinder-space-1);
     min-inline-size: 0;

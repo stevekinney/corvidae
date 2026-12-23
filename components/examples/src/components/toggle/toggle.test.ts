@@ -909,13 +909,28 @@ describe('Toggle disabled thumb', () => {
   });
 });
 
+describe('Toggle touch focus ring', () => {
+  test('under a coarse pointer the ring follows the track, never the 44px hit area', async () => {
+    const css = await Bun.file(
+      new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
+    ).text();
+    const coarse = css.slice(css.indexOf('Coarse pointer: a 44'));
+    expect(coarse).toMatch(
+      /\.cinder-toggle\[data-cinder-checked\]:focus-visible \{\s*box-shadow: none;/,
+    );
+    expect(coarse).toMatch(
+      /\.cinder-toggle:focus-visible::before \{[^}]*inset-block: var\(--_cinder-toggle-pad-block\);[^}]*var\(--cinder-toggle-ring, var\(--cinder-ring-color\)\);/,
+    );
+  });
+});
+
 describe('Toggle disabled track edge', () => {
   test('a disabled track draws an inset edge so it never reads as the page', async () => {
     const css = await Bun.file(
       new URL('../../../../toggle/src/components/toggle/toggle.css', import.meta.url),
     ).text();
     expect(css).toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\)::before,\s*\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\)::before \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\)::before,\s*\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\)::before \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-control-border-disabled\);/,
     );
   });
 });

@@ -110,9 +110,9 @@ describe('light code-block contrast (inset well, owner 2026-11-16)', () => {
     ).toBeGreaterThan(1.1);
   });
 
-  it('the code field has a structural edge against a matching surface', () => {
+  it('the code field draws the same quiet edge as the panel around it', () => {
     const css = readFileSync(new URL('./tokens-base.css', import.meta.url), 'utf8');
-    expect(css).toContain('--cinder-code-block-edge: var(--cinder-border-strong);');
+    expect(css).toContain('--cinder-code-block-edge: var(--cinder-border);');
   });
 
   it('every github-light token color clears AA text on the light inset', () => {

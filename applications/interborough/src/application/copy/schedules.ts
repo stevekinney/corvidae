@@ -243,7 +243,7 @@ export const SCHEDULE_COPY = {
       when: 'When',
       whenEdit: 'Edit',
       viewerClock: (time: string, zone: string): string => `That is ${time} in ${zone}.`,
-      behaviour: 'Behaviour',
+      behaviour: 'Behavior',
       overlap: 'If a run is still going',
       /** What each policy is called, as the New schedule form words it. */
       overlapValue: {
