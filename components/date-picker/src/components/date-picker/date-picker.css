@@ -60,9 +60,23 @@
     padding: 0 var(--cinder-space-3);
   }
 
-  .cinder-date-picker__input:focus-visible {
+  /* One ring wraps the whole field, as on the other composite fields, and the input draws none of
+     its own. The ring takes the border's place, and is danger-coloured on an invalid field. */
+  .cinder-date-picker__control:focus-within {
     outline: var(--cinder-ring-width) solid transparent;
+    border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-date-picker__control[data-invalid]:focus-within {
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--cinder-status-danger-solid);
+  }
+
+  .cinder-date-picker__input:focus-visible {
+    outline: none;
   }
 
   .cinder-date-picker__trigger {
@@ -107,9 +121,10 @@
     color: var(--cinder-text-default);
   }
 
+  /* Inset, so it says which part of the field has focus without meeting the ring around it. */
   .cinder-date-picker__trigger:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   @media (any-pointer: coarse) {
@@ -178,10 +193,19 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-date-picker__input:focus-visible {
+    .cinder-date-picker__control:focus-within {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 2px;
+      outline-offset: 3px;
       box-shadow: none;
+    }
+
+    .cinder-date-picker__control[data-invalid]:focus-within {
+      outline-color: Mark;
+    }
+
+    .cinder-date-picker__trigger:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: -2px;
     }
   }
 }

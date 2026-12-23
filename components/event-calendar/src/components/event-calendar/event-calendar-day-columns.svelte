@@ -178,9 +178,7 @@
       const entries = (placed.get(iso) ?? []).toSorted(
         (left, right) => LOOKS.indexOf(lookOf(left)) - LOOKS.indexOf(lookOf(right)),
       );
-      const label =
-        dayLabel?.({ date: iso, today }) ?? `${dayFormat.format(date)}${today ? ', today' : ''}`;
-      return { iso, today, entries, label };
+      return { iso, today, entries, label: dayLabel?.({ date: iso, today }), date };
     });
   });
 
@@ -297,7 +295,16 @@
         id={headingId}
         class="cinder-event-calendar__day-heading"
       >
-        <time datetime={day.iso} aria-current={day.today ? 'date' : undefined}>{day.label}</time>
+        <time datetime={day.iso} aria-current={day.today ? 'date' : undefined}>
+          {#if day.label !== undefined}
+            {day.label}
+          {:else if day.today}
+            <span class="cinder-event-calendar__day-date">{dayFormat.format(day.date)},</span>
+            today
+          {:else}
+            {dayFormat.format(day.date)}
+          {/if}
+        </time>
       </svelte:element>
       {#if day.entries.length > 0}
         <ul class="cinder-event-calendar__entries">

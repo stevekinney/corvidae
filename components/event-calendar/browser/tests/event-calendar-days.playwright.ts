@@ -35,6 +35,21 @@ for (const { width, columns, days } of [
   });
 }
 
+test('a heading that wraps moves the entries of every day down together', async ({ page }) => {
+  await page.goto(fixtureRoute('event-calendar'), { waitUntil: 'load' });
+  const container = page.getByTestId('calendar-container');
+  await container.evaluate((element) => {
+    element.style.inlineSize = '700px';
+  });
+  const tops = await container
+    .locator('.cinder-event-calendar__entries')
+    .evaluateAll((lists) => lists.map((list) => Math.round(list.getBoundingClientRect().top)));
+  expect(tops.length).toBeGreaterThan(1);
+  expect(new Set(tops).size).toBe(1);
+  const height = (await container.locator('[data-day-date]').first().boundingBox())!.height;
+  expect(height).toBeGreaterThanOrEqual(359);
+});
+
 test('the three looks are filled, inset and dashed', async ({ page }) => {
   await page.goto(fixtureRoute('event-calendar'), { waitUntil: 'load' });
   const colors = await page.getByTestId('calendar-container').evaluate((element) => {

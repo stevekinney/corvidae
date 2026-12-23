@@ -24,4 +24,21 @@ test('the start date lines up with the fields beside it, its icon centred in its
   const icon = await boxOf('.cinder-date-picker__trigger svg');
   const middle = (box: { x: number; width: number }) => box.x + box.width / 2;
   expect(Math.abs(middle(icon) - middle(button))).toBeLessThanOrEqual(1);
+
+  // One ring wraps the whole field, and the input inside draws none.
+  const input = page.locator('.cinder-date-picker__input');
+  const field = page.locator('.cinder-date-picker__control');
+  await expect(field).toHaveCSS('box-shadow', 'none');
+  await input.focus();
+  await expect(field).not.toHaveCSS('box-shadow', 'none');
+  await expect(input).toHaveCSS('box-shadow', 'none');
+});
+
+test('a repeat that renders alone starts at the top of the builder', async ({ page }) => {
+  await page.goto(fixtureRoute('schedule-builder', { fixtureName: 'after-completion' }), {
+    waitUntil: 'load',
+  });
+  const builder = await page.locator('.cinder-schedule-builder').boundingBox();
+  const label = await page.getByText('Count', { exact: true }).boundingBox();
+  expect(label!.y - builder!.y).toBeLessThanOrEqual(2);
 });

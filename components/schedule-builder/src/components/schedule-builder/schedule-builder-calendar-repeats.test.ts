@@ -160,7 +160,7 @@ describe('ScheduleBuilder repeats options', () => {
         onValueChange: (value: ScheduleValue) => values.push(value),
       },
     });
-    expect(container.textContent).toContain('Choose a start date.');
+    expect(container.textContent).toContain('Enter a real date, such as 2026-11-09.');
     expect(container.textContent).toContain('No preview until the start date is valid.');
     await fireEvent.change(getByLabelText('Unit'), { target: { value: 'weeks' } });
     expect(values).toEqual([]);
@@ -187,9 +187,13 @@ describe('ScheduleBuilder after completion, alone', () => {
     expect(queryByLabelText('Repeats')).toBeNull();
     expect(queryByLabelText('Time zone')).toBeNull();
     expect(container.textContent).toContain('90 days after completion.');
+    // An empty row would still take the gap above the fields.
+    for (const row of container.querySelectorAll('.cinder-schedule-builder__field-row')) {
+      expect(row.childElementCount).toBeGreaterThan(0);
+    }
     // Nothing is due until it is completed, so there are no dates to work out.
     expect(previews).toBe(0);
-    const count = getByRole('spinbutton', { name: 'Days' });
+    const count = getByRole('spinbutton', { name: 'Count' });
     await fireEvent.input(count, { target: { value: '30' } });
     await fireEvent.change(count, { target: { value: '30' } });
     await fireEvent.blur(count);

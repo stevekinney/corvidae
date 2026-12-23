@@ -287,6 +287,7 @@
               variant="ghost"
               size="sm"
               iconOnly
+              quiet
               class="cinder-command-palette__close"
               aria-label={closeLabel}
               title={closeTitle}

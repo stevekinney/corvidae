@@ -8,7 +8,7 @@
 - `ScheduleValue` gains `{ calendarInterval, timeZone }` and `{ afterCompletion, timeZone }`. A builder emits them only when it offers those repeats, but code that reads a `ScheduleValue` must narrow it further than "`every`, or else `cron`".
 - `describeSchedule` is exported, and returns the sentence a schedule reads back as.
 - `CommandPalette` accepts `status`, a loading, info, success, warning or error message beside its rows, with an optional action. `listLabel` names the list, `closeButtonVisible` closes it with an icon button at every width, and `onShiftEnter` handles Shift+Return apart from Return.
-- `DatePicker` centres the icon in its calendar button, and its field has the height and label gap of the other fields.
+- `DatePicker` centres the icon in its calendar button, and its field has the height and label gap of the other fields. Its focus ring wraps the whole field.
 
 ## 0.37.0
 

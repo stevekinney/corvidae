@@ -155,6 +155,7 @@
     'after-completion',
   ];
   const showTimeOfDay = $derived(!WITHOUT_TIME_OF_DAY.includes(repeats));
+  const showDays = $derived(repeats === 'custom-days' && !namesWeekday);
   const showTimeZone = $derived(timeZoneVisible && repeats !== 'interval');
   const compact = $derived(variant === 'compact');
 
@@ -211,50 +212,54 @@
   </div>
 {/snippet}
 
-<div
-  class="cinder-schedule-builder__field-row"
-  data-cinder-fields="primary"
-  data-cinder-time-of-day={showTimeOfDay ? '' : undefined}
->
-  {#if showRepeats}
-    <div class="cinder-schedule-builder__repeats">
-      <Select
-        id={`${baseId}-repeats`}
-        label="Repeats"
-        options={repeatsOptions}
-        value={repeats}
-        onchange={handleRepeatsChange}
-      />
-    </div>
-  {/if}
-  {#if showTimeOfDay}
-    <div class="cinder-schedule-builder__time">
-      <ScheduleBuilderTimeInput id={`${baseId}-at`} value={draft.time} {onTimeChange} />
-    </div>
-  {/if}
-  {#if compact && showTimeZone}
-    <div class="cinder-schedule-builder__zone">{@render timeZoneField()}</div>
-  {/if}
-  {#if repeats === 'custom-days' && !namesWeekday}
-    <!-- The day toggles are the one control here that named itself only to assistive technology: a
-         visible "Days" says what the seven chips choose, as "Time zone" does for its field. -->
-    <div class="cinder-schedule-builder__days">
-      <span class="cinder-schedule-builder__section-label" aria-hidden="true">Days</span>
-      <div class="cinder-schedule-builder__weekday-group" role="group" aria-label="Days of week">
-        {#each WEEKDAYS as day (day.value)}
-          <Chip
-            mode="toggle"
-            density="toolbar"
-            label={day.short}
-            aria-label={day.long}
-            pressed={draft.days.includes(day.value)}
-            onPressedChange={() => onToggleDay(day.value)}
-          />
-        {/each}
+<!-- A lone repeat with fields of its own leaves this row empty, and an empty row would still take the
+     gap above the fields. -->
+{#if showRepeats || showTimeOfDay || (compact && showTimeZone) || showDays}
+  <div
+    class="cinder-schedule-builder__field-row"
+    data-cinder-fields="primary"
+    data-cinder-time-of-day={showTimeOfDay ? '' : undefined}
+  >
+    {#if showRepeats}
+      <div class="cinder-schedule-builder__repeats">
+        <Select
+          id={`${baseId}-repeats`}
+          label="Repeats"
+          options={repeatsOptions}
+          value={repeats}
+          onchange={handleRepeatsChange}
+        />
       </div>
-    </div>
-  {/if}
-</div>
+    {/if}
+    {#if showTimeOfDay}
+      <div class="cinder-schedule-builder__time">
+        <ScheduleBuilderTimeInput id={`${baseId}-at`} value={draft.time} {onTimeChange} />
+      </div>
+    {/if}
+    {#if compact && showTimeZone}
+      <div class="cinder-schedule-builder__zone">{@render timeZoneField()}</div>
+    {/if}
+    {#if showDays}
+      <!-- The day toggles are the one control here that named itself only to assistive technology: a
+         visible "Days" says what the seven chips choose, as "Time zone" does for its field. -->
+      <div class="cinder-schedule-builder__days">
+        <span class="cinder-schedule-builder__section-label" aria-hidden="true">Days</span>
+        <div class="cinder-schedule-builder__weekday-group" role="group" aria-label="Days of week">
+          {#each WEEKDAYS as day (day.value)}
+            <Chip
+              mode="toggle"
+              density="toolbar"
+              label={day.short}
+              aria-label={day.long}
+              pressed={draft.days.includes(day.value)}
+              onPressedChange={() => onToggleDay(day.value)}
+            />
+          {/each}
+        </div>
+      </div>
+    {/if}
+  </div>
+{/if}
 
 {#if repeats === 'monthly'}
   <div class="cinder-schedule-builder__day-of-month">
@@ -308,7 +313,7 @@
         label="Starting"
         value={draft.startDate || undefined}
         onValueChange={onStartDateChange}
-        {...startDateIsValid(draft) ? {} : { error: 'Choose a start date.' }}
+        {...startDateIsValid(draft) ? {} : { error: 'Enter a real date, such as 2026-11-09.' }}
       />
     </div>
   </div>
@@ -320,7 +325,7 @@
     <div class="cinder-schedule-builder__count">
       <NumberInput
         id={`${baseId}-calendar-count`}
-        label={calendarUnitLabel}
+        label={calendarUnitOptions.length > 1 ? 'Count' : calendarUnitLabel}
         min={1}
         step={1}
         bind:value={() => draft.calendarCount, onCalendarCountChange}

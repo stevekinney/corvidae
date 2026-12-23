@@ -389,17 +389,21 @@
   .cinder-event-calendar__days {
     display: grid;
     grid-template-columns: repeat(var(--_cinder-event-calendar-day-count), minmax(0, 1fr));
+    /* The headings share a row, so one that wraps moves every day's entries down with it. */
+    grid-template-rows: auto 1fr;
+    /* A page sets --cinder-event-calendar-day-min-block-size for taller or shorter columns. */
+    min-block-size: var(--cinder-event-calendar-day-min-block-size, 22.5rem);
     border-block-start: var(--cinder-border-width) solid var(--cinder-border);
     border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-event-calendar__day-column {
     display: grid;
-    align-content: start;
-    gap: var(--cinder-space-1);
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: var(--cinder-space-1);
+    align-items: start;
     min-inline-size: 0;
-    /* A page sets --cinder-event-calendar-day-min-block-size for taller or shorter columns. */
-    min-block-size: var(--cinder-event-calendar-day-min-block-size, 22.5rem);
     padding: var(--cinder-space-2);
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
@@ -413,6 +417,12 @@
     overflow-wrap: anywhere;
   }
 
+  /* The date stays whole and "today" wraps under it, unless the column is narrower than the date. */
+  .cinder-event-calendar__day-date {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+
   /* The heading's words also say today, unless the caller's own words leave it out. */
   .cinder-event-calendar__day-column[data-today] .cinder-event-calendar__day-heading {
     color: var(--cinder-accent-text);
@@ -420,7 +430,7 @@
 
   .cinder-event-calendar__entries {
     display: grid;
-    gap: var(--cinder-space-1);
+    gap: var(--cinder-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -431,6 +441,7 @@
   .cinder-event-calendar__entry {
     display: flex;
     min-inline-size: 0;
+    margin: 0;
     border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-accent-solid);
@@ -456,25 +467,39 @@
     background: var(--cinder-surface-hover);
   }
 
-  .cinder-event-calendar__entry[data-continues-before]::before,
-  .cinder-event-calendar__entry[data-continues-after]::after {
-    align-self: center;
+  .cinder-event-calendar__entry[data-continues-before] .cinder-event-calendar__entry-control {
+    padding-inline-start: var(--cinder-space-5);
+  }
+
+  .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control {
+    padding-inline-end: var(--cinder-space-5);
+  }
+
+  .cinder-event-calendar__entry[data-continues-before]
+    .cinder-event-calendar__entry-control::before,
+  .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control::after {
+    position: absolute;
+    inset-block: 0;
+    display: grid;
+    align-content: center;
     font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
     line-height: 1;
   }
 
-  .cinder-event-calendar__entry[data-continues-before]::before {
+  .cinder-event-calendar__entry[data-continues-before]
+    .cinder-event-calendar__entry-control::before {
     content: '‹' / '';
-    padding-inline-start: var(--cinder-space-1);
+    inset-inline-start: var(--cinder-space-1);
   }
 
-  .cinder-event-calendar__entry[data-continues-after]::after {
+  .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control::after {
     content: '›' / '';
-    padding-inline-end: var(--cinder-space-1);
+    inset-inline-end: var(--cinder-space-1);
   }
 
   .cinder-event-calendar__entry-control {
+    position: relative;
     appearance: none;
     flex: 1;
     display: grid;
@@ -528,22 +553,23 @@
   @container cinder-event-calendar (max-width: 35rem) {
     .cinder-event-calendar__days {
       grid-template-columns: minmax(0, 1fr);
-      border-inline-start: 0;
+      grid-template-rows: none;
+      min-block-size: 0;
+      border: 0;
     }
 
+    /* The rule is above each day, so none is left under the last one shown. */
     .cinder-event-calendar__day-column {
-      min-block-size: 0;
+      grid-row: auto;
+      grid-template-rows: none;
       padding: var(--cinder-space-3) 0;
-      border-inline-end: 0;
+      border: 0;
+      border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-event-calendar__days[data-empty-days='hidden']
       > .cinder-event-calendar__day-column[data-empty] {
       display: none;
-    }
-
-    .cinder-event-calendar__days:has(> .cinder-event-calendar__days-empty) {
-      border-block-start: 0;
     }
 
     .cinder-event-calendar__days-empty {

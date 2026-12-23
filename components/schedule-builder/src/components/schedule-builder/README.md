@@ -61,7 +61,7 @@ Two more choices count dates instead of elapsed time. Not every scheduler can st
 | Choice | `repeatsOptions` name | Fields | Emits | Reads back as |
 | --- | --- | --- | --- | --- |
 | Every few days or weeks | `calendar-interval` | Every, Unit, Starting | `{ calendarInterval: { unit, count, startDate } }` | "Every 3 days from November 9, 2026" |
-| After completion | `after-completion` | Days or Weeks, Unit | `{ afterCompletion: { unit, count } }` | "90 days after completion" |
+| After completion | `after-completion` | Count, Unit | `{ afterCompletion: { unit, count } }` | "90 days after completion" |
 
 A day is a calendar day in the value's `timeZone`, not 24 hours, and neither repeat has a time of day. A calendar interval starts on today's date in that zone. While Starting holds something that isn't a date, the field says so and nothing is emitted. An after-completion repeat lists no next runs, because nothing is due until the last one is completed.
 
