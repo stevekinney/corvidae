@@ -1,5 +1,10 @@
 # Cinder changelog
 
+## Unreleased
+
+- `ThemeSwitch` accepts `aria-invalid` and `aria-describedby`, and takes both from a surrounding `FormField` or `SettingRow` with an `error`, so it can show and announce that a choice wasn't saved. An invalid switch draws the danger edge.
+- The edge of the `ThemeSwitch` track, and the edge of its selected thumb, clear 3:1 against what is behind them in light and dark. `--cinder-theme-switch-sky-border` is darker in light, and `--cinder-theme-switch-night-border` is lighter in dark.
+
 ## 0.37.0
 
 - Every component compiles without warnings on Svelte 5.61.1 through 5.63.0, so an application that fails its build on compiler warnings can use Svelte 5.62 and later. The `{@const}` tags, `class:` directives and `use:` actions that Svelte 5.62 deprecated are gone from the package, and the usage examples show `{const}` declarations.

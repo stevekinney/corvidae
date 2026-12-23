@@ -4749,6 +4749,7 @@
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",

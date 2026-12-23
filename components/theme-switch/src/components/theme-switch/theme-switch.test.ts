@@ -192,14 +192,15 @@ describe('ThemeSwitch — quiet sky and night track', () => {
    * The value the shared token stylesheet gives a token. The night swatches are the same in both
    * page themes, so a night token has one declaration and no theme block overrides it (COR-2394
    * moved the literals into the corpus without changing a color). The sky track, edge and thumb
-   * carry a toned dark arm (Loupe audit round three, 2026-12-16), so each also has one declaration
-   * in the dark theme block and one in the light block, after the `:root` recipe this returns.
+   * carry a toned dark arm (Loupe audit round three, 2026-12-16), and the night edge a lighter one
+   * that shows on a dark page (COR-3453), so each also has one declaration in the dark theme block
+   * and one in the light block, after the `:root` recipe this returns.
    */
   function tokenValue(token: string): string | undefined {
     const declarations = [
       ...tokensBaseCss.matchAll(new RegExp(`^\\s*${token}:\\s*([^;]+);`, 'gm')),
     ];
-    const toned = /^--cinder-theme-switch-sky-(track|border|thumb)$/.test(token);
+    const toned = /^--cinder-theme-switch-(sky-(track|border|thumb)|night-border)$/.test(token);
     expect(declarations).toHaveLength(toned ? 3 : 1);
     return declarations[0]?.[1];
   }
@@ -219,15 +220,16 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     const track = '--_cinder-theme-switch-track';
     const border = '--_cinder-theme-switch-track-border';
     // The sky swatches carry a toned dark arm so a Light selection does not glare on a dark page
-    // (Loupe audit round three, 2026-12-16); the night swatches stay fixed.
+    // (Loupe audit round three, 2026-12-16); the night track stays fixed. The edges are measured
+    // at 3:1 in `browser/tests/theme-switch-contrast.playwright.ts`.
     expect(painted('light', track)).toBe('light-dark(oklch(93% 0.04 235), oklch(70% 0.09 235))');
-    expect(painted('light', border)).toBe('light-dark(oklch(84% 0.05 235), oklch(60% 0.1 235))');
+    expect(painted('light', border)).toBe('light-dark(oklch(62% 0.1 235), oklch(60% 0.1 235))');
     expect(painted('dark', track)).toBe('oklch(25% 0.05 265)');
-    expect(painted('dark', border)).toBe('oklch(38% 0.05 265)');
+    expect(painted('dark', border)).toBe('light-dark(oklch(38% 0.05 265), oklch(58% 0.05 265))');
     expect(declaration('system', track)).toBeUndefined();
     expect(themeSwitchCss).toContain('--_cinder-theme-switch-track: var(--cinder-surface-inset);');
     expect(themeSwitchCss).toContain(
-      'border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border));',
+      'border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border-contrast));',
     );
   });
 
@@ -244,8 +246,8 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     expect(painted('dark', '--_cinder-theme-switch-icon')).toBe('oklch(80% 0.03 265)');
     // Every selected thumb carries an edge in its own icon colour, so Light and Dark are outlined
     // like System.
-    expect(themeSwitchCss).toContain(
-      'color-mix(in oklch, var(--_cinder-theme-switch-icon-selected), transparent 65%);',
+    expect(themeSwitchCss).toMatch(
+      /color-mix\(\s*in oklch,\s*var\(--_cinder-theme-switch-icon-selected\),\s*transparent var\(--_cinder-theme-switch-thumb-edge-fade\)\s*\)/,
     );
     expect(tokenValue('--cinder-theme-switch-thumb-shadow-color')).toBe('oklch(0% 0 0 / 0.25)');
   });
@@ -313,6 +315,29 @@ describe('ThemeSwitch element references', () => {
     expect(themeSwitchCss).toMatch(
       /\.cinder-theme-switch__option\[aria-checked='false'\]:hover:not\(:disabled\) \{\s*color: var\(--_cinder-theme-switch-icon-hover\);\s*\/\*[^]*?\*\/\s*background-color: color-mix\(in oklch, currentColor, transparent 80%\);/,
     );
+  });
+});
+
+describe('ThemeSwitch invalid', () => {
+  test('an unmarked switch is neither invalid nor described', () => {
+    render(ThemeSwitch);
+    const group = screen.getByRole('radiogroup');
+    expect(group.hasAttribute('aria-invalid')).toBe(false);
+    expect(group.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  test.each([true, 'true'] as const)('aria-invalid %p marks the radiogroup', (invalid) => {
+    render(ThemeSwitch, {
+      props: { 'aria-invalid': invalid, 'aria-describedby': 'theme-error' },
+    });
+    const group = screen.getByRole('radiogroup');
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    expect(group.getAttribute('aria-describedby')).toBe('theme-error');
+  });
+
+  test('aria-invalid false leaves the radiogroup unmarked', () => {
+    render(ThemeSwitch, { props: { 'aria-invalid': false } });
+    expect(screen.getByRole('radiogroup').hasAttribute('aria-invalid')).toBe(false);
   });
 });
 

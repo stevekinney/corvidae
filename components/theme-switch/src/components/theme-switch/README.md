@@ -34,12 +34,25 @@ Use it to let a person choose a color theme in a header, a user menu, or a setti
 
 The switch is a `radiogroup` of three buttons with `role="radio"`, so exactly one position is always selected. Clicking a position selects it. With keyboard focus on the group, the arrow keys move to the next or previous position (wrapping at the ends) and select it as they go, and Home and End select Light and Dark. Selecting the position that is already selected reports nothing.
 
+## Invalid
+
+When a choice can't be saved, mark the switch with `aria-invalid` and tie it to your message with `aria-describedby`. The switch takes the danger edge:
+
+```svelte
+<ThemeSwitch bind:value={theme} label="Color theme" aria-invalid aria-describedby="theme-error" />
+<p id="theme-error">Your theme wasn't saved. Try again.</p>
+```
+
+Inside a `FormField` or `SettingRow`, set the field's `error` instead and the switch takes both from it.
+
 ## Props
 
 <!-- generated:props:start -->
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `aria-describedby` | `string` | no | — | Ids of the elements that describe the switch, such as the message that says why saving failed. They join the ones a surrounding `FormField` or `SettingRow` gives. |
+| `aria-invalid` | `false` \| `true` \| `"true"` \| `"false"` | no | — | Marks the choice invalid, for example when saving it failed, and draws the danger edge. A surrounding `FormField` or `SettingRow` with an `error` sets it too. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-theme-switch` on the radiogroup. |
 | `disabled` | `boolean` | no | — | Prevents interaction when true. Sets `disabled` on each position. |
 | `id` | `string` | no | — | Native id placed on the radiogroup element. |

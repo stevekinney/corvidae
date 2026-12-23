@@ -16,6 +16,7 @@
     --_cinder-theme-switch-segment-block: 1.625rem;
     --_cinder-theme-switch-inset: 0.125rem;
     --_cinder-theme-switch-position: 1;
+    --_cinder-theme-switch-thumb-edge-fade: 65%;
 
     /* The sky and night tracks keep their own lightness in both themes: a sky is pale and a
      * night is dark whichever theme the page is in, so the icons and the thumb on them use fixed
@@ -37,7 +38,9 @@
     box-sizing: border-box;
     padding: var(--_cinder-theme-switch-inset);
     vertical-align: middle;
-    border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border));
+    /* The edge is the control's boundary, so it clears 3:1 against the page, like the track of a
+       Toggle that is off. */
+    border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border-contrast));
     border-radius: var(--cinder-radius-full);
     background-color: var(--_cinder-theme-switch-track);
     transition:
@@ -47,6 +50,8 @@
 
   .cinder-theme-switch[data-cinder-value='light'] {
     --_cinder-theme-switch-position: 0;
+    /* The sky is pale, so the thumb's dark edge is drawn stronger to clear 3:1 against it. */
+    --_cinder-theme-switch-thumb-edge-fade: 24%;
     --_cinder-theme-switch-track: var(--cinder-theme-switch-sky-track);
     --_cinder-theme-switch-track-border: var(--cinder-theme-switch-sky-border);
     --_cinder-theme-switch-icon: var(--cinder-theme-switch-sky-icon);
@@ -69,6 +74,11 @@
     --_cinder-theme-switch-thumb: var(--cinder-theme-switch-night-thumb);
   }
 
+  /* Whatever is selected, an invalid switch takes the danger edge every invalid control has. */
+  .cinder-theme-switch[aria-invalid='true'] {
+    --_cinder-theme-switch-track-border: var(--cinder-control-border-invalid);
+  }
+
   /* ----------------------------------------
  * Thumb
  * ---------------------------------------- */
@@ -86,7 +96,11 @@
     box-shadow:
       0 1px 2px var(--cinder-theme-switch-thumb-shadow-color),
       inset 0 0 0 var(--cinder-border-width)
-        color-mix(in oklch, var(--_cinder-theme-switch-icon-selected), transparent 65%);
+        color-mix(
+          in oklch,
+          var(--_cinder-theme-switch-icon-selected),
+          transparent var(--_cinder-theme-switch-thumb-edge-fade)
+        );
     pointer-events: none;
     transition: margin-inline-start var(--cinder-duration-fast, 150ms)
       var(--cinder-ease-standard, ease);
@@ -240,7 +254,7 @@
       position: absolute;
       inset-block: -1px;
       inset-inline: calc(var(--_cinder-theme-switch-track-offset) - 1px);
-      border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border));
+      border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border-contrast));
       border-radius: inherit;
       background-color: var(--_cinder-theme-switch-track);
       pointer-events: none;
