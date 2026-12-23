@@ -176,6 +176,25 @@ describe('worker capabilities', () => {
     expect(row(container, 'open').querySelectorAll('button')).toHaveLength(2);
   });
 
+  test('keeps buttons apart however the host names its actions', async () => {
+    const fired: string[] = [];
+    const { container } = list(
+      [
+        worker('wrk-1', {
+          actions: [drain, drain, { id: 'choose', label: 'Pick' }, { id: '0', label: 'Zero' }],
+        }),
+      ],
+      {
+        onAction: (_, actionId) => fired.push(`action ${actionId}`),
+        onSelect: () => fired.push('select'),
+      },
+    );
+
+    for (const control of container.querySelectorAll('button')) await fireEvent.click(control);
+
+    expect(fired).toEqual(['action drain', 'action drain', 'action choose', 'action 0', 'select']);
+  });
+
   test('draws only the controls the host listens for', () => {
     const labels = (container: Element) =>
       [...container.querySelectorAll('button')].map((control) => control.textContent.trim());
@@ -386,7 +405,7 @@ describe('worker capabilities', () => {
     const first = container.querySelector('[data-worker]')!;
 
     for (const place of [
-      '.cinder-grouped-list-item__title bdi',
+      '.worker-list__name bdi',
       '[data-worker-identifier] bdi',
       '[data-worker-standing] bdi',
       '[data-worker-place] bdi',

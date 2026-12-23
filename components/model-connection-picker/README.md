@@ -38,6 +38,12 @@ The list does not announce that an action is under way. The host says so, with `
 
 ```svelte
 <script lang="ts">
+  import {
+    WorkerList,
+    type WorkerPresentation,
+  } from '@lostgradient/model-connection-picker/workers';
+
+  let { workers }: { workers: readonly WorkerPresentation[] } = $props();
   let pending = $state<string>();
   const shown = $derived(
     workers.map((worker) =>
