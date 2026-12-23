@@ -575,7 +575,17 @@
       "expressions": [
         "createChatgptPlan fetch(input, init)",
         "planFetch (options.planFetch ?? fetch)(input, init)",
-        "planFetch sha256:c6f2708eda3c1a3f81c34901cd45eb1bc707b10ce64cce7f8f4bfdfd51cab233"
+        "planFetch sha256:ede4a9b0393761b1d80f248797ec9b174a6bbeba9eba4672529c5c53aef49791"
+      ]
+    },
+    {
+      "path": "host/relayed-changes.ts",
+      "classification": "boundary",
+      "transport": "the private engine server's own request handlers",
+      "owner": "Interborough host",
+      "reason": "Wraps the handlers Weft's server was given, to see which changes a relayed request made; it sends and reads no catalog.",
+      "expressions": [
+        "markingRelayedChanges sha256:9d847e0e6c6c6a934d798ad04f6c53c8a39b217ffa5978e7f359bc62478beae7"
       ]
     },
     {
