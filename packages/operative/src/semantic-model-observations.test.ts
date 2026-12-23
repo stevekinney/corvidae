@@ -925,6 +925,8 @@ describe('failed and canceled calls', () => {
           { name: 'first', generate: unreachable },
           { name: 'second', generate: unreachable },
         ],
+        // No backoff: what is tested is the error fallover gives up with.
+        retryDelay: 0,
       }),
     },
   ])('leaves $situation open, as the call may have run', async ({ generate }) => {
