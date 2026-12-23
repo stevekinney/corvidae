@@ -467,6 +467,13 @@ describe('caller by operation', () => {
     });
   });
 
+  test('a one-person home writes no record when it signs in or out', async () => {
+    const home = await workspace({ shared: false });
+    await home.access.end(undefined, home.plan);
+    await home.access.claim(home.plan, HOME);
+    expect(await home.store.read(home.sharingKey)).toBeUndefined();
+  });
+
   test('a plan nobody holds is managed by administrators and used by nobody', async () => {
     const home = await workspace();
     home.directory.delete('alice');

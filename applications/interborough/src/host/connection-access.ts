@@ -163,11 +163,14 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
    * repeat the request, which reads what happened.
    */
   async function update<Value>(
-    change: (sharing: ConnectionSharing) => Promise<{ next: ConnectionSharing; value: Value }>,
+    change: (
+      sharing: ConnectionSharing,
+      recorded: boolean,
+    ) => Promise<{ next: ConnectionSharing; value: Value }>,
   ): Promise<Value> {
     for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
       const { sharing, revision } = await load();
-      const { next, value } = await change(sharing);
+      const { next, value } = await change(sharing, revision !== undefined);
       if (next === sharing) return value;
       const written = await store.write(key, next, revision);
       if (written.ok) return value;
@@ -450,10 +453,13 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
       const standing = await standingOf(sharing, planConnection(planId));
       return standing.ownership === 'personal' && standing.owner === actor.owner;
     },
-    /** Records whose sign-in completed, before the account is used. */
+    /**
+     * Records whose sign-in completed, before the account is used. A one-person home has nobody to
+     * tell apart, so it starts no record: one is only kept up to date where it already exists.
+     */
     async claim(connectionId: string, owner: string): Promise<void> {
-      await update(async (sharing) => ({
-        next: claimConnection(sharing, connectionId, owner),
+      await update(async (sharing, recorded) => ({
+        next: shared || recorded ? claimConnection(sharing, connectionId, owner) : sharing,
         value: undefined,
       }));
     },
@@ -464,7 +470,8 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      */
     async end(actor: WorkspaceMembership | undefined, planId: string): Promise<void> {
       if (actor !== undefined) person(actor);
-      await update(async (sharing) => {
+      await update(async (sharing, recorded) => {
+        if (!shared && !recorded) return { next: sharing, value: undefined };
         if (shared) {
           if (actor === undefined) throw new ConnectionRefusedError('forbidden');
           if ((await this.current(actor)) === undefined)
