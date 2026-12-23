@@ -266,13 +266,6 @@
     "subject": "div.cinder-segmented-control-container and p.cinder-form-field__description"
   },
   {
-    "route": "/settings/api-keys",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "input.cinder-date-picker__input and button.cinder-date-picker__trigger"
-  },
-  {
     "route": "/settings/data-and-retention",
     "width": 375,
     "pointer": "touch",

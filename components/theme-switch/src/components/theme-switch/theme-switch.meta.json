@@ -17,5 +17,5 @@
     }
   ],
   "related": ["toggle", "segmented-control"],
-  "exampleOrder": ["basic", "disabled", "all-values"]
+  "exampleOrder": ["basic", "invalid", "disabled", "all-values"]
 }
