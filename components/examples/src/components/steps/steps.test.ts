@@ -682,10 +682,10 @@ describe('Steps checklist — a quiet action leading a wrapped row (CSS contract
       'utf8',
     );
     expect(buttonCss).toContain(
-      'border: var(--cinder-border-width) solid var(--cinder-button-border);',
+      'border: var(--cinder-border-width) solid var(--_cinder-button-edge);',
     );
     expect(buttonCss).toMatch(
-      /\.cinder-button\.button-size-small \{[^}]*padding: var\(--cinder-button-padding-y-sm\) var\(--cinder-button-padding-x-sm\);/,
+      /\.cinder-button\.button-size-small \{[^}]*--_cinder-button-padding-x: var\(--cinder-button-padding-x-sm\);/,
     );
   });
 });

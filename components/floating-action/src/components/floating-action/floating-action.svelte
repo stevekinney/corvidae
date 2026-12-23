@@ -13,6 +13,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import type { FloatingActionProps } from './floating-action.types.ts';
+  import './floating-action.css';
 
   const {
     shape = 'filled',

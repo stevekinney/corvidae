@@ -15,6 +15,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { getDropdownContext } from '../dropdown/dropdown.context.ts';
+  import '@lostgradient/foundation/components/_row-item.css';
 
   let {
     variant = 'default',

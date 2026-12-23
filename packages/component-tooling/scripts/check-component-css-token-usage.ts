@@ -123,7 +123,6 @@ export const RUNTIME_VARIABLE_ALLOWLIST: Array<{ name: string; reason: string }>
  */
 export const SHARED_PARTIAL_OWNED_PREFIXES: Record<string, string[]> = {
   'src/styles/components/_input-frame.css': ['--cinder-input-frame'],
-  'src/styles/components/_control-item.css': ['--cinder-control-item'],
   'src/styles/components/_dismiss-button.css': ['--cinder-dismiss-button'],
   'src/styles/components/_floating-surface.css': ['--cinder-floating-surface'],
   'src/styles/components/_scroll-fade.css': ['--cinder-scroll-fade'],

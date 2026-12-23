@@ -1,4 +1,3 @@
-import './spectrogram.css';
 import Spectrogram from './spectrogram.svelte';
 
 export default Spectrogram;

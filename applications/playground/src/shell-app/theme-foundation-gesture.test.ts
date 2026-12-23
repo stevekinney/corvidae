@@ -104,7 +104,7 @@ describe('a slider gesture', () => {
       edit: {
         kind: 'set-override',
         scope: 'shared',
-        path: 'opacity.faint',
+        path: 'opacity.muted',
         node: { $type: 'number', $value: 0.2 },
       },
     });

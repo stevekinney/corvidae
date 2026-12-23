@@ -14,6 +14,7 @@
     tryGetSideNavigationGroupContext,
     type SideNavigationGroupRegistration,
   } from '../_internal/side-navigation-group-context.ts';
+  import './side-navigation-item.css';
 
   const props: SideNavigationItemProps = $props();
   const active = $derived(props.active ?? false);

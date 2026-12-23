@@ -71,7 +71,7 @@ describe('rankComponents', () => {
     expect(rankComponents(inventory, 'json')).toEqual([
       {
         name: 'json-schema-editor',
-        label: 'JSON Schema Editor',
+        label: 'JSON schema editor',
         href: '/page/json-schema-editor',
       },
     ]);

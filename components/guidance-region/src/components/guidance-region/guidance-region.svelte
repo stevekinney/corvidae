@@ -16,6 +16,8 @@
   import { default as Button } from '@lostgradient/button/components/button/index.ts';
   import { default as Popover } from '@lostgradient/popover/components/popover/index.ts';
   import { default as Stack } from '@lostgradient/stack/components/stack/index.ts';
+  import '@lostgradient/button/components/button/button.css';
+  import '@lostgradient/popover/components/popover/popover.css';
   const regionId = $props.id();
   let {
     claims: initialClaims = [],

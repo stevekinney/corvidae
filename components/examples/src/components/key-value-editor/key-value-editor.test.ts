@@ -223,20 +223,6 @@ describe('KeyValueEditor', () => {
     expect(document.activeElement).toBe(removeHost);
   });
 
-  test('entry point imports only styles used by the rendered composition', () => {
-    const entry = readFileSync(
-      new URL(
-        '../../../../key-value-editor/src/components/key-value-editor/index.ts',
-        import.meta.url,
-      ),
-      'utf8',
-    );
-    expect(entry).toContain("import '@lostgradient/input/components/input/input.css';");
-    expect(entry).toContain("import '@lostgradient/button/components/button/button.css';");
-    expect(entry).not.toContain('secret-value-field.css');
-    expect(entry).not.toContain('grid.css');
-  });
-
   // happy-dom does not apply @container rules, so the layout is pinned on the stylesheet text;
   // the browser fixture shows the rendered rows at desktop and phone widths.
   test('keeps a row on one line and, when very narrow, stacks key over value with Remove beside the key', () => {

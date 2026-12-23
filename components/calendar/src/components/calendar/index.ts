@@ -1,4 +1,3 @@
-import './calendar.css';
 import Calendar from './calendar.svelte';
 
 export default Calendar;

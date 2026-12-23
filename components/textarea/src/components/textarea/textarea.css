@@ -1,7 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* The error row (glyph beside the message) is drawn by form-field.css, which FormFieldFrame's
    error node needs whether or not a FormField wraps the Textarea. */
-@import '@lostgradient/form-field/components/form-field/form-field.css';
 @layer cinder.components {
   /* ========================================
  * TEXTAREA FIELD
@@ -29,7 +28,7 @@
     gap: var(--cinder-space-1);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
-    line-height: 1;
+    line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
   }
 

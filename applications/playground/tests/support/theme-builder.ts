@@ -142,10 +142,18 @@ export async function selectContext(page: Page, context: PreviewContext): Promis
     reduced: 'Reduced',
     'forced-reduced-motion': 'Forced reduced',
   };
-  await page
+  // Motion is segments where they fit and a select where they do not.
+  const motionLabel = motionLabels[context.motion];
+  const motionSelect = page.getByRole('combobox', { name: 'Motion', exact: true });
+  const motionSegment = page
     .getByRole('radiogroup', { name: 'Motion', exact: true })
-    .getByRole('radio', { name: motionLabels[context.motion], exact: true })
-    .click();
+    .getByRole('radio', { name: motionLabel, exact: true });
+  await expect(motionSelect.or(motionSegment)).toBeVisible();
+  if (await motionSelect.isVisible()) {
+    await motionSelect.selectOption({ label: motionLabel });
+  } else {
+    await motionSegment.click();
+  }
   // The runtime evaluates off the main thread, so the frame takes the new context a moment
   // after the selection. Wait for the frame itself, never assume the change is synchronous.
   const frame = await previewFrame(page);

@@ -16,6 +16,8 @@
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import type SelectListboxComponent from './select-listbox.svelte';
+  import '@lostgradient/foundation/components/_input-frame.css';
+  import '@lostgradient/foundation/components/_field-chevron.css';
 
   let {
     id,

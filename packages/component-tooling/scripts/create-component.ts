@@ -561,7 +561,7 @@ async function main(): Promise<void> {
     `  3. Complete ${context.name}.a11y.md with the required human review outcomes.\n`,
   );
   process.stdout.write(
-    `  4. When it has a stylesheet, import ../components/${context.name}/${context.name}.css in components/${context.family}/src/styles/index.css and add it to components/core/src/styles/components-css-order.json where its rules belong in the cascade, then run, in components/core: bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix (it writes the README regions, the root barrel's exports and the src/styles/components.css import)\n`,
+    `  4. When it has a stylesheet, import ./${context.name}.css last in the script of ${context.name}.svelte, import ../components/${context.name}/${context.name}.css in components/${context.family}/src/styles/index.css and add it to components/core/src/styles/components-css-order.json where its rules belong in the cascade, then run, in components/core: bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix (it writes the README regions, the root barrel's exports and the src/styles/components.css import)\n`,
   );
   process.stdout.write(
     `  5. Verify: bunx turbo run lint --filter=@lostgradient/${context.family} --filter=@lostgradient/cinder\n`,

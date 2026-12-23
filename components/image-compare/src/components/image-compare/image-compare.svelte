@@ -27,6 +27,7 @@
   import Slider from '@lostgradient/slider/components/slider/slider.svelte';
 
   import type { ImageCompareProps } from './image-compare.types.ts';
+  import './image-compare.css';
 
   let {
     before,

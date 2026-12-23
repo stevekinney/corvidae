@@ -1,4 +1,3 @@
-import './form-actions.css';
 import FormActions from './form-actions.svelte';
 
 export default FormActions;

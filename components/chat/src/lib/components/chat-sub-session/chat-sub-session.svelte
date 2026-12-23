@@ -6,6 +6,7 @@
 <script lang="ts">
   import { getMessages, pairToolCallsWithResults } from '../chat/utilities/index.ts';
   import ChatMessage from '../chat/message/chat-message.svelte';
+  import './chat-sub-session.css';
 
   let {
     conversation,

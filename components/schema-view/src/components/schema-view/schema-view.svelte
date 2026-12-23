@@ -15,6 +15,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import { partitionRequiredFields, readSchemaFields } from './schema-view-fields.ts';
+  import './schema-view.css';
 
   let {
     schema,

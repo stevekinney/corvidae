@@ -9,6 +9,7 @@
 <script lang="ts">
   import type { AspectRatioProps } from './aspect-ratio.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './aspect-ratio.css';
 
   let {
     ratio = '16/9',

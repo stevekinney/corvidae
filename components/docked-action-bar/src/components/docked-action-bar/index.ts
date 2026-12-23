@@ -1,4 +1,3 @@
-import './docked-action-bar.css';
 import DockedActionBar from './docked-action-bar.svelte';
 
 export default DockedActionBar;

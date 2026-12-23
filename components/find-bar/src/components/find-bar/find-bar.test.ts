@@ -229,16 +229,6 @@ describe('FindBar', () => {
     expect(css).toMatch(/::-webkit-search-cancel-button[^{]*\{[^}]*display:\s*none/);
   });
 
-  test('CSS sidecar imports composed primitive styles', () => {
-    const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
-
-    expect(css).toContain("@import '@lostgradient/button/components/button/button.css';");
-    expect(css).toContain(
-      "@import '@lostgradient/form-field/components/form-field/form-field.css';",
-    );
-    expect(css).toContain("@import '@lostgradient/input/components/input/input.css';");
-  });
-
   test('the search field is capped so a wide container cannot strand the match count', () => {
     const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
 

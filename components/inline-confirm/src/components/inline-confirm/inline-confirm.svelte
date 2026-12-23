@@ -10,6 +10,7 @@
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { InlineConfirmProps } from './inline-confirm.types.ts';
+  import './inline-confirm.css';
 
   /**
    * How many characters wider than the resting words an armed face may be and still be drawn (and

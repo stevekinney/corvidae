@@ -75,6 +75,7 @@
     ApprovalResolution,
     ApprovalState,
   } from './approval-card.types.ts';
+  import './approval-card.css';
 
   const generatedId = $props.id();
 

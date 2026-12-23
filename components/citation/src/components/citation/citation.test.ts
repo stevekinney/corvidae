@@ -464,12 +464,6 @@ describe('Citation', () => {
     // The sheet body keeps the 12px edge for the words: 2px of padding plus the row's own 10px.
     expect(css).toContain('calc(var(--cinder-space-3) - (var(--cinder-space-2) + 2px))');
   });
-
-  test('composes Popover styles through the citation entry point', () => {
-    expect(stylesheet()).toContain(
-      "@import '@lostgradient/popover/components/popover/popover.css';",
-    );
-  });
 });
 
 describe('Citation marker states and size', () => {

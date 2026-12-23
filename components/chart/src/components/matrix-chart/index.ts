@@ -1,4 +1,3 @@
-import './matrix-chart.css';
 import MatrixChart from './matrix-chart.svelte';
 
 export default MatrixChart;

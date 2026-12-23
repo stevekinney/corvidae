@@ -18,10 +18,6 @@ const { default: Modal } = await import('./modal.svelte');
 
 const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
 
-test('the standalone modal includes the close button tooltip styles', () => {
-  expect(css).toContain("@import '@lostgradient/tooltip/components/tooltip/tooltip.css';");
-});
-
 /** The value of `property` in the rule whose selector list holds exactly `selector`. */
 function declared(selector: string, property: string): string | undefined {
   let value: string | undefined;

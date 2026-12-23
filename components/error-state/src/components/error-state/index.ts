@@ -1,4 +1,3 @@
-import './error-state.css';
 import ErrorState from './error-state.svelte';
 
 export default ErrorState;

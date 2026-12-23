@@ -11,6 +11,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Drawer from '@lostgradient/drawer/components/drawer/drawer.svelte';
   import { SIDEBAR_MOBILE_BREAKPOINT } from './sidebar.constants.ts';
+  import './sidebar.css';
 
   type SidebarRuntimeProps = SidebarProps & {
     'aria-label'?: unknown;

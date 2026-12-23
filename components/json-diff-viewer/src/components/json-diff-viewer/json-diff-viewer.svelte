@@ -9,6 +9,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { scrollEdgeFade } from '@lostgradient/foundation/utilities/attachments.ts';
   import { diffJsonValues } from './json-diff-viewer.diff.ts';
+  import './json-diff-viewer.css';
 
   let {
     before,

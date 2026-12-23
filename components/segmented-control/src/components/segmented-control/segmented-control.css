@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/form-field/components/form-field/form-field.css';
-@import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';
 
 @layer cinder.components {
   /* ========================================

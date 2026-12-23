@@ -207,14 +207,6 @@ describe('ShortcutField', () => {
       'Shortcut cleared',
     );
   });
-
-  test('styles import the shared form-field styles alongside Kbd styles (COR-443)', async () => {
-    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
-    expect(css).toContain("@import '@lostgradient/kbd/components/kbd/kbd.css';");
-    expect(css).toContain(
-      "@import '@lostgradient/form-field/components/form-field/form-field.css';",
-    );
-  });
 });
 
 describe('ShortcutField label, Clear button and locked state', () => {
@@ -242,7 +234,6 @@ describe('ShortcutField label, Clear button and locked state', () => {
     const rule = /\.cinder-shortcut-field__control \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('min-block-size: var(--_cinder-painted-height-md)');
     expect(rule).toContain('flex: 1 1 17rem');
-    expect(css).toContain("@import '@lostgradient/button/components/button/button.css';");
   });
 
   test('an invalid field that has focus keeps its danger border under the focus ring', async () => {

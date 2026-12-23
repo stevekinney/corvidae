@@ -1,4 +1,3 @@
-import './waveform.css';
 import Waveform from './waveform.svelte';
 
 export default Waveform;

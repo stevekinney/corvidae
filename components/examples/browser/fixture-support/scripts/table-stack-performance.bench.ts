@@ -1,8 +1,7 @@
 #!/usr/bin/env bun
-// COR-2907: measures the style recalculation cost of appending one cell to a long Table, and what
-// the same table costs without its script. A measurement, never a gate (AGENTS.md: a wall-clock
-// target is a `*.bench.ts`): the target is under 50 ms per appended cell, and a control that
-// should cost over 200 ms. Nothing here fails on a duration.
+// COR-2907: measures the style recalculation cost of appending one cell to a long Table, with and
+// without its script. A measurement, never a gate (AGENTS.md: a wall-clock
+// target is a `*.bench.ts`): the target is under 50 ms per appended cell. Nothing here fails on a duration.
 //
 //   bun components/examples/browser/fixture-support/scripts/table-stack-performance.bench.ts
 //
@@ -10,17 +9,15 @@
 // append one cell, because the stacked form's rules asked `:has()` of the table, which restyles
 // every row under it each time a cell is added. The cost is read from a Chromium performance trace
 // (`devtools.timeline`): the summed duration of the `UpdateLayoutTree` events that follow the
-// appended cell. Each reading is the least of a few appends. The control is the same table as the
-// server renders it: a copy of its markup with no script, so no `data-cinder-stack-form`, and the
-// `:has()` rules answer for it. The deterministic half (which form each table takes) is
-// `table-stack-form.test.ts`.
+// appended cell. Each reading is the least of a few appends. The last reading at each width is a copy
+// of the markup with no script, as the server renders it. The deterministic half (which form each
+// table takes) is `table-stack-form.test.ts`.
 
 import { chromium, type Page } from '@playwright/test';
 import { resolve as resolvePath } from 'node:path';
 
 const ROWS = 150;
 const TARGET_MILLISECONDS = 50;
-const CONTROL_FLOOR_MILLISECONDS = TARGET_MILLISECONDS * 4;
 const APPENDS = 3;
 const SECTIONS = ['history', 'history-custom-length', 'controls'];
 const WIDTHS = [1280, 390];
@@ -131,20 +128,18 @@ try {
     }
     await page.close();
 
-    const control = await openFixture(width);
-    // Replace each table's section with a copy of its markup: no attachments, no form attribute.
-    await control.evaluate(() => {
+    const scriptless = await openFixture(width);
+    // Replace each table's section with a copy of its markup, which has no attachments.
+    await scriptless.evaluate(() => {
       for (const section of document.querySelectorAll('[data-testid] > .cinder-table-container')) {
-        const copy = section.cloneNode(true) as HTMLElement;
-        copy.querySelector('table')?.removeAttribute('data-cinder-stack-form');
-        section.replaceWith(copy);
+        section.replaceWith(section.cloneNode(true));
       }
     });
-    const milliseconds = await leastRecalculation(control, 'history');
+    const milliseconds = await leastRecalculation(scriptless, 'history');
     console.log(
-      `history without script at ${width}px: ${milliseconds.toFixed(1)} ms (control floor ${CONTROL_FLOOR_MILLISECONDS}, ${milliseconds > CONTROL_FLOOR_MILLISECONDS ? 'detects the problem' : 'does not detect the problem'})`,
+      `history without script at ${width}px: ${milliseconds.toFixed(1)} ms (target under ${TARGET_MILLISECONDS}, ${milliseconds < TARGET_MILLISECONDS ? 'within' : 'over'})`,
     );
-    await control.close();
+    await scriptless.close();
   }
 } finally {
   await browser.close();

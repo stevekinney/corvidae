@@ -120,7 +120,7 @@ Colours are OKLCH and come in light and dark themes. Set the theme with `data-th
 
 ## Space, size and shape
 
-- Space on the rem scale (`cinder-space-0` to `cinder-space-32`, with half steps). Prefer the semantic aliases: `cinder-pad-control`, `cinder-pad-card` (16px), `cinder-pad-page` (24px), `cinder-gap-stack` (12px) and `cinder-gap-inline` (8px).
+- Space on the rem scale (`cinder-space-0` to `cinder-space-32`, with half steps). Prefer the semantic aliases: `cinder-pad-control`, `cinder-pad-card` (16px), `cinder-pad-page` (24px) and `cinder-gap-stack` (12px).
 - Controls share one height scale: `cinder-control-height-xs`, `-sm`, `-md` and `-lg` are 24, 28, 32 and 40px. A Button, Input, Select and SegmentedControl of the same size line up. Use `md` for inline actions, and keep `lg` for the one page-level primary action. On a coarse pointer, rows grow to `cinder-touch-target-min` (44px).
 - Corners: controls use `cinder-radius-control` (8px) and surfaces use `cinder-radius-surface` (12px). Pills and dots use `cinder-radius-full`.
 - Elevation: `cinder-shadow-sm` for raised controls, `cinder-shadow-md` and `cinder-shadow-lg` for floating panels, and `cinder-shadow-overlay` for overlays. Surfaces separate by lightness first and shadow second.

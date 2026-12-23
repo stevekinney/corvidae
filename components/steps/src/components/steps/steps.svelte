@@ -16,6 +16,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Check from '@lucide/svelte/icons/check';
   import Minus from '@lucide/svelte/icons/minus';
+  import './steps.css';
 
   let {
     steps,

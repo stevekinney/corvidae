@@ -13,6 +13,7 @@
   import Skeleton from '@lostgradient/skeleton/components/skeleton/skeleton.svelte';
   import { DIALOG_SHEET_BREAKPOINT } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './confirm-dialog.css';
 
   const descriptionId = $props.id();
   const typedConfirmationId = `${descriptionId}-typed-confirmation`;

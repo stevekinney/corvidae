@@ -31,6 +31,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { SpectrogramProps } from './spectrogram.types.ts';
+  import './spectrogram.css';
 
   let {
     label,

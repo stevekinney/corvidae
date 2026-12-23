@@ -1,6 +1,6 @@
 /**
  * Reads Table's stacked forms out of CSS for tests (COR-2771). The forms live in size container
- * queries whose selectors carry long eligibility predicates, so a test names a rule by its form,
+ * queries whose selectors carry the form and its scope, so a test names a rule by its form,
  * the container width it applies below, and the part of its selector after the table.
  */
 import { parse, type Rule } from 'postcss';
@@ -35,9 +35,9 @@ function normalizeSelector(selector: string): string {
 
 /** The predicate each form's table selector starts with, in the default scope. */
 const FORM_MARKERS = {
-  card: ".cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is([data-cinder-stack-form='card'], :where(:not([data-cinder-stack-form])):not(:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls=''])))",
+  card: ".cinder-table[data-cinder-stack-form='card']:not([data-cinder-stack-below]):not(._._._._)",
   control:
-    ".cinder-table:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):is([data-cinder-stack-form='control'], :where(:not([data-cinder-stack-form])):is([data-cinder-fit]:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']), :not([data-cinder-fit]):has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls])))",
+    ".cinder-table[data-cinder-stack-form='control']:is(:not([data-cinder-stack-below]), [data-cinder-stack-below='640px']):not(._._._._)",
 } as const;
 
 /** The query a form's rules sit under, by default. */

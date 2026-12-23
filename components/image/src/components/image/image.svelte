@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { ImageProps } from './image.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './image.css';
 
   let {
     src,

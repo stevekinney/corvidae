@@ -32,6 +32,7 @@
     DEFAULT_DEBOUNCE_MS,
   } from '../../editor/component-runtime.ts';
 
+  import '@lostgradient/foundation/components/_floating-surface.css';
   import './prosemirror.css';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Textarea } from '@lostgradient/cinder';

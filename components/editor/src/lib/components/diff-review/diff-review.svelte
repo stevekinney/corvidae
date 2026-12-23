@@ -32,6 +32,7 @@
   import DiffReviewToolbar from './diff-review-toolbar.svelte';
   import type { DiffReviewExportScope } from './diff-review-toolbar.svelte';
   import type { DiffReviewProps } from './diff-review.types.ts';
+  import './diff-review.css';
 
   let {
     targets,

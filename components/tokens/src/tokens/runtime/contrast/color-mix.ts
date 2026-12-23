@@ -32,13 +32,3 @@ export function mixOklab(base: OklchColor, target: OklchColor, targetPercent: nu
     h: c === 0 ? base.h : ((((Math.atan2(b, a) * 180) / Math.PI) % 360) + 360) % 360,
   };
 }
-
-/**
- * `status.*.subtle` / `status.*.muted`: the status tone mixed 36% toward a
- * neutral in OKLab (so the hue stays the tone's own instead of travelling
- * toward the neutral's), then capped at chroma 0.05.
- */
-export function deriveStatusTier(base: OklchColor, target: OklchColor): OklchColor {
-  const mixed = mixOklab(base, target, 36);
-  return { ...mixed, c: Math.min(mixed.c, 0.05) };
-}

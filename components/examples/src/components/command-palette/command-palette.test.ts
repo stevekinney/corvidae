@@ -1073,10 +1073,6 @@ describe('CommandPalette — visual contract', () => {
     expect(commandItemCss).toMatch(
       /\.cinder-command-item\[data-cinder-active\]\s*\{[\s\S]*?background:\s*var\(--cinder-accent-background\);[\s\S]*?color:\s*var\(--cinder-text-default\);/,
     );
-    // Confirm command-palette.css now @imports command-item.css (import chain).
-    expect(paletteCss).toMatch(
-      /@import\s+['"]@lostgradient\/command-menu\/components\/command-item\/command-item\.css['"]/,
-    );
   });
 });
 

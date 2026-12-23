@@ -2,19 +2,35 @@ import type { ComponentDocumentationPayload } from './component-documentation-ty
 import {
   documentationJsonLd,
   documentationMetadataTags,
-  documentationPageMetadata,
+  type DocumentationPageMetadata,
 } from './render-shell.ts';
 
-export function documentHead(componentName: string | null, origin: string) {
-  const metadata = documentationPageMetadata(componentName);
+export function documentHead(metadata: DocumentationPageMetadata, origin: string) {
   return {
     title: metadata.title,
     tags: documentationMetadataTags(metadata, origin) + documentationJsonLd(metadata, origin),
   };
 }
 
-export type LandingDocumentData = {
+/** One group of the sidebar: a category's label and the components in it. */
+export type ComponentCategory = { label: string; components: string[] };
+
+/** One cell of the landing page's brand row: a look and the custom properties that give it. */
+export type LandingLook = { id: string; name: string; style: string };
+
+/** What the sidebar shows, on every documentation page. */
+type SidebarData = {
   components: string[];
+  categories: ComponentCategory[];
+};
+
+export type LandingDocumentData = SidebarData & {
+  looks: LandingLook[];
+  head: ReturnType<typeof documentHead>;
+  liveReload: boolean;
+};
+
+export type GuideDocumentData = SidebarData & {
   readmeHtml: string;
   head: ReturnType<typeof documentHead>;
   liveReload: boolean;
@@ -31,6 +47,7 @@ export type ComponentDocumentData = {
    */
   exampleOwner?: string | undefined;
   sidebarComponents: string[];
+  sidebarCategories: ComponentCategory[];
   stylesheets: string[];
   head: ReturnType<typeof documentHead>;
   liveReload: boolean;
@@ -49,6 +66,7 @@ type PlaygroundEndpoints = {
   exampleSource: Endpoint<[string, string]>;
   media: Endpoint<[string]>;
   socialImage: Endpoint;
+  brandFont: Endpoint;
   ready: Endpoint;
   events: Endpoint<[URL]>;
   stylesEntry: Endpoint;
@@ -68,4 +86,5 @@ export type DocumentServices = {
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
   loadLanding: (url: URL) => Promise<LandingDocumentData>;
+  loadGuide: (url: URL) => Promise<GuideDocumentData>;
 };

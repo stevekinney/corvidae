@@ -1,5 +1,3 @@
-import './schema-form.css';
-
 import SchemaForm from './schema-form.svelte';
 
 export default SchemaForm;

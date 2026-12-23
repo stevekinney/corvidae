@@ -20,9 +20,11 @@ export function isRootDeclaredEntry(entry: CorpusEntry): boolean {
 export function renderBaseDeclarations(
   baseIndex: Map<string, CorpusEntry>,
   resolveReferences: ValueResolver,
+  includes: (path: string) => boolean = () => true,
 ): string {
   const lines: string[] = [];
-  for (const entry of baseIndex.values()) {
+  for (const [path, entry] of baseIndex) {
+    if (!includes(path)) continue;
     if (!entry.cssProperty) {
       throw new Error(`Base corpus token at "${entry.path}" has no cssProperty extension.`);
     }
@@ -102,11 +104,10 @@ function referencedPaths(value: unknown): string[] {
 }
 
 /**
- * A token overridden in only ONE theme leaves the other theme's block with no
- * declaration for it. Custom properties inherit as COMPUTED values, so a nested
- * island of that other theme does not fall back to the `:root` `light-dark()`
- * declaration -- the themed ancestor has already substituted its own arm, and
- * the island inherits that substituted value.
+ * A token overridden in only ONE theme leaves the other theme's scope with no
+ * declaration for it. A nested island of that other theme then inherits from its
+ * themed ancestor, not from `:root`: a literal the ancestor declared, or an alias
+ * the ancestor already substituted.
  *
  * `--cinder-code-block-background` is the case this exists for: it is overridden
  * only in `dark.tokens.json`, so a `[data-theme='light']` island inside a dark
