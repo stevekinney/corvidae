@@ -31,7 +31,8 @@ const SIDE_NAVIGATION_GROUP_CSS_PATH = new URL(
 
 function extractRuleBlock(css: string, selector: string): string {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const selectorPattern = new RegExp(`^${escapedSelector}\\s*\\{`, 'm');
+  // The selector has to start its rule, not end the selector list of a rule that names others.
+  const selectorPattern = new RegExp(`(?<!,\\n)^${escapedSelector}\\s*\\{`, 'm');
   const selectorMatch = selectorPattern.exec(css);
   if (!selectorMatch) throw new Error(`Missing ${selector} rule`);
 
@@ -57,58 +58,33 @@ function expectDeclarations(block: string, declarations: Record<string, string>)
 }
 
 describe('scoped theme tokens', () => {
-  test('data-theme dark and light scopes pin core semantic tokens locally', async () => {
+  test('every themed token is declared once, for :root and both data-theme scopes together', async () => {
     const css = await readFile(TOKENS_BASE_PATH, 'utf8');
-    const darkBlock = extractRuleBlock(css, "[data-theme='dark']");
-    const lightBlock = extractRuleBlock(css, "[data-theme='light']");
+    const root = extractRuleBlock(css, ':root');
+    const themed = extractRuleBlock(css, ":root,\n[data-theme='dark'],\n[data-theme='light']");
 
-    expect(darkBlock).toContain(
-      '--cinder-shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.35), 0 1px 1px oklch(0% 0 0 / 0.25);',
-    );
-    expect(darkBlock).toContain(
-      '--cinder-shadow-md: 0 4px 6px -1px oklch(0% 0 0 / 0.4), 0 2px 4px -2px oklch(0% 0 0 / 0.28);',
-    );
-    expect(darkBlock).toContain(
-      '--cinder-shadow-lg: 0 10px 15px -3px oklch(0% 0 0 / 0.45), 0 4px 6px -4px oklch(0% 0 0 / 0.32);',
-    );
-    expect(darkBlock).toContain(
-      '--cinder-shadow-overlay:\n    0 10px 15px -3px oklch(0% 0 0 / 0.45), 0 4px 6px -4px oklch(0% 0 0 / 0.32);',
-    );
-
-    expectDeclarations(darkBlock, {
-      'color-scheme': 'dark',
-      '--cinder-surface-canvas': 'oklch(14.5% 0.022 265)',
+    // `light-dark()` in a custom property travels as text and reads the `color-scheme` where it is
+    // used, so a scope needs only its own `color-scheme` to pick the arm. Each scope still
+    // redeclares the tokens, so a value an ancestor replaced never reaches it.
+    expectDeclarations(themed, {
+      '--cinder-surface-canvas': 'light-dark(oklch(100% 0 255), oklch(14.5% 0.022 265))',
       '--cinder-accent-solid-hover': 'oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)',
-      '--cinder-accent-solid-active': 'oklch(from var(--cinder-accent-solid) calc(l - 0.15) c h)',
-      '--cinder-accent-solid-active-on-fill':
-        'oklch(from var(--cinder-accent-solid) calc(l - 0.11) c h)',
       '--cinder-accent-text-hover': 'oklch(from var(--cinder-accent-text) calc(l - 0.08) c h)',
       '--cinder-ring-offset-color': 'var(--cinder-surface-raised)',
     });
-
-    expect(lightBlock).toContain(
-      '--cinder-shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.1), 0 1px 1px oklch(0% 0 0 / 0.06);',
-    );
-    expect(lightBlock).toContain(
-      '--cinder-shadow-md: 0 4px 6px -1px oklch(0% 0 0 / 0.12), 0 2px 4px -2px oklch(0% 0 0 / 0.1);',
-    );
-    expect(lightBlock).toContain(
-      '--cinder-shadow-lg: 0 10px 15px -3px oklch(0% 0 0 / 0.14), 0 4px 6px -4px oklch(0% 0 0 / 0.12);',
-    );
-    expect(lightBlock).toContain(
-      '--cinder-shadow-overlay:\n    0 10px 15px -3px oklch(0% 0 0 / 0.14), 0 4px 6px -4px oklch(0% 0 0 / 0.12);',
-    );
-
-    expectDeclarations(lightBlock, {
-      'color-scheme': 'light',
-      '--cinder-surface-canvas': 'oklch(100% 0 255)',
-      '--cinder-accent-solid-hover': 'oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)',
-      '--cinder-accent-solid-active': 'oklch(from var(--cinder-accent-solid) calc(l - 0.15) c h)',
-      '--cinder-accent-solid-active-on-fill':
-        'oklch(from var(--cinder-accent-solid) calc(l - 0.11) c h)',
-      '--cinder-accent-text-hover': 'oklch(from var(--cinder-accent-text) calc(l - 0.08) c h)',
-      '--cinder-ring-offset-color': 'var(--cinder-surface-raised)',
-    });
+    expect(themed).toContain('0 1px 2px light-dark(oklch(0% 0 0 / 0.1), oklch(0% 0 0 / 0.35)),');
+    // A copy per theme shipped 20 KB of repeats and let the copies drift from `:root`.
+    for (const theme of ['dark', 'light']) {
+      const scope = extractRuleBlock(css, `[data-theme='${theme}']`);
+      expectDeclarations(scope, { 'color-scheme': theme });
+      expect(scope).not.toContain('--cinder-');
+    }
+    const names = (block: string) =>
+      [...block.matchAll(/^\s*(--cinder-[\w-]+):/gm)].map((match) => match[1]!);
+    expect(names(themed).length).toBeGreaterThan(100);
+    expect(names(root).filter((name) => names(themed).includes(name))).toEqual([]);
+    // A color that names a theme's arm belongs to the shared block, or no scope would reset it.
+    expect(root).not.toContain('light-dark(');
   });
 
   test('Sidebar and Drawer surfaces use scoped semantic tokens', async () => {
@@ -192,161 +168,5 @@ describe('scoped theme tokens', () => {
       transition: 'none !important',
       'scroll-behavior': 'auto !important',
     });
-  });
-
-  /**
-   * The scoped blocks must AGREE with the `light-dark()` declarations they mirror.
-   *
-   * The assertions above pin each block's literals independently, which cannot see
-   * divergence: a token retuned in the `:root` `light-dark()` declaration while its
-   * `[data-theme='light']` twin is left behind satisfies both sets of literals, and
-   * every consumer using an explicitly scoped theme silently keeps the old value.
-   * That is exactly what happened during the 2026-08-05 surface retune — the whole
-   * light ramp was updated at `:root` and the scoped block still carried the
-   * previous ramp.
-   *
-   * This derives the expectation instead of restating it: for every token declared
-   * as `light-dark(<light>, <dark>)` at `:root` that the scoped blocks also declare,
-   * the light block must carry the LIGHT arm and the dark block the DARK arm.
-   *
-   * Arms are read by paren-depth scan, not by a value-shaped regex, so this covers
-   * EVERY arm form actually used — `oklch(...)`, `var(...)` (e.g.
-   * `--cinder-surface-inverse`), `transparent` (`--cinder-border-inverse`), and
-   * nested `color-mix(...)` (the interaction states). An earlier version matched
-   * only `light-dark(oklch(...), oklch(...))` and silently skipped the rest while
-   * this comment claimed general coverage — the same overclaiming-comment failure
-   * that let the scoped ramp drift in the first place. The coverage floor below
-   * exists so the guard cannot quietly decay back into checking almost nothing.
-   */
-  test('scoped blocks match the light-dark() arms they mirror', async () => {
-    const css = await readFile(TOKENS_BASE_PATH, 'utf8');
-    const rootBlock = extractRuleBlock(css, ':root');
-    const darkBlock = extractRuleBlock(css, "[data-theme='dark']");
-    const lightBlock = extractRuleBlock(css, "[data-theme='light']");
-
-    /** Compare values structurally, so line breaks and padding never matter. */
-    const normalize = (value: string): string =>
-      value
-        .replace(/\s+/g, ' ')
-        .replace(/\(\s+/g, '(')
-        .replace(/\s+\)/g, ')')
-        .replace(/\s*,\s*/g, ',')
-        .trim();
-
-    /**
-     * Every `--cinder-*: <value>;` in a block, keyed by token. Scans on paren depth
-     * so a multi-line `color-mix(...)` or nested `light-dark(...)` is captured whole
-     * rather than truncated at the first `)`.
-     */
-    function declarationsIn(block: string): Map<string, string> {
-      const declarations = new Map<string, string>();
-      const tokenPattern = /(--cinder-[\w-]+)\s*:/g;
-      for (const match of block.matchAll(tokenPattern)) {
-        const valueStart = match.index + match[0].length;
-        let depth = 0;
-        let end = valueStart;
-        for (; end < block.length; end += 1) {
-          const character = block[end];
-          if (character === '(') depth += 1;
-          else if (character === ')') depth -= 1;
-          else if (character === ';' && depth === 0) break;
-        }
-        declarations.set(match[1] as string, normalize(block.slice(valueStart, end)));
-      }
-      return declarations;
-    }
-
-    /** Split a `light-dark(a, b)` value into its two top-level arms. */
-    function lightDarkArms(value: string): { light: string; dark: string } | null {
-      if (!value.startsWith('light-dark(')) return null;
-      const body = value.slice('light-dark('.length, -1);
-      let depth = 0;
-      for (let index = 0; index < body.length; index += 1) {
-        const character = body[index];
-        if (character === '(') depth += 1;
-        else if (character === ')') depth -= 1;
-        else if (character === ',' && depth === 0) {
-          return {
-            light: normalize(body.slice(0, index)),
-            dark: normalize(body.slice(index + 1)),
-          };
-        }
-      }
-      return null;
-    }
-
-    const rootDeclarations = declarationsIn(rootBlock);
-    const lightDeclarations = declarationsIn(lightBlock);
-    const darkDeclarations = declarationsIn(darkBlock);
-
-    const mismatches: string[] = [];
-    let compared = 0;
-
-    for (const [token, rootValue] of rootDeclarations) {
-      const arms = lightDarkArms(rootValue);
-      if (!arms) continue;
-
-      const scopedLight = lightDeclarations.get(token);
-      if (scopedLight !== undefined) {
-        compared += 1;
-        if (scopedLight !== arms.light && scopedLight !== rootValue) {
-          mismatches.push(`light ${token}: scoped "${scopedLight}" vs :root "${arms.light}"`);
-        }
-      }
-
-      const scopedDark = darkDeclarations.get(token);
-      if (scopedDark !== undefined) {
-        compared += 1;
-        if (scopedDark !== arms.dark && scopedDark !== rootValue) {
-          mismatches.push(`dark ${token}: scoped "${scopedDark}" vs :root "${arms.dark}"`);
-        }
-      }
-    }
-
-    expect(mismatches).toEqual([]);
-
-    /**
-     * The comparison above only inspects a token when the scoped block DECLARES
-     * it (`scopedLight !== undefined`), so a token overridden in exactly one
-     * theme was invisible to it -- and that absence is itself the bug. Custom
-     * properties inherit as COMPUTED values, so the missing block does not fall
-     * back to the `:root` `light-dark()` declaration; a nested island of that
-     * theme inherits whatever arm its themed ancestor already substituted.
-     *
-     * `--cinder-code-block-background` is why this exists: overridden only in
-     * `dark.tokens.json`, it left a `[data-theme='light']` island inside a dark
-     * ancestor sitting on the dark `surface-inset` ground while Shiki painted
-     * github-light token colors over it -- the AA failure that token's own
-     * description warns about.
-     *
-     * The two blocks must therefore declare the SAME set of custom properties.
-     * Values legitimately differ per arm; presence must not.
-     */
-    const lightKeys = [...lightDeclarations.keys()].toSorted();
-    const darkKeys = [...darkDeclarations.keys()].toSorted();
-    expect({
-      declaredOnlyInLight: lightKeys.filter((token) => !darkDeclarations.has(token)),
-      declaredOnlyInDark: darkKeys.filter((token) => !lightDeclarations.has(token)),
-    }).toEqual({ declaredOnlyInLight: [], declaredOnlyInDark: [] });
-
-    // The surface ramp is the family this guard exists for — assert it is genuinely
-    // in scope rather than trusting the scan.
-    for (const token of [
-      '--cinder-surface-canvas',
-      '--cinder-surface',
-      '--cinder-surface-inset',
-      '--cinder-surface-raised',
-      '--cinder-surface-hover',
-      '--cinder-surface-upcoming-marker',
-    ]) {
-      expect(
-        lightDarkArms(rootDeclarations.get(token) ?? ''),
-        `${token} must be in scope`,
-      ).not.toBe(null);
-    }
-
-    // Coverage floor. A parser change that stops matching most tokens would
-    // otherwise leave this test passing vacuously.
-    expect(compared).toBeGreaterThanOrEqual(60);
   });
 });

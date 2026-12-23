@@ -205,7 +205,7 @@ describe('border-on-surface contrast', () => {
     // The CSS comes from `cssRecipe` and the resolved artifacts come from
     // `$value`. The generator now materializes the second from the first, so
     // this pins the end result: the border every gate above measured is the
-    // border the stylesheet ships, in every block. COR-2308 gives the dark arm
+    // border the stylesheet ships, in every theme. COR-2308 gives the dark arm
     // its own structural steps (8% and 12% of a white ink), so a tier whose
     // arms differ is a `light-dark()` of the two recipes at `:root`.
     const tierProperties = {
@@ -216,8 +216,8 @@ describe('border-on-surface contrast', () => {
       '--cinder-border-control-hover': borderControlHover,
       '--cinder-border-contrast-hover': borderContrastHover,
     } as const;
-    // The two control tiers are declared a fourth time, as aliases of the contrast tiers, in the
-    // `prefers-contrast: more` block that follows the theme blocks.
+    // The two control tiers are declared a second time, as aliases of the contrast tiers, in the
+    // `prefers-contrast: more` block that follows the shared themed block.
     const highContrastAlias: Readonly<Record<string, string>> = {
       '--cinder-border-control': 'var(--cinder-border-contrast)',
       '--cinder-border-control-hover': 'var(--cinder-border-contrast-hover)',
@@ -231,15 +231,13 @@ describe('border-on-surface contrast', () => {
       const alias = highContrastAlias[property];
       expect(
         declarations.length,
-        `${property} should be declared at :root and in both [data-theme] blocks`,
-      ).toBe(alias === undefined ? 3 : 4);
-      const [rootDeclaration, darkDeclaration, lightDeclaration, aliasDeclaration] = declarations;
+        `${property} should be declared once, for :root and both [data-theme] scopes`,
+      ).toBe(alias === undefined ? 1 : 2);
+      const [rootDeclaration, aliasDeclaration] = declarations;
       expect(aliasDeclaration, `${property} under prefers-contrast: more`).toBe(alias);
       expect(rootDeclaration, `${property} :root recipe`).toBe(
         lightRecipe === darkRecipe ? lightRecipe : `light-dark( ${lightRecipe}, ${darkRecipe} )`,
       );
-      expect(darkDeclaration, `${property} dark recipe`).toBe(darkRecipe);
-      expect(lightDeclaration, `${property} light recipe`).toBe(lightRecipe);
     }
   });
 
@@ -315,16 +313,12 @@ describe('border-on-surface contrast', () => {
   it('the contrast tier is the ink step in the light arm and the opaque literal in the dark arm', () => {
     // `--cinder-border-contrast` is the one tier whose arms differ in kind: light is the ink at 52%
     // transparency (about oklch(66% .006 255) over white), dark is the opaque oklch(56% .05 248).
-    const [rootDeclaration, ...blockDeclarations] = readAllTokenValues(
-      css,
-      '--cinder-border-contrast',
-    );
+    const declarations = readAllTokenValues(css, '--cinder-border-contrast');
     const lightRecipe = `color-mix(in oklch, var(--cinder-border-ink), transparent ${Math.round((1 - borderContrast.light.alpha) * 100)}%)`;
     const darkLiteral = 'oklch(64% 0.03 265)';
-    expect(rootDeclaration?.replace(/\s+/g, ' ')).toBe(
+    expect(declarations.map((declaration) => declaration.replace(/\s+/g, ' '))).toEqual([
       `light-dark( ${lightRecipe}, ${darkLiteral} )`,
-    );
-    expect(blockDeclarations.sort()).toEqual([darkLiteral, lightRecipe].sort());
+    ]);
     expect(borderContrast.dark.alpha).toBe(1);
   });
 
