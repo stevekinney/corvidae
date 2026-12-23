@@ -220,8 +220,6 @@ export type ChartSharedProps<TSeries = ChartCartesianSeries, TPoint = PlacedPoin
   tooltip?: boolean | Snippet<[ChartTarget]>;
   /** Per-series renderer override. The chart retains scales, guides, focus, and data-table semantics. */
   mark?: Snippet<[ChartMarkContext<TSeries, TPoint>]>;
-  /** Lines at fixed values or x positions, listed in the data table with their labels. */
-  referenceLines?: ChartReferenceLine[];
   /** Custom class applied to the root element. */
   class?: string;
   empty?: Snippet;
@@ -299,6 +297,7 @@ export type ChartCartesianSchemaSeries = {
   /** @schemaObject */
   data: ChartSchemaPoint[];
   color?: string;
+  lineStyle?: ChartLineStyle;
 };
 
 export type BarChartSchemaDatum = Record<string, ChartJsonValue>;

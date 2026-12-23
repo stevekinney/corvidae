@@ -75,6 +75,9 @@
 @import '@lostgradient/chart/components/_internal/chart-data-table.css';
 @import '@lostgradient/chart/components/_chart-state/chart-state.css';
 @import '@lostgradient/chart/components/_internal/chart-tooltip.css';
+@import '@lostgradient/chart/components/_internal/chart-annotations.css';
+@import '@lostgradient/chart/components/_internal/chart-end-labels.css';
+@import '@lostgradient/chart/components/_internal/chart-scrubber.css';
 @import '@lostgradient/chart/components/area-chart/area-chart.css';
 @import '@lostgradient/avatar/components/avatar/avatar.css';
 @import '@lostgradient/image/components/image/image.css';

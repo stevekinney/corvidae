@@ -22,4 +22,12 @@
   .cinder-chart-tooltip span {
     display: block;
   }
+
+  .cinder-chart-tooltip__entry i {
+    display: inline-block;
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    margin-inline-end: var(--cinder-space-1);
+    border-radius: var(--cinder-radius-full);
+  }
 }

@@ -302,13 +302,21 @@
             {/if}
             {#each series as item (item.id)}
               {#if !hiddenSeriesIds.includes(item.id)}
-                <g clip-path={clipId ? `url(#${clipId})` : undefined}>
+                {#if clipId}
+                  <g clip-path={`url(#${clipId})`}
+                    >{@render mark({
+                      series: item,
+                      points: barsBySeriesId.get(item.id) ?? [],
+                      geometry: model.geometry,
+                    })}</g
+                  >
+                {:else}
                   {@render mark({
                     series: item,
                     points: barsBySeriesId.get(item.id) ?? [],
                     geometry: model.geometry,
                   })}
-                </g>
+                {/if}
               {/if}
             {/each}
           {:else}

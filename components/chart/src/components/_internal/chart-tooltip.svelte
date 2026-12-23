@@ -2,7 +2,7 @@
   import { default as Popover } from '@lostgradient/popover/components/popover/index.ts';
   import type { Snippet } from 'svelte';
 
-  import type { ChartGeometry, ChartTarget } from '../chart.types.ts';
+  import type { ChartGeometry, ChartScrubReadout, ChartTarget } from '../chart.types.ts';
   import './chart-tooltip.css';
 
   let {
@@ -12,11 +12,12 @@
     content,
     placement,
     targets,
+    readout,
   }: {
     id: string;
     target?: ChartTarget | undefined;
     geometry: ChartGeometry;
-    content?: boolean | Snippet<[ChartTarget]> | undefined;
+    content?: boolean | Snippet<[ChartTarget]> | Snippet<[ChartScrubReadout]> | undefined;
     /**
      * Where the readout opens relative to its point. Left unset it opens above the point. Near a
      * plot edge it moves beside the point, on the plot side, so the card never spills over the
@@ -28,6 +29,11 @@
      * series is not on, so the card does not hide the line running into and out of the point.
      */
     targets?: readonly ChartTarget[] | undefined;
+    /**
+     * Every series at one x, in `scrub` mode, in place of `target`. The card opens beside the
+     * crosshair at `x`, toward the wider side of the plot.
+     */
+    readout?: (ChartScrubReadout & { x: number }) | undefined;
   } = $props();
 
   // Half the readout's usual width, in pixels: a point closer to a plot edge than this would have
@@ -48,6 +54,7 @@
   });
 
   const resolvedPlacement = $derived.by(() => {
+    if (readout) return readout.x < geometry.plotWidth / 2 ? 'right' : 'left';
     const side = placement ?? 'top';
     const x = target?.x;
     if (x === undefined || geometry.plotWidth <= 0) return side;
@@ -78,16 +85,24 @@
 
   let anchorElement = $state<HTMLSpanElement | null>(null);
   const outsideClickIgnoreRefs = [() => anchorElement?.ownerDocument.body ?? null];
-  const customContent = $derived(typeof content === 'function' ? content : undefined);
-  const open = $derived(Boolean(anchorElement && target && content));
+  // The chart's `interactionMode` decides which of the two snippet shapes it was given.
+  const customContent = $derived(
+    typeof content === 'function' ? (content as Snippet<[ChartTarget]>) : undefined,
+  );
+  const readoutContent = $derived(
+    typeof content === 'function' ? (content as Snippet<[ChartScrubReadout]>) : undefined,
+  );
+  const open = $derived(Boolean(anchorElement && (target || readout) && content));
+  const anchorX = $derived(readout?.x ?? target?.x ?? 0);
+  const anchorY = $derived(readout ? geometry.plotHeight / 2 : (target?.y ?? 0));
 </script>
 
 <span
   bind:this={anchorElement}
   class="cinder-chart-tooltip-anchor"
   aria-hidden="true"
-  style:left={`${geometry.marginLeft + (target?.x ?? 0)}px`}
-  style:top={`${geometry.marginTop + (target?.y ?? 0)}px`}
+  style:left={`${geometry.marginLeft + anchorX}px`}
+  style:top={`${geometry.marginTop + anchorY}px`}
 ></span>
 
 <!-- This non-interactive tooltip stays controlled by the chart's active target. -->
@@ -106,7 +121,20 @@
   widthMode="content"
 >
   {#snippet children()}
-    {#if target}
+    {#if readout}
+      <div {id} role="tooltip" class="cinder-chart-tooltip">
+        {#if readoutContent}
+          {@render readoutContent({ xLabel: readout.xLabel, entries: readout.entries })}
+        {:else}
+          <strong>{readout.xLabel}</strong>
+          {#each readout.entries as entry (entry.seriesId)}
+            <span class="cinder-chart-tooltip__entry" data-cinder-series={entry.seriesId}>
+              <i style:background={entry.color} aria-hidden="true"></i>{entry.label}: {entry.valueText}
+            </span>
+          {/each}
+        {/if}
+      </div>
+    {:else if target}
       <div {id} role="tooltip" class="cinder-chart-tooltip">
         {#if customContent}
           {@render customContent(target)}

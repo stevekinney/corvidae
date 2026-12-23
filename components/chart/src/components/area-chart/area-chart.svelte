@@ -4,6 +4,9 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { PLOT_CLIP_BLEED } from '../../_internal/chart/chart-axis-range.ts';
+  import { ChartScrub } from '../../_internal/chart/chart-scrub.svelte.ts';
   import {
     assertValidNonNegativeInteger,
     chartPaletteColor,
@@ -21,8 +24,11 @@
     createPointFocusRingGeometry,
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
+  import { lineStyleDash } from '../../_internal/chart/chart-line-style.ts';
+  import ChartAnnotations from '../_internal/chart-annotations.svelte';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
+  import ChartScrubber from '../_internal/chart-scrubber.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { AreaChartProps } from './area-chart.types.ts';
@@ -45,6 +51,11 @@
     theme,
     tooltip = false,
     mark,
+    referenceLines,
+    markers,
+    interactionMode = 'point',
+    selectedX = $bindable(),
+    onSelectedXChange,
     class: customClassName,
     empty,
     loadingContent,
@@ -92,14 +103,47 @@
       measureText,
       measurementElement: rootElement,
       measurementVersion,
+      referenceLines,
+      markers,
     }),
   );
-  const keyboardEnabled = $derived(
-    model.targets.length > 0 && model.targets.length <= maximumInteractivePoints,
+  const dashBySeriesId = $derived(
+    new Map(
+      series.flatMap((item) =>
+        item.lineStyle ? [[item.id, lineStyleDash(item.lineStyle)] as const] : [],
+      ),
+    ),
   );
+  const scrubbing = $derived(interactionMode === 'scrub');
+  const scrub = new ChartScrub(() => ({
+    model,
+    series,
+    hiddenSeriesIds,
+    xAxis,
+    yAxis,
+    selectedX,
+    select: (value) => {
+      selectedX = value;
+      onSelectedXChange?.(value);
+    },
+  }));
+  const keyboardEnabled = $derived(
+    !scrubbing && model.targets.length > 0 && model.targets.length <= maximumInteractivePoints,
+  );
+  const clipId = $derived(model.clipped ? chartResourceId(rootId, 'clip', 'plot') : undefined);
+  const clipPath = $derived(clipId ? `url(#${clipId})` : undefined);
+  const warnings = $derived.by(() => {
+    if (loading || model.empty) return '';
+    const selection = scrubbing ? scrub.selectionWarning : undefined;
+    return [...model.annotations.warnings, ...(selection ? [selection] : [])].join('\n');
+  });
+  $effect(() => {
+    if (!warnings) return;
+    for (const warning of warnings.split('\n')) devWarn(`[cinder/area-chart] ${warning}`);
+  });
   const hasDataTable = $derived(dataTableVisibility !== 'hidden');
   const guidanceId = $derived(
-    !keyboardEnabled && hasDataTable && model.targets.length > 0
+    !scrubbing && !keyboardEnabled && hasDataTable && model.targets.length > 0
       ? `${rootId}-table-guidance`
       : undefined,
   );
@@ -237,6 +281,16 @@
       {#if !loading && !model.empty}
         <title id="{rootId}-svg-title">{label}</title>
         <g transform={`translate(${model.geometry.marginLeft}, ${model.geometry.marginTop})`}>
+          {#if clipId}
+            <clipPath id={clipId}>
+              <rect
+                x={-PLOT_CLIP_BLEED}
+                y={-PLOT_CLIP_BLEED}
+                width={model.geometry.plotWidth + PLOT_CLIP_BLEED * 2}
+                height={model.geometry.plotHeight + PLOT_CLIP_BLEED * 2}
+              />
+            </clipPath>
+          {/if}
           {#each model.yTicks as tick, index (tick)}
             {const tickY = $derived(
               model.geometry.plotHeight -
@@ -277,9 +331,11 @@
               transform={xAxis?.tickLabelRotation
                 ? `rotate(${xAxis.tickLabelRotation} ${tick.x} ${model.geometry.plotHeight + 20})`
                 : undefined}
-              text-anchor={tickIndex === 0 && model.xTicks.length > 1
+              text-anchor={tickIndex === 0 && model.xTicks.length > 1 && tick.x <= 0.5
                 ? 'start'
-                : tickIndex === model.xTicks.length - 1 && model.xTicks.length > 1
+                : tickIndex === model.xTicks.length - 1 &&
+                    model.xTicks.length > 1 &&
+                    tick.x >= model.geometry.plotWidth - 0.5
                   ? 'end'
                   : 'middle'}>{tick.label}</text
             >
@@ -323,11 +379,21 @@
                   series.find((candidate) => candidate.id === item.id),
                 )}
                 {#if sourceSeries}
-                  {@render mark({
-                    series: sourceSeries,
-                    points: item.points,
-                    geometry: model.geometry,
-                  })}
+                  {#if clipPath}
+                    <g clip-path={clipPath}
+                      >{@render mark({
+                        series: sourceSeries,
+                        points: item.points,
+                        geometry: model.geometry,
+                      })}</g
+                    >
+                  {:else}
+                    {@render mark({
+                      series: sourceSeries,
+                      points: item.points,
+                      geometry: model.geometry,
+                    })}
+                  {/if}
                 {/if}
               {/if}
             {/each}
@@ -340,6 +406,7 @@
                   class="cinder-area-chart__area"
                   d={item.areaPath}
                   fill={`url(#${chartResourceId(rootId, 'gradient', item.id)})`}
+                  clip-path={clipPath}
                   aria-hidden="true"
                   data-cinder-series={item.id}
                 />
@@ -351,6 +418,8 @@
                   class="cinder-area-chart__line"
                   d={item.path}
                   stroke={item.color}
+                  stroke-dasharray={dashBySeriesId.get(item.id)}
+                  clip-path={clipPath}
                   aria-hidden="true"
                   data-cinder-series={item.id}
                 />
@@ -368,7 +437,14 @@
               aria-hidden="true"
             />
           {/if}
-          {#if model.targets.length > 0}
+          {#if model.annotations.referenceLines.length > 0 || model.annotations.markers.length > 0}
+            <ChartAnnotations annotations={model.annotations} geometry={model.geometry} />
+          {/if}
+          {#if scrubbing}
+            {#if scrub.positions.length > 0}
+              <ChartScrubber {scrub} geometry={model.geometry} {label} />
+            {/if}
+          {:else if model.targets.length > 0}
             <rect
               class="cinder-area-chart__hit-surface"
               role="presentation"
@@ -467,7 +543,8 @@
     {#if tooltip}
       <ChartTooltip
         id={`${rootId}-tooltip`}
-        target={interaction.activeTarget}
+        target={scrubbing ? undefined : interaction.activeTarget}
+        readout={scrubbing ? scrub.readout : undefined}
         geometry={model.geometry}
         targets={model.targets}
         content={tooltip}
@@ -482,14 +559,21 @@
       caption={formatDataTableCaption(
         dataTableCaption ?? label,
         model.tableRows.length,
-        model.targets.length,
+        model.dataPointCount,
       )}
       headers={['Series', xAxis?.label ?? 'Category', 'Value']}
-      rows={model.tableRows.map((row) => ({
-        id: row.id,
-        header: row.seriesLabel,
-        cells: [row.xLabel, row.valueLabel],
-      }))}
+      rows={[
+        ...model.tableRows.map((row) => ({
+          id: row.id,
+          header: row.seriesLabel,
+          cells: [row.xLabel, row.valueLabel],
+        })),
+        ...model.annotations.rows.map((row) => ({
+          id: row.id,
+          header: row.header,
+          cells: [row.xLabel, row.valueLabel],
+        })),
+      ]}
       visibilityClass={dataTableClass(dataTableVisibility)}
       describedBy={guidanceId}
     />

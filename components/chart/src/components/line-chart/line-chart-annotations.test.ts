@@ -1,0 +1,330 @@
+/// <reference lib="dom" />
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+
+setupHappyDom();
+
+class TestResizeObserver {
+  observe(): void {}
+  disconnect(): void {}
+}
+
+const originalResizeObserver = globalThis.ResizeObserver;
+globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
+afterAll(() => {
+  globalThis.ResizeObserver = originalResizeObserver;
+});
+
+const { cleanup, render } = await import('@testing-library/svelte');
+const { default: LineChart } = await import('./line-chart.svelte');
+const { default: AreaChart } = await import('../area-chart/area-chart.svelte');
+
+afterEach(() => cleanup());
+
+const series = [
+  {
+    id: 'spend',
+    label: 'Spend',
+    data: [
+      { x: 'Jan', y: 20 },
+      { x: 'Feb', y: 45 },
+      { x: 'Mar', y: 90 },
+    ],
+  },
+  {
+    id: 'budget',
+    label: 'Budget',
+    data: [
+      { x: 'Jan', y: 30 },
+      { x: 'Feb', y: 40 },
+      { x: 'Mar', y: 50 },
+    ],
+  },
+];
+
+const numericSeries = [
+  {
+    id: 'speed',
+    label: 'Speed',
+    data: [0, 1, 2, 3, 4].map((x) => ({ x, y: x * 10 })),
+  },
+];
+
+const tableText = (container: HTMLElement) =>
+  [...container.querySelectorAll('tbody tr')].map((row) =>
+    [...row.children].map((cell) => cell.textContent?.trim()),
+  );
+
+const lines = (container: HTMLElement) => [
+  ...container.querySelectorAll('.cinder-chart-annotations__reference-line'),
+];
+
+const labels = (container: HTMLElement) =>
+  [...container.querySelectorAll('.cinder-chart-annotations__label')].map(
+    (label) => label.textContent,
+  );
+
+function warnings(run: () => void): string[] {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    run();
+    return warn.mock.calls.map((call) => String(call[0]));
+  } finally {
+    warn.mockRestore();
+  }
+}
+
+for (const [name, Chart] of [
+  ['LineChart', LineChart],
+  ['AreaChart', AreaChart],
+] as const) {
+  describe(`${name} reference lines and markers`, () => {
+    test('draws a line on each axis and names both in the table', () => {
+      const { container } = render(Chart, {
+        label: 'Spending',
+        series,
+        referenceLines: [
+          { axis: 'y', value: 60, label: 'Ceiling', lineStyle: 'dashed' },
+          { axis: 'x', value: 'Feb', label: 'Price change', lineStyle: 'solid' },
+        ],
+      });
+
+      const [ceiling, change] = lines(container);
+      expect(ceiling?.getAttribute('y1')).toBe(ceiling?.getAttribute('y2') ?? '');
+      expect(ceiling?.getAttribute('stroke-dasharray')).toBe('10 4');
+      expect(change?.getAttribute('x1')).toBe(change?.getAttribute('x2') ?? '');
+      expect(change?.hasAttribute('stroke-dasharray')).toBe(false);
+      expect(labels(container)).toEqual(['Ceiling', 'Price change']);
+      expect(tableText(container).slice(-2)).toEqual([
+        ['Reference line: Ceiling', '', '60'],
+        ['Reference line: Price change', 'Feb', ''],
+      ]);
+    });
+
+    test('draws a diamond at a marker and lists it with its value', () => {
+      const { container } = render(Chart, {
+        label: 'Spending',
+        series,
+        markers: [{ seriesId: 'spend', x: 'Mar', label: 'Crossover' }],
+      });
+
+      expect(container.querySelectorAll('.cinder-chart-annotations__marker')).toHaveLength(1);
+      expect(labels(container)).toEqual(['Crossover']);
+      expect(tableText(container).at(-1)).toEqual(['Marker: Crossover (Spend)', 'Mar', '90']);
+    });
+
+    test('skips a marker whose series or x is not in the data, and warns for each', () => {
+      let container!: HTMLElement;
+      const messages = warnings(() => {
+        container = render(Chart, {
+          label: 'Spending',
+          series,
+          markers: [
+            { seriesId: 'nobody', x: 'Mar', label: 'Unknown series' },
+            { seriesId: 'spend', x: 'Dec', label: 'Unknown x' },
+          ],
+        }).container;
+      });
+
+      expect(container.querySelector('.cinder-chart-annotations__marker')).toBeNull();
+      expect(messages).toHaveLength(2);
+      expect(messages[0]).toContain('there is no series "nobody"');
+      expect(messages[1]).toContain('series "spend" has no value at its x');
+    });
+
+    test('widens an automatic value range to hold a line above the data', () => {
+      const { container } = render(Chart, {
+        label: 'Spending',
+        series,
+        referenceLines: [{ axis: 'y', value: 200, label: 'Ceiling', lineStyle: 'dashed' }],
+      });
+
+      const ticks = [...container.querySelectorAll('text')].map((text) => text.textContent);
+      expect(ticks).toContain('200');
+      expect(Number(lines(container)[0]?.getAttribute('y1'))).toBeGreaterThanOrEqual(0);
+    });
+
+    test('a set limit wins over a line outside it, which is not drawn and warns', () => {
+      let container!: HTMLElement;
+      const messages = warnings(() => {
+        container = render(Chart, {
+          label: 'Spending',
+          series,
+          yAxis: { maximum: 100 },
+          referenceLines: [{ axis: 'y', value: 200, label: 'Ceiling', lineStyle: 'dashed' }],
+        }).container;
+      });
+
+      expect(lines(container)).toHaveLength(0);
+      expect(messages[0]).toContain('outside the y axis range');
+      expect(tableText(container).at(-1)).toEqual(['Reference line: Ceiling', '', '200']);
+    });
+
+    test('matches an ISO string from JSON to a date x', () => {
+      const dated = [
+        {
+          id: 'spend',
+          label: 'Spend',
+          data: [1, 2, 3].map((day) => ({ x: new Date(Date.UTC(2026, 0, day)), y: day })),
+        },
+      ];
+      const annotations = JSON.parse(
+        JSON.stringify({
+          referenceLines: [
+            { axis: 'x', value: new Date(Date.UTC(2026, 0, 2)), label: 'Ship', lineStyle: 'solid' },
+          ],
+          markers: [{ seriesId: 'spend', x: new Date(Date.UTC(2026, 0, 3)), label: 'Peak' }],
+        }),
+      );
+      const { container } = render(Chart, { label: 'Spending', series: dated, ...annotations });
+
+      expect(lines(container)).toHaveLength(1);
+      expect(container.querySelectorAll('.cinder-chart-annotations__marker')).toHaveLength(1);
+    });
+  });
+
+  describe(`${name} axis ranges`, () => {
+    test('uses the limits exactly and clips the marks to the plot', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        yAxis: { minimum: 3, maximum: 33 },
+      });
+
+      // Value-axis labels sit left of the plot.
+      const ticks = [...container.querySelectorAll('text[x="-8"]')].map((text) => text.textContent);
+      expect(ticks).not.toContain('0');
+      expect(ticks).not.toContain('40');
+      const clip = container.querySelector('clipPath');
+      expect(clip).not.toBeNull();
+      expect(container.querySelector('[class$="__line"]')?.getAttribute('clip-path')).toBe(
+        `url(#${clip?.id})`,
+      );
+    });
+
+    test('puts a value at the maximum on the top edge and one at the minimum on the bottom', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        yAxis: { minimum: 10, maximum: 33 },
+        xAxis: { maximum: 3 },
+      });
+      const height = Number(container.querySelector('clipPath rect')?.getAttribute('height')) - 4;
+      const target = (name: string) =>
+        container.querySelector(`[role="img"][aria-label="${name}"]`)?.getAttribute('cy');
+
+      expect(Number(target('Speed, 1, 10'))).toBeCloseTo(height);
+      expect(Number(target('Speed, 3, 30'))).toBeCloseTo((height * 3) / 23);
+    });
+
+    test('drops focus targets outside the plot and keeps their rows', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        xAxis: { minimum: 1, maximum: 3 },
+      });
+
+      const names = [...container.querySelectorAll('[role="img"][tabindex="0"]')].map((target) =>
+        target.getAttribute('aria-label'),
+      );
+      expect(names).toEqual(['Speed, 1, 10', 'Speed, 2, 20', 'Speed, 3, 30']);
+      expect(tableText(container)).toHaveLength(5);
+      expect(container.querySelector('table caption')?.textContent).toBe('Speed');
+    });
+
+    test('keeps the table and no empty state when every point is outside', () => {
+      const { container, queryByText } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        yAxis: { minimum: 500 },
+      });
+
+      expect(queryByText('No chart data')).toBeNull();
+      expect(container.querySelector('[role="img"][tabindex="0"]')).toBeNull();
+      expect(tableText(container)).toHaveLength(5);
+    });
+
+    test.each([
+      [{ xAxis: { minimum: Number.NaN } }, 'axis=xAxis'],
+      [{ yAxis: { maximum: Number.POSITIVE_INFINITY } }, 'axis=yAxis'],
+      [{ yAxis: { minimum: 5, maximum: 5 } }, 'axis=yAxis'],
+      [{ xAxis: { minimum: 3, maximum: 1 } }, 'axis=xAxis'],
+    ])('rejects %o', (props, axis) => {
+      expect(() => render(Chart, { label: 'Speed', series: numericSeries, ...props })).toThrow(
+        axis,
+      );
+    });
+
+    test('rejects a range on a category or date x axis', () => {
+      expect(() => render(Chart, { label: 'Spending', series, xAxis: { minimum: 1 } })).toThrow(
+        'rule=axis-range-on-category-axis axis=xAxis',
+      );
+      expect(() =>
+        render(Chart, {
+          label: 'Spending',
+          series: [{ id: 'a', label: 'A', data: [{ x: new Date(0), y: 1 }] }],
+          xAxis: { maximum: 1 },
+        }),
+      ).toThrow('rule=axis-range-on-date-axis axis=xAxis');
+    });
+  });
+
+  describe(`${name} series line styles`, () => {
+    test("a series' own lineStyle wins over the automatic pattern", () => {
+      const { container } = render(Chart, {
+        label: 'Spending',
+        series: [
+          { ...series[0]!, lineStyle: 'dotted' as const },
+          { ...series[1]!, lineStyle: 'solid' as const },
+          { ...series[1]!, id: 'third', label: 'Third', lineStyle: 'dashed' as const },
+        ],
+      });
+
+      const dashes = [...container.querySelectorAll('[class$="__line"]')].map((path) =>
+        path.getAttribute('stroke-dasharray'),
+      );
+      expect(dashes).toEqual(['2 4', null, '7 4']);
+    });
+  });
+}
+
+describe('LineChart end labels', () => {
+  const tied = ['Alpha', 'Beta', 'Gamma'].map((label, index) => ({
+    id: label,
+    label,
+    data: [
+      { x: 'Jan', y: index * 20 },
+      { x: 'Feb', y: 50 },
+    ],
+  }));
+
+  test('labels each line and moves the ones that collide, with a leader line', () => {
+    const { container } = render(LineChart, {
+      label: 'Trends',
+      series: tied,
+      endLabelsVisible: true,
+    });
+
+    const texts = [...container.querySelectorAll('.cinder-chart-end-labels__label')];
+    expect(texts.map((text) => text.textContent)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    const centres = texts.map((text) => Number(text.getAttribute('y')));
+    expect(centres[1]! - centres[0]!).toBeGreaterThanOrEqual(16);
+    expect(centres[2]! - centres[1]!).toBeGreaterThanOrEqual(16);
+    expect(container.querySelectorAll('.cinder-chart-end-labels__leader').length).toBe(2);
+  });
+
+  test('draws none by default and skips a hidden series', () => {
+    const plain = render(LineChart, { label: 'Trends', series: tied });
+    expect(plain.container.querySelector('.cinder-chart-end-labels')).toBeNull();
+    cleanup();
+
+    const hidden = render(LineChart, {
+      label: 'Trends',
+      series: tied,
+      endLabelsVisible: true,
+      hiddenSeriesIds: ['Beta'],
+    });
+    expect(hidden.container.querySelectorAll('.cinder-chart-end-labels__label')).toHaveLength(2);
+  });
+});
