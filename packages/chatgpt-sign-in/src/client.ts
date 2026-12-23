@@ -542,6 +542,19 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         'account_mismatch',
         'The signed-in account is not the one saved under this client identifier.',
       );
+    // The issuer handed back a token the saved sign-in held, and it has left the record since:
+    // another sign-in, a renewal or a sign-out retired it, so saving it would end the session.
+    if (
+      issued.before?.has(response.refreshToken) === true &&
+      existing?.record !== undefined &&
+      existing.record.tokens?.refreshToken !== response.refreshToken &&
+      unsaved.get(clientId)?.record.tokens?.refreshToken !== response.refreshToken
+    )
+      throw new ChatgptSignInError(
+        'store_conflict',
+        'The credential record changed while the sign-in completed.',
+        true,
+      );
     const saved = now();
     const host = await hostSnapshot();
     const tokens: StoredTokens = {
@@ -840,8 +853,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   }
 
   /**
-   * After a sign-in's record is saved: the tokens of the sign-ins before it. `shared` says the issuer
-   * handed back a token the saved sign-in already held, so those may belong to the one now saved.
+   * After a sign-in's record is saved: the tokens of the sign-ins before it. They are sent only when
+   * `shared` is `false`. `true` says the issuer handed back a token the saved sign-in already held,
+   * so they may belong to the one now saved; `undefined` says the read before the exchange failed.
    */
   function dropReplaced(
     clientId: string,
@@ -860,8 +874,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       replaced.add(existing.record.tokens.refreshToken);
     replaced.delete(kept);
     for (const refreshToken of replaced) {
-      if (shared === true) leave(clientId);
-      else drop(clientId, refreshToken);
+      if (shared === false) drop(clientId, refreshToken);
+      else leave(clientId);
     }
   }
 

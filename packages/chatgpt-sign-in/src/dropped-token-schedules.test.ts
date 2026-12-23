@@ -166,9 +166,8 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
   for (const resolve of waiting) resolve();
 
   for (const signIn of processes) await signIn.getAccessToken(clientId).catch(() => undefined);
-  const outcomes = (
-    await Promise.all(processes.map((signIn) => signIn.settleRevocations()))
-  ).flat();
+  const reports = await Promise.all(processes.map((signIn) => signIn.settleRevocations()));
+  const outcomes = reports.flat();
   const stored = await inner.read(clientId);
   const saved = (stored?.value as CredentialRecord | undefined)?.tokens?.refreshToken;
   const live = issuer.liveRefreshTokens();
