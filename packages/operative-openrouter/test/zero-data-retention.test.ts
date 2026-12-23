@@ -434,7 +434,7 @@ function toolContext(name: string): GenerateContext {
     name,
     description: 'A tool',
     input: z.object({ query: z.string() }),
-    execute: () => 'ok',
+    execute: async () => 'ok',
   });
   return context({ toolbox: createToolbox([tool]) });
 }
