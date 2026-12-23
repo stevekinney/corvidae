@@ -240,8 +240,6 @@
   /* ── Plain ── no box: a row in a list, with the date in a column of its own once there is room.
      The focus ring above still draws around the card. */
   .cinder-article-card[data-cinder-layout='plain'] {
-    /* With no padding, the edge would cut off the focus ring of a link at the start of a line. */
-    overflow: visible;
     border: 0;
     border-radius: 0;
     background: none;

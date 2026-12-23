@@ -202,6 +202,7 @@ test('a list title keeps its size and line height', async ({ page }) => {
 test('a word wider than its column wraps in a title with an inline icon', async ({ page }) => {
   await open(page, 320);
   const title = page.getByTestId('inline').locator('.cinder-feature-list__title');
+  await expect(title.locator('svg')).toBeVisible();
   expect(
     await title.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(0);

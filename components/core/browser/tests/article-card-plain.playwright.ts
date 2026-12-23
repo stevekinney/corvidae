@@ -67,7 +67,7 @@ async function open(page: Page, width: number, variant: Variant = 'unset'): Prom
   await openServerRenderedPage(page, document, {
     path: `/server-rendered/article-card-plain/${variant}`,
   });
-  await expect(page.locator('.cinder-article-card')).toHaveCount(4);
+  await expect(page.locator('.cinder-article-card')).toHaveCount(5);
 }
 
 const card = (page: Page, id: string): Locator => page.getByTestId(id);
@@ -252,6 +252,17 @@ test('the size, weight, letter spacing and line height reach a plain title, stil
   // Just over 32rem, where the column first appears.
   await resizeAndSettle(page, { width: 600, height: 900 });
   await expectDateBesideBody(page);
+});
+
+test('the settings reach a featured title, which has a size of its own', async ({ page }) => {
+  await open(page, 1280);
+  await expect(title(page, 'featured')).not.toHaveCSS('font-size', '37px');
+  await open(page, 1280, 'sized');
+  const heading = title(page, 'featured');
+  await expect(heading).toHaveCSS('font-size', '37px');
+  await expect(heading).toHaveCSS('font-weight', '300');
+  await expect(heading).toHaveCSS('letter-spacing', '-1px');
+  await expect(heading).toHaveCSS('line-height', '48px');
 });
 
 test('a long title at the set size causes no sideways scroll at 320px', async ({ page }) => {

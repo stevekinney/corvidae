@@ -28,11 +28,14 @@
   const longWord = [
     {
       id: 'long-word',
+      icon: glyph,
       title: 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(2),
       description: 'A title that is one word, wider than its column.',
     },
   ];
 </script>
+
+{#snippet glyph()}<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" /></svg>{/snippet}
 
 <div class="feature-list-links" {style}>
   <div data-testid="grid"><FeatureList {items} headingLevel={2} /></div>

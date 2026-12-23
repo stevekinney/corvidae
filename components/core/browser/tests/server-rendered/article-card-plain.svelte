@@ -41,6 +41,13 @@
     excerpt="A post with no date."
     data-testid="undated"
   />
+  <!-- `featured` sizes its own title, so the size setting has to reach that rule too. -->
+  <ArticleCard
+    layout="featured"
+    title="A featured post"
+    excerpt="It keeps the setting."
+    data-testid="featured"
+  />
   <!-- A bare heading, which only the foundation styles give a letter spacing. -->
   <h3 data-testid="base-heading">Base heading</h3>
 </div>

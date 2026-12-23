@@ -46,6 +46,8 @@ const VARIANTS = [
   'larger-text-wide',
   'long-word',
   'short',
+  'lone',
+  'lone-wide',
 ] as const;
 type Variant = (typeof VARIANTS)[number];
 
@@ -66,12 +68,20 @@ function styleFor(component: Component, variant: Variant): string {
   }
   if (variant === 'larger-text') return 'font-size: 20px;';
   if (variant === 'larger-text-wide') return `font-size: 20px; ${prefix}-max-inline-size: 100%;`;
+  if (variant === 'lone-wide') return `${prefix}-max-inline-size: 100%;`;
   // The foundation styles let a paragraph break a long word; only the component's sheet loads here.
   if (variant === 'long-word') return 'font-size: 20px; overflow-wrap: break-word;';
   return '';
 }
 
-function descriptionFor(variant: Variant): string {
+/** Enough to fill more than the reading width, so their cap is what sets the row's width. */
+const TAGS = Array.from({ length: 40 }, (_, index) => ({
+  id: `topic-${index + 1}`,
+  label: `Topic ${index + 1}`,
+}));
+
+function descriptionFor(variant: Variant): string | undefined {
+  if (variant === 'lone' || variant === 'lone-wide') return undefined;
   if (variant === 'long-word') return LONG_WORD;
   return variant === 'short' ? SHORT_DESCRIPTION : DESCRIPTION;
 }
@@ -79,8 +89,10 @@ function descriptionFor(variant: Variant): string {
 async function renderVariant(component: Component, variant: Variant): Promise<void> {
   const source = new URL(`../../../${component.directory}.svelte`, import.meta.url).pathname;
   const page = await renderServerPage(source, {
-    title: TITLE,
+    // Alone, a title's cap is measured in its own large type, so it takes a long one to reach it.
+    title: variant.startsWith('lone') ? `${TITLE} `.repeat(4).trim() : TITLE,
     description: descriptionFor(variant),
+    ...(component.name === 'ArticleHeader' && { tags: TAGS }),
     style: styleFor(component, variant),
   });
   // The server render returns the body only, so the component's stylesheet joins the served head.
@@ -209,6 +221,23 @@ test('ArticleHeader: a short centred description is as wide as a long one', asyn
     return description!.width;
   };
   expect(await width('short')).toBeCloseTo(await width('unset'), 0);
+});
+
+test('ArticleHeader: a title with no description widens too, and the tags do not', async ({
+  page,
+}) => {
+  const widths = async (variant: Variant) => {
+    await open(page, COMPONENTS[1], variant, 1920);
+    await expect(page.locator('.cinder-article-header__hgroup')).toHaveCount(0);
+    const title = await page.locator('.cinder-article-header__title').boundingBox();
+    const tags = await page.locator('.cinder-article-header__tags').boundingBox();
+    return { title: title!.width, tags: tags!.width };
+  };
+  const unset = await widths('lone');
+  const widened = await widths('lone-wide');
+  expect(widened.title).toBeGreaterThan(unset.title + 100);
+  expect(widened.tags).toBeCloseTo(unset.tags, 0);
+  expect(widened.tags).toBeLessThan(widened.title - 100);
 });
 
 test('Hero: widening the title leaves the description at the reading width', async ({ page }) => {
