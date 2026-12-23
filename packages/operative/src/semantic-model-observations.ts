@@ -246,10 +246,12 @@ function usageFrom(counts: Counts | undefined, sources: unknown): ModelObservati
  */
 function isKnownConnectionFailure(error: unknown): boolean {
   const reason = own(error, 'reason');
-  if (reason !== 'provider-failure') return typeof reason === 'string';
+  if (reason !== 'provider-failure') return true;
   const failure = own(error, 'failure');
   if (typeof failure === 'string' && failure !== 'uncertain-completion') return true;
-  return own(own(error, 'detail'), 'statusCode') !== undefined;
+  // A stop is the provider's verdict on a response it began; a status is its answer to the request.
+  const detail = own(error, 'detail');
+  return own(detail, 'stop') !== undefined || own(detail, 'statusCode') !== undefined;
 }
 
 /**
@@ -263,7 +265,8 @@ function isKnownFailure(error: unknown, canceled: boolean): boolean {
   if (!(error instanceof ProviderError)) return extractStatusCode(error) !== undefined;
   if (error.statusCode !== undefined || error.usage !== undefined) return true;
   const name = own(error, 'name');
-  // A plan error is what the endpoint said, or no request at all: a lost connection is never one.
+  // A plan error is what the endpoint said, or no request at all. A host that builds one itself for
+  // a call that may have been sent, as one does when the account signs out under it, reads `failed`.
   if (name === 'OpenAIPlanError') return true;
   if (name === 'OpenAIConnectionError') return isKnownConnectionFailure(error);
   // An adapter wraps the error it caught, so a lost connection has an `Error` for its cause. With

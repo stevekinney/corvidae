@@ -13,6 +13,7 @@ import {
   createActiveRun,
   createSemanticEventExporter,
   noToolCalls,
+  withStreaming,
   type GenerateFunction,
 } from '@lostgradient/operative';
 
@@ -58,7 +59,11 @@ async function observedOutcomes(generate: GenerateFunction): Promise<string[]> {
   return outcomes;
 }
 
-function connected(mode: 'plan' | 'api-key', answers: readonly ResponsesAnswer[]) {
+function connected(
+  mode: 'plan' | 'api-key',
+  answers: readonly ResponsesAnswer[],
+  shape: 'whole' | 'streamed' = 'whole',
+) {
   const world = createWorld();
   world.serve(mode === 'plan' ? PLAN_BASE_URL : KEY_BASE_URL, answers);
   const host = createHost({ mode });
@@ -70,7 +75,11 @@ function connected(mode: 'plan' | 'api-key', answers: readonly ResponsesAnswer[]
     planBaseURL: PLAN_BASE_URL,
     apiKeyBaseURL: KEY_BASE_URL,
   });
-  return { world, host, generate: connection.generate({ model: 'gpt-5' }) };
+  const generate =
+    shape === 'whole'
+      ? connection.generate({ model: 'gpt-5' })
+      : withStreaming(connection.stream({ model: 'gpt-5' }));
+  return { world, host, generate };
 }
 
 const rejection = (status: number) => () => failureResponse(status, { error: { message: 'No.' } });
@@ -98,12 +107,33 @@ describe.each(['plan', 'api-key'] as const)('a call through a %s connection', (m
     expect(world.sent).toEqual([]);
   });
 
-  it('stays open when the connection is lost', async () => {
-    const { world, generate } = connected(mode, [{ text: 'never' }]);
-    world.intercept(async () => {
-      throw new TypeError('connection reset');
+  describe.each(['whole', 'streamed'] as const)('with a %s answer', (shape) => {
+    it.each([
+      {
+        answer: 'a response the provider reports as failed',
+        script: { status: 'failed', failure: { code: 'server_error', message: 'Broke.' } },
+      },
+      {
+        answer: 'an answer that never ends',
+        // A stream with no terminal event; a whole body with no status.
+        script: {
+          text: 'cut',
+          omitTerminal: true,
+          rawBody: { id: 'resp_test', object: 'response', model: 'gpt-5', output: [] },
+        },
+      },
+    ])('is failed for $answer, with no usage', async ({ script }) => {
+      const { generate } = connected(mode, [script], shape);
+      expect(await observedOutcomes(generate)).toEqual(['started', 'failed']);
     });
-    expect(await observedOutcomes(generate)).toEqual(['started']);
+
+    it('stays open when the connection is lost', async () => {
+      const { world, generate } = connected(mode, [{ text: 'never' }], shape);
+      world.intercept(async () => {
+        throw new TypeError('connection reset');
+      });
+      expect(await observedOutcomes(generate)).toEqual(['started']);
+    });
   });
 });
 
@@ -121,6 +151,12 @@ describe('a plan failure with no HTTP status', () => {
   it.each([
     { failure: 'a failure inside the stream', token: () => 'token' },
     { failure: 'a missing token, so no request', token: () => '' },
+    {
+      failure: 'a token function that throws, so no request',
+      token: (): string => {
+        throw new Error('The store is locked.');
+      },
+    },
   ])('is failed for $failure, from the provider itself', async ({ token }) => {
     const fake = createResponsesFake([inStream], { plan: true });
     const generate = createOpenAIResponsesProvider({
