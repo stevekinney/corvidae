@@ -228,6 +228,7 @@
     "statistic-group-display.playwright.ts": "statistic",
     "statistic-group.playwright.ts": "statistic",
     "statistic-trend.playwright.ts": "statistic",
+    "size-containers.playwright.ts": "chat",
     "status-surface-recipe.playwright.ts": "core",
     "steps-compact.playwright.ts": "core",
     "steps-focus-alignment.playwright.ts": "core",

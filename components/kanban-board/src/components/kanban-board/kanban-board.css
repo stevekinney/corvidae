@@ -14,6 +14,8 @@
        beside the first on a phone, where a sliver reads as a clipped box) with columns that snap
        into place. */
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     scroll-snap-type: inline proximity;
   }
 

@@ -5,6 +5,8 @@
      the title's anchor stretches over the whole card: one tab stop, named by the title. */
   .cinder-article-card {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     position: relative;
     box-sizing: border-box;
     min-inline-size: 0;

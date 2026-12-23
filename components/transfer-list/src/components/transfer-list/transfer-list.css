@@ -6,6 +6,8 @@
      on the element. */
   .cinder-transfer-list {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-transfer-list;
     max-inline-size: 28rem;
   }

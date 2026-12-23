@@ -10,6 +10,8 @@
       var(--cinder-surface-canvas)
     );
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     padding: var(--cinder-space-12) var(--cinder-space-4);
     background: transparent;

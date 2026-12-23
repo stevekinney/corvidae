@@ -12,6 +12,8 @@
       var(--cinder-surface-canvas);
 
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-pricing-comparison;
     position: relative;
     box-sizing: border-box;
