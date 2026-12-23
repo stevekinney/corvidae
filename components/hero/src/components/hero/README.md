@@ -56,6 +56,30 @@ The title is an `h1` by default and names the section; set `headingLevel={2}` wh
 
 Content after the actions, such as small print or a row of customer logos, goes in the default snippet. Page navigation is not part of the hero: put a `NavigationBar` above it.
 
+## Title settings
+
+Set these CSS custom properties on the hero, or on an ancestor, to change the title. Unset, the title looks as it always has.
+
+- `--cinder-hero-title-font-family`: the font, `inherit` by default, so the hero's sans font. Only the title reads it.
+- `--cinder-hero-title-font-size`: the size, `clamp(var(--cinder-text-4xl), 7cqi, 3.75rem)` by default. A `cqi` in your value resolves against the hero's width.
+- `--cinder-hero-title-font-weight`: the weight, `var(--cinder-font-bold)` by default.
+- `--cinder-hero-title-letter-spacing`: the letter spacing, `var(--cinder-tracking-display)` by default.
+- `--cinder-hero-title-line-height`: the line height, `var(--cinder-leading-tight)` by default.
+- `--cinder-hero-title-max-inline-size`: the widest the copy may be in the `centered` and `backdrop` layouts, `var(--cinder-content-width-prose)` by default. Despite its name it caps the whole centered copy block, because that block is what limits the title. The description keeps its own reading width, and `split` ignores it.
+
+A large size needs the width property too: at the default width a long word at display size breaks across lines.
+
+```svelte
+<script lang="ts">
+  import { Hero } from '@lostgradient/cinder';
+</script>
+
+<Hero
+  title="Engineering that ships"
+  style="--cinder-hero-title-font-size: clamp(2.125rem, calc(-0.244rem + 9.714cqi), 8.5rem); --cinder-hero-title-max-inline-size: 100%;"
+/>
+```
+
 ## Props
 
 <!-- generated:props:start -->
