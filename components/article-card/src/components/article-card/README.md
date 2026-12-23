@@ -35,7 +35,7 @@ The title is a heading at level 3 by default. Set `headingLevel` to 2 or 4 to fi
 
 ## Title settings
 
-Set these CSS custom properties on the card, or on an ancestor, to change the title in every layout. Unset, the title looks as it always has.
+Set these CSS custom properties on the card, or on an ancestor, to change the title in every layout. Unset, the title looks as it always has, except that a word too long for the card wraps instead of running out of it.
 
 - `--cinder-article-card-title-font-family`: the font, `inherit` by default, so the card's sans font. Only the title reads it.
 - `--cinder-article-card-title-font-size`: the size, `var(--cinder-text-xl)` by default, or `clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl))` when featured. A `cqi` in your value resolves against the card's width.
