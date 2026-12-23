@@ -157,7 +157,8 @@ test('every title starts at the same position, whatever the date', async ({ page
   await open(page, 1280);
   const starts: number[] = [];
   for (const id of ['short', 'badged', 'portuguese', 'undated']) {
-    starts.push((await box(title(page, id))).x);
+    const bounds = await box(title(page, id));
+    starts.push(bounds.x);
   }
   for (const start of starts) expect(start).toBeCloseTo(starts[0]!, 0);
 });
