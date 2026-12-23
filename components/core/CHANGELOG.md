@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `NewsletterSignup` accepts `action`, `method`, `emailName` and `hiddenFields`, and the quick-add row of `GroupedList` accepts `action`, `method`, `name` and `hiddenFields`, so both submit natively, including in server HTML that is never hydrated. Both forms post by default, so a form with no `action` no longer puts the address in the URL.
+- The `GroupedList` quick-add button is always in the row, and the input is `required`, instead of the button appearing once there is text.
 - A named subpath import such as `import { Button } from '@lostgradient/cinder/button'` keeps its component's styles in a production build. Vite drops a stylesheet that only the subpath's entry imports, so each component file now imports its own.
 - The base stylesheet, Table's and Button's are much smaller. Themed tokens are declared once instead of three times, and a light section nested in a dark one, or the reverse, now resolves every token for its own theme.
 - The base stylesheet no longer carries the styles only Cinder's components use, such as input frames and option rows. Each component brings what it needs. `_control-item.css` is gone.

@@ -16,6 +16,10 @@
     more,
     children,
     onItemAdd,
+    action,
+    method = 'post',
+    name,
+    hiddenFields = {},
     addLabel = 'Add an item',
     addPlaceholder,
     addSubmitLabel = 'Add',
@@ -28,10 +32,12 @@
   let draft = $state('');
 
   function submit(event: SubmitEvent): void {
+    // Without a callback the browser sends the row to `action`, as it does unhydrated.
+    if (onItemAdd === undefined) return;
     event.preventDefault();
     const value = draft.trim();
     if (value === '') return;
-    onItemAdd?.(value);
+    onItemAdd(value);
     draft = '';
   }
 </script>
@@ -41,23 +47,26 @@
     <p id={headerId} class="cinder-grouped-list__header cinder-group-label">{header}</p>
   {/if}
   <ul {...rest} class="cinder-grouped-list__group" aria-labelledby={header ? headerId : undefined}>
-    {#if onItemAdd}
+    {#if onItemAdd !== undefined || action !== undefined}
       <li class="cinder-grouped-list__add">
-        <form class="cinder-grouped-list__add-form" onsubmit={submit}>
+        <form class="cinder-grouped-list__add-form" {action} {method} onsubmit={submit}>
+          {#each Object.entries(hiddenFields) as [fieldName, value] (fieldName)}
+            <input type="hidden" name={fieldName} {value} />
+          {/each}
           <span class="cinder-grouped-list__add-glyph" aria-hidden="true"><Plus size={18} /></span>
           <input
             class="cinder-grouped-list__add-input"
             type="text"
+            {name}
+            required
             aria-label={addLabel}
             placeholder={addPlaceholder ?? addLabel}
             enterkeyhint="done"
             autocomplete="off"
             bind:value={draft}
           />
-          {#if draft.trim() !== ''}
-            <!-- The commit cue: once there is text, the row says how to add it, as Enter alone is invisible on a phone. -->
-            <Button type="submit" size="xs" variant="ghost-accent">{addSubmitLabel}</Button>
-          {/if}
+          <!-- The commit cue, as Enter alone is invisible on a phone. It is in the server HTML, so it works unhydrated. -->
+          <Button type="submit" size="xs" variant="ghost-accent">{addSubmitLabel}</Button>
         </form>
       </li>
     {/if}
