@@ -504,11 +504,6 @@
   color: var(--cinder-text-muted);
 }
 
-/* The words wrap before the info button is squeezed out of the label's column. */
-.ib-schedule-card__row dt > .cinder-tooltip-wrapper {
-  flex: none;
-}
-
 .ib-schedule-card__row dd {
   margin: 0;
   min-width: 0;
