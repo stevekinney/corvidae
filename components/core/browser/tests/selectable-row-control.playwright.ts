@@ -43,6 +43,9 @@ test('a status row in a narrow pane keeps its words inside it at 200% text', asy
   await page.goto(`${route('selectable-row')}&narrow=1`, { waitUntil: 'load' });
   const row = page.getByRole('button', { name: /refund order 4472/i });
   await expect(row).toBeVisible();
+  await page.getByTestId('narrow-pane').evaluate((pane) => {
+    pane.style.inlineSize = '250px';
+  });
   for (const size of ['100%', '200%']) {
     await page.evaluate((fontSize) => {
       document.documentElement.style.fontSize = fontSize;

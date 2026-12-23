@@ -58,8 +58,8 @@
     {/each}
   </ul>
 {:else if showNarrow}
-  <!-- A review list's row in the 250px pane it has beside its detail. -->
-  <div style="inline-size: 250px">
+  <!-- A review list's row. The test gives it the width of the pane it has beside its detail. -->
+  <div data-testid="narrow-pane">
     <SelectableRow layout="status">
       {#snippet title()}Refund order 4472 for $18.50?{/snippet}
       {#snippet status()}Waiting on you{/snippet}
