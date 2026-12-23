@@ -82,7 +82,7 @@ type UniversalLoad = (
   event: UniversalLoadEvent,
 ) => Data | void | Promise<Data | void>;
 /** What a `+page.ts` or `+layout.ts` may export. */
-export type RouteModule = {
+type RouteModule = {
   load?: UniversalLoad;
   ssr?: boolean;
   csr?: boolean;

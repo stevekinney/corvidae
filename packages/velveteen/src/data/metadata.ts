@@ -27,7 +27,7 @@ export type StructuredDataContext = {
   image: string | undefined;
 };
 /** What one page tells search engines and link previews. */
-export type PageMetadataFields = {
+type PageMetadataFields = {
   /** Passed through the nearest layout's `title` function; `absolute` skips it. */
   title?: string | { absolute: string };
   description?: string;
@@ -43,7 +43,7 @@ export type PageMetadataFields = {
     StructuredData | ((context: StructuredDataContext) => StructuredData);
 };
 /** Defaults every page below the layout inherits, field by field. */
-export type LayoutMetadataFields = Omit<PageMetadataFields, "title"> & {
+type LayoutMetadataFields = Omit<PageMetadataFields, "title"> & {
   /** The site's public address, such as `https://example.com`. */
   origin?: string;
   siteName?: string;
@@ -146,6 +146,7 @@ function render(
   const origin =
     declaredOrigin === undefined ? undefined : metadataOrigin(declaredOrigin);
   const absolute = (value: string, field: string) => {
+    if (URL.canParse(value)) return new URL(value).href;
     if (origin === undefined)
       throw new TypeError(
         `metadata.${field} needs an absolute address: declare metadata.origin in the root +layout.ts`,
@@ -159,7 +160,7 @@ function render(
   const { image, structuredData } = fields;
   const imageUrl = image && absolute(image.src, "image");
   const canonical =
-    fields.noindex || origin === undefined
+    fields.noindex || (origin === undefined && fields.canonical === undefined)
       ? undefined
       : absolute(
           fields.canonical ?? new URL(payload.url).pathname,

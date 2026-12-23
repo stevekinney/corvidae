@@ -6,6 +6,7 @@ import {
 } from "../data/metadata.ts";
 import { entryPath } from "../prerender/entries.ts";
 import type { ClientRouteEntry } from "../routing/manifest-types.ts";
+import { matchRoute } from "../routing/match.ts";
 import { resolvePageOptions } from "./page-options.ts";
 import type { RequestEvent } from "./types.ts";
 
@@ -93,10 +94,17 @@ export function sitemap({ entries, exclude = [] }: SitemapOptions = {}) {
     const { registry, basePath } = site;
     const origin = await siteOrigin(site, event);
     const urls = new Set<string>();
+    const add = async (route: ClientRouteEntry, href: string) => {
+      const { noindex, canonical } = await staticMetadata(registry, route);
+      // A page that names another as canonical is a duplicate, which a sitemap must not list.
+      if (
+        !noindex &&
+        (canonical === undefined || new URL(canonical, origin).href === href)
+      )
+        urls.add(href);
+    };
     for (const route of registry.manifest.routes) {
       if (route.leaf === undefined || route.params.length) continue;
-      const { noindex, canonical } = await staticMetadata(registry, route);
-      if (noindex) continue;
       const { trailingSlash } = await resolvePageOptions(registry, route);
       const pathname = basePath + entryPath(registry.manifest, route);
       const { href } = new URL(
@@ -105,16 +113,25 @@ export function sitemap({ entries, exclude = [] }: SitemapOptions = {}) {
           : pathname,
         origin,
       );
-      // A page that names another as canonical is a duplicate, which a sitemap must not list.
-      if (canonical === undefined || new URL(canonical, origin).href === href)
-        urls.add(href);
+      await add(route, href);
     }
     for (const path of (await entries?.(event)) ?? []) {
       if (!path.startsWith("/") || path.startsWith("//"))
         throw new TypeError(
           `Sitemap entry must be a root-relative path, not ${path}`,
         );
-      urls.add(new URL(path, origin).href);
+      const { href, pathname } = new URL(path, origin);
+      const matched =
+        pathname === basePath || pathname.startsWith(`${basePath}/`)
+          ? matchRoute(
+              registry.manifest,
+              pathname.slice(basePath.length) || "/",
+              registry.matchers,
+            )
+          : undefined;
+      // A mount or a static file may serve an address that no route matches.
+      if (matched) await add(matched.route, href);
+      else urls.add(href);
     }
     for (const path of exclude) urls.delete(new URL(path, origin).href);
     const locations = [...urls].map(
@@ -132,16 +149,16 @@ export type RobotsOptions = {
   disallow?: readonly string[];
 };
 
-/** Allow every crawler, and name the sitemap when the application has a `/sitemap.xml` route. */
+/** Allow every path not disallowed, and name the sitemap when there is a `/sitemap.xml` route. */
 export function robots({ disallow = [] }: RobotsOptions = {}) {
   return async (event: RequestEvent): Promise<Response> => {
     const site = siteOf(event);
     const { registry, basePath } = site;
-    const lines = [
-      "User-agent: *",
-      ...disallow.map((path) => `Disallow: ${path}`),
-      "Allow: /",
-    ];
+    // Paths are allowed by default, and an explicit `Allow: /` would win over `Disallow: /`.
+    const rules = disallow.length
+      ? disallow.map((path) => `Disallow: ${path}`)
+      : ["Allow: /"];
+    const lines = ["User-agent: *", ...rules];
     const hasSitemap = registry.manifest.routes.some(
       (route) =>
         route.endpoint &&

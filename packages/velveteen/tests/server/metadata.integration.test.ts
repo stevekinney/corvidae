@@ -20,6 +20,11 @@ const files = {
   "routes/draft/+page.ts":
     'export const metadata = { title: "Draft", noindex: true };',
   "routes/draft/+page.svelte": "<h1>Draft</h1>",
+  "routes/drafts/[id]/+page.ts": "export const metadata = { noindex: true };",
+  "routes/drafts/[id]/+page.svelte": "<h1>Draft</h1>",
+  "routes/copies/[id]/+page.ts":
+    'export const metadata = { canonical: "/about/" };',
+  "routes/copies/[id]/+page.svelte": "<h1>Copy</h1>",
   "routes/copy/+page.ts":
     'export const metadata = { title: "Copy", canonical: "/about/" };',
   "routes/copy/+page.svelte": "<h1>Copy</h1>",
@@ -28,11 +33,11 @@ const files = {
   "routes/(group)/hidden/+page.svelte": "<h1>Hidden</h1>",
   "routes/sitemap.xml/+server.ts": `import { sitemap } from "@lostgradient/velveteen/server";
     export const GET = sitemap({
-      entries: () => ["/items/one", "/items/a&b", "/items/one"],
+      entries: () => ["/items/one", "/items/a&b", "/items/one", "/drafts/one", "/copies/one", "/manual.pdf"],
       exclude: ["/hidden"],
     });`,
   "routes/robots.txt/+server.ts": `import { robots } from "@lostgradient/velveteen/server";
-    export const GET = robots({ disallow: ["/private"] });`,
+    export const GET = robots({ disallow: ["/"] });`,
 };
 
 describe("metadata in a production build", () => {
@@ -93,12 +98,13 @@ describe("metadata in a production build", () => {
       "https://site.test/about/",
       "https://site.test/items/a&amp;b",
       "https://site.test/items/one",
+      "https://site.test/manual.pdf",
     ]);
   });
 
   test("names the sitemap in robots.txt", async () => {
     expect(await html("/robots.txt")).toBe(
-      "User-agent: *\nDisallow: /private\nAllow: /\n\nSitemap: https://site.test/sitemap.xml\n",
+      "User-agent: *\nDisallow: /\n\nSitemap: https://site.test/sitemap.xml\n",
     );
   });
 

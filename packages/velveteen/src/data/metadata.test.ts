@@ -1,22 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import { rejectionOf } from "@lostgradient/testing/promise-outcome";
-import type {
-  LoadNode,
-  PagePayload,
-  RouteModule,
-  RuntimeRegistry,
-} from "./contract.ts";
+import type { LoadNode, PagePayload, RuntimeRegistry } from "./contract.ts";
 import { LoadFailure } from "./errors.ts";
 import { runUniversalLoads } from "./loads.ts";
-import type { LayoutMetadataFields, ResolvedMetadata } from "./metadata.ts";
+import type {
+  LayoutMetadata,
+  PageMetadata,
+  ResolvedMetadata,
+} from "./metadata.ts";
 import { emptyUses } from "./tracking.ts";
+
+type RouteModule = { metadata?: LayoutMetadata | PageMetadata };
 
 const site = {
   origin: "https://site.test",
   siteName: "Site",
   title: (page: string) => `${page} | Site`,
   image: { src: "/share.png", alt: "A card", width: 1200, height: 630 },
-} satisfies LayoutMetadataFields;
+} satisfies LayoutMetadata;
 
 /** One layout and one page at `/items/[id]`, resolved the way a request or navigation does. */
 async function resolve(
@@ -122,6 +123,20 @@ describe("route metadata", () => {
     expect(content(metadata, "og:image")).toBe(
       "https://staging.test/share.png",
     );
+  });
+
+  test("absolute addresses need no origin", async () => {
+    const metadata = await resolve(
+      {},
+      {
+        metadata: {
+          image: { src: "https://cdn.test/card.png", alt: "Card" },
+          canonical: "https://site.test/original",
+        },
+      },
+    );
+    expect(content(metadata, "og:image")).toBe("https://cdn.test/card.png");
+    expect(metadata?.canonical).toBe("https://site.test/original");
   });
 
   test("replaces a layout's image whole", async () => {
@@ -233,7 +248,7 @@ describe("route metadata", () => {
     ],
     [
       "a promise",
-      { metadata: (async () => ({})) as unknown as () => LayoutMetadataFields },
+      { metadata: (async () => ({})) as unknown as LayoutMetadata },
       "plain object",
     ],
   ])(
