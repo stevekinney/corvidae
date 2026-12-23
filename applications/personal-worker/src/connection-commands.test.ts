@@ -24,23 +24,35 @@ import {
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { CapabilitySummary, ConnectionsReport } from './connection-commands.ts';
-import { openConnectionHome, type ConnectionHome } from './connection-home.ts';
+import { openConnectionHome } from './connection-home.ts';
+import {
+  alterRecords,
+  API_KEY,
+  connectChatgpt,
+  connectOpenai,
+  dyingAfter,
+  honestDisconnect,
+  installation,
+  liveTokens,
+  models,
+  put,
+  refresh,
+  registrationOf,
+  removeChatgpt,
+  type Installation,
+} from './connection-installation.test-support.ts';
 import { chatgptAccount, type ConnectionPorts } from './connection-session.ts';
 import {
   createProviderWorld,
   quotaExhausted,
   secretsOf,
   unauthorized,
-  type ProviderWorld,
 } from './connection.test-support.ts';
-import type { CredentialInput } from './credential-input.ts';
 import type { HostProbes } from './host-profile.ts';
 import { instanceGuardFileName, readInstallation } from './installation.ts';
 import { acquireGuard } from './instance-guard.ts';
 import {
   freshDirectory,
-  invoke,
   personalMachine,
   removeFreshDirectories,
   snapshot,
@@ -48,105 +60,7 @@ import {
 
 afterEach(removeFreshDirectories);
 
-const API_KEY = 'sk-synthetic-KEY-ALPHA-0000000000';
-
 const inContainer: HostProbes = { ...personalMachine, environment: { container: 'docker' } };
-
-/** One installation and everything its commands have said. */
-async function installation(world?: ProviderWorld) {
-  const provider = world ?? (await createProviderWorld());
-  const home = join(freshDirectory('connect'), 'home');
-  const transcript: string[] = [];
-  let probes = personalMachine;
-  const ports: ConnectionPorts = {
-    fetch: (input, init) => provider.fetch(input, init),
-    openPage: (page) => provider.openPage(page),
-    // A failed revocation is tried again at once.
-    wait: () => Promise.resolve(),
-    get probes() {
-      return probes;
-    },
-  };
-  async function run(
-    argumentList: readonly string[],
-    overrides: {
-      ports?: Partial<ConnectionPorts>;
-      deadline?: AbortSignal;
-      /** The limit on taking a sign-in back, which never ends unless a test ends it. */
-      cleanup?: AbortSignal;
-      onKeyRead?: () => void;
-      /** The API key read from standard input, where it is not the usual one. */
-      key?: string;
-      writeOutput?: (text: string) => unknown;
-    } = {},
-  ) {
-    const input: CredentialInput = {
-      isTerminal: false,
-      readTerminal: () => Promise.reject(new Error('The key comes from standard input.')),
-      readProtected: () => {
-        overrides.onKeyRead?.();
-        return Promise.resolve(`${overrides.key ?? API_KEY}\n`);
-      },
-      end: () => undefined,
-    };
-    const result = await invoke([...argumentList, '--home', home], {
-      input,
-      connections: Object.assign(Object.create(ports) as ConnectionPorts, overrides.ports),
-      ...(overrides.writeOutput === undefined ? {} : { writeOutput: overrides.writeOutput }),
-      ...(overrides.deadline === undefined && overrides.cleanup === undefined
-        ? {}
-        : {
-            // The command's own deadline is the test's, and so is the one it cleans up under.
-            startDeadline: (milliseconds: number) => ({
-              signal:
-                (milliseconds === 10_000 ? overrides.cleanup : overrides.deadline) ??
-                new AbortController().signal,
-              cancel: () => undefined,
-            }),
-          }),
-    });
-    transcript.push(
-      `$ corvidae-worker ${argumentList.join(' ')}\n${result.output}${result.errors}[exit ${result.code}]`,
-    );
-    return result;
-  }
-  async function code(
-    argumentList: readonly string[],
-    overrides?: Parameters<typeof run>[1],
-  ): Promise<number> {
-    const result = await run(argumentList, overrides);
-    return result.code;
-  }
-  async function states(): Promise<Record<string, string>> {
-    const result = await run(['connections', '--json']);
-    const report = JSON.parse(result.output) as ConnectionsReport;
-    return Object.fromEntries(report.connections.map(({ provider: name, state }) => [name, state]));
-  }
-  expect(await code(['init'])).toBe(0);
-  return {
-    home,
-    run,
-    code,
-    states,
-    async state(name: string): Promise<string | undefined> {
-      return new Map(Object.entries(await states())).get(name);
-    },
-    world: provider,
-    transcript,
-    setProbes: (next: HostProbes) => {
-      probes = next;
-    },
-    async summary(): Promise<CapabilitySummary> {
-      const result = await run(['capability']);
-      expect(result.code).toBe(0);
-      return JSON.parse(result.output) as CapabilitySummary;
-    },
-  };
-}
-
-const connectChatgpt = ['connect', '--provider', 'chatgpt'];
-const connectOpenai = ['connect', '--provider', 'openai', '--key-stdin'];
-const models = (provider: string) => ['models', '--provider', provider];
 
 describe('a permitted connection', () => {
   test('connects both providers, survives a new process and lists each with its own credential', async () => {
@@ -498,22 +412,6 @@ async function emptySealingKey(home: string): Promise<void> {
   bungalow.close();
 }
 
-/** Writes past the command, to make a state only an interrupted or newer one leaves. */
-async function alterRecords(
-  home: string,
-  change: (opened: ConnectionHome) => Promise<void>,
-): Promise<void> {
-  const opened = (await openConnectionHome({
-    installation: readInstallation(home)!,
-    access: 'write',
-  }))!;
-  try {
-    await change(opened);
-  } finally {
-    opened.close();
-  }
-}
-
 describe('records the commands did not finish or did not write', () => {
   test('a key that is not the one connected is never sent', async () => {
     const worker = await installation();
@@ -796,11 +694,7 @@ describe('the capability summary', () => {
   });
 });
 
-const refresh = ['refresh', '--provider', 'chatgpt'];
-const removeChatgpt = ['disconnect', '--provider', 'chatgpt'];
 const removeOpenai = ['disconnect', '--provider', 'openai'];
-
-type Installation = Awaited<ReturnType<typeof installation>>;
 
 /** The newest refresh token the issuer has handed out. */
 function newestToken({ world }: Installation): string {
@@ -1093,16 +987,6 @@ describe('a sign-in that outlasts --timeout', () => {
   });
 });
 
-const registrationOf = (opened: ConnectionHome) => opened.state().clients[0]!;
-
-/** Replaces one sealed sign-in record, past the commands. */
-function put(home: string, key: (opened: ConnectionHome) => string, value: unknown): Promise<void> {
-  return alterRecords(home, async (opened) => {
-    const stored = await opened.signInStore.read(key(opened));
-    await opened.signInStore.write(key(opened), value, stored?.revision);
-  });
-}
-
 const chatgptRecordKeys = [
   ['the credential record', registrationOf],
   ['the account pointer', () => 'chatgpt-account'],
@@ -1327,202 +1211,6 @@ describe('a disconnect on a refused profile', () => {
 
     expect(report).toMatchObject({ remoteRevocation: 'unconfirmed', requestSent: false });
   });
-});
-
-/**
- * Ports under which the process dies once it has made `last` record writes and token or revocation
- * requests. A later one is never made. The request it dies at reaches the issuer, and the answer is
- * lost. `made` is how many the command really made, which is what the tests below are drawn from.
- */
-function dyingAfter(worker: Installation, last: number) {
-  let made = 0;
-  const step = () => {
-    made += 1;
-    if (made > last) throw new Error('the process is gone');
-  };
-  return {
-    ports: {
-      beforeWrite: step,
-      wait: () => Promise.resolve(),
-      fetch: async (input: string, init?: RequestInit) => {
-        if (!/\/oauth\/(token|revoke)$/.test(input)) {
-          if (made >= last) throw new Error('the process is gone');
-          return worker.world.fetch(input, init);
-        }
-        step();
-        const answer = await worker.world.fetch(input, init);
-        if (made === last) throw new TypeError('the answer was lost');
-        return answer;
-      },
-    } satisfies Partial<ConnectionPorts>,
-    made: () => made,
-  };
-}
-
-/** The refresh tokens the issuer would still honor. */
-function liveTokens({ world }: Installation): string[] {
-  const dead = new Set([
-    ...world.issuer.revokedTokens,
-    ...world.issuer.requestsTo('/oauth/token').map(({ form }) => form.get('refresh_token')),
-  ]);
-  return world.issuer.issuedTokens.filter(
-    (token) => token.startsWith('refresh-token-') && !dead.has(token),
-  );
-}
-
-/**
- * Disconnects, and holds it to the one rule: unless an earlier disconnect already reported it, no
- * token the issuer still honors is left behind one that says `confirmed` or that nothing is there.
- */
-async function honestDisconnect(worker: Installation, reported: Set<string>): Promise<number> {
-  const result = await worker.run(removeChatgpt);
-  expect([0, 4, 5]).toContain(result.code);
-  if (result.code !== 4)
-    expect(liveTokens(worker).filter((token) => !reported.has(token))).toEqual([]);
-  else for (const token of liveTokens(worker)) reported.add(token);
-  return result.code;
-}
-
-const hour = 3600 * 1000;
-
-type Interrupted = {
-  readonly setup: readonly (readonly string[])[];
-  readonly damage?: boolean;
-  /** Whether the access token has expired by the time the command runs. */
-  readonly expired?: boolean;
-  readonly command: readonly string[];
-  /** What the issuer or provider does while the command runs, and no longer. */
-  readonly answering?: (world: ProviderWorld) => void;
-  /** Whether the command's deadline passes as the token request is answered. */
-  readonly late?: boolean;
-};
-
-const noPlan = (world: ProviderWorld) => {
-  world.issuer.state.scope = 'openid profile email offline_access';
-};
-const failingRevocation = (world: ProviderWorld) => {
-  world.issuer.state.onRevocation = () => new Response('', { status: 503 });
-};
-
-const both = [connectOpenai, connectChatgpt];
-
-const interrupted: readonly (readonly [string, Interrupted])[] = [
-  ['a first ChatGPT sign-in', { setup: [connectOpenai], command: connectChatgpt }],
-  ['a repeated ChatGPT sign-in', { setup: both, command: connectChatgpt }],
-  ['an API key connect', { setup: [connectChatgpt], command: connectOpenai }],
-  ['a renewal', { setup: both, command: refresh }],
-  ['a model list that renews', { setup: both, expired: true, command: models('chatgpt') }],
-  ['a disconnect', { setup: both, command: removeChatgpt }],
-  ['a disconnect of a damaged record', { setup: both, damage: true, command: removeChatgpt }],
-  ['an API key disconnect', { setup: both, command: ['disconnect', '--provider', 'openai'] }],
-  ['a reconnect past its deadline', { setup: both, late: true, command: connectChatgpt }],
-  [
-    'a reconnect past its deadline that cannot revoke',
-    { setup: both, late: true, answering: failingRevocation, command: connectChatgpt },
-  ],
-  ['a sign-in without the plan', { setup: both, answering: noPlan, command: connectChatgpt }],
-  [
-    'a sign-in without the plan that cannot revoke',
-    {
-      setup: both,
-      answering: (world) => {
-        noPlan(world);
-        failingRevocation(world);
-      },
-      command: connectChatgpt,
-    },
-  ],
-  [
-    'a disconnect that cannot revoke',
-    { setup: both, answering: failingRevocation, command: removeChatgpt },
-  ],
-  ['sharing the capability', { setup: both, command: ['capability', '--share'] }],
-  [
-    'withdrawing the capability',
-    { setup: [...both, ['capability', '--share']], command: ['capability', '--withdraw'] },
-  ],
-  [
-    'a refused model list',
-    {
-      setup: both,
-      answering: (world) => {
-        world.provider.answer = unauthorized;
-      },
-      command: models('chatgpt'),
-    },
-  ],
-];
-
-/** Runs a scenario up to its command, and the command until it dies after `last` steps. */
-async function interrupt(scenario: Interrupted, last: number) {
-  let now = Date.now();
-  const worker = await installation(await createProviderWorld({ now: () => now }));
-  const clock = { now: () => now };
-  for (const command of scenario.setup) await worker.run(command, { ports: clock });
-  if (scenario.damage === true) await put(worker.home, registrationOf, { version: 1, junk: true });
-  if (scenario.expired === true) now += hour;
-  const reported = new Set<string>();
-  const dying = dyingAfter(worker, last);
-  const { issuer, provider } = worker.world;
-  const usual = { scope: issuer.state.scope, answer: provider.answer };
-  scenario.answering?.(worker.world);
-  const deadline = new AbortController();
-  const result = await worker.run(scenario.command, {
-    ...(scenario.late === true ? { deadline: deadline.signal } : {}),
-    ports: {
-      ...dying.ports,
-      ...clock,
-      fetch: async (input, init) => {
-        const answer = await dying.ports.fetch(input, init);
-        if (scenario.late === true && input.endsWith('/oauth/token')) deadline.abort();
-        return answer;
-      },
-    },
-  });
-  issuer.state.scope = usual.scope;
-  issuer.state.onRevocation = undefined;
-  provider.answer = usual.answer;
-  // What an interrupted disconnect printed before it died has been told.
-  if (result.output.includes('removed here'))
-    for (const token of liveTokens(worker)) reported.add(token);
-  return { worker, reported, made: dying.made(), clock };
-}
-
-/** Every command after an interruption answers, and leaves the other provider where it was. */
-async function followUp(scenario: Interrupted, last: number): Promise<void> {
-  const touchesOpenai = scenario.command.includes('openai');
-  const openaiStays = async (worker: Installation) => {
-    const state = await worker.state('openai');
-    if (!touchesOpenai) expect(state).toBe('connected');
-    else expect(['connected', 'not_connected', 'reauthorize_required']).toContain(String(state));
-  };
-
-  const first = await interrupt(scenario, last);
-  await openaiStays(first.worker);
-  await honestDisconnect(first.worker, first.reported);
-  await openaiStays(first.worker);
-  expect(await first.worker.state('chatgpt')).toBe('not_connected');
-  await honestDisconnect(first.worker, first.reported);
-
-  const second = await interrupt(scenario, last);
-  const { worker, clock } = second;
-  expect([0, 5, 6]).toContain(await worker.code(refresh, { ports: clock }));
-  expect([0, 5, 6]).toContain(await worker.code(models('chatgpt'), { ports: clock }));
-  expect(await worker.code(connectChatgpt, { ports: clock })).toBe(0);
-  expect(await worker.state('chatgpt')).toBe('connected');
-  await openaiStays(worker);
-  await honestDisconnect(worker, second.reported);
-}
-
-describe('a command interrupted anywhere', () => {
-  test.each(interrupted)(
-    'after %s, every later command answers and no sign-out claims too much',
-    async (_name, scenario) => {
-      const whole = await interrupt(scenario, Infinity);
-      expect(whole.made).toBeGreaterThan(0);
-      for (let last = 0; last < whole.made; last += 1) await followUp(scenario, last);
-    },
-  );
 });
 
 /** A sign-in whose token request the issuer honors and whose answer comes after the deadline. */
