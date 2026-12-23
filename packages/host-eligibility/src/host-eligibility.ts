@@ -43,7 +43,7 @@ import {
   type WorkloadKind,
 } from '@lostgradient/model-connections';
 
-import { keepsLocalCredential } from './locations.ts';
+import { keepsLocalCredential } from './local-credential.ts';
 
 /** Who started the call, as the host's own run record says: never a request field. */
 export type HostWorkload = 'direct' | 'harness' | 'delegated' | 'scheduled';
