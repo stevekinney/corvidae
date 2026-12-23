@@ -137,7 +137,8 @@ function codexRunResult(content: string, finishReason: 'stop-condition' | 'abort
     steps: [],
     content,
     parts: [],
-    usage: { prompt: 0, completion: 0, total: 0 },
+    // Codex states no usage for a delegated run: every count is a placeholder.
+    usage: { prompt: 0, completion: 0, total: 0, unstated: ['prompt', 'completion', 'total'] },
     finishReason,
   };
 }

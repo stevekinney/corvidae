@@ -42,7 +42,8 @@ export type ConnectionsState = {
 /**
  * `renewal` and `sign-in` cover a token request whose answer may not have been saved, and go when
  * that operation finishes with it saved. `dropped` covers a stored token that left the records with
- * no confirmed revocation. Only a `disconnect` that has reported it removes that one.
+ * no confirmed revocation. It goes when the command that added it sees every such token revoked,
+ * or when a `disconnect` has reported it.
  */
 const unsettledCauses = ['renewal', 'sign-in', 'dropped'] as const;
 

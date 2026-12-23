@@ -71,6 +71,8 @@ function customToolCallError(index: number, usage: GenerateResponse['usage']) {
     blockType: 'custom_tool_call',
     partIndex: index,
     usage,
+    // Both paths refuse it only after the finish reason was checked.
+    stopSeen: true,
   });
 }
 
@@ -104,6 +106,7 @@ function assertMappable(message: Record<string, unknown>, usage: GenerateRespons
         blockType: field,
         partIndex: 0,
         usage,
+        stopSeen: true,
       });
     }
   }

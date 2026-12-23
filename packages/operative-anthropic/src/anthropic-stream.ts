@@ -20,6 +20,7 @@ import {
   type StreamingGenerateFunction,
   type StreamingHandle,
   ToolCallParseError,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -196,6 +197,7 @@ async function consumeAnthropicStream(
       blockType: state.violation.blockType,
       partIndex: state.violation.position,
       usage,
+      stopSeen: state.stopReason !== undefined,
     });
   }
   // A stream that ends before a block it opened has stopped was cut off. The half block is never
@@ -498,6 +500,7 @@ function buildStreamUsage(state: StreamState): GenerateResponse['usage'] {
     prompt: state.inputTokens ?? 0,
     completion: state.outputTokens ?? 0,
     total: (state.inputTokens ?? 0) + (state.outputTokens ?? 0),
+    ...unstatedCounts(state.inputTokens, state.outputTokens),
     ...(state.cacheCreationTokens != null
       ? { cacheCreationTokens: state.cacheCreationTokens }
       : {}),

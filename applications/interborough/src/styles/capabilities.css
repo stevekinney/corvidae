@@ -32,9 +32,9 @@
 }
 
 /* ListDetail scrolls each pane inside this height. Its divider separates the panes. The frame ends
- * at the page's own end space: 14.25rem is the bar, the header, the tabs and that space. */
+ * at the page's own end space: 14.75rem is the bar, the header, the tabs and that space. */
 .ib-capabilities__frame {
-  block-size: max(28rem, calc(100dvh - 14.25rem));
+  block-size: max(28rem, calc(100dvh - 14.75rem));
   min-inline-size: 0;
   overflow: hidden;
 }
@@ -102,7 +102,14 @@
   min-width: 0;
 }
 
+/* At doubled text the word at the right takes the next line instead of being cut (WCAG 1.4.4). */
+.ib-capabilities__row-title {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
 .ib-capabilities__row-name {
+  flex: 1 1 8em;
   min-width: 0;
   overflow-wrap: anywhere;
 }

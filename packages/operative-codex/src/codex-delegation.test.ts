@@ -358,6 +358,13 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
     // A declined change is not a change that was made.
     expect(outcome.changedFiles).toEqual(['b.ts', 'a.ts', 'c.ts']);
     expect(child(h).status).toBe('completed');
+    // Codex states no usage, so every count of the child's result is a placeholder.
+    expect(child(h).result?.usage).toEqual({
+      prompt: 0,
+      completion: 0,
+      total: 0,
+      unstated: ['prompt', 'completion', 'total'],
+    });
     expect(eventTypes(h)).toEqual([
       ChildWorkflowStartedEvent.type,
       ChildWorkflowCompletedEvent.type,
