@@ -59,6 +59,14 @@ export const STARTING_LOOKS: readonly StartingLook[] = [
     buttonsFollow: false,
     description: 'Green, with Cinder’s corners.',
   },
+  {
+    id: 'lost-gradient',
+    name: 'Lost Gradient',
+    color: '#58cef8',
+    corners: 1,
+    buttonsFollow: true,
+    description: 'Cyan, with buttons that take Cinder’s corners.',
+  },
 ];
 
 export function startingLookById(id: string): StartingLook | undefined {
