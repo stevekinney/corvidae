@@ -1,7 +1,7 @@
 {
   "issue": "COR-3267",
   "branch": "steve/cor-3267-worker-connect",
-  "checkedAt": "be3722030bd70c604fc79dbc0d3a8ee29ff91038",
+  "checkedAt": "74f0846c3bdd83c17dae70e79530e7a47d31a6a1",
   "briefVersion": "f0d310aca5c2",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; not_connected, reauthorize_required, quota_exhausted, provider_unavailable and ineligible each call no other connection; every disconnect report says the same in text, JSON and on standard error"
+      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; refusal reasons call no other connection; 216 combinations of provider, stored state, revocation outcome and output hold every sign-out report to what is live at the fake provider"
     },
     {
       "id": "AC3",
