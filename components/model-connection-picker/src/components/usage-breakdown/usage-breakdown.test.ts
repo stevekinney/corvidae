@@ -128,6 +128,31 @@ describe('usage breakdown', () => {
     );
   });
 
+  test('nothing left empties the bar even where the figures used disagree', () => {
+    const { container } = show(
+      record({
+        quota: [
+          {
+            id: 'q',
+            label: 'Requests',
+            used: tokens('2'),
+            remaining: tokens('0'),
+            limit: tokens('10'),
+          },
+        ],
+      }),
+    );
+
+    expect(meters(container).map((meter) => meter.now)).toEqual([0]);
+    expect(rows(container, 'quota')).toContain('Status: Limit reached');
+  });
+
+  test('a charge with no amount listed is unknown', () => {
+    const { container } = show(record({ charge: { kind: 'charged', amounts: [] } }));
+
+    expect(rows(container, 'cost')).toEqual(['Charge: Unknown']);
+  });
+
   test('a real charge shows its currency and quality', () => {
     const { container } = show(
       record({
