@@ -1152,7 +1152,8 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
 
     // Each row leads with the workflow's name, whole, and shows its run identifier whole beside it
     // as secondary monospace text (never cut in the middle).
-    const typeColumn = headers.indexOf('Type');
+    // A workflow's own runs lead with when each started; the fleet's lead with the workflow.
+    const typeColumn = headers.indexOf(pattern === '/health/runs' ? 'Type' : 'Started');
     const idColumn = headers.indexOf('Workflow ID');
     expect(typeColumn).toBeGreaterThanOrEqual(0);
     expect(typeColumn).toBeLessThan(idColumn);
