@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { compile, compileModule, preprocess } from 'svelte/compiler';
 import ts from 'typescript';
+import { isInternalPackage, openReleaseRange } from './release-ranges.ts';
 import { exportSourceTarget } from './workspace-exports.ts';
 
 /** An entry of a published `exports` map: one file, or conditions that each resolve to one file. */
@@ -26,19 +27,9 @@ export const releaseWorkspaceDirectories = {
 } as const;
 
 /**
- * The Cinder versions a package built against `version` accepts from its application: that version
- * and every later one below the next major (owner decision, 2026-12-22). A caret would not do:
- * below 1.0 it stops at the next minor, so each Cinder minor would need a release of every package
- * that names Cinder before an application could take it.
- */
-export function cinderPeerRange(version: string): string {
-  return `>=${version} <${Number.parseInt(version, 10) + 1}.0.0`;
-}
-
-/**
- * The dependency fields a Cinder-family release publishes. The application supplies Cinder, so it is
- * a peer and never a dependency: a package manager that cannot match a dependency to the
- * application's version silently installs a second copy inside the package.
+ * The dependency fields a Cinder-family release publishes. Each package of ours is named by a range
+ * from the version the release was built against (`openReleaseRange`). The application supplies
+ * Cinder, so Cinder is a peer only and never a dependency.
  */
 export function releaseDependencyFields(options: {
   /** Every runtime package the release leaves external, with the version it was built against. */
@@ -49,14 +40,15 @@ export function releaseDependencyFields(options: {
   svelte: string;
 }): { dependencies: Record<string, string>; peerDependencies: Record<string, string> } {
   const cinder = '@lostgradient/cinder';
-  const entries = [...options.dependencies];
+  const entries = [...options.dependencies].map(
+    ([name, version]) =>
+      [name, isInternalPackage(name) ? openReleaseRange(version) : version] as const,
+  );
   return {
     dependencies: Object.fromEntries(entries.filter(([name]) => name !== cinder)),
     peerDependencies: Object.fromEntries([
       ['svelte', `^${options.svelte}`],
-      ...entries
-        .filter(([name]) => options.isPeer(name))
-        .map(([name, version]) => [name, name === cinder ? cinderPeerRange(version) : version]),
+      ...entries.filter(([name]) => options.isPeer(name)),
     ]),
   };
 }

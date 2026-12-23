@@ -22,8 +22,8 @@ import {
   readSourceSha,
 } from './agent-library-candidate.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
-import { cinderPeerRange } from './cinder-release-library.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
+import { oldestAcceptedInstalls, openReleaseRange } from './release-ranges.ts';
 
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
@@ -611,7 +611,14 @@ try {
   // Model connections installs its own archive first: the rest is its optional integration, which
   // its check installs only after showing that the package works without it.
   const installedFirst = library === 'model-connections' ? tarballs.slice(0, 1) : tarballs;
-  await $`npm install --ignore-scripts --no-audit --no-fund ${installedFirst}`.cwd(consumer);
+  // The oldest of each of our packages the tarball accepts, not the newest npm would choose.
+  const oldest = oldestAcceptedInstalls(
+    await $`tar -xOzf ${tarballs[0] ?? ''} package/package.json`.json(),
+    tarballs,
+  );
+  await $`npm install --ignore-scripts --no-audit --no-fund ${[...installedFirst, ...oldest]}`.cwd(
+    consumer,
+  );
   const packageName = libraryManifests[library].name;
   if (
     library === 'armorer' &&
@@ -1336,7 +1343,7 @@ try {
     const installed: { peerDependencies: Record<string, string> } = await Bun.file(
       join(consumer, 'node_modules', packageName, 'package.json'),
     ).json();
-    const expectedCinder = cinderPeerRange(cinderVersion);
+    const expectedCinder = openReleaseRange(cinderVersion);
     if (installed.peerDependencies['@lostgradient/cinder'] !== expectedCinder) {
       throw new Error(
         `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ${expectedCinder}`,
@@ -1475,23 +1482,30 @@ try {
       peerDependencies: Record<string, string>;
       exports: Record<string, unknown>;
     } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
-    // The peer is the exact Storage Postgres release the workflow was given, never a range.
-    const expectedStoragePostgres = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
-    if (!expectedStoragePostgres) {
+    // The peer starts at the Storage Postgres release the workflow was given, which the consumer
+    // installs.
+    const storagePostgresVersion = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
+    if (!storagePostgresVersion) {
       throw new Error(
         'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',
       );
     }
+    const expectedStoragePostgres = openReleaseRange(storagePostgresVersion);
     if (installed.peerDependencies['@lostgradient/storage-postgres'] !== expectedStoragePostgres) {
       throw new Error(
-        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not exactly ${expectedStoragePostgres}`,
+        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not ${expectedStoragePostgres}`,
       );
     }
     const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
     try {
       await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');
       const peers = ['@lostgradient/storage-postgres', 'pg'].map(
-        (name) => name + '@' + (installed.peerDependencies[name] ?? ''),
+        (name) =>
+          name +
+          '@' +
+          (name === '@lostgradient/storage-postgres'
+            ? storagePostgresVersion
+            : (installed.peerDependencies[name] ?? '')),
       );
       await $`npm install --ignore-scripts --no-audit --no-fund ${[...tarballs, ...peers]}`.cwd(
         peerConsumer,

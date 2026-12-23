@@ -14,7 +14,6 @@ import {
   isTestArtifact,
 } from './cinder-release-files.ts';
 import {
-  cinderPeerRange,
   editorEntries,
   emitLibrary,
   exportsMapTarget,
@@ -93,27 +92,16 @@ describe('the Cinder a packed release accepts', () => {
       isPeer: (name) => name.startsWith('@lostgradient/'),
       svelte: '5.61.1',
     });
-    expect(dependencies).toEqual({ '@lostgradient/markdown': '0.8.0', 'esm-env': '^1.2.0' });
-    const { '@lostgradient/cinder': cinder = '', ...otherPeers } = peerDependencies;
-    expect(otherPeers).toEqual({ svelte: '^5.61.1', '@lostgradient/markdown': '0.8.0' });
-    expect(Bun.semver.satisfies('0.37.0', cinder)).toBe(true);
+    expect(dependencies).toEqual({
+      '@lostgradient/markdown': '>=0.8.0 <1.0.0',
+      'esm-env': '^1.2.0',
+    });
+    expect(peerDependencies).toEqual({
+      svelte: '^5.61.1',
+      '@lostgradient/cinder': '>=0.36.0 <1.0.0',
+      '@lostgradient/markdown': '>=0.8.0 <1.0.0',
+    });
   });
-
-  test.each([
-    ['0.36.0', '0.35.3', false],
-    ['0.36.0', '0.36.0', true],
-    ['0.36.0', '0.40.2', true],
-    ['0.36.0', '1.0.0', false],
-    ['0.38.0-next.0', '0.38.0-next.0', true],
-    ['0.38.0-next.0', '0.38.0', true],
-    ['1.2.0', '1.3.0', true],
-    ['1.2.0', '2.0.0', false],
-  ])(
-    'a package built against %s, installed beside %s, is accepted: %p',
-    (built, beside, accepted) => {
-      expect(Bun.semver.satisfies(beside, cinderPeerRange(built))).toBe(accepted);
-    },
-  );
 });
 
 describe('the exports map of a packed release', () => {
