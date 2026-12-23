@@ -238,6 +238,8 @@
   /* Centred on the first line of text, like the icon. The drawn height, because the control height
      grows on a touch screen while the button does not. */
   .cinder-command-palette__status-action {
+    /* At the end of its line, also when it wraps under the text. */
+    margin-inline-start: auto;
     margin-block: calc(
       (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-painted-height-sm)) / 2
     );

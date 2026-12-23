@@ -30,6 +30,7 @@ for (const hasTouch of [false, true]) {
       const text = (await description.boundingBox())!;
       const wrapped = (await action.boundingBox())!;
       expect(wrapped.y).toBeGreaterThanOrEqual(text.y + text.height + 4);
+      expect(Math.abs(wrapped.x + wrapped.width - (text.x + text.width))).toBeLessThanOrEqual(1);
     });
   });
 }
