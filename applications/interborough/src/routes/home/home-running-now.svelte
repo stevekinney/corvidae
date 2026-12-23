@@ -13,6 +13,7 @@
 
   import { HOME_COPY } from '~/src/application/copy/home.ts';
   import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -68,7 +69,10 @@
           ]}
         >
           {#snippet title()}{row.title}{/snippet}
-          {#snippet subtitle()}<StatusDot status="info" label={copy.status} />, {row.detail}{/snippet}
+          {#snippet subtitle()}
+            {#snippet first()}<StatusDot status="info" label={copy.status} />{/snippet}
+            <RowFacts {first} facts={row.facts} />
+          {/snippet}
         </GroupedListItem>
       {/each}
       {#if rows.length > shown.length}

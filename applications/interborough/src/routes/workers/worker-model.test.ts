@@ -10,7 +10,7 @@ import {
   orderWorkers,
   queueHasNoRunner,
   workerName,
-  workerRowMeta,
+  workerRowFacts,
   workerRowTime,
   workerRowTitle,
   workerStatusLine,
@@ -70,19 +70,19 @@ describe('names', () => {
 
 describe('a row', () => {
   test('line two says what each state needs said', () => {
-    expect(workerRowMeta(worker())).toBe('payments, 3 running');
-    expect(workerRowMeta(worker({ queue: 'reports', disconnectedAt: 1, inFlight: 0 }))).toBe(
+    expect(workerRowFacts(worker())).toEqual(['payments', '3 running']);
+    expect(workerRowFacts(worker({ queue: 'reports', disconnectedAt: 1, inFlight: 0 }))).toEqual([
       'reports queue',
-    );
-    expect(workerRowMeta(worker({ health: 'draining', inFlight: 2 }))).toBe(
+    ]);
+    expect(workerRowFacts(worker({ health: 'draining', inFlight: 2 }))).toEqual([
       'Finishing 2 tasks, then stops',
-    );
-    expect(workerRowMeta(worker({ health: 'draining', inFlight: 1 }))).toBe(
+    ]);
+    expect(workerRowFacts(worker({ health: 'draining', inFlight: 1 }))).toEqual([
       'Finishing 1 task, then stops',
-    );
-    expect(workerRowMeta(worker({ health: 'drained', inFlight: 0, drainFinishedTasks: 2 }))).toBe(
-      'Drained, finished its 2 tasks',
-    );
+    ]);
+    expect(
+      workerRowFacts(worker({ health: 'drained', inFlight: 0, drainFinishedTasks: 2 })),
+    ).toEqual(['Drained, finished its 2 tasks']);
   });
 
   test('its time is when the worker was last heard from, or finished draining', () => {

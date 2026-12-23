@@ -20,6 +20,7 @@
 
   import { HOME_COPY } from '~/src/application/copy/home.ts';
   import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { listIsClear } from '~/src/lib/worth-showing.ts';
@@ -81,7 +82,7 @@
             ]}
           >
             {#snippet title()}{row.title}{/snippet}
-            {#snippet subtitle()}{row.detail ?? ''}{/snippet}
+            {#snippet subtitle()}<RowFacts facts={row.facts} />{/snippet}
           </GroupedListItem>
         {/each}
       </GroupedList>

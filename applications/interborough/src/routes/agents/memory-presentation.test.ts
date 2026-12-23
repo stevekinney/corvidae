@@ -17,7 +17,7 @@ import {
   memoryTimes,
   quarantineWhy,
   refusalWords,
-  rowLine,
+  rowFacts,
   writerName,
 } from './memory-presentation.ts';
 
@@ -92,24 +92,23 @@ describe('what a memory is, and who wrote it', () => {
     expect(writerName({ writer: 'system' }, 'Tool runner', 'detail')).toBe('The system');
   });
 
-  test('puts a row’s kind, writer and time on one line, joined by commas, never a middle dot', () => {
-    const line = rowLine(
+  test('puts a row’s kind, writer and time on one line, each a fact of its own', () => {
+    const facts = rowFacts(
       { ...MEMORY, createdAt: '2026-11-02T08:15:00.000Z' },
       'Tool runner',
       NOW,
       ZONE,
     );
 
-    expect(line).toBe('Fact, From Tool runner, 8:15\u00a0AM');
-    expect(line).not.toContain(String.fromCodePoint(0xb7));
+    expect(facts).toEqual(['Fact', 'From Tool runner', '8:15\u00a0AM']);
     expect(
-      rowLine(
+      rowFacts(
         { ...MEMORY, kind: 'how-to', writer: 'person', createdAt: '2026-10-21T09:00:00.000Z' },
         'Tool runner',
         NOW,
         ZONE,
       ),
-    ).toBe('How-to, From you, Oct 21');
+    ).toEqual(['How-to', 'From you', 'Oct 21']);
   });
 
   test('puts the detail’s kind and when on one line: "Fact, remembered yesterday"', () => {
