@@ -48,14 +48,12 @@
      whatever holds it owns the space around it. Here that is the group, so it reserves the row. */
   @media (any-pointer: coarse) {
     .cinder-checkbox-group__items .cinder-checkbox-row {
+      position: relative;
       margin-block: 0;
     }
 
-    /* The input covers the row, as in checkbox.css. */
-    .cinder-checkbox-group__items .cinder-checkbox-row input.cinder-checkbox::after {
-      content: '';
-      position: absolute;
-      inset: calc(-1 * var(--_cinder-checkbox-pad));
+    .cinder-checkbox-group__items .cinder-checkbox-row > .cinder-checkbox-row__hit-area {
+      display: block;
     }
   }
 

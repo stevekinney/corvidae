@@ -92,6 +92,13 @@
     cursor: pointer;
   }
 
+  /* Shown only where the row keeps its full height in layout, so it never covers a neighbour. */
+  .cinder-checkbox-row__hit-area {
+    display: none;
+    position: absolute;
+    inset: 0;
+  }
+
   .cinder-checkbox-row:has(.cinder-checkbox:disabled, .cinder-checkbox[aria-disabled='true']) {
     cursor: not-allowed;
   }
@@ -112,17 +119,17 @@
        still share a first baseline, so the box stays beside the first line. A bare box keeps the
        compact layout, because its table cell or list row owns the space around it. */
     .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row {
+      position: relative;
       margin-block: 0;
     }
 
     /* Space alone is not enough. Chromium moves a tap near an edge to the nearest thing it counts as
-       tappable, and it does not count the row's padding. So the input itself covers the row. */
+       tappable, and it does not count the row's padding. The hit area behind the box does count,
+       because it listens for clicks itself. */
     .cinder-checkbox-field:has(> .cinder-form-field__label)
       > .cinder-checkbox-row
-      input.cinder-checkbox::after {
-      content: '';
-      position: absolute;
-      inset: calc(-1 * var(--_cinder-checkbox-pad));
+      > .cinder-checkbox-row__hit-area {
+      display: block;
     }
   }
 
