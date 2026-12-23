@@ -56,7 +56,7 @@ test('worker capabilities keep a button on its Worker across a reorder', async (
     .getByRole('button', { name: 'Drain, Reports worker, wrk-91cc' })
     .elementHandle();
   // Dispatched, so nothing but the order changes between holding the button and pressing it.
-  await page.getByRole('button', { name: 'Reorder' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Reorder', exact: true }).dispatchEvent('click');
   await held.click();
   await page.getByRole('button', { name: 'Confirm drain wrk-91cc' }).click();
   await expect(page.getByTestId('events')).toHaveText(
@@ -70,7 +70,7 @@ test('worker capabilities keep focus on a button that changes places', async ({ 
   for (const id of ['wrk-7f3a', 'wrk-91cc']) {
     const drain = page.getByRole('button', { name: `Drain, Reports worker, ${id}` });
     await drain.focus();
-    await page.getByRole('button', { name: 'Reorder' }).dispatchEvent('click');
+    await page.getByRole('button', { name: 'Reorder', exact: true }).dispatchEvent('click');
 
     await expect(drain).toBeFocused();
     await page.keyboard.press('Enter');
@@ -88,17 +88,41 @@ test('worker capabilities move focus to the list when its row goes', async ({ pa
   await expect(page.getByTestId('events')).toHaveText('');
 });
 
-test('worker capabilities show identifiers only where a name cannot tell Workers apart', async ({
+test('worker capabilities show every identifier inside the list at 320px', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await open(page, 'worker-capabilities-installed');
+  const list = await page.locator('.worker-list').boundingBox();
+  const identifiers = page.locator('[data-worker-identifier]');
+  await expect(identifiers).toHaveCount(await page.locator('[data-worker]').count());
+  for (const identifier of await identifiers.all()) {
+    await expect(identifier).toBeVisible();
+    const bounds = await identifier.boundingBox();
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(list!.x + list!.width + 1);
+  }
+});
+
+test('worker capabilities keep focus when two buttons of a row swap places', async ({ page }) => {
+  await open(page, 'worker-capabilities-installed');
+  // Both are held in turn, because a swap moves only one of the two.
+  for (const name of ['Drain, Indexing worker, wrk-drain', 'Resume, Indexing worker, wrk-drain']) {
+    const button = page.getByRole('button', { name });
+    await button.focus();
+    await page.getByRole('button', { name: 'Swap actions' }).dispatchEvent('click');
+
+    await expect(button).toBeFocused();
+  }
+});
+
+test('worker capabilities keep focus in the row when it moves and loses the button', async ({
   page,
 }) => {
   await open(page, 'worker-capabilities-installed');
-  const identifier = (id: string) => page.locator(`[data-worker="${id}"] [data-worker-identifier]`);
+  await page.getByRole('button', { name: 'Drain, Reports worker, wrk-91cc' }).focus();
+  await page.getByRole('button', { name: 'Reorder and change' }).dispatchEvent('click');
 
-  await expect(identifier('wrk-7f3a')).toHaveText('wrk-7f3a');
-  await expect(identifier('wrk-91cc')).toHaveText('wrk-91cc');
-  // Its name hides a direction control, so it is shown though no other Worker shares the name.
-  await expect(page.locator('[data-worker^="wrk-long-"] [data-worker-identifier]')).toBeVisible();
-  await expect(identifier('wrk-drain')).toHaveCount(0);
+  await expect(page.locator('[data-worker="wrk-91cc"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('events')).toHaveText('');
 });
 
 test('worker capabilities never turn a focused button into another action', async ({ page }) => {

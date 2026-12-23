@@ -61,6 +61,13 @@
   let pending = $state<string>();
   let events = $state<string[]>([]);
 
+  /** A live update that only changes the order of one Worker's actions. */
+  function swapActions() {
+    workers = workers.map((worker) =>
+      worker.id === 'wrk-drain' ? { ...worker, actions: worker.actions?.toReversed() } : worker,
+    );
+  }
+
   /** What a live update does: one Worker's actions change under the person looking at them. */
   function changeActions() {
     workers = workers.map((worker) =>
@@ -76,6 +83,17 @@
     Reorder
   </Button>
   <Button variant="secondary" size="sm" onclick={changeActions}>Change actions</Button>
+  <Button
+    variant="secondary"
+    size="sm"
+    onclick={() => {
+      workers = workers.toReversed();
+      changeActions();
+    }}
+  >
+    Reorder and change
+  </Button>
+  <Button variant="secondary" size="sm" onclick={swapActions}>Swap actions</Button>
   <Button
     variant="secondary"
     size="sm"

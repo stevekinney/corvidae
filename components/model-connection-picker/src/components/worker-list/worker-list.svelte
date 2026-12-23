@@ -16,8 +16,6 @@
     canTakeNewWork,
     defaultWorkerListCopy,
     instant,
-    nameKey,
-    hidesCharacters,
     plainText,
     present,
     statusOf,
@@ -39,20 +37,15 @@
 
   const copy = $derived({ ...defaultWorkerListCopy, ...copyOverrides });
 
-  /** The names more than one listed Worker carries, which need their identifiers beside them. */
-  const repeatedNames = $derived.by(() => {
-    const seen = new Set<string>();
-    const repeated = new Set<string>();
-    for (const worker of workers) {
-      const key = nameKey(worker.name);
-      if (seen.has(key)) repeated.add(key);
-      seen.add(key);
-    }
-    return repeated;
-  });
-
-  /** The parts of a name that are there, so a blank one leaves no stray comma. */
-  const accessibleName = (...parts: string[]) => parts.map(plainText).filter(Boolean).join(', ');
+  /**
+   * A Worker in words, after `action` when there is one. A name that is blank or only repeats the
+   * identifier is left out, so the identifier is said once and no stray comma is left.
+   */
+  function accessibleName(worker: WorkerPresentation, action = ''): string {
+    const id = plainText(worker.id);
+    const name = plainText(worker.name);
+    return [action, name === id ? '' : name, id].filter(Boolean).join(', ');
+  }
 
   const disabledReason = (reason: string) => plainText(reason) || copy.actionUnavailable;
 
@@ -90,7 +83,7 @@
   function actionsOf(worker: WorkerPresentation): GroupedListItemAction[] {
     if (!acceptsChanges(worker)) return [];
     const workerId = worker.id;
-    const named = (action: string) => accessibleName(action, worker.name, workerId);
+    const named = (action: string) => accessibleName(worker, action);
     const occurrences = new Map<string, number>();
     const actions: GroupedListItemAction[] = hostActions(worker).map((action) => {
       const occurrence = occurrences.get(action.id) ?? 0;
@@ -148,10 +141,9 @@
   function restoreFocus(focused: Element, row: Element): void {
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     if (!row.isConnected) holdFocus(root?.querySelector('ul') ?? root);
-    else if (focused === row) holdFocus(row);
-    else if (focused instanceof HTMLElement && focused.isConnected) {
-      focused.focus({ preventScroll: true });
-    }
+    // The row itself, or a button the same update took out of a row it also moved.
+    else if (focused === row || !focused.isConnected) holdFocus(row);
+    else if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
   }
 
   // Read what holds focus before the rows are patched.
@@ -182,9 +174,8 @@
           : undefined}
         {@const labelled = capabilities?.filter((entry) => plainText(entry.label) !== '')}
         {@const buttons = actionsOf(worker)}
-        {@const name = nameKey(worker.name)}
         <GroupedListItem
-          aria-label={accessibleName(worker.name, worker.id)}
+          aria-label={accessibleName(worker)}
           data-worker={worker.id}
           data-status={status}
           selected={worker.id === selectedWorkerId}
@@ -192,14 +183,14 @@
         >
           {#snippet title()}
             <span class="worker-list__line">
-              <span class="worker-list__name">
-                <Text as="div" clamp={2}><bdi>{worker.name}</bdi></Text>
-              </span>
-              {#if name === '' || hidesCharacters(worker.name) || repeatedNames.has(name)}
-                <span class="worker-list__piece" data-worker-identifier>
-                  <Text variant="code"><bdi>{worker.id}</bdi></Text>
+              {#if plainText(worker.name) !== ''}
+                <span class="worker-list__name">
+                  <Text as="div" clamp={2}><bdi>{worker.name}</bdi></Text>
                 </span>
               {/if}
+              <span class="worker-list__piece" data-worker-identifier>
+                <Text variant="code"><bdi>{worker.id}</bdi></Text>
+              </span>
             </span>
           {/snippet}
           {#snippet subtitle()}

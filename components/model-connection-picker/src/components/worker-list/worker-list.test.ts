@@ -78,20 +78,63 @@ describe('worker capabilities', () => {
         ),
       ).not.toBeNull();
     }
-    expect(line(container, 'wrk-3', 'identifier')).toBeUndefined();
+    expect(line(container, 'wrk-3', 'identifier')).toBe('wrk-3');
     expect(row(container, 'wrk-3').getAttribute('aria-label')).toBe('Solo, wrk-3');
     expect(button(container, 'Drain, Solo, wrk-3')).not.toBeNull();
     expect(button(container, 'Use for new work, Solo, wrk-3')).not.toBeNull();
   });
 
-  test('shows the identifiers once a rename makes two names equal', async () => {
-    const { container, rerender } = list([worker('wrk-1'), worker('wrk-2', { name: 'Other' })]);
-    expect(line(container, 'wrk-1', 'identifier')).toBeUndefined();
-
-    await rerender({ workers: [worker('wrk-1'), worker('wrk-2')] });
+  // Names that look alike have no end, so no name decides whether the identifier shows.
+  test.each([
+    ['a name of its own', 'Solo'],
+    ['a trailing braille blank', 'Deploy\u2800'],
+    ['a U+2010 hyphen', 'Night\u2010run'],
+    ['a composed accent', 'Caf\u00e9'],
+    ['a decomposed accent', 'Cafe\u0301'],
+    ['a right-to-left override', 'De\u202eploy'],
+    ['only invisible characters', '\u200b\u2060'],
+  ])('shows the identifier of a Worker listed alone with %s', (_, name) => {
+    const { container } = list([worker('wrk-1', { name })], { onAction: () => {} });
 
     expect(line(container, 'wrk-1', 'identifier')).toBe('wrk-1');
-    expect(line(container, 'wrk-2', 'identifier')).toBe('wrk-2');
+    for (const element of [row(container, 'wrk-1'), container.querySelector('button')!]) {
+      expect(element.getAttribute('aria-label')!.split('wrk-1')).toHaveLength(2);
+    }
+  });
+
+  test('tells apart two long names that differ only at the end', () => {
+    const name = 'long'.repeat(40);
+    const { container } = list([
+      worker('wrk-1', { name: `${name}a` }),
+      worker('wrk-2', { name: `${name}b` }),
+    ]);
+
+    for (const id of ['wrk-1', 'wrk-2']) {
+      // Beside the clamped name, not inside it, so cutting the name off cannot hide it.
+      const identifier = row(container, id).querySelector('[data-worker-identifier]')!;
+      expect(identifier.textContent.trim()).toBe(id);
+      expect(identifier.closest('.worker-list__name, [data-cinder-clamp]')).toBeNull();
+    }
+  });
+
+  test.each([
+    ['empty', ''],
+    ['whitespace', '   '],
+    ['a direction control', '\u202e'],
+  ])('titles a Worker whose name is %s by its identifier alone', (_, name) => {
+    const { container } = list([worker('wrk-1', { name })]);
+    const title = row(container, 'wrk-1').querySelector('.cinder-grouped-list-item__title')!;
+
+    expect(title.textContent.trim()).toBe('wrk-1');
+    expect(title.querySelector('.worker-list__name')).toBeNull();
+    expect(row(container, 'wrk-1').getAttribute('aria-label')).toBe('wrk-1');
+  });
+
+  test('says an identifier once in a name even when the Worker is named by it', () => {
+    const { container } = list([worker('wrk-1', { name: 'wrk-1' })], { onAction: () => {} });
+
+    expect(row(container, 'wrk-1').getAttribute('aria-label')).toBe('wrk-1');
+    expect(button(container, 'Drain, wrk-1')).not.toBeNull();
   });
 
   test('keeps a pending action on its own Worker when the list is reordered', async () => {
@@ -272,53 +315,6 @@ describe('worker capabilities', () => {
     expect(notes([], { onSelect: () => {}, selectedWorkerId: 'wrk-1' })).toEqual([]);
   });
 
-  test('tells apart names that only look the same', () => {
-    const { container } = list([
-      worker('composed', { name: 'Caf\u00e9' }),
-      worker('decomposed', { name: 'Cafe\u0301' }),
-      worker('wide', { name: 'Ｄeploy' }),
-      worker('narrow', { name: 'deploy' }),
-      // Its twin hides a zero-width space, so the plain one needs its identifier too.
-      worker('plain', { name: 'Release' }),
-      worker('hiding', { name: 'Re\u200blease' }),
-      worker('spaced', { name: 'Night  run' }),
-      worker('hard-spaced', { name: 'Night\u00a0run' }),
-      worker('sharp', { name: 'Straße' }),
-      worker('capitals', { name: 'STRASSE' }),
-      worker('reports', { name: 'Reports' }),
-      worker('indexing', { name: 'Indexing' }),
-    ]);
-
-    for (const id of [
-      'composed',
-      'decomposed',
-      'wide',
-      'narrow',
-      'plain',
-      'hiding',
-      'spaced',
-      'hard-spaced',
-      'sharp',
-      'capitals',
-    ]) {
-      expect(line(container, id, 'identifier')).toBe(id);
-    }
-    expect(line(container, 'reports', 'identifier')).toBeUndefined();
-    expect(line(container, 'indexing', 'identifier')).toBeUndefined();
-  });
-
-  test.each([
-    ['a zero-width space', 'De\u200bploy'],
-    ['a soft hyphen', 'De\u00adploy'],
-    ['a right-to-left override', 'De\u202eploy'],
-    ['a control character', 'De\u0001ploy'],
-    ['only invisible characters', '\u200b\u2060'],
-  ])('shows the identifier of a name with %s, even alone', (_, name) => {
-    const { container } = list([worker('odd', { name })]);
-
-    expect(line(container, 'odd', 'identifier')).toBe('odd');
-  });
-
   test('says which Worker is chosen where it has no button to say so', () => {
     const chosen = (overrides: Record<string, unknown>, props: Partial<WorkerListProps>) =>
       line(
@@ -402,6 +398,35 @@ describe('worker capabilities', () => {
 
     expect(document.activeElement).toBe(emptied);
     expect(emptied.getAttribute('tabindex')).toBe('-1');
+  });
+
+  test.each(['wrk-1', 'wrk-2'])(
+    'moves focus to the row of %s when one update reorders the rows and removes its button',
+    async (held) => {
+      const workers = [worker('wrk-1'), worker('wrk-2')];
+      const { container, rerender } = list(workers, { onAction: () => {} });
+      button(row(container, held), `Drain, Reports worker, ${held}`)!.focus();
+
+      await rerender({
+        workers: workers
+          .map((entry) => (entry.id === held ? { ...entry, actions: [forget] } : entry))
+          .toReversed(),
+      });
+      await tick();
+
+      expect(document.activeElement).toBe(row(container, held));
+    },
+  );
+
+  test('moves focus to the list when one update reorders the rows and removes the focused one', async () => {
+    const workers = [worker('wrk-1'), worker('wrk-2'), worker('wrk-3')];
+    const { container, rerender } = list(workers, { onAction: () => {} });
+    button(row(container, 'wrk-1'), 'Drain, Reports worker, wrk-1')!.focus();
+
+    await rerender({ workers: [workers[2]!, workers[1]!] });
+    await tick();
+
+    expect(document.activeElement).toBe(container.querySelector('ul'));
   });
 
   test('draws no nameless action and survives holes in the host’s lists', () => {

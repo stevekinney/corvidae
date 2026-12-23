@@ -16,7 +16,7 @@ Leave out `onSelect` for a read-only view, and `onAction` to draw no actions. A 
 
 ## Workers
 
-`@lostgradient/model-connection-picker/workers` presents Workers: name, status and whether new work may go there, where work runs, last seen, capabilities, and the actions the host permits. A Worker's identifier is always in the accessible names, and is shown when its name cannot be trusted to tell it apart: when another listed Worker's name looks the same, or the name is blank or holds an invisible character (including the selectors some emoji carry). Names are compared after compatibility normalization, ignoring case, spacing and invisible characters. Letters from different alphabets that look alike, such as a Cyrillic "а" for a Latin "a", are not detected. The list performs nothing. The host maps its own records to `WorkerPresentation`, owns `selectedWorkerId` and confirms each action.
+`@lostgradient/model-connection-picker/workers` presents Workers: name, status and whether new work may go there, where work runs, last seen, capabilities, and the actions the host permits. Every row shows the Worker's identifier beside its name and carries it in the accessible names, because two names can look the same however they are compared. The list performs nothing. The host maps its own records to `WorkerPresentation`, owns `selectedWorkerId` and confirms each action.
 
 ```svelte
 <WorkerList
