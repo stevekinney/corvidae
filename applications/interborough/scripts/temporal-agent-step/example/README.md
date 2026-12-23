@@ -58,7 +58,7 @@ node dist/decide.js 127.0.0.1:7233 default <workflow ID> <run ID> <reviewer> '{"
 | The Workflow is canceled before a decision | Ends canceled | Nothing reserved |
 | Approved, but the approval expires before the call is admitted | `refused` with reason `approval` | Nothing reserved |
 | The call reports no outcome after budget was reserved for it | `needs-reconciliation` | Marked uncertain and held, unless it had already settled |
-| The Workflow is canceled during the approved call | Ends canceled | Anything reserved and not settled is marked uncertain and held |
+| The Workflow is canceled during the approved call | Ends canceled | Anything reserved stays held, or settled; a dispatched call with no receipt is marked uncertain |
 | The provider holds a receipt | `completed` | Settled |
 | The call may have reached the provider and it holds no receipt | `needs-reconciliation` | Marked uncertain and held |
 
