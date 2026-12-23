@@ -44,6 +44,21 @@ async function openGeneral(page: Page) {
   await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
 }
 
+test('the storage value stays inside its row at 200% text', async ({ page }) => {
+  await openGeneral(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  for (const width of [1280, 640, 375]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    const { row, value } = await readBoxes(page, {
+      row: page.locator('[data-setting]', { has: page.getByTestId('storage-backend-value') }),
+      value: page.getByTestId('storage-backend-value'),
+    });
+    expect(value.x + value.width, `at ${width}px`).toBeLessThanOrEqual(row.x + row.width + 1);
+  }
+});
+
 test('the sticky restart notice leaves reverse-tabbed settings visible', async ({ page }) => {
   await openGeneral(page);
   for (const { width, height } of [
