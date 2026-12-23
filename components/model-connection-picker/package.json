@@ -7,6 +7,11 @@
       "types": "./.types/src/index.d.ts",
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./workers": {
+      "types": "./.types/src/components/worker-list/index.d.ts",
+      "svelte": "./src/components/worker-list/index.ts",
+      "default": "./src/components/worker-list/index.ts"
     }
   },
   "scripts": {
