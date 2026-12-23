@@ -168,9 +168,9 @@ test('a schedule is not made or changed for a person to run an agent they are re
   const unknown = await refused(create('gone', 'bob'), 'gone');
   expect(await refused(create('coded', 'bob'), 'coded')).toBe(unknown);
   const own = await create('waiting', 'bob');
-  expect(await refused(restarted.schedules.update(own!.id, { agentName: 'coded' }), 'coded')).toBe(
-    unknown,
-  );
+  expect(
+    await refused(restarted.schedules.update(own!.id, { spec: '1d', agentName: 'coded' }), 'coded'),
+  ).toBe(unknown);
   // The holder's, and one naming nobody, which is the deployment's own.
   expect(await create('coded', 'alice')).toBeDefined();
   expect(await create('coded')).toBeDefined();

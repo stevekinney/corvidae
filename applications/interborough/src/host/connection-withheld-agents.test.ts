@@ -460,7 +460,7 @@ describe('work set up before an agent moved onto the plan', () => {
       read.set(agent, comparable(stored).replaceAll(/goal-run-\d+|goal-\d+/gu, 'GOAL'));
     }
 
-    expect(read.get('filed')).toBe(read.get('control')!);
+    expect(read.get('filed')).toBe(read.get('control'));
   });
 
   test('a chat asked again answers what it would for an agent on an unknown model', async () => {
@@ -493,7 +493,7 @@ describe('work set up before an agent moved onto the plan', () => {
       );
     }
 
-    expect(read.get('filed')).toBe(read.get('control')!);
+    expect(read.get('filed')).toBe(read.get('control'));
   });
 
   test('a schedule run by hand notifies what it would for an agent on an unknown model', async () => {
@@ -532,7 +532,7 @@ describe('work set up before an agent moved onto the plan', () => {
       );
     }
 
-    expect(read.get('filed')).toBe(read.get('control')!);
+    expect(read.get('filed')).toBe(read.get('control'));
   });
 
   test('a holder’s goal, chat and hand run of an agent on the plan reach it', async () => {

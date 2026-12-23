@@ -16,6 +16,7 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
 import { defineOperation } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
+import type { ModelVisibilityHost } from '../../agent-models.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
 import type { BureauInternals } from '../../bureau-types/facade.ts';
 import { type BureauOwnershipHost } from '../owner-predicate.ts';
@@ -27,11 +28,12 @@ import {
 } from './management-schemas.ts';
 
 /** What `bureau.contexts.window` reads from the handler's `host`. */
-export type BureauContextsWindowOperationHost = BureauOwnershipHost & {
-  readonly contexts: Pick<BureauContexts, 'get' | 'window'> & {
-    readonly internals: Pick<BureauInternals, 'sessionStore'>;
+export type BureauContextsWindowOperationHost = BureauOwnershipHost &
+  ModelVisibilityHost & {
+    readonly contexts: Pick<BureauContexts, 'get' | 'window'> & {
+      readonly internals: Pick<BureauInternals, 'sessionStore'>;
+    };
   };
-};
 
 const contextsWindowInput = z.object({
   contextId: z.string().min(1).describe('The identifier of the context to measure.'),
