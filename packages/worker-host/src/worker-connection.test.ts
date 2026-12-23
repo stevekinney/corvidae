@@ -94,8 +94,9 @@ async function installation(person: 'alpha' | 'bravo') {
   const planId = `connection-plan-${person}`;
   const keyId = `connection-key-${person}`;
   const secrets = new Map([
-    [`${planId}-reference`, `fake-canary/plan "${person}" 7f3a+=?`],
-    [`${keyId}-reference`, `fake-canary/key "${person}" 9c1d+=?`],
+    // The runs of ??? and >>> make base64 and base64url differ at every alignment.
+    [`${planId}-reference`, `fake-canary/plan "${person}" 7f3a+=? ???????>>>>>>>`],
+    [`${keyId}-reference`, `fake-canary/key "${person}" 9c1d+=? ???????>>>>>>>`],
   ]);
   const gate = gates();
   const describeConnection = (id: string, kind: 'plan' | 'api-key'): ModelConnection => ({
@@ -149,6 +150,7 @@ async function installation(person: 'alpha' | 'bravo') {
     reference: { scope: DISPLAY_NAME, id: `${reference}-${person}` },
     connectionId: id,
     principal,
+    scope,
     revision: 1,
     billing,
     activities: ['model.generate'],
@@ -199,7 +201,7 @@ async function installation(person: 'alpha' | 'bravo') {
     version: 1,
     activity: 'model.generate',
     owner: { principal, scope },
-    generation: 4,
+    enrollmentGeneration: 4,
     connection: { ...planGrant.reference },
     billing: 'plan',
     model: 'model-one',
@@ -356,7 +358,7 @@ describe('a request this machine does not permit', () => {
       (own: Installation) => ({ owner: { ...own.request().owner, principal: 'principal-bravo' } }),
     ],
     ['another scope', (own: Installation) => ({ owner: { ...own.request().owner, scope: 'x' } })],
-    ['an old generation', () => ({ generation: 3 })],
+    ['an old generation', () => ({ enrollmentGeneration: 3 })],
     ['a swapped model', () => ({ model: 'model-two' })],
     ['a disabled tool', () => ({ tools: ['search', 'shell'] })],
     ['a changed billing source', () => ({ billing: 'api-key' as const })],
@@ -550,7 +552,7 @@ async function connectionReadsBeforeSend(): Promise<number> {
   machine.state.respond = async () => ({ text: 'counted' });
   const send = machine.gate.at('provider', 1);
   const result = machine.run();
-  await send.entered;
+  await reached(send, result);
   atSend = machine.gate.counts.get('connection')!;
   send.release();
   await result;
@@ -660,9 +662,28 @@ describe('a sent request that fails', () => {
     ['base64', (secret: string) => Buffer.from(secret).toString('base64')],
     ['hex', (secret: string) => Buffer.from(secret).toString('hex')],
     ['URL-encoded', (secret: string) => encodeURIComponent(secret)],
+    [
+      'URL-encoded in lowercase',
+      (secret: string) =>
+        encodeURIComponent(secret).replaceAll(/%[0-9A-F]{2}/g, (escape) => escape.toLowerCase()),
+    ],
+    // Prefixes of 3, 7 and 5 bytes put the credential at each base64 alignment.
+    ['base64 after 3 bytes', (secret: string) => Buffer.from(`id:${secret}`).toString('base64')],
+    [
+      'base64 of a Bearer header',
+      (secret: string) => Buffer.from(`Bearer ${secret}`).toString('base64'),
+    ],
+    [
+      'base64 of user and key',
+      (secret: string) => Buffer.from(`user:${secret}:end`).toString('base64'),
+    ],
+    [
+      'base64url of user and key',
+      (secret: string) => Buffer.from(`user:${secret}`).toString('base64url'),
+    ],
   ])('withholds an answer that echoes the credential (%s)', async (_name, encode) => {
     const alpha = await installation('alpha');
-    alpha.state.respond = async (call) => ({ text: `you sent ${encode(call.credential)}` });
+    alpha.state.respond = async (call) => ({ text: `you sent ${encode(call.credential!)}` });
     const result = await alpha.run();
     expect(result).toEqual({ status: 'ambiguous', dispatched: true });
     expectNoSecret([alpha], [result, logs]);
@@ -705,7 +726,124 @@ describe('a sent request that fails', () => {
   });
 });
 
+describe('the scope an approval was made in', () => {
+  test('admits nothing and lists nothing under another scope, and counts again on return', async () => {
+    const alpha = await installation('alpha');
+    const home = alpha.enrollment!;
+    const elsewhere = { ...home, scope: 'scope-elsewhere', generation: 5 };
+    alpha.state.enrollment = elsewhere;
+
+    const result = await alpha.run({
+      owner: { principal: home.principal, scope: elsewhere.scope },
+      enrollmentGeneration: 5,
+    });
+
+    expect(result).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.credentialReads).toHaveLength(0);
+    expect(await alpha.module.summaries()).toEqual([]);
+
+    // The approval was never withdrawn; the request must still name the new pairing.
+    alpha.state.enrollment = { ...home, generation: 6 };
+    expect(await alpha.run({ enrollmentGeneration: 4 })).toMatchObject({ status: 'denied' });
+    expect(await alpha.run({ enrollmentGeneration: 6 })).toMatchObject({ status: 'completed' });
+  });
+});
+
+/** Gives the machine one more connection that needs no credential, approved and selected. */
+async function addKeyless(machine: Installation): Promise<LocalConnectionGrant> {
+  const id = 'connection-open';
+  const plan = machine.records.get(machine.planId)!.connection;
+  const { reference: _reference, ...described } = plan;
+  machine.records.set(id, {
+    connection: { ...described, id, auth: 'none', billing: 'none' },
+    capability: { ...apiKeyCapability, billing: ['none'], modes: ['none'] },
+  });
+  await machine.policy.select(id);
+  const grant: LocalConnectionGrant = {
+    ...machine.planGrant,
+    reference: { scope: DISPLAY_NAME, id: 'open' },
+    connectionId: id,
+    billing: 'none',
+  };
+  machine.state.grants = [grant, machine.planGrant];
+  return grant;
+}
+
+describe('a connection that needs no credential', () => {
+  test('runs with none, and its answer is returned', async () => {
+    const alpha = await installation('alpha');
+    const grant = await addKeyless(alpha);
+
+    const result = await alpha.run({ connection: grant.reference, billing: 'none' });
+
+    expect(result).toEqual({
+      status: 'completed',
+      dispatched: true,
+      output: { text: 'answer for model-one' },
+    });
+    expect(alpha.calls).toHaveLength(1);
+    expect(Object.hasOwn(alpha.calls[0]!, 'credential')).toBe(false);
+    expect(alpha.credentialReads).toHaveLength(0);
+  });
+
+  test.each([
+    ['missing', undefined],
+    ['blank', '  '],
+  ])('is not what a %s key makes of a connection that needs one', async (_name, secret) => {
+    const alpha = await installation('alpha');
+    alpha.secrets.clear();
+    if (secret !== undefined) alpha.secrets.set(`${alpha.planId}-reference`, secret);
+    expect(await alpha.run()).toEqual({ status: 'reauthentication', dispatched: false });
+    expect(alpha.calls).toHaveLength(0);
+  });
+});
+
 describe('summaries', () => {
+  const listed = async (machine: Installation) =>
+    (await machine.module.summaries()).map((summary) => summary.reference.id);
+
+  test.each([
+    ['the provider is unavailable', (machine: Installation) => (machine.state.available = false)],
+    [
+      'two approvals share a reference',
+      (machine: Installation) =>
+        (machine.state.grants = [machine.planGrant, machine.planGrant, machine.keyGrant]),
+    ],
+    [
+      'no hosted Activity is approved',
+      (machine: Installation) => regrant(machine, { activities: ['model.other'] }),
+    ],
+    ['no model is approved', (machine: Installation) => regrant(machine, { models: [] })],
+  ])('omit a connection when %s', async (_name, change) => {
+    const alpha = await installation('alpha');
+    change(alpha);
+    expect(await listed(alpha)).not.toContain('plan-alpha');
+  });
+
+  test('omit a connection an Activity of another kind would use', async () => {
+    const alpha = await installation('alpha');
+    const harness = createWorkerConnectionActivities({
+      activities: [{ ...alpha.activity, purpose: 'agent-harness' }],
+      enrollment: () => alpha.state.enrollment,
+      grants: () => alpha.state.grants,
+      connections: async () => [
+        { id: alpha.planId, provider: 'chatgpt', kind: 'plan', reference: 'r' },
+      ],
+      eligibility: () => alpha.policy,
+    });
+    expect(await harness.summaries()).toEqual([]);
+  });
+
+  test('omit an approval withdrawn while eligibility was being read', async () => {
+    const alpha = await installation('alpha');
+    const held = alpha.gate.at('connection', alpha.gate.counts.get('connection')! + 1);
+    const result = alpha.module.summaries();
+    await reached(held, result);
+    alpha.state.grants = [alpha.keyGrant];
+    held.release();
+    expect((await result).map((summary) => summary.reference.id)).toEqual(['key-alpha']);
+  });
+
   test('name only approved and eligible connections, with no credential read', async () => {
     const alpha = await installation('alpha');
     const bravo = await installation('bravo');

@@ -39,8 +39,11 @@ export type WorkerConnectionRequest = Readonly<{
   activity: string;
   /** The principal and deployment scope the work runs for. */
   owner: Readonly<{ principal: string; scope: string }>;
-  /** The enrollment generation the controller authorized against. */
-  generation: number;
+  /**
+   * The enrollment's pairing generation the controller authorized against. It is not the
+   * registration `generation` of the Worker contracts, which the Worker host checks itself.
+   */
+  enrollmentGeneration: number;
   /** The opaque reference of an approved connection. It carries no address or credential. */
   connection: WorkerConnectionReference;
   /** Who the controller expects to pay. */
@@ -64,7 +67,12 @@ export type LocalConnectionGrant = Readonly<{
   /** The connection's identifier in this machine's registry. */
   connectionId: string;
   principal: string;
-  /** The connection revision the user approved. */
+  /** The deployment scope it was approved in. It admits nothing under another scope. */
+  scope: string;
+  /**
+   * The connection revision the user approved. Pin only a revision the host keeps across restarts:
+   * a counter that restarts would later name a different credential with an approved number.
+   */
   revision: number;
   billing: ConnectionBilling;
   activities: readonly string[];
@@ -74,7 +82,8 @@ export type LocalConnectionGrant = Readonly<{
 
 /** What an Activity's `send` receives. `credential` must not leave the provider request. */
 export type WorkerProviderCall = Readonly<{
-  credential: string;
+  /** Absent only for a connection that needs none. */
+  credential?: string;
   connection: ModelConnection;
   model: string;
   tools: readonly string[];
@@ -93,7 +102,8 @@ export type WorkerModelActivity = Readonly<{
   /** Whether its provider or harness can be reached now. Answers at once. */
   available(): boolean;
   /**
-   * Makes one provider request. It throws a `ProviderFailure` for an answer it can classify.
+   * Makes one provider request, and starts it at once: an approval or authority withdrawn while
+   * `send` waits before the request is not seen. It throws a `ProviderFailure` for an answer it can classify.
    * Anything else it throws is an uncertain completion.
    */
   send(call: WorkerProviderCall): Promise<unknown>;
@@ -139,7 +149,7 @@ const requestSchema = z.strictObject({
   version: z.literal(1),
   activity: name,
   owner: z.strictObject({ principal: name, scope: name }),
-  generation: z.int().min(0),
+  enrollmentGeneration: z.int().min(0),
   connection: z.strictObject({ scope: name, id: name }),
   billing: z.enum(['api-key', 'plan', 'platform', 'none']),
   model: name,
@@ -178,31 +188,60 @@ function matches(reference: WorkerConnectionReference, other: WorkerConnectionRe
   return reference.scope === other.scope && reference.id === other.id;
 }
 
-/** The credential as it is, and as the usual encodings write it. */
-function encodingsOf(credential: string): readonly string[] {
+/** The one approval of `reference`, made by the enrolled principal in the enrolled scope. */
+function approvalOf(
+  approvals: readonly LocalConnectionGrant[],
+  reference: WorkerConnectionReference,
+  enrolled: WorkerConnectionEnrollment,
+): LocalConnectionGrant | undefined {
+  const found = approvals.filter((grant) => matches(grant.reference, reference));
+  const [grant] = found;
+  return found.length === 1 &&
+    grant?.principal === enrolled.principal &&
+    grant.scope === enrolled.scope
+    ? grant
+    : undefined;
+}
+
+/**
+ * The base64 characters that only these bytes decide, at each of the three alignments, so they are
+ * found inside a longer value such as `user:key` or `Bearer key`.
+ */
+function base64Fragments(bytes: Buffer): readonly string[] {
+  return [0, 1, 2].flatMap((offset) => {
+    const fragment = Buffer.concat([Buffer.alloc(offset), bytes])
+      .toString('base64')
+      .slice(Math.ceil((offset * 8) / 6), Math.floor(((offset + bytes.length) * 8) / 6));
+    return fragment === '' ? [] : [fragment, fragment.replaceAll('+', '-').replaceAll('/', '_')];
+  });
+}
+
+/** Whether `text` holds the whole credential, as it is or as the usual encodings write it. */
+function carries(text: string, credential: string): boolean {
   const bytes = Buffer.from(credential, 'utf8');
+  // A percent escape may be written in either case.
+  const upper = text.replaceAll(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase());
   return [
     credential,
     JSON.stringify(credential).slice(1, -1),
     encodeURIComponent(credential),
-    bytes.toString('base64').replace(/=+$/, ''),
-    bytes.toString('base64url'),
+    ...base64Fragments(bytes),
     bytes.toString('hex'),
     bytes.toString('hex').toUpperCase(),
-  ];
+  ].some((encoding) => text.includes(encoding) || upper.includes(encoding));
 }
 
 /** The provider's answer in the Activity's declared shape, unless it carries the credential. */
 function filtered(
   activity: WorkerModelActivity,
   answer: unknown,
-  credential: string,
+  credential: string | undefined,
 ): WorkerConnectionResult {
   const parsed = activity.output.safeParse(answer);
   if (!parsed.success) return ambiguous;
   // A copy through JSON: what is searched is exactly what is returned.
   const text = JSON.stringify(parsed.data) ?? 'null';
-  if (encodingsOf(credential).some((encoding) => text.includes(encoding))) return ambiguous;
+  if (credential !== undefined && carries(text, credential)) return ambiguous;
   return { status: 'completed', dispatched: true, output: JSON.parse(text) as unknown };
 }
 
@@ -233,17 +272,15 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
       !enrolled ||
       request.owner.principal !== enrolled.principal ||
       request.owner.scope !== enrolled.scope ||
-      request.generation !== enrolled.generation
+      request.enrollmentGeneration !== enrolled.generation
     ) {
       return { refused: 'denied' };
     }
     const activity = activities.get(request.activity);
-    const found = grants().filter((grant) => matches(grant.reference, request.connection));
-    const grant = found.length === 1 ? found[0] : undefined;
+    const grant = approvalOf(grants(), request.connection, enrolled);
     if (
       !activity ||
       !grant ||
-      grant.principal !== enrolled.principal ||
       grant.billing !== request.billing ||
       !grant.activities.includes(activity.name) ||
       !grant.models.includes(request.model) ||
@@ -301,15 +338,17 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
         const last = recheck(request, context, connection);
         if ('refused' in last) return refusedAs(last.refused);
         if (!admitted.ok) return refusedBy(admitted.record.reason);
-        const credential = admitted.handle.reveal();
-        if (credential === undefined || credential.trim() === '') {
+        // Only the connection's own mode says it needs no credential, never a missing secret.
+        const keyless = admitted.handle.mode === 'none';
+        const credential = keyless ? undefined : admitted.handle.reveal();
+        if (!keyless && (credential === undefined || credential.trim() === '')) {
           return { status: 'reauthentication', dispatched: false };
         }
         sent.value = true;
         let answer: unknown;
         try {
           answer = await last.activity.send({
-            credential,
+            ...(credential === undefined ? {} : { credential }),
             connection,
             model: request.model,
             tools: request.tools,
@@ -373,34 +412,49 @@ export function createWorkerConnectionActivities(ports: WorkerConnectionPorts) {
     async summaries(): Promise<readonly WorkerConnectionSummary[]> {
       try {
         const registered = await connections();
+        const eligible = new Map<string, ModelConnection>();
+        await Promise.all(
+          [...new Set(grants().map((grant) => grant.connectionId))].map(async (id) => {
+            if (!registered.some((entry) => entry.id === id)) return;
+            const policy = eligibility(id);
+            const decision = await policy.decide(id, WORKLOAD);
+            const bound = await policy.bind(id, WORKLOAD);
+            if (decision.eligible && bound.ok) eligible.set(id, bound.connection);
+          }),
+        );
+        // Nothing awaits from here: enrollment, approvals and providers are read as they are now.
         const enrolled = enrollment();
         if (!enrolled) return [];
-        const summaries = await Promise.all(
-          grants().map(async (grant): Promise<WorkerConnectionSummary | undefined> => {
-            const entry = registered.find(({ id }) => id === grant.connectionId);
-            if (!entry || grant.principal !== enrolled.principal) return undefined;
-            const policy = eligibility(grant.connectionId);
-            const decision = await policy.decide(grant.connectionId, WORKLOAD);
-            const bound = await policy.bind(grant.connectionId, WORKLOAD);
-            if (
-              !decision.eligible ||
-              !bound.ok ||
-              bound.connection.revision !== grant.revision ||
-              bound.connection.billing !== grant.billing
-            ) {
-              return undefined;
-            }
-            return {
+        const approvals = grants();
+        return approvals.flatMap((grant) => {
+          const connection = eligible.get(grant.connectionId);
+          const entry = registered.find(({ id }) => id === grant.connectionId);
+          if (
+            !entry ||
+            !connection ||
+            approvalOf(approvals, grant.reference, enrolled) !== grant ||
+            connection.revision !== grant.revision ||
+            connection.billing !== grant.billing ||
+            grant.models.length === 0
+          ) {
+            return [];
+          }
+          const callable = grant.activities.filter((each) => {
+            const activity = activities.get(each);
+            return activity?.purpose === connection.purpose && activity.available();
+          });
+          if (callable.length === 0) return [];
+          return [
+            {
               reference: { scope: grant.reference.scope, id: grant.reference.id },
               provider: entry.provider,
               billing: grant.billing,
-              activities: grant.activities.filter((each) => activities.has(each)),
+              activities: callable,
               models: [...grant.models],
               tools: [...grant.tools],
-            };
-          }),
-        );
-        return summaries.filter((summary) => summary !== undefined);
+            },
+          ];
+        });
       } catch {
         return [];
       }
