@@ -13,6 +13,7 @@ import {
   SEALED_CREDENTIAL_FORMAT,
   SEALED_CREDENTIAL_VERSION,
 } from '@lostgradient/model-connections/credential-store';
+import { quietFor, waitUntil } from '@lostgradient/testing';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -1669,6 +1670,33 @@ describe('a sign-in the connect command drops is revoked', () => {
     const result = await worker.run(removeChatgpt);
     expect(result.output).toContain('removed here and revoked at the provider.');
     expect(result.code).toBe(0);
+  });
+
+  test('a replaced one the provider is slow to answer for, which the command waits for', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let asked = false;
+    worker.world.issuer.state.onRevocation = async () => {
+      asked = true;
+      await held;
+      return undefined;
+    };
+    let finished = false;
+    const connecting = worker.run(connectChatgpt).then((result) => {
+      finished = true;
+      return result;
+    });
+    await waitUntil(() => asked);
+    await quietFor(100);
+
+    expect(finished).toBe(false);
+    answer();
+    expect((await connecting).code).toBe(0);
+    expect(await worker.code(removeChatgpt)).toBe(0);
   });
 
   test('one for another account, which the command says', async () => {
