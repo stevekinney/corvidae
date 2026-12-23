@@ -54,6 +54,12 @@ The root is a group named by `label`. The month heading names the grid through `
 
 The width switch between the grid and the agenda is a container query, and happy-dom does not evaluate container queries. The tests cover the agenda markup by forcing `layout="agenda"`; the real switch is verified only visually, with the narrow-container example.
 
+## Days layout
+
+`layout="days"` has no grid and no keyboard model of its own. Each day is a region named by its heading, and every entry is an ordinary link or button in reading order, so Tab moves through them. An entry is named by its kind, its time and its title, and says when it carries on from or to another day. Today's heading says "today" and carries `aria-current="date"`; a caller's own `dayLabel` should keep the word, because the accent colour alone doesn't say it.
+
+The three looks differ by fill, surface and outline. An all-day entry also says "All day", a timed one shows its time and a marked one its kind, so none depends on colour. Moving to other days announces them and their event count politely, and stays silent on the first render. A caller's own `toolbar` is responsible for the names of its controls. The switch from columns to a list is a container query, and a hidden empty day is `display: none`, so assistive technology and the eye get the same days.
+
 ## Forced colors
 
-Chips gain a `ButtonText` border, dots are drawn in `ButtonText`, and the focus ring becomes a `ButtonText` outline.
+In the days layout every entry has a `ButtonText` border: thicker on a timed entry, dashed on a marked one. Chips gain a `ButtonText` border, dots are drawn in `ButtonText`, and the focus ring becomes a `ButtonText` outline.

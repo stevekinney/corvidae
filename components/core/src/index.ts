@@ -537,6 +537,7 @@ export { default as EventCalendar } from '@lostgradient/event-calendar/component
 export type {
   EventCalendarEvent,
   EventCalendarProps,
+  EventCalendarToolbar,
   EventCalendarTone,
 } from '@lostgradient/event-calendar/components/event-calendar/index.ts';
 

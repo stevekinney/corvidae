@@ -1,9 +1,30 @@
 <script lang="ts">
   import { default as Button } from '@lostgradient/button/components/button/index.ts';
   import { default as CommandItem } from '@lostgradient/command-menu/components/command-item/index.ts';
-  import { default as CommandPalette } from '@lostgradient/command-palette/components/command-palette/index.ts';
+  import {
+    default as CommandPalette,
+    type CommandPaletteStatus,
+  } from '@lostgradient/command-palette/components/command-palette/index.ts';
 
-  let open = $state(false);
+  // The sweep names the state it captures with `?fixture=`.
+  const fixtureName = new URLSearchParams(location.search).get('fixture') ?? 'assertion';
+
+  const statuses = new Map<string, CommandPaletteStatus>([
+    ['status-loading', { kind: 'loading', title: 'Searching messages…' }],
+    ['status-info', { kind: 'info', title: 'Nothing else matched' }],
+    [
+      'status-error',
+      {
+        kind: 'error',
+        title: 'Messages couldn’t be searched',
+        description: 'Check your connection, then try again.',
+        action: { label: 'Try again', onSelect: () => {} },
+      },
+    ],
+  ]);
+  const status = statuses.get(fixtureName);
+
+  let open = $state(status !== undefined);
   let triggerRef: HTMLElement | null = $state(null);
   let lastSelected = $state('');
 
@@ -35,7 +56,12 @@
   {/if}
 </div>
 
-<CommandPalette bind:open label="Basic palette" {triggerRef}>
+<CommandPalette
+  bind:open
+  label="Basic palette"
+  {triggerRef}
+  {...status ? { status, listLabel: 'Commands', closeButtonVisible: true } : {}}
+>
   {#snippet items({ query })}
     {@const filteredCommands = commands.filter((command) =>
       command.label.toLowerCase().includes(query.toLowerCase()),
