@@ -245,13 +245,12 @@ function filled(part: string, limit: string): number | undefined {
   const amount = scale(part);
   const full = scale(limit);
   if (full === 0n) return undefined;
-  if (amount >= full) return 100;
   if (amount === 0n) return 0;
   return Math.max(0.01, Number((amount * 10_000n) / full) / 100);
 }
 
 /** A bar, and the line above it, which is also what the meter says. */
-export type UsageBar = { readonly percent: number; readonly caption: string };
+type UsageBar = { readonly percent: number; readonly caption: string };
 
 type Allowance = {
   readonly items: DescriptionListItem[];
@@ -266,7 +265,7 @@ const reachedWords = (drawing: Drawing, estimated: boolean) =>
 
 function shareOf(share: unknown): { percent: string; estimated: boolean } | undefined {
   const entry = (share ?? {}) as { readonly quality?: unknown; readonly percent?: unknown };
-  if (!isQuality(entry.quality) || typeof entry.percent !== 'string') return undefined;
+  if (!isQuality(entry.quality)) return undefined;
   const percent = decimalDigits(entry.percent);
   if (percent === undefined) return undefined;
   const scale = scaleOf(percent, '100');
@@ -417,7 +416,7 @@ function detailItems(usage: UsageRecord, copy: UsageBreakdownCopy): DescriptionL
 }
 
 /** Rows that stand together; a `part` is drawn in under the rows before it. */
-export type UsageTokenGroup = { readonly part: boolean; readonly items: DescriptionListItem[] };
+type UsageTokenGroup = { readonly part: boolean; readonly items: DescriptionListItem[] };
 
 const tokenOrder = [
   ['input', false, true],

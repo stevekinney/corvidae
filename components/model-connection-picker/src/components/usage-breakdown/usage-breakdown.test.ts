@@ -141,7 +141,7 @@ describe('usage breakdown', () => {
   });
 
   test('times are in the viewer’s zone unless the host names one, and say which', () => {
-    const before = process.env['TZ'];
+    // The viewer's zone is the process's own here.
     process.env['TZ'] = 'America/Denver';
     try {
       const entry = { remainingShare: { quality: 'unknown' }, resetsAt: Date.UTC(2026, 0, 19, 9) };
@@ -157,7 +157,7 @@ describe('usage breakdown', () => {
       expect(wrong.container.querySelector('time')?.textContent).toMatch(/MST$/);
     } finally {
       // The test lanes run in UTC.
-      process.env['TZ'] = before ?? 'UTC';
+      process.env['TZ'] = 'UTC';
     }
   });
 
@@ -672,6 +672,13 @@ describe('usage breakdown', () => {
 
     const empty = show(null);
     expect(empty.container.textContent).toContain('No usage recorded');
+  });
+
+  test('a unit the component does not know is unknown', () => {
+    const { container } = show(one({ used: of('5', 'minutes'), limit: of('10', 'minutes') }));
+
+    expect(rows(container, 'quotas')).toEqual(['Used: Unknown', 'Limit: Unknown']);
+    expect(meters(container)).toEqual([]);
   });
 
   test('a fraction is not a number of tokens or requests, but is a number of credits', () => {
