@@ -57,6 +57,8 @@ await verifyApproval('decisions', async (harness) => {
     );
   };
   await response.arrived;
+  const running = await harness.pendingActivity(approved, 'performApprovedCall');
+  assert(running?.lastStartedTime, 'the held call is running');
   await verifyDuplicates();
   assert.equal(await status(harness.handle(approved)), 'RUNNING');
   response.release();
@@ -187,8 +189,9 @@ await verifyApproval('decisions', async (harness) => {
     );
     await waitUntil(() => Date.now() >= lapsedApproval.expiresAt, { message: 'approval expiry' });
   });
-  const waiting = await harness.activityEvents(lapsed, 'performApprovedCall');
-  assert.equal(waiting.started, undefined);
+  const waiting = await harness.pendingActivity(lapsed, 'performApprovedCall');
+  assert(waiting, 'the approved call is still open');
+  assert(!waiting.lastStartedTime, 'no attempt started before the approval expired');
   await harness.resetStickyQueue(lapsed);
   harness.startWorker();
   const lapsedResult = await harness.handle(lapsed).result();

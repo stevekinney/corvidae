@@ -137,11 +137,27 @@ describe('holding an unreported call', () => {
   });
 
   test('holds an outstanding reservation once, however often it is asked', async () => {
-    const { activities, perform, states } = harness(outage());
-    expect(await rejectionOf(perform())).toBeInstanceOf(Error);
-    expect(await activities.holdUnreportedCall(subject.operationId)).toBe(true);
+    const sent = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<ProviderReceipt>();
+    let settled: ProviderReceipt | undefined;
+    const { activities, perform, states } = harness({
+      lookup: async () => settled,
+      perform: async () => {
+        sent.resolve();
+        return (settled = await answer.promise);
+      },
+    });
+    // The call is in flight, so nothing but the hold can move the reservation.
+    const performing = perform();
+    await sent.promise;
+    expect(await states()).toEqual(['reserved']);
     expect(await activities.holdUnreportedCall(subject.operationId)).toBe(true);
     expect(await states()).toEqual(['reserved', 'uncertain']);
+    expect(await activities.holdUnreportedCall(subject.operationId)).toBe(true);
+    expect(await states()).toEqual(['reserved', 'uncertain']);
+    answer.resolve(receipt);
+    expect(await performing).toEqual({ status: 'recorded', receipt });
+    expect(await states()).toEqual(['reserved', 'uncertain', 'settled']);
   });
 
   test('leaves a settled reservation as it is and still reports it', async () => {
@@ -158,8 +174,13 @@ describe('holding an unreported call', () => {
 
 describe('the proposed call', () => {
   test('never parks for approval with a value too long to summarize', async () => {
-    const definition = sampleDefinition('x'.repeat(3_000), undefined, { mode: 'on-mutation' });
-    const { pending } = await runOperativeStep(definition, 'Remember the value.');
-    expect(pending).toBeUndefined();
+    const propose = (value: string) => {
+      const definition = sampleDefinition(value, undefined, { mode: 'on-mutation' });
+      return runOperativeStep(definition, 'Remember the value.');
+    };
+    const short = await propose('x');
+    expect(short.pending).toMatchObject({ toolName: 'store_fixture' });
+    const long = await propose('x'.repeat(3_000));
+    expect(long.pending).toBeUndefined();
   });
 });

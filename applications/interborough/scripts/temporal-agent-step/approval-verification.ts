@@ -241,10 +241,20 @@ async function createHarness(
     return { scheduled, started };
   }
 
+  /**
+   * The named Activity while it is still open. History cannot say whether an attempt is running: the
+   * server writes the start of an Activity with a retry policy only when the Activity closes.
+   */
+  async function pendingActivity(run: Run, activityName: string) {
+    const { raw } = await handle(run).describe();
+    return raw.pendingActivities?.find((pending) => pending.activityType?.name === activityName);
+  }
+
   return {
     provider,
     handle,
     activityEvents,
+    pendingActivity,
     /** Wait for the Run to close, failing at once if it can only retry a Workflow Task. */
     async closed(run: Run): Promise<void> {
       await waitUntil(
