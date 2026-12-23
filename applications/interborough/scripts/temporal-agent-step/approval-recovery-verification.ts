@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { WorkflowFailedError } from '@temporalio/client';
+
 import { verifyApproval, type Run } from './approval-verification';
 
 await verifyApproval('recovery', async (harness) => {
@@ -29,25 +31,20 @@ await verifyApproval('recovery', async (harness) => {
       response = provider.hold('POST', started.operationId);
     });
     await response!.arrived;
-    worker.child.kill('SIGKILL');
-    await worker.child.exited;
-    await harness.resetStickyQueue(run);
+    await killWorker(run);
     worker = harness.startWorker();
     return run;
   }
 
   async function approvedCallAttempt(run: Run) {
-    const history = await harness.handle(run).fetchHistory();
-    const scheduled = history.events?.find(
-      (event) =>
-        event.activityTaskScheduledEventAttributes?.activityType?.name === 'performApprovedCall',
-    );
-    assert(scheduled);
-    return history.events?.find(
-      (event) =>
-        String(event.activityTaskStartedEventAttributes?.scheduledEventId) ===
-        String(scheduled.eventId),
-    )?.activityTaskStartedEventAttributes?.attempt;
+    const { started } = await harness.activityEvents(run, 'performApprovedCall');
+    return started?.activityTaskStartedEventAttributes?.attempt;
+  }
+
+  async function killWorker(run: Run) {
+    worker.child.kill('SIGKILL');
+    await worker.child.exited;
+    await harness.resetStickyQueue(run);
   }
 
   // The provider recorded the effect. The replacement finds its receipt and settles.
@@ -81,5 +78,51 @@ await verifyApproval('recovery', async (harness) => {
   assert.equal(provider.dispatchCount(failed.operationId), 1);
   assert.deepEqual(await harness.reservation(failed), ['reserved', 'uncertain']);
   assert.equal(await harness.allocated(), '30');
+
+  // The provider goes down with the call in flight, so it cannot be asked for a receipt either.
+  const unreachable = await approve('outage', (run) => provider.outages.add(run.operationId));
+  const unreachableResult = await harness.handle(unreachable).result();
+  assert.equal(unreachableResult.status, 'needs-reconciliation');
+  assert.equal(await approvedCallAttempt(unreachable), 1);
+  assert.equal(provider.dispatchCount(unreachable.operationId), 1);
+  assert.deepEqual(await harness.reservation(unreachable), ['reserved', 'uncertain']);
+  assert.equal(await harness.allocated(), '40');
+
+  // The replacement dies too, before it can say anything about the call.
+  let dispatchHeld: ReturnType<typeof provider.hold> | undefined;
+  const abandoned = await approve('abandoned', (run) => {
+    provider.unrecorded.add(run.operationId);
+    dispatchHeld = provider.hold('POST', run.operationId);
+  });
+  await dispatchHeld!.arrived;
+  await killWorker(abandoned);
+  const lookupHeld = provider.hold('GET', abandoned.operationId);
+  worker = harness.startWorker();
+  await lookupHeld.arrived;
+  await killWorker(abandoned);
+  worker = harness.startWorker();
+  const abandonedResult = await harness.handle(abandoned).result();
+  assert.equal(abandonedResult.status, 'needs-reconciliation');
+  assert.equal(await approvedCallAttempt(abandoned), 2);
+  assert.equal(provider.dispatchCount(abandoned.operationId), 1);
+  assert.deepEqual(await harness.reservation(abandoned), ['reserved', 'uncertain']);
+  assert.equal(await harness.allocated(), '50');
+
+  // Canceled while the call is in flight and no Worker is left to report it.
+  let inFlight: ReturnType<typeof provider.hold> | undefined;
+  const canceled = await approve('canceled', (run) => {
+    provider.unrecorded.add(run.operationId);
+    inFlight = provider.hold('POST', run.operationId);
+  });
+  await inFlight!.arrived;
+  await killWorker(canceled);
+  await harness.handle(canceled).cancel();
+  worker = harness.startWorker();
+  await assert.rejects(harness.handle(canceled).result(), WorkflowFailedError);
+  const canceledDescription = await harness.handle(canceled).describe();
+  assert.equal(canceledDescription.status.name, 'CANCELLED');
+  assert.equal(provider.dispatchCount(canceled.operationId), 1);
+  assert.deepEqual(await harness.reservation(canceled), ['reserved', 'uncertain']);
+  assert.equal(await harness.allocated(), '60');
   assert.equal(provider.effects.size, 1);
 });

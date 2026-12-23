@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { WorkflowFailedError } from '@temporalio/client';
+import { ApplicationFailure, WorkflowFailedError } from '@temporalio/client';
 
 import { verifyApproval, type Envelope, type OpenApproval } from './approval-verification';
 
@@ -34,14 +34,7 @@ function assertAccepted(envelope: Envelope) {
 
 await verifyApproval('decisions', async (harness) => {
   const { provider } = harness;
-  harness.startWorker();
-
-  // Approved, but the binding expires before the call is admitted. Its wait runs beside the rest.
-  const lapsed = await harness.start('lapsed', 15_000);
-  const lapsedLookup = provider.hold('GET', lapsed.operationId);
-  const lapsedApproval = await harness.openApproval(lapsed);
-  assertAccepted(await harness.decide(lapsed, decision(lapsedApproval, 'lapsed-approve')));
-  await lapsedLookup.arrived;
+  const worker = harness.startWorker();
 
   // One approval, exact retries, changed content and a second reviewer, before and after close.
   const approved = await harness.start('approved');
@@ -84,7 +77,8 @@ await verifyApproval('decisions', async (harness) => {
   assert.equal(rejectedResult.status, 'rejected');
   assert.deepEqual(assertAccepted(await harness.decide(rejected, rejection)), refusalReceipt);
 
-  // Another action digest and a stale revision are refused; the revised call is the one that runs.
+  // Another approval, another action digest and a stale revision are refused; the revised call is the
+  // one that runs.
   const revised = await harness.start('revised');
   const original = await harness.openApproval(revised);
   assertRefused(
@@ -94,8 +88,25 @@ await verifyApproval('decisions', async (harness) => {
     ),
     'ActionMismatch',
   );
+  assertRefused(
+    await harness.decide(
+      revised,
+      decision(original, 'wrong-approval', { approvalId: 'another-approval' }),
+    ),
+    'ActionMismatch',
+  );
+  // A Signal is unchecked input. Arguments the tool would refuse never become a revision.
+  for (const invalid of [
+    null,
+    { value: 42 },
+    { value: 'revised', other: 'unreviewed' },
+    { value: 'x'.repeat(2_000) },
+  ]) {
+    await harness.handle(revised).signal('reviseApproval', invalid);
+  }
   await harness.handle(revised).signal('reviseApproval', { value: 'revised' });
   const next = await harness.openApproval(revised, 2);
+  assert.equal(next.action.summary, 'Store the synthetic value "revised".');
   assert.notEqual(next.actionDigest, original.actionDigest);
   assertRefused(
     await harness.decide(revised, decision(original, 'stale-revision')),
@@ -124,6 +135,29 @@ await verifyApproval('decisions', async (harness) => {
     'ApprovalClosed',
   );
 
+  // A withdrawal still closes the request when its reason is one the protocol could not report.
+  const unexplained = await harness.start('unexplained');
+  await harness.openApproval(unexplained);
+  await harness.handle(unexplained).signal('withdrawApproval', 'x'.repeat(3_000));
+  await harness.closed(unexplained);
+  const unexplainedResult = await harness.handle(unexplained).result();
+  assert.equal(unexplainedResult.status, 'withdrawn');
+  const inspection = assertAccepted(await harness.decide(unexplained)) as unknown as {
+    state: { state: string; value?: { status: string } };
+  };
+  assert.equal(inspection.state.state, 'available', JSON.stringify(inspection.state));
+  assert.equal(inspection.state.value?.status, 'canceled');
+
+  // A request the protocol cannot open fails the Run instead of retrying its Workflow Task.
+  const unopenable = await harness.start('unopenable', 1.5);
+  await harness.closed(unopenable);
+  await assert.rejects(harness.handle(unopenable).result(), (error: unknown) => {
+    assert(error instanceof WorkflowFailedError);
+    assert(error.cause instanceof ApplicationFailure);
+    assert.equal(error.cause.type, 'InvalidApprovalRequest');
+    return true;
+  });
+
   const canceled = await harness.start('canceled');
   const canceling = await harness.openApproval(canceled);
   await harness.handle(canceled).cancel();
@@ -134,13 +168,36 @@ await verifyApproval('decisions', async (harness) => {
     'ApprovalClosed',
   );
 
-  await waitUntil(() => Date.now() >= lapsedApproval.expiresAt, { message: 'approval expiry' });
-  lapsedLookup.release();
+  // Approved, but the binding expires before the approved call's Activity starts. Nothing polls for
+  // Activities between the decision and the expiry.
+  const workflowOnly = await harness.workflowOnlyWorker();
+  const lapsed = await harness.start('lapsed', 20_000);
+  const lapsedApproval = await harness.openApproval(lapsed);
+  worker.child.kill('SIGKILL');
+  await worker.child.exited;
+  await harness.resetStickyQueue(lapsed);
+  await workflowOnly.runUntil(async () => {
+    assertAccepted(await harness.decide(lapsed, decision(lapsedApproval, 'lapsed-approve')));
+    await waitUntil(
+      async () => {
+        const events = await harness.activityEvents(lapsed, 'performApprovedCall');
+        return events.scheduled !== undefined;
+      },
+      { message: 'the approved call to be scheduled' },
+    );
+    await waitUntil(() => Date.now() >= lapsedApproval.expiresAt, { message: 'approval expiry' });
+  });
+  const waiting = await harness.activityEvents(lapsed, 'performApprovedCall');
+  assert.equal(waiting.started, undefined);
+  await harness.resetStickyQueue(lapsed);
+  harness.startWorker();
   const lapsedResult = await harness.handle(lapsed).result();
   assert.equal(lapsedResult.status, 'refused');
   assert.equal('reason' in lapsedResult && lapsedResult.reason, 'approval');
+  const lapsedCall = await harness.activityEvents(lapsed, 'performApprovedCall');
+  assert(Number(lapsedCall.started?.eventTime?.seconds) * 1_000 + 999 >= lapsedApproval.expiresAt);
 
-  for (const run of [rejected, expired, withdrawn, canceled, lapsed]) {
+  for (const run of [rejected, expired, withdrawn, unexplained, unopenable, canceled, lapsed]) {
     assert.equal(provider.dispatchCount(run.operationId), 0, run.workflowId);
     assert.equal(await harness.reservation(run), undefined, run.workflowId);
   }

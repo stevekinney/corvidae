@@ -33,6 +33,7 @@ export interface OpenApproval {
   readonly actionDigest: string;
   readonly expiresAt: number;
   readonly status: string;
+  readonly action: { readonly summary?: string };
 }
 
 /** What `decide.js` prints: the operation envelope. */
@@ -54,11 +55,21 @@ async function startProvider() {
   const dispatches: string[] = [];
   const unrecorded = new Set<string>();
   const failing = new Set<string>();
+  const outages = new Set<string>();
   const holds = new Map<string, { arrive(): void; released: Promise<void> }>();
 
   async function answer(request: IncomingMessage, response: ServerResponse) {
     const operationId = decodeURIComponent(request.url!.slice('/operations/'.length));
     const body = await text(request);
+    // An outage starts with the dispatch: from then on nothing about the operation can be asked.
+    if (
+      outages.has(operationId) &&
+      (request.method === 'POST' || dispatches.includes(operationId))
+    ) {
+      if (request.method === 'POST') dispatches.push(operationId);
+      response.writeHead(503).end();
+      return;
+    }
     if (request.method === 'POST') {
       dispatches.push(operationId);
       if (failing.has(operationId)) {
@@ -99,6 +110,7 @@ async function startProvider() {
     dispatches,
     unrecorded,
     failing,
+    outages,
     dispatchCount: (operationId: string) => dispatches.filter((id) => id === operationId).length,
     hold(method: 'GET' | 'POST', operationId: string): Hold {
       const arrived = Promise.withResolvers<void>();
@@ -187,6 +199,7 @@ async function createHarness(
   async function published(run: Run, revision: number): Promise<boolean> {
     const history = await handle(run).fetchHistory();
     const events = history.events ?? [];
+    assertNoTaskFailure(run, events);
     const described = new Set(
       events
         .filter(
@@ -204,9 +217,55 @@ async function createHarness(
     return false;
   }
 
+  /** A Workflow Task that fails is retried forever, so waiting on such a Run would never end. */
+  function assertNoTaskFailure(
+    run: Run,
+    events: readonly { workflowTaskFailedEventAttributes?: unknown }[],
+  ) {
+    const failed = events.find((event) => event.workflowTaskFailedEventAttributes);
+    assert.equal(failed, undefined, `a Workflow Task of ${run.workflowId} failed`);
+  }
+
+  /** The History event of the named Activity being scheduled or started. */
+  async function activityEvents(run: Run, activityName: string) {
+    const history = await handle(run).fetchHistory();
+    const scheduled = history.events?.find(
+      (event) => event.activityTaskScheduledEventAttributes?.activityType?.name === activityName,
+    );
+    const started = history.events?.find(
+      (event) =>
+        scheduled !== undefined &&
+        String(event.activityTaskStartedEventAttributes?.scheduledEventId) ===
+          String(scheduled.eventId),
+    );
+    return { scheduled, started };
+  }
+
   return {
     provider,
     handle,
+    activityEvents,
+    /** Wait for the Run to close, failing at once if it can only retry a Workflow Task. */
+    async closed(run: Run): Promise<void> {
+      await waitUntil(
+        async () => {
+          const history = await handle(run).fetchHistory();
+          assertNoTaskFailure(run, history.events ?? []);
+          const description = await handle(run).describe();
+          return description.status.name !== 'RUNNING';
+        },
+        { message: `the end of ${run.workflowId}` },
+      );
+    },
+    /** A Worker on the same task queue that runs Workflow code and polls for no Activity. */
+    async workflowOnlyWorker(): Promise<Worker> {
+      return Worker.create({
+        connection: environment.nativeConnection,
+        namespace,
+        taskQueue,
+        workflowsPath: await realpath(join(directory, 'workflow.ts')),
+      });
+    },
     /** Forget the sticky queue of a Worker that was killed, so no Query waits on it. */
     async resetStickyQueue({ workflowId, runId }: Run) {
       await environment.client.workflowService.resetStickyTaskQueue({
@@ -248,7 +307,7 @@ async function createHarness(
       return state;
     },
     /** Run the installed `decide.js`, as a reviewer would. */
-    async decide(run: Run, command: Record<string, unknown>, principal = 'alice') {
+    async decide(run: Run, command?: Record<string, unknown>, principal = 'alice') {
       const child = spawnPipedWithHangGuard([
         process.execPath,
         '--trace-deprecation',
@@ -258,7 +317,7 @@ async function createHarness(
         run.workflowId,
         run.runId,
         principal,
-        JSON.stringify(command),
+        ...(command === undefined ? [] : [JSON.stringify(command)]),
       ]);
       const [output, diagnostics] = await Promise.all([
         new Response(child.stdout).text(),
