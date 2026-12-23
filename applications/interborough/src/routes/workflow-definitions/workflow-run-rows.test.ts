@@ -98,7 +98,7 @@ describe('one instance as a row', () => {
       workflowPage: true,
     });
     expect(line).toBe(
-      [TASK_COPY.list.kinds.trigger, 'Linear', '3 s'].join(TASK_COPY.list.separator),
+      [TASK_COPY.list.kinds.trigger, 'Linear', '3\u00a0s'].join(TASK_COPY.list.separator),
     );
     expect(line).not.toContain(TASK_COPY.unknownAgent);
   });
@@ -171,7 +171,7 @@ describe('one instance as a row', () => {
       }),
       file,
     );
-    expect(runLineTwo(done, context)).toBe('Schedule, Assistant, every day at 8:00 AM, 3 s');
+    expect(runLineTwo(done, context)).toBe('Schedule, Assistant, every day at 8:00 AM, 3\u00a0s');
     const waiting = workflowRunRow(
       summary({
         status: 'suspended',
@@ -182,7 +182,7 @@ describe('one instance as a row', () => {
       file,
     );
     expect(runLineTwo(waiting, context)).toBe(
-      'Workflow, You, waiting for the signal notes-approved, step 4 of 4',
+      'Workflow, You, waiting for the signal notes-approved, step\u00a04 of\u00a04',
     );
     expect(runLineTwo(waiting, { ...context, viewer: 'someone-else' })).toContain(
       'Started by hand',
@@ -200,7 +200,7 @@ describe('one instance as a row', () => {
       agentLabel: (name) => (name === 'writer' ? 'Assistant' : name),
     });
     expect(line).toBe(
-      [TASK_COPY.list.kinds.schedule, 'Assistant', '3 s'].join(TASK_COPY.list.separator),
+      [TASK_COPY.list.kinds.schedule, 'Assistant', '3\u00a0s'].join(TASK_COPY.list.separator),
     );
   });
 });

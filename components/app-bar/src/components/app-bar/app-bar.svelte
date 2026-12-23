@@ -28,6 +28,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import type { AppBarProps } from './app-bar.types.ts';
+  import './app-bar.css';
 
   let {
     title,

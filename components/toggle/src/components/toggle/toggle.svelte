@@ -14,6 +14,7 @@
   } from '@lostgradient/foundation/_internal/stale-region-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
+  import './toggle.css';
 
   let {
     id,

@@ -13,6 +13,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import './copy-button.css';
 
   let {
     value,

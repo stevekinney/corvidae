@@ -1,4 +1,3 @@
-import './inline-loading.css';
 import InlineLoading from './inline-loading.svelte';
 
 export default InlineLoading;

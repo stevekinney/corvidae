@@ -61,6 +61,7 @@
     describeInputRows,
     inputRepeatsShownFacts,
     isApprovalActionable,
+    needsSecondPress,
     normalizeArgumentsPreviewValue,
     parseExpirationTimestamp,
     prepareArgumentsPreview,
@@ -74,6 +75,7 @@
     ApprovalResolution,
     ApprovalState,
   } from './approval-card.types.ts';
+  import './approval-card.css';
 
   const generatedId = $props.id();
 
@@ -858,7 +860,7 @@
           idBase={rootId}
           requestKey={idempotencyKey}
           toolName={tool.label ?? tool.name}
-          irreversible={tool.irreversible === true}
+          requiresSecondPress={needsSecondPress(tool)}
           dangerous={tool.risk === 'high'}
           {rememberScope}
           bind:reason
@@ -1056,7 +1058,7 @@
             idBase={rootId}
             requestKey={idempotencyKey}
             toolName={tool.label ?? tool.name}
-            irreversible={tool.irreversible === true}
+            requiresSecondPress={needsSecondPress(tool)}
             dangerous={tool.risk === 'high'}
             {rememberScope}
             bind:reason

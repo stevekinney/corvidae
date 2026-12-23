@@ -521,18 +521,18 @@
         {...draftProblem === undefined ? {} : { error: copy.invalidJson(draftProblem) }}
       />
       {#if newer !== undefined}
-        <!-- The three ways on sit in one row under the editor, as the rewritten frame draws them, not inside the alert. Small buttons keep the row on one line in the detail pane at 1280 pixels. -->
+        <!-- The three ways on sit in one row under the editor, as the rewritten frame draws them, not inside the alert. Compact buttons leave room for the detail pane’s scrollbar at 1280 pixels. -->
         <div
           class="ib-storage-key__actions ib-storage-key__actions--end ib-storage-key__actions--conflict"
         >
           <Button
-            size="sm"
+            size="xs"
             variant="secondary"
             onclick={discardEdit}
             label={copy.rewritten.discard}
           />
           <Button
-            size="sm"
+            size="xs"
             data-changes
             variant="secondary"
             loading={saveMutation.isPending}
@@ -540,7 +540,7 @@
             label={copy.rewritten.saveOver}
           />
           <Button
-            size="sm"
+            size="xs"
             variant="primary"
             onclick={showNewValue}
             label={copy.rewritten.showNew}

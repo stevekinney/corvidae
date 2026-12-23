@@ -240,7 +240,11 @@ test.describe('a new agent', () => {
     // is the group's legend rather than a heading.
     await expect(
       editor(page).getByRole('form', { name: copy.formLabel }).getByRole('heading', { level: 2 }),
-    ).toHaveText([copy.sections.identity, copy.sections.model, copy.sections.instructions]);
+    ).toHaveText([
+      copy.sections.identity,
+      copy.sections.modelAndEffort,
+      copy.sections.instructions,
+    ]);
     await expect(page.getByRole('group', { name: copy.sections.tools })).toBeVisible();
     // At this width Try it is the panel beside the form, titled by its own heading (row 41n).
     await expect(

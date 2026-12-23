@@ -39,6 +39,7 @@ interface Measure {
   readonly direction: string;
   /** The content box of the element's parent: the column the element stands in. */
   readonly columnLeft: number;
+  readonly gutter: number;
   readonly columnRight: number;
   /** The element's own content box, for a row whose children are placed against it. */
   readonly contentLeft: number;
@@ -66,22 +67,24 @@ async function measure<Names extends string>(
       const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       const parent = element.parentElement;
-      const parentBox = parent?.getBoundingClientRect();
-      const parentStyle = parent === null ? undefined : getComputedStyle(parent);
+      if (!parent) throw new Error('The measured element has no containing column.');
+      const parentBox = parent.getBoundingClientRect();
+      const parentStyle = getComputedStyle(parent);
+      // clientLeft includes the gutter when the scrollbar is on the left.
+      const clientStart = parentBox.left + parent.clientLeft;
       return {
         left: box.left,
         right: box.right,
         top: box.top,
         bottom: box.bottom,
         direction: style.direction,
-        columnLeft:
-          (parentBox?.left ?? 0) +
-          pixels(parentStyle?.paddingLeft ?? '0') +
-          pixels(parentStyle?.borderLeftWidth ?? '0'),
-        columnRight:
-          (parentBox?.right ?? 0) -
-          pixels(parentStyle?.paddingRight ?? '0') -
-          pixels(parentStyle?.borderRightWidth ?? '0'),
+        columnLeft: clientStart + pixels(parentStyle.paddingLeft),
+        columnRight: clientStart + parent.clientWidth - pixels(parentStyle.paddingRight),
+        gutter:
+          parentBox.width -
+          parent.clientWidth -
+          pixels(parentStyle.borderLeftWidth) -
+          pixels(parentStyle.borderRightWidth),
         contentLeft: box.left + pixels(style.paddingLeft) + pixels(style.borderLeftWidth),
         contentRight: box.right - pixels(style.paddingRight) - pixels(style.borderRightWidth),
         borderTopStyle: style.borderTopStyle,
@@ -183,7 +186,13 @@ async function expectCell(page: Page, kind: Kind, width: number): Promise<void> 
     m.reply.columnRight - m.reply.columnLeft,
     'the two columns are equally wide',
   );
-  if (width === 1280) near(m.anchor.columnRight - m.anchor.columnLeft, 768, 'the column at 1280');
+  if (width === 1280) {
+    near(
+      m.anchor.columnRight - m.anchor.columnLeft + m.anchor.gutter,
+      768,
+      'the column including its gutter at 1280',
+    );
+  }
   // 2 and 3. The reply and the anchor span the column on both edges.
   near(m.reply.left, m.reply.columnLeft, 'the reply fills the column at its left');
   near(m.reply.right, m.reply.columnRight, 'the reply fills the column at its right');

@@ -18,6 +18,7 @@
     DiffReviewCommentsFilter,
     DiffReviewCommentsProps,
   } from './diff-review-comments.types.ts';
+  import './diff-review-comments.css';
 
   // Destructured as `reviewState` (not `state`): Svelte's `$state` rune is
   // parsed as the legacy `$identifier` auto-subscription form whenever a

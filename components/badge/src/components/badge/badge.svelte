@@ -18,6 +18,7 @@
   import FullTextTooltip from '@lostgradient/tooltip/_internal/full-text-tooltip.svelte';
 
   import type { BadgeProps, BadgeSubscriptionState, BadgeVariant } from './badge.types.ts';
+  import './badge.css';
 
   type SubscriptionStateConfiguration = {
     variant: BadgeVariant;

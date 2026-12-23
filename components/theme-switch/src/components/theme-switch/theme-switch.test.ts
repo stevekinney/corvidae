@@ -189,19 +189,17 @@ describe('ThemeSwitch — quiet sky and night track', () => {
   }
 
   /**
-   * The value the shared token stylesheet gives a token. The night swatches are the same in both
-   * page themes, so a night token has one declaration and no theme block overrides it (COR-2394
-   * moved the literals into the corpus without changing a color). The sky track, edge and thumb
-   * carry a toned dark arm (Loupe audit round three, 2026-12-16), and the night edge a lighter one
-   * that shows on a dark page (COR-3453), so each also has one declaration in the dark theme block
-   * and one in the light block, after the `:root` recipe this returns.
+   * The value the shared token stylesheet gives a token. The other night swatches are the same in both
+   * page themes (COR-2394 moved the literals into the corpus without changing a color). The sky
+   * track, edge and thumb carry a toned dark arm (Loupe audit round three, 2026-12-16), and the
+   * night edge a lighter one that shows on a dark page (COR-3453), each written as a
+   * `light-dark()`. Either way a token has one declaration.
    */
   function tokenValue(token: string): string | undefined {
     const declarations = [
       ...tokensBaseCss.matchAll(new RegExp(`^\\s*${token}:\\s*([^;]+);`, 'gm')),
     ];
-    const toned = /^--cinder-theme-switch-(sky-(track|border|thumb)|night-border)$/.test(token);
-    expect(declarations).toHaveLength(toned ? 3 : 1);
+    expect(declarations).toHaveLength(1);
     return declarations[0]?.[1];
   }
 
@@ -259,7 +257,6 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     const arms = [
       ...tokensBaseCss.matchAll(/^\s*--cinder-theme-switch-system-thumb:\s*([^;]+);/gm),
     ].map((match) => match[1]);
-    // The `:root` default arm, then the dark and light theme blocks.
     expect(arms.join('\n')).toContain('var(--cinder-fill-track)');
     expect(arms.join('\n')).toContain('var(--cinder-surface-raised)');
   });

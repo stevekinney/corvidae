@@ -4,14 +4,13 @@
    * Bureau's sentence, then the cause, the step, how often it was tried, the guardrails that fired,
    * and what to do next, drawn by the one component the failure explanation panel draws it with, so
    * the two read alike. The words are the server's: Chat, the CLI and the panel give the same
-   * answer, so this holds no sentence per category. The stack, which the explanation never carries,
-   * is behind a disclosure. While the answer is not there, or when the Bureau cannot give one (an
+   * answer, so this holds no sentence per category. The engine's stack, which the explanation
+   * never carries, is the failure card's (`run-failure-card.svelte`). While the answer is not there, or when the Bureau cannot give one (an
    * engine run it does not hold), the engine's category shows as a badge, then `fallback` says what
    * the page itself knows, and nothing else is invented.
    */
-  import { Badge, Button, Collapsible, ErrorState, Stack, Text } from '@lostgradient/cinder';
+  import { Badge, Button, ErrorState, Stack, Text } from '@lostgradient/cinder';
   import { FailureExplanation } from '@lostgradient/plugin-inspectors/failure-explanation';
-  import { displayStack } from '~/src/lib/run-diagnostic-display.ts';
   import {
     buildExplanationModel,
     FAILURE_EXPLANATION_LABELS,
@@ -44,8 +43,6 @@
     runId: string;
     /** The category the engine holds, for the badge while the explanation is not there. */
     category?: WorkflowState['failureCategory'];
-    /** The engine's stack, which the explanation does not carry, behind a disclosure. */
-    errorStack?: string | undefined;
     /** Whether the answer names the step, which a host that names it in its own heading leaves out. */
     showStep?: boolean;
     /** How long the failing step's tries took, in words, when the engine's history says. */
@@ -64,31 +61,9 @@
     framed?: boolean;
   }
 
-  interface StackPart {
-    readonly text: string;
-    readonly isLocation: boolean;
-  }
-
-  const STACK_LOCATION = /[A-Za-z0-9_.-]+\.(?:[cm]?[jt]sx?):\d+:\d+/g;
-
-  /** Keeps each sanitized file and coordinate token whole while preserving every stack character. */
-  function stackParts(stack: string): StackPart[] {
-    const parts: StackPart[] = [];
-    let end = 0;
-    for (const match of stack.matchAll(STACK_LOCATION)) {
-      const index = match.index ?? 0;
-      if (index > end) parts.push({ text: stack.slice(end, index), isLocation: false });
-      parts.push({ text: match[0], isLocation: true });
-      end = index + match[0].length;
-    }
-    if (end < stack.length) parts.push({ text: stack.slice(end), isLocation: false });
-    return parts;
-  }
-
   let {
     runId,
     category = undefined,
-    errorStack = undefined,
     showStep = true,
     took = undefined,
     fallback = undefined,
@@ -131,8 +106,6 @@
     undefined,
   );
   const written = $derived(stored.data ?? undefined);
-  const safeStack = $derived(displayStack(errorStack ?? ''));
-  const safeStackParts = $derived(stackParts(safeStack));
   // The fault of the last ask, with the server's remediation; a new ask clears it.
   const askFault = $derived(ask.isError ? faultTreatment(ask.error) : undefined);
   // No provider is its own state, in Chat's words: the providers say none is connected, or the Bureau
@@ -260,33 +233,4 @@
       {/if}
     </Stack>
   {/if}
-  {#if errorStack !== undefined && errorStack.length > 0}
-    <Collapsible variant="flat" trigger={copy.inBlock.errorDetails}>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (The named stack scroll region requires keyboard focus.) -->
-      <pre
-        class="weft-send-tab__result ib-run-failure-explanation__stack"
-        data-explanation="stack"
-        role="region"
-        aria-label={copy.inBlock.errorDetails}
-        tabindex="0">{#each safeStackParts as part, index (index)}{#if part.isLocation}<wbr /><span
-              class="ib-run-failure-explanation__stack-location"
-              data-stack-location
-              data-testid="stack-location">{part.text}</span
-            >{:else}{part.text}{/if}{/each}</pre>
-    </Collapsible>
-  {/if}
 </div>
-
-<style>
-  /* Stack frame names and source locations remain readable units on narrow screens: lines break at
-     spaces first, and only a run with no space in it (the engine's JSON) breaks inside itself, so
-     nothing is cut off at the block's edge and nothing needs a sideways scroll. */
-  .ib-run-failure-explanation__stack {
-    overflow-wrap: anywhere;
-    word-break: normal;
-  }
-
-  .ib-run-failure-explanation__stack-location {
-    white-space: nowrap;
-  }
-</style>

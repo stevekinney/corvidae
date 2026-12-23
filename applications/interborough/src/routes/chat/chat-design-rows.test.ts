@@ -116,6 +116,8 @@ function refundApproval(
         '@lostgradient/bureau': {
           kind: 'tool-approval',
           round: 2,
+          // What the Bureau sends for a tool whose policy declares no risk of its own.
+          risk: 'high',
           ...(options.irreversible === undefined ? {} : { irreversible: options.irreversible }),
           ...(options.why === undefined ? {} : { why: options.why }),
         },
@@ -124,14 +126,39 @@ function refundApproval(
   };
 }
 
+/** The catalog's word on the refund tool, which is what says how risky its call is. */
+const refundCatalog = (tier: 'mutating' | 'dangerous') => ({
+  models: [],
+  tools: [
+    {
+      name: 'issue-refund',
+      description: 'Issue refund',
+      shortDescription: null,
+      title: 'Issue refund',
+      inputSchema: null,
+      tier,
+      defaultApproval: 'ask',
+      source: 'host',
+      plugin: null,
+      skill: null,
+      users: [],
+    },
+  ],
+});
+
 function servedApproval(
   options: Parameters<typeof refundApproval>[1] = {},
   resumes: unknown[] = [],
   calls = ['call-refund'],
+  tier?: 'mutating' | 'dangerous',
 ) {
   const approvals = calls.map((callId) => refundApproval(callId, options));
   restore = bureau(
-    { 'bureau.contexts.get': () => CONTEXT, 'bureau.reviews.list': () => ({ reviews: [] }) },
+    {
+      'bureau.contexts.get': () => CONTEXT,
+      'bureau.reviews.list': () => ({ reviews: [] }),
+      ...(tier === undefined ? {} : { 'bureau.agents.catalog': () => refundCatalog(tier) }),
+    },
     (url, init) => {
       const body: { resume?: unknown } = JSON.parse(
         typeof init?.body === 'string' ? init.body : '{}',
@@ -256,6 +283,46 @@ describe('Main.dc.html M6: the approval states its action', () => {
     expect(labels).toEqual(expect.arrayContaining(['Tool', 'Target', 'Amount']));
   });
 
+  test('a dangerous tool says Dangerous on its card and in the deck, never that it can’t be undone, and still takes two presses', async () => {
+    const resumes = servedApproval({}, [], ['call-refund'], 'dangerous');
+    landAt('/chats/session-1');
+    const { container, findByRole } = mount();
+    await send(container, 'Refund it');
+
+    await waitFor(() =>
+      expect(textOf(container.querySelector('[data-chat-approval-open]'))).toContain('Dangerous'),
+    );
+    const card = container.querySelector<HTMLElement>('[data-chat-approval-open]')!;
+    expect(textOf(card)).not.toContain('Can’t be undone');
+
+    await fireEvent.click(await findByRole('button', { name: 'Review in deck' }));
+    const deck = await findByRole('dialog', { name: 'Review tool approval' });
+    expect(textOf(deck)).toContain('Dangerous');
+    expect(textOf(deck)).not.toContain('can’t be undone');
+    await fireEvent.click(await findByRole('button', { name: 'Back to approval controls' }));
+
+    await fireEvent.click(await findByRole('button', { name: 'Refund $42.00' }));
+    expect(resumes).toHaveLength(0);
+    await fireEvent.click(await findByRole('button', { name: /^Press again to/ }));
+    await waitFor(() => expect(resumes).toHaveLength(1));
+  });
+
+  test('an ordinary tool that asks is not called dangerous for the risk every approval carries', async () => {
+    const resumes = servedApproval({}, [], ['call-refund'], 'mutating');
+    landAt('/chats/session-1');
+    const { container, findByRole } = mount();
+    await send(container, 'Refund it');
+
+    const primary = await findByRole('button', { name: 'Refund $42.00' });
+    await waitFor(() =>
+      expect(textOf(container.querySelector('[data-chat-approval-open]'))).not.toContain(
+        'Dangerous',
+      ),
+    );
+    await fireEvent.click(primary);
+    await waitFor(() => expect(resumes).toHaveLength(1));
+  });
+
   test('an action the host cannot name keeps plain Approve as its primary', async () => {
     servedApproval({ irreversible: false, arguments: { orderId: 'call-refund' } });
     landAt('/chats/session-1');
@@ -360,15 +427,23 @@ describe('Approvals.dc.html A1: an irreversible first press arms', () => {
 
 describe('Approvals.dc.html A2: a reversible approval offers why', () => {
   test('the reason the host recorded is a disclosure, closed until chosen', async () => {
-    servedApproval({ irreversible: false, why: 'The customer wrote that the parcel was damaged.' });
+    servedApproval(
+      { irreversible: false, why: 'The customer wrote that the parcel was damaged.' },
+      [],
+      ['call-refund'],
+      'mutating',
+    );
     landAt('/chats/session-1');
     const { container, findByRole } = mount();
     await send(container, 'Refund it');
 
     const why = await findByRole('button', { name: /Why the agent wants to do this/ });
-    const card = container.querySelector<HTMLElement>('[data-chat-approval-open]');
-    expect(textOf(card?.querySelector('.cinder-approval-card__decision-risk'))).toBe(
-      'Changes things',
+    await waitFor(() =>
+      expect(
+        textOf(
+          container.querySelector('[data-chat-approval-open] .cinder-approval-card__decision-risk'),
+        ),
+      ).toBe('Changes things'),
     );
     expect(why.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(why);

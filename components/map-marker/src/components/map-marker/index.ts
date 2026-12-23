@@ -1,4 +1,3 @@
-import './map-marker.css';
 import MapMarker from './map-marker.svelte';
 
 export default MapMarker;

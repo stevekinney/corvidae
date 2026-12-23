@@ -22,7 +22,7 @@
     /** The tool's name as the approver reads it, written in the checkbox label. */
     toolName: string;
     /** Whether approving requires a second press. */
-    irreversible?: boolean;
+    requiresSecondPress?: boolean;
     /** Whether the request is high risk: its Approve wears the danger face even when it can be undone. */
     dangerous?: boolean;
     /** The checkbox's scope ("the rest of this chat"), or `undefined` when the tool never offers it. */
@@ -49,7 +49,7 @@
     idBase,
     requestKey,
     toolName,
-    irreversible = false,
+    requiresSecondPress = false,
     dangerous = false,
     rememberScope,
     reason = $bindable(''),
@@ -226,7 +226,7 @@
              Approve beside it would send the original arguments the person is editing away. -->
         {#if editingArguments}
           <!-- Approve waits for the edit panel to close. -->
-        {:else if irreversible}
+        {:else if requiresSecondPress}
           <InlineConfirm
             presentation="two-press"
             destructive

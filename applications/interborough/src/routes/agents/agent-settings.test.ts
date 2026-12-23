@@ -132,12 +132,28 @@ describe('the Settings form (rows 38u to 38w)', () => {
   test('names the model and its provider, and the version a save makes', async () => {
     landAt('/agents/researcher/settings');
     serve();
-    const { findByTestId } = mount();
+    const { findByTestId, findByLabelText, queryByTestId } = mount();
 
     const model = await findByTestId('agent-settings-model');
     await waitFor(() => expect(model.textContent?.trim()).toBe('Sonnet, Anthropic'));
+    // With nothing changed there is no save, so the note names no version it would make.
+    expect(queryByTestId('agent-settings-save-note')).toBeNull();
+    const steps = await findByLabelText('Step limit');
+    await fireEvent.input(steps, { target: { value: '20' } });
+    await fireEvent.blur(steps);
     const note = await findByTestId('agent-settings-save-note');
     await waitFor(() => expect(note.textContent?.trim()).toBe('Saving makes Version 5.'));
+  });
+
+  test('says why Save changes is off while nothing has changed', async () => {
+    landAt('/agents/researcher/settings');
+    serve();
+    const { findByRole } = mount();
+
+    const save = await findByRole('button', { name: copy.save });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const reason = document.getElementById(save.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent?.trim()).toBe(copy.unchanged);
   });
 
   test('says the provider is not connected, why the agent cannot answer, and where to connect one', async () => {

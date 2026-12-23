@@ -461,18 +461,27 @@ const CONTEXTS_PAGE_SIZE = 100;
 /**
  * Every session the caller owns: pages are read, `nextOffset` followed, until the Bureau has no
  * more. An offset that does not move forward ends the read, so a Bureau that repeats itself cannot
- * loop it. `origin` is passed to the Bureau on every page, so it filters before a page is cut.
+ * loop it. `agentName`, `origin` and `archived` are passed to the Bureau on every page, so it filters
+ * before a page is cut.
  */
 export async function listAllContexts(options?: {
   readonly signal?: AbortSignal;
+  readonly agentName?: string;
   readonly origin?: ContextOrigin;
+  readonly archived?: 'include' | 'exclude' | 'only';
 }): Promise<ChatContext[]> {
   const contexts: ChatContext[] = [];
-  const { origin, ...requestOptions } = options ?? {};
+  const { agentName, origin, archived, ...requestOptions } = options ?? {};
   let offset = 0;
   for (;;) {
     const page = await listContexts(
-      { limit: CONTEXTS_PAGE_SIZE, offset, ...(origin === undefined ? {} : { origin }) },
+      {
+        limit: CONTEXTS_PAGE_SIZE,
+        offset,
+        ...(agentName === undefined ? {} : { agentName }),
+        ...(origin === undefined ? {} : { origin }),
+        ...(archived === undefined ? {} : { archived }),
+      },
       requestOptions,
     );
     contexts.push(...page.contexts);

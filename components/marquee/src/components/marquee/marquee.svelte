@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { MarqueeProps } from './marquee.types.ts';
+  import './marquee.css';
 
   let {
     direction = 'horizontal',

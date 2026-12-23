@@ -23,6 +23,8 @@
   import { setCommandListContext } from '@lostgradient/foundation/components/_internal/command-list-context.ts';
   import { createCommandListState } from '@lostgradient/foundation/components/_internal/create-command-list-state.svelte.ts';
   import { createSlidingDialogState } from '@lostgradient/foundation/components/_internal/create-sliding-dialog-state.svelte.ts';
+  import '@lostgradient/command-menu/components/command-item/command-item.css';
+  import './command-palette.css';
 
   let {
     open = $bindable(false),

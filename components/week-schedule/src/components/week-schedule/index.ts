@@ -1,4 +1,3 @@
-import './week-schedule.css';
 import WeekSchedule from './week-schedule.svelte';
 
 export default WeekSchedule;

@@ -7,6 +7,7 @@
 
   import { setTableSectionContext, tryGetTableContext } from '../table/table.context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './table-body.css';
 
   let { class: className, children, ...rest }: TableBodyProps = $props();
 

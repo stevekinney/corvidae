@@ -1,4 +1,3 @@
-import './person-card.css';
 import PersonCard from './person-card.svelte';
 
 export default PersonCard;

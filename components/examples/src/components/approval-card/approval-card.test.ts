@@ -2274,13 +2274,33 @@ describe('ApprovalCard decision risk', () => {
     });
 
     expect(settled.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
-
-    const irreversible = render(ApprovalCard, {
-      props: refundRow({ layout: 'decision' }),
-    });
-
-    expect(irreversible.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
   });
+
+  test.each([true, false])(
+    'says a high-risk action is dangerous while it waits, with irreversible %p',
+    (irreversible) => {
+      const tool = {
+        name: 'issue-refund',
+        label: 'Issue refund',
+        risk: 'high' as const,
+        irreversible,
+      };
+      const pending = render(ApprovalCard, { props: refundRow({ layout: 'decision', tool }) });
+
+      const risk = pending.container.querySelector('.cinder-approval-card__decision-risk');
+      expect(squash(risk?.textContent)).toBe('Dangerous');
+      expect(pending.container.querySelectorAll('.cinder-approval-card__risk-word')).toHaveLength(
+        1,
+      );
+      cleanup();
+
+      const settled = render(ApprovalCard, {
+        props: refundRow({ layout: 'decision', state: 'approved', tool }),
+      });
+      const settledRisk = settled.container.querySelector('.cinder-approval-card__decision-risk');
+      expect(settledRisk === null).toBe(true);
+    },
+  );
 });
 
 describe('ApprovalCard detail consequence and Done record', () => {
@@ -2419,7 +2439,7 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         const approve = getByRole('button', { name: 'Approving…' });
         expect(approve.getAttribute('data-cinder-loading')).not.toBeNull();
         expect(approve.getAttribute('aria-busy')).toBe('true');
-        expect(approve.getAttribute('aria-disabled')).toBe('true');
+        expect(approve.hasAttribute('aria-disabled')).toBe(false);
         expect(queryByRole('button', { name: 'Approve' })).toBeNull();
         expect((getByRole('button', { name: 'Deny' }) as HTMLButtonElement).disabled).toBe(true);
         expect(
@@ -3260,10 +3280,14 @@ describe('ApprovalCard on a phone', () => {
 
     // Intrinsic width, never equal or full width.
     expect(css).toMatch(
-      /@container \(inline-size < 32rem\) \{[^@]*__action-buttons\s+\.cinder-button:is\(\s*\.button-size-extra-small,\s*\.button-size-small,\s*\.button-size-medium,\s*\.button-size-large\s*\)\s*\{\s*flex: 0 1 auto;\s*min-height: var\(--cinder-touch-target-min\);/,
+      /@container \(inline-size < 32rem\) \{[^@]*__action-buttons\s+\.cinder-button:is\(\s*\.button-size-extra-small,\s*\.button-size-small,\s*\.button-size-medium,\s*\.button-size-large\s*\)\s*\{\s*flex: 0 1 auto;/,
+    );
+    // 44px tall with a mouse. On a touch screen the Button's own hit area is the 44px target.
+    expect(css).toMatch(
+      /@media not \(any-pointer: coarse\) \{\s*\.cinder-approval-card__action-buttons\s+\.cinder-button:is\([^)]*\)\s*\{\s*min-height: var\(--cinder-touch-target-min\);/,
     );
     expect(css).toMatch(
-      /@container \(inline-size < 32rem\) \{[^@]*__action-buttons \{\s*flex: 1 1 100%;\s*justify-content: flex-end;/,
+      /@container \(inline-size < 32rem\) \{(?:[^@]|@media not \(any-pointer: coarse\))*__action-buttons \{\s*flex: 1 1 100%;\s*justify-content: flex-end;/,
     );
   });
 

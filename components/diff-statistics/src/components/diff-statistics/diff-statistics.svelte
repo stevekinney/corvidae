@@ -10,6 +10,7 @@
   import type { DiffStatisticsProps } from './diff-statistics.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './diff-statistics.css';
 
   let {
     added,

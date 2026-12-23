@@ -87,6 +87,52 @@ const thread = [
 ];
 
 describe('toolCallsOfRun', () => {
+  test('matches plain successful and failed tool messages while unanswered calls stay running', () => {
+    const calls = toolCallsOfRun('run-1', [
+      thread[1],
+      { id: 'run-1:step:0:result:c1', role: 'tool', toolCallId: 'c1', content: 'Found it' },
+      thread[3],
+    ]);
+    expect(calls.map(({ state, summary }) => [state, summary])).toEqual([
+      ['done', 'Found it'],
+      ['running', ''],
+    ]);
+    const failed = toolCallsOfRun('run-1', [
+      thread[1],
+      { id: 'result', role: 'tool', toolCallId: 'c1', content: '', error: 'Not found' },
+    ]);
+    expect([failed[0]?.state, failed[0]?.summary]).toEqual(['failed', 'Not found']);
+    const parts = toolCallsOfRun('run-1', [
+      thread[1],
+      {
+        id: 'result',
+        role: 'tool',
+        toolCallId: 'c1',
+        content: [
+          { type: 'text', text: 'First' },
+          { type: 'text', text: 'Second' },
+        ],
+      },
+    ]);
+    expect(parts[0]?.result).toBe('First\n\nSecond');
+    const malformed = toolCallsOfRun('run-1', [
+      thread[1],
+      { id: 'result', role: 'tool', toolCallId: 'c1', content: [{ type: 'unknown' }] },
+    ]);
+    expect(malformed[0]?.state).toBe('running');
+    const staleMalformed = toolCallsOfRun('run-1', [
+      thread[1],
+      thread[2],
+      {
+        id: 'result',
+        role: 'tool',
+        toolCallId: 'c1',
+        content: [{ type: 'unknown' }],
+      },
+    ]);
+    expect(staleMalformed[0]?.state).toBe('done');
+  });
+
   test('lists the calls of the run alone, in order, with where each stands', () => {
     const calls = toolCallsOfRun('run-1', thread);
     expect(calls.map((entry) => [entry.name, entry.state])).toEqual([

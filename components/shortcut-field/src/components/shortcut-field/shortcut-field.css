@@ -1,7 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/kbd/components/kbd/kbd.css';
-@import '@lostgradient/button/components/button/button.css';
-@import '@lostgradient/form-field/components/form-field/form-field.css';
 
 @layer cinder.components {
   /* The outer element is now FormFieldFrame's `.cinder-form-field` root

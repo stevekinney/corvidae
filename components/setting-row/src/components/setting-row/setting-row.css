@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/button/components/button/button.css';
-@import '@lostgradient/form-field/components/form-field/form-field.css';
 
 @layer cinder.components {
   /* ========================================
@@ -116,10 +114,11 @@
   }
 
   /* A setting can sit in a wide page column, but its explanatory sentence stays at a readable
-     measure. Notes and warnings retain the row's full available width because their contents can
-     be operational detail rather than prose. */
+     measure: 52ch holds about 70 letters at this size, where the prose width ran to 80. Notes and
+     warnings retain the row's full available width because their contents can be operational detail
+     rather than prose. */
   .cinder-setting-row__field .cinder-form-field__description {
-    max-inline-size: var(--cinder-content-width-prose);
+    max-inline-size: 52ch;
   }
 
   /* The status, managed and error lines sit one step under the description. */

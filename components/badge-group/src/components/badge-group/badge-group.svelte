@@ -15,6 +15,7 @@
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
 
   import type { BadgeGroupProps } from './badge-group.types.ts';
+  import './badge-group.css';
 
   let {
     badge,

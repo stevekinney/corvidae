@@ -66,7 +66,7 @@ export const A2A_COPY = {
     empty: {
       title: 'No remote calls yet',
       description:
-        'When another agent or tool calls yours, each call appears here with who made it and which agent answered.',
+        'Each call to your agents appears here, with who made it and which agent answered.',
     },
     /** Who made a call: the name the caller gave itself, else its principal, else nothing to name. */
     caller: (call: {

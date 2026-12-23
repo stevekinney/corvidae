@@ -6,6 +6,7 @@
   import type { PaginationProps } from './pagination.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
+  import './pagination.css';
 
   let {
     currentPage = $bindable(1),

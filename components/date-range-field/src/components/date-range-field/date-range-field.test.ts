@@ -1093,9 +1093,6 @@ describe('DateRangeField', () => {
     test('CSS file exists and contains cinder-date-range-field class', () => {
       const css = readFileSync(new URL('./date-range-field.css', import.meta.url), 'utf8');
       expect(css).toContain('cinder-date-range-field');
-      expect(css).toContain("@import '@lostgradient/calendar/components/calendar/calendar.css'");
-      expect(css).toContain("@import '@lostgradient/input/components/input/input.css'");
-      expect(css).toContain("@import '@lostgradient/popover/components/popover/popover.css'");
       expect(css).toContain('@layer cinder.components');
     });
   });

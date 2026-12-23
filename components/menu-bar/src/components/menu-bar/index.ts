@@ -1,4 +1,3 @@
-import './menu-bar.css';
 import MenuBar from './menu-bar.svelte';
 
 export default MenuBar;

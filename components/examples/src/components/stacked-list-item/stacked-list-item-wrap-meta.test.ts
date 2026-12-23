@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
- * `wrapMeta` on a phone: line two is one run of text, the dot, the word and the meta, so a wrapped
- * line returns to the row's text edge. The row draws its status once: at the start of line two in
+ * `wrapMeta` on a phone: line two is the status, then the meta beside it when it fits and whole
+ * on the line below when it does not, on the row's text edge. The row draws its status once: at the start of line two in
  * the phone form, in its column otherwise, never both, so a screen reader hears it once and a text
  * query finds it once. A row without `wrapMeta` keeps it in the column. The layout is measured in
  * a browser (`stacked-list-item-wrap-meta.playwright.ts`).
@@ -170,7 +170,7 @@ describe('wrapMeta on a phone', () => {
 
   test('line two spans the status column only in the inline form, and ends before the actions', () => {
     const inlineRules = stylesheet.slice(
-      stylesheet.indexOf("a `wrapMeta` row's line two is one run"),
+      stylesheet.indexOf("a `wrapMeta` row's line two is the status"),
     );
     // Ends at the line before the actions' column, never under the actions (`trailing-start`).
     expect(inlineRules).toMatch(
@@ -178,7 +178,13 @@ describe('wrapMeta on a phone', () => {
     );
     expect(inlineRules).not.toMatch(/grid-column: status \/ trailing;/);
     expect(inlineRules).toMatch(/__status-inline \{[^}]*display: inline-flex;/);
-    expect(inlineRules).toMatch(/__description\) \{\s*display: inline;/);
+    // The meta is one box, so it moves to the line below whole and never wraps back under the dot.
+    expect(inlineRules).toMatch(
+      /--status-inline \.cinder-stacked-list-item__line-two \{[^}]*flex-wrap: wrap;/,
+    );
+    expect(inlineRules).toMatch(
+      /__description\) \{\s*min-inline-size: 0;\s*max-inline-size: 100%;/,
+    );
   });
 
   test('a single action in its own narrow row lets inline status and meta span the real tracks', () => {

@@ -8,8 +8,8 @@
  * - the card form, for a `fit` table with no control that fills its cell: flat rows in the phone
  *   shape of a stacked list item.
  *
- * Which form a table may take is read from its server HTML (`data-cinder-fit`, and each cell's
- * `data-cinder-controls`), and when is a size container query on `.cinder-table-container`, named
+ * Which form a table may take is read from `data-cinder-stack-form`, which Table writes in its server
+ * HTML too, and when is a size container query on `.cinder-table-container`, named
  * `cinder-table`. A container query cannot read a length from a prop, so `table.css` holds the rules
  * for the default lengths (26rem for the card form, 640px for the control layout) and for an
  * explicit `stackBelow="640px"` (DataTable's default), generated from these lists by
@@ -28,17 +28,8 @@ type StackRule = {
   readonly media?: string;
 };
 
-/** A body cell that holds a control that fills its cell. */
-const FILL_CONTROL = ".cinder-table__cell[data-cinder-controls='']";
-/** A body cell that holds any control. */
-const ANY_CONTROL = '.cinder-table__cell[data-cinder-controls]';
-
 /** One line of the card title's optional label. */
 const TITLE_LABEL_LINE = 'calc(var(--cinder-text-sm) * var(--cinder-leading-normal))';
-
-function bodyHas(cell: string): string {
-  return `:has(> .cinder-table__body > .cinder-table__row > ${cell})`;
-}
 
 /**
  * The rules both forms share: the table leaves the table layout, the header leaves the layout but
@@ -255,7 +246,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__body .cinder-table__row'],
     declarations:
-      'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, var(--cinder-space-2)); border-radius: 0; box-shadow: none; isolation: isolate;',
+      'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, 0px); border-radius: 0; box-shadow: none; isolation: isolate;',
   },
   // Selection reserves a trailing grid column. Its block size is zero so a short title sets the
   // track height, and the hit area can extend through the row's padding.
@@ -470,6 +461,11 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: ['& .cinder-table__cell[data-cinder-stack-title] a:focus-visible'],
     declarations: 'outline: none; box-shadow: none;',
   },
+  // The row wears the ring, so the title needs no room for one and its box keeps the text's edge.
+  {
+    selectors: ['& .cinder-table__cell-title'],
+    declarations: 'padding: 0; margin: 0;',
+  },
   // The card tint (COR-2760): a card row sits on the content's edge, so its hover, open and current
   // tint and its focus ring are drawn on the row's `::after`, which reaches one gutter past the
   // row's start, behind the row's text (the row isolates). The row itself paints nothing.
@@ -553,37 +549,36 @@ function scopeAttribute(scope: StackScope): string {
 }
 
 /**
- * Which form a table may take, written on the table by script once it is mounted
- * (`keepStackFormCurrent`, COR-2907). A table's own `:has()` makes the browser re-ask every `:has()` of
- * the table, and restyle everything under it, whenever a cell is added to it (about 500 ms for the
- * 150 rows of a Temporal UI event log), so the rules read this attribute instead. The server's
- * HTML has none, so until script runs, and for a page that never runs any, each rule falls back to
- * the `:has()` that says the same thing. The fallback sits in `:where()` so a rule's specificity is
- * what the `:has()` alone gave it.
+ * Holds a selector at a chosen specificity: `:not(._._)` matches every element and weighs two
+ * classes. The stacked rules must outrank the density, alignment and selection rules they replace,
+ * here and in DataTable's stylesheet, and the one attribute they read weighs only one class.
  */
-const STACK_FORM_ATTRIBUTE = 'data-cinder-stack-form';
-const UNREAD = `:where(:not([${STACK_FORM_ATTRIBUTE}]))`;
+function weighing(classes: number): string {
+  return `:not(${'._'.repeat(classes)})`;
+}
+
+function tableOf(form: 'card' | 'control', scope: string): string {
+  return `.cinder-table[data-cinder-stack-form='${form}']${scope}`;
+}
 
 /** The tables that take the card form: `fit`, with no control that fills its cell. */
 function cardTable(scope: StackScope): string {
-  return `.cinder-table[data-cinder-fit]${scopeAttribute(scope)}:is([${STACK_FORM_ATTRIBUTE}='card'], ${UNREAD}:not(${bodyHas(FILL_CONTROL)}))`;
+  return `${tableOf('card', scopeAttribute(scope))}${weighing(4)}`;
 }
 
-/** The scroll box around a table that takes the card form (`:has` cannot nest, so two of them). */
+/** The scroll box around a table that takes the card form. */
 function cardScroll(scope: StackScope): string {
-  return `.cinder-table-scroll:has(> .cinder-table[data-cinder-fit]${scopeAttribute(scope)}):not(:has(> .cinder-table > .cinder-table__body > .cinder-table__row > ${FILL_CONTROL}))`;
+  return `.cinder-table-scroll:has(> ${tableOf('card', scopeAttribute(scope))})${weighing(5)}`;
 }
 
 /**
  * The sort control's row above a table that takes the card form. The row comes before the table, in
- * its scroll box or beside it (DataTable's own box), so it reads the table through a later
- * sibling; `:has` cannot nest, so eligibility is two of them, as for `cardScroll`.
+ * its scroll box or beside it (DataTable's own box), so it reads the table through a later sibling.
  */
 function cardSortRow(scope: StackScope, labelTitle = false): string {
   const title = labelTitle ? '[data-cinder-label-title]' : '';
-  const fitTable = `.cinder-table[data-cinder-fit]${scopeAttribute(scope)}${title}`;
-  const fill = `.cinder-table > .cinder-table__body > .cinder-table__row > ${FILL_CONTROL}`;
-  return `.cinder-table__stack-sort:is(:has(~ .cinder-table-scroll > ${fitTable}), :has(~ ${fitTable})):not(:has(~ .cinder-table-scroll > ${fill}), :has(~ ${fill}))`;
+  const table = `${tableOf('card', scopeAttribute(scope))}${title}`;
+  return `.cinder-table__stack-sort:is(:has(~ .cinder-table-scroll > ${table}), :has(~ ${table}))${weighing(6)}`;
 }
 
 /** The tables that take the control layout: a filling control in a `fit` table, any control otherwise. */
@@ -594,7 +589,7 @@ function controlTable(scope: StackScope): string {
     scope.kind === 'default'
       ? `:is(${scopeAttribute(scope)}, ${scopeAttribute({ kind: 'length', length: CONTROL_STACK_BELOW })})`
       : scopeAttribute(scope);
-  return `.cinder-table${attribute}:is([${STACK_FORM_ATTRIBUTE}='control'], ${UNREAD}:is([data-cinder-fit]${bodyHas(FILL_CONTROL)}, :not([data-cinder-fit])${bodyHas(ANY_CONTROL)}))`;
+  return `${tableOf('control', attribute)}${weighing(4)}`;
 }
 
 function expand(rules: readonly StackRule[], table: string, scroll: string): string[] {

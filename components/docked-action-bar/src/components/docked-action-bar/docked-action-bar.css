@@ -67,6 +67,8 @@
 
   @supports (animation-timeline: scroll()) {
     .cinder-docked-action-bar:not([data-cinder-variant='card'])::before {
+      /* Tied to the scroll position, so reduced motion keeps it (foundation.css). */
+      --_cinder-scroll-driven-duration: auto;
       animation: cinder-docked-action-bar-shade linear both;
       animation-timeline: scroll(nearest block);
     }

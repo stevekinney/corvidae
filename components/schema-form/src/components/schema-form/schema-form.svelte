@@ -15,6 +15,8 @@
 <script lang="ts">
   import type { SchemaFormProps } from './schema-form.types.ts';
   import SchemaFormBody from './schema-form-body.svelte';
+  import '@lostgradient/textarea/components/textarea/textarea.css';
+  import './schema-form.css';
 
   /**
    * Schema-driven form that renders accessible controls from JSON Schema and

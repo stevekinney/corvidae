@@ -70,12 +70,13 @@ export function cinderSourceDirectories(...segments: string[]): string[] {
 }
 
 /**
- * Where `css` imports the stylesheet of component `name`, or -1. A component in core is imported
- * by a relative path (`../form-field/form-field.css`, `../components/form-field/form-field.css`)
- * and one in a family workspace by package
- * (`@lostgradient/form-field/components/form-field/form-field.css`); each is the same import.
+ * Whether a component's `.svelte` text imports component `name`, or only that component's
+ * stylesheet. Either one brings the stylesheet, because every component imports its own. The path
+ * is relative (`../form-field/form-field.svelte`) or names a family workspace
+ * (`@lostgradient/form-field/components/form-field/form-field.svelte`).
  */
-export function componentStylesheetImportIndex(css: string, name: string): number {
-  const escaped = name.replaceAll(/[.*+?^${}()|[\]\\-]/g, '\\$&');
-  return new RegExp(`@import '[^']*/${escaped}/${escaped}\\.css'`).exec(css)?.index ?? -1;
+export function importsComponent(svelte: string, name: string): boolean {
+  return ['svelte', 'css'].some((extension) =>
+    new RegExp(`^\\s*import\\s[^']*'[^']*/${name}/${name}\\.${extension}';`, 'mu').test(svelte),
+  );
 }

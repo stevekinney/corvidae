@@ -1340,18 +1340,6 @@
           "cssRecipe": null
         }
       }
-    },
-    "inline": {
-      "$value": "{space.2}",
-      "$description": "Default inline gap.",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-gap-inline",
-          "public": true,
-          "category": "spacing",
-          "cssRecipe": null
-        }
-      }
     }
   },
   "skeleton": {
@@ -1695,46 +1683,6 @@
               }
             }
           }
-        },
-        "active": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.68, 0.174, 148]
-          },
-          "$description": "Active/pressed step for solid success fills.",
-          "$extensions": {
-            "com.lostgradient.cinder": {
-              "cssProperty": "--cinder-status-success-solid-active",
-              "public": true,
-              "category": "color",
-              "cssRecipe": "light-dark(oklch(68% 0.174 148), oklch(62% 0.14 145))",
-              "palette": {
-                "family": "success",
-                "role": "solid-active"
-              }
-            }
-          }
-        },
-        "hover": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.64, 0.174, 148]
-          },
-          "$description": "Hover step for solid success fills.",
-          "$extensions": {
-            "com.lostgradient.cinder": {
-              "cssProperty": "--cinder-status-success-solid-hover",
-              "public": true,
-              "category": "color",
-              "cssRecipe": "light-dark(oklch(64% 0.174 148), oklch(70% 0.14 145))",
-              "palette": {
-                "family": "success",
-                "role": "solid-hover"
-              }
-            }
-          }
         }
       }
     },
@@ -1793,26 +1741,6 @@
               "palette": {
                 "family": "warning",
                 "role": "solid-active"
-              }
-            }
-          }
-        },
-        "hover": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.71, 0.15, 75]
-          },
-          "$description": "Hover step for solid warning fills.",
-          "$extensions": {
-            "com.lostgradient.cinder": {
-              "cssProperty": "--cinder-status-warning-solid-hover",
-              "public": true,
-              "category": "color",
-              "cssRecipe": "light-dark(oklch(71% 0.15 75), oklch(74% 0.156 75))",
-              "palette": {
-                "family": "warning",
-                "role": "solid-hover"
               }
             }
           }
@@ -1949,46 +1877,6 @@
                 "family": "info",
                 "role": "solid",
                 "anchor": true
-              }
-            }
-          }
-        },
-        "active": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.4, 0.09, 238]
-          },
-          "$description": "Active/pressed step for solid info fills.",
-          "$extensions": {
-            "com.lostgradient.cinder": {
-              "cssProperty": "--cinder-status-info-solid-active",
-              "public": true,
-              "category": "color",
-              "cssRecipe": "light-dark(oklch(40% 0.09 238), oklch(62% 0.12 230))",
-              "palette": {
-                "family": "info",
-                "role": "solid-active"
-              }
-            }
-          }
-        },
-        "hover": {
-          "$type": "color",
-          "$value": {
-            "colorSpace": "oklch",
-            "components": [0.47, 0.105, 238]
-          },
-          "$description": "Hover step for solid info fills.",
-          "$extensions": {
-            "com.lostgradient.cinder": {
-              "cssProperty": "--cinder-status-info-solid-hover",
-              "public": true,
-              "category": "color",
-              "cssRecipe": "light-dark(oklch(47% 0.105 238), oklch(70% 0.13 230))",
-              "palette": {
-                "family": "info",
-                "role": "solid-hover"
               }
             }
           }

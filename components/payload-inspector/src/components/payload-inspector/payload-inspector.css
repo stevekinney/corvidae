@@ -1,14 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/badge/components/badge/badge.css';
-@import '@lostgradient/button/components/button/button.css';
-@import '@lostgradient/code-block/components/code-block/code-block.css';
-@import '@lostgradient/copy-button/components/copy-button/copy-button.css';
-@import '@lostgradient/inline-loading/components/inline-loading/inline-loading.css';
-@import '@lostgradient/segmented-control/components/segmented-control/segmented-control.css';
-@import '@lostgradient/source-diff-viewer/components/source-diff-viewer/source-diff-viewer.css';
-@import '@lostgradient/table/components/table/table.css';
-@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
-@import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 
 @layer cinder.components {
   /* One card for every shape of payload: a header row (the Fields / JSON switch at the start, the
@@ -144,7 +134,6 @@
     ) {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
     color: var(--cinder-accent-text);
-    box-shadow: none;
   }
 
   /* Bare: the header is the label at the start and the switch at the end, with no divider. */

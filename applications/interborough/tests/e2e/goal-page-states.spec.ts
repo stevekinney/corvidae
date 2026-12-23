@@ -285,8 +285,13 @@ for (const width of WIDTHS) {
         'aria-describedby',
         (await reason.getAttribute('id')) ?? '',
       );
-      // Beneath the button, never beside the status word.
-      const { button, below } = await readBoxes(page, { button: again, below: reason });
+      // Beneath the button and on the title's own edge, never on an edge of its own.
+      const { button, below, title } = await readBoxes(page, {
+        button: again,
+        below: reason,
+        title: page.getByRole('heading', { level: 1 }),
+      });
+      expect(Math.abs(below.x - title.x)).toBeLessThanOrEqual(1);
       expect(below.y).toBeGreaterThanOrEqual(button.y + button.height - 1);
       await captureForDesignReview(page, {
         route: '/goals/:goal',

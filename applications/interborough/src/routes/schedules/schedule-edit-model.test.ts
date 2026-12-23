@@ -239,8 +239,8 @@ describe('the footer and the name check of an edit', () => {
 
   test('a schedule may keep its own name, and another’s is taken', () => {
     const schedules = [
-      { id: 'daily-summary', description: 'Daily summary' },
-      { id: 'other', description: 'Other' },
+      { id: 'daily-summary', status: 'active' as const, description: 'Daily summary' },
+      { id: 'other', status: 'paused' as const, description: 'Other' },
     ];
     expect(takenNameOf('daily summary', schedules, 'daily-summary')).toBeUndefined();
     expect(takenNameOf('other', schedules, 'daily-summary')).toEqual({

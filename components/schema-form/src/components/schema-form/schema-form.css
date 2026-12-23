@@ -1,13 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/input/components/input/input.css';
-@import '@lostgradient/textarea/components/textarea/textarea.css';
-@import '@lostgradient/duration-field/components/duration-field/duration-field.css';
-@import '@lostgradient/setting-row/components/setting-row/setting-row.css';
-@import '@lostgradient/tag-input/components/tag-input/tag-input.css';
 /* A secret's key is drawn with Text (truncate="middle"). */
-@import '@lostgradient/text/components/text/text.css';
 /* A secret field whose keys failed to load is ErrorState's one row. */
-@import '@lostgradient/error-state/components/error-state/error-state.css';
 
 @layer cinder.components {
   .cinder-schema-form {
@@ -39,6 +32,11 @@
      does not sit in a bar the width of the page. Wide kinds (a list, a group, JSON) carry no cap. */
   .cinder-schema-form__field[data-cinder-measure='short'] {
     max-inline-size: 32rem;
+  }
+
+  /* A hosted form sits among its page's own fields, so it is as wide as they are. */
+  .cinder-schema-form[data-cinder-hosted] .cinder-schema-form__field[data-cinder-measure='short'] {
+    max-inline-size: none;
   }
 
   /* A large form puts short fields side by side; the grid collapses to one column on its own

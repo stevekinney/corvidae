@@ -1,4 +1,3 @@
-import './marquee.css';
 import Marquee from './marquee.svelte';
 
 export default Marquee;

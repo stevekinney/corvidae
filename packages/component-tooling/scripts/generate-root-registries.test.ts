@@ -174,14 +174,17 @@ describe('root registries', () => {
     );
   });
 
-  test('the dismiss-button partial follows every component stylesheet', () => {
+  test('every shared partial precedes every component stylesheet', () => {
     const imports = [...read(packageRoot, COMPONENTS_CSS).matchAll(/^@import '([^']+)';$/gm)].map(
       (match) => match[1] ?? '',
     );
-    const dismiss = imports.indexOf('@lostgradient/foundation/components/_dismiss-button.css');
-    const lastComponent = imports.findLastIndex((path) =>
+    const lastPartial = imports.findLastIndex((path) =>
+      path.startsWith('@lostgradient/foundation/components/_'),
+    );
+    const firstComponent = imports.findIndex((path) =>
       /\/components\/[^/]+\/[^/]+\.css$/.test(path),
     );
-    expect(dismiss).toBeGreaterThan(lastComponent);
+    expect(lastPartial).toBeGreaterThanOrEqual(0);
+    expect(firstComponent).toBeGreaterThan(lastPartial);
   });
 });

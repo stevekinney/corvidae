@@ -39,6 +39,7 @@
     synchronizeNativeFileInput,
   } from './file-upload-utilities.ts';
   import type { FileUploadEntry, FileUploadProps, RejectedFile } from './file-upload.types.ts';
+  import './file-upload.css';
 
   let {
     id,

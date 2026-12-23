@@ -45,6 +45,10 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  .cinder-json-editor__label.cinder-form-field__label[data-disabled] {
+    color: var(--cinder-text-disabled);
+  }
+
   .cinder-json-editor__description,
   .cinder-json-editor__description.cinder-form-field__description,
   .cinder-json-editor__feedback {

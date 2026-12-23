@@ -54,7 +54,7 @@ describe('EdgeToEdgeList', () => {
     const phoneQuery = css.slice(css.indexOf('@media (width < 640px)'), css.indexOf('/* The row'));
     expect(phoneQuery).not.toContain('::after');
     expect(css).toMatch(
-      /\.cinder-edge-to-edge-list\s+:is\(\.cinder-data-list, \.cinder-data-list-group__items\)\s*>\s*\.cinder-stacked-list-item::after\s*\{\s*inset-inline: 0;/,
+      /\.cinder-edge-to-edge-list\s+:is\(\.cinder-data-list, \.cinder-data-list-group__items\)\s*>\s*\.cinder-stacked-list-item::after,\s*\.cinder-edge-to-edge-list\s+\.cinder-data-list-group__header\.cinder-group-label--ruled::after\s*\{\s*inset-inline: 0;/,
     );
   });
 

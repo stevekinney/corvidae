@@ -10,6 +10,7 @@
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ZoomPanViewerProps } from './zoom-pan-viewer.types.ts';
+  import './zoom-pan-viewer.css';
   let {
     class: customClassName,
     children,

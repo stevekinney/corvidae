@@ -305,6 +305,7 @@
   },
   "sideEffects": [
     "./src/index.ts",
+    "./src/panel/index.ts",
     "**/*.css"
   ]
 }

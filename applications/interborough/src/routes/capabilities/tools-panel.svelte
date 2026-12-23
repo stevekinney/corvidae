@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
    * The Tools tab: every tool in the catalog (`bureau.agents.catalog`) as a list with the open tool
-   * beside it. A tool's row reads as its page does: its name for a person, a line about it cut with
-   * an ellipsis, then the page's one badge set (what it may do, when it asks, where it comes from)
-   * in the page's own words, chips and order, on one baseline (owner report, 2026-11-19). From 40 tools the rows are grouped by
+   * beside it. A tool's row is two quiet lines: its name for a person with what it may do at the
+   * right, then a line about it cut with an ellipsis, with where it comes from at the right for a
+   * tool that is not built in. When it asks is on its page, beside the rest of its badges (owner,
+   * 2026-12-23, in place of the row's three chips). From 40 tools the rows are grouped by
    * source. Its details show what it may do, how it is approved by default, where it comes from,
    * its inputs and its users.
    */
@@ -30,15 +31,17 @@
     groupToolsBySource,
     lostTools,
     matchesToolFilter,
+    riskLabel,
+    tierOf,
     toolGroup,
     toolHeading,
+    toolSourceChip,
     sourceNamesOf,
     toolSummary,
     type ShownTool,
   } from './capability-presentation.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import CapabilitiesLoading from './capabilities-loading.svelte';
-  import ToolBadge from './tool-badge.svelte';
   import ToolDetail from './tool-detail.svelte';
   import ToolPageState from './tool-page-state.svelte';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
@@ -221,6 +224,8 @@
               selected={row.selected}
               selectedState="current"
               onclick={row.open}
+              aria-label={`View ${toolHeading(tool)}`}
+              aria-describedby={`tool-summary-${tool.name}`}
               data-tool-row={tool.name}
               data-lost={tool.lost === undefined ? undefined : ''}
             >
@@ -229,26 +234,30 @@
                   <span class="ib-capabilities__row-name" data-testid="tool-row-name"
                     >{toolHeading(tool)}</span
                   >
-                  <!-- A tool that cannot run now says so on the first line, in a muted word. -->
+                  <!-- What it may do, or that it cannot run now: one muted word on the first line. -->
                   {#if tool.lost !== undefined}
                     <span class="ib-capabilities__row-risk" data-testid="tool-row-paused"
                       >{copy.tool.lost.paused}</span
+                    >
+                  {:else}
+                    <span class="ib-capabilities__row-risk" data-testid="tool-row-risk"
+                      >{riskLabel(tierOf(tool))}</span
                     >
                   {/if}
                 </span>
               {/snippet}
               {#snippet description()}
                 <span class="ib-capabilities__row-line">
-                  <span class="ib-capabilities__row-summary" data-testid="tool-row-summary"
-                    >{toolSummary(tool)}</span
+                  <span
+                    id={`tool-summary-${tool.name}`}
+                    class="ib-capabilities__row-summary"
+                    data-testid="tool-row-summary">{toolSummary(tool)}</span
                   >
-                  <!-- The page's own set, in its order, on one line that wraps on a narrow pane. The
-                       chips are neutral, so Dangerous is not red (row 31g). -->
-                  <span class="ib-capabilities__row-badges" data-testid="tool-row-badges">
-                    <ToolBadge kind="risk" {tool} testId="tool-row-risk" />
-                    <ToolBadge kind="asks" {tool} testId="tool-row-asks" />
-                    <ToolBadge kind="source" {tool} {sourceNames} testId="tool-row-source" />
-                  </span>
+                  {#if tool.source !== 'bureau'}
+                    <span class="ib-capabilities__row-source" data-testid="tool-row-source"
+                      >{toolSourceChip(tool, sourceNames)}</span
+                    >
+                  {/if}
                 </span>
               {/snippet}
             </SelectableRow>

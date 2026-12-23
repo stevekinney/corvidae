@@ -6,6 +6,7 @@
   import type { ProgressProps } from './progress.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './progress.css';
 
   let {
     value,

@@ -1,4 +1,3 @@
-import './selectable-row.css';
 import SelectableRow from './selectable-row.svelte';
 
 export default SelectableRow;

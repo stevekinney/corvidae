@@ -3,7 +3,8 @@
    * One tool, in the order a person needs it (owner report, 2026-11-19): what it does (its name for
    * a person and one sentence, said once), then who can use it and whether it asks (the three
    * badges, Used by, and Add to an agent as the header's button at its inline end), then its inputs
-   * beside its JSON schema, open. The identifier is not printed by the name: Copy tool ID copies it,
+   * with its JSON schema closed under them (owner, 2026-12-23: open beside them, it was the heaviest
+   * thing on the page and said the same fields twice). The identifier is not printed by the name: Copy tool ID copies it,
    * and the schema holds it. The page's own breadcrumb entry is followed by the tool's name.
    */
   import { Button, CopyButton, SchemaView, SectionHeading } from '@lostgradient/cinder';
@@ -100,7 +101,7 @@
     </div>
   </header>
 
-  <!-- The three badges, the same words and chip the list row shows; each focusable for its tooltip. -->
+  <!-- What it may do, when it asks and where it comes from; each focusable for its tooltip. -->
   <ul class="ib-capability__chips" aria-label={copy.chips.label}>
     <li><ToolBadge kind="risk" {tool} explained testId="tool-risk" /></li>
     <li><ToolBadge kind="asks" {tool} explained testId="tool-approval" /></li>
@@ -126,13 +127,11 @@
 
   <section class="ib-capability__section">
     <SectionHeading level={4} title={copy.inputs} />
-    <!-- Fields at the left and the JSON schema open at the right when the pane is wide; stacked,
-         and still open, when it is narrow. -->
     <SchemaView
       schema={tool.inputSchema}
       label={copy.inputsLabel(heading)}
       layout="rows"
-      raw={tool.inputSchema === null ? 'none' : 'beside'}
+      raw={tool.inputSchema === null ? 'none' : 'collapsed'}
       emptyLabel={tool.inputSchema === null ? copy.noSchema : copy.noInputs}
       data-testid="tool-input-schema"
     />

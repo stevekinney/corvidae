@@ -15,6 +15,7 @@
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
   import { findNearestOpenTopLayer } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
+  import './tooltip.css';
 
   let {
     text,

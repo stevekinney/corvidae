@@ -36,6 +36,10 @@ describe('the published settings schema', () => {
     expect(published.properties['engine.payloadSize']?.description).toContain('in bytes');
   });
 
+  test('keeps the A2A cleanup maximum with its unit in the published description', () => {
+    expect(published.properties['a2a.push.sweepIntervalMs']?.description).toContain('24\u00a0days');
+  });
+
   test('puts no unit on a count, so a form does not read it as a duration', () => {
     const history = published.properties['engine.history']?.properties?.['maxEvents'];
     expect(history).toBeDefined();

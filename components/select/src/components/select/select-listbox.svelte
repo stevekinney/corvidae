@@ -23,6 +23,10 @@
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import Text from '@lostgradient/text/components/text/text.svelte';
   import type { SelectGroup, SelectOption, SelectVariant, SelectWidth } from './select.types.ts';
+  import '@lostgradient/foundation/components/_option-group.css';
+  import '@lostgradient/foundation/components/_row-item.css';
+  import '@lostgradient/foundation/components/_input-frame.css';
+  import '@lostgradient/foundation/components/_field-chevron.css';
 
   type Section = {
     /** Group name, or `undefined` for the leading run of ungrouped options. */

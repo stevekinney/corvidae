@@ -76,7 +76,7 @@ describe('the selected key', () => {
     await pane.findByText('Value, text, 2.3 MB');
 
     expect(pane.getByTestId('storage-text-note').textContent).toBe(
-      'Showing the first 64 KB. Copy value copies all 2.3 MB. This value isn’t JSON, so there is no Fields or JSON switch.',
+      'Showing the first 64\u00a0KB. Copy value copies all 2.3\u00a0MB. This value isn’t JSON, so there is no Fields or JSON switch.',
     );
     expect(pane.queryByRole('radio', { name: STORAGE_COPY.detail.jsonSwitch })).toBeNull();
     const written: string[] = [];

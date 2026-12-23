@@ -430,7 +430,7 @@ export function hookMatches(
   if (terms.length === 0) return true;
   const haystack = [
     hookSentence(hook, titleOf),
-    hookRowSentence(hook, false, titleOf),
+    hookRowSentence(hook, 'path', titleOf),
     hook.name ?? '',
     ...hook.events,
   ]
@@ -588,12 +588,24 @@ function subjectName(id: string): string {
   return agentLabel(id, undefined);
 }
 
-/** What a row's action says, with a webhook's whole address when `fullAddress` is set (for the tooltip). */
-function rowActionPhrase(action: Hook['action'], fullAddress: boolean): string {
+/**
+ * How much of a webhook's address a row says: all of it (the tooltip), its path with the query
+ * values redacted (a wide row), or its host alone (a phone, where a path breaks over two lines).
+ */
+export type RowAddress = 'full' | 'path' | 'host';
+
+/** What a row's action says. */
+function rowActionPhrase(action: Hook['action'], address: RowAddress): string {
   const row = HOOKS_COPY.row;
   switch (action.type) {
     case 'webhook':
-      return row.webhook(fullAddress ? action.url : webhookRowAddress(action.url));
+      return row.webhook(
+        address === 'full'
+          ? action.url
+          : address === 'host'
+            ? webhookHost(action.url)
+            : webhookRowAddress(action.url),
+      );
     case 'start-workflow':
       return row.startWorkflow(subjectName(action.workflowId));
     case 'notify':
@@ -606,18 +618,18 @@ function rowActionPhrase(action: Hook['action'], fullAddress: boolean): string {
 /**
  * A hook as the sentence on line two of its list row: `When a run fails, send a webhook to
  * https://events.pagerduty.com/v2/enqueue?token=…`. A hook limited to a workflow reads it inside the sentence (`When a run
- * finishes in Triage inbox, notify me`). The row redacts query values; `fullAddress` says all of it.
+ * finishes in Triage inbox, notify me`). `address` says how much of a webhook's address it names.
  */
 export function hookRowSentence(
   hook: RowHook,
-  fullAddress = false,
+  address: RowAddress = 'path',
   titleOf: PluginTitleOf = pluginWords,
 ): string {
   const workflow =
     hook.scope?.kind === 'workflow'
       ? ` ${HOOKS_COPY.row.inWorkflow(subjectName(hook.scope.id))}`
       : '';
-  return `${HOOKS_COPY.sentence.when} ${eventClauses(hook.events, titleOf)}${workflow}, ${rowActionPhrase(hook.action, fullAddress)}`;
+  return `${HOOKS_COPY.sentence.when} ${eventClauses(hook.events, titleOf)}${workflow}, ${rowActionPhrase(hook.action, address)}`;
 }
 
 /** The two texts of a hook's list row: the bold title on line one and the muted line two. */
@@ -652,17 +664,17 @@ function deliveryStanding(
  * What a hook's list row says. The title is the hook's name, or its sentence when it has none. Line
  * two is the sentence (unless the title is it), then what else the hook is limited to, then, for a
  * hook that is off, when it last delivered, which line one does not say. The parts are joined by
- * commas. The row redacts webhook query values; `fullAddress` says all of it, for the tooltips.
+ * commas. `address` says how much of a webhook's address the row names.
  */
 export function hookRowText(
   hook: Pick<ListedHook, 'name' | 'events' | 'action' | 'scope' | 'enabled' | 'lastDelivery'> & {
     readonly problems?: ListedHook['problems'];
   },
   now: number,
-  fullAddress = false,
+  address: RowAddress = 'path',
   titleOf: PluginTitleOf = pluginWords,
 ): HookRowText {
-  const sentence = hookRowSentence(hook, fullAddress, titleOf);
+  const sentence = hookRowSentence(hook, address, titleOf);
   // A plugin kind that is missing is said on line two, and nowhere on line one (row R6). It leads
   // the line, so a line the row cuts at two lines never cuts it on a phone.
   const causes = [...new Set(missingEventsOf(hook.problems).map(missingEventCause))];

@@ -1,4 +1,3 @@
-import './approval-card.css';
 import ApprovalCard from './approval-card.svelte';
 
 export default ApprovalCard;

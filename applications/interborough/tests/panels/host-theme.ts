@@ -19,9 +19,8 @@ const PALETTE: Record<Scheme, { readonly canvas: string; readonly text: string }
 };
 
 /**
- * The seconds in the first duration of a computed `transition-duration`. Chromium writes a tiny
- * duration in exponent form (`1e-05s`), so what a reduced-motion check compares is the number, not
- * the text. An empty value is no transition, zero.
+ * The seconds in the first duration of a computed `transition-duration`. What a
+ * reduced-motion check compares is the number, not the text. An empty value is no transition, zero.
  */
 export function firstDurationSeconds(value: string): number {
   const first = (value.split(',')[0] ?? '').trim();
@@ -30,8 +29,8 @@ export function firstDurationSeconds(value: string): number {
   return first.endsWith('ms') ? amount / 1000 : amount;
 }
 
-/** The longest a transition may last under reduced motion: Cinder's `0.01ms`. */
-export const REDUCED_MOTION_SECONDS = 0.00001;
+/** The longest a transition may last under reduced motion: Cinder's `0s`. */
+export const REDUCED_MOTION_SECONDS = 0;
 
 /** The context a host in `scheme` sends: the theme, and a palette that is not Cinder's. */
 export function hostContextFor(scheme: Scheme): McpUiHostContext {

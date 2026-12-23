@@ -167,6 +167,10 @@
   const zone = viewerTimeZone();
   const selection = routerSelectionLocationFor('/reviews', reviewsNavigation());
   let selectedKey = $state<string | null>(null);
+  let saidOpen = $derived.by(() => {
+    void selectedKey;
+    return false;
+  });
   // The page hides its heading and filters while a review is open on a phone; a panel that goes
   // away (the other tab) leaves nothing open.
   $effect(() => {
@@ -735,6 +739,7 @@
                 {@const review = item.review}
                 <QuestionPane
                   {review}
+                  bind:saidOpen
                   answering={resolving}
                   outcome={outcome?.reviewId === review.id ? outcome : undefined}
                   onAnswer={(answer) =>

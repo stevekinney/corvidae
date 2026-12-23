@@ -1,4 +1,3 @@
-import './virtual-list.css';
 import VirtualList from './virtual-list.svelte';
 
 export default VirtualList;

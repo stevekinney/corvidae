@@ -9,6 +9,7 @@
   } from '@lostgradient/foundation/_internal/stale-region-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { StaleRegionProps } from './stale-region.types.ts';
+  import './stale-region.css';
 
   const {
     stale = true,

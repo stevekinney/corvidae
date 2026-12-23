@@ -17,7 +17,7 @@ import {
   SECRET_MASK,
 } from '@lostgradient/payload-inspector/components/payload-inspector/payload-inspector-secrets.ts';
 import type { StatusDotStatus } from '@lostgradient/status-dot/components/status-dot/status-dot.types.ts';
-import type { ApprovalState, ApprovalToolRisk } from './approval-card.types.ts';
+import type { ApprovalState, ApprovalTool, ApprovalToolRisk } from './approval-card.types.ts';
 
 /** Character budget for the serialized arguments preview before truncation. */
 export const ARGUMENTS_PREVIEW_MAX_CHARACTERS = 4_096;
@@ -35,6 +35,11 @@ export const RISK_WORDS = {
   medium: 'Changes things',
   high: 'Dangerous',
 } as const satisfies Record<ApprovalToolRisk, string>;
+
+/** Whether approving takes a second press: an irreversible operation always does, and a host can ask for one. */
+export function needsSecondPress(tool: ApprovalTool): boolean {
+  return tool.irreversible === true || tool.requiresSecondPress === true;
+}
 
 /** Visible label for each approval state. */
 export const STATE_LABELS = {

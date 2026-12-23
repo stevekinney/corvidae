@@ -13,6 +13,9 @@
   import type { SelectProps } from './select.types.ts';
   import SelectControl from './select-control.svelte';
   import SelectListbox from './select-listbox.svelte';
+  import '@lostgradient/form-field/components/form-field/form-field.css';
+  import './native-select.css';
+  import './select.css';
 
   let { value = $bindable(), presentation = 'native', ...props }: SelectProps<T> = $props();
 </script>
