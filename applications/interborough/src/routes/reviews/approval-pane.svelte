@@ -21,12 +21,16 @@
     ReviewApprovalButtons,
     type ToolApprovalActions,
   } from '@lostgradient/bureau-sdk/reviews/ui';
+  import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
 
   import { getConnection } from '~/src/application/connection.svelte.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
+  import { approvalRisk, tierOfTool } from '~/src/lib/approval-risk.ts';
   import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import { approvalQuestion, argumentEntries, declaredSummary } from '~/src/lib/tool-text.ts';
   import { decidedByName } from './review-items.ts';
@@ -78,6 +82,15 @@
   const action = $derived(
     review.approval.action.type === 'approval' ? review.approval.action : undefined,
   );
+  // Which tier the tool has. A catalog that cannot be read leaves the approval's own risk.
+  const catalog = createQuery(() => ({
+    queryKey: queryKeys.agents.catalog(),
+    queryFn: ({ signal }) => getAgentCatalog({ signal }),
+    retry: false,
+  }));
+  const risk = $derived(
+    approvalRisk(tierOfTool(review.approval.toolName, catalog.data?.tools), action?.risk ?? 'low'),
+  );
   // A pre-approval record can predate the action detail. It is still an approval row; retain the
   // review's arguments and render the safe, neutral operation instead of dropping the record.
   const hasInput = $derived(argumentEntries(review.approval.arguments).length > 0);
@@ -100,7 +113,7 @@
     // snapshot field on its wire operation, so build its Chat action from the supported fields.
     {
       type: 'approval',
-      risk: action?.risk ?? 'low',
+      risk,
       // `appearance.operation` below is the Bureau operation with its read-only arguments.
       // This action never reaches the Reviews resolve wire.
       operation: { kind: 'other' },
@@ -138,7 +151,7 @@
     tool: {
       name: review.approval.toolName,
       label: toolLabel,
-      risk: action?.risk ?? 'low',
+      risk,
       ...(action?.irreversible === undefined ? {} : { irreversible: action.irreversible }),
     },
     ...(action?.consequence === undefined ? {} : { consequence: action.consequence }),

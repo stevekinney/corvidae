@@ -20,8 +20,8 @@
    */
   import { onDestroy, untrack } from 'svelte';
 
-  import { Alert, Button, DescriptionList, Skeleton, Textarea } from '@lostgradient/cinder';
-  import { Pencil, Trash2 } from '@lucide/svelte';
+  import { Alert, Button, DescriptionList, Link, Skeleton, Textarea } from '@lostgradient/cinder';
+  import { ChevronRight, Pencil, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
@@ -33,7 +33,9 @@
     type Memory,
     type MemoryFault,
   } from '~/src/lib/memory-client.ts';
+  import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import MemoryCameFrom from './memory-came-from.svelte';
   import {
     contextLine,
@@ -47,6 +49,7 @@
     /** What the agent is called, for the memories it wrote ("Written by Tool runner" in the rows). */
     agentName: string;
     id: string;
+    moreOpen?: boolean;
     /** What is known of this memory's legal hold, or `undefined` while nothing has said. */
     hold: 'held' | 'free' | undefined;
     /** True while a forget is being saved: it is asked once, so the action waits for it. */
@@ -79,6 +82,7 @@
     agentId,
     agentName,
     id,
+    moreOpen = $bindable(false),
     hold,
     forgetPending,
     governancePending,
@@ -104,6 +108,14 @@
     }),
     undefined,
   );
+
+  /** Opens a linked memory in this tab, which keeps what was typed; a modified click is the browser's. */
+  function openInPlace(event: MouseEvent, linked: string): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+      return;
+    event.preventDefault();
+    onOpen(linked);
+  }
 
   // A refused correction the person chose to edit again starts this panel in its form.
   let editing = $state(untrack(() => resume !== undefined));
@@ -195,21 +207,23 @@
       {#if corrects !== undefined}
         <span class="ib-memory-detail__history" data-history="corrects">
           <span>{corrects.text}</span>
-          <button type="button" class="ib-memory-detail__link" onclick={() => onOpen(corrects.id)}>
+          <Link
+            href={router.href(agentMemoryPath(agentId, corrects.id))}
+            onclick={(event) => openInPlace(event, corrects.id)}
+          >
             {MEMORY_COPY.detail.history.original}
-          </button>
+          </Link>
         </span>
       {/if}
       {#if correctedBy !== undefined}
         <span class="ib-memory-detail__history" data-history="corrected-by">
           <span>{MEMORY_COPY.detail.history.correctedBy}</span>
-          <button
-            type="button"
-            class="ib-memory-detail__link"
-            onclick={() => onOpen(correctedBy.id)}
+          <Link
+            href={router.href(agentMemoryPath(agentId, correctedBy.id))}
+            onclick={(event) => openInPlace(event, correctedBy.id)}
           >
             {MEMORY_COPY.detail.history.correction}
-          </button>
+          </Link>
         </span>
       {/if}
     {/snippet}
@@ -320,8 +334,11 @@
 
     <DescriptionList variant="two-column" items={rows} />
 
-    <details class="ib-memory-detail__more">
-      <summary>{MEMORY_COPY.detail.more}</summary>
+    <details class="ib-memory-detail__more" bind:open={moreOpen}>
+      <summary>
+        <ChevronRight class="ib-memory-detail__chevron" aria-hidden="true" size={14} />
+        {MEMORY_COPY.detail.more}
+      </summary>
       <section class="ib-memory-detail__govern" aria-label={MEMORY_COPY.govern.heading}>
         <h3 class="ib-memory-detail__subheading">{MEMORY_COPY.govern.heading}</h3>
         <div class="ib-memory-detail__actions">
@@ -422,9 +439,23 @@
     overflow-wrap: anywhere;
   }
 
+  /* The chevron every other disclosure draws, in place of the browser's own triangle. */
   .ib-memory-detail__more > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-1-5);
+    inline-size: fit-content;
     color: var(--cinder-text-muted);
     cursor: pointer;
+    list-style: none;
+  }
+
+  .ib-memory-detail__more > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ib-memory-detail__more[open] > summary > :global(.ib-memory-detail__chevron) {
+    transform: rotate(90deg);
   }
 
   .ib-memory-detail__govern {
@@ -455,15 +486,5 @@
 
   .ib-memory-detail__alert-body {
     margin: var(--cinder-space-1) 0;
-  }
-
-  .ib-memory-detail__link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--cinder-accent-text);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
 </style>

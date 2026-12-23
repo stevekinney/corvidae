@@ -43,3 +43,16 @@ test('at 1280px a crumb link is 20px tall and shares a centre line with its sepa
     }
   }
 });
+
+test('enlarged breadcrumb text keeps a complete line box', async ({ page }) => {
+  await resizeAndSettle(page, { width: 375, height: 800 });
+  await page.goto(fixtureRoute('breadcrumbs'), { waitUntil: 'load' });
+  const current = page.locator('.cinder-breadcrumbs__current').first();
+  await current.waitFor();
+  await page.addStyleTag({ content: '* { font-size: 200% !important; }' });
+  const size = await current.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { font: parseFloat(style.fontSize), line: parseFloat(style.lineHeight) };
+  });
+  expect(size.line).toBeGreaterThanOrEqual(size.font);
+});

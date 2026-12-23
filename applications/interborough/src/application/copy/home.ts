@@ -31,6 +31,7 @@ export const HOME_COPY = {
     answer: 'Answer',
     review: 'Review',
     kind: { approval: 'Approval', question: 'Question', workflow: 'Workflow review' },
+    dangerous: 'Dangerous',
     cantBeUndone: 'Can’t be undone',
     /** The line under the rows when more wait than Home lists. */
     more: (count: number): string => `${String(count)} more in Reviews`,

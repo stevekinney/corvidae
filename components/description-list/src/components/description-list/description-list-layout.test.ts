@@ -57,8 +57,10 @@ describe('description list round 4 fixes', () => {
     );
   });
 
-  test('the copy button wraps under a long identifier instead of overflowing the row', () => {
-    expect(declarations('.cinder-description-list__identifier-group')).toContain('flex-wrap: wrap');
+  test('the copy button stays beside a long identifier, which wraps to make room for it', () => {
+    expect(declarations('.cinder-description-list__identifier-group')).toContain(
+      'flex-wrap: nowrap',
+    );
   });
 
   test('an empty value that names an action is drawn in the accent text colour', () => {

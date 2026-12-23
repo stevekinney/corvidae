@@ -168,6 +168,19 @@
     }
   }
 
+  /* Narrower still, as a pane is at 200% text, the status word alone fills the row and the
+     description beside it ran past the end. Each takes a line of its own, the time after the status. */
+  @container cinder-selectable-row (inline-size < 12rem) {
+    .cinder-selectable-row--status-layout .cinder-selectable-row__primary {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'title title'
+        'status time'
+        'description description'
+        'meta meta';
+    }
+  }
+
   /* Trailing actions share the row's width with its words. On a phone-width row two pills took
      190px of 356 and left the title about 75px, so it wrapped to seven lines. Below the same
      width the actions drop to a line of their own under the words, aligned with them, and the

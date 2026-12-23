@@ -34,6 +34,11 @@
     max-inline-size: 32rem;
   }
 
+  /* A hosted form sits among its page's own fields, so it is as wide as they are. */
+  .cinder-schema-form[data-cinder-hosted] .cinder-schema-form__field[data-cinder-measure='short'] {
+    max-inline-size: none;
+  }
+
   /* A large form puts short fields side by side; the grid collapses to one column on its own
      when the container is narrower than two columns. Wide controls take the whole row. */
   .cinder-schema-form__fields[data-cinder-columns='two'] {

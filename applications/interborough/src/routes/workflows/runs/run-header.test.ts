@@ -95,7 +95,7 @@ describe('the run page header', () => {
     const line = view.container.querySelector('time');
     expect(line?.textContent).toBe(dayStamp(startedAt));
     expect(line?.getAttribute('datetime')).toBe(new Date(startedAt).toISOString());
-    expect(view.container.textContent).toContain('ran 1 min 12 s');
+    expect(view.container.textContent).toContain('ran 1\u00a0min 12\u00a0s');
     expect(view.container.textContent).not.toContain('took');
   });
 
@@ -234,16 +234,14 @@ describe('the run page header', () => {
     expect(view.container.querySelector('[data-run-beside]')?.textContent).toBe(
       'Retry from this step runs on 1.2.0, like this run. Run again runs on 1.3.0, the current version.',
     );
-    // The words are the header's caption under the actions, not a line among them (row 54z), and
-    // they describe the actions' group.
-    const note = view.container.querySelector('.cinder-page-header__actions-note');
-    expect(note?.contains(view.container.querySelector('[data-run-beside]'))).toBe(true);
-    expect(view.container.querySelector('.ib-run__actions [data-run-beside]')).toBeNull();
-    expect(
-      view.container
-        .querySelector('.cinder-page-header__actions')
-        ?.getAttribute('aria-describedby'),
-    ).toBe(note?.id);
+    // The words sit under the status line, on the title's edge, and describe both buttons.
+    const words = view.container.querySelector('[data-run-beside]');
+    expect(view.container.querySelector('.cinder-page-header__description')?.contains(words)).toBe(
+      true,
+    );
+    expect(view.container.querySelector('.cinder-page-header__actions-note')).toBeNull();
+    expect(retry.getAttribute('aria-describedby')).toBe(words?.id ?? 'missing');
+    expect(again.getAttribute('aria-describedby')).toBe(words?.id ?? 'missing');
     await fireEvent.click(view.getByRole('button', { name: 'Retry from this step' }));
     expect(retried).toBe(1);
   });

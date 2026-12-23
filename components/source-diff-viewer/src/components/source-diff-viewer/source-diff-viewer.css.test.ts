@@ -4,6 +4,7 @@
  * Show all action had no pressed state. Asserted against the stylesheet.
  */
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css-declarations.test-support.ts';
 
@@ -55,6 +56,12 @@ describe('SourceDiffViewer round three', () => {
       '.cinder-source-diff-viewer__show-all.cinder-button.button-variant-link',
     );
     expect(link.get('min-block-size')).toBe('var(--_cinder-painted-height-xs)');
+  });
+
+  test('the 24px floor outranks the rule that gives a link button no floor on touch', () => {
+    expect(readFileSync(stylesheet, 'utf8')).toMatch(
+      /\.cinder-source-diff-viewer\s+\.cinder-source-diff-viewer__show-all\.cinder-button\[data-cinder-hit-target='44'\] \{\s*min-block-size: var\(--_cinder-painted-height-xs\);/,
+    );
   });
 });
 

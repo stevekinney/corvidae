@@ -120,10 +120,7 @@ interface Scripted {
 
 async function scriptRemoteRun(page: Page): Promise<Scripted> {
   await page.goto('/workflows/order-processing/runs');
-  const link = page
-    .getByRole('row', { name: /order-processing/ })
-    .first()
-    .getByRole('link');
+  const link = page.locator('.weft-workflows-table tbody tr').first().getByRole('link');
   const href = await link.getAttribute('href');
   if (href === null) throw new Error('The seeded run has no link.');
 

@@ -432,7 +432,6 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // Text actions (COR-2329): buttons at the end of the row, full width under it on a phone.
       actions: { optional: true, type_kind: 'TSArrayType', default: NO_DEFAULT },
       actionsTogether: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
-      largeActions: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       chevron: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       // COR-2227: the clamps, the one row tooltip, the chevron's column, and a row that arrives.
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
@@ -545,6 +544,11 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // `more` (COR-2329): small regular text with a chevron, the way out of a section or empty row.
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('inline') },
       external: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      newTabLabel: {
+        optional: true,
+        type_kind: 'TSStringKeyword',
+        default: L('(opens in a new tab)'),
+      },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       touchTarget: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       target: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
@@ -815,7 +819,6 @@ export const CONTRACT: Record<string, ComponentContract> = {
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
       quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
-      flush: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       presentation: { optional: true, type_kind: 'TSTypeReference', default: L('native') },
       placeholder: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       valuePrefix: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },

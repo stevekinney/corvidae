@@ -45,18 +45,24 @@
   selected={row.selected}
   selectedState="current"
   density="condensed"
+  clampDescription={false}
   onclick={row.open}
   data-step-row={entry.step}
 >
   {#snippet leading()}
-    <StatusDot status={status.dot} label={status.label} live={false} />
+    <span class="ib-step-row__status">
+      <StatusDot status={status.dot} label={status.label} live={false} />
+    </span>
   {/snippet}
   {#snippet title()}
     <span class="ib-step-row__name">{name.readable}</span>
   {/snippet}
   {#snippet description()}
     {#if name.raw !== undefined}
-      <span class="ib-step-row__raw">{name.raw}</span>
+      <span class="ib-step-row__raw"
+        >{#each name.raw.split(/(?<=[a-z\d])(?=[A-Z])|(?<=[_./:-])/) as part, index (index)}{#if index > 0}<wbr
+            />{/if}{part}{/each}</span
+      >
     {/if}
     <span class="ib-step-row__track" role="img" aria-label={barLabel} data-waterfall>
       {#if bar !== undefined}
@@ -78,6 +84,12 @@
 </SelectableRow>
 
 <style>
+  /* As wide as "Succeeded", so names and bars start on one line down the list. */
+  .ib-step-row__status {
+    display: inline-flex;
+    min-inline-size: 5.25rem;
+  }
+
   .ib-step-row__name,
   .ib-step-row__raw {
     display: block;

@@ -207,13 +207,23 @@ test.describe('Settings › Models, provider connected', () => {
     await open(page, E2E_BASE_URL);
     await expect(page.locator('table')).toBeVisible();
 
-    // The read that follows a connect fails; a focus read stands in for it here.
-    await page.route('**/host/providers', (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({ status: 503, json: { error: 'failed', message: '' } })
-        : route.continue(),
-    );
-    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    // The read that follows a connect fails; a focus read stands in for it here. A focus that lands
+    // while the page's own read is still in flight joins that read and starts none, so focus again
+    // until one has been refused.
+    let refused = 0;
+    await page.route('**/host/providers', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      refused += 1;
+      await route.fulfill({ status: 503, json: { error: 'failed', message: '' } });
+    });
+    await expect
+      .poll(async () => {
+        if (refused === 0) {
+          await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+        }
+        return refused;
+      })
+      .toBeGreaterThan(0);
 
     const failed = page.getByTestId('models-catalog-failed');
     await expect(failed).toContainText(MODELS_COPY.models.loadFailed.title);
@@ -1379,15 +1389,17 @@ test.describe('ChatGPT plan in Models settings', () => {
       if (width === 375) {
         const useKey = row.getByRole('button', { name: 'Use an API key' });
         const title = row.getByText('OpenAI', { exact: true });
-        for (const phoneWidth of [320, 375, 639]) {
+        // Under the text and side by side, at a phone's widths. They are drawn compact, as every
+        // provider's button is, and reach a finger's size through their hit area.
+        await expect(useKey).toHaveAttribute('data-cinder-hit-target', '44');
+        await expect(signIn).toHaveAttribute('data-cinder-hit-target', '44');
+        for (const phoneWidth of [320, 375]) {
           await resizeAndSettle(page, { width: phoneWidth, height: 900 });
           const { keyBox, signInBox, titleBox } = await readBoxes(page, {
             keyBox: useKey,
             signInBox: signIn,
             titleBox: title,
           });
-          expect(keyBox.height).toBeGreaterThanOrEqual(44);
-          expect(signInBox.height).toBeGreaterThanOrEqual(44);
           expect(keyBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
           expect(Math.abs(keyBox.y - signInBox.y)).toBeLessThan(1);
           expect(Math.abs(keyBox.x - titleBox.x)).toBeLessThan(1);

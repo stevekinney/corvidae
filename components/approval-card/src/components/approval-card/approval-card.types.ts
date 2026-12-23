@@ -18,6 +18,8 @@ export type ApprovalTool = {
   risk: ApprovalToolRisk;
   /** True when the operation cannot be reversed. Adds "Can't be undone", which never breaks across lines. */
   irreversible?: boolean;
+  /** True when approving takes a second press although the operation is not known to be irreversible, as for a dangerous one. An irreversible operation always takes one. */
+  requiresSecondPress?: boolean;
 };
 
 /** @schemaObject */

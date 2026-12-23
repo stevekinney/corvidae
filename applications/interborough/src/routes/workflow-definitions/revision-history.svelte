@@ -147,6 +147,10 @@
     overflow-wrap: anywhere;
   }
 
+  .weft-workflow-revisions__version > span:first-child {
+    min-inline-size: 0;
+  }
+
   /* Prose, not a flex row: a flex item drops the space that follows the comma after the verdict. */
   .weft-workflow-revisions__line {
     margin: 0;

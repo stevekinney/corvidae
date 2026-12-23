@@ -64,6 +64,8 @@ export const queryKeys = {
     firstRun: () => ['contexts', 'first-run'] as const,
     /** The newest chats, for Home's Recent chats card (`bureau.contexts.list`). */
     recent: (limit: number) => ['contexts', 'recent', limit] as const,
+    /** One agent's chats, whoever started them, read to count the segments of its Chats tab. */
+    counts: (agentName: string) => ['contexts', 'counts', agentName] as const,
     /** Every session the caller owns, read to count and date each agent's chats. */
     usage: () => ['contexts', 'usage'] as const,
     /** The chats' titles, read by the notification feed to name what finished. */

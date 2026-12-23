@@ -11,6 +11,7 @@
   import { Alert, Select } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
+  import { agentLabel } from '~/src/lib/agent-label.ts';
   import { listAgents } from '~/src/lib/bureau-client.ts';
   import type { HookEventKind, HookScopeKind } from '~/src/lib/bureau-hooks.ts';
   import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
@@ -100,7 +101,7 @@
       case 'agent':
         return (agents.data ?? []).map((agent) => ({
           value: agent.name,
-          label: agent.displayName ?? agent.name,
+          label: agentLabel(agent.name, agents.data),
         }));
       case 'workflow':
         return (workflows.data ?? []).map((file) => ({ value: file.id, label: file.id }));
@@ -115,10 +116,12 @@
   const subjectOptions = $derived.by(() => {
     if (!isScopeKind(form.scopeKind)) return [];
     const subjects = subjectsOf(form.scopeKind);
+    const heldLabel =
+      form.scopeKind === 'agent' ? agentLabel(form.scopeId, agents.data) : form.scopeId;
     const held = form.scopeId !== '' && !subjects.some((subject) => subject.value === form.scopeId);
     return [
       { value: '', label: copy.placeholder, disabled: true },
-      ...(held ? [{ value: form.scopeId, label: form.scopeId }] : []),
+      ...(held ? [{ value: form.scopeId, label: heldLabel }] : []),
       ...subjects,
     ];
   });

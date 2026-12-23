@@ -17,7 +17,7 @@ describe('the check of a goal', () => {
 
   test('leaves off the plugin a validator is namespaced under, as an agent’s row does', () => {
     expect(checkText('demo:accepts-any-answer')).toBe('Accepts any answer');
-    expect(checkText('demo:never-passes', { phrase: 'hello' })).toBe('Never passes "hello"');
+    expect(checkText('demo:never-passes', { phrase: 'hello' })).toBe('Never passes “hello”');
     // A name with a space, or with nothing after its colon, keeps its colon, as it always did.
     expect(checkText('Demo: reads well')).toBe('Demo: reads well');
     expect(checkText('demo:')).toBe('Demo:');
@@ -25,10 +25,10 @@ describe('the check of a goal', () => {
 
   test('adds each top-level text and number of its configuration, in double quotes', () => {
     expect(checkText('contains-phrase', { phrase: 'staging fix' })).toBe(
-      'Contains phrase "staging fix"',
+      'Contains phrase “staging fix”',
     );
     expect(checkText('word-count', { minimum: 5, label: 'body', strict: true, tags: ['a'] })).toBe(
-      'Word count "5", "body"',
+      'Word count “5”, “body”',
     );
   });
 

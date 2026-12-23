@@ -330,7 +330,7 @@ export const settingsSchema = z
     'a2a.push.sweepIntervalMs': positiveInteger
       .max(2_147_483_647)
       .describe(
-        'How often requests to be told about tasks that no longer exist are removed. At most about 24 days.',
+        'How often requests to be told about tasks that no longer exist are removed. At most about 24\u00a0days.',
       ),
   })
   .partial()

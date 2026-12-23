@@ -791,19 +791,15 @@
     },
     "edge": {
       "$type": "color",
-      "$value": {
-        "colorSpace": "oklch",
-        "components": [0, 0, 0],
-        "alpha": 0
-      },
-      "$description": "The block's edge against the page. Transparent in both themes: the inset field sets the block apart by its fill alone, so the block never carries two cues and never draws a box inside a card. A consumer can set it to draw a hairline.",
+      "$value": "{border}",
+      "$description": "The block's edge: the structural hairline every panel draws, so the code field keeps a complete frame (1.5:1 or more on a card, Loupe UI-300) without outweighing the panel around it. A host with the same inset fill sets the stronger edge, as Chat and ApprovalCard do.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-code-block-edge",
           "public": true,
           "category": "color",
           "component": "code-block",
-          "cssRecipe": "transparent"
+          "cssRecipe": "var(--cinder-border)"
         }
       }
     },

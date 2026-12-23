@@ -17,6 +17,12 @@
     max-inline-size: 100%;
   }
 
+  /* An icon-only trigger has nothing to truncate, so the words beside it wrap instead of the
+   * wrapper shrinking under the button and letting it hang out of its row. */
+  .cinder-tooltip-wrapper:has(> [data-cinder-icon-only]) {
+    flex-shrink: 0;
+  }
+
   /* ----------------------------------------
  * Tooltip element
  * ---------------------------------------- */

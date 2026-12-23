@@ -57,16 +57,21 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* The room at the end is a spacer after the page (below), not bottom padding: a docked action bar
      on any page then sticks flush to the bottom of what the outlet shows, with no strip of the page
      under it (Cinder's DockedActionBar). */
   padding: var(--cinder-space-4) var(--weft-outlet-gutter) 0;
   scroll-padding-block-end: var(--cinder-toast-reserve-padding);
-  /* The outlet has no transition of its own. Under reduced motion Cinder's `foundation.css` gives
-     every element a 0.01ms transition on all properties, so the outlet kept Chat's zero padding
+  /* The outlet has no transition of its own. Cinder's reduced-motion rule once gave every element
+     a 0.01ms transition on all properties (it is 0s since COR-3505), so the outlet kept Chat's zero padding
      until the next frame, and the panes of a page opened from Chat could measure it: Reviews' list
      opened 363px wide instead of 380px (COR-3319). */
   transition-property: none;
+}
+
+.weft-shell-outlet:has(.weft-agent-form__footer) {
+  scroll-padding-block-end: max(var(--cinder-toast-reserve-padding), 6rem);
 }
 
 /* The outlet's end: room under the page, and more while a toast that stays until it is acted on
@@ -86,7 +91,10 @@
 .weft-shell-outlet[data-width='reading'] {
   padding-inline-end: max(
     var(--weft-outlet-gutter),
-    calc(100% - var(--weft-outlet-reading-width) - var(--weft-outlet-gutter))
+    calc(
+      100% - var(--weft-outlet-reading-width) - var(--weft-outlet-gutter) -
+        var(--weft-outlet-scrollbar, 0rem)
+    )
   );
 }
 
@@ -98,7 +106,10 @@
 .weft-shell-outlet:is([data-width='content'], :has(> .weft-view > .ib-not-found)) {
   padding-inline-end: max(
     var(--weft-outlet-gutter),
-    calc(100% - var(--weft-outlet-content-width) - var(--weft-outlet-gutter))
+    calc(
+      100% - var(--weft-outlet-content-width) - var(--weft-outlet-gutter) -
+        var(--weft-outlet-scrollbar, 0rem)
+    )
   );
 }
 
@@ -174,6 +185,9 @@
  * and keeps the standard outlet gutter. */
 .weft-shell-outlet[data-width='panes']:not(:has([data-chat-first-use])) {
   padding: 0;
+  /* Each pane owns its scroll. An unused outlet gutter makes the conversation
+   * header switch to its compact layout even when the full title would fit. */
+  scrollbar-gutter: auto;
 }
 
 /* The panes are a column with a definite height, each scrolling its own content, so at ordinary
@@ -230,7 +244,7 @@
   color: var(--cinder-text-default);
   font-size: var(--cinder-text-base);
   font-weight: var(--cinder-font-semibold);
-  line-height: 1.25rem;
+  line-height: max(1.25rem, 1.4em);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -403,7 +417,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.25rem;
+  line-height: max(1.25rem, 1.4em);
   margin-block: -0.125rem;
 }
 
@@ -545,7 +559,26 @@
   padding: 0;
   inline-size: 420px;
   max-inline-size: calc(100vw - var(--cinder-space-8));
-  overflow: hidden;
+  /* The anchored panel opens below the top bar. Leave that bar and its offset in the viewport,
+     including when an open desktop panel is resized to a short phone window. */
+  max-block-size: calc(100dvh - 4rem);
+  overflow: auto;
+}
+
+@media (height > 480px) {
+  .weft-notification-popover .weft-notification-panel {
+    display: flex;
+    flex-direction: column;
+    max-block-size: inherit;
+  }
+
+  .weft-notification-popover .weft-notification-panel__list {
+    min-block-size: 0;
+  }
+
+  .weft-notification-popover :is(.weft-notification-panel__bar, .weft-notification-panel__links) {
+    flex-shrink: 0;
+  }
 }
 
 /* The header is 44px: the title with the unread count after it, and Mark all read at the end. */
@@ -560,13 +593,13 @@
   border-bottom: 1px solid var(--cinder-border-muted);
 }
 
-/*
- * Only the list scrolls. The panel's own `overflow: hidden` has no paired `max-height`, so without
- * this a long list rendered as one unbounded panel (WFC-11).
- */
-.weft-notification-panel__list {
-  max-height: min(60vh, 26rem);
-  overflow-y: auto;
+/* On ordinary windows the list scrolls. On a short window the whole panel scrolls, since a nested
+   list could leave less room than one row. */
+@media (height > 480px) {
+  .weft-notification-panel__list {
+    max-height: min(60vh, 26rem);
+    overflow-y: auto;
+  }
 }
 
 .weft-notification-panel__title {
@@ -583,6 +616,10 @@
 
 /* A row is an unread mark, an icon tile, a sentence with its second line, and the time. Unread rows are tinted. */
 .weft-notification-panel__item {
+  /* The sentence's first line, which the unread dot, the tile and the time are centered on. */
+  --_weft-notification-line: max(20px, 1.4 * var(--cinder-text-base));
+  --_weft-notification-dot: 8px;
+  --_weft-notification-tile: 28px;
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -610,22 +647,23 @@
 /* The mark's column stays on a read row, so the tiles line up in one column. */
 .weft-notification-panel__item-mark {
   flex: none;
-  inline-size: 8px;
-  padding-block-start: var(--cinder-space-1-5);
+  inline-size: var(--_weft-notification-dot);
+  padding-block-start: calc((var(--_weft-notification-line) - var(--_weft-notification-dot)) / 2);
 }
 
 .weft-notification-panel__item-dot {
   display: block;
-  inline-size: 8px;
-  block-size: 8px;
+  inline-size: var(--_weft-notification-dot);
+  block-size: var(--_weft-notification-dot);
   border-radius: 9999px;
   background: var(--cinder-accent-solid);
 }
 
 .weft-notification-panel__item-tile {
   flex: none;
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: var(--_weft-notification-tile);
+  block-size: var(--_weft-notification-tile);
+  margin-block-start: calc((var(--_weft-notification-line) - var(--_weft-notification-tile)) / 2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -658,7 +696,7 @@
 .weft-notification-panel__item-title {
   display: block;
   font-size: var(--cinder-text-base);
-  line-height: 20px;
+  line-height: var(--_weft-notification-line);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -671,7 +709,7 @@
 .weft-notification-panel__item-detail {
   display: block;
   font-size: var(--cinder-text-xs);
-  line-height: 18px;
+  line-height: max(18px, 1.4em);
   color: var(--cinder-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -679,7 +717,7 @@
 .weft-notification-panel__item-time {
   flex: none;
   font-size: var(--cinder-text-xs);
-  line-height: 20px;
+  line-height: max(20px, 1.4em);
   color: var(--cinder-text-secondary);
   white-space: nowrap;
 }
@@ -730,6 +768,8 @@
   color: var(--cinder-accent-text);
   font-weight: 600;
   text-decoration: none;
+  /* Keep the focused link and its outline clear of a short sheet's scroll edge. */
+  scroll-margin-block: var(--cinder-space-2);
 }
 
 .weft-notification-panel__links a:hover {
@@ -921,7 +961,8 @@ body:has(.weft-shell[data-connection='unreachable'])
  * panel, so the panel carries no padding and the rows run to the rule's edge. */
 .weft-quick-settings-popover {
   padding: 0;
-  inline-size: 300px;
+  /* "Sidebar" beside its two choices needs 303px; at 300px the control ran past the row's end. */
+  inline-size: 19rem;
   max-inline-size: calc(100vw - var(--cinder-space-8));
 }
 
@@ -969,4 +1010,10 @@ body:has(.weft-shell[data-connection='unreachable'])
   display: flex;
   align-items: center;
   gap: var(--cinder-space-2);
+  min-inline-size: 0;
+}
+
+/* A longer label wraps; neither glyph gives up its width for it. */
+.weft-quick-settings .weft-quick-settings__all svg {
+  flex: none;
 }

@@ -70,8 +70,8 @@ function readPair({ id, place }: { id: string; place: Place }) {
     pixels(style.paddingRight);
   const gap = pixels(getComputedStyle(pair).columnGap);
   const drawn = row.style.inlineSize;
-  // The fixture page carries a global `transition: all 1e-05s`, so a width set here starts a
-  // transition and a measure in the same pass reads the old width. The row is measured with no
+  // The page may carry a transition, and a width set here would start it, so a measure in the
+  // same pass would read the old width. The row is measured with no
   // transition and given its own back afterwards.
   const transition = row.style.transition;
   row.style.transition = 'none';
