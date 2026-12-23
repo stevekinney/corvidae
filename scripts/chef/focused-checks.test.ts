@@ -103,7 +103,7 @@ describe('planSteps', () => {
     expect(names(['scripts/chef/a.ts'])).toEqual(['prettier', 'lint:root', 'typecheck:root']);
   });
 
-  test('one turbo step filters every changed workspace once, in name order', () => {
+  test('one turbo step filters every changed workspace once, in name order, and no dependents', () => {
     const turbo = planSteps(
       planInput([
         'packages/weft/a.ts',
@@ -119,9 +119,9 @@ describe('planSteps', () => {
       'lint',
       'typecheck',
       '--concurrency=2',
-      '--filter=...@lostgradient/examples',
-      '--filter=...@lostgradient/operative',
-      '--filter=...@lostgradient/weft',
+      '--filter=@lostgradient/examples',
+      '--filter=@lostgradient/operative',
+      '--filter=@lostgradient/weft',
     ]);
   });
 
