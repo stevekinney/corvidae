@@ -934,7 +934,7 @@ export function createGeminiProvider(options: GeminiProviderOptions): GenerateFu
           const toolCalls = parseGeminiToolCalls(toGeminiParts(parts));
 
           if (mapped.violation !== undefined) {
-            const stopSeen = candidates[0]?.finishReason !== undefined;
+            const stopSeen = candidates[0]?.finishReason != null;
             throw geminiViolationError(mapped.violation, usage, stopSeen);
           }
           // A response that did not end normally is discarded whole: its text may be cut short and
@@ -1127,7 +1127,7 @@ export function createGeminiProviderStream(
         const usage = latestUsageMetadata ? buildGeminiUsage(latestUsageMetadata) : undefined;
         // Thrown only now, after the drain, so the error carries the usage the stream reported.
         if (mapped.violation !== undefined) {
-          const stopSeen = terminal?.finishReason !== undefined;
+          const stopSeen = terminal?.finishReason != null;
           throw geminiViolationError(mapped.violation, usage, stopSeen);
         }
         // A stream that ended abnormally, or that never delivered a `finishReason`, is discarded

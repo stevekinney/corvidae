@@ -27,9 +27,9 @@ async function stopSeenOf(generate: GenerateFunction) {
   return (error as { stopSeen: boolean }).stopSeen;
 }
 
-const reply = (finishReason?: string) => ({
+const reply = (finishReason?: string | null, part: object = { mystery: {} }) => ({
   candidates: [
-    { content: { parts: [{ mystery: {} }] }, ...(finishReason ? { finishReason } : {}) },
+    { content: { parts: [part] }, ...(finishReason === undefined ? {} : { finishReason }) },
   ],
   usageMetadata: { promptTokenCount: 9, candidatesTokenCount: 1, totalTokenCount: 10 },
 });
@@ -37,7 +37,58 @@ const reply = (finishReason?: string) => ({
 const responses = [
   { response: 'that stated its stop', finishReason: 'STOP', seen: true },
   { response: 'that stated none', finishReason: undefined, seen: false },
+  { response: 'whose stop is null', finishReason: null, seen: false },
 ];
+
+describe('a response whose stop is null', () => {
+  /** A stop error with no raw value is one whose counts are not read as final. */
+  async function rawStopOf(generate: GenerateFunction) {
+    const error = await generate(context()).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    expect(isProviderContractError(error)).toBe(true);
+    return (error as { rawStop?: unknown }).rawStop;
+  }
+
+  it('states no raw stop, whole', async () => {
+    const generate = createGeminiProvider({
+      model: 'gemini-2.5-flash',
+      client: {
+        models: { generateContent: async () => reply(null, { text: 'part' }) as never },
+      },
+    });
+    expect(await rawStopOf(generate)).toBeUndefined();
+  });
+
+  it('states no raw stop, streamed', async () => {
+    installFetch(servingScripts([{ rawChunks: [reply(null, { text: 'part' })] }]));
+    const generate = withStreaming(
+      createGeminiProviderStream({ model: 'gemini-2.5-flash', client: geminiClient() }),
+    );
+    expect(await rawStopOf(generate)).toBeUndefined();
+  });
+});
+
+/** A client whose stream hands the chunk over as it is: the SDK's own reader drops a `null`. */
+const handingOver = (chunk: unknown) =>
+  createGeminiProviderStream({
+    model: 'gemini-2.5-flash',
+    client: {
+      models: {
+        generateContentStream: async () =>
+          (async function* () {
+            yield chunk;
+          })(),
+      },
+    } as never,
+  });
+
+describe('a stream whose stop is null, handed over by the client', () => {
+  it('says an unmapped part saw no stop', async () => {
+    expect(await stopSeenOf(withStreaming(handingOver(reply(null))))).toBe(false);
+  });
+});
 
 describe('an unmapped part', () => {
   it.each(responses)('says so of a whole response $response', async ({ finishReason, seen }) => {
