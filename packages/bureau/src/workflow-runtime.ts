@@ -3126,9 +3126,12 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
   /** How many waits on signal `name` instance `id` has begun, or `undefined` when unread. */
   async function waitsBegun(id: string, name: string): Promise<number | undefined> {
     const events = await lookUp(() => engine.getEvents(id));
-    return events?.filter(
+    if (events === undefined) return undefined;
+    const begun = events.filter(
       (event) => event.type === 'file-workflow:signal-waiting' && event.data['signal'] === name,
     ).length;
+    // It is asked about an instance that waits, whose first wait may not be among its events yet.
+    return Math.max(1, begun);
   }
 
   /**
@@ -3158,11 +3161,13 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
           if (!(await waitsAt(id))) continue;
           // COR-3422: the sender is on the instance's record before the payload reaches it. The
           // write takes a while, so an instance that moved on to another wait is left alone, and a
-          // sender recorded for a signal it never got is the safe side.
+          // sender recorded for a signal it never got is the safe side. A count that could not be
+          // read says nothing, so it never holds back a signal.
           if (options.contributors !== undefined) {
-            const begun = Math.max(1, (await waitsBegun(id, name)) ?? 1);
+            const before = await waitsBegun(id, name);
             await recordSender(id, sender);
-            if (Math.max(1, (await waitsBegun(id, name)) ?? 1) !== begun) continue;
+            const after = await waitsBegun(id, name);
+            if (before !== undefined && after !== undefined && after !== before) continue;
             if (maySignalRun !== undefined && !(await maySignalRun(id))) continue;
           }
           // Read again, right before the delivery: the listing and the first read can be stale.

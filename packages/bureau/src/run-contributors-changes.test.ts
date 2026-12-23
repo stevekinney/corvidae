@@ -693,6 +693,41 @@ describe('a signal whose sender is slow to record', () => {
   });
 });
 
+describe('a signal sent while the count of waits cannot be read', () => {
+  it.each([1, 2])('is still delivered when read %d fails', async (failing) => {
+    const { bureau } = await start({ storage: new MemoryStorage() });
+    const gate = { kind: 'await-signal', signal: 'go' };
+    await bureau.workflows!.create(
+      'gated',
+      {
+        ...workflowDefinition('gated'),
+        trigger: { kind: 'manual' as const },
+        steps: [gate, gate],
+      },
+      { actor: BOB },
+    );
+    const { runId } = await bureau.workflows!.start('gated', { owner: ALICE });
+    await waitsFor(bureau, runId, 'go');
+    await bureau.workflows!.signal('go', 'one', { sender: ALICE });
+    const engine = bureau.durableEngine()!;
+    // The second wait is where a count nobody could read used to look like a different wait.
+    await waitUntil(async () => {
+      const events = await engine.getEvents(runId);
+      return events.filter((event) => event.type === 'file-workflow:signal-waiting').length === 2;
+    });
+    const read = engine.getEvents.bind(engine);
+    let reads = 0;
+    engine.getEvents = async (...parameters) => {
+      reads += 1;
+      if (reads === failing) throw new Error('unreadable');
+      return read(...parameters);
+    };
+    const { delivered } = await bureau.workflows!.signal('go', 'two', { sender: ALICE });
+    expect(delivered).toEqual([runId]);
+    expect(reads).toBeGreaterThanOrEqual(failing);
+  });
+});
+
 describe('a workflow paused while its starter is being recorded', () => {
   it('is not started', async () => {
     const storage = new MemoryStorage();
