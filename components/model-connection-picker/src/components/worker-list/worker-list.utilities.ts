@@ -37,9 +37,33 @@ export function acceptsChanges(worker: WorkerPresentation): boolean {
   return worker.readOnly !== true && statusOf(worker) !== 'revoked';
 }
 
-/** What two names share when a person could not tell them apart. */
-export function nameKey(name: string): string {
-  return plainText(name).replace(/\s+/g, ' ').toLowerCase();
+/** Characters that draw nothing: default-ignorable, format and control characters. */
+const invisible = /[\p{Default_Ignorable_Code_Point}\p{Cf}]|(?!\s)\p{Cc}/gu;
+
+/** Whether a name holds something a person cannot see, so it may not be the name it looks like. */
+export function hidesCharacters(name: unknown): boolean {
+  return typeof name === 'string' && name.search(invisible) !== -1;
+}
+
+/**
+ * What two names share when they look the same: compatibility forms, case, spacing and invisible
+ * characters aside. Letters from different alphabets that look alike are still different.
+ */
+export function nameKey(name: unknown): string {
+  if (typeof name !== 'string') return '';
+  // Upper then lower is the closest the platform comes to case folding.
+  return name
+    .replace(invisible, '')
+    .normalize('NFKC')
+    .toUpperCase()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** `entries` without the holes a host's list may have. */
+export function present<Entry>(entries: readonly Entry[]): Entry[] {
+  return entries.filter((entry) => typeof entry === 'object' && entry !== null);
 }
 
 /** `value` when a date can hold it, otherwise `undefined`. */
@@ -102,7 +126,6 @@ export const defaultWorkerListCopy: WorkerListCopy = {
   draining: 'Finishing its current work',
   choose: 'Use for new work',
   chosen: 'Chosen',
-  alreadyChosen: 'Already chosen for new work',
   actionUnavailable: 'Not available right now',
   readOnly: 'Read only',
   emptyTitle: 'No workers connected',

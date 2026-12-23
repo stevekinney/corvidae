@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import type { WorkerListProps, WorkerPresentation, WorkerStatus } from './worker-list.types.ts';
@@ -232,15 +232,170 @@ describe('worker capabilities', () => {
     ]);
     expect(
       [...container.querySelectorAll('[data-worker-disabled-reason]')].map((note) =>
-        note.textContent.trim(),
+        note.textContent.replace(/\s+/g, ' ').trim(),
       ),
-    ).toEqual(['Your plan is paused', 'Not available right now']);
+    ).toEqual(['Drain, Forget: Your plan is paused', 'Restart: Not available right now']);
+    // Each button carries its reason as its description, so the visible copy is not read again.
+    for (const note of container.querySelectorAll('[data-worker-disabled-reason]')) {
+      expect(note.getAttribute('aria-hidden')).toBe('true');
+    }
     expect(
       controls.map(
         (control) =>
           container.querySelector(`#${control.getAttribute('aria-describedby')}`)?.textContent,
       ),
     ).toEqual(['Your plan is paused', 'Your plan is paused', 'Not available right now']);
+  });
+
+  test('starts a reason with the button it is about, unless it is about every button', () => {
+    const paused = { disabledReason: 'Your plan is paused' };
+    const notes = (actions: unknown[], props: Partial<WorkerListProps> = {}) =>
+      [
+        ...list([worker('wrk-1', { actions })], {
+          onAction: () => {},
+          ...props,
+        }).container.querySelectorAll('[data-worker-disabled-reason]'),
+      ].map((note) => note.textContent.replace(/\s+/g, ' ').trim());
+
+    expect(notes([{ ...drain, ...paused }])).toEqual(['Your plan is paused']);
+    expect(
+      notes([
+        { ...drain, ...paused },
+        { ...forget, ...paused },
+      ]),
+    ).toEqual(['Your plan is paused']);
+    expect(notes([{ ...drain, ...paused }, forget])).toEqual(['Drain: Your plan is paused']);
+    // The choosing button counts, and the chosen one needs no line: its label is the reason.
+    expect(notes([{ ...drain, ...paused }], { onSelect: () => {} })).toEqual([
+      'Drain: Your plan is paused',
+    ]);
+    expect(notes([], { onSelect: () => {}, selectedWorkerId: 'wrk-1' })).toEqual([]);
+  });
+
+  test('tells apart names that only look the same', () => {
+    const { container } = list([
+      worker('composed', { name: 'Caf\u00e9' }),
+      worker('decomposed', { name: 'Cafe\u0301' }),
+      worker('wide', { name: 'Ｄeploy' }),
+      worker('narrow', { name: 'deploy' }),
+      worker('reports', { name: 'Reports' }),
+      worker('indexing', { name: 'Indexing' }),
+    ]);
+
+    for (const id of ['composed', 'decomposed', 'wide', 'narrow']) {
+      expect(line(container, id, 'identifier')).toBe(id);
+    }
+    expect(line(container, 'reports', 'identifier')).toBeUndefined();
+    expect(line(container, 'indexing', 'identifier')).toBeUndefined();
+  });
+
+  test.each([
+    ['a zero-width space', 'De\u200bploy'],
+    ['a soft hyphen', 'De\u00adploy'],
+    ['a right-to-left override', 'De\u202eploy'],
+    ['a control character', 'De\u0001ploy'],
+    ['only invisible characters', '\u200b\u2060'],
+  ])('shows the identifier of a name with %s, even alone', (_, name) => {
+    const { container } = list([worker('odd', { name })]);
+
+    expect(line(container, 'odd', 'identifier')).toBe('odd');
+  });
+
+  test('says which Worker is chosen where it has no button to say so', () => {
+    const chosen = (overrides: Record<string, unknown>, props: Partial<WorkerListProps>) =>
+      line(
+        list([worker('wrk-1', overrides)], { selectedWorkerId: 'wrk-1', ...props }).container,
+        'wrk-1',
+        'standing',
+      )?.includes('Chosen');
+
+    const onSelect = () => {};
+    expect(chosen({ readOnly: true }, { onSelect })).toBe(true);
+    expect(chosen({ status: 'revoked' }, { onSelect })).toBe(true);
+    expect(chosen({}, {})).toBe(true);
+    expect(chosen({}, { onSelect })).toBe(false);
+  });
+
+  test.each(['wrk-1', 'wrk-2'])(
+    'keeps focus on the button of %s when the rows change places',
+    async (held) => {
+      const workers = [worker('wrk-1'), worker('wrk-2')];
+      const { container, rerender } = list(workers, { onAction: () => {} });
+      const control = button(row(container, held), `Drain, Reports worker, ${held}`)!;
+      control.focus();
+
+      await rerender({ workers: workers.toReversed() });
+      await tick();
+
+      expect(document.activeElement).toBe(control);
+    },
+  );
+
+  test.each(['Drain', 'Forget'])(
+    'keeps focus on %s when its row’s actions change places',
+    async (held) => {
+      const { container, rerender } = list([worker('wrk-1', { actions: [drain, forget] })], {
+        onAction: () => {},
+      });
+      const control = button(container, `${held}, Reports worker, wrk-1`)!;
+      control.focus();
+
+      await rerender({ workers: [worker('wrk-1', { actions: [forget, drain] })] });
+      await tick();
+
+      expect(document.activeElement).toBe(control);
+    },
+  );
+
+  test.each(['wrk-1', 'wrk-2'])(
+    'leaves focus where it was moved on purpose while %s was being moved',
+    async (held) => {
+      const elsewhere = document.body.appendChild(document.createElement('input'));
+      const workers = [worker('wrk-1'), worker('wrk-2')];
+      const { container, rerender } = list(workers, { onAction: () => {} });
+      button(row(container, held), `Drain, Reports worker, ${held}`)!.focus();
+
+      const changing = rerender({ workers: workers.toReversed() });
+      flushSync();
+      elsewhere.focus();
+      await changing;
+      await tick();
+
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
+
+  test('keeps a row that holds focus focused when the rows change places', async () => {
+    const workers = [worker('wrk-1'), worker('wrk-2', { actions: [] })];
+    const { container, rerender } = list([workers[0]!, worker('wrk-2')], { onAction: () => {} });
+    button(container, 'Drain, Reports worker, wrk-2')!.focus();
+    await rerender({ workers });
+    await tick();
+    const emptied = row(container, 'wrk-2');
+    expect(document.activeElement).toBe(emptied);
+
+    await rerender({ workers: workers.toReversed() });
+    await tick();
+
+    expect(document.activeElement).toBe(emptied);
+  });
+
+  test('draws no nameless action and survives holes in the host’s lists', () => {
+    const { container } = list(
+      [
+        worker('wrk-1', {
+          actions: [null, { id: 'blank', label: '', disabledReason: 'Hidden' }, drain],
+          capabilities: [null, { id: 'gpu', label: 'Disk' }],
+        }),
+      ],
+      { onAction: () => {} },
+    );
+
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent.trim())).toEqual([
+      'Drain',
+    ]);
+    expect(container.querySelector('[data-worker-disabled-reason]')).toBeNull();
+    expect(line(container, 'wrk-1', 'capabilities')).toBe('Capabilities: Disk');
   });
 
   test('keeps the chosen Worker’s button focusable and inert, even once it is ineligible', async () => {
@@ -258,6 +413,8 @@ describe('worker capabilities', () => {
     expect(document.activeElement).toBe(choice);
     expect(choice.textContent.trim()).toBe('Chosen');
     expect(choice.getAttribute('aria-disabled')).toBe('true');
+    // Its label is the reason.
+    expect(choice.hasAttribute('aria-describedby')).toBe(false);
     expect(onSelect).not.toHaveBeenCalled();
     expect(row(container, 'wrk-1').getAttribute('aria-current')).toBe('true');
   });
@@ -426,6 +583,35 @@ describe('worker capabilities', () => {
     expect(first.querySelector('button')!.getAttribute('aria-describedby')).not.toBeNull();
     expect(first.querySelector('.cinder-sr-only')!.textContent).not.toContain('\u202E');
     expect(first.getAttribute('title')).toBeNull();
+  });
+
+  test('accepts what a host builds under exactOptionalPropertyTypes', () => {
+    // The README's pending example, which spreads optional values that may be undefined.
+    const shown = (workers: readonly WorkerPresentation[], pending: string | undefined) =>
+      workers.map((entry): WorkerPresentation =>
+        entry.id !== pending
+          ? entry
+          : {
+              ...entry,
+              actions: entry.actions?.map((action) => ({
+                ...action,
+                disabledReason: 'Draining',
+              })),
+            },
+      );
+    const spelledOut: WorkerPresentation = {
+      id: 'wrk-1',
+      name: 'Reports worker',
+      status: 'offline',
+      eligibility: undefined,
+      location: { kind: 'hosted', label: undefined },
+      lastSeenAt: undefined,
+      capabilities: undefined,
+      readOnly: undefined,
+      actions: [{ id: 'a', label: 'A', primary: undefined, disabledReason: undefined }],
+    };
+
+    expect(shown([spelledOut], 'wrk-1')[0]!.actions![0]!.disabledReason).toBe('Draining');
   });
 
   test('has no prop that could carry an address, configuration or a credential', () => {

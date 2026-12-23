@@ -16,7 +16,7 @@ export type WorkerStatus = 'connected' | 'draining' | 'offline' | 'revoked' | 's
 export type WorkerExecutionLocation = {
   readonly kind: 'this-computer' | 'own-server' | 'hosted' | 'unknown';
   /** A name a person gave the place, such as "Studio desktop". Never an address. */
-  readonly label?: string;
+  readonly label?: string | undefined;
 };
 
 export type WorkerCapability = {
@@ -30,9 +30,9 @@ export type WorkerAction = {
   /** Unique within its Worker: it keeps a focused button from becoming another action. */
   readonly id: string;
   readonly label: string;
-  readonly primary?: boolean;
+  readonly primary?: boolean | undefined;
   /** Present, the action cannot be chosen. The row shows why. */
-  readonly disabledReason?: string;
+  readonly disabledReason?: string | undefined;
 };
 
 /** Whether the host would send new work to a Worker, and if not, why. */
@@ -49,15 +49,15 @@ export type WorkerPresentation = {
    * Only a connected Worker that is `eligible` can be chosen. Left out, it cannot. A `reason` is
    * shown for any Worker that takes no new work.
    */
-  readonly eligibility?: WorkerEligibility;
+  readonly eligibility?: WorkerEligibility | undefined;
   readonly location: WorkerExecutionLocation;
   /** Epoch milliseconds. Left out when the host never heard from it. */
-  readonly lastSeenAt?: number;
+  readonly lastSeenAt?: number | undefined;
   /** Left out when the host does not know them; empty when the Worker offers none. */
-  readonly capabilities?: readonly WorkerCapability[];
+  readonly capabilities?: readonly WorkerCapability[] | undefined;
   /** The viewer may look at this Worker and change nothing about it. */
-  readonly readOnly?: boolean;
-  readonly actions?: readonly WorkerAction[];
+  readonly readOnly?: boolean | undefined;
+  readonly actions?: readonly WorkerAction[] | undefined;
 };
 
 export type WorkerListCopy = {
@@ -77,10 +77,8 @@ export type WorkerListCopy = {
   /** What a draining Worker says in place of `unavailable`. */
   readonly draining: string;
   readonly choose: string;
-  /** The chosen Worker's button. */
+  /** The chosen Worker's button, or its status line when it has none. */
   readonly chosen: string;
-  /** Describes the chosen Worker's button. */
-  readonly alreadyChosen: string;
   /** Why an action is disabled, when the host's reason is empty. */
   readonly actionUnavailable: string;
   readonly readOnly: string;

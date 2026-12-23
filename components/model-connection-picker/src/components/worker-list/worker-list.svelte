@@ -17,7 +17,9 @@
     defaultWorkerListCopy,
     instant,
     nameKey,
+    hidesCharacters,
     plainText,
+    present,
     statusOf,
     statusTone,
   } from './worker-list.utilities.ts';
@@ -54,19 +56,32 @@
 
   const disabledReason = (reason: string) => plainText(reason) || copy.actionUnavailable;
 
+  /** The host's actions that are drawn: a nameless one is not. */
   const hostActions = (worker: WorkerPresentation) =>
     onAction !== undefined && acceptsChanges(worker) && Array.isArray(worker.actions)
-      ? worker.actions
+      ? present(worker.actions).filter((action) => plainText(action.label) !== '')
       : [];
 
-  /** Each sentence once, however many of the row's actions it disables. */
-  const disabledReasons = (worker: WorkerPresentation) => [
-    ...new Set(
-      hostActions(worker).flatMap((action) =>
-        action.disabledReason === undefined ? [] : [disabledReason(action.disabledReason)],
-      ),
-    ),
-  ];
+  /**
+   * Each sentence once, however many of the row's buttons it disables. One that is not about every
+   * button starts with the labels of those it is about.
+   */
+  function reasonLines(buttons: GroupedListItemAction[]) {
+    const about = new Map<string, string[]>();
+    for (const { disabledReason: reason, label: text } of buttons) {
+      if (reason !== undefined) about.set(reason, [...(about.get(reason) ?? []), text]);
+    }
+    return [...about].map(([reason, labels]) => ({
+      reason,
+      labels: labels.length < buttons.length ? labels.join(', ') : undefined,
+    }));
+  }
+
+  /** Whether the row draws a button that chooses it, or says it is chosen. */
+  const drawsChoice = (worker: WorkerPresentation) =>
+    onSelect !== undefined &&
+    acceptsChanges(worker) &&
+    (worker.id === selectedWorkerId || canTakeNewWork(worker));
 
   /**
    * Each button keeps the identifier it was built from and is keyed by it, so neither a reordered
@@ -94,8 +109,8 @@
         onclick: () => onAction?.(workerId, action.id),
       };
     });
-    const chosen = workerId === selectedWorkerId;
-    if (onSelect !== undefined && (chosen || canTakeNewWork(worker))) {
+    if (drawsChoice(worker)) {
+      const chosen = workerId === selectedWorkerId;
       const text = chosen ? copy.chosen : copy.choose;
       actions.push({
         key: JSON.stringify(['choose']),
@@ -103,8 +118,7 @@
         accessibleName: named(text),
         changes: true,
         disabled: chosen,
-        ...(chosen ? { disabledReason: copy.alreadyChosen } : {}),
-        onclick: () => onSelect(workerId),
+        onclick: () => onSelect?.(workerId),
       });
     }
     return actions;
@@ -119,23 +133,34 @@
     return statusOf(worker) === 'draining' ? copy.draining : copy.unavailable;
   }
 
-  /** A removed row takes focus with it; the list it was in takes it instead. */
-  function focusListIfRemoved(row: Element): void {
-    if (row.isConnected) return;
-    if (document.activeElement !== null && document.activeElement !== document.body) return;
-    const target = root?.querySelector('ul') ?? root;
-    if (target === undefined) return;
-    target.setAttribute('tabindex', '-1');
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
-    target.focus();
+  /** Focuses a row or the list, which is focusable only while it holds focus. */
+  function holdFocus(element: Element | null | undefined): void {
+    if (!(element instanceof HTMLElement)) return;
+    element.setAttribute('tabindex', '-1');
+    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
+    element.focus({ preventScroll: true });
   }
 
-  // Read which row holds focus before the rows are patched.
+  /**
+   * Patching the rows can drop focus: a moved element loses it, and a removed one takes it away.
+   * Nothing is done when focus has since gone somewhere else.
+   */
+  function restoreFocus(focused: Element, row: Element): void {
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    if (!row.isConnected) holdFocus(root?.querySelector('ul') ?? root);
+    else if (focused === row) holdFocus(row);
+    else if (focused instanceof HTMLElement && focused.isConnected) {
+      focused.focus({ preventScroll: true });
+    }
+  }
+
+  // Read what holds focus before the rows are patched.
   $effect.pre(() => {
     for (const worker of workers) void worker.id;
-    const row = document.activeElement?.closest('[data-worker]');
-    if (!row || !root?.contains(row)) return;
-    void tick().then(() => focusListIfRemoved(row));
+    const focused = document.activeElement;
+    const row = focused?.closest('[data-worker]');
+    if (!focused || !row || !root?.contains(row)) return;
+    void tick().then(() => restoreFocus(focused, row));
   });
 </script>
 
@@ -152,21 +177,25 @@
         {@const status = statusOf(worker)}
         {@const seenAt = instant(worker.lastSeenAt)}
         {@const location = worker.location}
-        {@const capabilities = Array.isArray(worker.capabilities) ? worker.capabilities : undefined}
+        {@const capabilities = Array.isArray(worker.capabilities)
+          ? present(worker.capabilities)
+          : undefined}
         {@const labelled = capabilities?.filter((entry) => plainText(entry.label) !== '')}
+        {@const buttons = actionsOf(worker)}
+        {@const name = nameKey(worker.name)}
         <GroupedListItem
           aria-label={accessibleName(worker.name, worker.id)}
           data-worker={worker.id}
           data-status={status}
           selected={worker.id === selectedWorkerId}
-          actions={actionsOf(worker)}
+          actions={buttons}
         >
           {#snippet title()}
             <span class="worker-list__line">
               <span class="worker-list__name">
                 <Text as="div" clamp={2}><bdi>{worker.name}</bdi></Text>
               </span>
-              {#if plainText(worker.name) === '' || repeatedNames.has(nameKey(worker.name))}
+              {#if name === '' || hidesCharacters(worker.name) || repeatedNames.has(name)}
                 <span class="worker-list__piece" data-worker-identifier>
                   <Text variant="code"><bdi>{worker.id}</bdi></Text>
                 </span>
@@ -181,6 +210,9 @@
                 labelVisible
               />
               <span class="worker-list__piece"><bdi>{availability(worker)}</bdi></span>
+              {#if worker.id === selectedWorkerId && !drawsChoice(worker)}
+                <span class="worker-list__piece">{copy.chosen}</span>
+              {/if}
             </span>
             <span class="worker-list__line" data-worker-place>
               <span class="worker-list__piece">
@@ -221,9 +253,13 @@
             {/if}
             <!-- Each button already carries its reason as its description, so this copy is for
               the eye alone. -->
-            {#each disabledReasons(worker) as reason (reason)}
+            {#each reasonLines(buttons) as line (line.reason)}
               <span class="worker-list__line" data-worker-disabled-reason aria-hidden="true">
-                <bdi>{reason}</bdi>
+                <span class="worker-list__piece">
+                  {#if line.labels !== undefined}<bdi>{line.labels}</bdi>:{' '}{/if}<bdi
+                    >{line.reason}</bdi
+                  >
+                </span>
               </span>
             {/each}
           {/snippet}
