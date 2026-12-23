@@ -16,7 +16,8 @@ afterEach(() => {
 
 const drain = { id: 'drain', label: 'Drain' };
 
-function worker(id: string, overrides: Partial<WorkerPresentation> = {}): WorkerPresentation {
+// Overrides are untyped so a test can hand the component what a careless host might.
+function worker(id: string, overrides: Record<string, unknown> = {}): WorkerPresentation {
   return {
     id,
     name: 'Reports worker',
@@ -25,7 +26,7 @@ function worker(id: string, overrides: Partial<WorkerPresentation> = {}): Worker
     location: { kind: 'own-server' },
     actions: [drain],
     ...overrides,
-  } as WorkerPresentation;
+  };
 }
 
 function row(container: Element, id: string): HTMLElement {
@@ -82,13 +83,13 @@ describe('worker capabilities', () => {
         worker('ready'),
         worker('busy', { eligibility: { kind: 'ineligible', reason: 'No capacity.' } }),
         // A host that ignores the types still cannot make these selectable.
-        ...states.map((status) => worker(status, { status } as Partial<WorkerPresentation>)),
+        ...states.map((status) => worker(status, { status })),
       ],
       onSelect: () => {},
     });
 
     const choosable = [...container.querySelectorAll('[data-worker]')]
-      .filter((item) => item.textContent!.includes('Use for new work'))
+      .filter((item) => item.textContent.includes('Use for new work'))
       .map((item) => item.getAttribute('data-worker'));
     expect(choosable).toEqual(['ready']);
     for (const id of states) {
@@ -108,7 +109,7 @@ describe('worker capabilities', () => {
     ];
     const { container } = render(WorkerList, {
       label: 'Workers',
-      workers: states.map((status) => worker(status, { status } as Partial<WorkerPresentation>)),
+      workers: states.map((status) => worker(status, { status })),
     });
 
     const words = states.map(
@@ -129,7 +130,7 @@ describe('worker capabilities', () => {
       label: 'Workers',
       workers: [
         worker('locked', { readOnly: true }),
-        worker('gone', { status: 'revoked' } as Partial<WorkerPresentation>),
+        worker('gone', { status: 'revoked' }),
         worker('open'),
       ],
       onAction: () => {},
@@ -157,7 +158,7 @@ describe('worker capabilities', () => {
 
     await fireEvent.click(second!);
 
-    expect(first!.textContent!.trim()).toBe('Drain');
+    expect(first!.textContent.trim()).toBe('Drain');
     expect(second!.getAttribute('aria-disabled')).toBe('true');
     expect(onSelect).not.toHaveBeenCalled();
     expect(row(container, 'wrk-1').textContent).toContain('Chosen for new work');
