@@ -18,6 +18,7 @@ export function tierOfTool<Tier extends string | null>(
  * every approval whose policy declares no risk, so an ordinary tool that asks arrives as `high`.
  */
 export function approvalRisk(tier: string | null | undefined, declared: ApprovalRisk): ApprovalRisk;
+/** The same, for an approval that may carry no risk: `undefined` when the tool has no tier either. */
 export function approvalRisk(
   tier: string | null | undefined,
   declared: ApprovalRisk | undefined,

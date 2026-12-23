@@ -120,7 +120,7 @@
     gap: var(--cinder-space-1);
     color: var(--cinder-accent-text);
     font-size: var(--cinder-text-sm);
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
   }
 

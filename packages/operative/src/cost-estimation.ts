@@ -11,7 +11,7 @@ import type { TokenUsage } from './types';
 export interface ModelPricing {
   promptCostPerMillionTokens: number;
   completionCostPerMillionTokens: number;
-  /** Price for tokens written to the prompt cache. Anthropic only. */
+  /** Price for tokens written to the prompt cache. */
   cacheWriteCostPerMillionTokens?: number | undefined;
   /** Price for tokens served from the prompt cache. */
   cacheReadCostPerMillionTokens?: number | undefined;

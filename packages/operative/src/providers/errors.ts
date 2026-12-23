@@ -58,6 +58,9 @@ export function shouldRetryProviderError(error: unknown): boolean {
  * so existing `instanceof ProviderError` checks keep working, but carries
  * enough detail (tool name/id, raw fragment) for callers that want to tell
  * "the provider is down" apart from "the model emitted bad JSON".
+ *
+ * An adapter throws it only after the provider stated that the response ended, so its `usage` is the
+ * final count. Arguments cut off with the stream are a {@link ProviderContractError}, never this.
  */
 export class ToolCallParseError extends ProviderError {
   readonly toolName: string;
@@ -142,6 +145,12 @@ export class ProviderContractError extends ProviderError {
   /** The block's position in the provider's own sequence; an unlisted block never becomes a part. */
   readonly partIndex: number;
   override readonly usage: TokenUsage | undefined;
+  /**
+   * Whether the adapter saw the response's terminal stop before raising this. Only then is `usage`
+   * the provider's final count; a stream that carried an unmapped part and was then cut off holds
+   * only what had arrived. Omitted, the counts are not taken as final.
+   */
+  readonly stopSeen: boolean;
 
   constructor(options: {
     provider: ProviderName;
@@ -149,6 +158,7 @@ export class ProviderContractError extends ProviderError {
     blockType: string;
     partIndex: number;
     usage: TokenUsage | undefined;
+    stopSeen?: boolean | undefined;
   }) {
     const what =
       options.reason === 'unadvertised-modality'
@@ -166,6 +176,7 @@ export class ProviderContractError extends ProviderError {
     this.blockType = options.blockType;
     this.partIndex = options.partIndex;
     this.usage = options.usage;
+    this.stopSeen = options.stopSeen === true;
   }
 }
 

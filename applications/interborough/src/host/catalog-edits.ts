@@ -483,8 +483,15 @@ function patchedPricing(
       : editedLongContext === null
         ? undefined
         : { ...keptLongContext, ...editedLongContext };
+  // An OpenRouter row with no listed write price carries its input price as that price
+  // (`openRouterRowsFromModels`), so an edit of the input price alone moves both.
+  const writeFollowsInput =
+    row.provider === 'openrouter' &&
+    row.pricing !== undefined &&
+    row.pricing.cacheWritePerMillionTokens === row.pricing.inputPerMillionTokens;
   return {
     ...kept,
+    ...(writeFollowsInput ? { cacheWritePerMillionTokens: rates.inputPerMillionTokens } : {}),
     ...rates,
     ...(longContext === null || longContext === undefined
       ? {}
