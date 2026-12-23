@@ -7,6 +7,7 @@
    * undo. Undo and redo buttons live in the app bar; resets live in the theme menu and the editor.
    */
   import { Button, Callout, ConfirmDialog } from '@lostgradient/cinder';
+  import { downloadIcon } from './theme-action-icons.svelte';
   import { onMount } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -68,6 +69,7 @@
           {#if canDownload}
             <Button
               label="Download theme"
+              leadingIcon={downloadIcon}
               variant="secondary"
               size="sm"
               onclick={() => controller.downloadActive()}
@@ -120,6 +122,7 @@
           <div class="notices__actions">
             <Button
               label="Download stored theme"
+              leadingIcon={downloadIcon}
               variant="secondary"
               size="sm"
               onclick={() => controller.downloadProblem(problem)}

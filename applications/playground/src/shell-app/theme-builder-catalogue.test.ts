@@ -23,6 +23,20 @@ describe('the token catalogue', () => {
     expect(paths.toSorted()).toEqual(publicEntries.map((entry) => entry.path).toSorted());
   });
 
+  it('says what a token is for in one sentence, without the history behind its value', () => {
+    expect(catalogueRowByPath('surface.canvas')?.description).toBe(
+      'Page canvas background, distinct from `surface.base` (a card body).',
+    );
+    // A stop inside a number is not the end of the sentence.
+    expect(catalogueRowByPath('border.contrast')?.description).toEndWith(
+      'every surface a control sits on.',
+    );
+    const historical = catalogueRows.filter((row) =>
+      /\b(owner|audit|COR-\d+)\b|\d{4}-\d{2}-\d{2}/i.test(row.description),
+    );
+    expect(historical.map((row) => row.path)).toEqual([]);
+  });
+
   it('partitions the rows across the rail groups', () => {
     const total = CATALOGUE_GROUPS.reduce((sum, group) => sum + rowsInGroup(group.id).length, 0);
     expect(total).toBe(catalogueRows.length);
@@ -149,8 +163,9 @@ describe('describeValue', () => {
     );
   });
 
-  it('keeps a literal color as it is', () => {
-    expect(describeValue('oklch(45% 0.22 272)')).toBe('oklch(45% 0.22 272)');
+  it('writes a color as the editor does, and keeps any other literal as it is', () => {
+    expect(describeValue('oklch(45.73% 0.12568 150.069)')).toBe('oklch(0.457 0.126 150.1)');
+    expect(describeValue('0.5rem')).toBe('0.5rem');
     // Any type: a radius alias reads as the path the list shows, not its CSS name.
     expect(describeValue('var(--cinder-radius-md)')).toBe('same as radius.medium');
   });

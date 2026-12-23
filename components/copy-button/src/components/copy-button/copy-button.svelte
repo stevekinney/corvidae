@@ -57,8 +57,9 @@
     if (image !== undefined) richClipboardContent.image = image;
     const ok = await copyToClipboard(value, richClipboardContent);
     if (!ok) {
-      devWarn('[cinder/CopyButton] Clipboard write failed.');
-      onError?.();
+      // A page that handles the failure needs no warning about it.
+      if (onError === undefined) devWarn('[cinder/CopyButton] Clipboard write failed.');
+      else onError();
       return;
     }
     copied = true;
@@ -119,8 +120,9 @@
 {#if textFace || insideTooltip}
   {@render face()}
 {:else}
-  <!-- The icon-only face shows its name in a tooltip; the button is already named by it. -->
-  <Tooltip text={accessibleName} describe={false}>{@render face()}</Tooltip>
+  <!-- The icon-only face shows its name in a tooltip; the button is already named by it. Once
+       copied the tooltip says so with the Check, rather than still offering to copy. -->
+  <Tooltip text={copied ? 'Copied' : accessibleName} describe={false}>{@render face()}</Tooltip>
 {/if}
 
 <!-- Dedicated polite live region: announces the copy confirmation exactly once

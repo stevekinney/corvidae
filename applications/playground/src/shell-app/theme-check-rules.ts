@@ -180,7 +180,7 @@ export const CHECK_RULES: readonly CheckRule[] = [
   },
   {
     id: 'gamut-clamped',
-    title: 'Color is inside the sRGB gamut',
+    title: 'Colors stay inside sRGB',
     outcomeSet: 'advisory',
     criterion: null,
     method: 'static',

@@ -220,8 +220,9 @@ describe('the Create palette panel', () => {
     expect(proposed('dark')).toHaveLength(2);
     expect(target.textContent).toContain('Original (oklch)');
     expect(target.textContent).toContain('Proposed (OKLCH)');
-    // Apply waits for the fit to the contrast checks; then the roles it moved say so.
-    expect(button('Apply palette')!.disabled).toBe(true);
+    // Apply can be pressed at once: a press during the fit to the contrast checks waits for it.
+    // Then the roles it moved say so.
+    expect(button('Apply palette')!.disabled).toBe(false);
     await fitted();
     expect(button('Apply palette')!.disabled).toBe(false);
     expect(target.textContent).toContain('Fitted to the contrast checks');

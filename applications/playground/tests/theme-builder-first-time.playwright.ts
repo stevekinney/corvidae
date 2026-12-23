@@ -129,9 +129,8 @@ test('keeps the builder unpainted until its stylesheet arrives after a link clic
 });
 
 test.describe('a first visit', () => {
-  test('says what the page is for and opens the editor on the brand color', async ({ page }) => {
+  test('opens the editor on the brand color', async ({ page }) => {
     await openBuilder(page, DESKTOP);
-    await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
     await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
     await expect(page.getByTestId('start-here')).toBeVisible();
     await expect(apply(page)).toBeDisabled();
@@ -276,6 +275,42 @@ test.describe('a first visit', () => {
     const pairs = await typePairs(page.locator('body'));
     expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
     expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
+  });
+
+  // Every box has a computed text color, so a new one outlined the boxes around the text and the
+  // chart's dots, which had not changed.
+  test('a text color edit outlines the text, not every box around it', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await page.locator('[data-token-path="text.default"]').click();
+    await page.locator('#theme-builder-color-text-default-text').fill('oklch(0.45 0.1 20)');
+    await apply(page).click();
+    await waitForPreviewApplied(page);
+    const frame = await previewFrame(page);
+    await expect(frame.locator('[data-theme-preview-marks]')).toBeAttached();
+    const outlined = await frame.evaluate(() => {
+      const marks = [...document.querySelectorAll('[data-theme-preview-marks] > *')].map((mark) =>
+        mark.getBoundingClientRect(),
+      );
+      const isMarked = (element: Element | null | undefined) => {
+        const box = element?.getBoundingClientRect();
+        return marks.some(
+          (mark) =>
+            box !== undefined &&
+            Math.abs(mark.left + 2 - box.left) < 1 &&
+            Math.abs(mark.top + 2 - box.top) < 1 &&
+            Math.abs(mark.width - 4 - box.width) < 1,
+        );
+      };
+      const heading = [...document.querySelectorAll('h1, h2')].find((element) =>
+        element.textContent?.includes('Workspace overview'),
+      );
+      return {
+        heading: isMarked(heading),
+        page: isMarked(document.querySelector('main.stage')),
+        dots: [...document.querySelectorAll('svg circle')].filter(isMarked).length,
+      };
+    });
+    expect(outlined).toEqual({ heading: true, page: false, dots: 0 });
   });
 
   test('a value previewed before Apply still reports what it changed', async ({ page }) => {

@@ -13,6 +13,7 @@
    * byte for byte, so editing one member never rewrites the others or their metadata.
    */
   import { Button, Select } from '@lostgradient/cinder';
+  import { addIcon, applyIcon, discardIcon, resetIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -311,6 +312,7 @@
       <Button
         id={`${idBase}-add-layer`}
         label={kind === 'shadow' ? 'Add layer' : 'Add stop'}
+        leadingIcon={addIcon}
         aria-label={`Add a ${layerLabel(kind).toLowerCase()} to ${subject}`}
         variant="secondary"
         disabled={locked}
@@ -355,6 +357,7 @@
   <div class="actions">
     <Button
       label="Apply"
+      leadingIcon={applyIcon}
       variant="primary"
       disabled={applyDisabled}
       aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
@@ -366,10 +369,16 @@
     <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
          value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
     {#if drafted}
-      <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+      <Button
+        label="Discard draft"
+        leadingIcon={discardIcon}
+        variant="secondary"
+        onclick={discardDraft}
+      />
     {:else}
       <Button
         label="Reset to Cinder’s value"
+        leadingIcon={resetIcon}
         variant="ghost"
         disabled={!overridden || locked}
         onclick={() => void resetField()}

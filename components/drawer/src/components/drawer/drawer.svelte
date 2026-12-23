@@ -142,8 +142,9 @@
     // Host-managed initial focus (the Modal policy, via the trap's
     // `manageInitialFocus: false` opt-out): focus the body container unless a
     // child is autofocused, so opening never lands focus on the close button.
-    onOpen: () =>
+    onOpen: ({ focusWasVisible }) =>
       focusDialogBodyUnlessAutofocused({
+        focusWasVisible,
         getOpen: () => open,
         getDialogElement: () => dialogElement,
         getBodyElement: () => bodyElement,

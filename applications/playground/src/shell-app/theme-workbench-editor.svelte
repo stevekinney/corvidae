@@ -16,6 +16,7 @@
     type CatalogueRow,
   } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import ThemeCodeText from './theme-code-text.svelte';
   import { editableState } from './theme-draft-types.ts';
   import { resetState } from './theme-draft.ts';
   import ThemePalettePanel from './theme-palette-panel.svelte';
@@ -106,21 +107,27 @@
       {controller}
       {workbench}
       {inSheet}
-      onClose={() => (workbench.paletteOpen = false)}
+      onClose={() => {
+        // The phone's sheet closes and takes the palette with it; a column shows the token again.
+        if (inSheet) workbench.editorSheetOpen = false;
+        else workbench.paletteOpen = false;
+      }}
     />
   {:else if row === undefined}
     <h2 id="editor-heading" class="sr-only">Selected token</h2>
     <p class="muted">Choose a token to edit it.</p>
   {:else}
+    <!-- Outside the header, so it can stay at the top of the column while the rest scrolls. -->
+    <h2
+      id="editor-heading"
+      class="editor__title"
+      class:sr-only={inSheet}
+      data-testid="selected-token-name"
+      tabindex="-1"
+    >
+      {row.name}
+    </h2>
     <header class="editor__header">
-      <h2
-        id="editor-heading"
-        class:sr-only={inSheet}
-        data-testid="selected-token-name"
-        tabindex="-1"
-      >
-        {row.name}
-      </h2>
       {#snippet pathFact()}
         <div>
           <dt>Path</dt>
@@ -136,7 +143,7 @@
            CSS property and type are for someone wiring the theme into code: they are in the
            editor's Advanced section, last, so the value editor starts higher (UX audit B4). -->
       {#if row.path !== STARTING_PATH && row.description !== ''}
-        <p class="muted">{row.description}</p>
+        <p class="muted"><ThemeCodeText text={row.description} /></p>
       {/if}
       <!-- The phone's half-height sheet has room for the value only without the path, which its
            Advanced section shows instead; the list row and the sheet's title name the token. -->
@@ -216,20 +223,37 @@
     padding: 16px;
     overflow-wrap: anywhere;
     /* The surface the editor sits on, for a pinned row inside it to cover what scrolls beneath:
-       the inspector column is raised, the phone's sheet (a non-modal drawer) is inset. */
+       the inspector column and the phone's modal sheet are both raised. */
     --_theme-editor-surface: var(--cinder-surface-raised);
   }
   .editor--sheet {
     /* The drawer body already insets its content to the title's edge; the editor's own padding
        doubled it to 36px a side, which wrapped Apply and Reset onto two rows at 320px. */
     padding: 0;
-    --_theme-editor-surface: var(--cinder-surface-inset);
     /* The drawer body's end padding, which a pinned row covers to sit on the sheet's edge. */
     --_theme-editor-end-inset: var(--cinder-space-4);
   }
   .editor__header {
     display: grid;
     gap: 8px;
+  }
+  .editor__title {
+    margin-block-end: -8px;
+  }
+  /* The inspector column scrolls on its own, so the token's name stays at its top. */
+  @media (min-width: 1200px) {
+    .editor__title {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      margin-block: -16px;
+      padding-block: 16px 8px;
+      background: var(--_theme-editor-surface);
+    }
+    /* A control reached with Tab stops below the name rather than under it. */
+    .editor :global(:is(a[href], button, input, select, textarea)) {
+      scroll-margin-block-start: 4rem;
+    }
   }
   h2 {
     margin: 0;

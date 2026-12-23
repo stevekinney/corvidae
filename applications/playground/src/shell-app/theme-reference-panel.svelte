@@ -8,6 +8,7 @@
    * path it concerns and leaves the draft, history and preview untouched.
    */
   import { Button, Input, Select } from '@lostgradient/cinder';
+  import { linkIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import ThemeProposalFlow from './theme-proposal-flow.svelte';
@@ -123,6 +124,7 @@
       <div class="references__actions">
         <Button
           label={picking ? 'Close the token list' : 'Link to another token'}
+          leadingIcon={linkIcon}
           variant="secondary"
           aria-expanded={picking}
           disabled={locked}

@@ -52,7 +52,7 @@ const frameRadius = (page: Page) =>
 async function openExport(page: Page) {
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Export theme' });
-  await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByTestId('export-formats')).toBeVisible({ timeout: 30_000 });
   return dialog;
 }
 
@@ -70,10 +70,7 @@ async function downloadSource(page: Page): Promise<string> {
   expect(file.suggestedFilename()).toMatch(/^[a-z0-9-]+\.cinder-theme\.json$/);
   const saved = await file.path();
   const text = await readFile(saved, 'utf8');
-  await dialog
-    .locator('.cinder-modal__footer')
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   return text;
 }
 
@@ -137,7 +134,7 @@ test.describe('export and re-import', () => {
     expect(await offScaleText(dialog)).toEqual([]);
   });
 
-  test('every export is labeled and the complete portable export is blocked with a reason', async ({
+  test('every export is labeled, and none is one the shipped theme could never download', async ({
     page,
   }) => {
     await openReady(page);
@@ -157,12 +154,24 @@ test.describe('export and re-import', () => {
       .click();
     await dialog.getByTestId('export-css-details').getByRole('button', { name: 'Details' }).click();
     await expect(dialog.getByTestId('export-source')).toContainText('not a standard DTCG');
-    await expect(dialog.getByTestId('export-portable-blocked')).toContainText(
-      '4 tokens have no faithful DTCG representation',
-    );
-    await expect(dialog.getByTestId('export-portable-subset')).toContainText('Subset');
+    await expect(dialog.locator('[data-testid$="-blocked"]')).toHaveCount(0);
+    // The tokens left out are named, and set as code.
+    await dialog
+      .getByTestId('export-portable-details')
+      .getByRole('button', { name: 'Details' })
+      .click();
+    for (const token of [
+      'carousel.aspect-ratio',
+      'carousel.slide-size',
+      'code-block.height',
+      'spinner.indicator',
+    ]) {
+      await expect(
+        dialog.getByTestId('export-portable').locator('code', { hasText: token }),
+      ).toBeVisible();
+    }
     await expect(dialog.getByTestId('export-css')).toContainText('cinder-theme layer');
-    await expect(dialog.getByTestId('export-report')).toContainText('Cinder base');
+    await expect(dialog.getByTestId('export-report')).toContainText('version of Cinder');
     const download = page.waitForEvent('download');
     await dialog.getByRole('button', { name: /^Download .*\.tailwind-theme\.css$/ }).click();
     const downloaded = await download;
@@ -255,12 +264,14 @@ test.describe('keyboard and focus', () => {
     await trigger.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Export theme' });
-    await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 30_000 });
+    await expect(dialog.getByTestId('export-formats')).toBeVisible({ timeout: 30_000 });
     expect(await insideDialog(page)).toBe(true);
     for (let i = 0; i < 30; i += 1) {
       await page.keyboard.press('Tab');
       expect(await insideDialog(page)).toBe(true);
     }
+    // On a copy button the first Escape puts its tooltip away, so leave from one without.
+    await dialog.getByRole('button', { name: 'Close', exact: true }).focus();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -311,6 +322,8 @@ test.describe('clipboard', () => {
         configurable: true,
         value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) },
       });
+      // Cinder's copy button tries the older command next; the browser refuses that one too.
+      document.execCommand = () => false;
     });
     await openReady(page);
     const dialog = await openExport(page);
@@ -327,10 +340,22 @@ test.describe('clipboard', () => {
     const dialog = await openExport(page);
     await dialog.getByRole('button', { name: 'Other formats' }).click();
     await dialog.getByRole('button', { name: /^Copy .*\.validation-report\.json$/ }).click();
-    await expect(dialog.getByTestId('export-status')).toContainText('Copied');
-    // The report is far down the list; its confirmation is still where the person is looking.
-    await expect(dialog.getByTestId('export-status')).toBeInViewport();
+    // Confirmed where it was pressed, once: no message over the list repeats it.
+    await expect(
+      dialog.getByRole('tooltip', { includeHidden: true, name: 'Copied' }),
+    ).toBeVisible();
+    await expect(dialog.getByTestId('export-status')).toBeEmpty();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(JSON.parse(text).format).toBe('com.lostgradient.cinder.theme-report');
+  });
+
+  test('a copy button’s tooltip shows in front of the dialog, not behind it', async ({ page }) => {
+    await openReady(page);
+    const dialog = await openExport(page);
+    await dialog.getByRole('button', { name: /^Copy .*\.css$/ }).hover();
+    // Behind the dialog it was out of sight, yet still took the first press of Escape.
+    const tooltip = dialog.getByText(/^Copy .*\.css$/);
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toBeInViewport({ ratio: 1 });
   });
 });

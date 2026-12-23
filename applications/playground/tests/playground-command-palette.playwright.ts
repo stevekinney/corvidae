@@ -699,3 +699,26 @@ test('component search stays in place through open, typing and close with classi
   }
   expect(consoleProblems.get(page)).toEqual([]);
 });
+
+// The blur once stayed at full strength until the closed list had been torn down, then vanished.
+test('Escape starts clearing the blurred backdrop along with the panel', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: TRIGGER_NAME }).click();
+  const palette = page.getByRole('dialog', { name: TRIGGER_NAME });
+  await expect(palette.getByRole('option').first()).toBeVisible();
+  await palette.evaluate(async (dialog) => {
+    await Promise.all(
+      dialog.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+    dialog.addEventListener('transitionrun', (event) => {
+      if (!(event instanceof TransitionEvent) || event.pseudoElement !== '::backdrop') return;
+      dialog.ownerDocument.documentElement.dataset[
+        `fading${event.propertyName.replace(/\W/g, '')}`
+      ] = '';
+    });
+  });
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-fadingbackdropfilter', '');
+  await expect(page.locator('html')).toHaveAttribute('data-fadingbackgroundcolor', '');
+});

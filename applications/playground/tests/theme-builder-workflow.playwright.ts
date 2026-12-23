@@ -88,7 +88,7 @@ async function editDimension(path: string, amount: string, unit: 'px' | 'rem'): 
 async function openExport() {
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Export theme' });
-  await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByTestId('export-formats')).toBeVisible({ timeout: 60_000 });
   return dialog;
 }
 
@@ -106,16 +106,16 @@ async function downloadText(
 async function sourceEnvelope(): Promise<Record<string, any>> {
   const dialog = await openExport();
   const { text } = await downloadText(dialog, /^Download .*\.cinder-theme\.json$/);
-  await dialog
-    .locator('.cinder-modal__footer')
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   return JSON.parse(text) as Record<string, any>;
 }
 
-const errorCount = async (): Promise<number> =>
-  Number(/\d+/.exec(await page.getByTestId('count-accessibility-error').innerText())![0]);
+/** The number in the errors' heading, which is gone once there are none. */
+const errorCount = async (): Promise<number> => {
+  const [heading] = await page.getByTestId('count-accessibility-error').allInnerTexts();
+  return heading === undefined ? 0 : Number(/\d+/.exec(heading)![0]);
+};
 
 test('1. creates a named theme and makes it the open theme', async () => {
   await chooseThemeMenuItem(page, 'New theme');
@@ -223,16 +223,13 @@ test('6. exports source, CSS and portable output that match the preview', async 
   expect(css.text).toMatch(/--cinder-space-2:\s*14px/);
   expect(css.text).toMatch(/--cinder-duration-slow:\s*333ms/);
 
-  // The complete portable export is blocked with a reason; the subset says what it omits.
+  // The design token export names the tokens its files leave out.
   await dialog.getByRole('button', { name: 'Other formats' }).click();
-  await expect(dialog.getByTestId('export-portable-blocked')).toContainText('no faithful DTCG');
+  await expect(dialog.getByTestId('export-portable')).toContainText('carousel.aspect-ratio');
   const portable = await downloadText(dialog, /^Download .*-light-default\.tokens\.json$/);
   const document = JSON.parse(portable.text) as Record<string, any>;
   expect(document['radius'].medium.$value).toEqual({ value: 7, unit: 'px' });
-  await dialog
-    .locator('.cinder-modal__footer')
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -277,12 +274,10 @@ test('7. applies a palette that passes the checks, then fixes a failing color an
   const failing = await errorCount();
   expect(failing).toBeGreaterThan(0);
 
-  // Summary to the first finding, then its proposal.
-  await page.getByRole('button', { name: /Go to the first finding in Too faint to read/ }).click();
-  const finding = page.locator(
-    '[data-testid="finding"][data-severity="accessibility-error"]:focus',
-  );
-  await expect(finding).toHaveCount(1);
+  // The first finding, then its proposal.
+  const finding = page
+    .locator('[data-testid="finding"][data-severity="accessibility-error"]')
+    .first();
   await finding.getByRole('button', { name: /Review a fix/ }).click();
   const proposal = page.getByTestId('remediation-proposal');
   await expect(proposal).toBeVisible({ timeout: 30_000 });
@@ -302,10 +297,7 @@ test('8. blocks the normal CSS export while errors remain, but never the source'
   await expect(dialog.getByTestId('export-source')).toContainText('Source file');
   const downloaded = await downloadText(dialog, /^Download .*\.cinder-theme\.json$/);
   exportedSource = downloaded.text;
-  await dialog
-    .locator('.cinder-modal__footer')
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

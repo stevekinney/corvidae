@@ -7,6 +7,7 @@
    */
   import { Button } from '@lostgradient/cinder';
 
+  import { unlinkIcon } from './theme-action-icons.svelte';
   import type { CatalogueRow } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { OverrideScope } from './theme-draft-types.ts';
@@ -44,7 +45,7 @@
 </script>
 
 <div class="detach" data-testid="detach-control">
-  <Button {label} variant="secondary" {disabled} onclick={propose} />
+  <Button {label} leadingIcon={unlinkIcon} variant="secondary" {disabled} onclick={propose} />
   <ThemeProposalFlow
     {controller}
     {proposal}

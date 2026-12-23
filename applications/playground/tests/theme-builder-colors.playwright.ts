@@ -125,8 +125,11 @@ test('the picker, the text field and the channel fields edit one authored value'
   await expect(authored(page)).toHaveText('oklch(0.4 0.18 250)');
   await expect(undo(page)).toBeEnabled();
   await waitForPreviewApplied(page);
-  const shown = await page.getByTestId('draft-value').textContent();
-  expect(await frameVariable(page, '--cinder-accent-solid')).toBe(shown);
+  // The editor rounds the value it shows; the preview is given the exact CSS behind it.
+  const value = page.getByTestId('draft-value');
+  expect(await frameVariable(page, '--cinder-accent-solid')).toBe(
+    await value.getAttribute('data-css-value'),
+  );
 });
 
 test('the preview follows a typed color before Apply, and Escape puts it back', async ({

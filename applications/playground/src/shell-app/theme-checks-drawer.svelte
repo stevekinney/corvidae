@@ -33,7 +33,7 @@
   function shown(): void {
     if (layout === 'desktop') return;
     workbench.checksOpen = false;
-    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
+    if (layout === 'mobile') workbench.openEditorSheet();
   }
 
   const evaluator = defaultThemeEvaluator();

@@ -181,7 +181,7 @@
     workbench.setFilter('');
     workbench.selectGroup(START.group);
     workbench.selectToken(START.path);
-    workbench.openEditorSheet({ takeFocus: true });
+    workbench.openEditorSheet();
   }
 
   /** Select a row; one from another category also opens that category, search and all. */
@@ -386,14 +386,14 @@
         disabled={controller === undefined}
         aria-expanded={workbench.paletteOpen}
         onclick={() => {
-          if (workbench.paletteOpen) {
-            workbench.paletteOpen = false;
-            return;
-          }
-          workbench.openPalette();
-          if (layout === 'mobile') workbench.openEditorSheet();
+          // On a phone this button is out of reach while the palette is open, so it only opens.
+          if (layout === 'mobile') {
+            workbench.openPalette();
+            workbench.openEditorSheet();
+          } else if (workbench.paletteOpen) workbench.paletteOpen = false;
+          else workbench.openPalette();
         }}
-        label={workbench.paletteOpen ? 'Close palette' : 'Create palette'}
+        label={workbench.paletteOpen && layout !== 'mobile' ? 'Close palette' : 'Create palette'}
       >
         {#snippet leadingIcon()}
           <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />

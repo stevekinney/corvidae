@@ -310,7 +310,7 @@ describe('the color editor', () => {
   test('a reset in one color mode leaves the other mode alone', async () => {
     const { controller } = await open('accent.solid');
     await choose(`${ACCENT}-scope`, 'color-mode');
-    expect(text('palette-suggestion')).toContain('only accent.solid');
+    expect(text('palette-suggestion')).toContain('Only accent.solid changes.');
     for (const scope of ['light', 'dark'] as const) {
       await controller.commit({
         kind: 'edit',

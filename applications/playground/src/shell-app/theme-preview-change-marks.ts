@@ -135,6 +135,35 @@ function read(elements: readonly Element[], fields: readonly string[]): Snapshot
   return snapshot;
 }
 
+const TEXT = new Set<string>([
+  'color',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'line-height',
+  'letter-spacing',
+]);
+const SHAPES = 'path, circle, ellipse, rect, line, polyline, polygon, text, tspan, use';
+
+/**
+ * Whether an element draws anything with a property. Every element has a computed text color,
+ * and a border and an outline color that follow it, so a new text color once outlined each box
+ * around the text, and the chart's dots, which had not changed at all.
+ */
+function draws(element: Element, name: string, style: CSSStyleDeclaration): boolean {
+  if (TEXT.has(name)) {
+    if (element.matches('input, textarea, select')) return true;
+    return [...element.childNodes].some(
+      (node) => node.nodeType === 3 && (node.textContent ?? '').trim() !== '',
+    );
+  }
+  if (name === 'fill') return element.matches(SHAPES) && style.fill !== 'none';
+  if (name === 'stroke') return element.matches(SHAPES) && style.stroke !== 'none';
+  if (name === 'border-top-color') return Number.parseFloat(style.borderTopWidth) > 0;
+  if (name === 'outline-color') return style.outlineStyle !== 'none';
+  return true;
+}
+
 /** The elements whose own look differs between two snapshots, inherited runs counted once. */
 function changedBetween(before: Snapshot, after: Snapshot, fields: readonly string[]): Element[] {
   const changed: Element[] = [];
@@ -145,14 +174,27 @@ function changedBetween(before: Snapshot, after: Snapshot, fields: readonly stri
       element.parentElement === null ? undefined : after.get(element.parentElement);
     const parentPrevious =
       element.parentElement === null ? undefined : before.get(element.parentElement);
+    const view = element.ownerDocument.defaultView;
+    if (view === null) continue;
+    const parent = element.parentElement;
     const differs = fields.some((name, index) => {
       if (previous[index] === next[index]) return false;
-      if (!INHERITED.has(name) || parentNext === undefined || parentPrevious === undefined) {
+      if (!draws(element, name, view.getComputedStyle(element))) return false;
+      if (
+        !INHERITED.has(name) ||
+        parent === null ||
+        parentNext === undefined ||
+        parentPrevious === undefined
+      ) {
         return true;
       }
-      // The parent changed the same way: the change arrived by inheritance, so it is the
-      // parent's place, not this element's.
-      return !(parentPrevious[index] !== parentNext[index] && parentNext[index] === next[index]);
+      // The parent changed the same way and shows it: the change arrived by inheritance, so it
+      // is the parent's place, not this element's.
+      return !(
+        parentPrevious[index] !== parentNext[index] &&
+        parentNext[index] === next[index] &&
+        draws(parent, name, view.getComputedStyle(parent))
+      );
     });
     if (differs) changed.push(element);
   }

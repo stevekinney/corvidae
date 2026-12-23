@@ -189,7 +189,7 @@
     workbench.groupId = row.group;
     workbench.selectToken(path);
     workbench.picking = false;
-    if (layout === 'mobile') workbench.openEditorSheet({ takeFocus: true });
+    if (layout === 'mobile') workbench.openEditorSheet();
   }
 
   function setColorMode(colorMode: ThemePreviewColorMode): void {
@@ -341,14 +341,14 @@
       <div class="preview__loading" role="status">Loading the preview</div>
     {/if}
     {#if layout !== 'mobile'}
-      <ThemePreviewNote {workbench} short={false} />
+      <ThemePreviewNote {workbench} place="preview" />
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
     <div class="preview__size">
-      {#if layout === 'mobile' && !workbench.previewNoteInSheet}
-        <ThemePreviewNote {workbench} short />
+      {#if layout === 'mobile' && !workbench.editorSheetOpen}
+        <ThemePreviewNote {workbench} place="strip" />
       {/if}
       {@render findToggle()}
       <Button
@@ -406,7 +406,7 @@
     display: flex;
     /* An explicit width lets the picker grow back into segments after a resize. */
     flex: 1 1 auto;
-    inline-size: 14rem;
+    inline-size: 15rem;
     min-inline-size: 0;
     max-inline-size: 100%;
   }

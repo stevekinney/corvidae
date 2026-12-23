@@ -9,6 +9,7 @@
    * is an explicit choice that writes OKLCH. An alias stays linked until the user detaches it.
    */
   import { Button, ColorPicker, Input, Select } from '@lostgradient/cinder';
+  import { applyIcon, discardIcon, paletteIcon, resetIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -27,6 +28,7 @@
     displayText,
     convertTo,
     parseColorText,
+    readableCss,
     sameColor,
     spaceDefinition,
     type DtcgColor,
@@ -398,11 +400,13 @@
       <dl class="values">
         <div>
           <dt>Cinder’s value</dt>
-          <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
+          <dd><code data-testid="shipped-value">{readableCss(shippedCss)}</code></dd>
         </div>
         <div>
           <dt>Your value</dt>
-          <dd><code data-testid="draft-value">{draftCss}</code></dd>
+          <dd>
+            <code data-testid="draft-value" data-css-value={draftCss}>{readableCss(draftCss)}</code>
+          </dd>
         </div>
       </dl>
     {/snippet}
@@ -446,7 +450,7 @@
           id={`${idBase}-text`}
           label="Color value"
           data-editor-field
-          description="Any CSS color, for example #3366ff or oklch(0.5 0.22 270)."
+          description="Any CSS color, such as #3366ff."
           value={text}
           {...error === undefined ? {} : { error }}
           onValueChange={editText}
@@ -470,12 +474,13 @@
             Apply sets your {family} color in light and dark mode, with the colors drawn from it and readable
             contrast in both.
           {:else}
-            This changes only {row.path} in the scope below. The other {family} colors stay as they are,
-            so text on this color can become hard to read.
+            Only <code>{row.path}</code> changes. The other {family} colors stay as they are, so text
+            on this color can become hard to read.
           {/if}
         </p>
         <Button
           label="Adjust each color in the palette"
+          leadingIcon={paletteIcon}
           variant="secondary"
           size="sm"
           onclick={buildPalette}
@@ -576,7 +581,13 @@
     <!-- Discarding what was typed and going back to Cinder's value were one "Reset field"
          (UX audit A3): each is now its own action, and the reset names its reach. -->
     {#if applyDisabled}
-      <p class="note" id={`${idBase}-apply-reason`}>
+      <!-- With nothing typed yet the phone's short sheet has no room to say the obvious; it is
+           still read out with the button. -->
+      <p
+        class="note"
+        class:note--unseen={compact && !linked && textError === null && drawingText !== text}
+        id={`${idBase}-apply-reason`}
+      >
         {drawingText === text
           ? 'Wait for the palette to finish drawing.'
           : linked
@@ -589,6 +600,7 @@
     <div class="actions" bind:offsetHeight={actionsHeight}>
       <Button
         label="Apply"
+        leadingIcon={applyIcon}
         variant="primary"
         disabled={applyDisabled}
         aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
@@ -600,10 +612,16 @@
       <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
            value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
       {#if drafted}
-        <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+        <Button
+          label="Discard draft"
+          leadingIcon={discardIcon}
+          variant="secondary"
+          onclick={discardDraft}
+        />
       {:else}
         <Button
           label={wholePalette ? `Reset the ${family} color` : 'Reset to Cinder’s value'}
+          leadingIcon={resetIcon}
           variant="ghost"
           disabled={!overridden || drawing}
           onclick={() => void resetField()}
@@ -636,9 +654,14 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
   }
+  /* The picker fills the column, in line with the fields above it. */
+  .picker > :global(.cinder-color-picker) {
+    inline-size: 100%;
+  }
   .values > div {
     display: grid;
-    grid-template-columns: minmax(5rem, 6rem) minmax(0, 1fr);
+    /* The same columns as the token's path at the head of the editor. */
+    grid-template-columns: 7rem minmax(0, 1fr);
     gap: 8px;
   }
   dt {
@@ -661,6 +684,13 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+  .note--unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   /* A narrowed column or larger text can wrap the actions. Measure the whole row so
      a focused control clears it both in the inspector and in the phone sheet. */

@@ -618,7 +618,7 @@
         "colorSpace": "oklch",
         "components": [0.17, 0.018, 245]
       },
-      "$description": "Default body text color: near-black in light mode (owner, 2026-11-19).",
+      "$description": "Default body text color: near-black in light mode, near-white in dark mode.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-text-default",
@@ -1363,7 +1363,7 @@
         "components": [0.2, 0.02, 255],
         "alpha": 0.16
       },
-      "$description": "Fill of a skeleton bar: a 16% alpha step over `border.ink` in both themes (it was 12%; raised by the Loupe audit decisions, 2026-12-15, because reviewers read the bars as empty space), so a bar is the same visible step over whatever it sits on (the canvas, the surface a list or card body paints, raised, or the inset). An opaque surface fill vanished on a ground of its own colour: the light inset bars read about 1.05:1 on the surface a list and a card body paint, and the dark raised bars vanished on a raised statistic card.",
+      "$description": "Fill of a skeleton bar: a 16% alpha step over `border.ink` in both themes, so a bar is the same visible step over whatever it sits on. That is the canvas, the surface a list or card body paints, raised, or the inset. It was 12%, raised by the Loupe audit decisions, 2026-12-15, because reviewers read the bars as empty space. An opaque surface fill vanished on a ground of its own colour: the light inset bars read about 1.05:1 on the surface a list and a card body paint, and the dark raised bars vanished on a raised statistic card.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-skeleton-background",

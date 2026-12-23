@@ -11,6 +11,7 @@
    * `editorForToken`; the rules they share live in `theme-token-edit.ts`.
    */
   import { Button, Input, Select } from '@lostgradient/cinder';
+  import { applyIcon, discardIcon, resetIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -220,6 +221,7 @@
   <div class="actions">
     <Button
       label="Apply"
+      leadingIcon={applyIcon}
       variant="primary"
       disabled={applyDisabled}
       aria-describedby={applyDisabled ? `${fieldId}-apply-reason` : undefined}
@@ -228,10 +230,16 @@
     <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
          value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
     {#if drafted}
-      <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+      <Button
+        label="Discard draft"
+        leadingIcon={discardIcon}
+        variant="secondary"
+        onclick={discardDraft}
+      />
     {:else}
       <Button
         label="Reset to Cinder’s value"
+        leadingIcon={resetIcon}
         variant="ghost"
         disabled={!overridden}
         onclick={() => void resetField()}

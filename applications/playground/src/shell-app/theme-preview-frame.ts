@@ -126,7 +126,8 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
         : null;
     const change = previewChange(shownValues, values);
     let changedPlaces: number | null = null;
-    if (!measurable) {
+    // A whole theme changes nearly everything, so outlines would only cover it.
+    if (!measurable || change === 'theme') {
       shownChanged = [];
       marks.clear();
       apply();

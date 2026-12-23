@@ -1,7 +1,8 @@
 <script lang="ts">
   /*
    * The theme menu: its trigger names the open theme, and the menu holds everything done to a
-   * whole theme. It lists the themes saved in this browser (choosing one opens it), then New,
+   * whole theme. It lists the themes saved in this browser (choosing one opens it), the ready-made
+   * ones (choosing one makes it a theme of yours and opens it, so nothing you made changes), New,
    * Rename and Duplicate (UX audit C7: New theme and Duplicate share one dialog that names the
    * theme and says what it starts from: Cinder's default, a copy of this theme, or a starting
    * look; the list of themes shows even when there is one), then the two whole-theme resets (one color mode, or every change; both
@@ -11,9 +12,25 @@
    */
   import { Button, ConfirmDialog, Dropdown, Input, Modal, RadioGroup } from '@lostgradient/cinder';
 
+  import CopyPlus from '@lucide/svelte/icons/copy-plus';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Plus from '@lucide/svelte/icons/plus';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Sun from '@lucide/svelte/icons/sun';
+  // Not a second bin beside Move to Trash's: this one is where themes are restored from.
+  import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { trashedThemes } from './theme-library.ts';
-  import { STARTING_LOOKS, startingLookById, startingLookState } from './theme-starting-looks.ts';
+  import { uniqueThemeName } from './theme-names.ts';
+  import {
+    STARTING_LOOKS,
+    startingLookById,
+    startingLookState,
+    type StartingLook,
+  } from './theme-starting-looks.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
   type Props = { controller: ThemeBuilderController; workbench: ThemeWorkbenchState };
@@ -41,6 +58,10 @@
       id: entry.draft.envelope.id,
       name: entry.draft.envelope.name,
     })),
+  );
+  /** The ready-made themes not already among yours: one you opened is listed there instead. */
+  const readyMade = $derived(
+    STARTING_LOOKS.filter((look) => !themes.some((theme) => theme.name === look.name)),
   );
   const trash = $derived(trashedThemes(controller.library));
   const mode = $derived(workbench.context.colorMode);
@@ -82,8 +103,18 @@
       edit: { kind: 'replace', state: result.state },
     });
     if (!outcome.ok) return outcome.message;
-    controller.noteAction(`Started from ${look.name}. Undo brings back Cinder’s default.`);
+    controller.noteAction(`Started from ${look.name}.`);
     return null;
+  }
+
+  /** A ready-made theme opens as a new theme of the person's own. */
+  async function openLook(look: StartingLook): Promise<void> {
+    notice = '';
+    const names = Object.values(controller.library.entries).map(
+      (entry) => entry.draft.envelope.name,
+    );
+    const created = await controller.createTheme(uniqueThemeName(look.name, names));
+    notice = created.ok ? ((await applyLook(look.id)) ?? '') : created.message;
   }
 
   async function createFrom(): Promise<void> {
@@ -161,17 +192,53 @@
         {/each}
         <Dropdown.Separator />
       {/if}
-      <Dropdown.Item onclick={() => openName('create')}>New theme…</Dropdown.Item>
-      <Dropdown.Item onclick={() => openName('rename')}>Rename…</Dropdown.Item>
-      <Dropdown.Item onclick={() => openName('create', 'copy')}>Duplicate…</Dropdown.Item>
+      {#if readyMade.length > 0}
+        <Dropdown.Label>Ready-made themes</Dropdown.Label>
+        {#each readyMade as look (look.id)}
+          <Dropdown.Item onclick={() => void openLook(look)} data-look={look.id}>
+            <span
+              class="look-swatch"
+              style:--_look-color={look.color}
+              style:--_look-page={look.surfaces?.light.canvas ?? 'white'}
+              aria-hidden="true"
+            ></span>
+            {look.name}
+          </Dropdown.Item>
+        {/each}
+        <Dropdown.Separator />
+      {/if}
+      <Dropdown.Item onclick={() => openName('create')}>
+        <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+        New theme…
+      </Dropdown.Item>
+      <Dropdown.Item onclick={() => openName('rename')}>
+        <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
+        Rename…
+      </Dropdown.Item>
+      <Dropdown.Item onclick={() => openName('create', 'copy')}>
+        <CopyPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+        Duplicate…
+      </Dropdown.Item>
       <Dropdown.Separator />
       <Dropdown.Item onclick={() => (resetting = { kind: 'color-mode', colorMode: mode })}>
+        {#if mode === 'light'}
+          <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
+        {:else}
+          <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
+        {/if}
         Reset {mode} mode…
       </Dropdown.Item>
-      <Dropdown.Item onclick={() => (resetting = { kind: 'theme' })}>Reset theme…</Dropdown.Item>
+      <Dropdown.Item onclick={() => (resetting = { kind: 'theme' })}>
+        <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />
+        Reset theme…
+      </Dropdown.Item>
       <Dropdown.Separator />
-      <Dropdown.Item onclick={() => (trashOpen = true)}>Trash ({trash.length})</Dropdown.Item>
+      <Dropdown.Item onclick={() => (trashOpen = true)}>
+        <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />
+        Trash ({trash.length})
+      </Dropdown.Item>
       <Dropdown.Item variant="danger" onclick={() => (deleting = activeId)}>
+        <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
         Move to Trash
       </Dropdown.Item>
     </Dropdown.Menu>
@@ -327,6 +394,16 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
+  }
+  /* The look's brand color on its page color, the size of the icons in the rows below. */
+  .look-swatch {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 3px solid var(--_look-page);
+    border-radius: var(--cinder-radius-full);
+    background: var(--_look-color);
+    box-shadow: 0 0 0 1px var(--cinder-border);
   }
   .name-form {
     display: grid;

@@ -11,6 +11,7 @@
    * A slider commits as it moves, and the whole gesture is one history transaction.
    */
   import { Button, Checkbox, Select } from '@lostgradient/cinder';
+  import { applyIcon, discardIcon, resetIcon } from './theme-action-icons.svelte';
   import { onDestroy, untrack } from 'svelte';
 
   import { contextId, inputKey as bufferKey } from './theme-draft-types.ts';
@@ -317,6 +318,7 @@
            while invalid text still answers Apply with its error. -->
       <Button
         label="Apply"
+        leadingIcon={applyIcon}
         variant="primary"
         disabled={applyDisabled}
         aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
@@ -325,10 +327,16 @@
       <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
            value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
       {#if drafted}
-        <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+        <Button
+          label="Discard draft"
+          leadingIcon={discardIcon}
+          variant="secondary"
+          onclick={discardDraft}
+        />
       {:else}
         <Button
           label="Reset to Cinder’s value"
+          leadingIcon={resetIcon}
           variant="ghost"
           disabled={!overridden || locked}
           onclick={() => void resetField()}

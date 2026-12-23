@@ -7,6 +7,8 @@
    * - Taller tablets: the token list beside the preview and editor, stacked.
    * - Below 768px: the page scrolls. The preview is a strip pinned to the top (it can expand),
    *   the token list follows, and choosing a token opens its editor in a sheet from the bottom.
+   *   The sheet is modal: the page behind is blurred, and a tap there closes the sheet instead
+   *   of reaching a token hidden behind it.
    *
    * The checks run for the whole page and open in a drawer from the app bar. The preview iframe
    * is mounted once and never moves, so it keeps its state across every layout change. Theme
@@ -79,7 +81,12 @@
   }
 </script>
 
-<div class="workbench" data-layout={layout} data-testid="theme-workbench">
+<div
+  class="workbench"
+  data-layout={layout}
+  data-checks={workbench.checksOpen ? 'open' : undefined}
+  data-testid="theme-workbench"
+>
   <a class="skip-link" href="#theme-builder-main" onclick={skipToolbar}>Skip to the theme builder</a
   >
   <div class="sr-only" aria-live="polite" data-testid="workbench-announcer">
@@ -87,10 +94,6 @@
   </div>
 
   <ThemeWorkbenchToolbar {workbench} {controller} {layout} />
-  <!-- What the page is for and the order to work in, for someone who has never seen it. -->
-  <p class="lede" data-testid="theme-builder-lede">
-    Edit color, type and spacing tokens. Preview your changes, then export your theme as CSS.
-  </p>
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
@@ -122,12 +125,14 @@
         () => workbench.editorSheetDetent,
         (next) => (workbench.editorSheetDetent = next ?? 'medium')
       }
-      detents={['peek', 'medium', 'large']}
+      detents={['medium', 'large']}
       title={workbench.paletteOpen ? 'Create palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
-      modal={false}
-      focusOnOpen={workbench.editorSheetTakesFocus}
-      {...workbench.hasPreviewNote && workbench.previewNoteInSheet ? { footer: sheetNote } : {}}
+      onExitComplete={() => {
+        // However the sheet closed, the palette closes with it, once it has slid out of view.
+        if (!workbench.editorSheetOpen) workbench.paletteOpen = false;
+      }}
+      {...workbench.hasPreviewNote && !workbench.paletteOpen ? { footer: sheetNote } : {}}
     >
       <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
@@ -139,11 +144,14 @@
 </div>
 
 {#snippet sheetNote()}
-  <div class="sheet-note"><ThemePreviewNote {workbench} short={false} /></div>
+  <div class="sheet-note"><ThemePreviewNote {workbench} place="sheet" /></div>
 {/snippet}
 
 <style>
   /* Under Apply in the phone's editor sheet: a line of text, not a card inside the sheet. */
+  .sheet-note {
+    inline-size: 100%;
+  }
   .sheet-note :global(.preview__stale) {
     margin: 0;
     color: var(--cinder-text-default);
@@ -151,7 +159,7 @@
   }
   .workbench {
     display: grid;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
@@ -203,14 +211,6 @@
       inset-block-start: 0;
     }
   }
-  .lede {
-    margin: 0;
-    padding: 8px 16px;
-    border-block-end: 1px solid var(--cinder-border);
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-    line-height: var(--cinder-leading-relaxed);
-  }
   .skip-link {
     position: absolute;
     inset-inline-start: 8px;
@@ -240,11 +240,11 @@
     .workbench {
       height: 100dvh;
       min-height: 0;
-      grid-template-rows: auto auto auto minmax(min(100dvh, 18rem), 1fr);
+      grid-template-rows: auto auto minmax(min(100dvh, 18rem), 1fr);
       overflow: auto;
     }
     .body {
-      grid-row: 4;
+      grid-row: 3;
       grid-template-columns: 280px minmax(0, 1fr);
     }
     .column--tokens {
@@ -287,6 +287,13 @@
     .column--editor {
       border-block-start: 0;
       border-inline-start: 1px solid var(--cinder-border);
+    }
+  }
+  /* The checks drawer takes the token list's place: the column grows to the drawer's width (its
+     `sm` size), so the drawer covers the list alone and never slices the preview beside it. */
+  @media (min-width: 1200px) {
+    .workbench[data-checks='open'] > .body {
+      grid-template-columns: 22.5rem minmax(0, 1fr) min(34%, 380px);
     }
   }
 </style>

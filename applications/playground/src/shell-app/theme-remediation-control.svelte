@@ -7,6 +7,7 @@
    * otherwise gives a precise manual instruction and no button. There is no "Fix all".
    */
   import { Button } from '@lostgradient/cinder';
+  import { fixIcon, resetIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -137,6 +138,7 @@
   {#if shown === null && failure === null}
     <Button
       label={subject.buttonLabel}
+      leadingIcon={fixIcon}
       variant="secondary"
       size="sm"
       aria-label={subject.buttonName}
@@ -185,6 +187,7 @@
         <div>
           <Button
             label={`Reset the ${failure.family.name} colors`}
+            leadingIcon={resetIcon}
             variant="primary"
             size="sm"
             disabled={busy}

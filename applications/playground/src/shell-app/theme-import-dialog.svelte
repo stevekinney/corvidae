@@ -8,6 +8,7 @@
    */
   import { Button, Callout, FileUpload, Modal, Textarea } from '@lostgradient/cinder';
 
+  import { applyIcon, downloadIcon, reviewIcon } from './theme-action-icons.svelte';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { downloadChosenFile, downloadFile } from './theme-export-delivery.ts';
   import { applyImport, type ApplyMode } from './theme-import-apply.ts';
@@ -121,6 +122,7 @@
     <div>
       <Button
         label="Check pasted JSON"
+        leadingIcon={reviewIcon}
         variant="secondary"
         disabled={busy || pasted.trim() === ''}
         onclick={() => void check(pasted, 'pasted.json')}
@@ -196,7 +198,12 @@
           </div>
         {/if}
         <div class="import__actions" role="group" aria-label="Import actions">
-          <Button label="Download unchanged" variant="secondary" onclick={downloadUnchanged} />
+          <Button
+            label="Download unchanged"
+            leadingIcon={downloadIcon}
+            variant="secondary"
+            onclick={downloadUnchanged}
+          />
           <Button
             label="Import as a copy"
             variant="secondary"
@@ -205,6 +212,7 @@
           />
           <Button
             label="Apply to this theme"
+            leadingIcon={applyIcon}
             variant="primary"
             disabled={busy || !canApply(result)}
             onclick={() => void apply('replace')}

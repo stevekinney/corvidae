@@ -69,16 +69,8 @@ export class ThemeWorkbenchState {
   checksOpen = $state(false);
   /** Whether the editor sheet is open; only the phone layout shows the editor in a sheet. */
   editorSheetOpen = $state(false);
-  /**
-   * The height the phone's editor sheet rests at. It opens at half the screen so the preview
-   * strip above it stays in view, and folds to its title bar when the preview is brought forward.
-   */
-  editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
-  /**
-   * Whether the sheet takes keyboard focus as it opens: yes when a button opened it to edit
-   * (Edit the brand color), no when a token row did, so browsing the list carries on.
-   */
-  editorSheetTakesFocus = $state(false);
+  /** The height the phone's editor sheet rests at: half the screen, or nearly all of it. */
+  editorSheetDetent = $state<'medium' | 'large'>('medium');
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
   /** Pick mode (UX audit B12): a click in the preview names the tokens under it. */
@@ -103,6 +95,7 @@ export class ThemeWorkbenchState {
   openPalette(start: { family: PaletteFamily; seed: string } | null = null): void {
     this.paletteStart = start;
     this.paletteOpen = true;
+    this.editorSheetDetent = 'large';
   }
   groupId = $state<CatalogueGroupId>(startingSelection().group);
   filter = $state('');
@@ -234,13 +227,9 @@ export class ThemeWorkbenchState {
     this.exportReadiness = summary.readiness;
   }
 
-  /**
-   * Bring the preview forward: on a phone the strip grows to full height and an open editor
-   * sheet folds to its title bar, keeping what it holds (a palette in progress) for later.
-   */
+  /** Bring the preview forward: on a phone the strip grows to full height. */
   showPreview(): void {
     this.previewExpanded = true;
-    if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
   }
 
   /** What the latest edit changed in the view, once the frame has drawn that very revision. */
@@ -269,17 +258,11 @@ export class ThemeWorkbenchState {
   }
 
   /**
-   * On a phone the note goes in the open editor sheet, under Apply: from the top of the page the
-   * half-height sheet covers the line under the preview strip.
+   * Open the phone's editor sheet: half height for one token, and nearly full height for the
+   * palette generator, whose fields and buttons do not fit in half a screen.
    */
-  get previewNoteInSheet(): boolean {
-    return this.editorSheetOpen && this.editorSheetDetent !== 'peek';
-  }
-
-  /** Open the phone's editor sheet at half height, under the preview strip. */
-  openEditorSheet({ takeFocus = false }: { takeFocus?: boolean } = {}): void {
-    this.editorSheetTakesFocus = takeFocus;
-    this.editorSheetDetent = 'medium';
+  openEditorSheet(): void {
+    this.editorSheetDetent = this.paletteOpen ? 'large' : 'medium';
     this.editorSheetOpen = true;
   }
 

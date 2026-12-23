@@ -78,6 +78,8 @@
     );
   }
   let applying = $state(false);
+  /** Apply was pressed while the palette was still being fitted; it applies when that ends. */
+  let applyWhenFitted = $state(false);
   let message = $state<string | null>(null);
 
   const envelope = $derived(controller.draft?.envelope ?? null);
@@ -92,6 +94,7 @@
     if (current !== null) seed = displayText(current);
   });
   function chooseSeed(next: string): void {
+    applyWhenFitted = false;
     seedChosen = true;
     seed = next;
   }
@@ -138,9 +141,11 @@
         fitted = next;
       } catch (error) {
         if (error instanceof PaletteFitCancelled || !isCurrent()) return;
+        applyWhenFitted = false;
         message = `The palette could not be fitted to the contrast checks: ${error instanceof Error ? error.message : String(error)}`;
       }
       fitting = false;
+      if (applyWhenFitted && (!inSheet || workbench.editorSheetOpen)) void apply();
     })();
   });
   const proposal = $derived(fitted ?? generated);
@@ -174,6 +179,8 @@
   });
 
   onDestroy(() => {
+    // Closing the panel abandons a fit in progress, and an Apply waiting on it.
+    fitTicket += 1;
     if (previewing) void controller.previewState(null);
   });
 
@@ -184,7 +191,33 @@
     return next;
   }
 
+  /** The palette as swatches: on a phone the sheet covers the preview that would show it. */
+  const swatches = $derived(
+    proposal === null
+      ? []
+      : PALETTE_COLOR_MODES.filter((mode) => selectedModes.has(mode)).map((mode) => ({
+          mode,
+          colors: proposal.modes[mode]
+            .filter((role) => role.skipped === null)
+            // The path under the family, in words: "solid", "text".
+            .map((role) => ({
+              name: role.path.split('.').slice(1).join(' ').replaceAll('-', ' ') || role.name,
+              color: role.proposedText,
+            })),
+        })),
+  );
+
+  const swatchNames = $derived([
+    ...new Set(swatches.flatMap(({ colors }) => colors.map(({ name }) => name))),
+  ]);
+
   async function apply(): Promise<void> {
+    // Fitting takes a moment. A press during it counts, rather than asking for a second one.
+    if (fitting && fitted === null) {
+      applyWhenFitted = true;
+      return;
+    }
+    applyWhenFitted = false;
     if (envelope === null || fitted === null || chosen.length === 0 || applying) return;
     const toApply = fitted;
     applying = true;
@@ -215,12 +248,16 @@
     // On a phone that means closing the sheet the palette was in, which would cover the preview.
     const members = familyMembers(appliedFamily);
     const anchor = members.find((member) => member.anchor) ?? members[0];
-    if (anchor !== undefined) workbench.selectToken(anchor.path);
-    workbench.editorSheetOpen = false;
+    if (anchor !== undefined) {
+      // The closing sheet keeps showing the palette as it slides away, so select underneath it.
+      if (inSheet) workbench.selectedTokenPath = anchor.path;
+      else workbench.selectToken(anchor.path);
+    }
     workbench.showPreview();
   }
 
   function cancel(): void {
+    applyWhenFitted = false;
     if (previewing) {
       previewing = false;
       void controller.previewState(null);
@@ -230,6 +267,19 @@
   }
 </script>
 
+{#snippet familySelect()}
+  <Select
+    id="palette-family"
+    label="Family"
+    options={PALETTE_FAMILY_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
+    value={family}
+    onchange={(event) => {
+      applyWhenFitted = false;
+      family = event.currentTarget.value as PaletteFamily;
+    }}
+  />
+{/snippet}
+
 <section
   class="palette"
   aria-labelledby="palette-heading"
@@ -237,46 +287,65 @@
   data-in-sheet={inSheet || undefined}
 >
   <h3 id="palette-heading" class:sr-only={inSheet}>Create a palette from one color</h3>
-  <p class="note">
-    Pick one color and get a matching family for light and dark mode. It starts from Cinder’s own
-    colors, so what you have already changed does not shift it. Apply saves these changes to your
-    theme.
-  </p>
+  {#if !inSheet}
+    <p class="note">
+      Pick one color and get a matching family for light and dark mode. It starts from Cinder’s own
+      colors, so what you have already changed does not shift it. Apply saves these changes to your
+      theme.
+    </p>
+  {/if}
 
   <div class="inputs-frame">
     <div class="inputs">
       <Input
         id="palette-seed"
         label="Seed color"
-        description="Any color, for example #3366ff or oklch(0.6 0.2 260)."
+        description={inSheet
+          ? 'Any color, such as #3366ff. The palette is made from it.'
+          : 'Any color, for example #3366ff or oklch(0.6 0.2 260).'}
         value={seed}
         {...seedError === undefined ? {} : { error: seedError }}
         onValueChange={chooseSeed}
         onfocus={() => (seedFocused = true)}
         onblur={() => (seedFocused = false)}
       />
-      <Select
-        id="palette-family"
-        label="Family"
-        options={PALETTE_FAMILY_OPTIONS.map((option) => ({
-          value: option.id,
-          label: option.label,
-        }))}
-        value={family}
-        onchange={(event) => (family = event.currentTarget.value as PaletteFamily)}
-      />
+      {#if !inSheet}{@render familySelect()}{/if}
     </div>
   </div>
+
+  <!-- A phone shows the color, the palette it makes and the picker before anything else. -->
+  {#if inSheet && swatches.length > 0}
+    <div class="swatches" data-testid="palette-swatches">
+      {#each swatches as { mode, colors } (mode)}
+        <div class="swatches__mode">
+          <span class="note">{mode === 'light' ? 'Light' : 'Dark'}</span>
+          <ul class="swatches__row" style:--_columns={swatchNames.length}>
+            {#each colors as { name, color } (name)}
+              <!-- The same role sits in the same column in both modes. -->
+              <li style:grid-column={swatchNames.indexOf(name) + 1}>
+                <span class="swatches__color" style:background={color} aria-hidden="true"></span>
+                {name}
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
   {#if seedError === undefined && seed.trim() !== ''}
     <div class="picker" data-testid="palette-picker">
       <ColorPicker
         label="Color picker for the seed color"
+        labelVisible={false}
         format="oklch"
         value={seed}
         onValueCommit={chooseSeed}
       />
     </div>
   {/if}
+
+  {#if inSheet}{@render familySelect()}{/if}
 
   {#if proposal !== null}
     <div class="modes" role="group" aria-label="Apply to">
@@ -335,8 +404,8 @@
       <Button
         label="Apply palette"
         variant="primary"
-        disabled={chosen.length === 0 || applying || fitted === null}
-        loading={fitting}
+        disabled={chosen.length === 0 || (fitted === null && !fitting)}
+        loading={applying || applyWhenFitted}
         loadingStatus="Fitting the palette to the contrast checks"
         onclick={() => void apply()}
       />
@@ -469,6 +538,39 @@
     padding-block: 8px;
     border-block-start: 1px solid var(--cinder-border-muted);
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  .swatches {
+    display: grid;
+    gap: 8px;
+  }
+  .swatches__mode {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .swatches__row {
+    display: grid;
+    grid-template-columns: repeat(var(--_columns), minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .swatches__row > li {
+    display: grid;
+    gap: 2px;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  .swatches__color {
+    block-size: 1.75rem;
+    border: 1px solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-md);
+    forced-color-adjust: none;
+  }
+  /* The picker fills the sheet, in line with the field above it. */
+  .picker > :global(.cinder-color-picker) {
+    inline-size: 100%;
   }
   .callout-action {
     margin-block-start: 8px;

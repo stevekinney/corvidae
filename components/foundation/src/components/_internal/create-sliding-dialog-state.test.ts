@@ -973,10 +973,38 @@ describe('focusDialogBodyUnlessAutofocused', () => {
         getOpen: () => true,
         getDialogElement: () => dialog,
         getBodyElement: () => undefined,
+        focusWasVisible: false,
       });
       await tick();
       await tick();
       expect(document.activeElement === action).toBe(true);
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  // Safari never focuses a tapped button, so it drew a keyboard ring around the whole panel.
+  test('rings the body only when the control that opened the dialog showed its own ring', async () => {
+    const dialog = document.createElement('dialog');
+    const body = document.createElement('div');
+    dialog.append(body);
+    document.body.append(dialog);
+    dialog.setAttribute('open', '');
+    const requests: (FocusOptions | undefined)[] = [];
+    body.focus = (options) => void requests.push(options);
+
+    try {
+      for (const focusWasVisible of [false, true]) {
+        focusDialogBodyUnlessAutofocused({
+          getOpen: () => true,
+          getDialogElement: () => dialog,
+          getBodyElement: () => body,
+          focusWasVisible,
+        });
+        await tick();
+        await tick();
+      }
+      expect(requests).toEqual([{ focusVisible: false }, undefined]);
     } finally {
       dialog.remove();
     }

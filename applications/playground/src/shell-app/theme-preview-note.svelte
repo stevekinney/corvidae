@@ -8,9 +8,14 @@
   import { EVERYTHING_PREVIEW_ID } from './theme-preview-selection.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
-  type Props = { workbench: ThemeWorkbenchState; short: boolean };
+  type Props = {
+    workbench: ThemeWorkbenchState;
+    /** The phone's strip has room for a few words; the phone's sheet covers the preview. */
+    place: 'preview' | 'strip' | 'sheet';
+  };
 
-  let { workbench, short }: Props = $props();
+  let { workbench, place }: Props = $props();
+  const short = $derived(place === 'strip');
 
   const report = $derived(workbench.shownChangeReport);
   const placesText = (count: number): string => `${count} ${count === 1 ? 'place' : 'places'}`;
@@ -26,18 +31,28 @@
   </p>
 {:else if workbench.livePreview}
   <p class="preview__stale" data-testid="live-preview" role="status">
-    {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
+    {short
+      ? 'Previewing your value'
+      : place === 'sheet'
+        ? 'Not saved yet. Press Enter or Apply to keep your value.'
+        : 'Previewing your value. Press Enter or Apply to keep it.'}
   </p>
 {:else if workbench.previewIsLastValid}
   <p class="preview__stale" data-testid="stale-preview" role="status">
-    {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
+    {short
+      ? 'Not applied yet'
+      : place === 'sheet'
+        ? 'Not applied yet. Press Enter or Apply to use your value.'
+        : 'Not applied yet. Press Enter or Apply to see your value here.'}
   </p>
 {:else if report !== null}
   <p class="preview__stale" data-testid="change-report" data-places={report.places} role="status">
     {#if report.places > 0}
       {short
         ? `Changed ${placesText(report.places)}`
-        : `Changed ${placesText(report.places)} in the preview, outlined for a moment.`}
+        : place === 'sheet'
+          ? `Changed ${placesText(report.places)}. Close this to see the preview.`
+          : `Changed ${placesText(report.places)} in the preview, outlined for a moment.`}
     {:else}
       {short
         ? 'Not shown in this view'

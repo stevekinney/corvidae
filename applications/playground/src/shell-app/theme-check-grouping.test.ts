@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  clusterByToken,
   describeContexts,
   describeContextsByMode,
   distinctOutcome,
@@ -97,5 +98,44 @@ describe('describeContextsByMode', () => {
     expect(describeContexts(contexts)).toBe('light and dark mode');
     expect(describeContextsByMode(contexts)).toBe('light mode; dark mode, reduced motion');
     expect(describeContextsByMode(['dark/default'])).toBe('dark mode, default motion');
+  });
+});
+
+describe('clusterByToken', () => {
+  const on = (background: string, context: ThemeContextId, foreground = 'text.default') =>
+    finding(context, {
+      id: `${foreground}:${background}:${context}`,
+      message: `${foreground} on ${background}`,
+      tokenPaths: [foreground, background],
+    });
+
+  test('one token too faint on several backgrounds is one entry that names the others', () => {
+    const items = groupAcrossMotion([
+      on('surface.canvas', 'light/default'),
+      on('surface.base', 'light/default'),
+      on('surface.canvas', 'light/default', 'text.muted'),
+      on('surface.raised', 'light/default'),
+    ]);
+    const clusters = clusterByToken(items);
+    expect(
+      clusters.map(({ lead, others }) => [
+        lead.record.message,
+        others.map((other) => other.record.message),
+      ]),
+    ).toEqual([
+      [
+        'text.default on surface.canvas',
+        ['text.default on surface.base', 'text.default on surface.raised'],
+      ],
+      ['text.muted on surface.canvas', []],
+    ]);
+  });
+
+  test('light and dark mode stay apart: each needs its own fix', () => {
+    const items = groupAcrossMotion([
+      on('surface.canvas', 'light/default'),
+      on('surface.canvas', 'dark/default'),
+    ]);
+    expect(clusterByToken(items)).toHaveLength(2);
   });
 });

@@ -450,7 +450,7 @@ describe('the frame applier', () => {
 });
 
 describe('the preview change report', () => {
-  it('compares the entire scene for mixed changes, substitutions, removals, and resets', () => {
+  it('tells a whole theme from one edit, and compares the entire scene for substitutions, removals and resets', () => {
     const before = new Map([
       ['--cinder-radius-md', '4px'],
       ['--cinder-accent-solid', 'red'],
@@ -458,7 +458,7 @@ describe('the preview change report', () => {
     const color = new Map(before).set('--cinder-accent-solid', 'blue');
     expect(previewChange(before, new Map([...before].toReversed()))).toBe('unchanged');
     expect(previewChange(before, color)).toBe('color');
-    expect(previewChange(before, new Map(color).set('--cinder-radius-md', '2px'))).toBe('all');
+    expect(previewChange(before, new Map(color).set('--cinder-radius-md', '2px'))).toBe('theme');
     expect(previewChange(before, new Map([['--cinder-radius-md', '4px']]))).toBe('all');
     expect(
       previewChange(

@@ -254,7 +254,7 @@ export async function proposeContrastFix(
   };
   // The first note is the plain summary shown beside Apply; the rest are the details.
   const notes = [
-    `Makes ${fix.path} ${search.deltaLightness >= 0 ? 'lighter' : 'darker'} in ${context.colorMode} mode so it reads clearly. It keeps its hue, and nothing else changes.${
+    `Makes the color ${search.deltaLightness >= 0 ? 'lighter' : 'darker'} in ${context.colorMode} mode so it reads clearly, and keeps its hue. Tokens that take their value from it follow.${
       fix.mode === 'alias'
         ? ' It is a linked alias, so the fix unlinks it first.'
         : fix.mode === 'recipe'

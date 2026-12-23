@@ -129,8 +129,9 @@
     // the close-X button. The shared helper defers via tick() — onOpen fires
     // in the same effect that first sets renderPanel, before the panel
     // subtree (and the bodyElement binding) has flushed.
-    onOpen: () =>
+    onOpen: ({ focusWasVisible }) =>
       focusDialogBodyUnlessAutofocused({
+        focusWasVisible,
         getOpen: () => open,
         getDialogElement: () => dialogElement,
         getBodyElement: () => bodyElement,
