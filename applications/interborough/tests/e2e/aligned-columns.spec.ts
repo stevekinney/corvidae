@@ -79,7 +79,9 @@ for (const viewport of [DESKTOP, PHONE]) {
     const misses = page.getByTestId('schedule-misses');
     await expect(misses).toBeVisible();
     // Every row's own date; the Now line's time sits at the end of its row.
-    const dates = runs.locator('.cinder-timeline-item__time, .cinder-timeline-item__run time');
+    const dates = runs.locator(
+      '.cinder-timeline-item__header time, .cinder-timeline-item__run time',
+    );
     const edges = await startEdges(dates);
     expect(new Set(edges).size).toBe(1);
   });
@@ -88,10 +90,10 @@ for (const viewport of [DESKTOP, PHONE]) {
 test('a long Run ID keeps its copy button beside it', async ({ page }) => {
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
   await open(page, `/runs/${encodeURIComponent(world.runs.canceled)}`, DESKTOP);
-  const copy = page.getByRole('button', { name: 'Copy Run ID' });
+  const group = page.locator('.cinder-description-list__identifier-group').first();
   const { value, button } = await readBoxes(page, {
-    value: copy.locator('xpath=preceding-sibling::code'),
-    button: copy,
+    value: group.locator('code'),
+    button: group.getByRole('button', { name: 'Copy Run ID' }),
   });
   expect(button.x).toBeGreaterThanOrEqual(value.x + value.width);
   expect(button.y + button.height / 2).toBeLessThan(value.y + value.height);
