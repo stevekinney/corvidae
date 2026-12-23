@@ -239,14 +239,33 @@ function usageFrom(counts: Counts | undefined, sources: unknown): ModelObservati
 }
 
 /**
- * Whether a failed call is known to have failed. A canceled call, a verdict on a response, and an
- * answer with a status or billed usage are known. Anything else, a lost connection or a timeout
- * included, says only that nothing came back, so the call may still have run.
+ * What an `OpenAIConnectionError` says. It sets no `statusCode`, which would make it retryable, so
+ * the endpoint's status is in its detail. Any `reason` but `provider-failure` is the host's
+ * admission refusing the call before it ran, and every `failure` but `uncertain-completion` is an
+ * answer or a request that was never sent.
+ */
+function isKnownConnectionFailure(error: unknown): boolean {
+  const reason = own(error, 'reason');
+  if (reason !== 'provider-failure') return typeof reason === 'string';
+  const failure = own(error, 'failure');
+  if (typeof failure === 'string' && failure !== 'uncertain-completion') return true;
+  return own(own(error, 'detail'), 'statusCode') !== undefined;
+}
+
+/**
+ * Whether a failed call is known to have failed. A canceled call, a verdict on a response, an
+ * answer with a status or billed usage, and a call refused before any request are known. Anything
+ * else, a lost connection or a timeout included, says only that nothing came back, so the call may
+ * still have run.
  */
 function isKnownFailure(error: unknown, canceled: boolean): boolean {
   if (canceled || isProviderContractError(error) || isToolCallParseError(error)) return true;
   if (!(error instanceof ProviderError)) return extractStatusCode(error) !== undefined;
-  return error.statusCode !== undefined || error.usage !== undefined;
+  if (error.statusCode !== undefined || error.usage !== undefined) return true;
+  const name = own(error, 'name');
+  // A plan error is what the endpoint said, or no request at all: a lost connection is never one.
+  if (name === 'OpenAIPlanError') return true;
+  return name === 'OpenAIConnectionError' && isKnownConnectionFailure(error);
 }
 
 /**
