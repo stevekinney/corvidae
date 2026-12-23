@@ -880,7 +880,11 @@
     line-clamp: 2;
     overflow: hidden;
     overflow-wrap: break-word;
-    /* Room inside the clip for a link's focus ring, given back so the words stay where they were. */
+  }
+
+  /* Room inside the clip for a focus ring, given back so the words stay where they were. A title
+     that nothing can focus takes none, so its box ends where its words do. */
+  .cinder-table[data-cinder-fit] .cinder-table__cell-title:is([tabindex], :has(:any-link, button)) {
     padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
     margin: calc(-1 * var(--cinder-space-0-5)) calc(-1 * var(--cinder-space-1-5));
   }

@@ -52,6 +52,21 @@ test('a linked row header leaves room for the whole focus ring inside its clip',
   expect(room.below).toBeGreaterThanOrEqual(2);
 });
 
+test('a row header with nothing to focus keeps its box inside its cell', async ({ page }) => {
+  await open(page, 320);
+  const past = await page
+    .getByTestId('fit-columns')
+    .locator('.cinder-table__cell-title:not([tabindex], :has(a, button))')
+    .evaluateAll((titles) =>
+      titles.map((title) => {
+        const cell = title.closest('th, td')!;
+        return cell.scrollWidth - cell.clientWidth;
+      }),
+    );
+  expect(past.length).toBeGreaterThan(0);
+  expect(Math.max(...past)).toBeLessThanOrEqual(0);
+});
+
 for (const { width, hasTouch, stacked } of [
   { width: 1280, hasTouch: false, stacked: false },
   { width: 1024, hasTouch: false, stacked: false },
