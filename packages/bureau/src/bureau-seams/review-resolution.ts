@@ -20,6 +20,7 @@ import {
   ReviewAlreadyResolvedError,
   ReviewRoundChangedError,
 } from '../bureau-errors';
+import { chatIncarnationFrom } from '../run-contributors';
 import {
   type ActiveRun,
   HumanWaitParkedEvent,
@@ -1115,6 +1116,26 @@ export function createReviewResolution<D extends AgentDefinitions>(
     return provenance === 'verified';
   }
 
+  /**
+   * COR-3235 — whoever decides a review has shaped its run and its chat: their answer, reason or
+   * edited arguments reach the model. Written before anything of theirs does.
+   */
+  async function recordDecider(
+    review: SessionPendingReview,
+    principal: string | undefined,
+    chat: { readonly incarnation?: string | undefined } | undefined,
+  ): Promise<void> {
+    const people = await core.runContributors.changeContribution(principal, review.runId);
+    await core.runContributors.join(review.runId, people);
+    if (chat === undefined) return;
+    await core.runContributors.chats.add(
+      review.sessionId,
+      people,
+      chat.incarnation,
+      chatIncarnationFrom(runtime.sessionStore, review.sessionId),
+    );
+  }
+
   async function resolveReview(
     input: ResolveReviewInput,
     // COR-1579: the human wait of a session run another process holds, derived from durable
@@ -1326,6 +1347,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
       retryAfterCatchUp =
         (await fenceReviewRound(review, input, existingSession?.metadata, !afterCatchUp)) ===
         'retry';
+      if (!retryAfterCatchUp) await recordDecider(review, input.principal, existingSession);
     } catch (error) {
       resolvingReviewIds.delete(review.id);
       throw error;

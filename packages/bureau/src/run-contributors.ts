@@ -322,6 +322,12 @@ export function chatIncarnationFrom(
   };
 }
 
+/** A chat as a run that is about to write in it read it. */
+interface ChatBeforeRun {
+  readonly incarnation?: string | undefined;
+  readonly conversationHistory: { readonly ids: readonly unknown[] };
+}
+
 /**
  * Everyone who shaped each chat (COR-3235). Someone is added before anything of theirs is in the
  * chat's history, and nobody is ever taken off. Every write here rejects when the chat could be left
@@ -352,6 +358,8 @@ interface ChatContributorStore {
   ): Promise<void>;
   /** Everyone who shaped the chat of that incarnation, or that they are not fully known. */
   contributorsOf(chatId: string, incarnation: string): Promise<RunContributors>;
+  /** As {@link contributorsOf}, or `undefined` for a chat that nothing was ever recorded for. */
+  recorded(chatId: string, incarnation: string): Promise<RunContributors | undefined>;
   /** Removes the record with the chat it describes. Never rejects. */
   forget(chatId: string, incarnation: string): Promise<void>;
 }
@@ -471,6 +479,18 @@ export interface RunContributorStore {
   changeContribution(actor: string | undefined, runId: string): Promise<Contribution>;
   /** Removes the record with the run it describes. Never rejects. */
   forget(runId: string): Promise<void>;
+  /**
+   * Puts run `runId` and chat `chatId` on each other's records, before the run's words are saved
+   * there: the run's people join the chat, and the chat's join the run, which is sent what they
+   * wrote. `before` is the chat as read, and one with no words yet is opened, to be sealed once
+   * saved. Rejects when the chat could be left reading as complete without whom it should hold.
+   */
+  joinChat(
+    runId: string,
+    chatId: string,
+    before: ChatBeforeRun | null | undefined,
+    current: ChatIncarnation,
+  ): Promise<void>;
   /**
    * Removes the records of runs that are gone. One is removed only when `exists` has answered no
    * on two passes at least `graceMilliseconds` apart, so no run still being started is taken, it is
@@ -810,6 +830,17 @@ export function createRunContributorStore(
         return NOT_KNOWN;
       }
     },
+    async recorded(chatId, incarnation) {
+      try {
+        const none =
+          !(await behind(chatKeyOf(chatId))) && (await store.get(chatKeyOf(chatId))) === null;
+        if (none) return undefined;
+      } catch (error) {
+        report('Could not read who shaped a chat; it reads as not fully known.', error);
+        return NOT_KNOWN;
+      }
+      return chats.contributorsOf(chatId, incarnation);
+    },
     forget(chatId, incarnation) {
       return changeChat(chatId, async (record) =>
         record === undefined ||
@@ -828,6 +859,16 @@ export function createRunContributorStore(
       return answer.known ? answer.people : undefined;
     },
     contributorsOf,
+    async joinChat(runId, chatId, before, current) {
+      const people = await this.recordedContribution(runId);
+      if (before === null || before === undefined || before.conversationHistory.ids.length === 0) {
+        await chats.open(chatId, people, current);
+        return;
+      }
+      await chats.add(chatId, people, before.incarnation, current);
+      const written = await chats.contributorsOf(chatId, before.incarnation ?? '');
+      await this.join(runId, written.known ? written.people : undefined);
+    },
     begin(runId, people, parentRunId) {
       // Read before the first await: the caller owns it.
       const own = people === undefined || people instanceof Promise ? people : [...people];

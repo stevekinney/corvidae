@@ -265,6 +265,7 @@ import {
   type RunContributors,
 } from './run-contributors';
 import { createAgentContributors } from './run-definition-contributors';
+import { earlierAttemptsContribution, startedByAnotherRun } from './run-earlier-words';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -5019,7 +5020,16 @@ async function constructBureau<const D extends AgentDefinitions>(
       trackSubordinateRun,
       fileAgents,
       // COR-3422 — who shaped each run dispatched here.
-      contributors: { store: runContributors, ofAgent: agentContributors },
+      contributors: {
+        store: runContributors,
+        ofAgent: agentContributors,
+        ofEarlierAttempts: (goalRunId, attemptIndex) =>
+          earlierAttemptsContribution(
+            { records: runContributors, sessions: runtime.sessionStore },
+            goalRunId,
+            attemptIndex,
+          ),
+      },
       // COR-1577 — `requestHumanInput` for a durable `bureau.run()` run.
       humanInput: runtime.durable !== undefined ? options.humanInput : false,
       decideToolFor: (owner, offered) =>
@@ -5594,34 +5604,43 @@ async function constructBureau<const D extends AgentDefinitions>(
     });
 
   /**
-   * COR-3235 — the chat whose history run `runId`'s requests carry: `'none'` for a run Bureau knows
-   * to have none, and `'unknown'` for one it cannot place, which is never the same answer.
+   * COR-3235 — the chat whose history run `runId`'s requests carry, or `undefined` when none can be
+   * named for it, which is not the same as its having none: see {@link hasNoEarlierWords}.
    */
   async function chatOfRun(
     runId: string,
-  ): Promise<
-    { readonly id: string; readonly incarnation: string | undefined } | 'none' | 'unknown'
-  > {
+  ): Promise<{ readonly id: string; readonly incarnation: string | undefined } | undefined> {
     const run = store.getRun(runId);
     const live = run === undefined ? '' : getRunSessionIdentifier(run);
     const record = await tasks.record(runId);
     const id = live === '' ? record?.contextId : live;
-    if (id === undefined || id === '') {
-      return run === undefined && record === undefined ? 'unknown' : 'none';
-    }
+    if (id === undefined || id === '') return undefined;
     const incarnation = record?.contextId === id ? record.incarnation : '';
     return { id, incarnation: incarnation === '' ? undefined : incarnation };
+  }
+
+  /**
+   * COR-3235 — whether Bureau can show that no chat's history reaches run `runId`: it keeps no
+   * history at all, or another run or a goal started this one, whose record took what it was sent.
+   */
+  async function hasNoEarlierWords(runId: string): Promise<boolean> {
+    if (runtime.sessionStore === undefined) return true;
+    const record = await tasks.record(runId);
+    if (record?.origin !== undefined) return startedByAnotherRun(record.origin);
+    // A run another started is a task only once its start committed; its claim says so before.
+    const claim = await runtime.loadCatalogRunRecoveryRecord(runId);
+    return claim.status === 'found' && startedByAnotherRun(claim.record.taskOrigin);
   }
 
   async function contributorsOfContext(runId: string): Promise<RunContributors> {
     try {
       const chat = await chatOfRun(runId);
-      if (chat === 'unknown') return { known: false };
-      if (chat === 'none') return { known: true, people: [] };
-      const session = await runtime.sessionStore?.load(chat.id);
-      // A chat not saved yet holds only this run's words. One that was is gone or another now.
-      if (session === undefined) {
-        return chat.incarnation === undefined ? { known: true, people: [] } : { known: false };
+      const session = chat === undefined ? undefined : await runtime.sessionStore?.load(chat.id);
+      // A chat that was saved and is gone is not the absence of one.
+      if (chat === undefined || session === undefined) {
+        return chat?.incarnation === undefined && (await hasNoEarlierWords(runId))
+          ? { known: true, people: [] }
+          : { known: false };
       }
       if (chat.incarnation !== undefined && chat.incarnation !== session.incarnation) {
         return { known: false };
@@ -5641,7 +5660,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   /** COR-3235 — adds `people`, who changed run `runId`, to its chat, when it has one. */
   async function addToChatOfRun(runId: string, people: Contribution): Promise<void> {
     const chat = await chatOfRun(runId);
-    if (typeof chat === 'string') return;
+    if (chat === undefined) return;
     await runContributors.chats.add(chat.id, people, chat.incarnation, incarnationOfChat(chat.id));
   }
 
@@ -6383,14 +6402,15 @@ async function constructBureau<const D extends AgentDefinitions>(
     // COR-3422 — who shaped the fire, before its services are handed to the engine.
     const fired = fire.definitions;
     if (fired !== undefined) {
+      // A fire by hand holds who asked already (`runNow`); with nobody there, nobody can name them.
+      const pressed = fired.manual ? await runContributors.contributorsOf(fire.runId) : undefined;
       const shaped = async () => {
-        // A person who started it by hand is not told here, so nobody can name everyone.
-        const schedule = fired.manual
-          ? undefined
-          : await runContributors.editorContribution(
-              [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
-              fire.runId,
-            );
+        if (pressed !== undefined && !(pressed.known && pressed.people.length > 0))
+          return undefined;
+        const schedule = await runContributors.editorContribution(
+          [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
+          fire.runId,
+        );
         return combineContributions(schedule, await agentContributors(fired.agent, fire.runId));
       };
       // A read that fails records the fire as not fully known and changes nothing else about it.
@@ -6410,11 +6430,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     // COR-3235 — the fire's people join its chat before its first step is saved there.
     if (runtime.sessionStore !== undefined) {
       const chat = await runtime.sessionStore.load(fire.sessionId);
-      const people = await runContributors.recordedContribution(fire.runId);
-      const current = incarnationOfChat(fire.sessionId);
-      await ((chat?.conversationHistory.ids.length ?? 0) > 0
-        ? runContributors.chats.add(fire.sessionId, people, chat?.incarnation, current)
-        : runContributors.chats.open(fire.sessionId, people, current));
+      await runContributors.joinChat(
+        fire.runId,
+        fire.sessionId,
+        chat,
+        incarnationOfChat(fire.sessionId),
+      );
     }
     await registerScheduledFireReviews(fire, services);
   });

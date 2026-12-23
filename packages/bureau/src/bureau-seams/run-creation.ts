@@ -859,11 +859,8 @@ export function createRunCreation<D extends AgentDefinitions>(
   }> {
     const chatHadWords = hasWords(beforeSave);
     if (runtime.sessionStore !== undefined) {
-      const people = await core.runContributors.recordedContribution(runId);
       const current = chatIncarnationFrom(runtime.sessionStore, sessionId);
-      await (chatHadWords
-        ? core.runContributors.chats.add(sessionId, people, beforeSave?.incarnation, current)
-        : core.runContributors.chats.open(sessionId, people, current));
+      await core.runContributors.joinChat(runId, sessionId, beforeSave, current);
     }
     // Whether the save made the chat's first words, so this start seals the record it opened.
     let madeFirstWords = false;

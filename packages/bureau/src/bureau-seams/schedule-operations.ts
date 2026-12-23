@@ -89,6 +89,7 @@ import { startScheduleTick } from '../schedule-tick';
 import { toScheduleSpec } from '../schedule-spec';
 import { unopenableNewSessionIdentifierReason } from '../reserved-identifiers';
 import type { EngineScheduleRecords } from '../schedules/engine-schedules';
+import { notingPressedRun } from '../schedule-hand-run';
 import type { AgentExecutionDriver, AgentExecutionSchedules } from '../weft-execution-driver';
 
 /** The callables schedule operations reads from elsewhere in `constructBureau`. */
@@ -1070,11 +1071,20 @@ export function createScheduleOperations<D extends AgentDefinitions>(
 
   async function runScheduleNow(
     scheduleId: string,
+    pressed: { readonly actor?: ScheduleActor | undefined } = {},
   ): Promise<import('@lostgradient/weft').ScheduleTriggerResult | undefined> {
-    if (!runtime.durable) return undefined;
+    const engine = runtime.durable?.engine;
+    if (engine === undefined) return undefined;
     refuseWorkflowSchedule(scheduleId);
     await refuseUnstartableWorkflowSchedule(scheduleId);
-    return runtime.durable.engine.triggerSchedule(scheduleId);
+    const press = () => engine.triggerSchedule(scheduleId);
+    const principal = pressed.actor?.principal;
+    if (principal === undefined) return press();
+    // COR-3235 — whoever asked is on the run's record before it goes, or with it while queued.
+    return notingPressedRun((runId) => {
+      const who = core.runContributors.changeContribution(principal, runId);
+      void core.runContributors.begin(runId, who);
+    }, press);
   }
 
   /**
