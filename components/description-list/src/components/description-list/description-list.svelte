@@ -26,6 +26,7 @@
     variant = 'default',
     stack = false,
     sideBySide = false,
+    density = 'comfortable',
     framed = false,
     class: className,
     actions,
@@ -191,6 +192,7 @@
   data-cinder-variant={variant}
   data-cinder-stacked={stack || undefined}
   data-cinder-side-by-side={(sideBySide && !stack) || undefined}
+  data-cinder-density={density}
   data-cinder-framed={framed || undefined}
   data-cinder-phone={(sideBySide && !stack && phoneViewport.current) || undefined}
 >

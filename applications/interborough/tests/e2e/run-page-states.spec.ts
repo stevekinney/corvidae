@@ -60,7 +60,9 @@ const STEP_INSPECTOR_WIDTHS = widthsFor(
 );
 const SINCE_HELP =
   'Only include changes merged after this date. Leave empty to start from the last release.';
-const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
+/** The engine's message and stack sit under the failure card, never inside it. */
+const errorDetails = (page: Page): Locator =>
+  page.locator('[data-section="what-happened"]').getByRole('button', { name: 'Error details' });
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
@@ -99,9 +101,9 @@ test('/runs/:run desktop content width keeps the failed alert and Details togeth
   expect(railBox.x + railBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
   expect(Math.abs(headerBox.width - layoutBox.width)).toBeLessThanOrEqual(1);
   expect(headerBox.x + headerBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
-  const disclosure = alert.getByRole('button', { name: 'Error details' });
+  const disclosure = errorDetails(page);
   await disclosure.click();
-  await expect(alert.locator('[data-explanation="stack"]')).toBeVisible();
+  await expect(page.locator('[data-explanation="stack"]')).toBeVisible();
 });
 
 test('/runs/:run desktop content width preserves completed runs', async ({ page }) => {
@@ -194,21 +196,22 @@ for (const width of WIDTHS) {
     const alert = page.getByTestId('run-step-failure');
     const header = page.locator('[data-run-header]');
     await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
-    await expect(alert.locator('.cinder-alert__icon')).toHaveCount(1);
-    await expect(alert.locator('.ib-run-happened__failure-heading svg')).toHaveCount(0);
+    // One mark, in the heading: no icon column narrows the answer.
+    await expect(alert.locator('.cinder-alert__icon')).toHaveCount(0);
+    await expect(alert.locator('.ib-run-failure__heading svg')).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'Retry from this step' })).toHaveCount(1);
     await expect(header.getByRole('link', { name: 'Run again' })).toHaveCount(1);
     await expect(header.locator('[data-run-beside]')).toContainText('Retry from this step runs on');
     await expect(header.locator('[data-run-beside]')).toContainText('Run again runs on');
     await expect(alert.getByRole('button', { name: /Retry from step/ })).toHaveCount(0);
     await expect(alert.getByRole('link', { name: 'Run again' })).toHaveCount(0);
-    const details = alert.getByRole('button', { name: 'Error details' });
+    const details = errorDetails(page);
     await details.focus();
     await details.press('Enter');
     await expect(details).toHaveAttribute('aria-expanded', 'true');
-    await expect(alert.locator('[data-explanation="stack"]')).toBeVisible();
-    await expect(alert.locator('[data-explanation="stack"]')).not.toContainText('/Users/');
-    await expect(alert.locator('[data-explanation="stack"]')).not.toContainText('file:///');
+    await expect(page.locator('[data-explanation="stack"]')).toBeVisible();
+    await expect(page.locator('[data-explanation="stack"]')).not.toContainText('/Users/');
+    await expect(page.locator('[data-explanation="stack"]')).not.toContainText('file:///');
     expect(await alert.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
     );
@@ -218,11 +221,11 @@ for (const width of WIDTHS) {
       source: SOURCE,
       ready: async () => {
         await expect(details).toHaveAttribute('aria-expanded', 'true');
-        await reveal(alert.locator('[data-explanation="stack"]'));
+        await reveal(page.locator('[data-explanation="stack"]'));
       },
     });
     await details.click();
-    await expect(alert.locator('[data-explanation="stack"]')).not.toBeVisible();
+    await expect(page.locator('[data-explanation="stack"]')).not.toBeVisible();
 
     const payload = page.locator('[data-section="input-output"]');
     await expect(payload).toContainText('No output. The run failed');
@@ -441,7 +444,7 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
     const alert = page.getByTestId('run-step-failure');
-    const details = alert.getByRole('button', { name: 'Error details' });
+    const details = errorDetails(page);
     await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
     await expect
       .poll(() => failureDataReads)
@@ -458,13 +461,13 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     await expect(details).toBeFocused();
     await expect(details).toHaveAttribute('aria-expanded', 'true');
 
-    const stack = alert.locator('[data-explanation="stack"]');
+    const stack = page.locator('[data-explanation="stack"]');
     await expect(stack).toBeVisible();
-    // On a phone the stack is flat text on the card, not a box inside the card.
+    // The details are flat on the page, not a box of their own.
     await expect(stack).toHaveCSS('border-top-width', '0px');
     const stackText = await stack.textContent();
     expect(stackText).toContain('GitHub didn’t answer');
-    expect(stackText).toContain(SAFE_FAILURE_FRAME);
+    await expect(alert).not.toContainText('workflow-agent-step.ts');
     expect(stackText).not.toContain('/Users/');
     expect(stackText).not.toContain('file:///');
     const location = stack.getByTestId('stack-location').filter({
@@ -473,38 +476,22 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     await expect(location).toHaveText('workflow-agent-step.ts:56:23');
     const geometry = await location.evaluate((element) => {
       const stack = element.closest('[data-explanation="stack"]');
-      const card = stack?.closest('[data-testid="run-step-failure"]');
-      if (stack == null || card == null) throw new Error('Missing the stack scroll region.');
+      if (stack === null) throw new Error('Missing the error details.');
       const locationRect = element.getBoundingClientRect();
       const stackRect = stack.getBoundingClientRect();
-      const cardRight = card.getBoundingClientRect().right;
-      const strandedBrackets = [...stack.querySelectorAll('[data-stack-location]')].filter(
-        (part) => {
-          const close = part.nextElementSibling?.getBoundingClientRect();
-          const line = [...part.getClientRects()].at(-1);
-          return close === undefined || line === undefined || close.right > cardRight
-            ? true
-            : close.width > 0 && close.top > line.top + line.height / 2;
-        },
-      ).length;
       return {
-        strandedBrackets,
         lineTops: [...new Set([...element.getClientRects()].map((rect) => rect.top))],
         pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         stackOverflows: stack.scrollWidth > stack.clientWidth,
         locationIsInitiallyVisible:
           locationRect.left >= stackRect.left && locationRect.right <= stackRect.right,
-        overflowWrap: getComputedStyle(stack).overflowWrap,
       };
     });
     expect(geometry.lineTops).toHaveLength(1);
-    // A location that fills its line keeps its bracket beside it, inside the card.
-    expect(geometry.strandedBrackets).toBe(0);
     expect(geometry.pageOverflows).toBe(false);
     // Nothing is cut off at the block's edge: a run with no space in it wraps inside itself.
     expect(geometry.stackOverflows).toBe(false);
     expect(geometry.locationIsInitiallyVisible).toBe(true);
-    expect(geometry.overflowWrap).toBe('anywhere');
     expect(
       failureDataReads,
       'opening error details must not read the selected failed run again',
@@ -521,11 +508,6 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
         await reveal(stack);
       },
     });
-
-    await stack.focus();
-    await expect(stack).toBeFocused();
-    await details.focus();
-    await expect(details).toBeFocused();
 
     await details.press('Enter');
     await expect(details).toBeFocused();

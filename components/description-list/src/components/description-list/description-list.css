@@ -125,6 +125,12 @@
     }
   }
 
+  /* `compact` reads a few short facts as neighbouring lines, not as rows of their own. */
+  .cinder-description-list[data-cinder-variant='two-column'][data-cinder-density='compact']
+    .cinder-description-list__row {
+    padding-block: var(--cinder-space-0-5);
+  }
+
   /* `sideBySide` keeps each term and its value on one line however narrow the list is: on a phone
    * the term column is as wide as the longest term, and a row that would stack keeps its two cells.
    * The list is its own container, which cannot restyle itself, so the phone form is the

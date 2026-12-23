@@ -193,6 +193,12 @@ export type DescriptionListProps = Omit<HTMLAttributes<HTMLDListElement>, 'class
    */
   sideBySide?: boolean;
   /**
+   * How close the rows sit. `compact` draws the `two-column` rows a line apart, for a few short
+   * facts read together inside a card or a sentence's flow. Has no effect on any other variant.
+   * @default 'comfortable'
+   */
+  density?: 'comfortable' | 'compact';
+  /**
    * Keeps the tinted, rounded frame around the `fields` variant. The variant is flat by default, so
    * a record inside a pane or a card never draws a box inside a box; set this where the list stands
    * alone on the page canvas. While the list is narrower than 700px of its own width the frame takes
