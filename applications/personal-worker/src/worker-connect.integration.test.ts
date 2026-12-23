@@ -378,6 +378,27 @@ const killedAtTheAnswer = await scenario(async () => {
 test('a process killed as the issuer answers leaves no sign-out claiming a revocation', () =>
   rethrow(killedAtTheAnswer));
 
+const killedRemovingTheKey = await scenario(async () => {
+  const server = await createServer();
+  const silent: number[] = [];
+  for (let write = 1; ; write += 1) {
+    const worker = await installation(server);
+    expect(await worker.code(connectOpenai, { key: API_KEY })).toBe(0);
+    const interrupted = await worker.run(disconnect('openai'), { dieAfter: write });
+    if (!interrupted.killed) {
+      expect(write).toBeGreaterThan(1);
+      break;
+    }
+    const next = await worker.run(disconnect('openai'));
+    // Whether this run or the next says it, the person learns that the key still works.
+    if (!`${interrupted.output}${next.output}`.includes('still works')) silent.push(write);
+  }
+  expect(silent).toEqual([]);
+});
+
+test('an API key removal killed after any of its writes is still told', () =>
+  rethrow(killedRemovingTheKey));
+
 /**
  * The shipped command disconnecting into a pipe whose reader has gone. The home is arranged so that
  * it has nothing to send: the shipped command cannot be pointed at the fake issuer.
@@ -411,7 +432,10 @@ async function disconnectIntoClosedPipe(
   const connected = await run(arrange === 'an API key' ? connectOpenai : connectChatgpt);
   expect(connected.code).toBe(0);
   if (arrange === 'a mark') {
+    // A replaced sign-in the provider will not revoke, which leaves the mark.
+    world.issuer.state.onRevocation = () => new Response('', { status: 503 });
     await run(connectChatgpt);
+    world.issuer.state.onRevocation = undefined;
     await run(disconnect('chatgpt'), () => Promise.reject(new Error('closed')));
   } else if (arrange === 'an unreadable home')
     writeFileSync(join(home, 'model-connections', 'secrets', 'worker-connection-key'), '');
@@ -453,7 +477,7 @@ async function disconnectIntoClosedPipe(
     'an unreadable home':
       'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings. The next disconnect reports it again.',
     'an API key':
-      'openai: removed here. Any key this home held still works until it is revoked at the provider.',
+      'openai: removed here. Any key this home held still works until it is revoked at the provider. The next disconnect --provider openai reports it again.',
   }[arrange];
   // With standard error in the same pipe there is nobody to tell, and only the exit code is left.
   expect(errors).toBe(
@@ -463,7 +487,7 @@ async function disconnectIntoClosedPipe(
   );
   expect(code).toBe(3);
   const again = await run(disconnect(provider));
-  expect(again.code).toBe(arrange === 'an API key' ? 5 : 4);
+  expect(again.code).toBe(arrange === 'an API key' ? 0 : 4);
 }
 
 const closedPipeAfterAMark = await scenario(() => disconnectIntoClosedPipe('a mark'));
@@ -480,7 +504,7 @@ test('a removal whose report goes to a closed pipe is reported again', () =>
 
 const closedPipeAfterAKey = await scenario(() => disconnectIntoClosedPipe('an API key'));
 
-test('an API key removed with no one to tell is said to still work, and nothing is promised', () =>
+test('an API key removed with no one to tell is said to still work, and reported again', () =>
   rethrow(closedPipeAfterAKey));
 
 const closedPipeForBoth = await scenario(() => disconnectIntoClosedPipe('an API key', '2>&1'));
