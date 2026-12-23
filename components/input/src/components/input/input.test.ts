@@ -212,9 +212,7 @@ describe('Input rendering', () => {
     expect(addonCode?.classList.contains('my-addon-code')).toBe(true);
   });
 
-  test('standalone FormField presentation is included by the Input sidecar', async () => {
-    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
-
+  test('a labelled Input renders the FormField parts', () => {
     const { container } = render(Input, {
       props: {
         id: 'styled-field',

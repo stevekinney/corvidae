@@ -61,16 +61,35 @@ const tokensCss = loadCss(import.meta.resolve('@lostgradient/tokens/tokens-base.
 const colorPickerCss = loadCss(
   '../../../../color-picker/src/components/color-picker/color-picker.css',
 );
+const colorPickerSource = loadCss(
+  '../../../../color-picker/src/components/color-picker/color-picker.svelte',
+);
+const colorPickerControlsSource = loadCss(
+  '../../../../color-picker/src/components/color-picker/color-picker-controls.svelte',
+);
 const colorFieldCss = loadCss('../../../../color-field/src/components/color-field/color-field.css');
 const inputCss = loadCss('../../../../input/src/components/input/input.css');
 
+/** A format row's resting face, held at one class so CopyButton's hover and press states win. */
+const FORMAT_ROW = ':where(.cinder-color-picker) .cinder-color-picker__format';
+
 test('format controls keep their intended styling after copy-button styles load', () => {
-  expect(colorPickerCss).toContain('.cinder-color-picker .cinder-color-picker__format');
+  // At equal specificity the later stylesheet wins. CopyButton's arrives with the controls, so the
+  // picker's own must be the last thing it imports.
+  expect(colorPickerControlsSource).toContain('/components/copy-button/');
+  const imports = [
+    ...colorPickerSource.matchAll(
+      /^\s*(?:import|\} from) .*?'([^']+)';$|^\s*(?:import|\} from) '([^']+)';$/gm,
+    ),
+  ].map((match) => match[1] ?? match[2]);
+  expect(imports).toContain('./color-picker-controls.svelte');
+  expect(imports.at(-1)).toBe('./color-picker.css');
+  expect(colorPickerCss).toContain(`${FORMAT_ROW} {`);
 });
 
 test('format controls are at least 24 CSS px tall (WCAG 2.5.8 target size)', () => {
   let minimum: string | undefined;
-  parse(colorPickerCss).walkRules('.cinder-color-picker .cinder-color-picker__format', (rule) => {
+  parse(colorPickerCss).walkRules(FORMAT_ROW, (rule) => {
     rule.walkDecls('min-block-size', (declaration) => {
       minimum = declaration.value;
     });
@@ -198,10 +217,7 @@ describe('color field swatch trigger', () => {
 
 describe('color picker text hierarchy', () => {
   test('readouts are 13px body text in the default colour, with only the format label muted', () => {
-    for (const selector of [
-      '.cinder-color-picker .cinder-color-picker__format',
-      '.cinder-color-picker__hex-value',
-    ]) {
+    for (const selector of [FORMAT_ROW, '.cinder-color-picker__hex-value']) {
       expect(ruleDeclarationValue(colorPickerCss, selector, 'color')).toBe(
         'var(--cinder-text-default)',
       );
@@ -291,13 +307,7 @@ test('the hue and alpha rails have a 24px grab area around the 12px rail', () =>
 });
 
 test('the copy icon sits on the first line of a readout that wraps', () => {
-  expect(
-    ruleDeclarationValue(
-      colorPickerCss,
-      '.cinder-color-picker .cinder-color-picker__format',
-      'align-items',
-    ),
-  ).toBe('flex-start');
+  expect(ruleDeclarationValue(colorPickerCss, FORMAT_ROW, 'align-items')).toBe('flex-start');
 });
 
 test('the colour field swatch answers a pointer and a press', () => {

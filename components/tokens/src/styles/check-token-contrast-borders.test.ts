@@ -391,7 +391,6 @@ describe('field edges (COR-1814)', () => {
     input: cinderSource('components/input/input.css'),
     select: cinderSource('components/select/native-select.css'),
     combobox: cinderSource('components/combobox/combobox.css'),
-    multiSelect: cinderSource('components/multi-select/multi-select.css'),
     textarea: cinderSource('components/textarea/textarea.css'),
     inputFrame: foundationSource('styles/components/_input-frame.css'),
   } as const;
@@ -410,6 +409,16 @@ describe('field edges (COR-1814)', () => {
       );
     });
   }
+
+  it('multiSelect takes its edge from the input frame and colors it with --cinder-control-border', async () => {
+    // Its unchecked option boxes have an edge of their own, so this reads the trigger's own rule.
+    const css = await read(cinderSource('components/multi-select/multi-select.css'));
+    const trigger = /\n  \.cinder-multi-select__trigger \{([^}]*)\}/.exec(css)?.[1];
+    expect(trigger).toContain('border-color: var(--cinder-control-border);');
+    expect(await read(cinderSource('components/multi-select/multi-select.svelte'))).toContain(
+      'class="cinder-_input-frame cinder-multi-select__trigger"',
+    );
+  });
 
   for (const name of ['input', 'select', 'combobox', 'textarea'] as const) {
     it(`${name} draws its hover edge with --cinder-control-border-hover`, async () => {
