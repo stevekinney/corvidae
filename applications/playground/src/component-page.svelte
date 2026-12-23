@@ -26,6 +26,7 @@
   import Maximize from '@lucide/svelte/icons/maximize-2';
   import Minimize from '@lucide/svelte/icons/minimize-2';
   import Moon from '@lucide/svelte/icons/moon';
+  import Plug from '@lucide/svelte/icons/plug';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import SwatchBook from '@lucide/svelte/icons/swatch-book';
   import Sun from '@lucide/svelte/icons/sun';
@@ -36,7 +37,7 @@
   import ChatPreview from './shell-app/chat-preview.svelte';
   import ComponentSearch from './shell-app/component-search.svelte';
   import { componentLabel, humanizeComponentName } from './shell-app/humanize.ts';
-  import type { ComponentCategory } from './native-document-data.ts';
+  import type { ComponentCategory, ProseContent } from './native-document-data.ts';
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
   import { persistScrollPosition, revealCurrentLink } from './shell-app/sidebar-scroll.ts';
   import { createEventSource } from './shell-app/event-source.svelte.ts';
@@ -143,8 +144,8 @@
      * sidebar, same theme control.
      */
     landing?: Snippet | undefined;
-    /** The guide's rendered Markdown, shown in the prose column under its own title. */
-    readmeHtml?: string | undefined;
+    /** A page written in Markdown (the guide, the MCP server page), shown in the prose column. */
+    prose?: ProseContent | undefined;
     /** Extra top-bar actions, e.g. the landing page's colour-token trigger. */
     toolbarActions?: Snippet;
     /** Page-level overlays rendered inside the shell wrapper. */
@@ -173,7 +174,7 @@
     sidebarCategories = [],
     overviewComponent,
     landing,
-    readmeHtml,
+    prose,
     toolbarActions,
     overlays,
     onThemeChange,
@@ -1017,22 +1018,20 @@
 
       {#if landing !== undefined}
         {@render landing()}
-      {:else if readmeHtml !== undefined}
-        <!-- The guide: Markdown in the prose column, same chrome as every
-             component page. No index or preview pane, because there is no
-             component to describe or mount. -->
+      {:else if prose !== undefined}
+        <!-- The guide and the MCP server page: Markdown in the prose column, same
+             chrome as every component page. No index or preview pane, because there
+             is no component to describe or mount. -->
         <div class="dx-hero">
           <div class="dx__inner">
-            <h1 id="guide-title">Guide</h1>
-            <p class="dx-hero__lede">
-              Install Cinder, load its styles, and import the components you need.
-            </p>
+            <h1 id="prose-title">{prose.title}</h1>
+            <p class="dx-hero__lede">{prose.lede}</p>
           </div>
         </div>
 
         <div class="dx__inner">
           <main class="dx-content dx-content--guide">
-            <div class="dx-prose readme-content">{@html readmeHtml}</div>
+            {@render markdownProse(prose)}
           </main>
         </div>
       {:else if documentationError !== null}
@@ -1453,34 +1452,13 @@
               <!-- -- Overview -- -->
               <section id="overview" class="dx-section">
                 <h2 class="dx-section__title">Overview</h2>
-                {#snippet readmeBody()}
-                  <div class="dx-prose readme-content">
-                    {#each splitReadmeHtml(documentation.readme.html) as segment, i (i)}
-                      {#if segment.type === 'html'}
-                        {@html segment.content}
-                      {:else}
-                        {@const block = documentation.readme.codeBlocks[segment.index]}
-                        {#if block !== undefined}
-                          <StaticCodeBlock
-                            code={block.value}
-                            language={block.language ?? 'plaintext'}
-                            highlightedHtml={segment.fallbackHtml}
-                            copyable
-                          />
-                        {:else}
-                          <div class="readme-pre-fallback">{@html segment.fallbackHtml}</div>
-                        {/if}
-                      {/if}
-                    {/each}
-                  </div>
-                {/snippet}
                 {#if overviewStage !== undefined}
                   <div class="dx-reference" role="region" aria-label="Reference usage">
                     <p class="dx-reference__label">Reference usage</p>
-                    {@render readmeBody()}
+                    {@render markdownProse(documentation.readme)}
                   </div>
                 {:else}
-                  {@render readmeBody()}
+                  {@render markdownProse(documentation.readme)}
                 {/if}
                 {#if overviewStage !== undefined}
                   <div class="dx-stage">
@@ -1966,13 +1944,23 @@
         <!-- The dock stays pinned to the bottom of the scrolling column, so the
              theme builder and the page controls never scroll out of reach. -->
         <div class="dx-nav__dock">
-          <!-- A document navigation, not a client-side route: the theme builder is its own
-             document and bundle, so a documentation page imports none of it, and the browser
-             holds its first paint for the builder's stylesheet. -->
-          <a class="dx-nav__action" href="/theme-builder" data-velveteen-reload>
-            <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
-            <span class="dx-nav__action-label">Theme builder</span>
-          </a>
+          <div class="dx-nav__actions">
+            <!-- A document navigation, not a client-side route: the theme builder is its own
+               document and bundle, so a documentation page imports none of it, and the browser
+               holds its first paint for the builder's stylesheet. -->
+            <a class="dx-nav__action" href="/theme-builder" data-velveteen-reload>
+              <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span class="dx-nav__action-label">Theme builder</span>
+            </a>
+            <a
+              class="dx-nav__action dx-nav__action--secondary"
+              href="/mcp-server"
+              aria-current={prose?.path === '/mcp-server' ? 'page' : undefined}
+            >
+              <Plug size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span class="dx-nav__action-label">MCP server</span>
+            </a>
+          </div>
           <!-- The two page actions live here, not in a top bar. The band they
              came from restated the sidebar brand, the hero eyebrow, and the
              page `<h1>` — three duplications and one row of chrome for two
@@ -2014,6 +2002,28 @@
     {/if}
   </div>
 {/if}
+
+{#snippet markdownProse({ html, codeBlocks }: Pick<ProseContent, 'html' | 'codeBlocks'>)}
+  <div class="dx-prose readme-content">
+    {#each splitReadmeHtml(html) as segment, i (i)}
+      {#if segment.type === 'html'}
+        {@html segment.content}
+      {:else}
+        {@const block = codeBlocks[segment.index]}
+        {#if block !== undefined}
+          <StaticCodeBlock
+            code={block.value}
+            language={block.language ?? 'plaintext'}
+            highlightedHtml={segment.fallbackHtml}
+            copyable
+          />
+        {:else}
+          <div class="readme-pre-fallback">{@html segment.fallbackHtml}</div>
+        {/if}
+      {/if}
+    {/each}
+  </div>
+{/snippet}
 
 {#snippet navigationLink(name: string, isChild: boolean)}
   <a
@@ -2170,16 +2180,24 @@
     background: var(--cinder-surface-raised);
   }
 
+  .dx-nav__actions {
+    padding-block: var(--cinder-space-1);
+    border-block-start: 1px solid var(--cinder-border-muted);
+  }
+
   .dx-nav__action {
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-3) var(--cinder-space-5);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    padding: var(--cinder-space-2) var(--cinder-space-5);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
     text-decoration: none;
+  }
+  .dx-nav__action[aria-current='page'] {
+    color: var(--cinder-accent-text);
+    font-weight: var(--cinder-font-semibold);
   }
   /* A long label wraps beside the icon; it never squeezes the icon. */
   .dx-nav__action :global(svg) {
@@ -2360,12 +2378,23 @@
       container-type: inline-size;
     }
 
+    .dx-nav__actions {
+      display: flex;
+      align-items: center;
+      gap: min(12px, var(--cinder-space-3));
+      padding: 0;
+      border-block-start: 0;
+    }
+
     .dx-nav__action {
       position: relative;
       flex: none;
       justify-content: center;
       padding: var(--cinder-space-2);
-      border-block-start: 0;
+    }
+    /* Color marks the current page here: a heavier label would crowd the page controls. */
+    .dx-nav__action[aria-current='page'] {
+      font-weight: var(--cinder-font-medium);
     }
 
     .dx-nav__action::after {
@@ -2396,6 +2425,17 @@
     }
 
     @container (min-width: 17rem) {
+      .dx-nav__action:not(.dx-nav__action--secondary) .dx-nav__action-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+      }
+    }
+
+    /* The second label shows once the row has room for both beside the page controls. */
+    @container (min-width: 21.5rem) {
       .dx-nav__action-label {
         position: static;
         width: auto;
@@ -2888,6 +2928,8 @@
    * viewport (axe `scrollable-region-focusable`, on plaintext README blocks at 390px). */
   .readme-content :global(.cinder-code-block pre) {
     margin-block-end: 0;
+    /* Under the block's own language row, as it spaces a highlighted sample. */
+    padding-block-start: var(--cinder-space-2);
     overflow-x: visible;
     border: 0;
     border-radius: 0;
@@ -2898,6 +2940,10 @@
     .readme-content :global(pre code) {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+    }
+    /* A CodeBlock sizes its <pre> to its longest line, which would leave nothing to wrap. */
+    .readme-content :global(.cinder-code-block pre) {
+      width: auto;
     }
     .readme-content :global(:is(th, td)) {
       padding-inline: var(--cinder-space-2);

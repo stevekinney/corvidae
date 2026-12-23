@@ -20,6 +20,7 @@ test('the component navigation stays within reach at the bottom edge', async ({ 
   await page.goto('/page/action-row');
   const navigation = page.getByRole('navigation', { name: 'Components' });
   await expect(navigation.getByRole('link', { name: 'Theme builder' })).toBeInViewport();
+  await expect(navigation.getByRole('link', { name: 'MCP server' })).toBeInViewport();
   await expect(navigation.getByRole('button', { name: /search/i })).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(navigation).toBeInViewport({ ratio: 1 });
@@ -183,7 +184,7 @@ test('wide documentation keeps paragraphs readable and code samples use the avai
 
 test('wide documentation sets no prose line longer than 75 characters', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 900 });
-  for (const path of ['/guide', '/page/button']) {
+  for (const path of ['/guide', '/mcp-server', '/page/button']) {
     await page.goto(path);
     const longest = await page.evaluate(() => {
       let found = { characters: 0, text: '' };

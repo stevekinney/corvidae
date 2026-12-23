@@ -33,6 +33,7 @@ for (const viewport of viewports) {
 
     for (const [label, path] of [
       ['the guide', '/guide'],
+      ['the MCP server page', '/mcp-server'],
       ['Action Row', '/page/action-row'],
     ] as const) {
       test(`${label} has an unframed canvas with no body inset`, async ({ page }) => {
@@ -224,4 +225,28 @@ test.describe('import control at phone width', () => {
     expect(geometry.copyInsideControl).toBe(true);
     expect(geometry.pageScrollWidth).toBeLessThanOrEqual(geometry.viewportWidth);
   });
+});
+
+test.describe('the MCP server link in the navigation', () => {
+  test('leaves the component list at its start on its own page', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openDocumentation(page, '/mcp-server');
+    await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+    await expect(page.locator('.dx-nav__list')).toBeVisible();
+    // The link sits in the pinned dock, so there is nothing to scroll the list to.
+    expect(await page.locator('nav.dx-nav').evaluate((element) => element.scrollTop)).toBe(0);
+  });
+
+  for (const width of [320, 375, 390, 720]) {
+    test(`keeps clear of the page controls at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openDocumentation(page, '/mcp-server');
+      const gap = await page.evaluate(() => {
+        const link = document.querySelector('.dx-nav__action[href="/mcp-server"]')!;
+        const control = document.querySelector('.dx-nav__footer :is(a, button)')!;
+        return control.getBoundingClientRect().left - link.getBoundingClientRect().right;
+      });
+      expect(gap).toBeGreaterThanOrEqual(12);
+    });
+  }
 });
