@@ -141,6 +141,37 @@ Each model call is one provider dispatch. Operative issues the dispatch referenc
 
 Each live observation stream marks its events provisional. The durable engine owns checkpoint commitment. The exporter delivers one observation at a time and drops incoming observations when its capacity is full, including the active write in that capacity. A run can finish while a write is pending. A host that owns exporter shutdown can await `flush()`, or use `close()` to discard the queue and signal the active write.
 
+### Revision 2: subscription-aware model observations
+
+Pass `revision2` to export the [revision 2 wire format](../backchannel/README.md) instead, only for a receiver that `selectSemanticEventRevision` answered `2` for. Its observations arrive as `event-v2`, tool and artifact events included. Operative never guesses how a call was paid for, so the choice carries the host's description of each provider call.
+
+```typescript
+import { createSemanticEventExporter, type SemanticEventOptions } from '@lostgradient/operative';
+
+const semanticEvents: SemanticEventOptions = {
+  scope: 'local-workspace',
+  exporter: createSemanticEventExporter({ write: () => {} }),
+  revision2: {
+    describeDispatch: () => ({
+      billing: 'plan',
+      purpose: 'model-inference',
+      senderClaim: { runtime: 'local' },
+      usage: { inputTokens: 'provider-reported', outputTokens: 'provider-reported' },
+    }),
+  },
+};
+```
+
+`describeDispatch` is asked once for each observation, with the run, step, phase, call identity and the labels after redaction. It can also answer `connection`, `quota`, `charge`, `modeledRetailValue` and `evidence`. Operative copies those members and no others. An answer that is missing, invalid, thrown or later than `deadlineMilliseconds` (5000) drops that observation and raises `stats().rejected`. The run never waits for it.
+
+- **Calls:** each call of `generate` is one observation, a retry inside a step included. A call made inside your own `generate` or `GenerateMiddleware` is part of the call around it.
+- **Usage:** a count is exported only when the answer states whether it is `provider-reported` or `estimated`; otherwise it is `unknown`, never zero. `inputTokens` includes cached and cache-written input. `TokenUsage` cannot say that a provider omitted a count, so state `provider-reported` only for an adapter you know does not fill one in.
+- **Outcomes:** a failed call has unknown counts unless the provider finished its response. A `ProviderError` with no status, usage or response verdict has an unknown outcome, so the call stays `started`.
+- **Amounts:** `charge` and `modeledRetailValue` come only from your answer, and never appear on a `started` event. Run totals stay on the `cost` observation.
+- **Commitment:** a durable run restates a saved step's successful call as `committed` after the run settles. A run held in memory saves nothing and never does.
+- **Restarts:** a durable call's stream comes from the run's execution and the checkpoint the engine committed before it ran the step, so a step that runs again is a new call and the first stays open. A replayed step calls nothing and emits nothing. To observe the calls a recovered run makes, pass `semanticEvents` to `reattachDurableActiveRun` inside Weft's `onRecoveredWorkflow`.
+- **Not observed:** the calls a run does not make through its step loop, such as compaction summaries, goal judges, the `onMaximumSteps` handler and external runners. A subagent is observed only when its own run is given `semanticEvents`.
+
 ## Public API
 
 ### Provider capability and effective context

@@ -1,0 +1,574 @@
+/**
+ * COR-3232 — revision 2 model observations, one test or table row for each situation of the issue's
+ * outcome matrix that a run held in memory can show. A real provider is replaced by a counting fake
+ * `generate`. The durable restarts are in `semantic-model-observations-recovery.test.ts`.
+ */
+import { semanticModelCallKey } from '@lostgradient/backchannel/semantic-events';
+import {
+  readSemanticEvent,
+  SemanticEventV2Schema,
+  type SemanticEventV2,
+} from '@lostgradient/backchannel/semantic-events-v2';
+import { createManualRuntimeServices, HookRegistry } from '@lostgradient/lifecycle';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createTool, createToolbox } from 'armorer';
+import { describe, expect, it } from 'bun:test';
+import { Conversation } from 'conversationalist';
+import { z } from 'zod';
+
+import { noToolCalls } from './conditions/predicates';
+import { createActiveRun } from './create-run';
+import type { OperativeHookMap } from './hooks';
+import { ProviderContractError, ProviderError } from './providers/errors';
+import {
+  createSemanticEventExporter,
+  type SemanticEventExporter,
+  type SemanticExecutionObservation,
+} from './semantic-events';
+import type { SemanticDispatch, SemanticDispatchSource } from './semantic-model-observations';
+import type { GenerateFunction, GenerateResponse, RunOptions } from './types';
+
+type ModelEvent = Extract<SemanticEventV2, { kind: 'model' }>;
+
+const description = {
+  billing: 'api-key',
+  purpose: 'model-inference',
+  senderClaim: { runtime: 'hosted' },
+} as const;
+
+const reported = {
+  ...description,
+  usage: {
+    inputTokens: 'provider-reported',
+    outputTokens: 'provider-reported',
+    cachedInputTokens: 'provider-reported',
+  },
+} as const;
+
+const unknownUsage = {
+  inputTokens: { source: 'unknown' },
+  outputTokens: { source: 'unknown' },
+  cachedInputTokens: { source: 'unknown' },
+  reasoningTokens: { source: 'unknown' },
+} as const;
+
+const answer: GenerateResponse = {
+  content: 'answer',
+  toolCalls: [],
+  usage: { prompt: 10, completion: 2, total: 16, cacheReadTokens: 4, reportedCost: 0.04 },
+};
+
+interface Scenario {
+  readonly generate?: GenerateFunction;
+  readonly source?: SemanticDispatchSource;
+  readonly run?: Partial<Omit<RunOptions, 'conversation'>> & { conversation?: Conversation };
+  readonly exporter?: SemanticEventExporter;
+  readonly observations?: SemanticExecutionObservation[];
+  readonly includeCost?: boolean;
+  readonly deadlineMilliseconds?: number;
+}
+
+function start(scenario: Scenario = {}) {
+  const observations = scenario.observations ?? [];
+  const exporter =
+    scenario.exporter ??
+    createSemanticEventExporter({
+      write(observation) {
+        observations.push(observation);
+      },
+    });
+  const run = createActiveRun(
+    {
+      generate: scenario.generate ?? (async () => answer),
+      toolbox: createToolbox([]),
+      conversation: new Conversation(),
+      stopWhen: noToolCalls(),
+      ...scenario.run,
+    } as RunOptions,
+    undefined,
+    {
+      semanticEvents: {
+        exporter,
+        scope: 'host',
+        includeCost: scenario.includeCost ?? false,
+        revision2: {
+          describeDispatch: scenario.source ?? (() => reported),
+          deadlineMilliseconds: scenario.deadlineMilliseconds,
+        },
+      },
+    },
+  );
+  return { run, exporter, observations };
+}
+
+async function observe(scenario: Scenario = {}) {
+  const started = start(scenario);
+  const result = await started.run.result;
+  await started.exporter.flush();
+  return { ...started, result, events: modelEvents(started.observations) };
+}
+
+function modelEvents(observations: readonly SemanticExecutionObservation[]): ModelEvent[] {
+  return observations.flatMap((entry) =>
+    entry.kind === 'event-v2' && entry.event.kind === 'model' ? [entry.event] : [],
+  );
+}
+
+const outcomes = (events: readonly ModelEvent[]) =>
+  events.map((event) => event.observation.outcome);
+const callKey = (event: ModelEvent) => semanticModelCallKey('producer', event);
+
+describe('the revision 2 wire format', () => {
+  const funding = [
+    { fixture: 'plan', billing: 'plan', runtime: 'hosted' },
+    { fixture: 'API key', billing: 'api-key', runtime: 'hosted' },
+    { fixture: 'platform', billing: 'platform', runtime: 'customer-managed' },
+    { fixture: 'local', billing: 'none', runtime: 'local' },
+  ] as const;
+  const cases = funding.flatMap((row) =>
+    (['model-inference', 'agent-harness'] as const).map((purpose) => ({ ...row, purpose })),
+  );
+
+  it.each(cases)('accepts a $fixture call for $purpose', async ({ billing, runtime, purpose }) => {
+    const { events } = await observe({
+      source: () => ({ billing, purpose, senderClaim: { runtime } }),
+    });
+    expect(outcomes(events)).toEqual(['started', 'succeeded']);
+    for (const event of events) {
+      expect(SemanticEventV2Schema.safeParse(event).success).toBe(true);
+      expect(readSemanticEvent(JSON.parse(JSON.stringify(event)))).toMatchObject({
+        ok: true,
+        revision: 2,
+      });
+      expect(event.observation).toMatchObject({ billing, purpose, senderClaim: { runtime } });
+      expect(event.phase).toBe('provisional');
+    }
+  });
+
+  it('gives one call one key and two events, and tool events the same revision', async () => {
+    const lookup = createTool({
+      name: 'lookup',
+      description: 'Look something up',
+      input: z.object({}),
+      execute: async () => 'found',
+    });
+    const { events, observations } = await observe({
+      run: { toolbox: createToolbox([lookup]) },
+      generate: async ({ step }) =>
+        step === 0 ? { content: '', toolCalls: [{ name: 'lookup', arguments: {} }] } : answer,
+    });
+    const [first, second, third, fourth] = events;
+    expect(callKey(second!)).toBe(callKey(first!));
+    expect(callKey(fourth!)).toBe(callKey(third!));
+    expect(callKey(third!)).not.toBe(callKey(first!));
+    expect(events.map((event) => event.sequence)).toEqual([1, 2, 1, 2]);
+    expect(new Set(events.map((event) => event.eventId)).size).toBe(4);
+    const all = observations.flatMap((entry) => (entry.kind === 'event-v2' ? [entry.event] : []));
+    expect(all.filter((event) => event.kind === 'tool')).toHaveLength(2);
+    expect(observations.some((entry) => entry.kind === 'event')).toBe(false);
+  });
+
+  it('gives the host the run, step, call identity and redacted labels, frozen', async () => {
+    const asked: SemanticDispatch[] = [];
+    const { events, run } = await observe({
+      source: (dispatch) => {
+        asked.push(dispatch);
+        return reported;
+      },
+    });
+    expect(asked.map((dispatch) => dispatch.phase)).toEqual(['started', 'succeeded']);
+    expect(asked[0]).toEqual({
+      run: { scope: 'host', id: run.runId },
+      step: 0,
+      dispatch: { streamId: events[0]!.streamId, observationId: 'model' },
+      phase: 'started',
+      provider: 'redacted',
+      model: 'redacted',
+    });
+    expect(Object.isFrozen(asked[0])).toBe(true);
+    expect(Object.isFrozen(asked[0]!.dispatch)).toBe(true);
+  });
+
+  it('never marks a run held in memory as committed', async () => {
+    const { events } = await observe();
+    expect(events.map((event) => event.phase)).toEqual(['provisional', 'provisional']);
+  });
+});
+
+describe('usage and amounts', () => {
+  const usageOf = (events: readonly ModelEvent[]) => events.at(-1)!.observation.usage;
+
+  it('counts cached input as input and says where each count came from', async () => {
+    const { events } = await observe();
+    expect(usageOf(events)).toEqual({
+      inputTokens: { source: 'provider-reported', tokens: 14 },
+      outputTokens: { source: 'provider-reported', tokens: 2 },
+      cachedInputTokens: { source: 'provider-reported', tokens: 4 },
+      reasoningTokens: { source: 'unknown' },
+    });
+    expect(events[0]!.observation.usage).toEqual(unknownUsage);
+  });
+
+  it.each<{ situation: string; response: GenerateResponse; evidence?: typeof description }>([
+    { situation: 'the response carries no counts', response: { content: '', toolCalls: [] } },
+    { situation: 'the host states no source', response: answer, evidence: description },
+  ])('leaves every count unknown when $situation', async ({ response, evidence }) => {
+    const { events } = await observe({
+      generate: async () => response,
+      source: () => evidence ?? reported,
+    });
+    expect(usageOf(events)).toEqual(unknownUsage);
+  });
+
+  it('keeps a known zero and an estimate apart from unknown', async () => {
+    const { events } = await observe({
+      generate: async () => ({ ...answer, usage: { prompt: 0, completion: 7, total: 7 } }),
+      source: () => ({
+        ...description,
+        usage: { inputTokens: 'provider-reported', outputTokens: 'estimated' },
+      }),
+    });
+    expect(usageOf(events)).toEqual({
+      ...unknownUsage,
+      inputTokens: { source: 'provider-reported', tokens: 0 },
+      outputTokens: { source: 'estimated', tokens: 7 },
+    });
+  });
+
+  it('copies the response counts before a hook or a late answer can change them', async () => {
+    const response = { content: '', toolCalls: [], usage: { prompt: 3, completion: 1, total: 4 } };
+    const hooks = new HookRegistry<OperativeHookMap>();
+    hooks.on('afterGenerate', async () => {
+      response.usage.prompt = 999;
+    });
+    const answered = Promise.withResolvers<void>();
+    const { run, exporter, observations } = start({
+      generate: async () => response,
+      run: { hooks },
+      source: async () => {
+        await answered.promise;
+        return reported;
+      },
+    });
+    await run.result;
+    response.usage.completion = 999;
+    answered.resolve();
+    await waitUntil(() => observations.length === 2);
+    await exporter.flush();
+    expect(usageOf(modelEvents(observations))).toMatchObject({
+      inputTokens: { source: 'provider-reported', tokens: 3 },
+      outputTokens: { source: 'provider-reported', tokens: 1 },
+    });
+  });
+
+  it('keeps run totals on the cost channel and takes a charge only from the host', async () => {
+    const plain = await observe({ includeCost: true });
+    expect(plain.observations.filter((entry) => entry.kind === 'cost')).toMatchObject([
+      { observedTotalUsd: 0.04 },
+    ]);
+    for (const event of plain.events) {
+      expect(event.observation).not.toHaveProperty('charge');
+      expect(event.observation).not.toHaveProperty('modeledRetailValue');
+      expect(event.observation).not.toHaveProperty('quota');
+    }
+
+    const charge = { basis: 'authoritative', amount: '0.01', currency: 'USD' } as const;
+    const modeledRetailValue = { basis: 'modeled', amount: '0.5', currency: 'USD' } as const;
+    const quota = {
+      unit: 'requests',
+      remaining: '0',
+      window: 'day',
+      observedAt: '2026-01-01T00:00:00.000Z',
+    } as const;
+    const charged = await observe({
+      source: () => ({ ...reported, charge, modeledRetailValue, quota }),
+    });
+    expect(charged.events[0]!.observation).not.toHaveProperty('charge');
+    expect(charged.events[0]!.observation).not.toHaveProperty('modeledRetailValue');
+    expect(charged.events[1]!.observation).toMatchObject({ charge, modeledRetailValue, quota });
+  });
+});
+
+describe('failed and canceled calls', () => {
+  const partial = { prompt: 8, completion: 1, total: 9 };
+
+  it.each([
+    {
+      situation: 'a stream cut off part way',
+      error: new ProviderError({ provider: 'anthropic', cause: new Error('cut'), usage: partial }),
+    },
+    {
+      situation: 'a rejection before any output',
+      error: new ProviderError({ provider: 'openai', cause: new Error('no'), statusCode: 400 }),
+    },
+    { situation: 'an error of the host’s own `generate`', error: new Error('boom') },
+  ])('reports $situation as failed with unknown counts', async ({ error }) => {
+    const { events } = await observe({
+      generate: async () => {
+        throw error;
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage).toEqual(unknownUsage);
+    expect(events[1]!.observation).not.toHaveProperty('charge');
+    expect(callKey(events[1]!)).toBe(callKey(events[0]!));
+  });
+
+  it('keeps the counts of a response the provider finished', async () => {
+    const { events } = await observe({
+      generate: async () => {
+        throw new ProviderContractError({
+          provider: 'anthropic',
+          reason: 'unlisted-block',
+          blockType: 'new',
+          partIndex: 0,
+          usage: partial,
+        });
+      },
+    });
+    expect(events[1]!.observation).toMatchObject({
+      outcome: 'failed',
+      usage: { inputTokens: { source: 'provider-reported', tokens: 8 } },
+    });
+  });
+
+  it('leaves a call whose outcome is unknown open: no success, failure or charge', async () => {
+    const asked: string[] = [];
+    let calls = 0;
+    const { events } = await observe({
+      generate: async () => {
+        calls += 1;
+        throw new ProviderError({ provider: 'openai', cause: new Error('socket hang up') });
+      },
+      source: (dispatch) => {
+        asked.push(dispatch.phase);
+        return reported;
+      },
+    });
+    expect(calls).toBe(1);
+    expect(outcomes(events)).toEqual(['started']);
+    expect(asked).toEqual(['started']);
+  });
+
+  it('counts each retry inside one step as its own call', async () => {
+    let calls = 0;
+    const { events } = await observe({
+      run: { retry: { attempts: 3 } },
+      generate: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new ProviderError({ provider: 'openai', cause: new Error('x'), statusCode: 503 });
+        }
+        return answer;
+      },
+    });
+    expect(calls).toBe(2);
+    expect(outcomes(events)).toEqual(['started', 'failed', 'started', 'succeeded']);
+    expect(callKey(events[2]!)).toBe(callKey(events[3]!));
+    expect(callKey(events[2]!)).not.toBe(callKey(events[0]!));
+  });
+
+  it('reports a call canceled while it ran as failed, with no success', async () => {
+    const called = Promise.withResolvers<void>();
+    const { run, exporter, observations } = start({
+      generate: async ({ signal }) => {
+        called.resolve();
+        return new Promise((_resolve, reject) => {
+          signal!.addEventListener('abort', () =>
+            reject(new ProviderError({ provider: 'openai', cause: new Error('aborted') })),
+          );
+        });
+      },
+    });
+    await called.promise;
+    run.abort('stop');
+    await run.result;
+    await exporter.flush();
+    expect(outcomes(modelEvents(observations))).toEqual(['started', 'failed']);
+  });
+
+  it('observes nothing for a run canceled before its call', async () => {
+    let calls = 0;
+    const { events } = await observe({
+      run: { signal: AbortSignal.abort() },
+      generate: async () => {
+        calls += 1;
+        return answer;
+      },
+    });
+    expect(calls).toBe(0);
+    expect(events).toEqual([]);
+  });
+});
+
+/** Every text a run or its host holds that no event, error or counter may repeat. */
+const CANARIES = [
+  'sk-canary-credential',
+  'canary-response-header',
+  'canary-error-message',
+  'canary-prompt',
+  'canary-tool-argument',
+  'canary-source-error',
+  'canary-extra-field',
+  'canary-model-content',
+];
+
+describe('a host that answers badly', () => {
+  const extra = { ...reported, apiKey: 'canary-extra-field' };
+  const rows: ReadonlyArray<{ readonly name: string; readonly source: SemanticDispatchSource }> = [
+    {
+      name: 'throws',
+      source: () => {
+        throw new Error('canary-source-error');
+      },
+    },
+    { name: 'rejects', source: () => Promise.reject(new Error('canary-source-error')) },
+    { name: 'answers nothing', source: () => undefined },
+    { name: 'answers a string', source: () => 'canary-extra-field' as never },
+    { name: 'omits billing', source: () => ({ ...reported, billing: undefined }) as never },
+    {
+      name: 'answers a member the schema refuses',
+      source: () => ({ ...reported, connection: { scope: 'a', id: 'sk-canary-credential' } }),
+    },
+    {
+      name: 'nests an extra field',
+      source: () =>
+        ({
+          ...reported,
+          senderClaim: { runtime: 'local', note: 'canary-extra-field' },
+        }) as never,
+    },
+    {
+      name: 'answers through a getter',
+      source: () =>
+        Object.defineProperty({ ...description }, 'billing', {
+          get() {
+            throw new Error('canary-source-error');
+          },
+        }),
+    },
+    {
+      name: 'answers a proxy that throws',
+      source: () =>
+        new Proxy({ ...reported } as object, {
+          getOwnPropertyDescriptor() {
+            throw new Error('canary-source-error');
+          },
+        }) as never,
+    },
+  ];
+
+  it.each(rows)('leaves the run unchanged and counts a source that $name', async ({ source }) => {
+    const { result, events, exporter, observations } = await observe({ source });
+    expect(result.content).toBe('answer');
+    expect(events).toEqual([]);
+    expect(exporter.stats()).toMatchObject({ rejected: 2, dropped: 0, failed: 0 });
+    expect(JSON.stringify([observations, exporter.stats()])).not.toContain('canary');
+  });
+
+  it('copies only the approved members', async () => {
+    const { events } = await observe({ source: () => extra });
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain('canary');
+  });
+
+  it('is not changed by a host that changes its answer later', async () => {
+    const answerObject = { ...description, senderClaim: { runtime: 'hosted' as const } };
+    const { events } = await observe({ source: () => answerObject });
+    (answerObject.senderClaim as { runtime: string }).runtime = 'local';
+    expect(events[1]!.observation.senderClaim).toEqual({ runtime: 'hosted' });
+  });
+
+  it('never waits for a source that hangs, and counts it once its deadline passes', async () => {
+    const runtime = createManualRuntimeServices({ identifierSeed: 'hang' });
+    const { run, exporter, observations } = start({
+      run: { runtime },
+      deadlineMilliseconds: 10,
+      source: () => new Promise<never>(() => {}),
+    });
+    expect((await run.result).content).toBe('answer');
+    expect(exporter.stats()).toMatchObject({ rejected: 0 });
+    await runtime.advance(10);
+    expect(exporter.stats()).toMatchObject({ rejected: 2 });
+    expect(observations).toEqual([]);
+  });
+
+  it('keeps a slow answer that arrives before its deadline', async () => {
+    const runtime = createManualRuntimeServices({ identifierSeed: 'slow' });
+    const answered = Promise.withResolvers<typeof reported>();
+    const { run, exporter, observations } = start({
+      run: { runtime },
+      source: () => answered.promise,
+    });
+    await run.result;
+    answered.resolve(reported);
+    await waitUntil(() => observations.length === 2);
+    await exporter.flush();
+    expect(outcomes(modelEvents(observations))).toEqual(['started', 'succeeded']);
+    expect(runtime.pendingTimers()).toEqual([]);
+  });
+});
+
+describe('a destination that cannot keep up', () => {
+  it.each([
+    {
+      name: 'a failing sink',
+      build: () =>
+        createSemanticEventExporter({
+          write() {
+            throw new Error('canary-error-message');
+          },
+        }),
+      stats: { failed: 2, dropped: 0 },
+    },
+    {
+      name: 'a full queue',
+      build: () =>
+        createSemanticEventExporter({ capacity: 1, write: () => new Promise<void>(() => {}) }),
+      stats: { pending: 1, dropped: 1 },
+    },
+    {
+      name: 'a closed exporter',
+      build: () => {
+        const exporter = createSemanticEventExporter({ write: () => {} });
+        exporter.close();
+        return exporter;
+      },
+      stats: { delivered: 0, dropped: 2 },
+    },
+  ])('leaves the run unchanged with $name and shows it', async ({ build, stats }) => {
+    const exporter = build();
+    const { run } = start({ exporter });
+    expect((await run.result).content).toBe('answer');
+    expect(exporter.stats()).toMatchObject(stats);
+    exporter.close();
+  });
+
+  it('copies no credential, header, error, prompt, argument or content into anything it sends', async () => {
+    let calls = 0;
+    const conversation = new Conversation();
+    conversation.appendUserMessage('canary-prompt');
+    const { observations, exporter } = await observe({
+      run: { conversation, retry: { attempts: 2 } },
+      generate: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new ProviderError({
+            provider: 'openai',
+            cause: { status: 401, headers: { authorization: 'canary-response-header' } },
+            message: 'canary-error-message sk-canary-credential',
+          });
+        }
+        return {
+          content: 'canary-model-content',
+          toolCalls: [],
+          metadata: { effectiveModel: 'canary-model-content', header: 'canary-response-header' },
+        };
+      },
+    });
+    expect(calls).toBe(2);
+    expect(observations.length).toBeGreaterThan(0);
+    const sent = JSON.stringify([observations, exporter.stats()]);
+    for (const canary of CANARIES) expect(sent).not.toContain(canary);
+  });
+});

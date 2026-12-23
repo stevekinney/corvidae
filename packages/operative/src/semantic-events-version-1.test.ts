@@ -16,7 +16,7 @@ import { createCheckpointStore } from './durable/checkpoint-store';
 import { createRunEngine } from './durable/create-run-engine';
 import { createRunWorkflow } from './durable/run-workflow';
 import { createSemanticEventExporter } from './semantic-events';
-import type { GenerateResponse } from './types';
+import type { GenerateResponse, RunOptions } from './types';
 
 /** The exporter's writes, as the bytes a transport would carry. */
 function recorder() {
@@ -48,7 +48,7 @@ function lookupTool() {
 async function inMemory(
   seed: string,
   respond: (step: number) => GenerateResponse,
-  toolbox = createToolbox([]),
+  toolbox: RunOptions['toolbox'] = createToolbox([]),
 ): Promise<string[]> {
   const runtime = createManualRuntimeServices({ identifierSeed: seed });
   const { written, exporter } = recorder();
