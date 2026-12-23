@@ -531,9 +531,13 @@ describe('flush and a description under way', () => {
     answered.resolve(answer);
     await run.result;
     expect(holds).toEqual([true, true]);
+    // So does one of another run that starts on the same exporter meanwhile.
+    await start({ exporter, source: held.source, run: { runtime: { ...runtime, timers } } }).run
+      .result;
+    expect(holds).toEqual([true, true, true, true]);
     exporter.close();
     await flush;
-    expect(holds).toEqual([false, false]);
+    expect(holds).toEqual([false, false, false, false]);
     held.release();
   });
 });
