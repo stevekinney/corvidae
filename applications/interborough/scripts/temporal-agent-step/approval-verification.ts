@@ -185,7 +185,8 @@ async function createHarness(
    * before a Worker is polling would wait out its startup, so this reads History.
    */
   async function published(run: Run, revision: number): Promise<boolean> {
-    const { events = [] } = await handle(run).fetchHistory();
+    const history = await handle(run).fetchHistory();
+    const events = history.events ?? [];
     const described = new Set(
       events
         .filter(
