@@ -254,7 +254,10 @@
         </p>
       {/if}
     {:else if editor.identifierFollowsName}
-      <p class="weft-agent-form__identifier" data-testid="agent-identifier">
+      <p
+        class="weft-agent-form__identifier weft-agent-form__identifier--beside-name"
+        data-testid="agent-identifier"
+      >
         {#if editor.identifier !== ''}
           <code class="weft-agent-form__identifier-value">{editor.identifier}</code
           >{newCopy.setFromName}
@@ -606,6 +609,25 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+
+  /* With no name yet the button stands alone, and its words start where the fields do. */
+  .weft-agent-form__identifier > :global(button:first-child) {
+    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
+  }
+
+  /* Beside the Name field it drops past that field's label and centres on the box, so it reads as
+     what the name becomes rather than as a second label. The width is FormSection's own switch to
+     two columns; the drop is the label's line and the gap under it. */
+  @container cinder-form-section (min-width: 40rem) {
+    .weft-agent-form__identifier--beside-name {
+      align-self: start;
+      align-content: center;
+      min-block-size: var(--cinder-control-height-md);
+      margin-block-start: calc(
+        var(--cinder-text-xs) * var(--cinder-leading-snug) + var(--cinder-space-1-5)
+      );
+    }
   }
 
   .weft-agent-form__references {

@@ -1018,6 +1018,13 @@
     overflow: visible;
   }
 
+  /* On a phone the open memory drops the pane's inset; its first row holds two buttons, which need
+     room under the rule that "Back to memories" sits on. */
+  .ib-memory__frame:has(> :global([data-cinder-layout='stacked']))
+    :global(.cinder-list-detail__detail-body) {
+    padding-block-start: var(--cinder-space-3);
+  }
+
   /* The quarantined view's way back sits above its title, its chevron lined up with the title's start. */
   .ib-memory__back-row {
     display: flex;
@@ -1041,8 +1048,10 @@
     gap: var(--cinder-space-2);
   }
 
+  /* Each is as wide as its own value and shares what is left, so "Written by: Anyone" is never cut
+     to match the shorter "Kind: All" beside it. */
   .ib-memory__filters > :global(*) {
-    flex: 1 1 8rem;
+    flex: 1 1 auto;
     min-inline-size: 0;
   }
 

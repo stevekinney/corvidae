@@ -145,13 +145,14 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  /* The placeholder is the button's own child, so it grows to the field's height: its line sits in
+     the middle of that, level with the chevron. */
   .cinder-combobox__trigger-value[data-cinder-placeholder] {
+    align-content: center;
     color: var(--cinder-text-muted);
   }
 
   .cinder-combobox[data-cinder-monospace] .cinder-combobox__trigger-value[data-cinder-placeholder] {
-    /* Center the code face inside the full-height picker value. */
-    align-content: center;
     font-family: var(--cinder-font-mono);
   }
 

@@ -698,6 +698,27 @@ for (const width of WIDTHS) {
         state: '/agents/new 42m explicit model selection required',
         source: 'agent-editor.spec.ts',
       });
+      // The words in each box sit on its middle: the model's placeholder in its own field, and
+      // "Change the ID" beside the Name field rather than up at its label.
+      const offCentre = await page.evaluate(() => {
+        const middle = (selector: string) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return box.top + box.height / 2;
+        };
+        const words = document.createRange();
+        words.selectNodeContents(
+          document.querySelector('#agent-model .cinder-combobox__trigger-value')!,
+        );
+        const line = words.getBoundingClientRect();
+        return {
+          placeholder: Math.abs(line.top + line.height / 2 - middle('#agent-model')),
+          changeIdentifier: Math.abs(
+            middle('[data-testid="agent-identifier"] button') - middle('#agent-name'),
+          ),
+        };
+      });
+      expect(offCentre.placeholder).toBeLessThanOrEqual(1);
+      expect(offCentre.changeIdentifier).toBeLessThanOrEqual(2);
       await model.click();
       await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       const abilities = page.getByTestId('agent-model-abilities');
