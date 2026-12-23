@@ -300,6 +300,21 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
     };
   }
 
+  /**
+   * Whether the store still holds the total and the row a refusal was judged from. A refusal that
+   * depends on both may come from a commit between their two reads.
+   */
+  async function readsTheSame(key: string, raw: string | null, rawBalance: string | null) {
+    // The order matters: the total first, and only then the row. A row is never removed and never
+    // returns to an earlier value, so a row that still reads the same held that value when the total
+    // was read, and the pair is a state the store really held. Row first, or both at once, lets the
+    // row commit after it is read and the total return to its earlier value (a reservation made and
+    // then released), which passes a torn pair.
+    const totalAgain = await store.get(balanceKey);
+    const rowAgain = await store.get(key);
+    return totalAgain === rawBalance && rowAgain === raw;
+  }
+
   async function reserve(
     input: MediatedReservationRequest,
     signal?: AbortSignal,
@@ -333,6 +348,13 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         }
         verdict = judge(command, null, scope.limit, allocated, 'verified-by-authority');
       }
+      // A twin of this request committing between the reads above puts its amount in the total and
+      // no row in sight, so confirm these two before refusing: the next attempt replays the twin.
+      if (
+        (verdict === 'capacity' || verdict === 'size-limit-exceeded') &&
+        !(await readsTheSame(key, raw, rawBalance))
+      )
+        continue;
       if (verdict === 'capacity') return { outcome: 'refused', reason: 'capacity' };
       if (typeof verdict === 'string') throw refusal(verdict);
       if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
@@ -431,15 +453,12 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         }
         verdict = judge(command, standing, scope.limit, allocated, 'verified-by-authority');
       }
-      if (verdict === 'inconsistent-state' || verdict === 'size-limit-exceeded') {
-        // Both can depend on the row and the total together, and those were read apart, so a commit
-        // between the two reads can produce either. Read again, the total strictly before the row.
-        // Storage is linearizable and a row never returns to an earlier value, so an unchanged row
-        // held that value while the total was read: an unchanged pair cannot be a torn read.
-        const totalAgain = await store.get(balanceKey);
-        const rowAgain = await store.get(key);
-        if (totalAgain !== rawBalance || rowAgain !== raw) continue;
-      }
+      // Both depend on the row and the total together, which were read apart.
+      if (
+        (verdict === 'inconsistent-state' || verdict === 'size-limit-exceeded') &&
+        !(await readsTheSame(key, raw, rawBalance))
+      )
+        continue;
       if (typeof verdict === 'string') throw refusal(verdict);
       const { state, revision, debit, released } = verdict.decision;
       const committed = makeReceipt(command, revision, state);

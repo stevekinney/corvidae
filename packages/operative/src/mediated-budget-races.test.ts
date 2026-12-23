@@ -285,6 +285,79 @@ test('a torn pair near the 38 digit bound replays instead of reporting the bound
   expect(await budget.reconcile(charge)).toMatchObject({ state: 'settled', debit: '3' });
 });
 
+/**
+ * Serves one reconcile's reads in the order that hurts. The row's first read sees the reservation
+ * commit, after the total was read. Of the second pair, the first read served is followed by the
+ * release, and when both are asked for at once the row is served first.
+ */
+class Hostile extends BunSQLiteStorage {
+  races: { commit: () => Promise<unknown>; release: () => Promise<unknown> } | undefined;
+  #reads = 0;
+  #rowAsked = false;
+  #releasing = false;
+  readonly #released = Promise.withResolvers<void>();
+
+  override async get(key: string) {
+    const { races } = this;
+    if (!races) return super.get(key);
+    const isRow = key.includes(':request:');
+    if (++this.#reads <= 2) {
+      if (isRow) await races.commit();
+      return super.get(key);
+    }
+    this.#rowAsked ||= isRow;
+    // An overlapping read has been asked for by the time this resumes.
+    await Promise.resolve();
+    if (!isRow && this.#rowAsked) await this.#released.promise;
+    const value = await super.get(key);
+    if (!this.#releasing) {
+      this.#releasing = true;
+      await races.release();
+      this.#released.resolve();
+    }
+    return value;
+  }
+}
+
+test('a total that returns to its earlier value between the second reads is not corruption', async () => {
+  using file = database();
+  using storage = new Hostile(file.path);
+  using other = new BunSQLiteStorage(file.path);
+  const wide = { scope: { ...scope, limit: '10' } };
+  const others = budgetFor(other, wide);
+  await others.reserve({ ...record, reservationId: 'z', mediatorRequestId: 'z', amount: '1' });
+  storage.races = {
+    commit: () => others.reserve(record),
+    release: () => others.reconcile(release),
+  };
+  expect(await throwingRejectionOf(budgetFor(storage, wide).reconcile(mark))).toThrow(
+    'current reservation revision or state',
+  );
+  expect(await allocated(other)).toBe('1');
+});
+
+test.each([
+  { bound: 'the limit', limit: '5', amount: '5' },
+  { bound: '38 digits', limit: '1' + '0'.repeat(45), amount: '9'.repeat(38) },
+])(
+  'a duplicate reservation that straddles its twin at $bound replays it',
+  async ({ limit, amount }) => {
+    using file = database();
+    using storage = new Between(file.path);
+    const budget = budgetFor(storage, { scope: { ...scope, limit } });
+    let twin: unknown;
+    // The duplicate finds no row, then reads a total that already holds its twin's amount.
+    storage.pause = {
+      suffix: ':balance',
+      commit: async () => (twin = await budget.reserve({ ...record, amount })),
+    };
+    const duplicate = await budget.reserve({ ...record, amount });
+    expect(twin).toMatchObject({ outcome: 'committed' });
+    expect(duplicate).toEqual({ ...(twin as object), outcome: 'replayed' } as never);
+    expect(await allocated(storage)).toBe(amount);
+  },
+);
+
 test('a total smaller than a live hold reports inconsistent storage and writes nothing', async () => {
   using file = database();
   using storage = new BunSQLiteStorage(file.path);
