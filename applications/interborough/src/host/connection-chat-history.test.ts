@@ -63,9 +63,10 @@ describe('the earlier messages of a chat', () => {
     // Then the holder's own, on the plan.
     const own = await fire(workspace, 'admin', scheduleId, 'holder words');
 
+    // Their words are sent with it, so the run holds them as someone who shaped it.
     expect(await workspace.host.bureau.contributorsOf(own)).toEqual({
       known: true,
-      people: ['team:admin'],
+      people: ['team:admin', 'team:other-admin'],
     });
     expect(workspace.sent.filter((body) => body.includes('OTHER-ADMIN-PROMPT'))).toEqual([]);
     expect(workspace.responses()).toBe(0);

@@ -621,7 +621,8 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    *
    * Some changes are not recorded, so a caller must cover them before it relies on `known: true`:
    * steering a session (`contexts.steer`), and calls a host relays straight to Weft (signal, bulk
-   * signal, start-or-signal, update). A review decision is not counted.
+   * signal, start-or-signal, update). Whoever decides a review is counted, and so is everyone who
+   * wrote the earlier messages the run is sent.
    */
   contributorsOf(runId: string): Promise<RunContributors>;
 

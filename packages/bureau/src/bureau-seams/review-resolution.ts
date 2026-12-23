@@ -1347,7 +1347,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
       retryAfterCatchUp =
         (await fenceReviewRound(review, input, existingSession?.metadata, !afterCatchUp)) ===
         'retry';
-      if (!retryAfterCatchUp) await recordDecider(review, input.principal, existingSession);
+      // A retry after a catch-up records on its second pass, which decides.
+      await recordDecider(review, input.principal, existingSession);
     } catch (error) {
       resolvingReviewIds.delete(review.id);
       throw error;

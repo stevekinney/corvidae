@@ -112,7 +112,7 @@ describe('a run someone else shaped', () => {
     expect(workspace.responses(), ended).toBe(1);
   });
 
-  test('gets it from the holder’s own schedule, and not once it is run by hand', async () => {
+  test('gets it from the holder’s own schedule, run by hand too, and not by another', async () => {
     const workspace = await sharedWorkspace();
     await workspace.signIn('admin');
     const scheduleId = await holderSchedule(workspace);
@@ -120,12 +120,25 @@ describe('a run someone else shaped', () => {
     await outcome(workspace, fired);
     expect(workspace.responses()).toBe(1);
 
-    const ran = await bureau(workspace, 'admin', 'bureau.schedules.runnow', { scheduleId });
+    const own = await bureau(workspace, 'admin', 'bureau.schedules.runnow', { scheduleId });
+    const answered = await outcome(workspace, own['taskId'] as string);
+    expect(workspace.responses(), answered).toBe(2);
+
+    // Another administrator’s press, on a schedule of their own, is theirs: no plan.
+    const theirs = await bureau(workspace, 'other-admin', 'bureau.schedules.create', {
+      agentName: 'planner',
+      spec: '12h',
+      input: 'plan',
+    });
+    const ran = await bureau(workspace, 'other-admin', 'bureau.schedules.runnow', {
+      scheduleId: theirs['id'],
+    });
     const ended = await outcome(workspace, ran['taskId'] as string);
 
-    expect(workspace.responses(), ended).toBe(1);
+    expect(workspace.responses(), ended).toBe(2);
+    // Who may not use the plan is told what a home with none says.
     const refused = await rejectionOf(planCall(workspace, ran['taskId'] as string));
-    expect(refused).toMatchObject({ message: expect.stringMatching(NOT_FOR_THIS_RUN) });
+    expect(refused).toMatchObject({ message: expect.stringContaining('holds no "gpt-5" model') });
   });
 
   test('tells its owner in the chat, and what to do', async () => {

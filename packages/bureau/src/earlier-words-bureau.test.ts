@@ -131,7 +131,7 @@ describe('the chat of a run that starts a subagent', () => {
     await waitUntil(() => gates.length === 2);
     const grandchild = await dispatch(world, child, 'go');
 
-    expect((await ended(world, grandchild)).run).toEqual(known(ALICE, BOB));
+    expect(await ended(world, grandchild)).toMatchObject({ run: known(ALICE, BOB) });
     release();
     expect(await ended(world, child)).toEqual({ run: known(ALICE, BOB), chat: known() });
   });
@@ -145,7 +145,7 @@ describe('the chat of a run that starts a subagent', () => {
     await waitUntil(() => gates.length === 1);
     const child = await dispatch(world, parent.id, 'go');
 
-    expect((await ended(world, child)).run).toEqual(UNKNOWN);
+    expect(await ended(world, child)).toMatchObject({ run: UNKNOWN });
     release();
   });
 });
@@ -292,7 +292,7 @@ describe('a run with no chat', () => {
     const parent = await world.bureau.tasks.start('writer', 'wait', { principal: ALICE });
     await waitUntil(() => gates.length === 1);
     const child = await dispatch(world, parent.id, 'go');
-    expect((await ended(world, child)).chat).toEqual(known());
+    expect(await ended(world, child)).toMatchObject({ chat: known() });
     release();
 
     // As a record written before the origin was kept: nothing shows where its words came from.
