@@ -38,7 +38,7 @@
   metaTooltip={lineTwo}
   wrapMeta
 >
-  {#snippet status()}<StatusDot {word} />{/snippet}
+  {#snippet status()}<span class="ib-checks-row__status"><StatusDot {word} /></span>{/snippet}
   {#snippet title()}
     <span class="ib-checks-row__name">{name}</span>
   {/snippet}
@@ -49,6 +49,15 @@
 </StackedListItem>
 
 <style>
+  /* On a phone the outcome leads line two. The words share one slot, so what follows them starts on
+   * one edge down the list. It holds the longest, "Couldn’t check". */
+  @media (max-width: 639.98px) {
+    .ib-checks-row__status {
+      display: inline-block;
+      min-inline-size: 6.25rem;
+    }
+  }
+
   .ib-checks-row__name {
     display: -webkit-box;
     -webkit-box-orient: vertical;

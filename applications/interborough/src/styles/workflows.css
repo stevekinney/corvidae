@@ -424,6 +424,11 @@
     flex: 1 0 100%;
   }
 
+  /* The time ends on the row's edge, so its digits line up from the end. */
+  .weft-workflows-table__time {
+    text-align: end;
+  }
+
   .weft-workflows-table__id-column:not(.weft-workflows-table__id-column--called),
   .weft-workflows-table__id-line,
   .weft-workflows-table__tags,
