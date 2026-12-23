@@ -23,8 +23,8 @@
   let {
     id,
     checked = $bindable(false),
-    onValueChangeRequest,
-    onValueChange,
+    onCheckedChangeRequest,
+    onCheckedChange,
     indeterminate = $bindable(false),
     label,
     labelVisible = true,
@@ -148,11 +148,11 @@
     consumerOnchange?.(event);
     const committed = commitValue(
       rawChecked,
-      onValueChangeRequest,
+      onCheckedChangeRequest,
       (next) => {
         checked = next;
       },
-      onValueChange,
+      onCheckedChange,
     );
     target.checked = committed;
     target.indeterminate = indeterminate && !committed;

@@ -21,7 +21,7 @@ export type CommandPaletteStatus = {
 export type CommandPaletteProps = {
   /**
    * Bindable open state. The component mutates `open = false` on Escape,
-   * backdrop click, or any explicit close path, then fires `onClose`.
+   * backdrop click, or any explicit close path, then fires `onOpenChange`.
    */
   open: boolean;
   /** Placeholder rendered inside the search input. */
@@ -34,8 +34,13 @@ export type CommandPaletteProps = {
    * Reset to an empty string each time the palette opens.
    */
   query?: string;
-  /** Fired after any close path routed through the palette close lifecycle. */
-  onClose?: () => void;
+  /** Called with the new state when the palette closes itself. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
+  /**
+   * Called once a close has fully finished and the palette has left the page, whoever closed it. A
+   * reopen before then cancels the call.
+   */
+  onExitComplete?: () => void;
   /** Element to restore focus to on close. Falls back to `captureFocus()`. */
   triggerRef?: HTMLElement | null;
   /** Receives the current query so consumers can filter. */

@@ -158,6 +158,11 @@ export type DataTableProps<Row extends DataTableRow = DataTableRow> = Omit<
    */
   selectedRowIds?: string[] | Set<string>;
   /**
+   * Called with the new row ids, an array or a Set as `selectedRowIds` is, when a person changes the
+   * selection. Not called when the parent sets `selectedRowIds` or a form resets.
+   */
+  onSelectedRowIdsChange?: (selectedRowIds: string[] | Set<string>) => void;
+  /**
    * Resolves the stable row id used for selection. Defaults to `row.id` when it
    * is a string or number, otherwise the row's current positional index.
    */
@@ -226,7 +231,7 @@ export type DataTableProps<Row extends DataTableRow = DataTableRow> = Omit<
    * is still in view, so a table loads more rows by scrolling and needs no button. Pass it only
    * while there are more rows to load, and guard against a load already in flight.
    */
-  onReachEnd?: (() => void) | undefined;
+  onEndReached?: (() => void) | undefined;
   /**
    * Id of the open row, the one a detail pane shows. It is marked `aria-current` and drawn
    * highlighted. Ids are the ones `getRowId` returns.

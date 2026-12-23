@@ -226,7 +226,7 @@ function describeImage(render: typeof mountImage) {
       expect(wrapper?.querySelector('.cinder-image__fallback')?.textContent).toBe('Broken');
     });
 
-    test('calls consumer onLoad after the internal state mutation', async () => {
+    test('calls consumer onload after the internal state mutation', async () => {
       // Contract: handleLoad mutates loadedSource BEFORE invoking the consumer
       // callback. The DOM reflects the new state on the next microtask, so we
       // verify (a) the callback fired, (b) data-cinder-loaded is set once the
@@ -235,7 +235,7 @@ function describeImage(render: typeof mountImage) {
       const { container } = render(Image, {
         src: '/a.jpg',
         alt: 'A',
-        onLoad: () => {
+        onload: () => {
           handlerCalled = true;
         },
       });
@@ -246,12 +246,12 @@ function describeImage(render: typeof mountImage) {
       );
     });
 
-    test('calls consumer onError after the internal state mutation', async () => {
+    test('calls consumer onerror after the internal state mutation', async () => {
       let handlerCalled = false;
       const { container } = render(Image, {
         src: '/broken.jpg',
         alt: 'Broken',
-        onError: () => {
+        onerror: () => {
           handlerCalled = true;
         },
       });
@@ -480,8 +480,8 @@ describe('Image replay before hydration', () => {
         src: '/a.jpg',
         alt: 'A photo',
         ...extraProps,
-        onLoad: () => events.push('load'),
-        onError: () => events.push('error'),
+        onload: () => events.push('load'),
+        onerror: () => events.push('error'),
       },
     });
     flushSync();

@@ -5,12 +5,12 @@
     trigger = '',
     children,
     open = $bindable(false),
-    onToggle,
+    onOpenChange,
   }: {
     trigger?: string;
     children?: Snippet;
     open?: boolean;
-    onToggle?: (open: boolean) => void;
+    onOpenChange?: (open: boolean) => void;
   } = $props();
 </script>
 
@@ -20,7 +20,7 @@
     aria-expanded={open}
     onclick={() => {
       open = !open;
-      onToggle?.(open);
+      onOpenChange?.(open);
     }}>{trigger}</button
   >
   {#if open && children !== undefined}{@render children()}{/if}

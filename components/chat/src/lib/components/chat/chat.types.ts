@@ -603,14 +603,14 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
    * before Enter-to-send. Chat does not call this hook during IME composition, so Enter can still
    * confirm the active candidate instead of sending.
    */
-  oncomposerkeydown?: (event: KeyboardEvent) => void;
+  onComposerKeyDown?: (event: KeyboardEvent) => void;
   /**
    * Called after pointer or key activity may have moved the composer caret without changing text.
    */
-  oncomposerselectionchange?: (event: Event) => void;
+  onComposerSelectionChange?: (event: Event) => void;
   /**
    * Called when focus leaves the composer's editor. Overlay primitives can use this to dismiss
    * without preventing native focus movement.
    */
-  oncomposerblur?: (event: FocusEvent) => void;
+  onComposerBlur?: (event: FocusEvent) => void;
 };

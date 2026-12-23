@@ -165,7 +165,7 @@
             <Checkbox
               label={scope}
               checked={scopes.includes(scope)}
-              onValueChange={(checked) => {
+              onCheckedChange={(checked) => {
                 scopes = checked ? [...scopes, scope] : scopes.filter((entry) => entry !== scope);
               }}
             />

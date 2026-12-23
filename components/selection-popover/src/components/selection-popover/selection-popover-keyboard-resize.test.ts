@@ -58,7 +58,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -97,8 +97,8 @@ describe('SelectionPopover', () => {
 
   test('outside pointerdown on an element outside the popover closes it (attachment wiring)', async () => {
     // Verifies the {@attach dismissOnOutsidePointerdown} is correctly wired — a pointerdown
-    // outside the popover element calls closePopover (which calls onClose). If the attachment
-    // is missing or attached to the wrong node, this test will fail because onClose never fires.
+    // outside the popover element calls closePopover (which calls onDismiss). If the attachment
+    // is missing or attached to the wrong node, this test will fail because onDismiss never fires.
     let closed = false;
 
     render(SelectionPopover, {
@@ -106,7 +106,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -133,7 +133,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -158,7 +158,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
