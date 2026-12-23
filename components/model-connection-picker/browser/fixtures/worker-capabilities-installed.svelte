@@ -84,7 +84,8 @@
     },
     {
       id: 'wrk-long-0f8e2d6c4b9a41b7a5e3c1d09f7b5a3c2e1d0f9a8b7c6d5e',
-      name: '<b>Deploy</b> \u202Egnp.exe averyveryveryveryveryveryveryveryveryveryveryverylongworkername',
+      // Markup, a right-to-left override (U+202E) and a name with nowhere to break.
+      name: `<b>Deploy</b> ${String.fromCodePoint(0x202e)}gnp.exe ${'very'.repeat(12)}longworkername`,
       status: 'connected',
       eligibility: { kind: 'ineligible', reason: 'It is running as much as it can.' },
       location: { kind: 'own-server', label: 'arackwithaverylongnamethathasnowheretobreakatall' },
