@@ -120,18 +120,10 @@ test.describe('the sample world', () => {
       source: SOURCE,
       ready: showAdvanced,
     });
-    const storageRow = page
-      .getByTestId('needs-attention')
-      .locator('li')
-      .filter({ hasText: 'Storage is over its warning level, 1.6 GB' });
-    await expect(storageRow).toHaveCount(1);
-    const more = storageRow.getByRole('button', { name: 'More actions' });
-    if (await more.isVisible()) {
-      await more.click();
-      await page.getByRole('menu').getByRole('menuitem', { name: 'View storage' }).click();
-    } else {
-      await storageRow.getByRole('link', { name: 'View storage' }).click();
-    }
+    // The row's two actions show as buttons on a desktop, never behind a menu.
+    const attention = page.getByTestId('needs-attention');
+    await expect(attention.getByRole('link', { name: 'Change retention' })).toBeVisible();
+    await attention.getByRole('link', { name: 'View storage' }).click();
     await expect(page).toHaveURL(/\/health\/storage/);
     const storageReady = async (currentPage: Page) => {
       await currentPage.locator('main.weft-shell-outlet').evaluate((outlet) => {

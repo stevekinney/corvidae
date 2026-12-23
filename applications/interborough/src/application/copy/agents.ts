@@ -287,6 +287,8 @@ export const AGENT_EDITOR_COPY = {
   sections: {
     identity: 'Identity',
     model: 'Model',
+    /** Over a new agent's two choices, whose first field is itself labeled "Model". */
+    modelAndEffort: 'Model and effort',
     instructions: 'Instructions',
     tools: 'Tools',
     limits: 'Guardrails and limits',

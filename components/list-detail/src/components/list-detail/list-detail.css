@@ -288,7 +288,6 @@
     flex: 1 1 auto;
     min-block-size: 0;
     overflow-y: auto;
-    scrollbar-gutter: stable;
   }
 
   /* Rows sit inset in the pane, as side navigation and menu rows sit in theirs: a fill or a ring
@@ -424,7 +423,6 @@
     flex: 1 1 auto;
     min-block-size: 0;
     overflow-y: auto;
-    scrollbar-gutter: stable;
     padding: var(--cinder-list-detail-detail-padding, var(--cinder-space-4));
   }
 

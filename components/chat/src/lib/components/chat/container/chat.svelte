@@ -3742,7 +3742,6 @@
     isolation: isolate;
     flex: 1;
     overflow-y: auto;
-    scrollbar-gutter: stable;
     scroll-padding-block: var(--cinder-space-2);
     /* What is scrolled to rests clear of the fading end edge too. */
     scroll-padding-block-end: calc(var(--cinder-space-2) + var(--_chat-timeline-clear-end, 0px));

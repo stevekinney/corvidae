@@ -882,9 +882,10 @@
     overflow-wrap: break-word;
   }
 
-  /* Room inside the clip for a focus ring, given back so the words stay where they were. A title
-     that nothing can focus takes none, so its box ends where its words do. */
-  .cinder-table[data-cinder-fit] .cinder-table__cell-title:is([tabindex], :has(:any-link, button)) {
+  /* Room inside the clip for the focus ring of a link or button in the title, given back so the
+     words stay where they were. A title with neither takes none, so its box ends where its words
+     do; a cut one that is itself the tab stop draws its ring outside its own clip. */
+  .cinder-table[data-cinder-fit] .cinder-table__cell-title:has(:any-link, button) {
     padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
     margin: calc(-1 * var(--cinder-space-0-5)) calc(-1 * var(--cinder-space-1-5));
   }

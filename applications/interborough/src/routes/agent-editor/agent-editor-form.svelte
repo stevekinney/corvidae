@@ -305,7 +305,10 @@
   </FormSection>
 
   <!-- A new agent's model and default effort describe one choice and share the desktop row. -->
-  <FormSection heading={copy.sections.model} columns={creating ? 2 : 1}>
+  <FormSection
+    heading={creating && !editor.codex ? copy.sections.modelAndEffort : copy.sections.model}
+    columns={creating ? 2 : 1}
+  >
     {#if creating && editor.codex}
       <Select
         id="agent-model"
@@ -505,8 +508,18 @@
         >{copy.edit.guardrails.changeTail}
       </p>
     </FormSection>
+  {/if}
 
-    <!-- Demoted: the destructive action sits apart from Save (row 41x). -->
+  {#if !editor.codex}
+    <div class="weft-agent-form__a2a">
+      <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
+      <p class="weft-agent-form__note">{copy.a2aDescription}</p>
+    </div>
+  {/if}
+
+  {#if !creating}
+    <!-- Demoted: the destructive action sits apart from Save (row 41x), and last, so no ordinary
+    setting reads as part of it. -->
     <section class="weft-agent-form__danger" aria-labelledby="agent-delete-title">
       <div class="weft-agent-form__danger-text">
         <h2 id="agent-delete-title" class="weft-agent-form__danger-title">
@@ -525,12 +538,6 @@
     </section>
   {/if}
 
-  {#if !editor.codex}
-    <div class="weft-agent-form__a2a">
-      <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
-      <p class="weft-agent-form__note">{copy.a2aDescription}</p>
-    </div>
-  {/if}
   <FormActions sticky class="weft-agent-form__footer">
     {#snippet summary()}
       <p class="weft-agent-form__status" role="status" data-testid="agent-save-status">

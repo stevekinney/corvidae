@@ -118,6 +118,7 @@
           <StackedListItem
             lines
             wrapMeta
+            phoneWidth="viewport"
             leadingTone="warning"
             actions={actionsOf(row)}
             data-attention={row.id}

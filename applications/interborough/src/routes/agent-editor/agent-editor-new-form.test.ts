@@ -142,7 +142,7 @@ describe('the New agent form', () => {
     bureau();
     const { findByRole } = mountEditor();
     const identityHeading = await findByRole('heading', { name: copy.sections.identity });
-    const modelHeading = await findByRole('heading', { name: copy.sections.model });
+    const modelHeading = await findByRole('heading', { name: copy.sections.modelAndEffort });
     const identity = identityHeading.closest('section');
     const model = modelHeading.closest('section');
 

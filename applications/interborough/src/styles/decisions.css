@@ -138,8 +138,9 @@
   font-family: var(--cinder-font-mono);
 }
 
-/* Kebab-case names and ids (agents, tools, orders) are always monospace. */
+/* Kebab-case names and ids (agents, tools, orders) are always monospace, at the size of the line
+ * they sit in: smaller is hard to read, and larger outweighs the sentence. */
 .ib-identifier {
   font-family: var(--cinder-font-mono);
-  font-size: max(1em, var(--cinder-text-base));
+  font-size: 1em;
 }

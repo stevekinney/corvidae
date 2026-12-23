@@ -52,20 +52,31 @@ test('a linked row header leaves room for the whole focus ring inside its clip',
   expect(room.below).toBeGreaterThanOrEqual(2);
 });
 
-test('a row header with nothing to focus starts its box where its words start', async ({
+test('a row header with no link starts its box where its words start, whole or cut', async ({
   page,
 }) => {
-  await open(page, 1280);
-  const titles = page.getByTestId('fit-columns').locator('.cinder-table__cell-title');
-  await expect(titles.first()).toBeVisible();
-  const room = await titles.evaluateAll((elements) =>
-    elements.map((element) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${fixtureRoute('table')}&rowHeaderWeight=1`, { waitUntil: 'load' });
+  const title = page
+    .getByTestId('row-header-weight')
+    .locator('.cinder-table__cell-title')
+    .filter({ hasText: 'A workflow with no page of its own' });
+  await expect(title).toBeVisible();
+  const startRoom = () =>
+    title.evaluate((element) => {
       const words = document.createRange();
       words.selectNodeContents(element);
       return Math.round(words.getBoundingClientRect().left - element.getBoundingClientRect().left);
-    }),
-  );
-  expect(new Set(room)).toEqual(new Set([0]));
+    });
+  await expect(title).not.toHaveAttribute('tabindex');
+  expect(await startRoom()).toBe(0);
+
+  // Cut to two lines, the title is a tab stop itself, and draws its ring outside its own clip.
+  await title.evaluate((element) => {
+    element.textContent = 'A workflow with no page of its own '.repeat(20);
+  });
+  await expect(title).toHaveAttribute('tabindex', '0');
+  expect(await startRoom()).toBe(0);
 });
 
 for (const { width, hasTouch, stacked } of [

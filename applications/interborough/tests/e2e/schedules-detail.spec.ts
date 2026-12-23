@@ -592,6 +592,15 @@ for (const width of WIDTHS) {
     for (let index = 0; index < 3; index += 1) {
       await expect(upcoming.nth(index).getByRole('button', { name: /^Skip / })).toBeVisible();
       await expect(upcoming.nth(index).locator('.cinder-timeline-item__marker')).toBeVisible();
+      // The circle is level with the date it marks.
+      const drop = await upcoming.nth(index).evaluate((row) => {
+        const middle = (selector: string) => {
+          const box = row.querySelector(selector)!.getBoundingClientRect();
+          return (box.top + box.bottom) / 2;
+        };
+        return middle('.cinder-timeline-item__marker') - middle('.cinder-timeline-item__time');
+      });
+      expect(Math.abs(drop)).toBeLessThanOrEqual(1.5);
     }
 
     // The Now marker splits upcoming from past, with the time the page reads.
@@ -929,7 +938,7 @@ for (const width of WIDTHS) {
       identifier: parseFloat(getComputedStyle(element).fontSize),
       surrounding: parseFloat(getComputedStyle(element.parentElement!).fontSize),
     }));
-    expect(identifierSize.identifier).toBeGreaterThanOrEqual(identifierSize.surrounding);
+    expect(identifierSize.identifier).toBe(identifierSize.surrounding);
     await expect(main.locator('.cinder-callout')).toHaveCount(0);
     // The only actions: Open file and Run now, both secondary.
     await expect(main.getByRole('link', { name: 'Open file' })).toBeVisible();

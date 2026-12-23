@@ -228,27 +228,6 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div and div.cinder-setting-row__status"
-  },
-  {
-    "route": "/settings",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div and p.cinder-form-field__description"
-  },
-  {
-    "route": "/settings",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-form-field__label-row and div"
-  },
-  {
-    "route": "/settings",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
     "subject": "div.cinder-form-field__label-row and div.cinder-segmented-control-container"
   },
   {
@@ -257,13 +236,6 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.cinder-segmented-control-container and p.cinder-form-field__description"
-  },
-  {
-    "route": "/settings/api-keys",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "input.cinder-date-picker__input and button.cinder-date-picker__trigger"
   },
   {
     "route": "/settings/data-and-retention",
@@ -299,13 +271,6 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.weft-setting__unset and p.cinder-form-field__description"
-  },
-  {
-    "route": "/settings/data-and-retention",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "span.cinder-form-field__label and button.cinder-button[size=small]"
   },
   {
     "route": "/settings/models",

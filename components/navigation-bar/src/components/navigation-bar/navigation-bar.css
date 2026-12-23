@@ -193,15 +193,17 @@
 
   .cinder-navigation-bar[data-cinder-placement='bottom']
     .cinder-navigation-item[data-variant='mobile'] {
-    flex: 1 0 max-content;
+    /* Every tab starts at the touch target's width and never shrinks below it, then takes an equal
+       share of what is left, so tabs are evenly spaced until a label needs more room. */
+    flex: 1 0 var(--cinder-touch-target-min);
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: var(--cinder-space-1);
     min-block-size: 4rem;
     /* The label keeps its natural width at enlarged text sizes. The row scrolls when those
-       widths no longer fit, and this floor still protects short labels' touch targets. */
-    min-inline-size: var(--cinder-touch-target-min);
+       widths no longer fit. */
+    min-inline-size: max-content;
     padding-block: var(--cinder-space-1);
     padding-inline: var(--cinder-space-0-5);
     border-bottom: none;

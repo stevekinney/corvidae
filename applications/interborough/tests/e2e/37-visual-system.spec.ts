@@ -91,13 +91,13 @@ const PAGES = [
   '/health',
 ] as const;
 
-test('nested panes keep their reading width when a scrollbar is needed', async ({ page }) => {
+test('the page and the run steps keep their reading width when a scrollbar is needed', async ({
+  page,
+}) => {
   await resizeAndSettle(page, DESKTOP);
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
   const examples = [
-    ['/agents/new', '.chat-timeline'],
-    [E2E_SHOWCASE_URL + '/reviews', '.cinder-list-detail__rows'],
-    [E2E_SHOWCASE_URL + '/capabilities', '.cinder-list-detail__detail-body'],
+    ['/settings', 'main.weft-shell-outlet'],
     [E2E_SHOWCASE_URL + '/runs/' + encodeURIComponent(world.runs.waiting), '.ib-steps-frame'],
   ] as const;
   for (const [path, selector] of examples) {
@@ -119,6 +119,23 @@ test('nested panes keep their reading width when a scrollbar is needed', async (
       }
     });
     expect(widths.short, selector).toBe(widths.long);
+  }
+});
+
+test('a pane that fits its content reserves no strip for a scrollbar', async ({ page }) => {
+  await resizeAndSettle(page, DESKTOP);
+  const examples = [
+    ['/agents/new', '.chat-timeline'],
+    [E2E_SHOWCASE_URL + '/reviews', '.cinder-list-detail__rows'],
+    [E2E_SHOWCASE_URL + '/capabilities', '.cinder-list-detail__detail-body'],
+  ] as const;
+  for (const [path, selector] of examples) {
+    await page.goto(path);
+    const pane = page.locator(selector).first();
+    await expect(pane).toBeVisible();
+    // What sits beside the pane (the composer, the header, a filter field) reserves nothing, so a
+    // strip here would put the pane's right edge out of line with it.
+    await expect(pane, selector).toHaveCSS('scrollbar-gutter', 'auto');
   }
 });
 

@@ -508,6 +508,14 @@
      * spilled past it. At 12px the ring holds its glyph. */
     --_cinder-timeline-rail-size: 0.75rem;
     --_cinder-timeline-marker-size: 0.75rem;
+    /* How far down a marker sits to be centred on the header's first line. */
+    --_cinder-timeline-first-line-offset: calc(
+      (
+          var(--cinder-text-base) * var(--cinder-leading-normal) -
+            var(--_cinder-timeline-marker-size)
+        ) /
+        2
+    );
   }
 
   /* Start the run date at the same inset as a marked event. Keep the status beside the date
@@ -571,18 +579,13 @@
   }
 
   /* A row with a body under its header centres the marker on the whole row, which put it a line
-   * below the header it marks. The marker sits level with the header's first line instead. */
+   * below the header it marks. The marker sits level with the header's first line instead. An empty
+   * body draws nothing, so its row keeps the marker centred on its one line. */
   .cinder-timeline[data-cinder-variant='list']
-    .cinder-timeline-item__event:has(.cinder-timeline-item__body)
+    .cinder-timeline-item__event:has(.cinder-timeline-item__body:not(:empty))
     .cinder-timeline-item__marker {
     align-self: start;
-    margin-top: calc(
-      (
-          var(--cinder-text-base) * var(--cinder-leading-normal) -
-            var(--_cinder-timeline-marker-size)
-        ) /
-        2
-    );
+    margin-top: var(--_cinder-timeline-first-line-offset);
   }
 
   .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__header {
@@ -622,6 +625,12 @@
       flex-direction: column;
       align-items: flex-start;
       gap: 0;
+    }
+
+    /* The header is two lines here, so the marker stays with the date, its first. */
+    .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__marker {
+      align-self: start;
+      margin-top: var(--_cinder-timeline-first-line-offset);
     }
 
     .cinder-timeline[data-cinder-variant='list']
