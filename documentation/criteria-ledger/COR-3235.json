@@ -1,14 +1,14 @@
 {
   "issue": "COR-3235",
   "branch": "steve/cor-3235-connection-sharing",
-  "checkedAt": "3278abf5e6c373f90d47523641c2025736715603",
+  "checkedAt": "d1436f6569d9bf5d1aa3a267fc8bdb9c736b755a",
   "briefVersion": "40aa27ae4043",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-disclosure.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, withheld-agents.test.ts, connection-withheld-agents.test.ts, workspace-conformance.slow.test.ts"
+      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-disclosure.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, withheld-agents.test.ts, connection-withheld-agents.test.ts, agent-withheld-recovery.test.ts, workspace-conformance.slow.test.ts"
     },
     {
       "id": "AC2",
