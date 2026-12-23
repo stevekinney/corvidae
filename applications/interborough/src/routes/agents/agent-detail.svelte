@@ -634,7 +634,7 @@
             >{copy.tabs.settings}</Tabs.Trigger
           >
         </Tabs.List>
-        <Tabs.Panel value="chats">
+        <Tabs.Panel lazy value="chats">
           {@render unavailableBanner()}
           <AgentChats
             {id}
@@ -646,7 +646,7 @@
             {pluginTitle}
           />
         </Tabs.Panel>
-        <Tabs.Panel value="instructions">
+        <Tabs.Panel lazy value="instructions">
           {@render unavailableBanner()}
           <AgentTabState
             tab={copy.tabs.instructions}
@@ -667,7 +667,7 @@
             />
           </AgentTabState>
         </Tabs.Panel>
-        <Tabs.Panel value="access">
+        <Tabs.Panel lazy value="access">
           {@render unavailableBanner()}
           <AgentTabState
             tab={copy.tabs.access}
@@ -686,11 +686,11 @@
             />
           </AgentTabState>
         </Tabs.Panel>
-        <Tabs.Panel value="hooks">
+        <Tabs.Panel lazy value="hooks">
           {@render unavailableBanner()}
           <AgentHooks {id} name={name ?? id} />
         </Tabs.Panel>
-        <Tabs.Panel value="memory">
+        <Tabs.Panel lazy value="memory">
           {#if unavailable && plugin !== null}
             <!-- The same amber notice, with its Enable and restart, as every other tab, saying what
                  Memory keeps readable and what waits. -->
@@ -707,7 +707,7 @@
           {/if}
           <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
         </Tabs.Panel>
-        <Tabs.Panel value="settings">
+        <Tabs.Panel lazy value="settings">
           {@render unavailableBanner()}
           <AgentTabState
             tab={copy.tabs.settings}

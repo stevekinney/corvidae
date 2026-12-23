@@ -263,6 +263,8 @@
     "tree-dnd.playwright.ts": "core",
     "tree-virtualized.playwright.ts": "tree",
     "unhydrated-disclosures.playwright.ts": "core",
+    "unhydrated-list-links.playwright.ts": "core",
+    "unhydrated-tabs.playwright.ts": "core",
     "video-player.playwright.ts": "media-player",
     "video-thumbnail.playwright.ts": "core",
     "virtual-list-sticky.playwright.ts": "virtual-list",

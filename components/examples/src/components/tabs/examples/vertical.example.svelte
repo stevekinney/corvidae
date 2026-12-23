@@ -17,16 +17,16 @@
     <Tabs.Trigger value="review">Review</Tabs.Trigger>
   </Tabs.List>
 
-  <Tabs.Panel value="design">
+  <Tabs.Panel lazy value="design">
     <p>Sketch the user experience before writing code.</p>
   </Tabs.Panel>
-  <Tabs.Panel value="develop">
+  <Tabs.Panel lazy value="develop">
     <p>Build the components and wire up the state.</p>
   </Tabs.Panel>
-  <Tabs.Panel value="ship">
+  <Tabs.Panel lazy value="ship">
     <p>Disabled tab — its panel is unreachable.</p>
   </Tabs.Panel>
-  <Tabs.Panel value="review">
+  <Tabs.Panel lazy value="review">
     <p>Review and iterate based on feedback.</p>
   </Tabs.Panel>
 </Tabs>

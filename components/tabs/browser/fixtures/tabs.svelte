@@ -28,7 +28,7 @@
         {/each}
       </Tabs.List>
       {#each headerItems as item}
-        <Tabs.Panel value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
+        <Tabs.Panel lazy value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
       {/each}
     </Tabs>
     <span>Signed in as</span>
@@ -44,7 +44,7 @@
         {/each}
       </Tabs.List>
       {#each tabItems as item}
-        <Tabs.Panel value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
+        <Tabs.Panel lazy value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
       {/each}
     </Tabs>
 
@@ -57,7 +57,7 @@
         {/each}
       </Tabs.List>
       {#each tabItems as item}
-        <Tabs.Panel value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
+        <Tabs.Panel lazy value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
       {/each}
     </Tabs>
   </div>

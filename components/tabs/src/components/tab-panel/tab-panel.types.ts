@@ -12,6 +12,12 @@ export type TabPanelProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chil
   ariaLabelledby?: string;
   /** Additional class names merged with `.cinder-tab-panel`. */
   class?: string;
+  /**
+   * Mount the content only while this panel's tab is active. Otherwise every panel is in the page,
+   * the inactive ones hidden until found, so a page without script and find-in-page can reach them.
+   * @default false
+   */
+  lazy?: boolean;
   /** Panel content. */
   children: Snippet;
 };

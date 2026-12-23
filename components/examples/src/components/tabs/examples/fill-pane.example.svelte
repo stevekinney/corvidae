@@ -20,7 +20,7 @@
       <Tabs.Trigger value="metadata">Metadata</Tabs.Trigger>
     </Tabs.List>
 
-    <Tabs.Panel value="timeline">
+    <Tabs.Panel lazy value="timeline">
       <div style="block-size: 100%; overflow: auto; padding-block: var(--cinder-space-3);">
         <p>Queued</p>
         <p>Provisioned runner</p>
@@ -31,7 +31,7 @@
       </div>
     </Tabs.Panel>
 
-    <Tabs.Panel value="logs">
+    <Tabs.Panel lazy value="logs">
       <div style="block-size: 100%; overflow: auto; padding-block: var(--cinder-space-3);">
         <p>10:01:22 Starting worker</p>
         <p>10:01:25 Restoring cache</p>
@@ -40,7 +40,7 @@
       </div>
     </Tabs.Panel>
 
-    <Tabs.Panel value="metadata">
+    <Tabs.Panel lazy value="metadata">
       <div style="block-size: 100%; overflow: auto; padding-block: var(--cinder-space-3);">
         <p>The panel body fills the same bounded pane.</p>
         <p>Scrollable content can stay inside the active panel.</p>

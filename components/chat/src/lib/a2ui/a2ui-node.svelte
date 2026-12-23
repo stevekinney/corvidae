@@ -565,7 +565,7 @@
           {/each}
         </TabList>
         {#each tabs as tab, index (index)}
-          <TabPanel value={String(index)}>{@render child(tab.child)}</TabPanel>
+          <TabPanel lazy value={String(index)}>{@render child(tab.child)}</TabPanel>
         {/each}
       </Tabs>
     {:else if type === 'Divider'}

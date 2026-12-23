@@ -159,7 +159,7 @@ test('composed custom elements share their source component context', async ({ p
   const second = page.getByRole('tab', { name: 'Second tab' });
   await second.click();
   await expect(second).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel')).toHaveText('Second panel');
+  await expect(page.getByRole('tabpanel').filter({ visible: true })).toHaveText('Second panel');
   expect(errors).toEqual([]);
 });
 

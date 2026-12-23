@@ -923,7 +923,7 @@
       {#if resolved === undefined}
         <!-- Nothing is drawn for the first 300 ms, then rows in the shape of the page. -->
         {#each tabs as tab (tab)}
-          <Tabs.Panel value={tab}>
+          <Tabs.Panel lazy value={tab}>
             <Skeleton
               variant="list"
               rows={4}
@@ -934,7 +934,7 @@
           </Tabs.Panel>
         {/each}
       {:else}
-        <Tabs.Panel value="overview">
+        <Tabs.Panel lazy value="overview">
           {#if file !== undefined && file.problem !== null}
             <div class="ib-workflow__overview-problem">
               <WorkflowFileProblem
@@ -959,7 +959,7 @@
           />
         </Tabs.Panel>
         {#if tabs.includes('code')}
-          <Tabs.Panel value="code">
+          <Tabs.Panel lazy value="code">
             <WorkflowCode
               {type}
               kind={resolved.kind}
@@ -971,7 +971,7 @@
             />
           </Tabs.Panel>
         {/if}
-        <Tabs.Panel value="runs">
+        <Tabs.Panel lazy value="runs">
           <RecentRuns
             {type}
             kind={resolved.kind}
@@ -983,7 +983,7 @@
           />
         </Tabs.Panel>
         {#if tabs.includes('history')}
-          <Tabs.Panel value="history" class="ib-workflow-history">
+          <Tabs.Panel lazy value="history" class="ib-workflow-history">
             {#if resolved.kind === 'code'}
               <WorkflowRevisionsPanel workflowName={type} />
             {:else}

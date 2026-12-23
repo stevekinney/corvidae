@@ -27,13 +27,13 @@
     <Tabs.Trigger value="archive">Archive</Tabs.Trigger>
   </Tabs.List>
 
-  <Tabs.Panel value="inbox">
+  <Tabs.Panel lazy value="inbox">
     <p>You have three unread messages.</p>
   </Tabs.Panel>
-  <Tabs.Panel value="drafts">
+  <Tabs.Panel lazy value="drafts">
     <p>Twelve drafts waiting for your attention.</p>
   </Tabs.Panel>
-  <Tabs.Panel value="archive">
+  <Tabs.Panel lazy value="archive">
     <p>Nothing archived recently.</p>
   </Tabs.Panel>
 </Tabs>

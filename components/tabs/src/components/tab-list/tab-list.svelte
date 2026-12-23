@@ -16,20 +16,37 @@
   const tabs = getTabsContext();
 </script>
 
-<div
-  {...rest}
-  role="tablist"
-  hidden={tabs.collapsed}
-  class={classNames(
-    'cinder-tab-list',
-    tabs.orientation === 'horizontal' && 'cinder-_scroll-fade-inline-end',
-    className,
-  )}
-  data-cinder-orientation={tabs.orientation}
-  aria-label={label}
-  aria-labelledby={ariaLabelledby}
-  aria-orientation={tabs.orientation}
-  {@attach tabs.orientation === 'horizontal' ? overflowFadeEdges('inline') : undefined}
->
-  {@render children()}
-</div>
+{#if tabs.links}
+  <ul
+    {...rest}
+    class={classNames(
+      'cinder-tab-list',
+      tabs.orientation === 'horizontal' && 'cinder-_scroll-fade-inline-end',
+      className,
+    )}
+    data-cinder-orientation={tabs.orientation}
+    aria-label={label}
+    aria-labelledby={ariaLabelledby}
+    {@attach tabs.orientation === 'horizontal' ? overflowFadeEdges('inline') : undefined}
+  >
+    {@render children()}
+  </ul>
+{:else}
+  <div
+    {...rest}
+    role="tablist"
+    hidden={tabs.collapsed}
+    class={classNames(
+      'cinder-tab-list',
+      tabs.orientation === 'horizontal' && 'cinder-_scroll-fade-inline-end',
+      className,
+    )}
+    data-cinder-orientation={tabs.orientation}
+    aria-label={label}
+    aria-labelledby={ariaLabelledby}
+    aria-orientation={tabs.orientation}
+    {@attach tabs.orientation === 'horizontal' ? overflowFadeEdges('inline') : undefined}
+  >
+    {@render children()}
+  </div>
+{/if}
