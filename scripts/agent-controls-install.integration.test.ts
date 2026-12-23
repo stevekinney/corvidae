@@ -268,7 +268,7 @@ test('the tarball ships the library alone, with every import resolved and no cre
 
 test('the installed tree has one Svelte and one Cinder, from the registry and these archives', async () => {
   const lockfile = (await Bun.file(join(consumer, 'package-lock.json')).json()) as {
-    packages: Record<string, { resolved?: string; link?: boolean }>;
+    packages: Record<string, { resolved?: string; link?: boolean; optional?: boolean }>;
   };
   const installed = Object.entries(lockfile.packages).filter(([path]) => path !== '');
   expect(installed.filter(([, entry]) => entry.link === true)).toEqual([]);
@@ -298,7 +298,10 @@ test('the installed tree has one Svelte and one Cinder, from the registry and th
     );
     expect(copies).toEqual([`node_modules/${name}/package.json`]);
   }
-  for (const [path] of installed) {
+  for (const [path, entry] of installed) {
+    // The lockfile also lists other platforms' optional binaries, which are not on disk.
+    if (entry.optional === true && !(await Bun.file(join(consumer, path, 'package.json')).exists()))
+      continue;
     const stats = await lstat(join(consumer, path));
     expect(stats.isSymbolicLink(), path).toBe(false);
   }
@@ -338,7 +341,7 @@ test('the browser hydrates the server markup, and keyboard selection emits one c
     await events.filter({ hasText: 'model' }).waitFor();
     expect(await events.textContent()).toBe('model first/two');
     expect(await interactive.getByRole('radio', { name: 'Model two' }).isChecked()).toBe(true);
-    await interactive.getByRole('button', { name: /^Choose, aBuildServer/ }).focus();
+    await interactive.getByRole('button', { name: /^Use for new work, aBuildServer/ }).focus();
     await page.keyboard.press('Enter');
     await events.filter({ hasText: 'worker' }).waitFor();
     expect(await events.textContent()).toBe('model first/two; worker worker-build-server');

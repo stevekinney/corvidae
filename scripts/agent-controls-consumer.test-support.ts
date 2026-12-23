@@ -221,7 +221,8 @@ const typescriptConfiguration = {
     moduleResolution: 'bundler',
     customConditions: ['svelte', 'browser'],
     allowImportingTsExtensions: true,
-    lib: ['es2023', 'dom', 'dom.iterable'],
+    // Cinder's Shiki dependency declares `Symbol.dispose`.
+    lib: ['es2023', 'esnext.disposable', 'dom', 'dom.iterable'],
     types: ['svelte', 'vite/client'],
   },
   include: ['App.svelte', 'client.ts', 'declarations.ts'],
