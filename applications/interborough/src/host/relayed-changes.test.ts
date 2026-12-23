@@ -221,8 +221,10 @@ describe('a call Weft’s server takes', () => {
     const url = new URL('/jsonrpc', host.server.url);
     url.protocol = 'ws:';
     // Bun's `WebSocket` takes headers, which the DOM's type of the second argument does not name.
-    const Socket = WebSocket as new (url: URL, options: Bun.WebSocketOptions) => WebSocket;
-    const socket = new Socket(url, { headers: { 'x-api-key': KEY } });
+    const socket: WebSocket = Reflect.construct(WebSocket, [
+      url,
+      { headers: { 'x-api-key': KEY } },
+    ]);
     closers.push(() => socket.close());
     const answer = new Promise<string>((resolve, reject) => {
       socket.addEventListener('message', (event) => resolve(String(event.data)));

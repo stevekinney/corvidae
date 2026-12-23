@@ -199,6 +199,14 @@ describe('a run in a workspace with members', () => {
     },
   );
 
+  test('takes nobody at all as no permission', async () => {
+    const shared = await home();
+    const { access } = shared.connections;
+    const [plan] = await access.list(member('alice'));
+    expect(await access.mayAllUse(plan!.id, ['team:alice'])).toBe(true);
+    expect(await access.mayAllUse(plan!.id, [])).toBe(false);
+  });
+
   test('says why only to an owner who may use the plan', async () => {
     const shared = await home();
     const why = () => shared.connections.planOptions.refusalMessage!(RUN);
