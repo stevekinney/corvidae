@@ -422,7 +422,7 @@
   .weft-workflows-table__id-column:not(.weft-workflows-table__id-column--called),
   .weft-workflows-table__id-line,
   .weft-workflows-table__tags,
-  .weft-workflows-table__updated--repeats,
+  .weft-workflows-table__time--repeats,
   .weft-workflows-table__revision-column {
     display: none;
   }

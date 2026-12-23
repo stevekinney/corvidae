@@ -25,7 +25,8 @@
    * ran a version that is not the active one. The run identifier, the
    * revision and the tags are on the run's own page (owner, 2026-12-23). On a page of one
    * workflow's runs the name would repeat the heading, so the row leads with when it started,
-   * and a stacked one leaves out its age, which would say the same time again.
+   * and a stacked one
+   * says there, in place of its age, that the version it ran is not the active one.
    * The name is what a person calls the workflow, with its type in the title. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
    * text shown whole and broken only after its separators (a `<wbr>` after
@@ -184,7 +185,7 @@
                 <!-- A stacked row's one line for its state and its cause; the ID cell says it on a wide one. -->
                 <span class="weft-workflows-table__status-origin">{startedBy}</span>
               {/if}
-              {#if comparison === 'stale'}
+              {#if comparison === 'stale' && !oneType}
                 <span class="weft-workflows-table__status-note">Not the active version</span>
               {/if}
             </span>
@@ -250,13 +251,15 @@
               <Badge variant="neutral" size="xs">Unpinned</Badge>
             {/if}
           </Table.Cell>
-          <Table.Cell
-            align="right"
-            stack="end"
-            {...oneType ? { class: 'weft-workflows-table__updated--repeats' } : {}}
-          >
+          <Table.Cell align="right" stack="end">
+            {#if comparison === 'stale' && oneType}
+              <span class="weft-workflows-table__status-note">Not the active version</span>
+            {/if}
             <span
-              class="weft-workflows-table__time"
+              class={[
+                'weft-workflows-table__time',
+                oneType && 'weft-workflows-table__time--repeats',
+              ]}
               title={`Updated ${new Date(row.updatedAt).toISOString()}. Created ${new Date(row.createdAt).toISOString()}.`}
             >
               {formatRelativeTime(row.updatedAt)}
