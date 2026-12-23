@@ -470,6 +470,11 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: ['& .cinder-table__cell[data-cinder-stack-title] a:focus-visible'],
     declarations: 'outline: none; box-shadow: none;',
   },
+  // The row wears the ring, so the title needs no room for one and its box keeps the text's edge.
+  {
+    selectors: ['& .cinder-table__cell-title'],
+    declarations: 'padding: 0; margin: 0;',
+  },
   // The card tint (COR-2760): a card row sits on the content's edge, so its hover, open and current
   // tint and its focus ring are drawn on the row's `::after`, which reaches one gutter past the
   // row's start, behind the row's text (the row isolates). The row itself paints nothing.
