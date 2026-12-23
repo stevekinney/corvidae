@@ -1014,7 +1014,13 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     // Before anything of the plan's state is read, so no state can be told apart by the answer. A
     // read that fails is answered the same way.
     if ((await options.mayKnow?.(context.runId).catch(() => false)) === false) {
-      throw new Error(missingModelMessage(CHATGPT_PROVIDER, model));
+      // Marked where nothing serializes it, so it reads as a model the deployment lacks, and a
+      // compaction can still tell that only this caller is refused.
+      throw Object.defineProperty(
+        new Error(missingModelMessage(CHATGPT_PROVIDER, model)),
+        'withheldFromCaller',
+        { value: true },
+      );
     }
     const workloadNow = await workload(context.runId);
     let bound: Awaited<ReturnType<typeof policy.bind>>;

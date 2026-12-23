@@ -130,14 +130,16 @@ export function createFileAgentCompactor(
 }
 
 /**
- * Whether a provider refused the call because of who asked (`explanation: 'permission'`, as a
- * host's eligibility policy reports it), as distinct from a model the model policy forbids.
+ * Whether a provider refused the call because of who asked, as distinct from a model the model
+ * policy forbids: `explanation: 'permission'`, as a host's eligibility policy reports it, or
+ * `withheldFromCaller`, on the refusal of a model the caller is not to know of.
  */
 function isCallerRefusal(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
-    Reflect.get(error, 'explanation') === 'permission'
+    (Reflect.get(error, 'explanation') === 'permission' ||
+      Reflect.get(error, 'withheldFromCaller') === true)
   );
 }
 

@@ -4,7 +4,7 @@
  * they disconnect. Every answer is compared whole. Nothing a person writes is changed to hide it.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { sharedWorkspace } from './connection-workspace.test-support.ts';
 
@@ -149,6 +149,109 @@ async function same(workspace: Workspace, phase: string) {
   }
 }
 
+/** The shared OpenAI key, saved by an administrator and answered here: nothing leaves the host. */
+async function connectSharedKey(workspace: Workspace): Promise<void> {
+  const realFetch = globalThis.fetch;
+  cleanups.push(() => {
+    globalThis.fetch = realFetch;
+  });
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith('https://api.openai.com')) return realFetch(input, init);
+    if (url.includes('/models'))
+      return Response.json({ object: 'list', data: [{ id: 'gpt-4.1', object: 'model' }] });
+    const body = input instanceof Request ? await input.text() : String(init?.body ?? '');
+    const answer = {
+      id: 'answer',
+      created: 1,
+      model: 'gpt-4.1',
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    };
+    if ((JSON.parse(body) as { stream?: boolean }).stream !== true)
+      return Response.json({
+        ...answer,
+        object: 'chat.completion',
+        choices: [
+          { index: 0, message: { role: 'assistant', content: 'noted' }, finish_reason: 'stop' },
+        ],
+      });
+    const chunk = {
+      ...answer,
+      object: 'chat.completion.chunk',
+      choices: [
+        { index: 0, delta: { role: 'assistant', content: 'noted' }, finish_reason: 'stop' },
+      ],
+    };
+    return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  }) as typeof fetch;
+  const providers = await workspace.call('admin', 'GET', '/host/providers');
+  const connected = await workspace.call('admin', 'PUT', '/host/providers/openai', {
+    apiKey: 'sk-test-shared-key',
+    operationId: 'connect',
+    expectedRevision: (JSON.parse(providers.text) as { configurationRevision: string | null })
+      .configurationRevision,
+  });
+  expect(connected.status, connected.text).toBe(200);
+}
+
+const cleanups: Array<() => void> = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
+
+describe('an agent whose compaction summarizer is on the plan', () => {
+  test('stays ready for a member without access, whose chat goes on uncompacted', async () => {
+    const workspace = await sharedWorkspace();
+    await connectSharedKey(workspace);
+    await workspace.signIn('admin');
+    const settings = await rpc(workspace, 'admin', 'bureau.settings.get', {});
+    const set = await rpc(workspace, 'admin', 'bureau.settings.update', {
+      expectedRevision: settings.result.revision,
+      patch: { 'context.summarizerModel': 'chatgpt/gpt-5' },
+    });
+    expect(set.error).toBeUndefined();
+    const made = await rpc(workspace, 'admin', 'bureau.agents.definitions.create', {
+      id: 'long',
+      definition: {
+        name: 'Long',
+        model: 'openai/gpt-4.1',
+        instructions: 'Answer.',
+        compaction: { enabled: true, thresholdPercent: 50 },
+      },
+    });
+    expect(made.error).toBeUndefined();
+
+    const errors = spyOn(console, 'error');
+    cleanups.push(() => errors.mockRestore());
+    const listed = await rpc(workspace, 'bob', 'bureau.agents.definitions.get', { id: 'long' });
+    const threadId = `session-${crypto.randomUUID()}`;
+    const answers: string[] = [];
+    for (let turn = 0; turn < 4; turn += 1) {
+      const chat = await workspace.call('bob', 'POST', '/bureau/ag-ui/agents/long/run', {
+        threadId,
+        runId: crypto.randomUUID(),
+        messages: [{ id: crypto.randomUUID(), role: 'user', content: 'word '.repeat(150_000) }],
+        tools: [],
+        context: [],
+        state: {},
+        forwardedProps: {},
+      });
+      answers.push(chat.text);
+    }
+
+    expect(listed.result.state).toBe('ready');
+    for (const answer of answers) {
+      expect(answer).toContain('RUN_FINISHED');
+      expect(answer).not.toMatch(/chatgpt|gpt-5/u);
+    }
+    // A summary was due and was refused, which the server says, and the plan was never asked.
+    expect(JSON.stringify(errors.mock.calls)).toContain('could not compact its conversation');
+    expect(workspace.sent).toEqual([]);
+  });
+});
+
 describe('an agent on the plan, to a member who may not use it', () => {
   test('is an agent on an unknown model before a plan, with one and after a disconnect', async () => {
     const workspace = await opened();
@@ -165,14 +268,7 @@ describe('an agent on the plan, to a member who may not use it', () => {
   test('stays the holder’s working child after another administrator saves its parent', async () => {
     const workspace = await opened();
     await workspace.signIn('admin');
-    const providers = await workspace.call('admin', 'GET', '/host/providers');
-    const connected = await workspace.call('admin', 'PUT', '/host/providers/openai', {
-      apiKey: 'sk-test-shared-parent',
-      operationId: 'connect',
-      expectedRevision: (JSON.parse(providers.text) as { configurationRevision: string | null })
-        .configurationRevision,
-    });
-    expect(connected.status, connected.text).toBe(200);
+    await connectSharedKey(workspace);
     const parent = (instructions: string) => ({
       name: 'Team',
       model: 'openai/gpt-4.1',
