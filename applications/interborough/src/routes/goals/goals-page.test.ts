@@ -778,11 +778,11 @@ describe('a goal’s page', () => {
       .map((text) => text.closest('a, button'))
       .find((element) => element !== null);
     expect(again?.getAttribute('aria-disabled')).toBe('true');
-    // The reason and its link sit together, directly under the button they explain (67p).
+    // The reason and its link sit together, under the title, tied to the button they explain (67p).
     const caption = reason.closest('[data-testid="goal-provider-reason"]');
     expect(caption).not.toBeNull();
     expect(again?.getAttribute('aria-describedby')).toContain(caption?.id ?? 'none');
-    expect(caption?.closest('.ib-goal__start-again')).toBe(again?.closest('.ib-goal__start-again'));
+    expect(caption?.closest('.ib-goal__actions')).toBeNull();
     expect(reason.closest('.cinder-page-header__status')).toBeNull();
   });
 

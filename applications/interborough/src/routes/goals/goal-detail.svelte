@@ -15,7 +15,7 @@
    * The header's actions follow the goal, all secondary: Edit on every goal; Stop goal, the page's
    * main action, while it works, behind a confirmation; and Start again on a goal that ended without meeting its
    * check, which opens New goal prefilled from it. Start again is off for a model agent while no
-   * provider holds a key, with "Connect a provider" under it. While the server gives no answer, Edit
+   * provider holds a key, with "Connect a provider" under the title. While the server gives no answer, Edit
    * and Stop goal are inert and say why beneath them; Start again only opens a page, so it stays.
    *
    * The attempt that is running is a run, and its run is read too, so an attempt parked on a review
@@ -317,21 +317,16 @@
             />
           {/if}
           {#if actions.startAgain}
-            <!-- The logical next step on a goal that ended: the primary, with its reason under it. -->
-            <span class="ib-goal__start-again">
-              <Button
-                variant="primary"
-                href={router.href(startAgainPath(found.goalRunId))}
-                aria-disabled={needsProvider ? 'true' : undefined}
-                aria-describedby={needsProvider ? providerReasonId : undefined}
-              >
-                {#snippet leadingIcon()}<RotateCcw size={16} />{/snippet}
-                {copy.startAgainAction}
-              </Button>
-              {#if needsProvider}
-                {@render providerReason()}
-              {/if}
-            </span>
+            <!-- The logical next step on a goal that ended: the primary. -->
+            <Button
+              variant="primary"
+              href={router.href(startAgainPath(found.goalRunId))}
+              aria-disabled={needsProvider ? 'true' : undefined}
+              aria-describedby={needsProvider ? providerReasonId : undefined}
+            >
+              {#snippet leadingIcon()}<RotateCcw size={16} />{/snippet}
+              {copy.startAgainAction}
+            </Button>
           {/if}
           {#if actions.stop}
             <Button
@@ -360,14 +355,6 @@
         aria-hidden="true"
         size={16}
       />{/snippet}
-    <!-- Why Start again is held sits directly beneath it (row 67p), with the way to fix it, tied to
-         the button by its own aria-describedby. -->
-    {#snippet providerReason()}
-      <span class="ib-goal__reason" id={providerReasonId} data-testid="goal-provider-reason">
-        {copy.needsProvider}
-        <a href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a>
-      </span>
-    {/snippet}
     <StaleRegion
       stale={connection.unreachable}
       describedBy={connection.unreachable ? offlineReasonId : undefined}
@@ -382,11 +369,23 @@
         />
         {#if connection.unreachable}
           <p
-            class="ib-goal__reason ib-goal__offline-reason"
+            class="ib-goal__reason ib-goal__header-reason"
             id={offlineReasonId}
             data-testid="goal-offline-reason"
           >
             {copy.offlineReason}
+          </p>
+        {/if}
+        <!-- Why Start again is held (row 67p), with the way to fix it, on the title's own edge: under
+             the button it started on an edge nothing else used. -->
+        {#if actions.startAgain && needsProvider}
+          <p
+            class="ib-goal__reason ib-goal__header-reason"
+            id={providerReasonId}
+            data-testid="goal-provider-reason"
+          >
+            {copy.needsProvider}
+            <a href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a>
           </p>
         {/if}
       </div>
@@ -540,20 +539,13 @@
     gap: var(--cinder-space-2);
   }
 
-  .ib-goal__start-again {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--cinder-space-1);
-  }
-
   .ib-goal__reason {
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
   }
 
-  .ib-goal__offline-reason {
+  .ib-goal__header-reason {
     margin-block-start: var(--cinder-space-1);
   }
 

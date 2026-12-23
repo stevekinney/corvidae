@@ -582,7 +582,7 @@ export const RUN_DETAIL_COPY = {
         : `Interborough tried ${String(tries)} times in ${took}.`,
     /**
      * What Retry from this step does (row 55b): the steps it keeps. The version it runs on is said
-     * once in the block, beside its button (row 14t), and once in the header's caption (row 54z), so
+     * once in the block, beside its button (row 14t), and once under the header's status (row 54z), so
      * the sentence does not say it a third time in the first screen (COR-2489 design round).
      */
     retryKeeps: (at: number): string =>

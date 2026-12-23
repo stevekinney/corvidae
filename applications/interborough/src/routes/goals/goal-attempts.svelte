@@ -41,6 +41,12 @@
   const headingId = `${uid}-attempts`;
   const count = $derived(GOALS_COPY.attempts(made, allowed));
 
+  /**
+   * The status column takes the room of a qualified word ("Running, checking the result") only while
+   * a row says one, so short words sit beside their attempt.
+   */
+  const statusTrack = $derived(rows.some((row) => row.word.includes(',')) ? '12rem' : undefined);
+
   function rowKey(row: AttemptRow): string {
     return row.id;
   }
@@ -69,7 +75,7 @@
       <span class="ib-goal-attempts__count">{count}</span>
     </h2>
     <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
-      <DataList items={[...rows]} key={rowKey} statusTrack="12rem" aria-label={copy.attemptsLabel}>
+      <DataList items={[...rows]} key={rowKey} {statusTrack} aria-label={copy.attemptsLabel}>
         {#snippet children(row: AttemptRow)}
           <StackedListItem
             href={router.href(workflowDetailPath(row.runId))}

@@ -333,8 +333,8 @@ describe('the tries of a failed step (COR-2424, row 55b)', () => {
     expect(copy.triedIn(3, triesTookWords(3_400))).toBe(
       'Interborough tried 3 times in 3.4\u00a0s.',
     );
-    // COR-2489 design round: the version is said beside the block's button (14t) and in the
-    // header's caption (54z), not a third time in this sentence.
+    // COR-2489 design round: the version is said beside the block's button (14t) and under
+    // the header's status (54z), not a third time in this sentence.
     expect(copy.retryKeeps(2)).toBe(
       'Retry from this step keeps step 1’s result and runs step 2 again.',
     );
