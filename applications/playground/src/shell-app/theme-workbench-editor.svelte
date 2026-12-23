@@ -77,6 +77,13 @@
 
   const family = $derived(row === undefined ? undefined : familyOf(row));
 
+  const familyChanged = $derived(
+    family !== undefined &&
+      [...(controller?.changedPaths ?? [])].some((path) =>
+        family.prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}.`)),
+      ),
+  );
+
   async function resetFamily(): Promise<void> {
     const draft = controller?.draft;
     if (controller === undefined || draft === null || draft === undefined || family === undefined) {
@@ -212,9 +219,10 @@
           {#if anchoredFamily(row.path) === undefined}
             <div>
               <Button
-                label={`Reset all ${family.label.replaceAll('-', ' ')}`}
+                label={`Reset all ${family.label.replaceAll('-', ' ')} tokens`}
                 variant="secondary"
                 size="sm"
+                disabled={!familyChanged}
                 onclick={() => void resetFamily()}
               />
             </div>

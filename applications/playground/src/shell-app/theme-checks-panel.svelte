@@ -433,6 +433,7 @@
               bind:open={
                 () => openRules[rule.title] ?? false, (open) => (openRules[rule.title] = open)
               }
+              labelClass="more__rule"
               trigger={`${rule.title} (${rule.items.length})`}
               data-testid="suggestion-rule"
             >
@@ -599,6 +600,10 @@
   .more {
     border-block-start: 1px solid var(--cinder-border-muted);
     font-size: var(--cinder-text-sm);
+  }
+  /* A rule sits inside Suggestions, so it reads as a row of it, not as another section. */
+  .more :global(.more__rule) {
+    font-weight: var(--cinder-font-normal);
   }
   .more__label {
     margin-block: 8px 4px;

@@ -45,7 +45,7 @@ export type CatalogueRow = {
   edit: AuthoringRecord['disposition']['edit'];
   /** The shipped CSS value of a CSS-only token. */
   shippedCssValue: string | undefined;
-  /** Token paths the shipped value aliases; empty for a literal. */
+  /** Token paths the shipped value aliases, each once however many modes use it; empty for a literal. */
   aliases: readonly string[];
   /** Public properties a trusted recipe reads. */
   recipeInputs: readonly string[];
@@ -94,7 +94,7 @@ function rowOf(record: AuthoringRecord): CatalogueRow {
     themeAware: record.themeAware,
     edit: record.disposition.edit,
     shippedCssValue: record.disposition.cssValue,
-    aliases: record.variants.flatMap((variant) => variant.provenance.inputs.aliases),
+    aliases: [...new Set(record.variants.flatMap((variant) => variant.provenance.inputs.aliases))],
     recipeInputs: provenance?.inputs.recipes.map((input) => input.path) ?? [],
     profile: PROFILES[record.profile],
   };

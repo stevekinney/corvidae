@@ -54,9 +54,14 @@ describe('pasting JSON', () => {
     field.value = 'not json';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
-    [...document.querySelectorAll('button')]
-      .find((button) => button.textContent?.trim() === 'Check pasted JSON')!
-      .click();
+    const checkButton = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Check pasted JSON',
+    )!;
+    checkButton.focus();
+    checkButton.click();
+    flushSync();
+    // Disabling the button while it works would drop its focus onto the dialog's scroll area.
+    expect(checkButton.disabled).toBe(false);
     await waitUntil(() => scrolled.includes('import-result'), { message: 'the result in view' });
     expect(document.querySelector('[data-testid="import-announcer"]')?.textContent).toContain(
       'This can’t be imported',

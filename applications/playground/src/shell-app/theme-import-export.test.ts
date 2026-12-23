@@ -95,6 +95,8 @@ describe('the four preflight outcomes', () => {
     expect(supportedDocument.outcome).toBe('dtcg-document');
     expect(canApply(supportedDocument)).toBe(true);
     const facts = Object.fromEntries(supportedDocument.facts.map((f) => [f.label, f.value]));
+    expect(supportedDocument.changes).toBe(1);
+    expect(supportedDocument.headline).toBe('It changes 1 Cinder token.');
     expect(facts['Known Cinder tokens']).toBe('1');
     expect(facts['Source tokens (kept, no CSS)']).toBe('1');
   });

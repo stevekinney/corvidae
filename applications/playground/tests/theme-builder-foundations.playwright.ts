@@ -207,11 +207,14 @@ test.describe('the Foundations category', () => {
     page,
   }) => {
     await select(page, 'motion.fast');
+    const resetFamily = page.getByRole('button', { name: 'Reset all motion tokens', exact: true });
+    await expect(resetFamily).toBeDisabled();
     await field(page, 'motion.fast').fill('50');
     await apply(page).click();
     await expect(page.getByTestId('draft-value')).toHaveText('50ms');
-    await page.getByRole('button', { name: 'Reset all motion', exact: true }).click();
+    await resetFamily.click();
     await expect(page.getByTestId('draft-value')).toHaveText('120ms');
+    await expect(resetFamily).toBeDisabled();
     await undo(page).click();
     await expect(page.getByTestId('draft-value')).toHaveText('50ms');
   });

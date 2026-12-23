@@ -115,6 +115,7 @@
        are a tap away for whoever wants them (owner decision, 2026-12-15). -->
   <Collapsible
     class="finding__notes"
+    labelClass="finding__notes-label"
     variant="flat"
     trigger="Details"
     data-testid="finding-details"
@@ -265,6 +266,10 @@
   .finding :global(.finding__notes) {
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
+  }
+  .finding :global(.finding__notes-label) {
+    color: var(--cinder-text-muted);
+    font-weight: var(--cinder-font-normal);
   }
   .finding__tokens {
     display: flex;

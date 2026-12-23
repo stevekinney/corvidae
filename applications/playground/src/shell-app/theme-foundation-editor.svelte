@@ -220,9 +220,8 @@
          what can be changed, then where it applies, then the sample and the values compared. -->
     {#if mode === 'alias'}
       <p class="note" data-testid="alias-note">
-        <!-- One target per mode is listed once. -->
-        This token is linked to {[...new Set(row.aliases)].join(', ') || 'another token'}. Unlink it
-        to edit it here; you see every change first.
+        This token is linked to {row.aliases.join(', ') || 'another token'}. Unlink it to edit it
+        here; you see every change first.
       </p>
       <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />
     {:else if mode === 'recipe'}

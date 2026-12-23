@@ -474,7 +474,8 @@ describe('the color editor', () => {
 
   test('an alias stays linked until it is explicitly detached, and undo restores the link', async () => {
     const { controller } = await open('status.neutral.text');
-    expect(text('alias-note')).toContain('text.default');
+    // The same target in both modes is named once.
+    expect(text('alias-note')).toContain('linked to text.default.');
     expect(byId('theme-builder-color-status-neutral-text-text')).toBeNull();
     await press('Unlink');
     // Unlinking proposes first: the impact list is shown and nothing has changed.

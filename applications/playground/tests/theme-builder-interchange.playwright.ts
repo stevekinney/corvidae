@@ -108,7 +108,7 @@ test.describe('export and re-import', () => {
       'data-outcome',
       'cinder-envelope',
     );
-    await expect(dialog.getByTestId('import-headline')).toContainText('Supported Cinder Theme v1');
+    await expect(dialog.getByTestId('import-headline')).toContainText(/changes \d+ Cinder token/);
     await dialog.getByRole('button', { name: 'Apply to this theme' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('draft-value')).toHaveText('5px');
@@ -245,7 +245,9 @@ test.describe('a failed import changes nothing', () => {
       documents: exported['base'].documents,
     });
     const dialog = await pasteAndCheck(page, JSON.stringify(exported));
-    await expect(dialog.getByTestId('import-headline')).toContainText('incompatible Cinder base');
+    await expect(dialog.getByTestId('import-headline')).toContainText(
+      'a different version of Cinder',
+    );
     await expect(dialog.getByTestId('import-base')).toContainText('0.0.0-other');
     await expect(dialog.getByRole('button', { name: 'Apply to this theme' })).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Download unchanged' })).toBeEnabled();

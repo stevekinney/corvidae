@@ -57,6 +57,7 @@ function result(
   partial: Partial<PreflightResult> & Pick<PreflightResult, 'outcome' | 'headline' | 'detail'>,
 ): PreflightResult {
   return {
+    changes: null,
     axes: [],
     unsupported: [],
     findings: [],
@@ -112,6 +113,20 @@ function envelopeAxes(envelope: ThemeEnvelope): string[] {
     return `${name}: ${contexts.join(', ')}`;
   });
   return axes;
+}
+
+const countOf = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** Cinder's own tokens the theme changes, in any mode or as CSS alone. */
+function changedCinderTokens(envelope: ThemeEnvelope): number {
+  const paths = new Set(Object.keys(envelope.cssOverrides));
+  for (const scope of OVERRIDE_SCOPES) {
+    forEachToken(envelope.overrides[scope], (path) => {
+      if (isRegistryPath(path)) paths.add(path);
+    });
+  }
+  return paths.size;
 }
 
 function envelopeFacts(envelope: ThemeEnvelope): PreflightFact[] {
@@ -206,26 +221,40 @@ async function classifyEnvelope(
   if (!compatible) {
     return result(source, {
       outcome: 'cinder-envelope',
-      headline: 'Cinder Theme v1 envelope with an incompatible Cinder base',
-      detail: `This theme was written against Cinder ${comparison.packageVersion} (${comparison.sourceDigest}); this build ships ${comparison.currentPackageVersion} (${comparison.currentSourceDigest}). It cannot be previewed or exported here, and it is never rebased silently. It opens read-only: inspect it here and download it unchanged. Your draft is unchanged.`,
+      headline: 'This theme was made with a different version of Cinder.',
+      detail:
+        'It can’t be applied, previewed or exported here. Your theme is as it was, and you can download this file unchanged.',
       axes,
       facts,
       base,
     });
   }
+  const changes = changedCinderTokens(envelope);
   const candidate: ThemeEnvelope = { ...envelope, base: cinderThemeBase() };
   const runtime = runtimeFindings(candidate);
   if (runtime.length > 0) return invalid(source, runtime);
   return result(source, {
     outcome: 'cinder-envelope',
-    headline: 'Supported Cinder Theme v1 envelope',
+    headline: `“${envelope.name}” changes ${countOf(changes, 'Cinder token')}.`,
     detail:
-      'Recognized Cinder Theme v1 written against this build of Cinder. All six contexts validate. Apply replaces your draft in one undoable step, or import it as a copy.',
+      'Applying it replaces the changes in this theme, and you can undo that. Import it as a copy to keep both.',
+    changes,
     axes,
     facts,
     base,
     candidate: { kind: 'envelope', envelope: candidate },
   });
+}
+
+function documentDetail(targets: number, others: number): string {
+  if (targets === 0) {
+    return `Its ${countOf(others, 'token')} would be kept in the theme. To change Cinder, use Cinder’s token names, such as accent.solid.`;
+  }
+  const kept =
+    others === 0
+      ? ''
+      : ` ${countOf(others, 'other token')} will be kept in the theme, but Cinder doesn’t use ${others === 1 ? 'it' : 'them'}.`;
+  return `Applying it adds to the changes in this theme, and you can undo that.${kept}`;
 }
 
 function classifyDocument(
@@ -243,9 +272,12 @@ function classifyDocument(
   const census = censusOf(parsed);
   return result(source, {
     outcome: 'dtcg-document',
-    headline: 'Supported DTCG token document',
-    detail:
-      'Recognized a DTCG 2025.10 token document. It validates against the schema and the Cinder rules in all six contexts. Apply lays it over your shared overrides in one undoable step; tokens at known Cinder paths override them, and every other token is kept as a Source token with no CSS.',
+    headline:
+      census.targets === 0
+        ? 'None of its tokens are ones Cinder uses, so importing it changes nothing you can see.'
+        : `It changes ${countOf(census.targets, 'Cinder token')}.`,
+    detail: documentDetail(census.targets, census.sourceTokens),
+    changes: census.targets,
     axes: ['single document'],
     facts: censusFacts(census),
     candidate: { kind: 'overlay', state: overlay.state, envelope: overlay.envelope },
