@@ -1,15 +1,15 @@
 <script lang="ts">
-  /** The document around the landing page and the guide: head, stylesheet and page-wide rules. */
+  /** The document around the landing and Markdown pages: head, stylesheet and page-wide rules. */
   import { trackInputModality } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
-  import type { GuideDocumentData, LandingDocumentData } from '../native-document-data.ts';
+  import type { LandingDocumentData, ProseDocumentData } from '../native-document-data.ts';
 
   let {
     data,
     children,
   }: {
-    data: Pick<LandingDocumentData | GuideDocumentData, 'head' | 'liveReload'>;
+    data: Pick<LandingDocumentData | ProseDocumentData, 'head' | 'liveReload'>;
     children: Snippet;
   } = $props();
 
