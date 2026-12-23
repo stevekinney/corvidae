@@ -133,7 +133,8 @@ async function asked(workspace: Workspace, actor: string, agent: string, only?: 
       if (started.error !== undefined) return started.error;
       let run: any;
       await waitUntil(async () => {
-        run = (await rpcAs('bureau.workflows.runs.get', { runId: started.result.runId })).result;
+        const read = await rpcAs('bureau.workflows.runs.get', { runId: started.result.runId });
+        run = read.result;
         return run !== undefined && run.status !== 'running';
       });
       return [run.status, run.failure];
@@ -199,7 +200,7 @@ async function connectSharedKey(workspace: Workspace): Promise<void> {
     if (!url.startsWith('https://api.openai.com')) return realFetch(input, init);
     if (url.includes('/models'))
       return Response.json({ object: 'list', data: [{ id: 'gpt-4.1', object: 'model' }] });
-    const body = input instanceof Request ? await input.text() : String(init?.body ?? '');
+    const body = await new Request(input, init).text();
     const answer = {
       id: 'answer',
       created: 1,
