@@ -155,20 +155,21 @@ export function createSemanticEventExporter({
         () => void pending.delete(tracked),
       );
       pending.set(tracked, holdProcess);
-      if (flushers > 0) holdProcess(true);
+      // Said either way: an observer a finished flush held has not been told it may let go.
+      holdProcess(flushers > 0 && !lifetime.signal.aborted);
     },
     async flush() {
       // Work that settles may queue more writes, and a run may start more meanwhile.
       const busy = () => pending.size > 0 || flushing !== undefined;
       flushers += 1;
-      for (const holdProcess of pending.values()) holdProcess(true);
+      if (!lifetime.signal.aborted) for (const holdProcess of pending.values()) holdProcess(true);
       try {
+        // Only `close` leaves work behind, and it lets that work go itself.
         while (!lifetime.signal.aborted && busy()) {
           await Promise.race([closed.promise, Promise.all([...pending.keys(), flushing?.promise])]);
         }
       } finally {
         flushers -= 1;
-        if (flushers === 0) for (const holdProcess of pending.values()) holdProcess(false);
       }
     },
     close() {
@@ -177,6 +178,7 @@ export function createSemanticEventExporter({
       queue.length = 0;
       flushing?.resolve();
       closed.resolve();
+      for (const holdProcess of pending.values()) holdProcess(false);
     },
     stats: () => ({
       pending: queue.length + Number(writing),

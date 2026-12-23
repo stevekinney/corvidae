@@ -542,6 +542,122 @@ describe('flush and a description under way', () => {
   });
 });
 
+describe('a hold on the process after a flush or a close', () => {
+  /** Observed calls on one exporter whose descriptions answer only when told to. */
+  function probe() {
+    const runtime = createManualRuntimeServices();
+    /** Whether each deadline keeps the process open, in the order they started. */
+    const holds: boolean[] = [];
+    const timers = {
+      ...runtime.timers,
+      setTimeout: () => {
+        const index = holds.push(true) - 1;
+        return { ref: () => (holds[index] = true), unref: () => (holds[index] = false) };
+      },
+      clearTimeout: () => {},
+    };
+    const unanswered: PromiseWithResolvers<SemanticDispatchDescription>[] = [];
+    const exporter = createSemanticEventExporter({ write: () => {} });
+    const observed = (durable: boolean) => {
+      const emitter = new EventTarget();
+      observeSemanticExecution(
+        emitter as never,
+        'run',
+        { ...runtime, timers },
+        {
+          scope: 'host',
+          exporter,
+          revision2: {
+            describeDispatch: () => {
+              const answered = Promise.withResolvers<SemanticDispatchDescription>();
+              unanswered.push(answered);
+              return answered.promise;
+            },
+          },
+        },
+        durable
+          ? { current: async () => 'execution', saved: async () => () => undefined }
+          : undefined,
+      );
+      return async () => {
+        const context = { conversation: new Conversation() } as GenerateContext;
+        await observedGenerate(emitter, async () => answer)(context);
+      };
+    };
+    /** Answers the oldest `count` descriptions, as they are asked for. */
+    const reply = async (count: number) => {
+      for (let replied = 0; replied < count; replied += 1) {
+        await waitUntil(() => unanswered.length > 0);
+        unanswered.shift()!.resolve(reported);
+      }
+    };
+    /** The holds of the deadlines of one more call, both of which go unanswered. */
+    const hanging = async (call: () => Promise<void>) => {
+      const before = holds.length;
+      await call();
+      await waitUntil(() => holds.length === before + 2);
+      return holds.slice(before);
+    };
+    return { exporter, holds, observed, reply, hanging };
+  }
+
+  it.each([{ order: 'a saved run', durable: true }, { order: 'a run held in memory' }])(
+    'leaves a later description of $order unheld after a flush',
+    async ({ durable = false }) => {
+      const { exporter, observed, reply, hanging } = probe();
+      const call = observed(durable);
+      await call();
+      const flush = exporter.flush();
+      await reply(2);
+      await flush;
+      expect(await hanging(call)).toEqual([false, false]);
+    },
+  );
+
+  it('releases every hold at close, and holds nothing afterwards', async () => {
+    const { exporter, holds, observed, hanging } = probe();
+    const call = observed(false);
+    await call();
+    const flush = exporter.flush();
+    expect(holds).toEqual([true, true]);
+    exporter.close();
+    expect(holds).toEqual([false, false]);
+    // Work that starts before the closed flush has returned, after it, and during another one.
+    expect(await hanging(call)).toEqual([false, false]);
+    await flush;
+    expect(await hanging(call)).toEqual([false, false]);
+    await exporter.flush();
+    expect(holds).not.toContain(true);
+  });
+
+  it('holds a run that already answered while another is still flushed, and no longer', async () => {
+    const { exporter, observed, reply, hanging } = probe();
+    const first = observed(false);
+    const second = observed(false);
+    await first();
+    await second();
+    let settled = false;
+    const flush = exporter.flush().then(() => (settled = true));
+    await reply(2);
+    expect(await hanging(first)).toEqual([true, true]);
+    expect(settled).toBe(false);
+    await reply(4);
+    await flush;
+    expect(await hanging(first)).toEqual([false, false]);
+    expect(await hanging(second)).toEqual([false, false]);
+  });
+
+  it('leaves a later description unheld after two flushes that overlap', async () => {
+    const { exporter, observed, reply, hanging } = probe();
+    const call = observed(false);
+    await call();
+    const flushes = [exporter.flush(), exporter.flush()];
+    await reply(2);
+    await Promise.all(flushes);
+    expect(await hanging(call)).toEqual([false, false]);
+  });
+});
+
 describe('usage and amounts', () => {
   const usageOf = (events: readonly ModelEvent[]) => events.at(-1)!.observation.usage;
 
