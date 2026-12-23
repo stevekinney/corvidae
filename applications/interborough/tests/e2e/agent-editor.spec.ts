@@ -1124,6 +1124,25 @@ test.describe('Try it', () => {
     expect(await chatRows(request, 'try')).toEqual(triedBefore);
   });
 
+  test('/agents/new: the form keeps half the room beside Try it at 200% text', async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto('/agents/new');
+    await expect(drawer(page)).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const form = page.locator('.weft-agent-editor__form');
+    await expect
+      .poll(async () => {
+        const [formBox, panelBox] = await Promise.all([
+          form.boundingBox(),
+          drawer(page).boundingBox(),
+        ]);
+        return (formBox?.width ?? 0) - (panelBox?.width ?? Infinity);
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
+
   test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
     await resizeAndSettle(page, { width: 800, height: 900 });
     await page.goto('/agents/new');

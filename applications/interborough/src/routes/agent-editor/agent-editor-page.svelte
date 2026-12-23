@@ -1132,7 +1132,8 @@
    */
   .weft-agent-editor__workspace[data-try='beside'] {
     display: grid;
-    grid-template-columns: minmax(0, 48rem) minmax(20rem, 1fr);
+    /* The share caps the panel's minimum, which grows with the text and would leave the form no room. */
+    grid-template-columns: minmax(0, 48rem) minmax(min(20rem, 45%), 1fr);
     gap: var(--cinder-space-6);
     align-items: start;
   }
