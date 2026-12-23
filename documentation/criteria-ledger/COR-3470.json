@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3470",
+  "branch": "steve/cinder-code-block-server-highlighting",
+  "checkedAt": "51b3ed82e911d484032ab39cb559b7f542c1cc42",
+  "briefVersion": "9b252beeeaf0",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0); documented in types and README"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "components/tokens/src/styles/check-token-contrast-code-block-theme.test.ts (exit 0)"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "components/examples code-block.test.ts and code-block.bundle-boundary.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0); 6 of 9 failed against main's sources"
+    },
+    {
+      "id": "COR-3481-AC1",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC2",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block-header.test.ts (exit 0); rendered widths are checked by the Playwright spec in CI"
+    },
+    {
+      "id": "COR-3481-AC3",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC4",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC5",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC6",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block.ssr.integration.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC7",
+      "status": "met-on-branch",
+      "evidence": "components/code-block/src/components/code-block/code-block-header.test.ts (exit 0)"
+    },
+    {
+      "id": "COR-3481-AC8",
+      "status": "met-on-branch",
+      "evidence": "48 server renders byte-identical before and after the COR-3481 work, rechecked at 51b3ed82e9 (manual)"
+    },
+    {
+      "id": "COR-3481-AC9",
+      "status": "met-on-branch",
+      "evidence": "README sections and the filename and highlighted-lines examples"
+    }
+  ]
+}
