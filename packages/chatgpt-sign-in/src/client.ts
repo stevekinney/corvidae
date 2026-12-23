@@ -771,8 +771,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         const failed: HeldRenewal = { record: renewed, revision: baseRevision, seen };
         // A sign-in saved over this one: the renewal is settled as one that lost its write.
         if (await isReplaced(clientId, failed)) {
-          await dropSuperseded(clientId, renewed);
+          // What it was renewed from is spent, so it is forgotten before anything else can meet it.
           unsaved.delete(clientId);
+          await dropSuperseded(clientId, renewed);
           held = undefined;
           snapshot = undefined;
           continue;
