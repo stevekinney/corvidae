@@ -21,6 +21,7 @@ import {
   packFromCommit,
   readSourceSha,
 } from './agent-library-candidate.ts';
+import { typeCheckEntryPoints } from './agent-library-consumer.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
 import { oldestAcceptedInstalls, openReleaseRange } from './release-ranges.ts';
@@ -1929,6 +1930,17 @@ try {
     }
   }
   if (library === 'armorer') await $`npm audit --omit=dev --audit-level=high`.cwd(consumer);
+  // Last, so the installs the checks above make without an optional peer stay without it. Operative's
+  // `./a2a` needs the SDK `verifyInstalledOperative` installed: Weft, not Operative, names that peer.
+  if (
+    library === 'conversationalist' ||
+    library === 'operative' ||
+    library === 'operative-anthropic' ||
+    library === 'operative-openai' ||
+    library === 'operative-openrouter'
+  ) {
+    await typeCheckEntryPoints(consumer, packageName);
+  }
 } finally {
   await rm(consumer, { recursive: true, force: true });
 }
