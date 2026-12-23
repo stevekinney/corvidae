@@ -11,6 +11,10 @@ export async function load({ data }: { data: Record<string, unknown> }) {
     featured === undefined
       ? undefined
       : exampleLoaders[page.componentName]?.scenarios[featured.scenario];
-  const module = (await loader?.()) as { default: Component } | undefined;
+  const version =
+    featured === undefined
+      ? undefined
+      : page.exampleVersions?.[`${page.exampleOwner ?? page.componentName}/${featured.scenario}`];
+  const module = (await loader?.(version)) as { default: Component } | undefined;
   return { ...page, overviewComponent: module?.default };
 }

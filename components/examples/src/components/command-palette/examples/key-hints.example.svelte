@@ -33,7 +33,7 @@
 
 <CommandPalette bind:open label="Search everything" placeholder="Search everything" {triggerRef}>
   {#snippet items({ query })}
-    {@const parsed = parseCommandQuery(query, scopes)}
+    {const parsed = $derived(parseCommandQuery(query, scopes))}
     {#each rows.filter((row) => (parsed.scope === undefined || row.scope === parsed.scope) && row.label
           .toLowerCase()
           .includes(parsed.term.toLowerCase())) as row (row.value)}

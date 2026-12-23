@@ -126,9 +126,9 @@
               <tr>
                 <th class="cinder-permission-matrix__row-header" scope="row">{row.label}</th>
                 {#each columns as column (column.id)}
-                  {@const state = getCellState(row, column)}
-                  {@const accessibleLabel = cellLabel(row, column, state)}
-                  {@const visibleLabel = stateLabel(state)}
+                  {const state = $derived(getCellState(row, column))}
+                  {const accessibleLabel = $derived(cellLabel(row, column, state))}
+                  {const visibleLabel = $derived(stateLabel(state))}
                   <td class="cinder-permission-matrix__cell" data-cinder-state={state}>
                     {#if onCellClick}
                       <button

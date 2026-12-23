@@ -63,6 +63,11 @@ const packs = [
       version,
     ],
   },
+  {
+    library: 'model-connections',
+    tarball: `lostgradient-model-connections-${version}.tgz`,
+    flags: [],
+  },
 ];
 
 async function run(

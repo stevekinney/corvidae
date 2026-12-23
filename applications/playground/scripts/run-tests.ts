@@ -163,6 +163,7 @@ export function selectLaneFiles<T extends { path: string }>(files: T[], lane: Te
 export const BUILD_PIPELINE_MODULE_NAMES = [
   'build-artifacts-shared.ts',
   'documentation-styles.ts',
+  'example-updates.ts',
   'file-watcher.ts',
   'fixture-bundle.ts',
   'native-documents.ts',

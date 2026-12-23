@@ -8,6 +8,7 @@ import {
   requireExampleMetadata,
 } from '@lostgradient/component-tooling/scripts/lib/example-metadata.ts';
 import { dirname, join } from 'node:path';
+import ts from 'typescript';
 import { isJsonValue } from './component-documentation-reference.ts';
 import type { JsonValue } from './component-documentation-types.ts';
 import {
@@ -29,6 +30,62 @@ export type LiveExamples = {
   sources: Map<string, string>;
   metadata: Map<string, Awaited<ReturnType<typeof loadExampleMetadataUncached>>>;
 };
+
+/** A conservative proof that only unused, literal metadata changed in an example. */
+function metadataIndependentSource(source: string): string | undefined {
+  const scripts = [...source.matchAll(/<script\b[^>]*\bmodule\b[^>]*>([\s\S]*?)<\/script>/g)];
+  if (scripts.length !== 1) return undefined;
+  const match = scripts[0]!;
+  const script = match[1]!;
+  const offset = match.index + match[0].indexOf(script);
+  const file = ts.createSourceFile(
+    'example.ts',
+    script,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const fields = new Set(['title', 'description', 'featured']);
+  const ranges: Array<{ start: number; end: number }> = [];
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    const declarations = statement.declarationList.declarations;
+    const named = declarations.filter(
+      (declaration) => ts.isIdentifier(declaration.name) && fields.has(declaration.name.text),
+    );
+    if (named.length === 0) continue;
+    if (
+      declarations.length !== 1 ||
+      !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+      !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    )
+      return undefined;
+    const declaration = named[0]!;
+    const initializer = declaration.initializer;
+    if (
+      !initializer ||
+      !(
+        ts.isStringLiteral(initializer) ||
+        ts.isNoSubstitutionTemplateLiteral(initializer) ||
+        initializer.kind === ts.SyntaxKind.TrueKeyword
+      )
+    )
+      return undefined;
+    ranges.push({ start: offset + statement.getStart(file), end: offset + statement.end });
+  }
+  if (ranges.length < 2) return undefined;
+  let remainder = source;
+  for (const range of ranges.toReversed())
+    remainder = remainder.slice(0, range.start) + remainder.slice(range.end);
+  // Treat even strings and comments as possible references: false negatives rebuild safely.
+  if (/\b(?:title|description|featured|eval|Function)\b|\\u/.test(remainder)) return undefined;
+  return remainder;
+}
+
+export function exampleMetadataOnlyEdit(previous: string, next: string): boolean {
+  const before = metadataIndependentSource(previous);
+  return before !== undefined && before === metadataIndependentSource(next);
+}
 
 export async function loadExampleMetadataUncached(componentName: string) {
   const componentDefinition = await discoverComponentDefinition(componentName);

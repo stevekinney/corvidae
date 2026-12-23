@@ -176,7 +176,7 @@
 </script>
 
 {#snippet note(annotation: CodeBlockAnnotation)}
-  {@const tone = annotation.tone ?? 'danger'}
+  {const tone = $derived(annotation.tone ?? 'danger')}
   <!-- A `<small>`, not a `<span>`: the stylesheet that keeps Shiki's own backgrounds and colors off
        the code targets every span in the block. -->
   <small class={classNames('cinder-code-block__annotation', annotationToneClass(tone))} role="note">
@@ -205,8 +205,9 @@
 {#snippet plainCode()}
   {#if hasLineFeatures}
     <pre class="cinder-code-block__pre"><code class="cinder-code-block__code"
-        >{#each codeLines as text, index (index)}{@const notes =
-            notesByLine.get(index + 1) ?? []}<span
+        >{#each codeLines as text, index (index)}{const notes = $derived(
+            notesByLine.get(index + 1) ?? [],
+          )}<span
             class={classNames(
               'cinder-code-block__line',
               notes[0] && lineToneClass(notes[0].tone ?? 'danger'),

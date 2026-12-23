@@ -16,6 +16,19 @@
     data.preview || (mounted && new URLSearchParams(location.search).get('preview') === '1'),
   );
   const loaders = $derived(exampleLoaders[data.exampleOwner ?? data.componentName]);
+  const scenarioLoaders = $derived(
+    loaders === undefined
+      ? undefined
+      : Object.fromEntries(
+          Object.entries(loaders.scenarios).map(([scenario, load]) => [
+            scenario,
+            () =>
+              load(
+                data.exampleVersions?.[`${data.exampleOwner ?? data.componentName}/${scenario}`],
+              ),
+          ]),
+        ),
+  );
 
   $effect(() => {
     mounted = true;
@@ -39,6 +52,10 @@
   {@html data.head.tags}
   {#if data.liveReload}
     <meta name="cinder-live-reload" content="/events" />
+    {#if data.liveRevision !== undefined}<meta
+        name="cinder-live-revision"
+        content={String(data.liveRevision)}
+      />{/if}
   {/if}
   <link rel="stylesheet" href="/playground-styles/documentation.css" />
   {#each data.stylesheets as href (href)}
@@ -58,7 +75,7 @@
       sidebarComponents={snapshot || preview ? [] : data.sidebarComponents}
       overviewComponent={snapshot || preview ? undefined : data.overviewComponent}
       loadBareComponentModule={loaders?.component}
-      scenarioLoaders={loaders?.scenarios}
+      {scenarioLoaders}
       snapshotMode={snapshot}
       previewOnly={preview}
     />

@@ -4,12 +4,45 @@ import { lstat, mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildProduction } from "../../src/build/index.ts";
+import type { CompileCache } from "../../src/compiler/index.ts";
 import { readProductionGeneration } from "../../src/build/publication.ts";
 import { normalizeBasePath } from "../../src/build/paths.ts";
 import { createApplication, fetchAssetSource } from "../../src/server/index.ts";
 import { writeProductionFixture } from "./production-fixture.ts";
 
 const buildRoot = join(process.cwd(), ".velveteen/build");
+
+test("development generations reuse Svelte compilation without hot-update stylesheet behavior", async () => {
+  await mkdir(buildRoot, { recursive: true });
+  const root = await mkdtemp(join(buildRoot, "build-compile-cache-"));
+  try {
+    const fixture = await writeProductionFixture(root);
+    const compileCache: CompileCache = new Map();
+    const options = {
+      projectDirectory: root,
+      routesDirectory: fixture.routesDirectory,
+      outputDirectory: join(root, "application"),
+      mode: "development" as const,
+      compileCache,
+    };
+    const first = await buildProduction(options);
+    expect(compileCache.size).toBeGreaterThan(0);
+    const entries = new Map(compileCache);
+    const second = await buildProduction(options);
+    expect(compileCache.size).toBe(entries.size);
+    for (const [key, entry] of entries) expect(compileCache.get(key)).toBe(entry);
+    expect(second.manifest.routes).toEqual(first.manifest.routes);
+    expect(second.manifest.routes["/"]?.stylesheets.length).toBeGreaterThan(0);
+    const application = await createApplication({ generation: second });
+    try {
+      expect(await (await application.fetch(new Request("https://example.test/"))).text()).toContain("First: 0");
+    } finally {
+      await application.dispose();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 const assertNoTemporaryOutputs = async (outputDirectory: string) => {
   const entries = await readdir(outputDirectory, { withFileTypes: true });

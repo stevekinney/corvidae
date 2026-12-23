@@ -3,9 +3,28 @@
   import './theme-preview.css';
 
   import ThemePreviewDocument from '../../../shell-app/theme-preview-document.svelte';
+  import { createEventSource } from '../../../shell-app/event-source.svelte.ts';
   import { startThemePreviewFrame } from '../../../shell-app/theme-preview-frame.ts';
   import { PUBLIC_THEME_PROPERTIES } from '../../../shell-app/theme-preview-properties.ts';
   import { ThemePreviewSceneState } from '../../../shell-app/theme-preview-scene-state.svelte.ts';
+
+  let {
+    data,
+  }: {
+    data: {
+      liveReload: boolean;
+      liveRevision: number;
+      exampleVersions: Readonly<Record<string, string>>;
+    };
+  } = $props();
+  let refreshError = $state(false);
+  const liveReloadEvents = {
+    reload: () => window.location.reload(),
+    'shell-reload': () => window.location.reload(),
+    'refresh-error': () => {
+      refreshError = true;
+    },
+  };
 
   let scene = $state<ThemePreviewSceneState>();
   /*
@@ -46,10 +65,26 @@
   <title>Theme preview — Cinder</title>
 </svelte:head>
 
-<div id="theme-preview-root" aria-busy={!revealed}>
+<div
+  id="theme-preview-root"
+  aria-busy={!revealed}
+  {@attach createEventSource(
+    () => (data.liveReload ? `/events?revision=${data.liveRevision}` : null),
+    {
+      events: liveReloadEvents,
+    },
+  )}
+>
+  {#if refreshError}<p role="alert">
+      Could not refresh the preview. Check the development server output.
+    </p>{/if}
   {#if scene !== undefined}
     {#key scene}
-      <ThemePreviewDocument sceneId={scene.id} onShown={scene.show} />
+      <ThemePreviewDocument
+        sceneId={scene.id}
+        onShown={scene.show}
+        exampleVersions={data.exampleVersions}
+      />
     {/key}
   {/if}
   {#if !revealed}

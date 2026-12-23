@@ -123,7 +123,7 @@
 </script>
 
 {#snippet sourceRow(entry: CitationSource)}
-  {@const link = resolveCitationLink(entry.url)}
+  {const link = $derived(resolveCitationLink(entry.url))}
   <strong class="cinder-citation__title" dir="auto">{entry.label}</strong>
   {#if link.kind === 'link'}
     <span class="cinder-citation__domain" dir="auto">{link.host ?? link.href}</span>
@@ -140,8 +140,8 @@
 {#snippet sourceList()}
   <ol class="cinder-citation__list">
     {#each sources as entry, index (rowKeys[index] ?? index)}
-      {@const link = resolveCitationLink(entry.url)}
-      {@const cited = index === currentIndex}
+      {const link = $derived(resolveCitationLink(entry.url))}
+      {const cited = $derived(index === currentIndex)}
       <li class="cinder-citation__item" data-cinder-current={cited ? '' : undefined}>
         {#if link.kind === 'link'}
           <a

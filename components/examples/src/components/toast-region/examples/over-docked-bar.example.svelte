@@ -12,7 +12,7 @@
 
 <ToastRegion>
   {#snippet children()}
-    {@const toast = useToast()}
+    {const toast = useToast()}
     <div class="example-preview-row" style="margin-block-end: 1.5rem;">
       <Button
         label="Forget a memory"

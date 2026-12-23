@@ -4,7 +4,12 @@
    * An example that fails to load or throws while rendering is replaced by one line naming it,
    * so one broken example never blanks the rest of the preview.
    */
-  import { loadPreviewExample } from './theme-preview-examples.ts';
+  import { getContext } from 'svelte';
+  import {
+    loadExampleDescriptions,
+    loadPreviewExample,
+    PREVIEW_EXAMPLE_VERSIONS,
+  } from './theme-preview-examples.ts';
 
   type Props = {
     /** `<component>/<scenario>`. */
@@ -18,14 +23,29 @@
   };
   let { id, prefix, titled = false, loading }: Props = $props();
 
-  const example = $derived(loadPreviewExample(id));
+  const versions: () => Readonly<Record<string, string>> =
+    getContext<(() => Readonly<Record<string, string>>) | undefined>(PREVIEW_EXAMPLE_VERSIONS) ??
+    (() => ({}));
+  const example = $derived(loadPreviewExample(id, versions()[id]));
+  const title = $derived(
+    titled
+      ? loadExampleDescriptions(id.split('/')[0]!).then(
+          (entries) => entries.find((entry) => id.endsWith(`/${entry.scenario}`))?.title,
+        )
+      : Promise.resolve(undefined),
+  );
 </script>
 
 <div class="example" data-example={id}>
   {#await example then loaded}
     {@const Example = loaded.component}
     {#if titled}
-      <h2 class="example__title">{loaded.title ?? id}</h2>
+      {#await title then label}
+        <h2 class="example__title">{label ?? id}</h2>
+      {:catch}
+        <h2 class="example__title">{id}</h2>
+        <p role="alert">The example title could not be loaded.</p>
+      {/await}
     {/if}
     <svelte:boundary>
       <Example mountIdPrefix={prefix} {...loading ? { loading } : {}} />

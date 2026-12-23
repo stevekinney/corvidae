@@ -1,0 +1,943 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "id": "reserve-holds-capacity",
+      "class": "common",
+      "covers": ["reserve"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "41" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "40" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserve-replay-holds-once",
+      "class": "common",
+      "covers": ["replay"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "replayed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": false,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "50",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "50",
+            "released": "10",
+            "changed": true,
+            "balance": { "held": "0", "debited": "50" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "replayed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": false,
+            "balance": { "held": "0", "debited": "50" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserve-amount-conflict",
+      "class": "common",
+      "covers": ["identity-conflict"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "61" },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "uncertain-until-receipt-backed-release",
+      "class": "common",
+      "covers": ["uncertainty", "receipt-backed-release"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "1" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty-again",
+            "expectedRevision": 2
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 2,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 3,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "uncertain-stays-held-on-cancellation-expiry-and-timeout",
+      "class": "common",
+      "covers": ["uncertainty"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100", "canceled": true },
+          "expect": {
+            "outcome": "replayed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "cancel",
+            "call": "a",
+            "transition": "cancellation",
+            "expectedRevision": 2
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "expire", "call": "a", "transition": "expiry", "expectedRevision": 2 },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "time-out",
+            "call": "a",
+            "transition": "timeout",
+            "expectedRevision": 2
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release-on-cancellation",
+            "expectedRevision": 2,
+            "evidence": "cancellation"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release-on-expiry",
+            "expectedRevision": 2,
+            "evidence": "expiry"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release-on-timeout",
+            "expectedRevision": 2,
+            "evidence": "timeout"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "settlement-after-uncertainty",
+      "class": "common",
+      "covers": ["settlement"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 2,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 3,
+            "debit": "77",
+            "released": "23",
+            "changed": true,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing-usage-is-not-zero-usage",
+      "class": "common",
+      "covers": ["settlement"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "missing",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "input",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "zero",
+            "expectedRevision": 1,
+            "debit": "0",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "overrun-is-charged-in-full",
+      "class": "common",
+      "covers": ["overrun"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "60" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "60", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "130",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "130",
+            "released": "0",
+            "changed": true,
+            "balance": { "held": "0", "debited": "130" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "1" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "0", "debited": "130" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate-settlement-confirmation",
+      "class": "common",
+      "covers": ["duplicate-confirmation"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "77",
+            "released": "23",
+            "changed": true,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "77",
+            "released": "23",
+            "changed": false,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "78",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "second-settlement",
+            "expectedRevision": 2,
+            "debit": "77",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "0", "debited": "77" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate-release-confirmation",
+      "class": "common",
+      "covers": ["duplicate-confirmation", "receipt-backed-release"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "second-release",
+            "expectedRevision": 2,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "late-usage-after-release-is-refused",
+      "class": "local-extension",
+      "covers": ["late-arrival"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "d", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "d",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "released",
+            "revision": 2,
+            "debit": "0",
+            "released": "100",
+            "changed": true,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "d",
+            "transition": "late-usage",
+            "expectedRevision": 2,
+            "debit": "10",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "stale-revision",
+      "class": "local-extension",
+      "covers": ["stale-revision"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "mark-uncertain",
+            "call": "a",
+            "transition": "uncertainty",
+            "expectedRevision": 1
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "uncertain",
+            "revision": 2,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "10",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "revision-or-state",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reservation-names-its-run",
+      "class": "local-extension",
+      "covers": ["identity-conflict"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "c", "amount": "100", "run": "run-a" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "c", "amount": "100", "run": "run-b" },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reservation-identifier-belongs-to-one-call",
+      "class": "local-extension",
+      "covers": ["identity-conflict"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "10", "reservation": "r" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "10", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "10", "reservation": "r" },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "identity",
+            "changed": false,
+            "balance": { "held": "10", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "unverified-release-is-refused",
+      "class": "local-extension",
+      "covers": ["receipt-backed-release"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "100" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "release",
+            "call": "a",
+            "transition": "release",
+            "expectedRevision": 1,
+            "evidence": "unverified-claim"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "receipt",
+            "changed": false,
+            "balance": { "held": "100", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "amounts-past-the-safe-integer-range",
+      "class": "local-extension",
+      "covers": ["reserve", "settlement"],
+      "unit": { "kind": "tokens" },
+      "limit": "9007199254740993",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "9007199254740993" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "9007199254740993", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "b", "amount": "1" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "capacity",
+            "changed": false,
+            "balance": { "held": "9007199254740993", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "settle",
+            "call": "a",
+            "transition": "settlement",
+            "expectedRevision": 1,
+            "debit": "9007199254740992",
+            "evidence": "receipt"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "state": "settled",
+            "revision": 2,
+            "debit": "9007199254740992",
+            "released": "1",
+            "changed": true,
+            "balance": { "held": "0", "debited": "9007199254740992" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "currency-scale-is-part-of-the-budget",
+      "class": "local-extension",
+      "covers": ["reserve"],
+      "unit": { "kind": "currency", "code": "USD", "scale": 6 },
+      "limit": "1000000",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "250000" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "250000", "debited": "0" }
+          }
+        },
+        {
+          "do": {
+            "action": "reserve",
+            "call": "b",
+            "amount": "25",
+            "unit": { "kind": "currency", "code": "USD", "scale": 2 }
+          },
+          "expect": {
+            "outcome": "rejected",
+            "reason": "budget",
+            "changed": false,
+            "balance": { "held": "250000", "debited": "0" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "audited-override-passes-the-limit",
+      "class": "local-extension",
+      "covers": ["reserve"],
+      "unit": { "kind": "tokens" },
+      "limit": "100",
+      "steps": [
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "150", "override": "viewer" },
+          "expect": {
+            "outcome": "refused",
+            "reason": "override",
+            "changed": false,
+            "balance": { "held": "0", "debited": "0" }
+          }
+        },
+        {
+          "do": { "action": "reserve", "call": "a", "amount": "150", "override": "approver" },
+          "expect": {
+            "outcome": "committed",
+            "state": "reserved",
+            "revision": 1,
+            "changed": true,
+            "balance": { "held": "150", "debited": "0" }
+          }
+        }
+      ]
+    }
+  ]
+}

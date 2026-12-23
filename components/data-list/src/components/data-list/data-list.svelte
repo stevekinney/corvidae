@@ -137,7 +137,7 @@
   {#if items.length > 0}
     {#each segments as segment (segment.id)}
       {#if segment.group}
-        {@const headerId = `${generatedId}-${segment.id}`}
+        {const headerId = $derived(`${generatedId}-${segment.id}`)}
         <li class="cinder-data-list-group">
           <div
             class="cinder-data-list-group__header cinder-group-label cinder-group-label--ruled"
