@@ -59,15 +59,16 @@
  *   - Physical gradient keywords (`to bottom`) are correct: there is no
  *     logical gradient direction in any engine, and `writing-mode` appears
  *     nowhere in this package. Positioning (`inset-block-end`) stays logical.
- *   - Reduced motion: `foundation.css` sets `animation-duration: 0.01ms
- *     !important` on `*`. Because `!important` inverts layer precedence,
- *     `cinder.foundation` beats `cinder.components` here and no rule in this
- *     partial can (or should) override it. This partial deliberately never
- *     sets `animation-duration`, so that global reduced-motion rule is always
- *     the one in effect. Net effect is correct: the scroll-driven animation
- *     is neutered, and wherever a JS `overflowFade()` driver is present the
- *     attribute rule (outside `@supports`, unaffected by animation timing)
- *     takes over instead.
+ *   - Reduced motion: `foundation.css` sets `animation-duration: 0s !important`
+ *     on `*`, and a scroll-driven animation of 0s never shows its keyframes.
+ *     This one is a cue tied to the scroll position, not motion that plays, so
+ *     each rule sets `--_cinder-scroll-driven-duration: auto`, which that
+ *     global rule reads (COR-3505). Because `!important` inverts layer
+ *     precedence, `cinder.foundation` beats `cinder.components`, and no
+ *     `animation-duration` written here could win instead. Under
+ *     `[data-reduced-motion='on']` the animation is off, and wherever a JS
+ *     `overflowFade()` driver is present the attribute rule (outside
+ *     `@supports`) takes over.
  *   - `forced-colors: active` disables the fade outright by setting BOTH
  *     `animation: none` and `opacity: 0` — `opacity` alone is not enough. A
  *     running CSS Animation's keyframe-computed value beats any
@@ -145,6 +146,7 @@
 
   @supports (animation-timeline: scroll()) {
     .cinder-_scroll-fade::after {
+      --_cinder-scroll-driven-duration: auto;
       animation: cinder-scroll-fade-block-end linear;
       /* Must follow the shorthand above — `animation` resets `animation-timeline`. */
       animation-timeline: scroll(nearest block);
@@ -199,6 +201,7 @@
 
   @supports (animation-timeline: scroll()) {
     .cinder-_scroll-fade-start::before {
+      --_cinder-scroll-driven-duration: auto;
       animation: cinder-scroll-fade-block-start linear;
       animation-timeline: scroll(nearest block);
     }
@@ -264,6 +267,7 @@
 
   @supports (animation-timeline: scroll()) {
     .cinder-_scroll-fade-inline-end::after {
+      --_cinder-scroll-driven-duration: auto;
       animation: cinder-scroll-fade-inline-end linear;
       animation-timeline: scroll(nearest inline);
     }
@@ -328,6 +332,7 @@
 
   @supports (animation-timeline: scroll()) {
     .cinder-_scroll-fade-inline-start::before {
+      --_cinder-scroll-driven-duration: auto;
       animation: cinder-scroll-fade-inline-start linear;
       animation-timeline: scroll(nearest inline);
     }

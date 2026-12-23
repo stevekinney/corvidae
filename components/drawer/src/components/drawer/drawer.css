@@ -643,7 +643,7 @@
 
   /* Reduced motion: no slide, a cross-fade instead (design row 05d). The fade itself is played from
    * script (reduced-motion-fade.ts), because foundation.css forces every CSS transition and
-   * animation to 0.01ms under reduced motion. What CSS owes it is a panel that stays where it is:
+   * animation to 0s under reduced motion. What CSS owes it is a panel that stays where it is:
    * the slide vector is `none`, so the closing panel does not jump off screen before it fades. */
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])

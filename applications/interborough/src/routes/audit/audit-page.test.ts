@@ -961,7 +961,8 @@ describe('Export', () => {
     // Row 83d: the button reads Exporting… and is inert; the line below says what is being made.
     await findByTestId('audit-export-progress');
     const button = await findByRole('button', { name: 'Exporting…' });
-    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
     const progress = await findByTestId('audit-export-progress');
     // It repeats the count beside the search (the noise record the log leaves out is not counted).
     expect(getByTestId('audit-count').textContent).toBe('4 events');

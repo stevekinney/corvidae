@@ -5,14 +5,19 @@
  * Every rule here is intentionally low-impact — consumers can override freely.
  */
 
+/* Reduced motion is no motion: 0s, never a very short duration. A transition of 0.01ms still runs,
+   sends its events and is counted by a checker that asks for none (COR-3505). A 0s transition sends
+   no `transitionend`, so nothing here may wait for one: `waitForTransitionCompletion` finishes at
+   once when the time is zero. A cue driven by the scroll position (`animation-timeline: scroll()`)
+   takes no time, and at 0s it would never show, so its rule sets the variable to `auto`. */
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']),
   :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']) *,
   :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']) *::before,
   :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']) *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: var(--_cinder-scroll-driven-duration, 0s) !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -24,9 +29,6 @@
   /* Explicit application opt-in must also reach component fallbacks that
      otherwise only exist inside the system media query. */
   animation: none !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
   transition: none !important;
   scroll-behavior: auto !important;
 }

@@ -2941,9 +2941,9 @@ describe('the quarantined memories', () => {
     release.focus();
     await fireEvent.click(release);
     await waitFor(() => expect(release.getAttribute('aria-busy')).toBe('true'));
-    // Cinder's loading contract: aria-disabled, never the native attribute, so the focus stays on it.
+    // Cinder's loading contract: busy, never unavailable, so the focus stays on it.
     expect(release.hasAttribute('disabled')).toBe(false);
-    expect(release.getAttribute('aria-disabled')).toBe('true');
+    expect(release.hasAttribute('aria-disabled')).toBe(false);
     expect(document.activeElement === release).toBe(true);
     await fireEvent.click(release);
     finish();

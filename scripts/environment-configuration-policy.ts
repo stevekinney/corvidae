@@ -18,6 +18,7 @@ export const environmentBoundaries = [
     kind: 'runtime',
     paths: new Set([
       'applications/interborough/src/host/environment-configuration.ts',
+      'applications/interborough/scripts/temporal-agent-step/example/environment-configuration.ts',
       'applications/personal-worker/src/environment-configuration.ts',
       'applications/playground/src/environment-configuration.ts',
       'applications/terminal-example/src/server/environment-configuration.ts',
