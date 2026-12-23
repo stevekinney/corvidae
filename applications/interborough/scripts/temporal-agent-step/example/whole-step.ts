@@ -13,7 +13,7 @@ export interface StepSnapshot {
   readonly conversation: ConversationHistory;
 }
 
-export interface PendingCall {
+interface PendingCall {
   readonly callId: string;
   readonly toolName: string;
   readonly arguments: ToolArguments;

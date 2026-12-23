@@ -42,7 +42,7 @@ export interface Envelope {
   readonly error?: { readonly code: string; readonly details?: { readonly failureType?: string } };
 }
 
-export interface Hold {
+interface Hold {
   /** Resolves when the request reaches the provider. */
   readonly arrived: Promise<void>;
   release(): void;
