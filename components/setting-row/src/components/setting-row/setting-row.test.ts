@@ -119,10 +119,10 @@ describe('SettingRow', () => {
     expect(errorIndex).toBeGreaterThan(statusIndex);
   });
 
-  test('caps only descriptions at the shared prose measure on wide setting rows', async () => {
+  test('caps only descriptions at a reading measure on wide setting rows', async () => {
     const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-setting-row__field \.cinder-form-field__description\s*\{[^}]*max-inline-size:\s*var\(--cinder-content-width-prose\);/,
+      /\.cinder-setting-row__field \.cinder-form-field__description\s*\{[^}]*max-inline-size:\s*56ch;/,
     );
     expect(css).not.toMatch(
       /\.cinder-setting-row__field \.cinder-form-field__note\s*\{[^}]*max-inline-size:/,
