@@ -210,7 +210,8 @@ export type UsageBreakdownCopy = {
   readonly partial: string;
   readonly partialMissing: string;
   readonly corrected: string;
-  readonly statusLabel: (status: UsageStatus) => string;
+  /** `keptFigures` says a late or failed load still shows the figures the host had. */
+  readonly statusLabel: (status: UsageStatus, keptFigures?: boolean) => string;
   /** For a status this component does not know. */
   readonly statusUnknown: string;
 };

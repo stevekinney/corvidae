@@ -62,7 +62,8 @@ async function attach(page: Page, testInfo: TestInfo, name: string): Promise<voi
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  // `rootDir` is the repository: the config's `testDir`.
+  // `rootDir` is the config's `testDir`: the repository under the aggregate configuration CI runs,
+  // and not under a package's own.
   const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
   await testInfo.attach(name, { path, contentType: 'image/png' });
@@ -93,12 +94,20 @@ test('usage breakdown keeps each token label on one line beside its value', asyn
   await resizeAndSettle(page, { width: 1280, height: 900 });
   await open(page, 'usage-local-reply');
   const terms = page.locator('[data-usage-section="tokens"] dt');
-  const heights = await terms.evaluateAll((elements) =>
-    elements.map((element) => element.getBoundingClientRect().height),
+  const rows = await terms.evaluateAll((elements) =>
+    elements.map((term) => {
+      const label = term.getBoundingClientRect();
+      const value = term.nextElementSibling!.getBoundingClientRect();
+      return {
+        height: label.height,
+        beside: value.left >= label.right - 1 && value.top < label.bottom,
+      };
+    }),
   );
 
-  expect(heights.length).toBeGreaterThan(0);
-  expect(new Set(heights).size).toBe(1);
+  expect(rows.length).toBeGreaterThan(0);
+  expect(new Set(rows.map((row) => row.height)).size).toBe(1);
+  expect(rows.every((row) => row.beside)).toBe(true);
 });
 
 test('usage breakdown keeps every digit of a count above 2^53', async ({ page }) => {

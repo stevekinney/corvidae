@@ -93,14 +93,18 @@ export const defaultUsageBreakdownCopy: UsageBreakdownCopy = {
   partial: 'Partial usage.',
   partialMissing: 'The rest is missing.',
   corrected: 'Corrected since first reported',
-  statusLabel: (status) => {
+  statusLabel: (status, keptFigures) => {
     switch (status) {
       case 'loading':
         return 'Loading usage';
       case 'delayed':
-        return 'Usage has not arrived yet';
+        return keptFigures
+          ? 'Newer usage has not arrived yet. These figures are from earlier.'
+          : 'Usage has not arrived yet';
       case 'failed':
-        return 'Usage could not be loaded';
+        return keptFigures
+          ? 'Usage could not be updated. These figures are from earlier.'
+          : 'Usage could not be loaded';
       default:
         return 'No usage recorded';
     }
@@ -385,9 +389,11 @@ function amounts(drawing: Drawing, allowance: UsageAllowance): Allowance {
       : basis === left
         ? isZero(basis.digits)
         : overspent;
+  // A reported use at a reported limit proves it, whatever an estimate adds.
+  const proven = overspent && spent?.estimated === false && limit?.estimated === false;
   let reached: string | undefined;
   if (exhausted === false) reached = undefined;
-  else if (nothingLeft) reached = reachedWords(drawing, remaining.estimated);
+  else if (nothingLeft) reached = reachedWords(drawing, remaining.estimated && !proven);
   else if (overspent && !someLeft) {
     reached = reachedWords(drawing, spent?.estimated === true || limit?.estimated === true);
   }
@@ -560,9 +566,13 @@ export function statusLine(
   if (status === 'loading' || status === 'empty') {
     return { kind: status, label: copy.statusLabel(status) };
   }
-  if (status === 'delayed')
-    return { kind: status, label: copy.statusLabel(status), tone: 'warning' };
-  if (status === 'failed') return { kind: status, label: copy.statusLabel(status), tone: 'danger' };
+  if (status === 'delayed' || status === 'failed') {
+    return {
+      kind: status,
+      label: copy.statusLabel(status, record !== undefined),
+      tone: status === 'failed' ? 'danger' : 'warning',
+    };
+  }
   return { kind: 'unknown', label: copy.statusUnknown };
 }
 

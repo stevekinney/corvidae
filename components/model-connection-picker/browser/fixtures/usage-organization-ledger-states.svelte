@@ -29,6 +29,7 @@
     ...month,
     inputTokens: '1200',
     outputTokens: '80',
+    charges: [{ currency: 'USD', amount: '640' }],
     budget: { ...month.budget, name: 'Team budget', spent: '640' },
   });
 
@@ -81,7 +82,7 @@
     <div data-testid="delayed">
       <Stack gap="var(--cinder-space-4)">
         <Text variant="h4" as="h2">Delayed, earlier figures kept</Text>
-        <UsageBreakdown label="Organization usage, delayed" status="delayed" usage={unpriced} />
+        <UsageBreakdown label="Organization usage, delayed" status="delayed" usage={earlier} />
       </Stack>
     </div>
     <div data-testid="failed">

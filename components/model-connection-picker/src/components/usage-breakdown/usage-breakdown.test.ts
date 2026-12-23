@@ -336,6 +336,14 @@ describe('usage breakdown', () => {
     }
   });
 
+  test('a reported use that reaches the limit needs no estimate to prove it', () => {
+    const { container } = show(
+      one({ used: tokens('500'), remaining: tokens('0', 'estimated'), limit: tokens('500') }),
+    );
+
+    expect(reached(container)).toEqual(['Limit reached']);
+  });
+
   test('a line above a bar keeps each estimate’s mark', () => {
     const { container } = show(
       record({
@@ -408,6 +416,11 @@ describe('usage breakdown', () => {
         quotas: [
           { label: 'A', used: tokens('1', 'estimated'), limit: tokens('10', 'estimated') },
           { label: 'B', remainingShare: { quality: 'estimated', percent: '5' } },
+          {
+            label: 'C',
+            used: { ...dollars('1'), quality: 'estimated' },
+            limit: { ...dollars('2'), quality: 'estimated' },
+          },
         ],
       }),
     );
@@ -644,6 +657,29 @@ describe('usage breakdown', () => {
     }
     const { container } = show(undefined);
     expect(container.textContent).toContain('No usage recorded');
+  });
+
+  test.each([
+    ['failed', 'Usage could not be updated. These figures are from earlier.'],
+    ['delayed', 'Newer usage has not arrived yet. These figures are from earlier.'],
+  ])('a %s load says the figures it kept are from earlier', (status, words) => {
+    const { container } = show(record({ tokens: counts }), { status });
+
+    expect(squash(container.querySelector('[data-usage-status]')?.textContent)).toBe(words);
+  });
+
+  test.each(['failed', 'delayed'])('a consumer’s own %s words still win', (status) => {
+    for (const usage of [undefined, record({ tokens: counts })]) {
+      const { container } = show(usage, {
+        status,
+        copy: { statusLabel: (kind: string) => `Our ${kind}` },
+      });
+
+      expect(squash(container.querySelector('[data-usage-status]')?.textContent)).toBe(
+        `Our ${status}`,
+      );
+      cleanup();
+    }
   });
 
   test('a corrected value replaces the earlier one and is not announced', async () => {
