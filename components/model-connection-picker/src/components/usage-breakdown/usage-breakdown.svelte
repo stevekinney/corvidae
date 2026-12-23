@@ -93,7 +93,8 @@
 {/snippet}
 
 <section class="usage-breakdown" aria-label={plainText(label)}>
-  {#if line !== undefined || partial !== undefined || view !== undefined}
+  <!-- An empty wrapper would still take the gap above the first section. -->
+  {#if line !== undefined || partial !== undefined || (record !== undefined && isCorrected(record)) || view?.figures === true}
     <div class="usage-breakdown__notes">
       {#if line !== undefined}
         <div class="usage-breakdown__status" data-usage-status={line.kind}>

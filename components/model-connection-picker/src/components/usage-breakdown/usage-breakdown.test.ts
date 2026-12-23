@@ -603,7 +603,7 @@ describe('usage breakdown', () => {
     expect(meters(container)).toEqual([]);
   });
 
-  test.each([38, '100.5', 'most', '-1', undefined])('the share %p is unknown', (percent) => {
+  test.each([38, 38n, '100.5', 'most', '-1', undefined])('the share %p is unknown', (percent) => {
     const { container } = show(one({ remainingShare: { quality: 'provider-reported', percent } }));
 
     expect(rows(container, 'quotas')).toEqual(['Remaining: Unknown']);
@@ -633,6 +633,23 @@ describe('usage breakdown', () => {
     expect(rows(container, 'quotas')[0]).toBe('Used: Unknown');
     expect(meters(container)).toEqual([]);
     expect(container.textContent).not.toContain('∞');
+  });
+
+  test('a fraction of 100 digits keeps every one', () => {
+    const fraction = '1'.repeat(100);
+    const { container } = show(record({ charge: charged(paid(`1.${fraction}`)) }));
+
+    expect(rows(container, 'cost')).toEqual([`Charge: $1.${fraction}`]);
+  });
+
+  test('with nothing to note, no empty block stands above the figures', () => {
+    const { container } = show(record({ charge: { kind: 'unpriced' } }));
+
+    expect(container.querySelector('.usage-breakdown__notes')).toBeNull();
+    cleanup();
+
+    const corrected = show(record({ charge: { kind: 'unpriced' }, corrected: true }));
+    expect(corrected.container.querySelector('.usage-breakdown__notes')).not.toBeNull();
   });
 
   test('a bad currency, time or list reads as unknown or is left out', () => {
