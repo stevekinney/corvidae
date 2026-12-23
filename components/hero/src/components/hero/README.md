@@ -58,7 +58,7 @@ Content after the actions, such as small print or a row of customer logos, goes 
 
 ## Title settings
 
-Set these CSS custom properties on the hero, or on an ancestor, to change the title. Unset, the title looks as it always has.
+Set these CSS custom properties on the hero, or on an ancestor, to change the title. Unset, the title looks as it always has, except that a word too long for the hero wraps instead of running out of it.
 
 - `--cinder-hero-title-font-family`: the font, `inherit` by default, so the hero's sans font. Only the title reads it.
 - `--cinder-hero-title-font-size`: the size, `clamp(var(--cinder-text-4xl), 7cqi, 3.75rem)` by default. A `cqi` in your value resolves against the hero's width.

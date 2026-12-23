@@ -324,7 +324,10 @@ describe('ArticleHeader title settings', () => {
       'max-inline-size: min(100%, var(--cinder-content-width-prose));',
     );
     expect(await declarations('\n  .cinder-article-header__description')).toContain(
-      'max-inline-size: var(--cinder-content-width-prose);',
+      'max-inline-size: var(--_cinder-article-header-reading-width);',
+    );
+    expect(await declarations('\n  .cinder-article-header__hgroup')).toContain(
+      '--_cinder-article-header-reading-width: var(--cinder-content-width-prose);',
     );
   });
 });

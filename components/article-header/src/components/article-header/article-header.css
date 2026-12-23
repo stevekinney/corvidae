@@ -1,4 +1,13 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+
+/* A length measured where the title block sets it, so the description inherits that width and not
+   the same number of `ch` at its own text size. */
+@property --_cinder-article-header-reading-width {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+
 @layer cinder.components {
   /* The top of a long-form page: a title with an optional eyebrow and standfirst, a byline, tags
      and a cover picture. The header is the size container and its padding lives on the inner
@@ -64,6 +73,8 @@
   }
 
   .cinder-article-header__hgroup {
+    --_cinder-article-header-reading-width: var(--cinder-content-width-prose);
+
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
@@ -105,7 +116,7 @@
 
   .cinder-article-header__description {
     margin: 0;
-    max-inline-size: var(--cinder-content-width-prose);
+    max-inline-size: var(--_cinder-article-header-reading-width);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-lg);
     line-height: var(--cinder-leading-relaxed);

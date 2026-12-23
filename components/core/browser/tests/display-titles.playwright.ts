@@ -15,6 +15,7 @@ import {
 } from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
 
 const TITLE = 'A long display title about extraordinarily uncharacteristic things';
+const DESCRIPTION = 'A description long enough to fill its widest line. '.repeat(6).trim();
 const DISPLAY_SIZE = 'clamp(2.125rem, calc(-0.244rem + 9.714cqi), 8.5rem)';
 
 const COMPONENTS = [
@@ -35,7 +36,7 @@ const COMPONENTS = [
 ] as const;
 
 type Component = (typeof COMPONENTS)[number];
-type Variant = 'unset' | 'sized' | 'styled';
+type Variant = 'unset' | 'sized' | 'styled' | 'larger-text' | 'larger-text-wide';
 
 const rendered = new Map<string, ServerRenderedPage>();
 
@@ -52,6 +53,8 @@ function styleFor(component: Component, variant: Variant): string {
       `${prefix}-line-height: 111px`,
     ].join('; ');
   }
+  if (variant === 'larger-text') return 'font-size: 20px;';
+  if (variant === 'larger-text-wide') return `font-size: 20px; ${prefix}-max-inline-size: 100%;`;
   return '';
 }
 
@@ -59,6 +62,7 @@ async function renderVariant(component: Component, variant: Variant): Promise<vo
   const source = new URL(`../../../${component.directory}.svelte`, import.meta.url).pathname;
   const page = await renderServerPage(source, {
     title: TITLE,
+    description: DESCRIPTION,
     style: styleFor(component, variant),
   });
   // The server render returns the body only, so the component's stylesheet joins the served head.
@@ -75,7 +79,9 @@ async function renderVariant(component: Component, variant: Variant): Promise<vo
 test.beforeAll(async () => {
   await Promise.all(
     COMPONENTS.flatMap((component) =>
-      (['unset', 'sized', 'styled'] as const).map((variant) => renderVariant(component, variant)),
+      (['unset', 'sized', 'styled', 'larger-text', 'larger-text-wide'] as const).map((variant) =>
+        renderVariant(component, variant),
+      ),
     ),
   );
 });
@@ -163,3 +169,21 @@ for (const component of COMPONENTS) {
     });
   });
 }
+
+test('ArticleHeader: the description fills the reading width until the title block is widened', async ({
+  page,
+}) => {
+  const component = COMPONENTS[1];
+  const widths = async (variant: Variant) => {
+    await open(page, component, variant, 1440);
+    const group = await page.locator('.cinder-article-header__hgroup').boundingBox();
+    const description = await page.locator('.cinder-article-header__description').boundingBox();
+    return { group: group!.width, description: description!.width };
+  };
+  // The page's text is larger than the description's, so the same `ch` is two different widths.
+  const unset = await widths('larger-text');
+  expect(unset.description).toBeCloseTo(unset.group, 0);
+  const widened = await widths('larger-text-wide');
+  expect(widened.group).toBeGreaterThan(unset.group + 100);
+  expect(widened.description).toBeCloseTo(unset.description, 0);
+});
