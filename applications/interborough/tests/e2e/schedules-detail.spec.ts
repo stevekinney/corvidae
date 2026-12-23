@@ -890,7 +890,7 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
   await expect(failed).toHaveCount(1);
   await expect(failed).toContainText('Failed');
   await expect(failed).toContainText('Fri Oct 30, 11:00\u00a0AM');
-  await expect(failed).toContainText('Failed at step 2, GitHub didn’t answer');
+  await expect(failed).toContainText('Failed at step 2: GitHub didn’t answer');
   await expect(failed).toContainText('3 s');
   // The Release notes cadence follows the viewer's own clock, so nothing marks a change in it.
   await expect(list.locator('li[data-cinder-kind="separator"]')).toHaveCount(0);
@@ -1134,7 +1134,7 @@ for (const width of WIDTHS) {
     const going = list.locator('li[data-cinder-kind="run"]').first();
     await expect(going).toContainText('Running');
     await expect(going).toContainText('Mon Nov 2, 10:45\u00a0AM');
-    await expect(going).toContainText('Started with Run now, Collecting merged changes');
+    await expect(going).toContainText('Started with Run now. Collecting merged changes');
     await expect(going).toContainText('38 s so far');
     await expect(list.locator('li[data-cinder-kind="run"]').last()).toContainText('Failed');
 

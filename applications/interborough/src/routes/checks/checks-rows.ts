@@ -138,25 +138,29 @@ export function scoreText(score: number): string {
 }
 
 /**
- * Line two of a row, in order: the kind word, the agent's name (left out when the row has none),
- * for a scorer its score, and the version when the id has one. Cut at its end, so the version goes
- * first, then the score, then the agent.
+ * The facts on line two of a row, in order: the kind word, the agent's name (left out when the row
+ * has none), and for a scorer its score. The version is not drawn: nearly every row would repeat
+ * it, so the row's tooltip says it (`checkVersion`).
  *
  * @param agentLabel - The name an agent goes by, from its identifier.
  */
-export function checkLineTwo(
-  row: Pick<CheckRow, 'kind' | 'checkId' | 'agentName' | 'score'>,
+export function checkFacts(
+  row: Pick<CheckRow, 'kind' | 'agentName' | 'score'>,
   agentLabel: (agentName: string) => string,
-): string {
-  const { version } = splitCheckId(row.kind, row.checkId);
+): readonly string[] {
   return [
     CHECKS_COPY.kindWords[row.kind],
     ...(row.agentName === null ? [] : [agentLabel(row.agentName)]),
     ...(row.kind === 'scorer.recorded' && row.score !== null
       ? [CHECKS_COPY.score(scoreText(row.score))]
       : []),
-    ...(version === undefined ? [] : [CHECKS_COPY.version(version)]),
-  ].join(', ');
+  ];
+}
+
+/** The version a check's id carries, in words ("version 3"), or `undefined` when it has none. */
+export function checkVersion(row: Pick<CheckRow, 'kind' | 'checkId'>): string | undefined {
+  const { version } = splitCheckId(row.kind, row.checkId);
+  return version === undefined ? undefined : CHECKS_COPY.version(version);
 }
 
 /** Where a row leads: its goal when it has one, else its run. */

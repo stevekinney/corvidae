@@ -144,7 +144,7 @@ export function lineTwoText(entry: ActivityEntry): string | undefined {
   const parts = [word, entry.body].filter(
     (part): part is string => part !== undefined && part !== '',
   );
-  return parts.length === 0 ? undefined : parts.join(', ');
+  return parts.length === 0 ? undefined : parts.join('\n');
 }
 
 /** The glyphs a formatter may name, by their Lucide names. A name not here draws the activity glyph. */
