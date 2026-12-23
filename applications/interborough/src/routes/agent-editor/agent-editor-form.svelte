@@ -518,10 +518,12 @@
   {/if}
 
   {#if !editor.codex}
-    <div class="weft-agent-form__a2a">
-      <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
-      <p class="weft-agent-form__note">{copy.a2aDescription}</p>
-    </div>
+    <FormSection heading={copy.sections.availability} columns={1}>
+      <div class="weft-agent-form__a2a">
+        <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
+        <p class="weft-agent-form__note">{copy.a2aDescription}</p>
+      </div>
+    </FormSection>
   {/if}
 
   {#if !creating}

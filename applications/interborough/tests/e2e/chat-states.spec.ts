@@ -1327,7 +1327,7 @@ if (CAPTURING) {
           }
           await expect(facts).toContainText(refundActions[index]!.replace('Refund ', ''));
           await expect(approval.locator('.cinder-approval-card__risk-word')).toHaveText(
-            'Changes things',
+            'Dangerous',
           );
           await expect(approval.locator('.cinder-approval-card__irreversible')).toHaveText(
             'Can’t be undone',

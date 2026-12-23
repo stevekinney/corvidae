@@ -283,7 +283,7 @@ export const AGENT_EDITOR_COPY = {
   },
   /** The directory under the state directory that holds agent files, when the host does not say where. */
   fallbackDirectory: 'agents',
-  /** The titles of the form's four sections. */
+  /** The titles of the form's sections. */
   sections: {
     identity: 'Identity',
     model: 'Model',
@@ -294,6 +294,8 @@ export const AGENT_EDITOR_COPY = {
     instructions: 'Instructions',
     tools: 'Tools',
     limits: 'Guardrails and limits',
+    /** Whether other agents can reach this one. */
+    availability: 'Availability',
   },
   limits: {
     description:

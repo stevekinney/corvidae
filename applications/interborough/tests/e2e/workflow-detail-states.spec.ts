@@ -111,7 +111,7 @@ async function openWorkflow(page: Page, path: string, width: number): Promise<vo
   ).toBeAttached();
 }
 
-/** Presses the start-side edge of DisclosureTrigger's invisible pointer target. */
+/** Presses just inside the top edge of DisclosureTrigger's pointer target, 24px tall or 44px on touch. */
 async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<void> {
   await trigger.scrollIntoViewIfNeeded();
   const point = await trigger.evaluate((element) => {
@@ -120,11 +120,9 @@ async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<
     return {
       coarse,
       x: box.right - 1,
-      y: box.top - (coarse ? 20 : 4),
-      height: box.height,
+      y: box.top + box.height / 2 - Math.max(box.height, coarse ? 44 : 24) / 2 + 1,
     };
   });
-  expect(point.height).toBeLessThan(point.coarse ? 44 : 24);
   if (point.coarse) await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);
 }

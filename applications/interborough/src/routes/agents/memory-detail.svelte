@@ -21,7 +21,7 @@
   import { onDestroy, untrack } from 'svelte';
 
   import { Alert, Button, DescriptionList, Link, Skeleton, Textarea } from '@lostgradient/cinder';
-  import { Pencil, Trash2 } from '@lucide/svelte';
+  import { ChevronRight, Pencil, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
@@ -335,7 +335,10 @@
     <DescriptionList variant="two-column" items={rows} />
 
     <details class="ib-memory-detail__more" bind:open={moreOpen}>
-      <summary>{MEMORY_COPY.detail.more}</summary>
+      <summary>
+        <ChevronRight class="ib-memory-detail__chevron" aria-hidden="true" size={14} />
+        {MEMORY_COPY.detail.more}
+      </summary>
       <section class="ib-memory-detail__govern" aria-label={MEMORY_COPY.govern.heading}>
         <h3 class="ib-memory-detail__subheading">{MEMORY_COPY.govern.heading}</h3>
         <div class="ib-memory-detail__actions">
@@ -436,9 +439,23 @@
     overflow-wrap: anywhere;
   }
 
+  /* The chevron every other disclosure draws, in place of the browser's own triangle. */
   .ib-memory-detail__more > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-1-5);
+    inline-size: fit-content;
     color: var(--cinder-text-muted);
     cursor: pointer;
+    list-style: none;
+  }
+
+  .ib-memory-detail__more > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ib-memory-detail__more[open] > summary > :global(.ib-memory-detail__chevron) {
+    transform: rotate(90deg);
   }
 
   .ib-memory-detail__govern {

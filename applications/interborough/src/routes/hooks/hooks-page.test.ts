@@ -1937,7 +1937,10 @@ describe('the editor for a hook it cannot change the action of', () => {
       [hook('alpha', { action: { type: 'plugin', plugin: 'acme', kind: 'page' }, name: 'Paged' })],
       { path: '/hooks/alpha' },
     );
-    await view.findByText(HOOKS_COPY.editor.action.plugin);
+    // One line names the action, with no second line saying it comes from a plugin.
+    const action = await view.findByTestId('hook-plugin-action');
+    expect(action.textContent?.trim()).toBe(HOOKS_COPY.editor.action.pluginFixed('Page', 'Acme'));
+    expect(view.queryByText(HOOKS_COPY.editor.action.plugin)).toBeNull();
     expect(view.getByTestId('hook-header').textContent).toContain('run Page from Acme');
     expect(view.queryByLabelText(HOOKS_COPY.editor.action.label)).toBeNull();
     // Without a test: a plugin's action is not a signed message, and this one offers none.

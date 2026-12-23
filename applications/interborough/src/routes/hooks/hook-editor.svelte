@@ -1105,8 +1105,7 @@
             {:else if isPlugin && hook !== undefined && hook.action.type === 'plugin'}
               <!-- A saved plugin hook: its action is fixed and shown as text, and its configuration is
                    the form below (read only for a default hook, which the owner cannot change). -->
-              <p class="ib-hook-editor__plain">{copy.action.plugin}</p>
-              <p class="ib-hook-editor__plain" data-testid="hook-plugin-action">
+              <p class="ib-hook-step__summary-line" data-testid="hook-plugin-action">
                 {copy.action.pluginFixed(
                   actionTitleOf(hook.action.kind),
                   pluginTitleOf(hook.action.plugin, plugins.data?.plugins),
@@ -1488,7 +1487,7 @@
   .ib-hook-step__summary {
     display: flex;
     flex-wrap: nowrap;
-    align-items: flex-start;
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--cinder-space-2);
     margin: 0;
@@ -1516,8 +1515,10 @@
     min-inline-size: 0;
   }
 
+  /* The button's own padding hangs past the column, so its word ends where the fields end. */
   .ib-hook-step__summary > :global(button) {
     flex: none;
+    margin-inline-end: calc(-1 * var(--cinder-space-3));
     white-space: nowrap;
   }
 
