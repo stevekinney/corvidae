@@ -8,7 +8,7 @@
  * which the landing entry bundles on its own.
  */
 
-import { humanizeComponentName } from './humanize.ts';
+import { componentLabel } from './humanize.ts';
 import { buildComponentHref } from './routing.ts';
 
 /** Text the palette shows when no component matches the query. */
@@ -49,7 +49,7 @@ export function rankComponents(
   const normalizedQuery = query.trim().toLowerCase();
   const ranked: Array<ComponentSearchResult & { tier: number }> = [];
   for (const name of new Set(components)) {
-    const label = humanizeComponentName(name);
+    const label = componentLabel(name);
     const tier = matchTier(name, label, normalizedQuery);
     if (tier === undefined) continue;
     ranked.push({ name, label, href: buildComponentHref(name), tier });

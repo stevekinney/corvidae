@@ -4,12 +4,15 @@ import { buildProduction } from '@lostgradient/velveteen/build';
 import type { CompileCache } from '@lostgradient/velveteen/compiler';
 import { createApplication, type ServerHooks } from '@lostgradient/velveteen/server';
 
+import { BRAND_FONT_STYLE } from './brand/brand-font.ts';
 import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
+import { groupComponentsByCategory } from './component-categories.ts';
 import { discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { exampleFacadeOutputs, type DevelopmentFacades } from './example-facades.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { createExampleUpdates } from './example-updates.ts';
+import { landingLooks } from './landing-looks.ts';
 import { renderLandingReadmeHtml } from './landing-readme.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
@@ -21,7 +24,13 @@ import {
   repositoryRelativePath,
 } from './playground-paths.ts';
 import { getDocumentGeneration } from './rebuild-generation.ts';
-import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
+import {
+  DEPICT_THEME_VARIABLES,
+  documentationPageMetadata,
+  FAVICON_HREF,
+  GUIDE_PAGE_METADATA,
+  PRE_PAINT_THEME_SCRIPT,
+} from './render-shell.ts';
 import { createDocumentRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
 import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
 import { shippedThemeValuesPlugin } from './theme-shipped-values-plugin.ts';
@@ -37,15 +46,26 @@ const template = `<!DOCTYPE html>
     @layer cinder.reset, cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
     ${DEPICT_THEME_VARIABLES}
   </style>
+  ${BRAND_FONT_STYLE}
   %sveltekit.head%
 </head>
 <body>%sveltekit.body%</body>
 </html>`;
 
+/** The origin metadata names: the configured one, or whichever host answered. */
+function baseUrl(url: URL): string {
+  return readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin;
+}
+
+async function loadSidebar() {
+  const components = await discoverSidebarComponents();
+  return { components, categories: await groupComponentsByCategory(components) };
+}
+
 export function createNativeDocuments(
   services: Omit<
     DocumentServices,
-    'loadLanding' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+    'loadLanding' | 'loadGuide' | 'liveReload' | 'liveRevision' | 'exampleVersions'
   >,
   prerendering = false,
 ) {
@@ -188,14 +208,20 @@ export function createNativeDocuments(
         }
       },
       loadLanding: async (url) => {
-        const [components, readmeHtml] = await Promise.all([
-          discoverSidebarComponents(),
-          renderLandingReadmeHtml(),
-        ]);
+        const [sidebar, looks] = await Promise.all([loadSidebar(), landingLooks()]);
         return {
-          components,
+          ...sidebar,
+          looks,
+          head: documentHead(documentationPageMetadata(null), baseUrl(url)),
+          liveReload: !prerendering && isLiveReloadAdvertised(),
+        };
+      },
+      loadGuide: async (url) => {
+        const [sidebar, readmeHtml] = await Promise.all([loadSidebar(), renderLandingReadmeHtml()]);
+        return {
+          ...sidebar,
           readmeHtml,
-          head: documentHead(null, readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin),
+          head: documentHead(GUIDE_PAGE_METADATA, baseUrl(url)),
           liveReload: !prerendering && isLiveReloadAdvertised(),
         };
       },
