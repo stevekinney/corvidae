@@ -108,7 +108,6 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 
 <!-- generated:variables:start -->
 
-- `--cinder-accent-background`
 - `--cinder-code-block-background`
 - `--cinder-code-block-edge`
 - `--cinder-code-block-font-size`
@@ -116,20 +115,6 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 - `--cinder-code-block-line-height`
 - `--cinder-code-block-number`
 - `--cinder-code-block-padding`
-- `--cinder-scrollbar-thumb`
-- `--cinder-scrollbar-thumb-hover`
-- `--cinder-scrollbar-track`
-- `--cinder-status-danger-background`
-- `--cinder-status-danger-text`
-- `--cinder-status-info-background`
-- `--cinder-status-info-text`
-- `--cinder-status-success-text`
-- `--cinder-status-warning-background`
-- `--cinder-status-warning-text`
-- `--cinder-surface-hover`
-- `--cinder-surface-pressed`
-- `--cinder-text-default`
-- `--cinder-text-muted`
 
 <!-- generated:variables:end -->
 

@@ -193,15 +193,15 @@
     // a late (and `{@html}`-trusted) result never overwrites a newer one.
     highlightResult = pending;
     let cancelled = false;
-    result.html.then(
-      (html) => {
+    void (async () => {
+      try {
+        const html = await result.html;
         if (!cancelled) highlightResult = settled(html);
-      },
-      (error: unknown) => {
+      } catch (error) {
         if (!cancelled) highlightResult = fallback;
         warnFailure(result.language, error);
-      },
-    );
+      }
+    })();
     return () => {
       cancelled = true;
     };

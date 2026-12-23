@@ -359,16 +359,16 @@ export function annotationToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__annotation--${tone}`;
 }
 
-const escapedCharacters: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
+const escapedCharacters = new Map([
+  ['&', '&amp;'],
+  ['<', '&lt;'],
+  ['>', '&gt;'],
+  ['"', '&quot;'],
+  ["'", '&#39;'],
+]);
 
 const escapeText = (text: string): string =>
-  text.replaceAll(/[&<>"']/g, (character) => escapedCharacters[character] ?? character);
+  text.replaceAll(/[&<>"']/g, (character) => escapedCharacters.get(character) ?? character);
 
 /** The note's markup. A message is text, and a tone outside the three is drawn as `danger`. */
 function annotationMarkup(annotation: CodeBlockAnnotation): string {
@@ -381,7 +381,7 @@ function annotationMarkup(annotation: CodeBlockAnnotation): string {
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" ' +
     'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
     `stroke-linejoin="round" aria-hidden="true">${paths}</svg>` +
-    `${escapeText(String(annotation.message))}</small>`
+    `${escapeText(annotation.message)}</small>`
   );
 }
 
@@ -500,7 +500,7 @@ export function splitFilename(filename: string): { directory: string; stem: stri
   // Too short a directory to hold an ellipsis stays with the segment.
   const directory = separator > 3 ? filename.slice(0, separator) : '';
   // By code point, so a pair of surrogates is never cut apart.
-  const rest = [...filename.slice(directory.length)];
+  const rest = Array.from(filename.slice(directory.length));
   const kept = rest.length <= WHOLE_SEGMENT ? rest.length : SEGMENT_END;
   return {
     directory,

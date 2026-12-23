@@ -76,7 +76,7 @@ const marked = {
 };
 const markedCases = Object.entries(marked).flatMap(([path, props]) =>
   [
-    { name: `${path}`, props },
+    { name: path, props },
     {
       name: `${path} with line numbers, notes and wrap`,
       props: {

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
-import { markCodeLines, readThemeColors } from './code-block-lines.ts';
+import { markCodeLines, readThemeColors, selectLines } from './code-block-lines.ts';
 
 setupHappyDom();
 

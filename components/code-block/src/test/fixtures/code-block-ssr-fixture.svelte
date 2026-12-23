@@ -61,4 +61,4 @@
   const highlighters = { sync, async: later, rejects };
 </script>
 
-<CodeBlock {...props} highlighter={kind === undefined ? undefined : highlighters[kind]} />
+<CodeBlock {...props} {...kind === undefined ? {} : { highlighter: highlighters[kind] }} />
