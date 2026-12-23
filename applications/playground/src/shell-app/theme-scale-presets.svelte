@@ -12,6 +12,8 @@
    */
   import { Button, Checkbox, Collapsible, Input, Select } from '@lostgradient/cinder';
   import Check from '@lucide/svelte/icons/check';
+
+  import { applyIcon } from './theme-action-icons.svelte';
   import { onDestroy, untrack } from 'svelte';
 
   import ThemeEditorActions from './theme-editor-actions.svelte';
@@ -473,6 +475,7 @@
             label={applyCount === 0
               ? 'Apply'
               : `Apply to ${applyCount} ${applyCount === 1 ? 'token' : 'tokens'}`}
+            leadingIcon={applyIcon}
             variant="primary"
             disabled={stale || applyCount === 0}
             onclick={() => void apply()}

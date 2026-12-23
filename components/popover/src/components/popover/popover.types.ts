@@ -47,6 +47,12 @@ export type PopoverProps = {
   titleVisible?: boolean;
   /** Explicit anchor element. Wins over the snippet-resolved focusable. */
   triggerRef?: HTMLElement | null;
+  /**
+   * Element the panel is placed against and takes its `match-anchor` width from, when that is not
+   * the trigger: a button inside a field can open a panel that lines up with the whole field. The
+   * trigger keeps its ARIA wiring and gets focus back.
+   */
+  anchorRef?: HTMLElement | null;
   /** Panel content. Required. */
   children: Snippet;
   /** Optional trigger snippet rendered inside a wrapper. */

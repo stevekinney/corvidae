@@ -26,7 +26,7 @@ test.afterEach(() => {
 });
 
 const RADIUS = '#theme-builder-foundation-radius-medium-amount';
-const RADIUS_UNIT = '#theme-builder-foundation-radius-medium-unit';
+const RADIUS_UNIT = '#theme-builder-foundation-radius-medium-amount-unit';
 
 async function openReady(page: Page): Promise<void> {
   await openBuilder(page, { width: 1440, height: 900 });

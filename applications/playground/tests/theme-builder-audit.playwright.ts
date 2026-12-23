@@ -766,7 +766,7 @@ test('B13: a component’s grid shows each variant at each size, and a size toke
 
   // The button's extra-small height is the same as the control height it reads from.
   await selectToken(page, 'Foundations', 'control.height.xs');
-  await page.locator('#theme-builder-foundation-control-height-xs-unit').selectOption('px');
+  await page.locator('#theme-builder-foundation-control-height-xs-amount-unit').selectOption('px');
   await page.locator('#theme-builder-foundation-control-height-xs-amount').fill('48');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await waitForPreviewApplied(page);

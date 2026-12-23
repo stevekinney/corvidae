@@ -19,6 +19,7 @@
   } from '@lostgradient/cinder';
   import { onDestroy, untrack } from 'svelte';
 
+  import { applyIcon } from './theme-action-icons.svelte';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import { colorsByMode } from './theme-color-editing.ts';
@@ -30,6 +31,7 @@
     sameColor,
   } from './theme-color-model.ts';
   import { VERBATIM_FIELD } from './theme-token-edit.ts';
+  import ThemeColorChip from './theme-color-chip.svelte';
   import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemePaletteRoles from './theme-palette-roles.svelte';
   import {
@@ -361,6 +363,7 @@
 
   <div class="inputs-frame">
     <div class="inputs">
+      {#snippet chip()}<ThemeColorChip text={seed} />{/snippet}
       <Input
         id="palette-seed"
         label="Seed color"
@@ -371,6 +374,7 @@
         value={seed}
         {...seedError === undefined ? {} : { error: seedError }}
         onValueChange={chooseSeed}
+        trailing={chip}
         onfocus={() => (seedFocused = true)}
         onblur={() => (seedFocused = false)}
       />
@@ -458,6 +462,7 @@
       <div class="actions">
         <Button
           label="Apply palette"
+          leadingIcon={applyIcon}
           variant="primary"
           disabled={chosen.length === 0 || (fitted === null && !fitting)}
           loading={applying || applyWhenFitted}
@@ -599,9 +604,23 @@
     position: sticky;
     inset-block-end: 0;
     z-index: 1;
+    margin-block-start: 12px;
     padding-block: 8px;
-    border-block-start: 1px solid var(--cinder-border-muted);
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
+  .footer::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: 24px;
+    background: linear-gradient(
+      to top,
+      var(--_theme-editor-surface, var(--cinder-surface-raised)) 25%,
+      transparent
+    );
+    pointer-events: none;
   }
   .swatches {
     display: grid;

@@ -9,11 +9,18 @@
    * is an explicit choice that writes OKLCH. An alias stays linked until the user detaches it.
    */
   import { Button, ColorPicker, Input, Select } from '@lostgradient/cinder';
-  import { applyIcon, discardIcon, paletteIcon, resetIcon } from './theme-action-icons.svelte';
+  import {
+    applyIcon,
+    discardIcon,
+    paletteIcon,
+    resetIcon,
+    showIcon,
+  } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
   import { keepFocusAfterApply } from './theme-editor-focus.ts';
+  import ThemeColorChip from './theme-color-chip.svelte';
   import ThemeColorChannels from './theme-color-channels.svelte';
   import ThemeColorSummary from './theme-color-summary.svelte';
   import {
@@ -436,10 +443,12 @@
       </p>
       <ThemeDetachControl {controller} {workbench} {row} {scope} />
     {:else}
-      <!-- The value leads, then where it applies, then the picker (UX audit B4): at 1280 by 800
-           and in the phone's half-height sheet the field is in view when the editor opens. The
-           color space and its channels are in Advanced (B5): the picker is not an OKLCH control,
-           so the two never sat together as one. -->
+      <!-- The value leads with its picker under it, then where it applies, beside the sentence
+           that says what Apply will change. The field is in view when the editor opens at 1280 by
+           800 and in the phone's half-height sheet (UX audit B4). The color space and its channels
+           are in Advanced (B5): the picker is not an OKLCH control, so the two never sat together
+           as one. -->
+      {#snippet chip()}<ThemeColorChip {text} />{/snippet}
       <div class="editing" onkeydown={keydown} role="presentation">
         <Input
           id={`${idBase}-text`}
@@ -450,15 +459,13 @@
           value={text}
           {...error === undefined ? {} : { error }}
           onValueChange={editText}
+          trailing={chip}
         />
       </div>
-      <!-- In the phone's half-height sheet the picker comes straight after the value: in Advanced
-           it went unnoticed, and a color could only be typed. -->
-      {#if !compact}{@render scopeSelect()}{/if}
       <div class="editing" class:editing--compact={compact} onkeydown={keydown} role="presentation">
         {@render picker()}
       </div>
-      {#if compact}{@render scopeSelect()}{/if}
+      {@render scopeSelect()}
     {/if}
 
     <!-- Setting a family's main color for one color mode left dark mode on the shipped blue
@@ -515,6 +522,7 @@
             {#if !pickerEngaged}
               <Button
                 label="Edit with the picker (writes OKLCH)"
+                leadingIcon={showIcon}
                 variant="secondary"
                 onclick={engagePicker}
               />
@@ -668,15 +676,29 @@
     position: sticky;
     inset-block-end: 0;
     z-index: 1;
+    margin-block-start: 12px;
     padding-block: 8px;
-    border-block-start: 1px solid var(--cinder-border-muted);
     /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
+  .actions--pinned::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: 24px;
+    background: linear-gradient(
+      to top,
+      var(--_theme-editor-surface, var(--cinder-surface-raised)) 25%,
+      transparent
+    );
+    pointer-events: none;
   }
   /* A control scrolled into view to be edited, or reached with Tab, stops above the pinned row
      instead of under it: fields, selects and buttons alike. */
   .color-editor :global(:is(a[href], button, input, select, textarea)) {
     scroll-margin-block-start: var(--cinder-space-2);
-    scroll-margin-block-end: calc(var(--_theme-actions-height) + var(--cinder-space-2));
+    scroll-margin-block-end: calc(var(--_theme-actions-height) + 24px);
   }
 </style>

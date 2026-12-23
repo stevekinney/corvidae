@@ -7,7 +7,13 @@
    * undo. Undo and redo buttons live in the app bar; resets live in the theme menu and the editor.
    */
   import { Button, Callout, ConfirmDialog } from '@lostgradient/cinder';
-  import { downloadIcon } from './theme-action-icons.svelte';
+  import {
+    copyIcon,
+    deleteIcon,
+    discardIcon,
+    downloadIcon,
+    resetIcon,
+  } from './theme-action-icons.svelte';
   import { onMount } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -85,6 +91,7 @@
           <p>Only the 200 most recent changes can be undone. The oldest were dropped.</p>
           <Button
             label="Dismiss"
+            leadingIcon={discardIcon}
             variant="secondary"
             size="sm"
             onclick={() => controller.dismissHistoryNotice()}
@@ -100,12 +107,14 @@
           <div class="notices__actions">
             <Button
               label="Reload stored version"
+              leadingIcon={resetIcon}
               variant="secondary"
               size="sm"
               onclick={() => (confirmReload = true)}
             />
             <Button
               label="Save as copy"
+              leadingIcon={copyIcon}
               variant="secondary"
               size="sm"
               onclick={() => void controller.saveConflictAsCopy()}
@@ -130,6 +139,7 @@
             {#if problem.kind === 'future-version'}
               <Button
                 label="Delete permanently"
+                leadingIcon={deleteIcon}
                 variant="danger"
                 size="sm"
                 disabled={!controller.canDeleteProblem(problem)}

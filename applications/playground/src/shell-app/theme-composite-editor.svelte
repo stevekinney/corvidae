@@ -217,7 +217,12 @@
   role="presentation"
 >
   {#if sample !== null}
-    <div class="sample" data-testid="shadow-sample" aria-hidden="true">
+    <div
+      class="sample"
+      class:sample--compact={compact}
+      data-testid="shadow-sample"
+      aria-hidden="true"
+    >
       <span class="sample__card" style:box-shadow={sample}></span>
     </div>
   {/if}
@@ -268,26 +273,28 @@
         {#each list.layers as layer, index (index)}
           {@const name = `${layerLabel(kind)} ${index + 1}`}
           <li class="layer" data-testid="composite-layer" aria-label={name}>
-            <h4 class="layer__title">{name} of {list.layers.length}</h4>
-            <ThemeReorderControls
-              subject={name}
-              {index}
-              count={list.layers.length}
-              idBase={`${idBase}-layer`}
-              disabled={locked}
-              canRemove={list.layers.length > (kind === 'gradient' ? 2 : 1)}
-              onmove={(delta) => edited({ ...list, layers: moved(list.layers, index, delta) })}
-              onremove={() =>
-                edited({ ...list, layers: list.layers.filter((_, at) => at !== index) })}
-              {announce}
-            />
+            <div class="layer__head">
+              <h4 class="layer__title">{name} of {list.layers.length}</h4>
+              <ThemeReorderControls
+                subject={name}
+                {index}
+                count={list.layers.length}
+                idBase={`${idBase}-layer`}
+                disabled={locked}
+                canRemove={list.layers.length > (kind === 'gradient' ? 2 : 1)}
+                onmove={(delta) => edited({ ...list, layers: moved(list.layers, index, delta) })}
+                onremove={() =>
+                  edited({ ...list, layers: list.layers.filter((_, at) => at !== index) })}
+                {announce}
+              />
+            </div>
             <ThemeCompositeLayer
               specs={MEMBER_SPECS[kind]}
               {layer}
               at={`layers.${index}.`}
               errors={fieldErrors}
               idBase={`${idBase}-layer-${index}`}
-              subject={`${subject} ${name.toLowerCase()}`}
+              subject={`${subject}, ${name.toLowerCase()}`}
               disabled={locked}
               onchange={(next) =>
                 edited({
@@ -354,8 +361,14 @@
       {locked ? 'Turn off Protect this value to edit it.' : 'Reset this value before editing it.'}
     </p>
   {/if}
+  <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
+    {#snippet extra()}
+      <ThemeReferencePanel {controller} {workbench} {row} {scopeChoice} />
+    {/snippet}
+  </ThemeEditorAdvanced>
+  <!-- Last, so it stays pinned however many layers there are, as in the color editor. -->
   <ThemeEditorActions {workbench} inSheet={compact}>
-    <div class="actions">
+    <div class="actions" class:actions--pinned={!compact}>
       <Button
         label="Apply"
         leadingIcon={applyIcon}
@@ -378,11 +391,6 @@
       />
     </div>
   </ThemeEditorActions>
-  <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
-    {#snippet extra()}
-      <ThemeReferencePanel {controller} {workbench} {row} {scopeChoice} />
-    {/snippet}
-  </ThemeEditorAdvanced>
 </div>
 
 <style>
@@ -399,7 +407,8 @@
     display: grid;
     place-items: center;
     padding: var(--cinder-space-4);
-    background: var(--cinder-surface-base);
+    /* Darker than the card, so the card's edge and its shadow both show. */
+    background: var(--cinder-surface-inset);
     border-radius: var(--cinder-radius-md);
   }
   .sample__card {
@@ -408,12 +417,25 @@
     background: var(--cinder-surface-raised);
     border-radius: var(--cinder-radius-md);
   }
+  /* The phone's half-height sheet opens with the first color in view, not under Apply. */
+  .sample--compact {
+    padding: 12px;
+  }
+  .sample--compact .sample__card {
+    block-size: 1.5rem;
+  }
   .layer {
     display: grid;
     gap: 12px;
     padding: 12px;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
+  }
+  .layer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .layer__title {
     margin: 0;
@@ -457,5 +479,32 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .actions--pinned {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    margin-block-start: 12px;
+    padding-block: 8px;
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  /* What scrolls under the pinned row fades out above it, so no line of text is sliced in half. */
+  .actions--pinned::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: 24px;
+    background: linear-gradient(
+      to top,
+      var(--_theme-editor-surface, var(--cinder-surface-raised)) 25%,
+      transparent
+    );
+    pointer-events: none;
+  }
+  /* A field reached with Tab stops above the pinned row, not under it. */
+  .composite :global(:is(input, select, button)) {
+    scroll-margin-block-end: calc(var(--cinder-control-height-md) + 40px);
   }
 </style>

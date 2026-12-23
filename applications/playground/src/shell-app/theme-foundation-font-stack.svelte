@@ -9,6 +9,8 @@
    * workbench; `environmentDependentFamilies` is the same hook the export and report surfaces use.
    */
   import { Button, Textarea } from '@lostgradient/cinder';
+
+  import { discardIcon, downloadIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import {
@@ -133,6 +135,7 @@
           {disabled}
           onclick={() => webFonts.load(family)}
           data-testid="load-web-font"
+          leadingIcon={downloadIcon}
         >
           Load from Google Fonts
         </Button>
@@ -146,9 +149,14 @@
           <strong>{family}</strong>
           {WEB_FONT_WORDS[webFonts.states[family] ?? 'loading']}
         </p>
-        <Button variant="ghost" size="sm" {disabled} onclick={() => webFonts.unload(family)}>
-          Stop loading
-        </Button>
+        <Button
+          label="Stop loading"
+          leadingIcon={discardIcon}
+          variant="ghost"
+          size="sm"
+          {disabled}
+          onclick={() => webFonts.unload(family)}
+        />
       </div>
     {/each}
   {/if}

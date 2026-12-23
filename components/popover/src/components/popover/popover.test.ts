@@ -645,6 +645,34 @@ describe('Popover — trigger ARIA', () => {
   });
 });
 
+describe('Popover — anchorRef', () => {
+  test('the panel takes the anchor’s width while the trigger keeps its ARIA and gets focus back', async () => {
+    const field = document.createElement('div');
+    field.getBoundingClientRect = () => new DOMRect(0, 0, 240, 32);
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.getBoundingClientRect = () => new DOMRect(210, 0, 24, 24);
+    field.append(swatch);
+    attachScratch(field);
+    const props = {
+      triggerRef: swatch,
+      anchorRef: field,
+      widthMode: 'match-anchor' as const,
+      children: focusableSnippet(),
+    };
+
+    const { rerender } = render(Popover, { props: { open: true, ...props } });
+    await settle(() => queryPopoverPanel()?.getAttribute('style')?.includes('240px') ?? false);
+    expect(queryPopoverPanel()!.getAttribute('style')).toContain('inline-size: 240px');
+    expect(swatch.getAttribute('aria-expanded')).toBe('true');
+    expect(field.hasAttribute('aria-expanded')).toBe(false);
+
+    await rerender({ open: false, ...props });
+    await settle(() => document.activeElement === swatch);
+    expect(document.activeElement).toBe(swatch);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Focus management
 // ---------------------------------------------------------------------------

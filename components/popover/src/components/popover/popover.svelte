@@ -46,6 +46,7 @@
     ariaLabelledby,
     titleVisible = true,
     triggerRef = null,
+    anchorRef = null,
     trigger,
     children,
     role = 'dialog',
@@ -382,7 +383,7 @@
     // boundaries, so it alone is both sufficient and stable — no direct
     // `open` read, no spurious effect invalidation on ordinary closes.
     open: () => exitState.renderPanel,
-    anchor: () => resolvedAnchorElement,
+    anchor: () => (anchorRef?.isConnected ? anchorRef : resolvedAnchorElement),
     panel: () => panelElement,
     arrow: () => arrowElement,
     placement: () => placement as Placement,

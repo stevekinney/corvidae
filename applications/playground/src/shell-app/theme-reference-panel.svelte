@@ -10,7 +10,7 @@
    */
   import { Button, Input } from '@lostgradient/cinder';
   import Check from '@lucide/svelte/icons/check';
-  import { linkIcon } from './theme-action-icons.svelte';
+  import { linkIcon, showIcon } from './theme-action-icons.svelte';
 
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import { resolveCssValue } from './theme-foundation-values.ts';
@@ -188,6 +188,7 @@
               <code>{input}</code>
               <Button
                 label="Edit input"
+                leadingIcon={showIcon}
                 aria-label={`Edit input ${input}`}
                 variant="secondary"
                 size="sm"

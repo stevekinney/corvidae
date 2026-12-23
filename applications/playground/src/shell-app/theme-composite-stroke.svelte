@@ -7,6 +7,7 @@
    */
   import { Button, Select } from '@lostgradient/cinder';
 
+  import { addIcon } from './theme-action-icons.svelte';
   import ThemeCompositeMember from './theme-composite-member.svelte';
   import {
     DASH_SPEC,
@@ -100,8 +101,22 @@
       {#each stroke.dash as dash, index (index)}
         {@const name = `${subject} dash ${index + 1}`}
         <li class="stroke__dash">
+          <div class="stroke__head">
+            <h5 class="stroke__title">Dash {index + 1} of {stroke.dash.length}</h5>
+            <ThemeReorderControls
+              subject={name}
+              {index}
+              count={stroke.dash.length}
+              idBase={`${idBase}-dash`}
+              {disabled}
+              canRemove={stroke.dash.length > 1}
+              onmove={(delta) => setDash(moved(stroke.dash, index, delta))}
+              onremove={() => setDash(stroke.dash.filter((_, at2) => at2 !== index))}
+              {announce}
+            />
+          </div>
           <ThemeCompositeMember
-            spec={{ ...DASH_SPEC, label: `Dash ${index + 1}` }}
+            spec={{ ...DASH_SPEC, label: 'Length' }}
             member={dash}
             at={`${at}.dashArray.${index}`}
             {errors}
@@ -114,17 +129,6 @@
               setDash(stroke.dash.map((entry, at2) => (at2 === index ? literalFor(entry) : entry)))}
             {onenter}
           />
-          <ThemeReorderControls
-            subject={name}
-            {index}
-            count={stroke.dash.length}
-            idBase={`${idBase}-dash`}
-            {disabled}
-            canRemove={stroke.dash.length > 1}
-            onmove={(delta) => setDash(moved(stroke.dash, index, delta))}
-            onremove={() => setDash(stroke.dash.filter((_, at2) => at2 !== index))}
-            {announce}
-          />
         </li>
       {/each}
     </ol>
@@ -134,6 +138,7 @@
     <Button
       id={`${idBase}-add-dash`}
       label="Add dash"
+      leadingIcon={addIcon}
       aria-label={`Add a dash to ${subject}`}
       variant="secondary"
       size="sm"
@@ -179,6 +184,17 @@
     padding: 8px;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
+  }
+  .stroke__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .stroke__title {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
   }
   .stroke__error {
     margin: 0;

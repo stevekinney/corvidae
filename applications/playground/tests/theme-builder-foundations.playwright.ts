@@ -59,7 +59,7 @@ test.describe('dimension tokens', () => {
     await expect(page.locator('[data-testid="token-preview"] [aria-current="true"]')).toContainText(
       'Space 2',
     );
-    await field(page, 'space.2', 'unit').selectOption('px');
+    await field(page, 'space.2', 'amount-unit').selectOption('px');
     await field(page, 'space.2').fill('12');
     await apply(page).click();
     await expect(page.getByTestId('draft-value')).toHaveText('12px');

@@ -55,8 +55,11 @@ describe('recipes', () => {
     const entries = controller.history!.entries.length;
     await click('Apply');
     expect(controller.history!.entries.length).toBe(entries + 1);
+    // One color mode is every motion setting in it, as the editor's scope says.
     expect(controller.draft!.envelope.cssOverrides['surface.hover']).toEqual({
       'light/default': 'oklch(55% 0.2 270)',
+      'light/reduced': 'oklch(55% 0.2 270)',
+      'light/forced-reduced-motion': 'oklch(55% 0.2 270)',
     });
     expect(controller.draftValues.get(recipeRow().cssProperty)).toBe('oklch(55% 0.2 270)');
     await controller.undo();

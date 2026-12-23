@@ -6,6 +6,8 @@
    * was computed for; once the draft moves on, the list says so and Apply is withheld.
    */
   import { Button } from '@lostgradient/cinder';
+
+  import { applyIcon } from './theme-action-icons.svelte';
   import type { Snippet } from 'svelte';
 
   import { THEME_CONTEXT_IDS } from './theme-draft-types.ts';
@@ -84,6 +86,7 @@
   <div class="impact__actions">
     <Button
       label={paths === 0 ? 'Apply' : `Apply to ${paths} ${paths === 1 ? 'token' : 'tokens'}`}
+      leadingIcon={applyIcon}
       variant="primary"
       disabled={stale}
       onclick={onapply}

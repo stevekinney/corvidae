@@ -18,6 +18,8 @@
   } from '@lostgradient/cinder';
   import Sparkles from '@lucide/svelte/icons/sparkles';
 
+  import { showIcon } from './theme-action-icons.svelte';
+
   import {
     CATALOGUE_GROUPS,
     catalogueRowByPath,
@@ -73,6 +75,16 @@
   const onlySearching = $derived(
     !workbench.filters.changed && !workbench.filters.alias && !workbench.filters.recipe,
   );
+
+  let searchLabel = $state<HTMLElement | null>(null);
+
+  /**
+   * On a phone the box moves to the top of the screen as it is tapped: Safari's floating bar and
+   * the keyboard covered it, with no room left to see what it found.
+   */
+  function revealSearch(): void {
+    if (layout === 'mobile') searchLabel?.scrollIntoView({ block: 'start' });
+  }
 
   /*
    * A filter that would empty the list is not offered. A pressed one stays usable, so it can
@@ -348,6 +360,7 @@
           variant="secondary"
           size="sm"
           label="Edit the brand color"
+          leadingIcon={showIcon}
           disabled={controller === undefined}
           onclick={startHere}
         />
@@ -370,6 +383,7 @@
       </SegmentedControl>
     {/if}
     <label
+      bind:this={searchLabel}
       id="theme-builder-token-filter-label"
       class="tokens__search-label"
       for="theme-builder-token-filter">Search tokens</label
@@ -385,6 +399,7 @@
       spellcheck={false}
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
+      onfocus={revealSearch}
     />
     <!-- Colors only comes last, beside the count it narrows, so a narrow column wraps the pair
          together instead of stranding one filter beside the count. -->
@@ -512,7 +527,13 @@
                     <!-- A derived color names the tokens it comes from; the editor shows the
                          full expression. -->
                     <span class="row__text" data-testid="row-value"
-                      >{value === undefined ? '…' : describeValue(value)}</span
+                      >{#if row.type === 'shadow' && value !== undefined}{#each describeValue(value).split(/(?<=,)\s+(?![^(]*\))/) as layer, at (at)}{at ===
+                          0
+                            ? ''
+                            : ' '}<span class="row__layer">{layer}</span>{/each}{:else}{value ===
+                        undefined
+                          ? '…'
+                          : describeValue(value)}{/if}</span
                     >
                     {#if rowChanged && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
@@ -624,6 +645,13 @@
   }
   /* On the layout module's phone breakpoint, so the server-rendered first paint is already right. */
   @media (max-width: 767.98px) {
+    /* With one match left the page must still be tall enough to hold the search box at the top. */
+    .tokens {
+      min-block-size: 100svh;
+    }
+    .tokens__search-label {
+      scroll-margin-block-start: calc(var(--theme-pinned-preview, 0px) + 12px);
+    }
     /* A phone scrolls the page, not a box inside it. */
     .tokens .tokens__list {
       overflow: visible;
@@ -732,6 +760,10 @@
   .row__text {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  /* One shadow layer to a line, so no layer's numbers run into the next one's. */
+  .row__layer {
+    display: block;
   }
   /*
    * A color's value is short words or one literal, and cutting it drops the part that tells

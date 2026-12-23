@@ -8,6 +8,8 @@
    * disclosure come last. When the palette generator is open, it takes the editor's place.
    */
   import { Button } from '@lostgradient/cinder';
+
+  import { backIcon, resetIcon, showIcon } from './theme-action-icons.svelte';
   import { tick, type Snippet } from 'svelte';
 
   import {
@@ -175,6 +177,7 @@
         <div>
           <Button
             label={`Change every ${family.label} step at once`}
+            leadingIcon={showIcon}
             variant="secondary"
             size="sm"
             onclick={() => showPresets(family.scale!)}
@@ -185,6 +188,7 @@
         <div>
           <Button
             label="Back to originating token"
+            leadingIcon={backIcon}
             aria-label={`Back to originating token ${workbench.originTokenPath}`}
             variant="secondary"
             size="sm"
@@ -220,6 +224,7 @@
             <div>
               <Button
                 label={`Reset all ${family.label.replaceAll('-', ' ')} tokens`}
+                leadingIcon={resetIcon}
                 variant="secondary"
                 size="sm"
                 disabled={!familyChanged}

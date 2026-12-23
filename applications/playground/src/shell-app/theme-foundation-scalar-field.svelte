@@ -2,12 +2,12 @@
   /*
    * The numeric field of a foundation editor (COR-489): dimension, duration, number and font
    * weight. The text stays exactly as typed, so partial input is visible while it is invalid;
-   * a unit select sits beside it for dimensions and durations, and a slider (opacity, font
+   * dimensions and durations choose their unit inside the same field, and a slider (opacity, font
    * weight, unitless line height) always has this numeric field as its equivalent. One slider
    * gesture is one history transaction: the editor opens it on the first pointer or key press
    * and closes it on release.
    */
-  import { Input, Select, Slider } from '@lostgradient/cinder';
+  import { Input, Slider } from '@lostgradient/cinder';
 
   import type { CatalogueRow } from './theme-builder-catalogue.ts';
   import {
@@ -29,8 +29,9 @@
     idBase: string;
     label: (part: string) => string;
     disabled: boolean;
-    /** Off where the number's own label names the pair, as in a shadow layer. */
-    unitLabelVisible?: boolean;
+    /** Off in a shadow layer, whose fields are narrow and many: what they accept is said only when
+        a value is refused. */
+    hinted?: boolean;
     onchange: (next: Scalar) => void;
     onslide: (amount: string) => void;
     ongesture: { begin: () => void; end: () => void };
@@ -43,7 +44,7 @@
     idBase,
     label,
     disabled,
-    unitLabelVisible = true,
+    hinted = true,
     onchange,
     onslide,
     ongesture,
@@ -57,8 +58,11 @@
     const known = UNITS[fields.kind];
     return known.includes(fields.unit) ? known : [...known, fields.unit];
   });
+  const problem = $derived(errors['amount'] ?? errors['unit']);
   // The range is said once: an error states it, so the hint steps aside while there is one.
-  const description = $derived(errors['amount'] === undefined ? profileHint(row.profile) : '');
+  const description = $derived(
+    problem === undefined && (units === null || hinted) ? profileHint(row.profile) : '',
+  );
 
   function keydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.isComposing) {
@@ -71,12 +75,7 @@
 <svelte:window onpointerup={ongesture.end} onpointercancel={ongesture.end} />
 
 <div class="scalar">
-  <div
-    class="scalar__inputs"
-    class:scalar__inputs--unit={units !== null}
-    onkeydown={keydown}
-    role="presentation"
-  >
+  <div onkeydown={keydown} role="presentation">
     <Input
       id={`${idBase}-amount`}
       label={label(fields.kind === 'fontWeight' ? 'weight' : 'value')}
@@ -84,22 +83,18 @@
       {...VERBATIM_FIELD}
       {disabled}
       {...description === '' ? {} : { description }}
-      {...errors['amount'] === undefined ? {} : { error: errors['amount'] }}
+      {...problem === undefined ? {} : { error: problem }}
       value={fields.amount}
       onValueChange={(amount) => onchange({ ...fields, amount })}
+      {...units !== null && 'unit' in fields
+        ? {
+            units: units.map((unit) => ({ value: unit })),
+            unit: fields.unit,
+            unitLabel: label('unit'),
+            onUnitChange: (unit: string) => onchange({ ...fields, unit }),
+          }
+        : {}}
     />
-    {#if units !== null && (fields.kind === 'dimension' || fields.kind === 'duration')}
-      <Select
-        id={`${idBase}-unit`}
-        label={label('unit')}
-        labelVisible={unitLabelVisible}
-        options={units.map((unit) => ({ value: unit, label: unit }))}
-        value={fields.unit}
-        {disabled}
-        {...errors['unit'] === undefined ? {} : { error: errors['unit'] }}
-        onchange={(event) => onchange({ ...fields, unit: event.currentTarget.value })}
-      />
-    {/if}
   </div>
   {#if slider !== null && numeric !== undefined}
     <div
@@ -124,23 +119,9 @@
 </div>
 
 <style>
-  .scalar,
-  .scalar__inputs {
+  .scalar {
     display: grid;
     gap: 8px;
     min-width: 0;
-  }
-  /* A number and its unit are one value, so they share a row at every width. A hidden unit label
-     leaves the select at the number's height, under the number's label. */
-  .scalar__inputs--unit {
-    grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 6rem);
-    align-items: start;
-  }
-  /* On a touch screen Cinder draws a field taller than a select; beside each other they match. */
-  .scalar__inputs--unit :global(select.cinder-select) {
-    min-block-size: var(--cinder-control-height-md);
-  }
-  .scalar__inputs--unit > :global(:has(label.cinder-sr-only)) {
-    margin-block-start: calc(1lh + var(--cinder-space-1));
   }
 </style>

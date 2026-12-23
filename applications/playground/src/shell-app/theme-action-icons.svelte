@@ -3,7 +3,13 @@
    * The icons on the builder's buttons, one per action, as snippets for a Button's `leadingIcon`:
    * the same action has the same icon in every editor.
    */
+  import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Check from '@lucide/svelte/icons/check';
+  import CopyPlus from '@lucide/svelte/icons/copy-plus';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import X from '@lucide/svelte/icons/x';
   import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -19,12 +25,18 @@
   export {
     addIcon,
     applyIcon,
+    backIcon,
+    copyIcon,
+    deleteIcon,
     discardIcon,
     downloadIcon,
     fixIcon,
     linkIcon,
+    moveDownIcon,
+    moveUpIcon,
     paletteIcon,
     resetIcon,
+    restoreIcon,
     reviewIcon,
     showIcon,
     undoIcon,
@@ -34,6 +46,30 @@
 
 {#snippet applyIcon()}
   <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
+{#snippet moveUpIcon()}
+  <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
+{#snippet moveDownIcon()}
+  <ArrowDown size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
+{#snippet deleteIcon()}
+  <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
+{#snippet restoreIcon()}
+  <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
+{#snippet copyIcon()}
+  <CopyPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
+{#snippet backIcon()}
+  <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
 {/snippet}
 
 {#snippet resetIcon()}

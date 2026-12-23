@@ -49,6 +49,16 @@ test.describe('shadow composite', () => {
 
     const before = await frameVar(page, '--cinder-shadow-md');
     const blur = editor.locator('input[id$="layer-0-blur-amount"]');
+    // The unit is the end of the number's own field, not a second box beside it.
+    const field = (await blur
+      .locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " cinder-input-group ")][1]')
+      .boundingBox())!;
+    const unit = editor.locator('select[id$="layer-0-blur-amount-unit"]');
+    const menu = (await unit.boundingBox())!;
+    expect(menu.x + menu.width).toBeLessThanOrEqual(field.x + field.width);
+    expect(menu.y).toBeGreaterThanOrEqual(field.y);
+    expect(menu.y + menu.height).toBeLessThanOrEqual(field.y + field.height);
+    expect(menu.width).toBeLessThan((await blur.boundingBox())!.width);
     await blur.fill('9');
     await apply(page).click();
     await expect.poll(() => frameVar(page, '--cinder-shadow-md')).not.toBe(before);

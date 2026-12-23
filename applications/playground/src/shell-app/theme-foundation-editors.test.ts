@@ -313,7 +313,10 @@ group('the mounted editors', () => {
     async () => {
       const { controller, row } = await open('space.2');
       for (const element of target.querySelectorAll<HTMLElement>('input, select')) {
-        const label = target.querySelector(`label[for="${element.id}"]`)?.textContent ?? '';
+        const label =
+          target.querySelector(`label[for="${element.id}"]`)?.textContent ??
+          element.getAttribute('aria-label') ??
+          '';
         if (element.id.endsWith('-scope') || element.id.endsWith('-locked')) continue;
         // UX audit C2: the editor's heading names the token and "Apply to" the scope.
         expect(label).not.toBe('');
@@ -322,7 +325,7 @@ group('the mounted editors', () => {
       }
       expect(input('-amount').value).toBe('0.5');
       await typeInto(input('-amount'), '12');
-      const unit = target.querySelector<HTMLSelectElement>('select[id$="-unit"]')!;
+      const unit = target.querySelector<HTMLSelectElement>('select[id$="-amount-unit"]')!;
       unit.value = 'px';
       unit.dispatchEvent(new Event('change', { bubbles: true }));
       await settle();

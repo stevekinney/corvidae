@@ -319,9 +319,15 @@
   {/snippet}
   {#if workbench.preview.error !== null}
     <div class="preview__notes">
-      <Callout variant="danger" title="Preview kept at the last valid revision">
-        {workbench.preview.error.code}: {workbench.preview.error.message}
-      </Callout>
+      {#if workbench.preview.appliedRevision === null}
+        <Callout variant="danger" title="The preview can’t show this theme">
+          Your theme is safe and you can keep editing it. Reload the page to try the preview again.
+        </Callout>
+      {:else}
+        <Callout variant="danger" title="The preview can’t show your last change">
+          It still shows the theme from before that change. Undo it, or try another value.
+        </Callout>
+      {/if}
     </div>
   {/if}
   <div class="preview__stage">
@@ -335,6 +341,8 @@
     <iframe
       bind:this={frame}
       class="preview__frame"
+      class:preview__frame--refused={workbench.preview.error !== null &&
+        workbench.preview.appliedRevision === null}
       title="Theme preview"
       src={frameSource}
       inert={!frameReady}
@@ -500,7 +508,12 @@
   .preview__notes {
     display: grid;
     gap: 8px;
-    padding: 8px 12px 0;
+    padding: var(--theme-edge, 12px);
+  }
+  /* With no theme to show, the frame would go on saying it is loading under a notice that says it
+     cannot. */
+  .preview__frame--refused {
+    visibility: hidden;
   }
   /* Under the frame: what to do beside Done, then the tokens a pick named, as the list shows
      them. It scrolls by itself, so a long pick never crowds out the preview. */

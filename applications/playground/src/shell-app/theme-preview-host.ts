@@ -16,6 +16,7 @@ import {
   type ThemePreviewProperty,
   type ThemePreviewRejectedMessage,
 } from './theme-preview-message.ts';
+import { PUBLIC_THEME_PROPERTIES } from './theme-preview-properties.ts';
 
 export type ThemePreviewHostOptions = {
   /** The iframe's current content window, or `null` before it exists. */
@@ -95,7 +96,12 @@ export class ThemePreviewHost {
       revision: input.revision,
       sceneId: input.sceneId,
       context: { colorMode: input.context.colorMode, motion: input.context.motion },
-      properties: input.properties.map(({ name, value }) => ({ name, value })),
+      // A saved theme embeds the tokens of the Cinder it was made with. One that Cinder has since
+      // dropped styles nothing here, and the frame refuses a whole message over one unknown name,
+      // so it is left out rather than losing the preview.
+      properties: input.properties
+        .filter(({ name }) => PUBLIC_THEME_PROPERTIES.has(name))
+        .map(({ name, value }) => ({ name, value })),
       ...(input.fonts === undefined || input.fonts.length === 0 ? {} : { fonts: [...input.fonts] }),
       ...(input.restores === true ? { restores: true } : {}),
     });

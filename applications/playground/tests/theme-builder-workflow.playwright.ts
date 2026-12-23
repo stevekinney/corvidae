@@ -79,7 +79,7 @@ const frameVar = async (name: string): Promise<string> => {
 
 async function editDimension(path: string, amount: string, unit: 'px' | 'rem'): Promise<void> {
   await select('Foundations', path);
-  await field(path, 'unit').selectOption(unit);
+  await field(path, 'amount-unit').selectOption(unit);
   await field(path).fill(amount);
   await apply().click();
   await expect(page.getByTestId('draft-value')).toHaveText(`${amount}${unit}`);

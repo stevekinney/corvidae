@@ -22,6 +22,8 @@
   import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
   import Trash2 from '@lucide/svelte/icons/trash-2';
 
+  import { deleteIcon, restoreIcon } from './theme-action-icons.svelte';
+
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { authoredText, readDtcgColor } from './theme-color-model.ts';
   import type { ThemeEnvelope } from './theme-draft-types.ts';
@@ -358,6 +360,7 @@
           <span class="trash__name">{entry.draft.envelope.name}</span>
           <Button
             label="Restore"
+            leadingIcon={restoreIcon}
             variant="primary"
             size="sm"
             aria-label={`Restore ${entry.draft.envelope.name}`}
@@ -368,6 +371,7 @@
           />
           <Button
             label="Delete permanently"
+            leadingIcon={deleteIcon}
             variant="ghost-danger"
             size="sm"
             aria-label={`Delete ${entry.draft.envelope.name} permanently`}

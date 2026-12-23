@@ -8,6 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { openBuilder, waitForPreviewApplied } from './support/theme-builder.ts';
 
 const PHONE = { width: 390, height: 844 };
+/** With the keyboard up, Safari's bar starts 54% down the screen, measured on an iPhone 18 Pro. */
+const KEYBOARD_TOP = PHONE.height * 0.54;
 test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Create palette', exact: true });
@@ -68,6 +70,47 @@ test('a color opens on its picker, and one touch there is ready to apply', async
   await hue.tap({ position: { x: hueBox.width / 3, y: hueBox.height / 2 } });
   await expect(editor.getByRole('textbox', { name: 'Color value' })).not.toHaveValue(before);
   await expect(apply).toBeEnabled();
+});
+
+// Safari's bar and the keyboard covered the box being typed in and everything it found.
+test('the token search moves to the top of the screen and stays there', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  await page.getByText('Foundations', { exact: true }).tap();
+  const search = page.getByRole('searchbox', { name: 'Search tokens' });
+  await search.tap();
+  await search.fill('shadow.medium');
+  await expect(page.locator('.tokens__list button')).toHaveCount(1);
+  const match = page.locator('.tokens__list button');
+  await expect
+    .poll(async () => {
+      const box = (await match.boundingBox())!;
+      return box.y + box.height;
+    })
+    .toBeLessThan(KEYBOARD_TOP);
+  expect((await search.boundingBox())!.y).toBeGreaterThan(0);
+});
+
+// A floating panel had no side of the field with room, so it ran off the top of the screen.
+test('a shadow color opens its picker in the sheet, under its field', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  await page.getByTestId('color-swatch').first().tap();
+  const panel = page.getByTestId('inline-color-picker');
+  await expect(panel.getByRole('slider', { name: 'Alpha' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('color-swatch').first()).toBeInViewport({ ratio: 1 });
+  const box = (await panel.boundingBox())!;
+  const field = (await page
+    .locator('.cinder-input-group')
+    .filter({ has: page.getByTestId('color-swatch') })
+    .first()
+    .boundingBox())!;
+  expect(Math.abs(box.x - field.x)).toBeLessThan(1);
+  expect(Math.abs(box.width - field.width)).toBeLessThan(1);
+  expect(box.y).toBeGreaterThan(field.y + field.height);
+  await page.getByTestId('color-swatch').first().tap();
+  await expect(panel).toBeHidden();
 });
 
 // The icon is hidden on a phone, but its empty wrapper kept its gap and pushed the word aside.

@@ -25,7 +25,7 @@ test.afterEach(() => {
 });
 
 const RADIUS = '#theme-builder-foundation-radius-medium-amount';
-const RADIUS_UNIT = '#theme-builder-foundation-radius-medium-unit';
+const RADIUS_UNIT = '#theme-builder-foundation-radius-medium-amount-unit';
 // The foundation editor's amount field holds the number; the unit select carries px.
 const dimension = (value: number) => String(value);
 

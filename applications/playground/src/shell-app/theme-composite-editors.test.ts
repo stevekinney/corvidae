@@ -267,6 +267,34 @@ describe('shadow layers', () => {
     );
   });
 
+  test('a layer shows its color in the field and says a range only when it refuses one', async () => {
+    await open('fx.shadow', 'shadow');
+    const layer = target.querySelector('[data-testid="composite-layer"]')!;
+    const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+    const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+    expect(swatch.closest('.cinder-input-group')!.contains(text)).toBe(true);
+    expect(swatch.firstElementChild!.getAttribute('style')).toContain('--chip:');
+    expect(layer.textContent).not.toContain('A number');
+  });
+
+  // The picker works in sRGB: showing it must not rewrite a color it cannot hold.
+  test.each(['color(display-p3 1 0.2 0)', 'oklch(0.7 0.35 150)', '#36F'])(
+    'opening and closing the picker leaves %s as it was typed',
+    async (typed) => {
+      await open('fx.shadow', 'shadow');
+      const layer = target.querySelector('[data-testid="composite-layer"]')!;
+      const text = layer.querySelector<HTMLInputElement>('input[id$="color-text"]')!;
+      const swatch = layer.querySelector<HTMLButtonElement>('[data-testid="color-swatch"]')!;
+      await typeInto(text, typed);
+      swatch.click();
+      await settle();
+      expect(document.querySelector('.cinder-popover')).not.toBeNull();
+      swatch.click();
+      await settle();
+      expect(text.value).toBe(typed);
+    },
+  );
+
   test('editing one member rewrites only that member and keeps references and flags', async () => {
     const { controller } = await open('fx.shadow', 'shadow');
     await typeInto(input('layer-0-blur-amount'), '6');
@@ -305,7 +333,7 @@ describe('shadow layers', () => {
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toBe(
       '{fx.a}',
     );
-    await click('Unlink Fx shadow shadow layer 2 X');
+    await click('Unlink Fx shadow, shadow layer 2 X');
     expect(input('layer-1-offsetX-amount').value).toBe('4');
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toEqual({

@@ -6,6 +6,7 @@
   "tags": ["form", "field"],
   "useWhen": [
     "Collecting a single line of free-form text such as a name, email, or URL.",
+    "Collecting a number or text together with its unit, such as 4 px, as one field — set `units`.",
     "Composing inside a form-field with leading or trailing adornments while keeping the input at least 44px tall on touch."
   ],
   "avoidWhen": [
@@ -25,6 +26,7 @@
     "sign-in",
     "types",
     "with-error",
+    "with-units",
     "editable-title"
   ]
 }

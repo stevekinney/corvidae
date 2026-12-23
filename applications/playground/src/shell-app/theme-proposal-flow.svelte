@@ -8,6 +8,8 @@
    * computed for. A rejected proposal shows its path-addressed message and changes nothing.
    */
   import { Button } from '@lostgradient/cinder';
+
+  import { reviewIcon } from './theme-action-icons.svelte';
   import { describeContexts } from './theme-check-grouping.ts';
 
   import ThemeImpactList from './theme-impact-list.svelte';
@@ -88,6 +90,7 @@
     <div class="checks" data-testid="impact-checks">
       <Button
         label="Check this change"
+        leadingIcon={reviewIcon}
         variant="secondary"
         size="sm"
         disabled={checks === 'running' || stale}
