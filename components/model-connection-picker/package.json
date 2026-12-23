@@ -12,6 +12,11 @@
       "types": "./.types/src/components/worker-list/index.d.ts",
       "svelte": "./src/components/worker-list/index.ts",
       "default": "./src/components/worker-list/index.ts"
+    },
+    "./usage": {
+      "types": "./.types/src/components/usage-breakdown/index.d.ts",
+      "svelte": "./src/components/usage-breakdown/index.ts",
+      "default": "./src/components/usage-breakdown/index.ts"
     }
   },
   "scripts": {
