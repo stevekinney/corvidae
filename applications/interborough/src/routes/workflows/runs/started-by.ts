@@ -50,6 +50,16 @@ function isStartedBy(kind: string): kind is StartedBy {
   return Object.hasOwn(STARTED_BY_LABELS, kind);
 }
 
+/** "Started by a chat", from the `origin:chat` tag the Bureau puts on a run; none without one. */
+export function startedByWords(tags: readonly string[]): string | undefined {
+  const kind = tags.find((tag) => tag.startsWith('origin:'))?.slice('origin:'.length);
+  if (kind === undefined || !isStartedBy(kind)) return undefined;
+  const label = STARTED_BY_LABELS[kind].replace(/^(?:An?|The) /, (article) =>
+    article.toLowerCase(),
+  );
+  return `Started by ${label}`;
+}
+
 /** Every kind of origin, in the order the filter lists them. */
 export const STARTED_BY_KINDS: readonly StartedBy[] = Object.keys(STARTED_BY_LABELS).filter(
   (kind): kind is StartedBy => kind !== 'agent-run' && isStartedBy(kind),

@@ -365,7 +365,7 @@ describe('a code-defined type', () => {
       '/workflows/order-processing/runs/run-6',
     );
     // A run that has ended says how long it took, at the end of line two.
-    expect(runs[1]?.textContent).toContain('3 s');
+    expect(runs[1]?.textContent).toContain('3\u00a0s');
   });
 
   test('keeps a slash in the workflow type as one Health Runs filter value', async () => {

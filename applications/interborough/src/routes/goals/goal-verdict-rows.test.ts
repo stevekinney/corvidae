@@ -33,7 +33,7 @@ describe('the facts of a verdict', () => {
     ).toEqual([
       {
         term: 'Check',
-        definition: 'Contains phrase "staging fix"',
+        definition: 'Contains phrase “staging fix”',
         // Where it comes from, without the plugin's release.
         note: 'checks:contains-phrase, version 1, from the Checks plugin',
       },

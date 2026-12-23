@@ -9,8 +9,36 @@
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
+import { THEME_STORAGE_KEY } from '@lostgradient/testing';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { setFixtureWidth } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`selected payload views retain their edge and keyboard focus in ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+      THEME_STORAGE_KEY,
+      theme,
+    ] as const);
+    await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, { waitUntil: 'load' });
+    const card = page.getByTestId('payload-envelope');
+    for (const name of ['Fields', 'JSON']) {
+      const option = card.getByRole('radio', { name });
+      await option.click();
+      await option.blur();
+      await expect(option).toHaveAttribute('aria-checked', 'true');
+      const edge = await option.evaluate((element) => getComputedStyle(element).boxShadow);
+      expect(edge).not.toBe('none');
+      await page.keyboard.press('Tab');
+      await option.focus();
+      await expect(option).toBeFocused();
+      const focused = await option.evaluate((element) => getComputedStyle(element).boxShadow);
+      expect(focused).not.toBe(edge);
+      expect(focused).not.toBe('none');
+    }
+  });
+}
 
 test('the count sits beside the label on one line, with Copy at the end', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 800 });

@@ -587,7 +587,7 @@ describe('a rule of the host’s that is firing', () => {
     expect(entry).toMatchObject({
       kind: 'alert',
       title: 'Storage passed its warning level',
-      detail: '1.6 GB used',
+      detail: '1.6\u00a0GB used',
       href: '/health',
       emittedAtMs: storage.at,
     });

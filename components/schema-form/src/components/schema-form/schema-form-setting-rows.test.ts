@@ -5,7 +5,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { cleanup, fireEvent, render, screen } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, screen, waitFor } = await import('@testing-library/svelte');
 const { default: SchemaForm } = await import('./schema-form.svelte');
 const { default: HostRows } = await import('./schema-form-host-row.fixture.svelte');
 
@@ -93,6 +93,10 @@ describe('SchemaForm setting-rows variant', () => {
     );
     expect(css).toMatch(
       /\.cinder-schema-form__field\[data-cinder-measure='short'\] \{\s*max-inline-size: 32rem;/,
+    );
+    // A hosted form is as wide as the fields of the page around it.
+    expect(css).toMatch(
+      /\[data-cinder-hosted\] \.cinder-schema-form__field\[data-cinder-measure='short'\] \{\s*max-inline-size: none;/,
     );
     const view = render(SchemaForm, {
       props: {
@@ -415,9 +419,8 @@ describe('SchemaForm setting-rows variant', () => {
     const button = screen.getByRole('button', { name: 'Save' });
     expect(button.getAttribute('type')).toBe('submit');
     await fireEvent.click(button);
-    await flush();
-    await flush();
-    expect(shown.submitted).toHaveLength(1);
+    // The form validates before it submits, and that takes as many turns as it takes.
+    await waitFor(() => expect(shown.submitted).toHaveLength(1));
     cleanup();
 
     await mount(plugin, { submitVisible: false, submitLabel: 'Save' });

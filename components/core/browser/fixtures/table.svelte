@@ -362,6 +362,10 @@
           </TableCell>
           <TableCell>Completed</TableCell>
         </TableRow>
+        <TableRow>
+          <TableCell as="th">A workflow with no page of its own</TableCell>
+          <TableCell>Completed</TableCell>
+        </TableRow>
       </TableBody>
     </Table>
   </div>

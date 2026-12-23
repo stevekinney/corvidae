@@ -397,7 +397,7 @@ describe('a default hook’s page (rows R10-04 to R10-09 and R10-17)', () => {
 
     // No Edit button, no Name field, no Save hook; the configuration is pairs, never inputs.
     expect(view.queryByRole('button', { name: copy.steps.edit })).toBeNull();
-    expect(view.queryByLabelText(copy.check.nameLabel)).toBeNull();
+    expect(view.queryByLabelText(`${copy.check.nameLabel} Optional`)).toBeNull();
     expect(view.queryByRole('button', { name: copy.check.save })).toBeNull();
     const configuration = await view.findByTestId('contributed-action');
     expect(

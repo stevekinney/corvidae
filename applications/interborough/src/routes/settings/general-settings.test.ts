@@ -10,8 +10,9 @@ import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { HttpClient } from '@lostgradient/weft';
 import { focusManager } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { flushSync, tick } from 'svelte';
 
 import { COST_COPY } from '~/src/application/copy/cost.ts';
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
@@ -106,6 +107,32 @@ async function typeAndLeave(container: HTMLElement, key: string, value: string):
 const READY = { name: SETTINGS_COPY.formLabel };
 
 describe('the page', () => {
+  test('waits 300 milliseconds for the settings before it draws, so a restart notice never pushes the page down', async () => {
+    jest.useFakeTimers();
+    const settings = Promise.withResolvers<never>();
+    try {
+      const view = open(servedSettings(), {
+        extra: { 'bureau.settings.get': () => settings.promise },
+      });
+      await waitUntil(() => view.container.querySelector('.weft-settings') !== null);
+      const frame = view.container.querySelector('.weft-settings')!;
+      expect(frame.hasAttribute('data-held')).toBe(true);
+
+      jest.advanceTimersByTime(299);
+      flushSync();
+      expect(frame.hasAttribute('data-held')).toBe(true);
+
+      // A slow read shows the placeholders rather than an empty page.
+      jest.advanceTimersByTime(1);
+      flushSync();
+      expect(frame.hasAttribute('data-held')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+      settings.reject(new Error('the page is gone'));
+      await tick();
+    }
+  });
+
   test('is titled General, with the sentence that says settings save as you leave a field', async () => {
     const view = open(servedSettings());
     await view.findByRole('group', READY);

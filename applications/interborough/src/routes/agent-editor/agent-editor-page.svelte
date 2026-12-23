@@ -933,7 +933,11 @@
   {:else if invalidAgent !== undefined}
     <Alert variant="danger">
       <p class="weft-agent-editor__alert-title">{copy.invalid.title}</p>
-      <p class="weft-agent-editor__alert-body">{copy.invalid.description}</p>
+      <p class="weft-agent-editor__alert-body">
+        {invalidAgent.problem?.code === 'unknown-model'
+          ? copy.invalid.unknownModel
+          : copy.invalid.description}
+      </p>
       {#if invalidAgent.problem !== null}
         <p class="weft-agent-editor__alert-body" data-testid="agent-problem">
           <code>{invalidAgent.problem.code}</code>
@@ -965,7 +969,6 @@
       <Combobox
         id="agent-model"
         label={copy.modelLabel}
-        description={copy.modelDescription}
         options={[]}
         presentation="picker"
         loading
@@ -1129,7 +1132,8 @@
    */
   .weft-agent-editor__workspace[data-try='beside'] {
     display: grid;
-    grid-template-columns: minmax(0, 48rem) minmax(20rem, 1fr);
+    /* The share caps the panel's minimum, which grows with the text and would leave the form no room. */
+    grid-template-columns: minmax(0, 48rem) minmax(min(20rem, 45%), 1fr);
     gap: var(--cinder-space-6);
     align-items: start;
   }

@@ -53,7 +53,7 @@ describe('summary (AC3)', () => {
           errorKind,
           step: { index: 1, label: 'charge-card' },
         });
-        expect([category, errorKind, summary.startsWith('The step "charge-card" failed ')]).toEqual(
+        expect([category, errorKind, summary.startsWith('The step “charge-card” failed ')]).toEqual(
           [category, errorKind, true],
         );
         expect(summary.endsWith('.')).toBe(true);
@@ -71,8 +71,8 @@ describe('summary (AC3)', () => {
       summaryOf({ category, errorKind: null, step: { index: 0, label: 'step' } }),
     );
     expect(new Set(clauses).size).toBe(6);
-    expect(clauses[1]).toBe('The step "step" failed because it ran past its deadline.');
-    expect(clauses[5]).toBe('The step "step" failed for a reason that could not be classified.');
+    expect(clauses[1]).toBe('The step “step” failed because it ran past its deadline.');
+    expect(clauses[5]).toBe('The step “step” failed for a reason that could not be classified.');
   });
 
   it('names the run when no step was recorded, and flattens a label to one line', () => {
@@ -86,7 +86,7 @@ describe('summary (AC3)', () => {
         step: { index: 0, label: 'two\nlines\t here' },
       }),
     ).toBe(
-      'The step "two lines here" failed because it ran past its deadline while asking the model for a reply.',
+      'The step “two lines here” failed because it ran past its deadline while asking the model for a reply.',
     );
   });
 
@@ -97,7 +97,7 @@ describe('summary (AC3)', () => {
         errorKind: 'constructor',
         step: { index: 0, label: 'x' },
       }),
-    ).toBe('The step "x" failed because the code it ran raised an error.');
+    ).toBe('The step “x” failed because the code it ran raised an error.');
   });
 });
 
@@ -149,7 +149,7 @@ describe('explainRunFailure', () => {
       factsOf({ kind: 'workflow', upstreamFailure: { source: 'github', status: 503 } }),
     );
     expect(answer.summary).toContain('GitHub returned HTTP 503');
-    expect(answer.summary).toContain('The step "charge-card"');
+    expect(answer.summary).toContain('The step “charge-card”');
     expect(answer.remediation).toContain('check GitHub');
     expect(answer.remediation).not.toContain('code');
     expect(answer.summary).not.toContain('/Users/');

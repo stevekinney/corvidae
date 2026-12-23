@@ -52,6 +52,13 @@ describe('a blocked composer', () => {
     expect(message).toContain('flex: 1 1 6rem;');
   });
 
+  test('two actions wrap under the reason before they squeeze it to a few words a line', async () => {
+    const source = await Bun.file(new URL('./input/chat-input.svelte', import.meta.url)).text();
+    expect(source).toMatch(
+      /\.chat-input-blocked:has\(\.chat-input-blocked-actions > :global\(:nth-child\(2\)\)\)\s*> \.chat-input-blocked-message \{\s*flex-basis: 14rem;/u,
+    );
+  });
+
   test('on a phone-width composer the actions take a line of their own that ends at the trailing edge, compact', async () => {
     const source = await Bun.file(new URL('./input/chat-input.svelte', import.meta.url)).text();
     const rest = source.slice(source.indexOf('.chat-input-blocked-actions {'));

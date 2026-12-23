@@ -5,14 +5,14 @@
  * UTC → overlap policy → catch up → save → detail shows next fires and the engine's fields in its
  * details.
  *
- * Purely additive (creates one new schedule); safe anywhere in the run order relative to the other
- * flows.
+ * Remove the created schedule so the run setup flow can use the same default name.
  */
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { expect, test } from './fixtures.ts';
 
 test('operator creates a cron schedule with backfill and lands on its detail', async ({
   page,
+  request,
   checkA11y,
 }) => {
   await page.goto('/schedules');
@@ -50,16 +50,21 @@ test('operator creates a cron schedule with backfill and lands on its detail', a
 
   await page.getByRole('button', { name: 'Create schedule' }).click();
 
-  await expect(page).toHaveURL(/\/schedules\/[^/?]+$/);
-  // The page is named by what it starts, not by the identifier the engine made.
-  await expect(page.getByRole('heading', { level: 1, name: 'Order processing' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Runs' })).toBeVisible();
-  await expect(
-    page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"]'),
-  ).toHaveCount(3);
-  // The schedule's own fields are in the details beside the runs, with the cron it was made with.
-  const details = page.getByTestId('schedule-details');
-  await expect(details.getByTestId('schedule-revision')).toHaveText('Latest');
-  await expect(details.getByTestId('schedule-catch-up')).toHaveText('Catch up on missed runs');
-  await checkA11y('schedule detail — next fires populated');
+  await expect(page).toHaveURL(/\/schedules\/(?!new$)[^/?]+$/);
+  const id = new URL(page.url()).pathname.slice('/schedules/'.length);
+  try {
+    // The page is named by what it starts, not by the identifier the engine made.
+    await expect(page.getByRole('heading', { level: 1, name: 'Order processing' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Runs' })).toBeVisible();
+    await expect(
+      page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"]'),
+    ).toHaveCount(3);
+    // The schedule's own fields are in the details beside the runs, with the cron it was made with.
+    const details = page.getByTestId('schedule-details');
+    await expect(details.getByTestId('schedule-revision')).toHaveText('Latest');
+    await expect(details.getByTestId('schedule-catch-up')).toHaveText('Catch up on missed runs');
+    await checkA11y('schedule detail — next fires populated');
+  } finally {
+    await expect(await request.delete(`/v1/schedules/${id}`)).toBeOK();
+  }
 });

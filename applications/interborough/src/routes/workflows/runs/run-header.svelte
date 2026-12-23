@@ -121,7 +121,7 @@
           readonly gate?: ScopeGate | undefined;
         }
       | undefined;
-    /** The words beside the buttons: which version Retry from this step and Run again run on. */
+    /** Which version Retry from this step and Run again run on, said under the status line. */
     besideButtons?: string | undefined;
     /** The engine's status of the run, when the engine holds it: it sets the actions in More. */
     engineStatus?: WorkflowState['status'] | undefined;
@@ -184,6 +184,9 @@
     engineStatus !== undefined && onRestart !== undefined && isTerminalStatus(engineStatus),
   );
 
+  // What the two buttons are described by: the sentence on their versions.
+  const versionsId = $derived(besideButtons === undefined ? undefined : 'ib-run-versions');
+
   const signalWords = RUN_DETAIL_COPY.status.waitingForSignal;
 
   let confirming = $state<WorkflowContextualAction | null>(null);
@@ -229,7 +232,11 @@
       >{dayStamp(startedAt)}</time
     >{/if}{#if tookMilliseconds !== undefined}{`, ${tookWord} ${durationWords(tookMilliseconds)}`}{/if}{#each phrases as phrase (phrase)}{`, ${reasonClause(phrase)}`}{/each}{#each waitingForSignals as signal (signal)}{`, ${signalWords} `}<code
       class="ib-identifier">{signal}</code
-    >{/each}{#if note !== undefined}{`, ${note}`}{/if}
+    >{/each}{#if note !== undefined}{`, ${note}`}{/if}{#if besideButtons !== undefined}<span
+      id="ib-run-versions"
+      class="ib-run__beside"
+      data-run-beside>{besideButtons}</span
+    >{/if}
 {/snippet}
 
 {#snippet actions()}
@@ -242,6 +249,7 @@
         title={retrying.gate?.title}
         disabled={retrying.gate?.disabled === true}
         loading={retrying.busy === true}
+        aria-describedby={versionsId}
         onclick={() => retrying.onRetry()}
       >
         {#snippet leadingIcon()}<RefreshCw aria-hidden="true" size={16} />{/snippet}
@@ -270,7 +278,12 @@
           </Button>
         {:else if again.href !== undefined}
           {@const path = again.href}
-          <Button variant="secondary" href={router.href(path)} label={RUN_DETAIL_COPY.runAgain}>
+          <Button
+            variant="secondary"
+            href={router.href(path)}
+            label={RUN_DETAIL_COPY.runAgain}
+            aria-describedby={versionsId}
+          >
             {#snippet leadingIcon()}<Play aria-hidden="true" size={16} />{/snippet}
           </Button>
         {:else}
@@ -278,6 +291,7 @@
             variant="secondary"
             label={RUN_DETAIL_COPY.runAgain}
             loading={again.busy === true}
+            aria-describedby={versionsId}
             onclick={() => again.onRun?.()}
           >
             {#snippet leadingIcon()}<Play aria-hidden="true" size={16} />{/snippet}
@@ -337,12 +351,10 @@
   </div>
 {/snippet}
 
-<!-- Under the actions, Cinder's caption: which version each button runs on (row 54z), and the link
-     to connect a provider while Run again is held (row 54f). -->
+<!-- Under the actions, Cinder's caption: the link to connect a provider while Run again is held (row
+     54f). Which version each button runs on is a sentence, so it sits under the status line, on the
+     title's edge: under the buttons it started at an edge of its own (owner, 2026-12-23). -->
 {#snippet actionsNote()}
-  {#if besideButtons !== undefined}<span class="ib-run__beside" data-run-beside
-      >{besideButtons}</span
-    >{/if}
   {#if runAgain?.blocked === true}
     <a
       id="ib-run-again-blocked"
@@ -358,7 +370,7 @@
   title={heading}
   description={summary}
   {actions}
-  {...besideButtons !== undefined || runAgain?.blocked === true ? { actionsNote } : {}}
+  {...runAgain?.blocked === true ? { actionsNote } : {}}
 />
 {#if task !== undefined && cancelInHeader}
   <RunCancelNote

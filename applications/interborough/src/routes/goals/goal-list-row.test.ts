@@ -32,7 +32,7 @@ const ROW = goalRow(
   }),
 );
 
-const CHECK = 'Check: Contains phrase "waiting for approval"';
+const CHECK = 'Check: Contains phrase “waiting for approval”';
 
 function mount(phone: boolean) {
   return render(GoalListRow, {

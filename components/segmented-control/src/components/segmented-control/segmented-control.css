@@ -869,6 +869,20 @@
     font-weight: var(--cinder-font-normal);
   }
 
+  /* The disabled pill draws its edge over the track padding, as the enabled one does, so the two
+     edges share one perimeter. A detached or pressed segment has no such track and keeps its edge
+     inside. */
+  .cinder-segmented-control {
+    --_cinder-segmented-control-disabled-edge: 0 0 0 var(--cinder-border-width)
+      var(--cinder-control-border-disabled);
+  }
+
+  .cinder-segmented-control[data-cinder-detached],
+  .cinder-segmented-control-option[data-cinder-pressed] {
+    --_cinder-segmented-control-disabled-edge: inset 0 0 0 var(--cinder-border-width)
+      var(--cinder-control-border-disabled);
+  }
+
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for
      the disabled control edge, and the chosen segment drops its raised pill, shadow and contrast
      ring for the disabled fill, as a disabled Input does. Its choice still shows. */
@@ -886,7 +900,7 @@
       [data-cinder-pressed]
     ) {
     background: var(--cinder-fill-disabled);
-    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
+    box-shadow: var(--_cinder-segmented-control-disabled-edge);
   }
 
   /* One disabled segment that is also the chosen one keeps its place but not its lift: it takes the
@@ -909,7 +923,7 @@
       [data-cinder-current],
       [data-cinder-pressed]
     ):not(:focus-visible) {
-    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
+    box-shadow: var(--_cinder-segmented-control-disabled-edge);
   }
 
   /* Forced colors drop the raised pill's fill and shadow, which would leave the chosen segment

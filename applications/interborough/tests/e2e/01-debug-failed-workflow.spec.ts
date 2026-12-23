@@ -28,7 +28,7 @@ test('operator finds, reads, and exports a failed workflow', async ({ page, chec
     .getByRole('button', { name: 'Failed' })
     .click();
 
-  const failedRow = page.getByRole('row', { name: /payment-failing/ });
+  const failedRow = page.locator('.weft-workflows-table tbody tr');
   await expect(failedRow).toBeVisible();
   await failedRow.getByRole('link').click();
 

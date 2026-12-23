@@ -118,8 +118,7 @@ export const SETTINGS_COPY = {
       advanced: { title: 'Advanced' },
       preferences: {
         title: 'Your preferences',
-        description:
-          'Only you see these. They live in this browser and in quick settings, apart from the settings above that belong to this installation.',
+        description: 'Only you see these. They live in this browser and in quick settings.',
       },
     },
     /** The row of the storage backend, which the host reports rather than the Bureau holding a setting. */
@@ -560,8 +559,7 @@ export const STORAGE_COPY = {
 export const CONNECTED_APPS_SETTINGS_COPY = {
   intro: 'Apps you’ve authorized to act on your behalf in this workspace.',
   disabled: 'Connector sign\u2011in is disabled',
-  disabledDescription:
-    'This host cannot authorize apps. Sign in to a workspace with connector sign\u2011in enabled to manage your connections.',
+  disabledDescription: 'To manage your apps, use a workspace that has it turned on.',
   unavailable: 'Couldn’t check Connected apps',
   unavailableDescription: 'Try checking your access again.',
   loading: 'Checking Connected apps access',

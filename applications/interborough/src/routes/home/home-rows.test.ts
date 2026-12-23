@@ -47,6 +47,7 @@ describe('needsYouRows', () => {
     expect(rows[0]).toMatchObject({
       kind: 'Question',
       agent: 'Request human input',
+      dangerous: false,
       cantBeUndone: false,
       action: 'Answer',
       href: '/reviews?review=bureau%3Ahuman-wait%3Arelease',
@@ -54,19 +55,35 @@ describe('needsYouRows', () => {
     expect(rows[1]).toMatchObject({
       kind: 'Approval',
       agent: 'Tool runner',
-      cantBeUndone: true,
+      dangerous: true,
+      cantBeUndone: false,
       action: 'Review',
     });
   });
 
-  test('says an approval can’t be undone only for a tool the catalog calls dangerous', () => {
-    const [row] = needsYouRows([REFUND_APPROVAL], {
-      agents: AGENTS,
-      tools: [{ name: 'issue-refund', tier: 'mutating' }],
-    });
-    expect(row?.cantBeUndone).toBe(false);
-    const [unread] = needsYouRows([REFUND_APPROVAL], { agents: AGENTS, tools: undefined });
-    expect(unread?.cantBeUndone).toBe(false);
+  test('says Dangerous for high risk, and can’t be undone only when the approval says so', () => {
+    const said = (action: object, tier: string | null) => {
+      if (REFUND_APPROVAL.kind !== 'tool-approval') throw new Error('The fixture is an approval.');
+      const review = {
+        ...REFUND_APPROVAL,
+        approval: {
+          ...REFUND_APPROVAL.approval,
+          action: { ...REFUND_APPROVAL.approval.action, ...action },
+        },
+      } as typeof REFUND_APPROVAL;
+      const [row] = needsYouRows([review], {
+        agents: AGENTS,
+        tools: tier === null ? undefined : [{ name: 'issue-refund', tier }],
+      });
+      return [row?.dangerous, row?.cantBeUndone];
+    };
+    expect(said({ risk: 'medium' }, 'dangerous')).toEqual([true, false]);
+    expect(said({ risk: 'high' }, null)).toEqual([true, false]);
+    // Every approval that declares no risk arrives as high; an ordinary tool is not dangerous for it.
+    expect(said({ risk: 'high' }, 'mutating')).toEqual([false, false]);
+    expect(said({ risk: 'medium', irreversible: true }, 'mutating')).toEqual([false, true]);
+    expect(said({ risk: 'high', irreversible: true }, 'dangerous')).toEqual([true, true]);
+    expect(said({ risk: 'high', irreversible: false }, 'dangerous')).toEqual([true, false]);
   });
 
   test('leaves out a review that is not waiting, and says the agent by its identifier until the catalog is read', () => {
@@ -115,7 +132,7 @@ describe('attentionRows', () => {
   test('lists the sample world’s three problems as the board does, storage first and the provider last', () => {
     const rows = attentionRows(SAMPLE_ATTENTION, context);
     expect(rows.map((row) => [row.title, row.detail, row.action.label])).toEqual([
-      ['Storage is over its warning level', '1.6 GB used', 'Review storage'],
+      ['Storage is over its warning level', '1.6\u00a0GB used', 'Review storage'],
       [
         'Daily summary missed 4 runs since Oct 30',
         'Schedule, Assistant, Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)',

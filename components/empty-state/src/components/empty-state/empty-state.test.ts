@@ -605,7 +605,7 @@ describe('EmptyState actions (one empty state everywhere, owner report 2026-11-1
         ],
       },
     });
-    const link = getByRole('link', { name: 'How to connect a worker' });
+    const link = getByRole('link', { name: 'How to connect a worker (opens in a new tab)' });
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link.classList.contains('cinder-button')).toBe(true);

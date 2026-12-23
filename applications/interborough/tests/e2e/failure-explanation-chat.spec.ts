@@ -48,7 +48,7 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       frame.getByRole('heading', { level: 1, name: 'Why this run failed' }),
     ).toBeVisible();
     await expect(frame.locator('[data-explanation="summary"]')).toHaveText(
-      /^The (step ".+"|run) failed (because|for) /,
+      /^The (step “.+”|run) failed (because|for) /,
     );
     await expect(frame.locator('[data-explanation="remediation"]')).toContainText(
       'What to do next.',

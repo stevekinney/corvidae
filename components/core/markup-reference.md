@@ -18,12 +18,12 @@ Classes: `cinder-_label-text`, `cinder-_value-text`, `cinder-description-list`, 
 
 Modifier classes: none.
 
-Attributes: `data-cinder-variant="default"`.
+Attributes: `data-cinder-density="comfortable"`, `data-cinder-variant="default"`.
 
 Example `description-list/basic`:
 
 ```html
-<dl class="cinder-description-list" data-cinder-variant="default">
+<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-density="comfortable">
   <div class="cinder-description-list__row">
     <dt class="cinder-_label-text">Component</dt>
     <dd class="cinder-_value-text">
@@ -61,13 +61,17 @@ Classes: `cinder-_label-text`, `cinder-_value-text`, `cinder-description-list`, 
 
 Modifier classes: none.
 
-Attributes: `data-cinder-variant="striped"`, `data-cinder-variant="two-column"`.
+Attributes: `data-cinder-density="comfortable"`, `data-cinder-variant="striped"`, `data-cinder-variant="two-column"`.
 
 Example `description-list/variants`:
 
 ```html
 <div class="example-preview-column">
-  <dl class="cinder-description-list" data-cinder-variant="striped">
+  <dl
+    class="cinder-description-list"
+    data-cinder-variant="striped"
+    data-cinder-density="comfortable"
+  >
     <div class="cinder-description-list__row">
       <dt class="cinder-_label-text">Repository</dt>
       <dd class="cinder-_value-text">
@@ -91,7 +95,11 @@ Example `description-list/variants`:
       <dd class="cinder-_value-text"><div class="cinder-description-list__definition">Bun</div></dd>
     </div>
   </dl>
-  <dl class="cinder-description-list" data-cinder-variant="two-column">
+  <dl
+    class="cinder-description-list"
+    data-cinder-variant="two-column"
+    data-cinder-density="comfortable"
+  >
     <div class="cinder-description-list__row">
       <dt class="cinder-_label-text">Repository</dt>
       <dd class="cinder-_value-text">
@@ -126,12 +134,17 @@ Classes: `cinder-_label-text`, `cinder-_value-text`, `cinder-description-list`, 
 
 Modifier classes: none.
 
-Attributes: `data-cinder-framed="true"`, `data-cinder-linked="true"`, `data-cinder-side-by-side="true"`, `data-cinder-stacked="true"`, `data-cinder-variant="default"`.
+Attributes: `data-cinder-density="comfortable"`, `data-cinder-framed="true"`, `data-cinder-linked="true"`, `data-cinder-side-by-side="true"`, `data-cinder-stacked="true"`, `data-cinder-variant="default"`.
 
 Example `description-list/layout-modifiers`:
 
 ```html
-<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-framed="true">
+<dl
+  class="cinder-description-list"
+  data-cinder-variant="default"
+  data-cinder-density="comfortable"
+  data-cinder-framed="true"
+>
   <div class="cinder-description-list__row">
     <dt class="cinder-_label-text">Name</dt>
     <dd class="cinder-_value-text">
@@ -139,7 +152,7 @@ Example `description-list/layout-modifiers`:
     </dd>
   </div>
 </dl>
-<dl class="cinder-description-list" data-cinder-variant="default">
+<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-density="comfortable">
   <div class="cinder-description-list__row" data-cinder-linked="true">
     <dt class="cinder-_label-text">Repository</dt>
     <dd class="cinder-_value-text">
@@ -163,7 +176,12 @@ Example `description-list/layout-modifiers`:
     </dd>
   </div>
 </dl>
-<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-side-by-side="true">
+<dl
+  class="cinder-description-list"
+  data-cinder-variant="default"
+  data-cinder-side-by-side="true"
+  data-cinder-density="comfortable"
+>
   <div class="cinder-description-list__row">
     <dt class="cinder-_label-text">Name</dt>
     <dd class="cinder-_value-text">
@@ -171,7 +189,12 @@ Example `description-list/layout-modifiers`:
     </dd>
   </div>
 </dl>
-<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-stacked="true">
+<dl
+  class="cinder-description-list"
+  data-cinder-variant="default"
+  data-cinder-stacked="true"
+  data-cinder-density="comfortable"
+>
   <div class="cinder-description-list__row">
     <dt class="cinder-_label-text">Name</dt>
     <dd class="cinder-_value-text">

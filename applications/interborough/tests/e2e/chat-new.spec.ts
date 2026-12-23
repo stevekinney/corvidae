@@ -14,7 +14,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
-import { scrolledIntoWhole } from './list-edges.ts';
+import { chatCentreOffset, scrolledIntoWhole } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -119,9 +119,8 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     const sentence = welcome(page).getByText(ASSISTANT_SENTENCE);
     await expect(sentence).toBeVisible();
     const pane = await boxOf(page.getByRole('region', { name: 'Open chat' }));
-    const centreOf = (box: { x: number; width: number }) => box.x + box.width / 2;
     for (const part of [avatar, greeting, sentence]) {
-      expect(Math.abs(centreOf(await boxOf(part)) - centreOf(pane))).toBeLessThanOrEqual(2);
+      expect(await chatCentreOffset(part)).toBeLessThanOrEqual(2);
     }
     // Avatar, greeting and sentence in that order, with the composer under the sentence.
     const greetingBox = await boxOf(greeting);

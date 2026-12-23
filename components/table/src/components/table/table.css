@@ -874,6 +874,14 @@
     overflow-wrap: break-word;
   }
 
+  /* Room inside the clip for the focus ring of a link or button in the title, given back so the
+     words stay where they were. A title with neither takes none, so its box ends where its words
+     do; a cut one that is itself the tab stop draws its ring outside its own clip. */
+  .cinder-table[data-cinder-fit] .cinder-table__cell-title:has(:any-link, button) {
+    padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
+    margin: calc(-1 * var(--cinder-space-0-5)) calc(-1 * var(--cinder-space-1-5));
+  }
+
   .cinder-table[data-cinder-fit] .cinder-table__cell-title:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     border-radius: var(--cinder-radius-sm);
@@ -1529,7 +1537,7 @@
       align-items: baseline;
       padding-block: var(--cinder-space-3);
       padding-inline: var(--_cinder-table-row-inset-start, 0px)
-        var(--_cinder-table-row-inset-end, var(--cinder-space-2));
+        var(--_cinder-table-row-inset-end, 0px);
       border-radius: 0;
       box-shadow: none;
       isolation: isolate;
@@ -1830,6 +1838,11 @@
       a:focus-visible {
       outline: none;
       box-shadow: none;
+    }
+    .cinder-table[data-cinder-stack-form='card']:not([data-cinder-stack-below]):not(._._._._)
+      .cinder-table__cell-title {
+      padding: 0;
+      margin: 0;
     }
     .cinder-table[data-cinder-stack-form='card']:not([data-cinder-stack-below]):not(._._._._)
       .cinder-table__body
@@ -2247,7 +2260,7 @@
       align-items: baseline;
       padding-block: var(--cinder-space-3);
       padding-inline: var(--_cinder-table-row-inset-start, 0px)
-        var(--_cinder-table-row-inset-end, var(--cinder-space-2));
+        var(--_cinder-table-row-inset-end, 0px);
       border-radius: 0;
       box-shadow: none;
       isolation: isolate;
@@ -2548,6 +2561,11 @@
       a:focus-visible {
       outline: none;
       box-shadow: none;
+    }
+    .cinder-table[data-cinder-stack-form='card'][data-cinder-stack-below='640px']:not(._._._._)
+      .cinder-table__cell-title {
+      padding: 0;
+      margin: 0;
     }
     .cinder-table[data-cinder-stack-form='card'][data-cinder-stack-below='640px']:not(._._._._)
       .cinder-table__body

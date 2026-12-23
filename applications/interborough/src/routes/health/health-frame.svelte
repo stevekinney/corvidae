@@ -148,18 +148,20 @@
     </Tabs.List>
     <Tabs.Panel value={active} class="ib-health-frame__panel">
       {#if connection.unreachable && !connection.browserOffline && showConnectionBanner}
-        <Banner
-          preset={connection.stopped ? 'out-of-date' : 'unreachable'}
-          retryLabel={CONNECTION_RETRY_LABEL}
-          dataUpdatedAt={connection.lastHealthyAt}
-          retryInSeconds={connection.retryInSeconds}
-          attempt={connection.browserOffline || connection.attempt === 0
-            ? undefined
-            : connection.attempt}
-          maxAttempts={CONNECTION_MAX_ATTEMPTS}
-          consequence={connection.stopped ? undefined : false}
-          onRetry={() => void connection.retryNow()}
-        />
+        <div class="ib-health-frame__connection">
+          <Banner
+            preset={connection.stopped ? 'out-of-date' : 'unreachable'}
+            retryLabel={CONNECTION_RETRY_LABEL}
+            dataUpdatedAt={connection.lastHealthyAt}
+            retryInSeconds={connection.retryInSeconds}
+            attempt={connection.browserOffline || connection.attempt === 0
+              ? undefined
+              : connection.attempt}
+            maxAttempts={CONNECTION_MAX_ATTEMPTS}
+            consequence={connection.stopped ? undefined : false}
+            onRetry={() => void connection.retryNow()}
+          />
+        </div>
       {/if}
       {@render children()}
     </Tabs.Panel>
@@ -172,5 +174,10 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     min-width: 0;
+  }
+
+  /* The banner stands as far from the tab's first heading as it does from the tabs. */
+  .ib-health-frame__connection {
+    margin-block-end: var(--cinder-space-4);
   }
 </style>

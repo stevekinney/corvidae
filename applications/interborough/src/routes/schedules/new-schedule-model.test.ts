@@ -262,9 +262,19 @@ describe('the requests', () => {
 
 describe('takenNameOf', () => {
   const schedules = [
-    { id: 's1', description: 'Daily summary' },
-    { id: 's2', description: null },
+    { id: 's1', status: 'active' as const, description: 'Daily summary' },
+    { id: 's2', status: 'paused' as const, description: null },
   ];
+
+  test('a deleted schedule releases its name, but a paused replacement keeps it', () => {
+    const removed = { id: 'old', status: 'cancelled' as const, description: 'Daily summary' };
+    const replacement = { id: 'current', status: 'paused' as const, description: 'Daily summary' };
+    expect(takenNameOf('Daily summary', [removed])).toBeUndefined();
+    expect(takenNameOf('Daily summary', [removed, replacement])).toEqual({
+      id: 'current',
+      name: 'Daily summary',
+    });
+  });
 
   test('finds a schedule with the same name, ignoring case and the space around it', () => {
     expect(takenNameOf('  daily SUMMARY ', schedules)).toEqual({ id: 's1', name: 'Daily summary' });
