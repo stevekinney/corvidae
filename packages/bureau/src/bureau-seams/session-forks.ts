@@ -439,8 +439,13 @@ export function createSessionForks<D extends AgentDefinitions>(
     contextId: string,
     request: SteeringCommandRequest,
   ): Promise<SteeringCommandAdmissionOutcome> {
+    // COR-3235: the copy is its owner's, so the model is carried as they would switch to it.
+    const hiddenModels = await options.hiddenModelsOfOwner?.(request.principal);
     try {
-      return await submitSteeringCommand(contextId, request);
+      return await submitSteeringCommand(contextId, {
+        ...request,
+        ...(hiddenModels === undefined ? {} : { hiddenModels }),
+      });
     } catch (error) {
       if (!(error instanceof UnpricedSwitchRefusedError)) throw error;
       return {

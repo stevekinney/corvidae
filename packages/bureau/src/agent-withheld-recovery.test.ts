@@ -55,8 +55,12 @@ async function moved() {
     cleanups.push(() => harness.dispose());
     return harness.bureau;
   };
+  // A function of its own: naming a function's models marks the function, which others share.
   const coded = (generate: GenerateFunction) =>
-    createAgent({ name: 'coded', generate: withBackendDescriptors(generate, [openai]) });
+    createAgent({
+      name: 'coded',
+      generate: withBackendDescriptors((context) => generate(context), [openai]),
+    });
   const waiting = createAgent({ name: 'waiting', generate: hanging });
   const before = await open(
     { coded: coded(hanging), gone: createAgent({ name: 'gone', generate: hanging }), waiting },
@@ -99,7 +103,10 @@ describe('work set up before an agent went onto a model its owner is refused', (
     }
     const held = await before.tasks.start('coded', 'Go.', { principal: 'alice' });
     for (const runId of [...runs.values(), ...children.values(), held.id])
-      await waitUntil(async () => (await before.tasks.workflow(runId))?.status === 'running');
+      await waitUntil(async () => {
+        const state = await before.tasks.workflow(runId);
+        return state?.status === 'running';
+      });
 
     const restarted = await after();
     await restarted.recovery();
@@ -134,10 +141,8 @@ describe('work set up before an agent went onto a model its owner is refused', (
     const fired = async (name: string, agent: string) => {
       const run = await restarted.schedules.runNow(schedules.get(name)!);
       if (run === undefined || !('workflowId' in run)) throw new Error('nothing fired');
-      return (await ended(restarted, run.workflowId!, agent)).replaceAll(
-        schedules.get(name)!,
-        'SCHEDULE',
-      );
+      const end = await ended(restarted, run.workflowId, agent);
+      return end.replaceAll(schedules.get(name)!, 'SCHEDULE');
     };
 
     const withheld = await fired('coded', 'coded');
@@ -145,6 +150,134 @@ describe('work set up before an agent went onto a model its owner is refused', (
     expect(withheld).toContain('missing-agent');
     expect(await fired('held', 'coded')).toContain('completed');
   });
+});
+
+test('a schedule is not made or changed for a person to run an agent they are refused', async () => {
+  const { after } = await moved();
+  const restarted = await after();
+  const create = (agentName: 'coded' | 'gone' | 'waiting', principal?: string) =>
+    restarted.schedules.create({
+      agentName,
+      spec: '1d',
+      input: 'Go.',
+      ...(principal === undefined ? {} : { principal }),
+    });
+  const refused = async (work: Promise<unknown>, agent: string) =>
+    ((await rejectionOf(work)) as Error).message.replaceAll(agent, 'AGENT');
+
+  const unknown = await refused(create('gone', 'bob'), 'gone');
+  expect(await refused(create('coded', 'bob'), 'coded')).toBe(unknown);
+  const own = await create('waiting', 'bob');
+  expect(await refused(restarted.schedules.update(own!.id, { agentName: 'coded' }), 'coded')).toBe(
+    unknown,
+  );
+  // The holder's, and one naming nobody, which is the deployment's own.
+  expect(await create('coded', 'alice')).toBeDefined();
+  expect(await create('coded')).toBeDefined();
+});
+
+test('a recovered run of an agent file goes on from the definition it recorded', async () => {
+  const database = createSqliteStorageFixture();
+  cleanups.push(() => database.dispose());
+  const open = async (refused: boolean, directory?: string) => {
+    const harness = await startFileBureau({
+      ...(directory === undefined ? {} : { directory }),
+      scripts: { 'claude-opus-5-5': () => (refused ? 'done' : new Promise<never>(() => {})) },
+      overrides: {
+        id: 'moved-file',
+        storage: database.open(),
+        durable: true,
+        durableOwnership: { ownership: 'none' },
+        maintenance: 'manual',
+        onDiagnostic: () => undefined,
+        hiddenModelsOfOwner: async (owner) => (refused && owner === 'bob' ? hides : undefined),
+      },
+    });
+    cleanups.push(() => harness.dispose());
+    return harness;
+  };
+  const before = await open(false);
+  const runs = new Map<string, string>();
+  for (const agent of ['filed', 'control']) {
+    await before.put(`${agent}.md`, agentFileText({ name: 'Same', model: KNOWN_MODEL }));
+    await before.bureau.agents.refresh();
+    const run = await before.bureau.tasks.start(agent, 'Go.', { principal: 'bob' });
+    runs.set(agent, run.id);
+    await waitUntil(async () => {
+      const state = await before.bureau.tasks.workflow(run.id);
+      return state?.status === 'running';
+    });
+  }
+  await before.put('filed.md', agentFileText({ name: 'Same', model: PLAN }));
+  await before.put('control.md', agentFileText({ name: 'Same', model: 'openai/no-such-model' }));
+
+  const { bureau } = await open(true, before.directory);
+  await bureau.agents.refresh();
+  await bureau.recovery();
+
+  const withheld = await ended(bureau, runs.get('filed')!, 'filed');
+  expect(withheld).toBe(await ended(bureau, runs.get('control')!, 'control'));
+  expect(withheld).toContain('completed');
+});
+
+test('a branch carries a chat’s model as for an agent on an unknown model', async () => {
+  let moved = false;
+  const chosen = { provider: 'anthropic', model: 'claude-opus-5' };
+  const harness = await startFileBureau({
+    scripts: { [openai.model]: () => 'done' },
+    overrides: {
+      id: 'moved-branch',
+      hiddenModelsOfOwner: async (owner) => (moved && owner === 'bob' ? hides : undefined),
+    },
+  });
+  cleanups.push(() => harness.dispose());
+  const contexts = new Map<string, string>();
+  for (const agent of ['filed', 'control']) {
+    await harness.put(
+      `${agent}.md`,
+      agentFileText({
+        name: 'Same',
+        model: KNOWN_MODEL,
+        models: `[${KNOWN_MODEL}, ${chosen.provider}/${chosen.model}]`,
+      }),
+    );
+    await harness.bureau.agents.refresh();
+    const run = await startTaskFrom(harness.bureau, {
+      input: 'go',
+      agentName: agent,
+      principal: 'bob',
+    });
+    await waitForTaskState(harness.bureau, run.id);
+    await harness.bureau.contexts.steer(run.contextId, {
+      id: `${agent}-switch`,
+      principal: 'bob',
+      requestedValue: { target: 'model', override: chosen.model, provider: chosen.provider },
+    });
+    contexts.set(agent, run.contextId);
+  }
+  moved = true;
+  for (const [agent, model] of [
+    ['filed', PLAN],
+    ['control', 'openai/no-such-model'],
+  ]) {
+    await harness.put(
+      `${agent}.md`,
+      agentFileText({ name: 'Same', model: model!, models: `[${model}]` }),
+    );
+  }
+  await harness.bureau.agents.refresh();
+  const carried: string[] = [];
+  for (const [agent, contextId] of contexts) {
+    const branch = await harness.bureau.contexts.fork(contextId, {
+      owner: 'bob',
+      commandId: `${agent}-branch`,
+      throughMessageId: null,
+    });
+    carried.push(branch.carriedOverride!.outcome);
+  }
+
+  expect(carried[0]).toBe(carried[1]);
+  expect(carried[0]).toBe('accepted');
 });
 
 describe('a switch of the model of a chat whose agent went onto a model its reader is refused', () => {
