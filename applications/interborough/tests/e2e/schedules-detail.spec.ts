@@ -307,6 +307,19 @@ test('the runs keep half the page beside the details at 200% text', async ({ pag
   expect(Math.max(...clipped)).toBeLessThanOrEqual(1);
 });
 
+test('a detail label keeps its info button inside its column on a 320px phone', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 320, height: 812 });
+  await openSchedule(page, 'Inbox triage');
+  const label = page.locator('.ib-schedule-card__row dt').filter({ has: page.locator('button') });
+  await expect(label.first()).toBeVisible();
+  const overflow = await label.evaluateAll((terms) =>
+    terms.map((term) => term.scrollWidth - term.clientWidth),
+  );
+  expect(Math.max(...overflow)).toBeLessThanOrEqual(1);
+});
+
 test('Inbox triage is paused and its workflow is paused too,with the link that resumes the workflow', async ({
   page,
   checkA11y,
