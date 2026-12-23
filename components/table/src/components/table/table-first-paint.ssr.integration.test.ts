@@ -10,6 +10,7 @@ import {
   prepareSvelteServerSource,
   renderSvelteOnServer,
   setupHappyDom,
+  stubPrototypeMethod,
 } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
@@ -209,16 +210,23 @@ describe('Table server HTML', () => {
 
   test('hydration never writes another form on the way to the one the server wrote', async () => {
     const written: (string | null)[] = [];
-    const setAttribute = Element.prototype.setAttribute;
-    const removeAttribute = Element.prototype.removeAttribute;
-    Element.prototype.setAttribute = function (name, value) {
-      if (name === 'data-cinder-stack-form') written.push(value);
-      setAttribute.call(this, name, value);
-    };
-    Element.prototype.removeAttribute = function (name) {
-      if (name === 'data-cinder-stack-form') written.push(null);
-      removeAttribute.call(this, name);
-    };
+    const { setAttribute, removeAttribute } = Element.prototype;
+    const restoreSetAttribute = stubPrototypeMethod(
+      Element.prototype,
+      'setAttribute',
+      function (this: Element, name: string, value: string) {
+        if (name === 'data-cinder-stack-form') written.push(value);
+        setAttribute.call(this, name, value);
+      },
+    );
+    const restoreRemoveAttribute = stubPrototypeMethod(
+      Element.prototype,
+      'removeAttribute',
+      function (this: Element, name: string) {
+        if (name === 'data-cinder-stack-form') written.push(null);
+        removeAttribute.call(this, name);
+      },
+    );
     try {
       const hydrated = hydrateServerHtml(ServerFixture, controls, { shape: 'controls' });
       flushSync();
@@ -227,8 +235,8 @@ describe('Table server HTML', () => {
       expect(form).toBe('control');
       expect(new Set(written)).toEqual(new Set(['control']));
     } finally {
-      Element.prototype.setAttribute = setAttribute;
-      Element.prototype.removeAttribute = removeAttribute;
+      restoreSetAttribute();
+      restoreRemoveAttribute();
     }
   });
 
