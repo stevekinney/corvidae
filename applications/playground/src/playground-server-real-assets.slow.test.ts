@@ -166,20 +166,25 @@ describe('/page/:name over the real core', () => {
 
     expect(html).toContain('href="/components/checkbox-group/checkbox-group.css"');
     // Table, which the shared documentation sheet covers, borrows Checkbox's styles, so that sheet
-    // holds them and the page doesn't link them again.
+    // holds them and the page doesn't link them again. Input is in the sheet by name.
     expect(html).not.toContain('href="/components/checkbox/checkbox.css"');
-    const shared = await handleRequest(req('/playground-styles/documentation.css'));
-    expect(await shared.text()).toContain('.cinder-checkbox');
-
     const formField = await handleRequest(req('/page/form-field'));
-    expect(await formField.text()).toContain('href="/components/input/input.css"');
+    expect(await formField.text()).not.toContain('href="/components/input/input.css"');
+    const shared = await handleRequest(req('/playground-styles/documentation.css'));
+    const sharedStyles = await shared.text();
+    expect(sharedStyles).toContain('.cinder-checkbox');
+    expect(sharedStyles).toContain('.cinder-input');
+
+    // Modal is not in the sheet, so a page that reaches it only through ConfirmDialog links it.
+    const confirmDialog = await handleRequest(req('/page/confirm-dialog'));
+    expect(await confirmDialog.text()).toContain('href="/components/modal/modal.css"');
   });
 
   it('links the sidecar of a component the documentation chrome never renders', async () => {
-    const response = await handleRequest(req('/page/input'));
+    const response = await handleRequest(req('/page/textarea'));
     const html = await response.text();
 
-    expect(html).toContain('href="/components/input/input.css"');
+    expect(html).toContain('href="/components/textarea/textarea.css"');
   });
 
   it('serves bundled documentation CSS as one stylesheet with no import waterfall', async () => {
