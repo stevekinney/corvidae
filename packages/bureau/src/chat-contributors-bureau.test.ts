@@ -9,7 +9,9 @@ import {
 } from '@lostgradient/operative';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createTool } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { z } from 'zod';
 
 import type { RunContributors } from './run-contributors.ts';
 import {
@@ -80,6 +82,31 @@ const failing = {
     }),
   },
 };
+
+/** A `writer` held at its first step, which calls a tool and then answers. */
+function waiting() {
+  const release = Promise.withResolvers<void>();
+  const reached = Promise.withResolvers<void>();
+  let steps = 0;
+  const writer = createAgent({
+    name: 'writer',
+    tools: {
+      noop: createTool({
+        name: 'noop',
+        description: 'Does nothing',
+        input: z.object({}),
+        execute: async () => 'ok',
+      }),
+    },
+    generate: async () => {
+      if (++steps > 1) return { content: 'written', toolCalls: [] };
+      reached.resolve();
+      await release.promise;
+      return { content: '', toolCalls: [{ name: 'noop', arguments: {} }] };
+    },
+  });
+  return { overrides: { agents: { writer } }, reached: reached.promise, release: release.resolve };
+}
 
 describe('who shaped a chat', () => {
   it('is everyone who has written in it, seen from any of its runs', async () => {
@@ -198,6 +225,42 @@ describe('who shaped a chat', () => {
     });
 
     expect(await first.answer()).toEqual(known(ALICE));
+  });
+
+  it('takes whom an input adds to the run that takes it', async () => {
+    const held = waiting();
+    const world = await start({ overrides: held.overrides });
+    const task = await world.bureau.tasks.start('writer', 'go', { principal: ALICE });
+    await held.reached;
+    // The run as though somebody else had started it, so that they are new to the chat.
+    await world.storage.put(
+      `bureau-run-contributors:v1:${task.id}`,
+      new TextEncoder().encode(
+        `{"version":1,"state":"complete","people":["${BOB}"],"generation":0}`,
+      ),
+    );
+    const sent = await world.bureau.contexts.input(task.contextId, {
+      principal: ALICE,
+      deliveryMode: 'steer',
+      payload: 'also this',
+    });
+    expect(sent.outcome).toBe('admitted');
+    held.release();
+    await task.result();
+
+    expect(await world.bureau.contributorsOfContext(task.id)).toEqual(known(ALICE, BOB));
+  });
+
+  it('is not known once a signal that names no sender reaches one of its runs', async () => {
+    const held = waiting();
+    const world = await start({ overrides: held.overrides });
+    const task = await world.bureau.tasks.start('writer', 'go', { principal: ALICE });
+    await held.reached;
+    await world.bureau.contexts.signal(task.contextId, 'anything', null);
+    held.release();
+    await task.result();
+
+    expect(await world.bureau.contributorsOfContext(task.id)).toEqual(UNKNOWN);
   });
 
   it('does not gain the editors of a subagent whose answer it reads', async () => {
