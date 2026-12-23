@@ -47,7 +47,8 @@ export function admitWhileShared(
 
 /**
  * The admission of run `runId`. Its people are read once, at its first recall, so that someone who
- * joins it later brings nothing back that it left out.
+ * joins it later brings nothing back that it left out. A restart composes the run again with a new
+ * admission, which reads them as they are then, with whoever has joined.
  */
 export function createSharedMemoryAdmission(
   contributorsOf: (runId: string) => Promise<RunContributors>,

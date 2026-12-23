@@ -59,6 +59,9 @@ describe('what a run of a shared workspace recalls', () => {
     records['now'] = known('a', 'b');
 
     expect(await admit(stored('theirs'))).toBe(false);
+    // As after a restart, which composes the run's admission again.
+    const composedAgain = createSharedMemoryAdmission(async (runId) => records[runId]!, 'now');
+    expect(await composedAgain(stored('theirs'))).toBe(true);
   });
 });
 
