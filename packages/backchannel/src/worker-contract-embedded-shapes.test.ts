@@ -51,7 +51,7 @@ const embeddedSecrets = [
   'node sk-proj-abcDEFghiJKLmnoPQRst',
   'node sk-or-v1-0123456789abcdef',
   'node sk_live_51Habcdefghij0123',
-  'node pk_test_4eC39HqLyjWDarjtT1zdp7dc',
+  'node pk_test_abcdefghijklmnop',
   'node rk_live_abcdefghijklmnop',
   'node sk-abcdefghijklmnopqrstuvwx',
   'n Bearer abcdefghijklmnop',
