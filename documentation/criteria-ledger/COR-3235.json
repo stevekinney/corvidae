@@ -1,19 +1,19 @@
 {
   "issue": "COR-3235",
   "branch": "steve/cor-3235-connection-sharing",
-  "checkedAt": "6edb1a4af81e986e7700d5ba588281d5e3da94f6",
+  "checkedAt": "b7089a13bc1f5c8792687dc310b2d2d6470f14b3",
   "briefVersion": "40aa27ae4043",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-disclosure.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, workspace-conformance.slow.test.ts"
+      "evidence": "connection-access.test.ts, connection-privacy.test.ts, connection-disclosure.test.ts, connection-host-wiring.test.ts, hidden-models.test.ts, withheld-agents.test.ts, workspace-conformance.slow.test.ts"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "earlier-words-bureau.test.ts, connection-dispatch.test.ts, connection-chat-history.test.ts, connection-shaped-runs.test.ts, connection-started-runs.test.ts, connection-host.test.ts, chat-contributors.test.ts, host-eligibility.test.ts, connection-access.test.ts"
+      "evidence": "earlier-words-bureau.test.ts, connection-dispatch.test.ts, connection-chat-history.test.ts, connection-shaped-runs.test.ts, connection-started-runs.test.ts, connection-host.test.ts, chat-contributors.test.ts, host-eligibility.test.ts, connection-access.test.ts, connection-model-calls.test.ts, connection-memory.test.ts"
     },
     {
       "id": "AC3",
