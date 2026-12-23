@@ -428,6 +428,8 @@
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
+  /* It follows text that ends on the table's edge, so its own pixel must not reach past it. */
+  margin: -1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
