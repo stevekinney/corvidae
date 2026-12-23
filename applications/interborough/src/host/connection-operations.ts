@@ -27,6 +27,7 @@ import { z } from 'zod';
 
 import { ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
 import { ConnectionRefusedError, type ConnectionAccess } from './connection-access.ts';
+import type { createPlanSignIns } from './connection-routes.ts';
 import {
   createHostMutationContext,
   HostMutationError,
@@ -38,8 +39,8 @@ export type ConnectionOperationsHost = {
   readonly access: ConnectionAccess;
   /** The signed-in plan's connection identifier. */
   readonly planId: string;
-  /** Starts the plan's sign-in as `owner`. */
-  readonly startSignIn: (owner: string) => ReturnType<ChatgptPlan['startSignIn']>;
+  /** The plan's sign-ins: see `createPlanSignIns`. */
+  readonly signIns: Pick<ReturnType<typeof createPlanSignIns>, 'holder' | 'start'>;
   /** Ends the plan's grants and signs it out, judging `actor` as it does. */
   readonly disconnectPlan: (
     actor: WorkspaceMembership | undefined,
@@ -204,10 +205,11 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
       invoke: ({ input, principal }) =>
         answering(async () => {
           const actor = memberOf(principal);
+          const atStart = await host().signIns.holder();
           const connection = await host().access.require(actor, input.connectionId, 'authorize');
           if (connection.id !== host().planId) throw conflict('configure-in-provider-settings');
           await confirm(actor);
-          const begun = await host().startSignIn(actor.owner);
+          const begun = await host().signIns.start(actor.owner, atStart);
           return { authorizationUrl: begun.authorizationUrl, attemptId: begun.attemptId };
         }),
     }),

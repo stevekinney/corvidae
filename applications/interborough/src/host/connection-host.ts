@@ -233,7 +233,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
       served = {
         access,
         planId,
-        startSignIn: (owner) => signIns.start(owner),
+        signIns,
         disconnectPlan,
         disconnectProvider: parts.disconnectProvider,
         current: (actor) => access.current(actor),
@@ -241,7 +241,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
       const settings = chatgptRoutes(
         {
           ...plan(),
-          startSignIn: () => signIns.start(ANONYMOUS_LOCAL_OWNER),
+          // A home with one person has no other holder to take the plan from.
+          startSignIn: () => signIns.start(ANONYMOUS_LOCAL_OWNER, undefined),
           // A home with one person has nobody to judge.
           signOut: async (request) => {
             if (!shared) return disconnectPlan(undefined);
@@ -258,7 +259,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
             access,
             planId,
             member,
-            startSignIn: (owner) => signIns.start(owner),
+            signIns,
             withoutAccess: async (actor) => {
               const status = await plan().attemptStatus();
               // A home the plan is not offered on says so to everyone, and holds no account.

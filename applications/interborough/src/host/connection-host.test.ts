@@ -90,8 +90,8 @@ async function host(shared = true) {
       ? { clearedLocally: false, revocation: 'not_confirmed' as const }
       : { clearedLocally: true, revocation: 'confirmed' as const };
   };
-  /** The connection operation `disconnect` of the plan, as `actor` calls it. */
-  const disconnect = async (actor: WorkspaceMembership) => {
+  /** The connection operation `name` of the plan, as `actor` calls it. */
+  const operate = async (actor: WorkspaceMembership, name: 'authorize' | 'disconnect') => {
     await registry.ensure(PLAN_CONNECTION_SOURCE);
     const operations = createOperationHandler({
       operations: connections.operations(),
@@ -111,15 +111,26 @@ async function host(shared = true) {
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 1,
-          method: 'interborough.connections.disconnect',
+          method: `interborough.connections.${name}`,
           params: { connectionId: registry.idOf(PLAN_CONNECTION_SOURCE) },
         }),
       }),
     );
     return (await answered.json()) as { result?: unknown; error?: unknown };
   };
+  const disconnect = (actor: WorkspaceMembership) => operate(actor, 'disconnect');
+  /** Runs after each read the gate makes of the sealed record, before the reader goes on. */
+  const reading: { after: (() => Promise<void>) | undefined } = { after: undefined };
+  const sharingStore: typeof store = {
+    ...store,
+    read: async (key) => {
+      const value = await store.read(key);
+      await reading.after?.();
+      return value;
+    },
+  };
   const connections = createHostConnections({
-    credentials: { registry, sharingStore: store },
+    credentials: { registry, sharingStore },
     workspaceId: WORKSPACE,
     shared,
     directory: () => ({
@@ -177,16 +188,21 @@ async function host(shared = true) {
     );
     return response.json() as Promise<{ signedIn: boolean }>;
   };
-  const signIn = async (actor: string) => {
-    const response = await routes['/host/chatgpt/sign-in']!['POST']!(
+  const askToSignIn = (actor: string) =>
+    routes['/host/chatgpt/sign-in']!['POST']!(
       new Request('http://127.0.0.1/host/chatgpt/sign-in', {
         method: 'POST',
         headers: { 'x-actor': actor },
       }),
     );
+  const signIn = async (actor: string) => {
+    const response = await askToSignIn(actor);
     expect(response.status).toBe(200);
     return ((await response.json()) as { attemptId: string }).attemptId;
   };
+  /** The connection operation `authorize` of the plan, as `actor` calls it. */
+  const authorize = async (actor: WorkspaceMembership) =>
+    operate(actor, 'authorize') as Promise<{ result?: { attemptId: string }; error?: unknown }>;
   const complete = (attemptId: string) =>
     connections.planOptions.onSignedIn!(attemptId, async () => true);
   return {
@@ -198,6 +214,9 @@ async function host(shared = true) {
     signingOut,
     signingIn,
     signIn,
+    askToSignIn,
+    authorize,
+    reading,
     complete,
     remove,
     read,
@@ -301,6 +320,55 @@ describe('a sign-in that finishes late', () => {
     await home.complete(late);
     expect(await home.record()).toMatchObject({ owners: [{ owner: 'team:other-admin' }] });
   });
+
+  /** Asks for `other-admin`'s sign-in: the attempt begun, or `undefined` when refused. */
+  const asked = {
+    route: async (home: Awaited<ReturnType<typeof host>>) => {
+      const response = await home.askToSignIn('other-admin');
+      if (response.status !== 200) return undefined;
+      return ((await response.json()) as { attemptId: string }).attemptId;
+    },
+    operation: async (home: Awaited<ReturnType<typeof host>>) =>
+      (await home.authorize(members[1]!)).result?.attemptId,
+  };
+
+  test.each(['route', 'operation'] as const)(
+    'through the %s takes the plan over at no moment of being asked for',
+    async (through) => {
+      let held = 0;
+      // `admin`'s sign-in lands after the first read of the record the request makes, then after
+      // the second, and so on until the request makes no more.
+      for (let landing = 1; landing <= held + 1; landing += 1) {
+        const home = await host();
+        const holder = await home.signIn('admin');
+        let reads = 0;
+        home.reading.after = async () => {
+          if ((reads += 1) !== landing) return;
+          home.reading.after = undefined;
+          await home.complete(holder);
+        };
+        const late = await asked[through](home);
+        const landed = reads >= landing;
+        home.reading.after = undefined;
+        if (!landed) break;
+        held = landing;
+        if (late !== undefined) {
+          expect(await rejectionOf(home.complete(late))).toMatchObject({ code: 'conflict' });
+        }
+        expect(await home.record()).toMatchObject({ owners: [{ owner: 'team:admin' }] });
+      }
+      expect(held).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  test.each(['route', 'operation'] as const)(
+    'through the %s is refused when the plan was already held',
+    async (through) => {
+      const home = await host();
+      await home.complete(await home.signIn('admin'));
+      expect(await asked[through](home)).toBeUndefined();
+    },
+  );
 });
 
 describe('the plan’s disconnect', () => {

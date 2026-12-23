@@ -39,8 +39,8 @@ export const refusal = (code: ConnectionRefusal) =>
 
 /**
  * The plan's sign-ins, each remembered by who started it, so the one that completes belongs to that
- * member, and by who held the plan then, so a late one takes it from nobody. Held in memory, as the
- * pending sign-in itself is.
+ * member, and by who held the plan when they asked, so a late one takes it from nobody. Held in
+ * memory, as the pending sign-in itself is.
  */
 export function createPlanSignIns(
   start: ChatgptPlan['startSignIn'],
@@ -48,9 +48,12 @@ export function createPlanSignIns(
 ) {
   const starters = new Map<string, { owner: string; atStart: PlanHolder | undefined }>();
   return {
-    async start(owner: string) {
-      // Read before the start, which waits for an exchange already under way.
-      const atStart = await holder();
+    /**
+     * Read before the caller is judged, so the permission and the sign-in's record of who held the
+     * plan speak of one moment: a claim that lands after it refuses this sign-in's own.
+     */
+    holder,
+    async start(owner: string, atStart: PlanHolder | undefined) {
       const begun = await start();
       starters.set(begun.attemptId, { owner, atStart });
       return begun;
@@ -58,6 +61,9 @@ export function createPlanSignIns(
     of: (attemptId: string) => starters.get(attemptId),
   };
 }
+
+/** What starts a member's sign-in: see {@link createPlanSignIns}. */
+type PlanSignIns = Pick<ReturnType<typeof createPlanSignIns>, 'holder' | 'start'>;
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
@@ -70,8 +76,8 @@ export type PlanRouteGuardOptions = {
   readonly planId: string;
   /** The verified member making the request, or the refusal its credential earned. */
   readonly member: (request: Request) => Promise<WorkspaceMembership | Response>;
-  /** Starts the plan's sign-in as `owner`. */
-  readonly startSignIn: (owner: string) => ReturnType<ChatgptPlan['startSignIn']>;
+  /** The plan's sign-ins. */
+  readonly signIns: PlanSignIns;
   /** The plan's status as someone who does not hold it reads it. */
   readonly withoutAccess: (actor: WorkspaceMembership) => ReturnType<ChatgptPlan['status']>;
   readonly refuseWrites: Refuse;
@@ -124,6 +130,7 @@ export function guardPlanRoutes<Routes extends Record<string, Record<string, Han
       if (actor instanceof Response) return actor;
       try {
         if (path === PLAN_ROUTE && method === 'GET') return await status(request, actor, handler);
+        const atStart = method === 'POST' ? await options.signIns.holder() : undefined;
         try {
           await require(actor, method);
         } catch (error) {
@@ -144,7 +151,10 @@ export function guardPlanRoutes<Routes extends Record<string, Record<string, Han
           );
         }
         if (method === 'POST')
-          return options.refuseWrites(request) ?? answered(await options.startSignIn(actor.owner));
+          return (
+            options.refuseWrites(request) ??
+            answered(await options.signIns.start(actor.owner, atStart))
+          );
         return await handler(request);
       } catch (error) {
         if (error instanceof ConnectionRefusedError) return refusal(error.code);
