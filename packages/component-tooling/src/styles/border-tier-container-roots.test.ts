@@ -12,7 +12,7 @@ import { describe, expect, test } from 'bun:test';
  */
 describe('COR-2311: container roots draw no structural border unless allowlisted', () => {
   // Every component workspace's `src/components`: core's and each extracted family's.
-  const WORKSPACES_ROOT = join(import.meta.dirname, '..', '..', '..');
+  const WORKSPACES_ROOT = join(import.meta.dirname, '..', '..', '..', '..', 'components');
   const COMPONENT_ROOTS = readdirSync(WORKSPACES_ROOT)
     .map((workspace) => join(WORKSPACES_ROOT, workspace, 'src', 'components'))
     .filter((root) => existsSync(root));
@@ -86,6 +86,9 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
     return found;
   }
 
+  // Read once: every test below asks about the same stylesheets.
+  const BORDERED = bordered();
+
   test('recognizes modifiers on a root while excluding its parts and descendants', () => {
     const subject = rootSelector('example');
     expect(subject.test(".cinder-example.example-variant-quiet[data-dense='true']")).toBe(true);
@@ -94,7 +97,7 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
   });
 
   test('only the named components draw a structural border on their root', () => {
-    const unexpected = bordered().filter((name) => !(name in EXCEPTIONS));
+    const unexpected = BORDERED.filter((name) => !(name in EXCEPTIONS));
     expect(
       unexpected,
       'A component root draws a structural-tier border. Separate it with space or a surface tone, ' +
@@ -103,14 +106,14 @@ describe('COR-2311: container roots draw no structural border unless allowlisted
   });
 
   test('the allowlist holds only components that still draw one', () => {
-    const drawing = new Set(bordered());
+    const drawing = new Set(BORDERED);
     expect(Object.keys(EXCEPTIONS).filter((name) => !drawing.has(name))).toEqual([]);
   });
 
   test.each(['card', 'stacked-list-item', 'page-header', 'segmented-control'])(
     '%s is borderless by default',
     (name) => {
-      expect(bordered()).not.toContain(name);
+      expect(BORDERED).not.toContain(name);
     },
   );
 });
