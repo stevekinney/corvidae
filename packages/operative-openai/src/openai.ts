@@ -104,8 +104,9 @@ function assertOpenAIStop(options: {
  * cache fields. To keep `TokenUsage.prompt` meaning "fresh, non-cached input"
  * across providers, cached tokens are subtracted out of `prompt` here.
  * `cacheReadTokens` is only set when the API actually reported the field —
- * never fabricated as `0`. OpenAI has no cache-write counterpart, so
- * `cacheCreationTokens` is always absent for this provider.
+ * never fabricated as `0`. The SDK also types `cache_write_tokens`, which this
+ * adapter does not map, so `cacheCreationTokens` is always absent and any
+ * written tokens stay in `prompt`.
  *
  * `prompt` is clamped at `0`: a malformed or inconsistent response (e.g.
  * `cached_tokens` exceeding `prompt_tokens`, or `prompt_tokens` missing while
