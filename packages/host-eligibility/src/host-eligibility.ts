@@ -708,14 +708,35 @@ export function createHostEligibility(options: HostEligibilityOptions): HostElig
               box.refused = denialReason(result.record);
               return result;
             }
-            // The last await before the send: a grant or a membership can have ended while the
-            // admission read the host's other state.
-            if (permit === undefined || (await permitted(permit, box))) return result;
-            box.refused = 'not-granted';
-            return {
-              ok: false,
-              record: { ...result.record, outcome: 'denied', reason: 'not-granted' },
+            const refuse = (
+              reason:
+                'not-granted' | 'stale-revision' | 'selection-mismatch' | 'authority-unavailable',
+            ) => {
+              box.refused = reason;
+              return {
+                ok: false,
+                record: { ...result.record, outcome: 'denied', reason },
+              } as const;
             };
+            // A grant or a membership can have ended while the admission read the host's other state.
+            if (permit !== undefined && !(await permitted(permit, box)))
+              return refuse('not-granted');
+            // A sign-out or a new sign-in can have landed during any await above, so what was
+            // admitted is compared with what is there now, after the last of them: nothing awaits
+            // between the comparison and handing the credential over.
+            let current: EligibilityState;
+            let now: HostConnectionRecord | undefined;
+            try {
+              ({ state: current } = await state.read());
+              now = await connectionOf(connection.id);
+            } catch {
+              box.unread = true;
+              return refuse('authority-unavailable');
+            }
+            if (now?.connection.revision !== connection.revision) return refuse('stale-revision');
+            const selected = current.selections.get(connection.id)?.selectionId;
+            if (selected !== request.selectionId) return refuse('selection-mismatch');
+            return result;
           },
         },
         connection: built.connection,

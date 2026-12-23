@@ -965,6 +965,45 @@ describe('a connection used for a member (COR-3235)', () => {
     expect(await stillEligible()).toBe(true);
   });
 
+  test.each(['a sign-out and a new sign-in', 'another selection alone'] as const)(
+    'sends nothing admitted before %s during the last permission check, and spends nothing',
+    async (change) => {
+      const built = await setup();
+      const held = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      let checks = 0;
+      let last = 0;
+      const bound = await built.eligibility.bind(planConnection.id, 'direct', async () => {
+        checks += 1;
+        if (checks === last) {
+          held.resolve();
+          await release.promise;
+        }
+        return true;
+      });
+      if (!bound.ok) throw new Error(bound.reason);
+      // Count one admission's checks, then hold the last of the next.
+      expect(await bound.admission.admit(bound.connection, bound.request)).toMatchObject({
+        ok: true,
+      });
+      last = checks * 2;
+
+      const admitting = bound.admission.admit(bound.connection, bound.request);
+      await held.promise;
+      if (change === 'a sign-out and a new sign-in') built.host.revision += 2;
+      await built.eligibility.select(planConnection.id);
+      release.resolve();
+
+      const reason = change === 'a sign-out and a new sign-in' ? 'stale' : 'selection';
+      const answered = await admitting;
+      expect(answered).toMatchObject({ ok: false });
+      expect(answered.record.reason).toContain(reason);
+      expect(answered).not.toHaveProperty('handle');
+      // The new sign-in is not marked as failed.
+      expect(await built.stillEligible()).toBe(true);
+    },
+  );
+
   test('a refusal inside a running call does not spend the owner’s selection', async () => {
     const { member, bind, stillEligible } = await setup();
     const bound = await bind();
