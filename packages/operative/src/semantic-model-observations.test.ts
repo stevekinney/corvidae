@@ -271,6 +271,8 @@ describe('the revision 2 wire format', () => {
     await waitUntil(() => events.length === 4);
     expect(reads.current).toBe(1);
     observer.began(0);
+    // Named as the step starts, before its hooks can hold it past a later execution.
+    expect(reads.current).toBe(2);
     await call();
     await waitUntil(() => events.length === 6);
     expect(reads.current).toBe(2);
@@ -582,6 +584,22 @@ describe('failed and canceled calls', () => {
   ])('leaves $situation open, as the call may have run', async ({ generate }) => {
     const { events } = await observe({ generate });
     expect(outcomes(events)).toEqual(['started']);
+  });
+
+  it('reports unparseable tool arguments as failed although no usage was billed', async () => {
+    const { events } = await observe({
+      generate: async () => {
+        throw new ToolCallParseError({
+          provider: 'openai',
+          toolName: 'lookup',
+          toolCallId: undefined,
+          rawArguments: '{',
+          cause: new SyntaxError('bad'),
+        });
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage).toEqual(unknownUsage);
   });
 
   it('reports a response whose tool arguments do not parse as failed, with its counts', async () => {
