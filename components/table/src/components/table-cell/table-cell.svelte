@@ -81,6 +81,12 @@
     tableContext?.setColumnAlign?.(position, align, alignOwner);
     return () => tableContext?.setColumnAlign?.(position, undefined, alignOwner);
   });
+  // Effects do not run on the server, whose HTML must say which form the table takes (COR-2771).
+  if (typeof window === 'undefined') {
+    untrack(() => {
+      if (controls) tableContext?.registerControls?.(controls !== 'fit');
+    });
+  }
   $effect(() => {
     if (!controls) return;
     return tableContext?.registerControls?.(controls !== 'fit');

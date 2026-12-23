@@ -17,11 +17,8 @@
   import { SvelteMap } from 'svelte/reactivity';
 
   import Select from '@lostgradient/select/components/select/select.svelte';
-  import {
-    holdSortButtonsOutOfTabOrder,
-    keepStackFormCurrent,
-    markCardCells,
-  } from './table-stack.ts';
+  import TableStackForm, { stackFormOf, type StackForm } from './table-stack-form.svelte';
+  import { holdSortButtonsOutOfTabOrder, markCardCells } from './table-stack.ts';
   import { lengthToPixels } from './table.length.ts';
   import { getTableContainerProvided } from './table-container-context.ts';
   import { stackStyle, stylesheetCoversLength } from './table-stack-rules.ts';
@@ -98,6 +95,23 @@
   const stacked = $derived((hasControls || fit) && (containerNarrow ?? narrowViewport.current));
   const stackCard = $derived(stacked && fit && !hasFillControls);
 
+  // The form the stacking rules read (`table-stack-rules.ts`), written in the server's HTML too, so
+  // the first paint is already the right one (COR-2771) and no rule asks `:has()` of the table
+  // (COR-2907). On the server the cells' controls arrive through `TableStackForm`.
+  let serverControls = $state<'fit' | 'fill' | undefined>();
+  // A function, not a `$derived`: the server keeps a derived's first value through the second pass.
+  function stackForm(): StackForm {
+    return stackFormOf(
+      fit,
+      hasControls || serverControls !== undefined,
+      hasFillControls || serverControls === 'fill',
+    );
+  }
+  function readServerControls(): 'fit' | 'fill' | undefined {
+    if (fillRegistrations > 0) return 'fill';
+    return controlRegistrations > 0 ? 'fit' : undefined;
+  }
+
   function registerControls(fill = true): () => void {
     // Plain counters, so registering inside a cell's effect never reads the state it writes.
     controlRegistrations += 1;
@@ -113,8 +127,8 @@
   }
 
   // CSS chooses the stacked form (COR-2771): a size container query on `.cinder-table-container`
-  // reads the table's server HTML (`data-cinder-fit`, each cell's `data-cinder-controls`), so the
-  // first paint is already the right form. `data-cinder-stack-below` names an explicit length;
+  // reads the table's server HTML (`data-cinder-stack-form`), so the first paint is already the
+  // right form. `data-cinder-stack-below` names an explicit length;
   // `table.css` holds the rules for the defaults and for 640px, and any other length brings the
   // same rules in a `<style>` of its own, whose only value is that validated length.
   const stackBelowAttribute = $derived(
@@ -482,8 +496,8 @@
     data-cinder-fit={fit || undefined}
     data-cinder-label-title={labelStackedTitle || undefined}
     data-cinder-stack-below={stackBelowAttribute}
+    data-cinder-stack-form={stackForm()}
     style:--cinder-table-caption-height={normalizedCaption ? `${captionHeight}px` : undefined}
-    {@attach keepStackFormCurrent}
     {@attach measureContainer}
     {@attach labelCellsWhileStacked}
   >
@@ -545,6 +559,7 @@
      it around its own scroll box (DataTable) leaves it out here. -->
 {#if containerProvided}
   {@render contents()}
+  <TableStackForm bind:controls={serverControls} read={readServerControls} />
 {:else}
   <div
     class="cinder-table-container"
@@ -553,4 +568,5 @@
   >
     {@render contents()}
   </div>
+  <TableStackForm bind:controls={serverControls} read={readServerControls} />
 {/if}
