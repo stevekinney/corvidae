@@ -78,6 +78,41 @@ for (const javaScriptEnabled of [false, true]) {
   });
 }
 
+// COR-3527: the hairline is an overlay over the frame, so its corners have to be the frame's.
+const FRAMES = [
+  { name: 'square', place: 'image', radius: '0px' },
+  { name: 'rounded article header', place: 'article-header' },
+  { name: 'rounded portrait', place: 'person-card' },
+  { name: 'fully round', place: 'image', radius: '9999px' },
+] as const;
+
+for (const frame of FRAMES) {
+  test(`the hairline follows a ${frame.name} frame's corners`, async ({ page }) => {
+    await openLoadedPage(page, 1280, 'light');
+    const radii = await page
+      .getByTestId(frame.place)
+      .locator('.cinder-image')
+      .evaluate(
+        (element: HTMLElement, radius) => {
+          if (radius !== null) element.style.borderRadius = radius;
+          const corners = (style: CSSStyleDeclaration) => [
+            style.borderTopLeftRadius,
+            style.borderTopRightRadius,
+            style.borderBottomRightRadius,
+            style.borderBottomLeftRadius,
+          ];
+          return {
+            frame: corners(getComputedStyle(element)),
+            overlay: corners(getComputedStyle(element, '::after')),
+          };
+        },
+        'radius' in frame ? frame.radius : null,
+      );
+    if (!('radius' in frame)) expect(radii.frame[0]).not.toBe('0px');
+    expect(radii.overlay).toEqual(radii.frame);
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 1280]) {
     test(`unhydrated pictures in ${theme} at ${width}px`, async ({ page }, testInfo) => {
