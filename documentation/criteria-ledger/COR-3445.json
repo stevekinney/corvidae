@@ -3,7 +3,7 @@
   "branch": "steve/cor-3445-revoke-dropped-tokens",
   "checkedAt": "6c348843ac9ba9f244ba7e658f2708237816d9d0",
   "briefVersion": "928d485d6f1c",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "met-on-branch",
-      "evidence": "dropped-tokens.test.ts and dropped-token-schedules.test.ts, exit 0. Limit: with an issuer that hands one saved token to a second code exchange, 33 of 12,000 scratch schedules still end the saved token; no read shows those orders"
+      "status": "needs-decision",
+      "evidence": "dropped-tokens.test.ts and dropped-token-schedules.test.ts, exit 0. Open: with an issuer that hands one saved token to a second code exchange, 33 of 12,000 scratch schedules still end the saved token (seeds 1323, 1286, 835)"
     },
     {
       "id": "AC4",
