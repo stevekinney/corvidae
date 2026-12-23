@@ -75,6 +75,7 @@ import {
   RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
   UNBOUNDED_VALIDATION_MILLISECONDS,
   validationActivityTimeoutMilliseconds,
+  appendStep,
 } from './contract';
 import type { PersistedSessionTaint, SessionInputReceipt } from '@lostgradient/operative';
 
@@ -1127,36 +1128,6 @@ function settleReceipt(admission: Admission, receiptState: SessionInputReceipt['
 
 function pendingAdmission(admission: Admission) {
   return admission.receipt.state === 'queued' || admission.receipt.state === 'accepted';
-}
-
-function appendStep(previous: StoredRunResult | undefined, next: StoredRunResult): StoredRunResult {
-  if (previous === undefined) return next;
-  return {
-    ...next,
-    steps: [...previous.steps, ...next.steps],
-    parts: [...previous.parts, ...next.parts],
-    usage: {
-      prompt: previous.usage.prompt + next.usage.prompt,
-      completion: previous.usage.completion + next.usage.completion,
-      total: previous.usage.total + next.usage.total,
-      ...(previous.usage.cacheCreationTokens === undefined &&
-      next.usage.cacheCreationTokens === undefined
-        ? {}
-        : {
-            cacheCreationTokens:
-              (previous.usage.cacheCreationTokens ?? 0) + (next.usage.cacheCreationTokens ?? 0),
-          }),
-      ...(previous.usage.cacheReadTokens === undefined && next.usage.cacheReadTokens === undefined
-        ? {}
-        : {
-            cacheReadTokens:
-              (previous.usage.cacheReadTokens ?? 0) + (next.usage.cacheReadTokens ?? 0),
-          }),
-      ...(previous.usage.reportedCost === undefined && next.usage.reportedCost === undefined
-        ? {}
-        : { reportedCost: (previous.usage.reportedCost ?? 0) + (next.usage.reportedCost ?? 0) }),
-    },
-  };
 }
 
 /** Runs a pinned agent, committing each whole step and its consumed input in the same Workflow Task. */

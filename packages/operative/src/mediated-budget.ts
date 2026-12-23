@@ -348,14 +348,14 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         }
         verdict = judge(command, null, scope.limit, allocated, 'verified-by-authority');
       }
-      // A twin of this request may have committed between the reads above. Its row and its amount in
-      // the total commit together and a row is never removed, so a row still absent now means the
-      // total held no twin. One that has appeared is replayed by the next attempt.
-      if (
-        (verdict === 'capacity' || verdict === 'size-limit-exceeded') &&
-        (await store.get(key)) !== null
-      )
-        continue;
+      // A twin of this request, or another request under the same reservation id, may have committed
+      // between the reads above. A row, its owner and its amount in the total commit together and are
+      // never removed, so both still absent now means the total held neither. A twin that has appeared
+      // is replayed by the next attempt, and another owner is refused by it.
+      if (verdict === 'capacity' || verdict === 'size-limit-exceeded') {
+        const [twin, holder] = await Promise.all([store.get(key), store.get(reservationKey)]);
+        if (twin !== null || holder !== null) continue;
+      }
       if (verdict === 'capacity') return { outcome: 'refused', reason: 'capacity' };
       if (typeof verdict === 'string') throw refusal(verdict);
       if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
