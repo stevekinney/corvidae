@@ -777,16 +777,15 @@ export const CONTRACT: Record<string, ComponentContract> = {
   },
 
   pagination: {
-    kind: 'literal',
+    // `totalPages`, `hasPreviousPage`, `hasNextPage`, `onPrevious`, `onNext` and the link props differ by
+    // mode, so they live in the `PaginationMode` union, which the AST checker cannot see here.
+    // `pagination.types.test.ts` checks which of them each mode accepts.
+    kind: 'intersection',
+    html_attrs: 'HTMLAttributes',
     props: {
       currentPage: { optional: true, type_kind: 'TSNumberKeyword', default: B(1) },
-      totalPages: { optional: true, type_kind: 'TSNumberKeyword', default: NO_DEFAULT },
-      hasPreviousPage: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
-      hasNextPage: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       totalCount: { optional: true, type_kind: 'TSNumberKeyword', default: NO_DEFAULT },
       countLabel: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
-      onPrevious: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
-      onNext: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {},
