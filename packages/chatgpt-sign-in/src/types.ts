@@ -112,6 +112,15 @@ export interface BeginSignInResult {
 
 export type RevocationOutcome = 'confirmed' | 'already_invalid' | 'not_confirmed';
 
+/**
+ * A revocation started for a refresh token that a sign-in or a renewal received, or replaced, and
+ * that no record was left holding. It names no token.
+ */
+export interface DroppedTokenRevocation {
+  clientId: string;
+  outcome: RevocationOutcome;
+}
+
 export interface SignOutResult {
   /**
    * What the issuer reported. Tokens are cleared locally whether or not it confirms, unless the

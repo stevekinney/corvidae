@@ -69,6 +69,9 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
   const codes = new Map<string, { clientId: string; nonce: string; subject: string }>();
   const validRefreshTokens = new Set<string>();
   const retiredRefreshTokens = new Set<string>();
+  /** The code exchange each refresh token descends from: rotation keeps it. */
+  const grants = new Map<string, number>();
+  let grantCounter = 0;
   /** Every refresh token a request offered after the issuer had retired it. */
   const retiredSends: string[] = [];
   /** Every access, refresh and ID token value this issuer handed out. */
@@ -83,7 +86,13 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
       'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct',
     /** Called first for each token request; return a response to take over the answer. */
     onToken: undefined as TokenHandler | undefined,
-    onRevocation: undefined as ((form: URLSearchParams) => Response | undefined) | undefined,
+    /** Return (or resolve to) a response to take over a revocation; `undefined` revokes. */
+    onRevocation: undefined as
+      ((form: URLSearchParams) => Response | Promise<Response | undefined> | undefined) | undefined,
+    /** When set, a code exchange answers with this refresh token instead of a new one. */
+    exchangedRefreshToken: undefined as string | undefined,
+    /** Rewrites the body of a code exchange's answer, after the issuer issued its tokens. */
+    onExchanged: undefined as ((body: Record<string, unknown>) => unknown) | undefined,
     keysUnavailable: false,
   };
 
@@ -112,11 +121,19 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
     return `${signingInput}.${encodeBase64Url(new Uint8Array(signature))}`;
   }
 
-  function issueRefreshToken(): string {
+  function issueRefreshToken(grant: number): string {
     counter += 1;
     const token = `refresh-token-${counter}`;
     validRefreshTokens.add(token);
+    grants.set(token, grant);
     return token;
+  }
+
+  /** Revoking any token of a grant ends the whole grant: the strictest policy RFC 7009 allows. */
+  function endGrant(token: string): void {
+    const grant = grants.get(token);
+    if (grant === undefined) return;
+    for (const [each, of] of grants) if (of === grant) validRefreshTokens.delete(each);
   }
 
   function accessTokenBody(refreshToken: string, idToken: string | undefined) {
@@ -144,20 +161,23 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
       if (code === undefined || code.clientId !== form.get('client_id'))
         return json(400, { error: 'invalid_grant' });
       codes.delete(form.get('code') ?? '');
-      return json(
-        200,
-        accessTokenBody(
-          issueRefreshToken(),
-          await signIdToken(code.clientId, code.nonce, code.subject, state.idToken),
-        ),
+      let refreshToken = state.exchangedRefreshToken;
+      if (refreshToken === undefined) {
+        grantCounter += 1;
+        refreshToken = issueRefreshToken(grantCounter);
+      }
+      const body = accessTokenBody(
+        refreshToken,
+        await signIdToken(code.clientId, code.nonce, code.subject, state.idToken),
       );
+      return json(200, state.onExchanged === undefined ? body : state.onExchanged(body));
     }
     const sent = form.get('refresh_token') ?? '';
     if (retiredRefreshTokens.has(sent)) return json(400, { error: 'refresh_token_reused' });
     if (!validRefreshTokens.has(sent)) return json(400, { error: 'invalid_grant' });
     validRefreshTokens.delete(sent);
     retiredRefreshTokens.add(sent);
-    return json(200, accessTokenBody(issueRefreshToken(), undefined));
+    return json(200, accessTokenBody(issueRefreshToken(grants.get(sent) ?? 0), undefined));
   }
 
   async function fetchImplementation(input: string, init?: RequestInit): Promise<Response> {
@@ -175,9 +195,10 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
       return state.keysUnavailable ? json(503, {}) : json(200, { keys: [publicKey] });
     if (input === `${issuer}/api/accounts/oauth/token`) return exchangeToken(form);
     if (input === `${issuer}/api/accounts/oauth/revoke`) {
-      const custom = state.onRevocation?.(form);
+      const custom = await state.onRevocation?.(form);
       if (custom !== undefined) return custom;
       revokedTokens.push(form.get('token') ?? '');
+      endGrant(form.get('token') ?? '');
       return new Response('', { status: 200 });
     }
     return new Response('', { status: 404 });
@@ -215,6 +236,8 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
     revokedTokens,
     retiredSends,
     issuedTokens,
+    /** The refresh tokens the issuer would still answer a renewal for. */
+    liveRefreshTokens: () => [...validRefreshTokens],
     retire: (refreshToken: string) => {
       validRefreshTokens.delete(refreshToken);
       retiredRefreshTokens.add(refreshToken);

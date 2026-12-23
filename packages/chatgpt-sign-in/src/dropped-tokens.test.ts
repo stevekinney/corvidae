@@ -1,0 +1,656 @@
+/**
+ * COR-3445: every refresh token a sign-in receives and does not keep, or replaces, is sent for
+ * revocation, and the saved record's never is. The fake issuer ends a whole grant when any token of
+ * it is revoked, the strictest policy RFC 7009 allows, so revoking a token the saved session
+ * depends on shows up as a dead saved token.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import { waitUntil } from '@lostgradient/testing';
+
+import type { ChatgptSignIn } from './client.ts';
+import type { ChatgptSignInError } from './errors.ts';
+import { createExampleHost } from './example-host.ts';
+import { createHarness, type Harness, redirectPort, rejection } from './harness.test-support.ts';
+import { createChatgptSignIn } from './index.ts';
+import type { CredentialStore, FetchImplementation } from './types.ts';
+
+const minute = 60_000;
+
+/** A promise a test settles by hand, and whether anything has reached it. */
+function barrier() {
+  let release: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const state = { reached: false };
+  return {
+    release,
+    reached: () => state.reached,
+    wait: () => {
+      state.reached = true;
+      return opened;
+    },
+  };
+}
+
+/** The harness's store, holding the first write of an account record (not the host record). */
+function holdingAccountWrite(harness: Harness, held: ReturnType<typeof barrier>): CredentialStore {
+  const { store } = harness.flaky;
+  let first = true;
+  return {
+    ...store,
+    async write(key, value, expectedRevision) {
+      if (first && key.startsWith('issued-client-')) {
+        first = false;
+        await held.wait();
+      }
+      return store.write(key, value, expectedRevision);
+    },
+  };
+}
+
+/** A second process over the same store and issuer. */
+function anotherProcess(
+  harness: Harness,
+  options: { store?: CredentialStore; fetch?: FetchImplementation } = {},
+): ChatgptSignIn {
+  return createChatgptSignIn({
+    store: options.store ?? harness.flaky.store,
+    fetch: options.fetch ?? harness.issuer.fetch,
+    applicationName: 'Test Application',
+    now: () => harness.clock.time,
+    wait: () => Promise.resolve(),
+  });
+}
+
+const settle = (signIn: ChatgptSignIn) => signIn.settleRevocations();
+
+async function saved(harness: Harness, clientId: string): Promise<string> {
+  const record = await harness.readRecord(clientId);
+  return record.tokens?.refreshToken ?? '';
+}
+
+/** Every token a revocation request carried, in order. */
+const sent = (harness: Harness) =>
+  harness.issuer.requestsTo('/oauth/revoke').map(({ form }) => form.get('token') ?? '');
+
+/** After everything settles, the saved token is live and nothing else is. */
+async function expectOnlySavedIsLive(harness: Harness, clientId: string) {
+  expect(harness.issuer.liveRefreshTokens()).toEqual([await saved(harness, clientId)]);
+}
+
+async function signedIn() {
+  const harness = await createHarness();
+  const session = await harness.signInNewAccount();
+  const { clientId } = session;
+  return { harness, clientId, first: await saved(harness, clientId) };
+}
+
+/** Starts a sign-in again for the saved account and returns its callback. */
+async function again(harness: Harness, signIn: ChatgptSignIn, clientId: string) {
+  const { authorizationUrl } = await signIn.begin({ redirectPort, clientId });
+  return harness.issuer.authorize(authorizationUrl, { subject: `subject-${clientId}` });
+}
+
+async function signInAgain(harness: Harness, signIn: ChatgptSignIn, clientId: string) {
+  return signIn.complete(await again(harness, signIn, clientId));
+}
+
+/** The refresh token the issuer handed out last. */
+const newest = (harness: Harness) =>
+  harness.issuer.issuedTokens.findLast((token) => token.startsWith('refresh-token-')) ?? '';
+
+describe('a sign-in that replaces a record', () => {
+  test('revokes the replaced token, only once the new record is saved', async () => {
+    const { harness, clientId, first } = await signedIn();
+    const held = barrier();
+    const signIn = anotherProcess(harness, { store: holdingAccountWrite(harness, held) });
+    const completing = signInAgain(harness, signIn, clientId);
+    await waitUntil(held.reached);
+    expect(sent(harness)).toEqual([]);
+    held.release();
+    await completing;
+    await settle(signIn);
+    expect(sent(harness)).toEqual([first]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('revokes nothing when the issuer returns the same token again', async () => {
+    const { harness, clientId, first } = await signedIn();
+    harness.issuer.state.exchangedRefreshToken = first;
+    await signInAgain(harness, harness.signIn, clientId);
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('revokes the renewed token the host held, not the spent one it replaced', async () => {
+    const { harness, clientId, first } = await signedIn();
+    harness.clock.time += 58 * minute;
+    harness.flaky.behavior.failWrites = true;
+    await harness.signIn.getAccessToken(clientId);
+    harness.flaky.behavior.failWrites = false;
+    const held = newest(harness);
+    await signInAgain(harness, harness.signIn, clientId);
+    await settle(harness.signIn);
+    expect(held).not.toBe(first);
+    expect(sent(harness)).toEqual([held]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('has nothing to revoke after a sign-out', async () => {
+    const { harness, clientId, first } = await signedIn();
+    await harness.signIn.signOut(clientId);
+    await signInAgain(harness, harness.signIn, clientId);
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([first]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('has nothing to revoke from a record it cannot read', async () => {
+    const { harness, clientId } = await signedIn();
+    const stored = await harness.flaky.inner.read(clientId);
+    await harness.flaky.inner.write(clientId, 'garbage', stored?.revision);
+    await signInAgain(harness, harness.signIn, clientId);
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([]);
+  });
+});
+
+test('the account workflow hands the wait through', async () => {
+  const host = await createExampleHost();
+  const account = host.startSession();
+  for (let signIn = 0; signIn < 2; signIn += 1) {
+    const begun = await account.begin();
+    host.listeners
+      .at(-1)
+      ?.deliver(host.redirect(begun.authorizationUrl, { subject: 'one-person' }));
+    expect(await begun.completion).toEqual({ status: 'completed' });
+  }
+  expect(await account.settleRevocations()).toMatchObject([{ outcome: 'confirmed' }]);
+});
+
+describe('a sign-in that is refused or fails after the exchange', () => {
+  /** Signs in again with `arrange` applied, and returns the refusal. */
+  async function failing(arrange: (harness: Harness) => void, subject?: string) {
+    const context = await signedIn();
+    const { harness, clientId } = context;
+    const { authorizationUrl } = await harness.signIn.begin({ redirectPort, clientId });
+    const query = harness.issuer.authorize(authorizationUrl, {
+      subject: subject ?? `subject-${clientId}`,
+    });
+    arrange(harness);
+    const error = (await rejection(harness.signIn.complete(query))) as ChatgptSignInError;
+    harness.flaky.behavior.failReads = false;
+    harness.flaky.behavior.failWrites = false;
+    await settle(harness.signIn);
+    return { ...context, error };
+  }
+
+  async function expectNewTokenRevoked(
+    { harness, clientId, first }: Awaited<ReturnType<typeof signedIn>>,
+    revoked = newest(harness),
+  ) {
+    expect(revoked).not.toBe(first);
+    expect(sent(harness)).toEqual([revoked]);
+    expect(await saved(harness, clientId)).toBe(first);
+    await expectOnlySavedIsLive(harness, clientId);
+  }
+
+  test('wrong account', async () => {
+    const context = await failing(() => undefined, 'someone-else');
+    expect(context.error.code).toBe('account_mismatch');
+    await expectNewTokenRevoked(context);
+  });
+
+  test('failed identity verification', async () => {
+    const context = await failing((harness) => {
+      harness.issuer.state.idToken = { nonce: 'another' };
+    });
+    expect(context.error.code).toBe('id_token_invalid');
+    await expectNewTokenRevoked(context);
+  });
+
+  test.each<[string, Record<string, unknown>]>([
+    ['no identity token', { id_token: undefined }],
+    ['an identity token that is not text', { id_token: 7 }],
+    ['no access token', { access_token: undefined }],
+    ['an expiry that is not a number', { expires_in: 'soon' }],
+  ])('a response with %s', async (_name, change) => {
+    const context = await failing((harness) => {
+      harness.issuer.state.onExchanged = (body) => ({ ...body, ...change });
+    });
+    expect(context.error.code).toBe('response_malformed');
+    await expectNewTokenRevoked(context);
+  });
+
+  test('a store that cannot be read', async () => {
+    const context = await failing((harness) => {
+      harness.issuer.state.onExchanged = (body) => {
+        harness.flaky.behavior.failReads = true;
+        return body;
+      };
+    });
+    expect(context.error.code).toBe('store_failed');
+    await expectNewTokenRevoked(context);
+  });
+
+  test('a save that fails and saved nothing', async () => {
+    const context = await failing((harness) => {
+      harness.issuer.state.onExchanged = (body) => {
+        harness.flaky.behavior.failWrites = true;
+        return body;
+      };
+    });
+    expect(context.error.code).toBe('store_failed');
+    await expectNewTokenRevoked(context);
+  });
+
+  test('the same token again, then a failure: the saved token is not revoked', async () => {
+    const { harness, clientId, first } = await signedIn();
+    harness.issuer.state.exchangedRefreshToken = first;
+    harness.issuer.state.idToken = { nonce: 'another' };
+    await rejection(signInAgain(harness, harness.signIn, clientId));
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('the token the host held again, then a failure: it is not revoked', async () => {
+    const { harness, clientId } = await signedIn();
+    harness.clock.time += 58 * minute;
+    harness.flaky.behavior.failWrites = true;
+    await harness.signIn.getAccessToken(clientId);
+    harness.issuer.state.exchangedRefreshToken = newest(harness);
+    harness.issuer.state.idToken = { nonce: 'another' };
+    await rejection(signInAgain(harness, harness.signIn, clientId));
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([]);
+  });
+
+  test('a first sign-in that cannot be saved revokes what it was issued', async () => {
+    const harness = await createHarness();
+    harness.issuer.state.onExchanged = (body) => {
+      harness.flaky.behavior.failWrites = true;
+      return body;
+    };
+    await rejection(harness.signInNewAccount());
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([newest(harness)]);
+    expect(harness.issuer.liveRefreshTokens()).toEqual([]);
+  });
+});
+
+describe('a save that throws', () => {
+  /** A store whose account write lands, or not, and then throws. */
+  function throwingStore(
+    harness: Harness,
+    behavior: { lands: boolean; readsAfter: boolean },
+  ): CredentialStore {
+    const { store } = harness.flaky;
+    let thrown = false;
+    return {
+      ...store,
+      read: (key) =>
+        thrown && !behavior.readsAfter
+          ? Promise.reject(new Error('the store is unavailable'))
+          : store.read(key),
+      async write(key, value, expectedRevision) {
+        if (!key.startsWith('issued-client-')) return store.write(key, value, expectedRevision);
+        if (behavior.lands) await store.write(key, value, expectedRevision);
+        thrown = true;
+        throw new Error('the store is unavailable');
+      },
+    };
+  }
+
+  async function attempt(behavior: { lands: boolean; readsAfter: boolean }) {
+    const context = await signedIn();
+    const signIn = anotherProcess(context.harness, {
+      store: throwingStore(context.harness, behavior),
+    });
+    const error = (await rejection(
+      signInAgain(context.harness, signIn, context.clientId),
+    )) as ChatgptSignInError;
+    expect(error.code).toBe('store_failed');
+    await settle(signIn);
+    return context;
+  }
+
+  test('after saving: the new token is kept and the replaced one revoked', async () => {
+    const { harness, clientId, first } = await attempt({ lands: true, readsAfter: true });
+    expect(sent(harness)).toEqual([first]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('with the saved token issued again: revokes nothing', async () => {
+    const context = await signedIn();
+    const { harness, clientId, first } = context;
+    harness.issuer.state.exchangedRefreshToken = first;
+    const signIn = anotherProcess(harness, {
+      store: throwingStore(harness, { lands: false, readsAfter: true }),
+    });
+    await rejection(signInAgain(harness, signIn, clientId));
+    await settle(signIn);
+    expect(sent(harness)).toEqual([]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('over a record that cannot be read back as one: revokes nothing', async () => {
+    const { harness, clientId } = await signedIn();
+    const stored = await harness.flaky.inner.read(clientId);
+    await harness.flaky.inner.write(clientId, 'garbage', stored?.revision);
+    const signIn = anotherProcess(harness, {
+      store: throwingStore(harness, { lands: false, readsAfter: true }),
+    });
+    await rejection(signInAgain(harness, signIn, clientId));
+    await settle(signIn);
+    expect(sent(harness)).toEqual([]);
+  });
+
+  test('and cannot be read back: revokes nothing, saved or not', async () => {
+    for (const lands of [true, false]) {
+      const { harness } = await attempt({ lands, readsAfter: false });
+      expect(sent(harness)).toEqual([]);
+    }
+  });
+});
+
+describe('two sign-ins at once', () => {
+  test('the loser revokes its own token and the winner the replaced one, once each', async () => {
+    const { harness, clientId, first } = await signedIn();
+    const heldA = barrier();
+    const heldB = barrier();
+    const processA = anotherProcess(harness, { store: holdingAccountWrite(harness, heldA) });
+    const processB = anotherProcess(harness, { store: holdingAccountWrite(harness, heldB) });
+    const completingA = signInAgain(harness, processA, clientId);
+    await waitUntil(heldA.reached);
+    const completingB = signInAgain(harness, processB, clientId);
+    await waitUntil(heldB.reached);
+    const second = newest(harness);
+    heldA.release();
+    await completingA;
+    heldB.release();
+    const error = (await rejection(completingB)) as ChatgptSignInError;
+    expect(error.code).toBe('begin_again');
+    await Promise.all([settle(processA), settle(processB)]);
+    expect(sent(harness).toSorted()).toEqual([first, second].toSorted());
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('one after the other: the later replaces the earlier and revokes it', async () => {
+    const { harness, clientId, first } = await signedIn();
+    const held = barrier();
+    const processA = anotherProcess(harness);
+    const processB = anotherProcess(harness, {
+      fetch: async (input, init) => {
+        const response = await harness.issuer.fetch(input, init);
+        if (input.endsWith('/oauth/token')) await held.wait();
+        return response;
+      },
+    });
+    const completingB = signInAgain(harness, processB, clientId);
+    await waitUntil(held.reached);
+    const fromB = newest(harness);
+    await signInAgain(harness, processA, clientId);
+    const fromA = newest(harness);
+    await settle(processA);
+    held.release();
+    await completingB;
+    await settle(processB);
+    expect(sent(harness)).toEqual([first, fromA]);
+    expect(await saved(harness, clientId)).toBe(fromB);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+});
+
+describe('a renewal during a sign-in', () => {
+  /** A signed-in account due for renewal, and a second process that can renew it. */
+  async function due() {
+    const context = await signedIn();
+    context.harness.clock.time += 58 * minute;
+    return context;
+  }
+
+  test('finished before the sign-in reads: the renewed token is revoked, not the spent one', async () => {
+    const { harness, clientId, first } = await due();
+    const held = barrier();
+    const signIn = anotherProcess(harness, {
+      fetch: async (input, init) => {
+        const response = await harness.issuer.fetch(input, init);
+        if (input.endsWith('/oauth/token')) await held.wait();
+        return response;
+      },
+    });
+    const completing = signInAgain(harness, signIn, clientId);
+    await waitUntil(held.reached);
+    await anotherProcess(harness).getAccessToken(clientId);
+    const renewed = newest(harness);
+    held.release();
+    await completing;
+    await settle(signIn);
+    expect(renewed).not.toBe(first);
+    expect(sent(harness)).toEqual([renewed]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('saved between the sign-in reading and writing: the save is refused', async () => {
+    const { harness, clientId } = await due();
+    const held = barrier();
+    const signIn = anotherProcess(harness, { store: holdingAccountWrite(harness, held) });
+    const completing = signInAgain(harness, signIn, clientId);
+    await waitUntil(held.reached);
+    const issued = newest(harness);
+    await anotherProcess(harness).getAccessToken(clientId);
+    held.release();
+    await rejection(completing);
+    await settle(signIn);
+    expect(sent(harness)).toEqual([issued]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  /** A renewal the issuer has answered and whose answer is held until after a sign-in saved. */
+  async function lateRenewal(sameProcess: boolean) {
+    const context = await due();
+    const { harness, clientId } = context;
+    const held = barrier();
+    const renewing = anotherProcess(harness, {
+      fetch: async (input, init) => {
+        const response = await harness.issuer.fetch(input, init);
+        const renewal = typeof init?.body === 'string' && init.body.includes('grant_type=refresh');
+        if (renewal) await held.wait();
+        return response;
+      },
+    });
+    const renewal = renewing.getAccessToken(clientId);
+    await waitUntil(held.reached);
+    const renewed = newest(harness);
+    const signingIn = sameProcess ? renewing : anotherProcess(harness);
+    await signInAgain(harness, signingIn, clientId);
+    await settle(signingIn);
+    return { ...context, renewed, renewing, renewal, release: held.release };
+  }
+
+  test.each([
+    ['this', true],
+    ['another', false],
+  ])('finishing after the save, in %s process: its token is revoked', async (_name, same) => {
+    const { harness, clientId, first, renewed, renewing, renewal, release } =
+      await lateRenewal(same);
+    const signedInToken = newest(harness);
+    release();
+    await renewal;
+    await settle(renewing);
+    expect(sent(harness)).toEqual([first, renewed]);
+    expect(await saved(harness, clientId)).toBe(signedInToken);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test('that cannot save after the sign-in revokes its token on the next call', async () => {
+    const { harness, clientId, first, renewed, renewing, renewal, release } =
+      await lateRenewal(true);
+    harness.flaky.behavior.failWrites = true;
+    release();
+    await renewal;
+    harness.flaky.behavior.failWrites = false;
+    await renewing.getAccessToken(clientId);
+    await settle(renewing);
+    expect(sent(harness)).toEqual([first, renewed]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+
+  test.each<[string, (harness: Harness, clientId: string) => Promise<void>]>([
+    [
+      'a record that cannot be read',
+      async (harness, clientId) => {
+        const stored = await harness.flaky.inner.read(clientId);
+        await harness.flaky.inner.write(clientId, 'garbage', stored?.revision);
+      },
+    ],
+    [
+      'another sign-in holding the same token',
+      async (harness, clientId) => {
+        const record = await harness.readRecord(clientId);
+        const tokens = record.tokens;
+        if (tokens === null) throw new Error('no tokens');
+        await harness.saveFromAnotherProcess({
+          ...record,
+          idToken: 'another-sign-in',
+          tokens: { ...tokens, refreshToken: newest(harness), expiresAt: harness.clock.time * 2 },
+        });
+      },
+    ],
+    [
+      'a store that cannot say',
+      (harness) => {
+        harness.flaky.behavior.failReads = true;
+        return Promise.resolve();
+      },
+    ],
+  ])('that loses its write to %s revokes nothing', async (_name, change) => {
+    const { harness, clientId } = await due();
+    const held = barrier();
+    const signIn = anotherProcess(harness, { store: holdingAccountWrite(harness, held) });
+    // The renewal's own answer is not this test's subject: what it revoked is.
+    const renewal = signIn.getAccessToken(clientId).catch(() => undefined);
+    await waitUntil(held.reached);
+    await change(harness, clientId);
+    if (harness.flaky.behavior.failReads) {
+      const record = await harness.flaky.inner.read(clientId);
+      await harness.flaky.inner.write(clientId, record?.value, record?.revision);
+    }
+    held.release();
+    await renewal;
+    await settle(signIn);
+    expect(sent(harness)).toEqual([]);
+  });
+
+  test('that loses to another renewal of the same grant revokes nothing', async () => {
+    const { harness, clientId } = await due();
+    const held = barrier();
+    const signIn = anotherProcess(harness, { store: holdingAccountWrite(harness, held) });
+    const renewal = signIn.getAccessToken(clientId);
+    await waitUntil(held.reached);
+    // What the winning renewal saved: the same sign-in, not due for another renewal.
+    const record = await harness.readRecord(clientId);
+    const tokens = record.tokens;
+    if (tokens === null) throw new Error('no tokens');
+    await harness.saveFromAnotherProcess({
+      ...record,
+      tokens: { ...tokens, expiresAt: harness.clock.time + 60 * minute },
+    });
+    held.release();
+    await renewal;
+    await settle(signIn);
+    expect(sent(harness)).toEqual([]);
+  });
+});
+
+describe('a sign-out during a sign-in', () => {
+  test('sends the replaced token once', async () => {
+    const { harness, clientId, first } = await signedIn();
+    const held = barrier();
+    harness.issuer.state.onRevocation = async (form) => {
+      if (form.get('token') === first) await held.wait();
+      return undefined;
+    };
+    const signingOut = harness.signIn.signOut(clientId);
+    await waitUntil(held.reached);
+    await signInAgain(harness, harness.signIn, clientId);
+    const issued = newest(harness);
+    held.release();
+    await signingOut;
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([first, issued]);
+    expect(harness.issuer.liveRefreshTokens()).toEqual([]);
+  });
+
+  test('that finishes first leaves the new record its token', async () => {
+    const { harness, clientId, first } = await signedIn();
+    const query = await again(harness, harness.signIn, clientId);
+    await harness.signIn.signOut(clientId);
+    await harness.signIn.complete(query);
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([first]);
+    await expectOnlySavedIsLive(harness, clientId);
+  });
+});
+
+describe('a revocation that fails or stalls', () => {
+  test.each<[string, () => Response]>([
+    ['refused', () => new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400 })],
+    ['unreachable', () => new Response('', { status: 503 })],
+  ])('%s: the sign-in succeeds and the wait reports it', async (_name, answer) => {
+    const { harness, clientId } = await signedIn();
+    harness.issuer.state.onRevocation = answer;
+    const session = await signInAgain(harness, harness.signIn, clientId);
+    expect(session.signedIn).toBe(true);
+    expect(await settle(harness.signIn)).toEqual([{ clientId, outcome: 'not_confirmed' }]);
+  });
+
+  test('never answered: the sign-in settles, with its own reason, without it', async () => {
+    const { harness, clientId } = await signedIn();
+    const held = barrier();
+    harness.issuer.state.onRevocation = async () => {
+      await held.wait();
+      return new Response('', { status: 400 });
+    };
+    const session = await signInAgain(harness, harness.signIn, clientId);
+    expect(session.signedIn).toBe(true);
+    const { authorizationUrl } = await harness.signIn.begin({ redirectPort, clientId });
+    const query = harness.issuer.authorize(authorizationUrl, { subject: 'someone-else' });
+    const error = (await rejection(harness.signIn.complete(query))) as ChatgptSignInError;
+    expect(error.code).toBe('account_mismatch');
+    held.release();
+    expect(await settle(harness.signIn)).toEqual([
+      { clientId, outcome: 'not_confirmed' },
+      { clientId, outcome: 'not_confirmed' },
+    ]);
+  });
+
+  test('a wait between attempts that fails: the wait reports it, not confirmed', async () => {
+    const context = await signedIn();
+    const { harness, clientId } = context;
+    const signIn = createChatgptSignIn({
+      store: harness.flaky.store,
+      fetch: harness.issuer.fetch,
+      applicationName: 'Test Application',
+      now: () => harness.clock.time,
+      wait: () => Promise.reject(new Error('the timer is gone')),
+    });
+    harness.issuer.state.onRevocation = () => new Response('', { status: 503 });
+    await signInAgain(harness, signIn, clientId);
+    expect(await settle(signIn)).toEqual([{ clientId, outcome: 'not_confirmed' }]);
+  });
+
+  test('the outcomes, errors and diagnostics hold no token', async () => {
+    const { harness, clientId } = await signedIn();
+    harness.issuer.state.onRevocation = () => {
+      throw new Error(`offline ${newest(harness)}`);
+    };
+    await signInAgain(harness, harness.signIn, clientId);
+    const outcomes = JSON.stringify(await settle(harness.signIn));
+    for (const token of harness.issuer.issuedTokens) expect(outcomes).not.toContain(token);
+  });
+});
