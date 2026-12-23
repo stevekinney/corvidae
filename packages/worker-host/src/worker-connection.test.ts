@@ -1,0 +1,695 @@
+/**
+ * The outcome matrix of the local Activity authorization (COR-3252), over the real shared
+ * eligibility and admission. Two installations, whose connections share a display name, hold
+ * different canary secrets. Every pause is a barrier the test releases.
+ */
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+
+import type {
+  WorkerAdapterContext,
+  WorkerAuthorityCheck,
+} from '@lostgradient/backchannel/worker-contracts';
+import {
+  CHATGPT_PLAN_CAPABILITY,
+  createCredentialEligibilityStore,
+  createHostEligibility,
+  type HostEligibility,
+} from '@lostgradient/host-eligibility';
+import {
+  ProviderFailure,
+  type ModelConnection,
+  type ProviderCapability,
+  type ProviderFailureCode,
+} from '@lostgradient/model-connections';
+import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
+import { z } from 'zod';
+
+import {
+  createWorkerConnectionActivities,
+  type LocalConnectionGrant,
+  type WorkerConnectionEnrollment,
+  type WorkerConnectionRequest,
+  type WorkerModelActivity,
+  type WorkerProviderCall,
+} from './worker-connection.ts';
+import { barrier } from './worker-host.test-support.ts';
+
+/** Both principals name their connection this way: a name alone must select nothing. */
+const DISPLAY_NAME = 'work';
+
+const apiKeyCapability: ProviderCapability = {
+  provider: 'openai',
+  provenance: 'worker-connection.test.ts',
+  deployments: ['user-installation'],
+  workloads: ['interactive', 'unattended'],
+  grants: [],
+  billing: ['api-key'],
+  modes: ['api-key'],
+};
+
+/** Parks the chosen call of one operation until released. */
+function gates() {
+  const counts = new Map<string, number>();
+  const armed = new Map<string, () => Promise<void>>();
+  return {
+    counts,
+    at(operation: string, call: number) {
+      const gate = barrier();
+      armed.set(`${operation}:${call}`, gate.pause);
+      return gate;
+    },
+    async pass(operation: string): Promise<void> {
+      const count = (counts.get(operation) ?? 0) + 1;
+      counts.set(operation, count);
+      await armed.get(`${operation}:${count}`)?.();
+    },
+  };
+}
+
+function memoryCredentialStore() {
+  const entries = new Map<string, { value: unknown; revision: string }>();
+  let revisions = 0;
+  return {
+    entries,
+    async read(key: string) {
+      return structuredClone(entries.get(key));
+    },
+    async write(key: string, value: unknown, revision: string | undefined) {
+      if (entries.get(key)?.revision !== revision)
+        return { ok: false as const, reason: 'conflict' };
+      revisions += 1;
+      const next = String(revisions);
+      entries.set(key, { value: structuredClone(value), revision: next });
+      return { ok: true as const, revision: next };
+    },
+  };
+}
+
+/** One enrolled machine with a selected plan connection and a selected API-key connection. */
+async function installation(person: 'alpha' | 'bravo') {
+  const principal = `principal-${person}`;
+  const workspace = `workspace-${person}`;
+  const scope = `scope-${person}`;
+  const planId = `connection-plan-${person}`;
+  const keyId = `connection-key-${person}`;
+  const secrets = new Map([
+    [`${planId}-reference`, `fake-canary/plan "${person}" 7f3a+=?`],
+    [`${keyId}-reference`, `fake-canary/key "${person}" 9c1d+=?`],
+  ]);
+  const gate = gates();
+  const describeConnection = (id: string, kind: 'plan' | 'api-key'): ModelConnection => ({
+    version: 1,
+    id,
+    workspace,
+    owner: 'user',
+    ownerId: principal,
+    audience: principal,
+    runtime: 'local',
+    auth: kind,
+    billing: kind,
+    purpose: 'model-inference',
+    reference: `${id}-reference`,
+    revision: 1,
+  });
+  const records = new Map([
+    [
+      planId,
+      { connection: describeConnection(planId, 'plan'), capability: CHATGPT_PLAN_CAPABILITY },
+    ],
+    [keyId, { connection: describeConnection(keyId, 'api-key'), capability: apiKeyCapability }],
+  ]);
+  const store = memoryCredentialStore();
+  const credentialReads: string[] = [];
+  const policy: HostEligibility = createHostEligibility({
+    environment: 'user-installation',
+    localCredentialStorage: true,
+    principal,
+    workspace,
+    deployment: principal,
+    state: createCredentialEligibilityStore(store),
+    connection: async (id) => {
+      // A held read answers with what the host holds when it is served.
+      await gate.pass('connection');
+      const record = records.get(id);
+      return record && { ...record, accountId: `account-${person}` };
+    },
+    grants: async () => [],
+    async readCredential(reference) {
+      credentialReads.push(reference);
+      const secret = secrets.get(reference) ?? null;
+      await gate.pass('credential');
+      return secret;
+    },
+  });
+  await policy.select(planId);
+  await policy.select(keyId);
+
+  const approval = (id: string, reference: string, billing: 'plan' | 'api-key') => ({
+    reference: { scope: DISPLAY_NAME, id: `${reference}-${person}` },
+    connectionId: id,
+    principal,
+    revision: 1,
+    billing,
+    activities: ['model.generate'],
+    models: ['model-one'],
+    tools: ['search'],
+  });
+  const planGrant: LocalConnectionGrant = approval(planId, 'plan', 'plan');
+  const keyGrant: LocalConnectionGrant = approval(keyId, 'key', 'api-key');
+
+  const state = {
+    grants: [planGrant, keyGrant] as LocalConnectionGrant[],
+    enrollment: { principal, scope, generation: 4 } as WorkerConnectionEnrollment | undefined,
+    authority: { ok: true } as WorkerAuthorityCheck,
+    available: true,
+    respond: (async (call: WorkerProviderCall) => ({
+      text: `answer for ${call.model}`,
+    })) as (call: WorkerProviderCall) => Promise<unknown>,
+  };
+  const calls: WorkerProviderCall[] = [];
+  const registered: RegisteredConnection[] = [
+    { id: planId, provider: 'chatgpt', kind: 'plan', reference: `${planId}-reference` },
+    { id: keyId, provider: 'openai', kind: 'api-key', reference: `${keyId}-reference` },
+  ];
+  const activity: WorkerModelActivity = {
+    name: 'model.generate',
+    purpose: 'model-inference',
+    output: z.object({ text: z.string() }),
+    available: () => state.available,
+    async send(call) {
+      calls.push(call);
+      await gate.pass('provider');
+      return state.respond(call);
+    },
+  };
+  const module = createWorkerConnectionActivities({
+    activities: [activity],
+    enrollment: () => state.enrollment,
+    grants: () => state.grants,
+    connections: async () => registered,
+    eligibility: () => policy,
+  });
+  const abort = new AbortController();
+  const context: WorkerAdapterContext = {
+    signal: abort.signal,
+    currentAuthority: () => state.authority,
+  };
+  const request = (overrides: Partial<WorkerConnectionRequest> = {}): WorkerConnectionRequest => ({
+    version: 1,
+    activity: 'model.generate',
+    owner: { principal, scope },
+    generation: 4,
+    connection: { ...planGrant.reference },
+    billing: 'plan',
+    model: 'model-one',
+    tools: ['search'],
+    ...overrides,
+  });
+
+  return {
+    ...state,
+    state,
+    planId,
+    keyId,
+    secrets,
+    records,
+    store,
+    credentialReads,
+    calls,
+    gate,
+    policy,
+    module,
+    activity,
+    abort,
+    context,
+    request,
+    planGrant,
+    keyGrant,
+    run: (overrides?: Partial<WorkerConnectionRequest>, input: unknown = { prompt: 'hello' }) =>
+      module.run(request(overrides), input, context),
+  };
+}
+
+type Installation = Awaited<ReturnType<typeof installation>>;
+
+/** Everything a canary could be written as. */
+function forms(secret: string): string[] {
+  const bytes = Buffer.from(secret, 'utf8');
+  return [
+    secret,
+    JSON.stringify(secret).slice(1, -1),
+    encodeURIComponent(secret),
+    bytes.toString('base64').replace(/=+$/, ''),
+    bytes.toString('base64url'),
+    bytes.toString('hex'),
+    bytes.toString('hex').toUpperCase(),
+  ];
+}
+
+/** Every message, error and cause chain reachable from `value`. */
+function written(value: unknown, seen = new Set<unknown>()): string {
+  if (typeof value === 'string') return value;
+  if (typeof value !== 'object' || value === null) return String(value);
+  if (seen.has(value)) return '';
+  seen.add(value);
+  return Object.getOwnPropertyNames(value)
+    .map((key) => `${key}=${written((value as Record<string, unknown>)[key], seen)}`)
+    .join('\n');
+}
+
+function expectNoSecret(machines: readonly Installation[], outward: unknown): void {
+  const text = `${written(outward)}\n${JSON.stringify(outward) ?? ''}`;
+  for (const machine of machines) {
+    for (const secret of machine.secrets.values()) {
+      for (const form of forms(secret)) expect(text).not.toContain(form);
+    }
+  }
+}
+
+const logs: unknown[] = [];
+const spies: { mockRestore(): void }[] = [];
+beforeEach(() => {
+  logs.length = 0;
+  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+    spies.push(spyOn(console, method).mockImplementation((...args) => void logs.push(args)));
+  }
+});
+afterEach(() => {
+  for (const spy of spies.splice(0)) spy.mockRestore();
+});
+
+describe('a permitted Activity', () => {
+  test('uses the selected local connection and puts its credential nowhere else', async () => {
+    const alpha = await installation('alpha');
+    const bravo = await installation('bravo');
+    const input = { prompt: 'hello' };
+    const request = alpha.request();
+
+    const result = await alpha.module.run(request, input, alpha.context);
+
+    expect(result).toEqual({
+      status: 'completed',
+      dispatched: true,
+      output: { text: 'answer for model-one' },
+    });
+    expect(alpha.calls).toHaveLength(1);
+    expect(alpha.calls[0]!.credential).toBe(alpha.secrets.get(`${alpha.planId}-reference`)!);
+    expect(alpha.calls[0]!.connection.id).toBe(alpha.planId);
+    expect(bravo.calls).toHaveLength(0);
+    const { credential: _credential, signal: _signal, ...arguments_ } = alpha.calls[0]!;
+    expectNoSecret(
+      [alpha, bravo],
+      [result, request, input, arguments_, [...alpha.store.entries], logs],
+    );
+  });
+
+  test('keeps the two principals apart, each on its own secret', async () => {
+    const alpha = await installation('alpha');
+    const bravo = await installation('bravo');
+    await alpha.run();
+    await bravo.run();
+    expect(alpha.calls.map((call) => call.credential)).toEqual([
+      alpha.secrets.get(`${alpha.planId}-reference`)!,
+    ]);
+    expect(bravo.calls.map((call) => call.credential)).toEqual([
+      bravo.secrets.get(`${bravo.planId}-reference`)!,
+    ]);
+  });
+
+  test('uses the request and arguments as they were when run was called', async () => {
+    const alpha = await installation('alpha');
+    const held = alpha.gate.at('credential', 1);
+    const request = alpha.request() as { model: string; tools: string[] };
+    const input = { prompt: 'hello' };
+    const result = alpha.module.run(request as WorkerConnectionRequest, input, alpha.context);
+    await held.entered;
+    request.model = 'model-two';
+    request.tools.push('shell');
+    input.prompt = 'changed';
+    held.release();
+
+    expect((await result).status).toBe('completed');
+    expect(alpha.calls[0]).toMatchObject({
+      model: 'model-one',
+      tools: ['search'],
+      input: { prompt: 'hello' },
+    });
+  });
+});
+
+describe('a request this machine does not permit', () => {
+  test.each([
+    ['another owner', (_: Installation, other: Installation) => ({ owner: other.request().owner })],
+    [
+      "another owner's reference",
+      (_: Installation, other: Installation) => ({ connection: other.request().connection }),
+    ],
+    ['another scope', (own: Installation) => ({ owner: { ...own.request().owner, scope: 'x' } })],
+    ['an old generation', () => ({ generation: 3 })],
+    ['a swapped model', () => ({ model: 'model-two' })],
+    ['a disabled tool', () => ({ tools: ['search', 'shell'] })],
+    ['a changed billing source', () => ({ billing: 'api-key' as const })],
+    ['an unhosted Activity', () => ({ activity: 'model.other' })],
+    ['a shell path as an Activity', () => ({ activity: '/bin/sh' })],
+    ['a script as an Activity', () => ({ activity: './deploy.sh' })],
+    ['a remote module as an Activity', () => ({ activity: 'https://example.test/activity.ts' })],
+    ['an inherited name as an Activity', () => ({ activity: 'constructor' })],
+    ['an unknown version', () => ({ version: 2 as 1 })],
+    ['an undeclared field', () => ({ command: 'rm' }) as object],
+  ])('is denied before anything is read: %s', async (_name, overrides) => {
+    const alpha = await installation('alpha');
+    const bravo = await installation('bravo');
+
+    const result = await alpha.run(overrides(alpha, bravo));
+
+    expect(result).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.credentialReads).toHaveLength(0);
+    expect(alpha.calls).toHaveLength(0);
+    expect(bravo.calls).toHaveLength(0);
+    expectNoSecret([alpha, bravo], [result, logs]);
+  });
+
+  test('is denied when the grant was made for an earlier owner', async () => {
+    const alpha = await installation('alpha');
+    alpha.state.grants = [{ ...alpha.planGrant, principal: 'principal-before' }];
+    expect(await alpha.run()).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.credentialReads).toHaveLength(0);
+  });
+
+  test('is denied when the Activity may not use that kind of connection', async () => {
+    const alpha = await installation('alpha');
+    const harness = createWorkerConnectionActivities({
+      activities: [{ ...alpha.activity, purpose: 'agent-harness' }],
+      enrollment: () => alpha.state.enrollment,
+      grants: () => alpha.state.grants,
+      connections: async () => [],
+      eligibility: () => alpha.policy,
+    });
+    const result = await harness.run(alpha.request(), {}, alpha.context);
+    expect(result).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.calls).toHaveLength(0);
+  });
+
+  test('keeps the Activity list it was made with', async () => {
+    const alpha = await installation('alpha');
+    const list = [alpha.activity];
+    const module = createWorkerConnectionActivities({
+      activities: list,
+      enrollment: () => alpha.state.enrollment,
+      grants: () => [{ ...alpha.planGrant, activities: ['model.generate', '/bin/sh'] }],
+      connections: async () => [],
+      eligibility: () => alpha.policy,
+    });
+    list.push({ ...alpha.activity, name: '/bin/sh' });
+
+    expect(module.activities).toEqual(['model.generate']);
+    const result = await module.run(alpha.request({ activity: '/bin/sh' }), {}, alpha.context);
+    expect(result).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.calls).toHaveLength(0);
+  });
+
+  test('is denied when its arguments cannot be copied', async () => {
+    const alpha = await installation('alpha');
+    expect(await alpha.run({}, { load: () => 'code' })).toEqual({
+      status: 'denied',
+      dispatched: false,
+    });
+    expect(alpha.credentialReads).toHaveLength(0);
+  });
+
+  test('reports reauthentication when the machine holds no credential', async () => {
+    const alpha = await installation('alpha');
+    alpha.secrets.clear();
+    expect(await alpha.run()).toEqual({ status: 'reauthentication', dispatched: false });
+    expect(alpha.calls).toHaveLength(0);
+  });
+
+  test('reports disconnected when the host cannot read its own state', async () => {
+    const alpha = await installation('alpha');
+    alpha.store.read = async () => {
+      throw new Error(alpha.secrets.get(`${alpha.planId}-reference`));
+    };
+    const result = await alpha.run();
+    expect(result).toEqual({ status: 'disconnected', dispatched: false });
+    expectNoSecret([alpha], [result, logs]);
+  });
+});
+
+type Change = readonly [
+  name: string,
+  apply: (machine: Installation) => void | Promise<void>,
+  before: 'denied' | 'disconnected',
+];
+
+const regrant = (machine: Installation, change: Partial<LocalConnectionGrant>): void => {
+  machine.state.grants = [{ ...machine.planGrant, ...change }, machine.keyGrant];
+};
+const reconnect = (machine: Installation, change: Partial<ModelConnection>): void => {
+  const record = machine.records.get(machine.planId)!;
+  machine.records.set(machine.planId, {
+    ...record,
+    connection: { ...record.connection, ...change },
+  });
+};
+
+const changes: readonly Change[] = [
+  ['the grant is removed', (machine) => void (machine.state.grants = []), 'denied'],
+  ['the connection revision moves', (machine) => reconnect(machine, { revision: 2 }), 'denied'],
+  [
+    'the connection bills another source',
+    // A host raises the revision with every change to a connection: the descriptor's own rule.
+    (machine) => reconnect(machine, { auth: 'api-key', billing: 'api-key', revision: 2 }),
+    'denied',
+  ],
+  [
+    'the grant bills another source',
+    (machine) => regrant(machine, { billing: 'api-key' }),
+    'denied',
+  ],
+  ['the model is no longer approved', (machine) => regrant(machine, { models: [] }), 'denied'],
+  ['the tool is disabled', (machine) => regrant(machine, { tools: [] }), 'denied'],
+  [
+    'the enrollment generation moves',
+    (machine) => void (machine.state.enrollment = { ...machine.enrollment!, generation: 5 }),
+    'denied',
+  ],
+  [
+    'the grant is repointed',
+    (machine) => regrant(machine, { connectionId: machine.keyId }),
+    'denied',
+  ],
+  [
+    'the Worker is revoked',
+    (machine) =>
+      void (machine.state.authority = { ok: false, outcome: 'revoked', reason: 'grant_revoked' }),
+    'denied',
+  ],
+  [
+    'the controller is not heard from',
+    (machine) =>
+      void (machine.state.authority = { ok: false, outcome: 'offline', reason: 'heartbeat_stale' }),
+    'disconnected',
+  ],
+  [
+    'the provider becomes unavailable',
+    (machine) => void (machine.state.available = false),
+    'disconnected',
+  ],
+];
+
+/** How many host connection reads a permitted call makes: the last one is just before the send. */
+async function connectionReadsBeforeSend(): Promise<number> {
+  const machine = await installation('alpha');
+  const before = machine.gate.counts.get('connection') ?? 0;
+  let atSend = 0;
+  machine.state.respond = async () => ({ text: 'counted' });
+  const send = machine.gate.at('provider', 1);
+  const result = machine.run();
+  await send.entered;
+  atSend = machine.gate.counts.get('connection')!;
+  send.release();
+  await result;
+  expect(atSend).toBeGreaterThan(before);
+  return atSend;
+}
+
+describe.each(changes)('when %s', (_name, apply, status) => {
+  const refusal = { status, dispatched: false } as const;
+
+  test('before the call, nothing is sent', async () => {
+    const alpha = await installation('alpha');
+    await apply(alpha);
+    expect(await alpha.run()).toEqual(refusal);
+    expect(alpha.calls).toHaveLength(0);
+  });
+
+  test.each([1, 2])('while credential read %i waits, nothing is sent', async (read) => {
+    const alpha = await installation('alpha');
+    const held = alpha.gate.at('credential', read);
+    const result = alpha.run();
+    await held.entered;
+    await apply(alpha);
+    held.release();
+    expect(await result).toEqual(refusal);
+    expect(alpha.calls).toHaveLength(0);
+  });
+
+  test('while the last read before the send waits, nothing is sent', async () => {
+    const last = await connectionReadsBeforeSend();
+    const alpha = await installation('alpha');
+    const held = alpha.gate.at('connection', last);
+    const result = alpha.run();
+    await held.entered;
+    await apply(alpha);
+    held.release();
+    expect(await result).toEqual(refusal);
+    expect(alpha.calls).toHaveLength(0);
+  });
+
+  test('after the send, a provider answer is the true outcome', async () => {
+    const alpha = await installation('alpha');
+    const held = alpha.gate.at('provider', 1);
+    const result = alpha.run();
+    await held.entered;
+    await apply(alpha);
+    held.release();
+    expect(await result).toMatchObject({ status: 'completed', dispatched: true });
+    expect(alpha.calls).toHaveLength(1);
+  });
+
+  test('after the send, a lost answer is ambiguous and never denied', async () => {
+    const alpha = await installation('alpha');
+    alpha.state.respond = async () => {
+      throw new Error(`socket closed after ${alpha.secrets.get(`${alpha.planId}-reference`)}`);
+    };
+    const held = alpha.gate.at('provider', 1);
+    const result = alpha.run();
+    await held.entered;
+    await apply(alpha);
+    held.release();
+    const outcome = await result;
+    expect(outcome).toEqual({ status: 'ambiguous', dispatched: true });
+    expect(alpha.calls).toHaveLength(1);
+    expectNoSecret([alpha], [outcome, [...alpha.store.entries], logs]);
+  });
+});
+
+describe('a sent request that fails', () => {
+  test.each([
+    ['reauthorize', 'reauthentication'],
+    ['account-changed', 'reauthentication'],
+    ['quota-exhausted', 'quota'],
+    ['operation-denied', 'ambiguous'],
+    ['transient', 'ambiguous'],
+    ['runtime-unavailable', 'ambiguous'],
+    ['uncertain-completion', 'ambiguous'],
+  ] satisfies [ProviderFailureCode, string][])(
+    'with %s reports %s, falls back to nothing and needs a new selection',
+    async (code, status) => {
+      const alpha = await installation('alpha');
+      alpha.state.respond = async () => {
+        const failure = new ProviderFailure(code);
+        failure.cause = new Error(alpha.secrets.get(`${alpha.planId}-reference`));
+        throw failure;
+      };
+
+      const first = await alpha.run();
+      expect(first).toEqual({ status, dispatched: true } as typeof first);
+      const second = await alpha.run();
+
+      expect(second).toEqual({ status: 'denied', dispatched: false });
+      expect(alpha.calls).toHaveLength(1);
+      // The API key was approved and selected, and was never read or sent.
+      expect(alpha.credentialReads).not.toContain(`${alpha.keyId}-reference`);
+      expectNoSecret([alpha], [first, second, [...alpha.store.entries], logs]);
+
+      // Only the person's new explicit selection re-arms the connection.
+      await alpha.policy.select(alpha.planId);
+      alpha.state.respond = async () => ({ text: 'again' });
+      expect((await alpha.run()).status).toBe('completed');
+    },
+  );
+
+  test.each([
+    ['plain', (secret: string) => secret],
+    ['base64', (secret: string) => Buffer.from(secret).toString('base64')],
+    ['hex', (secret: string) => Buffer.from(secret).toString('hex')],
+    ['URL-encoded', (secret: string) => encodeURIComponent(secret)],
+  ])('withholds an answer that echoes the credential (%s)', async (_name, encode) => {
+    const alpha = await installation('alpha');
+    alpha.state.respond = async (call) => ({ text: `you sent ${encode(call.credential)}` });
+    const result = await alpha.run();
+    expect(result).toEqual({ status: 'ambiguous', dispatched: true });
+    expectNoSecret([alpha], [result, logs]);
+  });
+
+  test('drops what the Activity did not declare and withholds another shape', async () => {
+    const alpha = await installation('alpha');
+    alpha.state.respond = async (call) => ({ text: 'ok', headers: { key: call.credential } });
+    expect(await alpha.run()).toEqual({
+      status: 'completed',
+      dispatched: true,
+      output: { text: 'ok' },
+    });
+    alpha.state.respond = async (call) => ({ headers: { key: call.credential } });
+    expect(await alpha.run()).toEqual({ status: 'ambiguous', dispatched: true });
+  });
+
+  test('is ambiguous when the attempt is aborted, and spends no selection', async () => {
+    const alpha = await installation('alpha');
+    alpha.state.respond = async (call) => {
+      call.signal.throwIfAborted();
+      return { text: 'ok' };
+    };
+    const held = alpha.gate.at('provider', 1);
+    const result = alpha.run();
+    await held.entered;
+    alpha.abort.abort();
+    held.release();
+    expect(await result).toEqual({ status: 'ambiguous', dispatched: true });
+    const again = new AbortController();
+    const next = await alpha.module.run(
+      alpha.request(),
+      {},
+      {
+        signal: again.signal,
+        currentAuthority: () => ({ ok: true }),
+      },
+    );
+    expect(next.status).toBe('completed');
+  });
+});
+
+describe('summaries', () => {
+  test('name only approved and eligible connections, with no credential read', async () => {
+    const alpha = await installation('alpha');
+    const bravo = await installation('bravo');
+    expect((await alpha.module.summaries()).map((summary) => summary.reference.id)).toEqual([
+      'plan-alpha',
+      'key-alpha',
+    ]);
+
+    reconnect(alpha, { revision: 2 });
+    alpha.state.grants = [...alpha.state.grants, bravo.planGrant];
+    const summaries = await alpha.module.summaries();
+
+    expect(summaries).toEqual([
+      {
+        reference: { scope: DISPLAY_NAME, id: 'key-alpha' },
+        provider: 'openai',
+        billing: 'api-key',
+        activities: ['model.generate'],
+        models: ['model-one'],
+        tools: ['search'],
+      },
+    ]);
+    expect(alpha.credentialReads).toHaveLength(0);
+    expectNoSecret([alpha, bravo], [summaries, logs]);
+  });
+
+  test('are empty on a machine that is not enrolled', async () => {
+    const alpha = await installation('alpha');
+    alpha.state.enrollment = undefined;
+    expect(await alpha.module.summaries()).toEqual([]);
+  });
+});

@@ -46,6 +46,16 @@ Known limits:
 
 Each heartbeat also revalidates the session, so `maximumHeartbeatMilliseconds` (30 seconds by default) caps the gap however long an interval the control plane assigns. Keep it below the binding's `revalidationWindowMilliseconds`.
 
+## Model connections
+
+`createWorkerConnectionActivities(ports)` decides whether this machine makes one provider request for the controller, over the shared connection registry and [host eligibility](../host-eligibility). The Activities are code the host passes in, listed once: no name or path that arrives later becomes one. An engine adapter's `start` passes its own context to `run(request, input, context)`.
+
+The request (`version: 1`) claims an Activity, owner (`principal`, `scope`), enrollment `generation`, opaque `connection` reference, `billing` source, `model` and `tools`. The machine checks each against its enrollment and its user's approval (`grants()`), so a request grants nothing. `enrollment()`, `grants()`, an Activity's `available()` and `context.currentAuthority()` answer at once. They are read again after the last admission, and the credential goes to `send` in the same turn. The connection record and billing selection are read asynchronously by the shared eligibility, whose last read compares the revision and selection, so a host must raise a connection's revision with every change to it.
+
+`run` never throws, retries or uses another connection. It answers `completed`, `denied`, `disconnected`, `reauthentication`, `quota` or `ambiguous`, and `dispatched` says whether the provider may have the request. A sent request is never `denied`. A failure the provider answered, or a lost answer, spends every billing selection that existed, so the person selects again before the next call. A revocation that lands after the send does not change what the provider did: the answer is still reported.
+
+`summaries()` lists the approved connections this machine would call now, without reading a credential.
+
 ## The stored record
 
 One record, under `worker-host:enrollment`, is a persisted format with `version: 1`. It holds no secret, only opaque references. A record from a newer version, or one that is not the canonical encoding, is refused by every operation and never overwritten. Every write is conditional on the exact bytes that were read, and a reference is written before its secret, so an interrupted operation leaves its secret named. A writer whose put or following write fails deletes the secret unless the record still names it. A reference leaves the record only in a later operation than the one that discarded it; if another host sweeps a reference while its put is still running and that writer then stops before it can clean up, the secret is left unnamed.
