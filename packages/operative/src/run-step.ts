@@ -167,6 +167,8 @@ export interface StepDeps {
    * step goes through it, never a real global directly.
    */
   readonly runtime: RuntimeServices;
+  /** The clock the times a person reads are stamped on; `runtime.clock` when absent (COR-3319). */
+  readonly displayClock?: RunOptions['displayClock'];
   readonly agentName: string | undefined;
   /** Prices each request's usage into `RunState.cost`; `undefined` accumulates no cost. */
   readonly costEstimation: RunOptions['costEstimation'];

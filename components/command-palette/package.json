@@ -35,12 +35,15 @@
     "@lostgradient/command-menu": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/kbd": "workspace:*",
+    "@lostgradient/spinner": "workspace:*",
+    "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },
   "devDependencies": {
     "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
+    "@playwright/test": "catalog:",
     "@testing-library/svelte": "catalog:",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",

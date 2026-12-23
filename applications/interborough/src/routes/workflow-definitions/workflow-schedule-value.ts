@@ -8,6 +8,8 @@
  */
 import type { ScheduleValue } from '@lostgradient/cinder';
 
+import { storableInterval } from '~/src/lib/storable-schedule.ts';
+
 import type { ScheduleFields } from './workflow-builder-model.ts';
 
 /** A five-field cron expression, as the file format writes one. */
@@ -33,9 +35,9 @@ export function scheduleValueOf(trigger: {
   return { every: { unit: interval[2] === 'h' ? 'hours' : 'minutes', count }, timeZone };
 }
 
-/** What the file writes for a cadence the builder emitted: a cron with its zone, or an interval with none. */
+/** What the file writes for a cadence the builder emitted: a cron with its zone, or an interval with none. Throws for a repeat the file format has no words for. */
 export function scheduleFieldsOf(value: ScheduleValue): ScheduleFields {
   if ('cron' in value) return { spec: value.cron, timezone: value.timeZone };
-  const unit = value.every.unit === 'hours' ? 'h' : 'm';
-  return { spec: `${String(value.every.count)}${unit}`, timezone: null };
+  const { count, unit } = storableInterval(value);
+  return { spec: `${String(count)}${unit === 'hours' ? 'h' : 'm'}`, timezone: null };
 }

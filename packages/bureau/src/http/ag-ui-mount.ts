@@ -220,7 +220,7 @@ function notFound(resource: string, identifier: string): Response {
 
 /** The clock a message a person sends through `bureau` is stamped on, when the Bureau names one. */
 function stampedOn(bureau: AgUiBureau): (() => string) | undefined {
-  const clock = bureau.runtimeServices?.clock;
+  const clock = bureau.displayClock ?? bureau.runtimeServices?.clock;
   return clock === undefined ? undefined : () => clock.nowISO();
 }
 
@@ -285,7 +285,7 @@ export function createAgUiMount(
     keepAliveMs: options.keepAliveIntervalMs ?? DEFAULT_AG_UI_KEEP_ALIVE_INTERVAL_MS,
     liveFeeds,
   };
-  const now = (): number => runtime.clock.now();
+  const now = (): number => (bureau.displayClock ?? runtime.clock).now();
   let resumeRun: ReturnType<typeof createResume> | undefined;
 
   /** A door refusal: a one-event stream. */
@@ -369,7 +369,7 @@ export function createAgUiMount(
           return true;
         }
       }
-      return holdsPendingApproval(metadata, runId, runtime.clock.now());
+      return holdsPendingApproval(metadata, runId, now());
     } catch {
       return false;
     }

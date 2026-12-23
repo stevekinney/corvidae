@@ -80,6 +80,7 @@ export function createMaintenance<D extends AgentDefinitions>(
   const {
     options,
     runtimeServices,
+    shownClock,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -877,7 +878,8 @@ export function createMaintenance<D extends AgentDefinitions>(
     const window = currentSettings()['retention.chats'];
     if (window === undefined || window === 'forever' || !runtime.sessionStore) return 0;
     try {
-      const cutoff = runtimeServices.clock.now() - window.olderThan;
+      // Compared with `updatedAt`, here and under the deletion's lease, so on the clock that wrote it.
+      const cutoff = shownClock.now() - window.olderThan;
       const oldest = await peers.listSessions({
         origin: 'chat',
         sortBy: 'updatedAt',
