@@ -312,7 +312,11 @@ function rewriteModules(code: string, source: string): string {
     const resolved = specifier.startsWith('.')
       ? Bun.resolveSync(specifier, dirname(source))
       : privateEntries.get(specifier);
-    if (resolved !== undefined) {
+    if (library === 'backchannel' && resolved?.endsWith('.json')) {
+      // A fixture ships as itself, at its workspace path, from the copy list below.
+      const path = relative(dirname(releasePath(source)), relative(workspace, resolved));
+      target = path.startsWith('../') ? path : './' + path;
+    } else if (resolved !== undefined) {
       pending.add(resolved);
       // A Svelte component ships as itself; every other module ships as JavaScript.
       const path =
@@ -601,6 +605,8 @@ if (library === 'velveteen') {
         'semantic-event-outcomes-v1.json',
         'semantic-events-v2.json',
         'worker-pairing-v1.json',
+        'budget-transition-vectors-v1.json',
+        'accounting-extension-vectors-v1.json',
       ]) {
         await copyFile(join(workspace, fixtures, name), join(stage, fixtures, name));
       }

@@ -84,6 +84,8 @@ export const releaseEntries = {
     './semantic-events-v2': backchannel.exports['./semantic-events-v2'],
     './worker-contracts': backchannel.exports['./worker-contracts'],
     './worker-testing': backchannel.exports['./worker-testing'],
+    './accounting': backchannel.exports['./accounting'],
+    './accounting-testing': backchannel.exports['./accounting-testing'],
   },
   // `./provider` is a Svelte component with a hand-written declaration, so the manifest's
   // condition object stays as it is.
