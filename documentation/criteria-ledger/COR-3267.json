@@ -1,19 +1,19 @@
 {
   "issue": "COR-3267",
   "branch": "steve/cor-3267-worker-connect",
-  "checkedAt": "4846638c923ab2428fc46f832262c34c435e20f5",
+  "checkedAt": "eb0b7f62f5acce41a55ff9ae54137ea82741b29a",
   "briefVersion": "f0d310aca5c2",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "worker-connect.integration.test.ts (two temporary homes, two distinct synthetic credentials: a connection survives a new process and neither home selects the other's account) and connection-commands.test.ts (each refused profile starts no sign-in, reads no key, makes no network call and advertises nothing); worker-pair and worker-connect process tests 26 pass"
+      "evidence": "worker-connect.integration.test.ts (two temporary homes, two distinct synthetic credentials: a connection survives a new process and neither home selects the other's account) and connection-commands.test.ts (each refused profile starts no sign-in, reads no key, makes no network call and advertises nothing)"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; a sign-in past its deadline never succeeds at any durable write; not_connected, reauthorize_required, quota_exhausted, provider_unavailable and ineligible each call no other connection; unsaved, unanswered and interrupted renewals never lead to a confirmed revocation"
+      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; not_connected, reauthorize_required, quota_exhausted, provider_unavailable and ineligible each call no other connection; sixteen scenarios interrupted at each record write and token or revocation request never end in a confirmed revocation while an unreported token is live"
     },
     {
       "id": "AC3",
