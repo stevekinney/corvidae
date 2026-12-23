@@ -494,6 +494,8 @@
     "theme-switch": "theme-switch",
     "time-field": "time-field",
     "timeline": "timeline",
+    "title-defaults": "core",
+    "title-settings": "core",
     "toast-region": "core",
     "toggle": "toggle",
     "token-computation": "core",
