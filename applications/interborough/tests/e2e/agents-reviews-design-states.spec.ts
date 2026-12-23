@@ -344,15 +344,15 @@ test('draining routes lets a slower answer finish after a quicker one', async ({
   }
 });
 
-for (const { route, line } of [
-  { route: '/reviews', line: '.ib-review-row__from' },
-  { route: '/hooks', line: '.ib-hooks__line' },
+for (const { path, line } of [
+  { path: '/reviews', line: '.ib-review-row__from' },
+  { path: '/hooks', line: '.ib-hooks__line' },
 ] as const) {
-  test(`${route} keeps each fact after the first in one piece where its line wraps`, async ({
+  test(`${path} keeps each fact after the first in one piece where its line wraps`, async ({
     page,
   }) => {
     await resizeAndSettle(page, { width: 768, height: 900 });
-    await page.goto(`${E2E_SHOWCASE_URL}${route}`);
+    await page.goto(`${E2E_SHOWCASE_URL}${path}`);
     await expect(page.locator(line).first()).toBeVisible();
     const read = await page.locator(line).evaluateAll((lines) => {
       const linesOf = (element: Element): number => {
