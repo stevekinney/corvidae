@@ -97,10 +97,19 @@ for (const presentation of ['grid', 'list'] as const) {
     const root = page.getByTestId(presentation);
     await expect(titles(page, presentation).linked.locator('a')).toHaveAttribute('href', '#cinder');
     const entries = root.locator('.cinder-feature-list__links > li > a');
-    await expect(entries).toHaveCount(6);
-    await expect(entries.nth(0)).toHaveAttribute('href', '#github');
-    await expect(entries.nth(5)).toHaveAttribute('href', '#examples');
+    expect(
+      await entries.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+    ).toEqual(['#github', '#npm', '#writing', '#documentation', '#changelog', '#examples']);
     await expect(entries.nth(0)).toHaveAccessibleName('GitHub about Cinder');
+  });
+
+  test(`${presentation}: the links sit in a row, a space-4 apart`, async ({ page }) => {
+    await open(page, 1280);
+    const items = page.getByTestId(presentation).locator('.cinder-feature-list__links > li');
+    const first = await items.nth(0).boundingBox();
+    const second = await items.nth(1).boundingBox();
+    expect(second!.y).toBeCloseTo(first!.y, 0);
+    expect(second!.x - (first!.x + first!.width)).toBeCloseTo(16, 0);
   });
 
   test(`${presentation}: six links cause no sideways scroll at 320px`, async ({ page }) => {

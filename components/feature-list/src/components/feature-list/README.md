@@ -59,7 +59,7 @@ With `titleHref`, the title is a link, named by the title, that reads as the hea
 
 ## Title settings
 
-Set these CSS custom properties on the list, or on an ancestor, to change the titles. Unset, they look as they always have.
+Set these CSS custom properties on the list, or on an ancestor, to change the titles. Unset, they look as they always have, except that a word too long for its item wraps instead of running out of it.
 
 - `--cinder-feature-list-title-font-family`: the font, `inherit` by default, so the list's sans font. Only the title reads it.
 - `--cinder-feature-list-title-font-size`: the size, `var(--cinder-text-lg)` by default. A `cqi` in your value resolves against the list's width.
