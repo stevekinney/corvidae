@@ -1,0 +1,29 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-chart-annotations {
+    pointer-events: none;
+  }
+
+  /* Heavier than a gridline and named in words, so it is told apart from a series without colour. */
+  .cinder-chart-annotations__reference-line {
+    stroke: var(--_cinder-chart-muted, currentColor);
+    stroke-width: 1.5;
+  }
+
+  /* A diamond, where a data point is a circle. The outline holds it against any series colour. */
+  .cinder-chart-annotations__marker {
+    stroke: var(--_cinder-chart-foreground, currentColor);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+
+  .cinder-chart-annotations__label {
+    fill: var(--_cinder-chart-foreground, currentColor);
+    font-size: var(--cinder-text-xs);
+    /* A halo in the surface colour, so a label stays legible where a line runs under it. */
+    stroke: var(--cinder-surface);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+}

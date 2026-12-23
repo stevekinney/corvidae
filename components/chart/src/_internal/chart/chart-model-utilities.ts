@@ -9,6 +9,7 @@ import type {
   ChartXValue,
   ResolvedChartTheme,
 } from '../../components/chart.types.ts';
+import type { ChartAnnotationRow, PlacedMarker, PlacedReferenceLine } from './chart-annotations.ts';
 
 export const chartPalette = [
   'var(--cinder-chart-series-1)',
@@ -139,6 +140,15 @@ export type ChartSceneModel<TTableRow extends ChartTableRow = ChartTableRow> = {
   empty: boolean;
 };
 
+export type ChartXPosition = { value: NormalizedXValue; x: number; index: number };
+
+export type ChartAnnotations = {
+  referenceLines: PlacedReferenceLine[];
+  markers: PlacedMarker[];
+  rows: ChartAnnotationRow[];
+  warnings: string[];
+};
+
 /**
  * An x-axis tick paired with its already-scaled pixel position. Charts render
  * labels at the model-provided `x` so labels and points stay aligned for
@@ -165,6 +175,18 @@ export type CartesianChartModel = ChartSceneModel<CartesianChartTableRow> & {
   /** Targets sorted by `x` (binary-search precondition for nearestTarget). */
   yDomain: [number, number];
   theme: ResolvedChartTheme;
+  /** Whether an axis has a caller's limit, so marks are clipped to the plot. */
+  clipped: boolean;
+  /** Data points in the visible series, including any clipped out of the plot. */
+  dataPointCount: number;
+  /** Every point of each visible series, by series id and x key, before decimation. */
+  seriesPoints: ReadonlyMap<string, ReadonlyMap<string, PlacedPoint>>;
+  /** The x values of the visible series that are on the plot, in drawing order. */
+  xPositions: ChartXPosition[];
+  /** The kind of the x values, and every x key any series holds. */
+  xKind: NormalizedXValue['kind'] | undefined;
+  xKeys: ReadonlySet<string>;
+  annotations: ChartAnnotations;
   marks: Array<{ seriesId: string; descriptors: ChartMark[] }>;
 };
 
@@ -181,6 +203,8 @@ export type BarChartModel = ChartSceneModel<BarChartTableRow> & {
   bars: import('../../components/chart.types.ts').BarChartPlacedBar[];
   valueDomain: [number, number];
   theme: ResolvedChartTheme;
+  clipped: boolean;
+  annotations: ChartAnnotations;
 };
 
 export function assertValidChartNumber(

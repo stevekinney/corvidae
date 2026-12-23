@@ -1,0 +1,16 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-chart-end-labels {
+    pointer-events: none;
+  }
+
+  .cinder-chart-end-labels__leader {
+    fill: none;
+    stroke-width: 1.25;
+  }
+
+  .cinder-chart-end-labels__label {
+    fill: var(--_cinder-chart-foreground, currentColor);
+    font-size: var(--cinder-text-xs);
+  }
+}

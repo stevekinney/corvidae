@@ -23,7 +23,64 @@ export type ChartAxisConfiguration = {
   label?: string;
   tickCount?: number;
   format?: ChartTickFormatter;
+  /**
+   * Lower limit of a numeric axis, used exactly: it is not rounded to a tick. Data below it is
+   * clipped to the plot. Setting it on a date or category axis throws.
+   */
+  minimum?: number;
+  /** Upper limit of a numeric axis, used exactly. Data above it is clipped to the plot. */
+  maximum?: number;
 };
+
+export type ChartLineStyle = 'solid' | 'dashed' | 'dotted';
+
+export type ChartReferenceLine = {
+  /** The drawn axis the value belongs to, so on horizontal bars the value axis is `x`. */
+  axis: 'x' | 'y';
+  /**
+   * Where the line sits: a number on a value or numeric axis, a date or ISO 8601 string on a date
+   * axis, or a category on a category axis.
+   */
+  value: ChartXValue;
+  label: string;
+  lineStyle: 'solid' | 'dashed';
+};
+
+export type ChartMarker = {
+  seriesId: string;
+  x: ChartXValue;
+  label: string;
+};
+
+export type ChartInteractionMode = 'point' | 'scrub';
+
+export type ChartScrubEntry = {
+  seriesId: string;
+  label: string;
+  /** The formatted value, or `No value` when the series has none at this x. */
+  valueText: string;
+  color: string;
+};
+
+export type ChartScrubReadout = {
+  xLabel: string;
+  entries: ChartScrubEntry[];
+};
+
+/** A `tooltip` snippet receives one point in `point` mode and every series in `scrub` mode. */
+export type ChartInteractionProps =
+  | {
+      /** How the plot is explored. `point` (default) gives every point its own tab stop. */
+      interactionMode?: 'point';
+      /** Opt-in visual tooltip. Pass a snippet to replace the default visual content. */
+      tooltip?: boolean | Snippet<[ChartTarget]>;
+    }
+  | {
+      /** `scrub` makes the whole plot one slider that reads every series at the current x. */
+      interactionMode: 'scrub';
+      /** Opt-in visual tooltip. Pass a snippet to replace the default visual content. */
+      tooltip?: boolean | Snippet<[ChartScrubReadout]>;
+    };
 
 export type ChartXAxisConfiguration = ChartAxisConfiguration & {
   /** Tick-label rotation in degrees. Default `0`. */
@@ -40,6 +97,8 @@ export type ChartCartesianSeries = {
   label: string;
   data: ChartPoint[];
   color?: string;
+  /** Stroke style of the series line. Wins over the chart's automatic pattern. */
+  lineStyle?: ChartLineStyle;
   valueFormatter?: ChartValueFormatter;
 };
 
@@ -161,6 +220,8 @@ export type ChartSharedProps<TSeries = ChartCartesianSeries, TPoint = PlacedPoin
   tooltip?: boolean | Snippet<[ChartTarget]>;
   /** Per-series renderer override. The chart retains scales, guides, focus, and data-table semantics. */
   mark?: Snippet<[ChartMarkContext<TSeries, TPoint>]>;
+  /** Lines at fixed values or x positions, listed in the data table with their labels. */
+  referenceLines?: ChartReferenceLine[];
   /** Custom class applied to the root element. */
   class?: string;
   empty?: Snippet;
@@ -188,12 +249,16 @@ export type ChartJsonValue = string | number | null;
 export type ChartAxisSchemaConfiguration = {
   label?: string;
   tickCount?: number;
+  minimum?: number;
+  maximum?: number;
 };
 
 /** @schemaObject */
 export type ChartXAxisSchemaConfiguration = {
   label?: string;
   tickCount?: number;
+  minimum?: number;
+  maximum?: number;
   tickLabelRotation?: number;
 };
 
@@ -210,6 +275,21 @@ export type ChartThemeSchema = {
 export type ChartSchemaPoint = {
   x: ChartJsonXValue;
   y?: number | null;
+};
+
+/** @schemaObject */
+export type ChartReferenceLineSchema = {
+  axis: 'x' | 'y';
+  value: ChartJsonXValue;
+  label: string;
+  lineStyle: 'solid' | 'dashed';
+};
+
+/** @schemaObject */
+export type ChartMarkerSchema = {
+  seriesId: string;
+  x: ChartJsonXValue;
+  label: string;
 };
 
 /** @schemaObject */

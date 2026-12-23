@@ -38,6 +38,8 @@ export type ChartGeometryOptions = {
    * to the edge of its container.
    */
   endMargin?: number | undefined;
+  /** Least inline-end margin, for labels drawn past the end of the plot. */
+  minimumEndMargin?: number | undefined;
 };
 
 export function createChartGeometry(
@@ -105,7 +107,8 @@ export function createChartGeometry(
           CHART_OUTER_PADDING + xTickHeight + CHART_GUIDE_GAP + xAxisTitleHeight,
         )
       : CHART_OUTER_PADDING;
-  const marginRight = options.endMargin ?? endpointRightMargin;
+  const marginRight =
+    options.endMargin ?? Math.max(endpointRightMargin, options.minimumEndMargin ?? 0);
   const marginBottom =
     options.xTickPosition === 'top'
       ? CHART_OUTER_PADDING

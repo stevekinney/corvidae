@@ -42,6 +42,8 @@ BarChart uses SVG, with guide margins derived from the rendered category labels,
 
 The focus-aware visual tooltip is on by default; set `tooltip={false}` to draw your own readout, or pass a `Snippet<[ChartTarget]>` for custom content. Pass `mark` to replace each series' bars while retaining the chart's scales, guides, focus targets, and semantic data table. Use `maximumInteractivePoints` to bound keyboard focus targets for large category sets.
 
+Pass `referenceLines` (each `{ axis, value, label, lineStyle }`) to name a value or a category; `x` and `y` name the drawn axes, so on horizontal bars the value axis is `x`. Set `minimum` or `maximum` on the value axis to fix its range: bars are cut at the plot's edge and their table rows stay.
+
 ## Props
 
 <!-- generated:props:start -->

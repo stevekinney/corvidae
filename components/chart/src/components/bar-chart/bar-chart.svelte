@@ -4,9 +4,12 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { PLOT_CLIP_BLEED } from '../../_internal/chart/chart-axis-range.ts';
   import {
     assertValidNonNegativeInteger,
     chartPaletteColor,
+    chartResourceId,
     createBarModel,
     dataTableClass,
     formatNumericValue,
@@ -19,6 +22,7 @@
     createBarFocusRingGeometry,
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
+  import ChartAnnotations from '../_internal/chart-annotations.svelte';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
@@ -46,6 +50,7 @@
     theme,
     tooltip = true,
     mark,
+    referenceLines,
     class: customClassName,
     empty,
     loadingContent,
@@ -97,8 +102,15 @@
       measureText,
       measurementElement: rootElement,
       measurementVersion,
+      referenceLines,
     }),
   );
+  const clipId = $derived(model.clipped ? chartResourceId(rootId, 'clip', 'plot') : undefined);
+  const warnings = $derived(loading || model.empty ? '' : model.annotations.warnings.join('\n'));
+  $effect(() => {
+    if (!warnings) return;
+    for (const warning of warnings.split('\n')) devWarn(`[cinder/bar-chart] ${warning}`);
+  });
   const barsBySeriesId = $derived.by(() => {
     const groupedBars = new Map<string, typeof model.bars>();
     for (const bar of model.bars) {
@@ -278,13 +290,25 @@
           {/if}
           <!-- Series-specific rendering: rectangular bars. -->
           {#if mark}
+            {#if clipId}
+              <clipPath id={clipId}>
+                <rect
+                  x={-PLOT_CLIP_BLEED}
+                  y={-PLOT_CLIP_BLEED}
+                  width={model.geometry.plotWidth + PLOT_CLIP_BLEED * 2}
+                  height={model.geometry.plotHeight + PLOT_CLIP_BLEED * 2}
+                />
+              </clipPath>
+            {/if}
             {#each series as item (item.id)}
               {#if !hiddenSeriesIds.includes(item.id)}
-                {@render mark({
-                  series: item,
-                  points: barsBySeriesId.get(item.id) ?? [],
-                  geometry: model.geometry,
-                })}
+                <g clip-path={clipId ? `url(#${clipId})` : undefined}>
+                  {@render mark({
+                    series: item,
+                    points: barsBySeriesId.get(item.id) ?? [],
+                    geometry: model.geometry,
+                  })}
+                </g>
               {/if}
             {/each}
           {:else}
@@ -361,6 +385,9 @@
                 aria-hidden="true"
               />
             {/if}
+          {/if}
+          {#if model.annotations.referenceLines.length > 0}
+            <ChartAnnotations annotations={model.annotations} geometry={model.geometry} />
           {/if}
           {#if model.targets.length > 0}
             <rect
@@ -447,13 +474,21 @@
     <ChartDataTable
       caption={dataTableCaption ?? label}
       headers={['Category', 'Series', 'Value']}
-      rows={model.tableRows.flatMap((row) =>
-        row.values.map((value) => ({
-          id: JSON.stringify([row.categoryKey, value.seriesId]),
-          header: row.categoryLabel,
-          cells: [value.seriesLabel, value.valueLabel],
+      rows={[
+        ...model.tableRows.flatMap((row) =>
+          row.values.map((value) => ({
+            id: JSON.stringify([row.categoryKey, value.seriesId]),
+            header: row.categoryLabel,
+            cells: [value.seriesLabel, value.valueLabel],
+          })),
+        ),
+        ...model.annotations.rows.map((row) => ({
+          id: row.id,
+          // The middle column names a series, so a line's category joins its name instead.
+          header: row.xLabel ? `${row.header} at ${row.xLabel}` : row.header,
+          cells: ['', row.valueLabel],
         })),
-      )}
+      ]}
       visibilityClass={dataTableClass(dataTableVisibility)}
       describedBy={guidanceId}
     />
