@@ -105,6 +105,14 @@
     .cinder-checkbox-row {
       --_cinder-checkbox-hit: 2.75rem;
     }
+
+    /* A labelled row keeps its full 44px in layout. With the margins above it overlapped the next
+       control, which then took a tap near the row's lower edge (COR-3446). The row and the label
+       still share a first baseline, so the box stays beside the first line. A bare box keeps the
+       compact layout, because its table cell or list row owns the space around it. */
+    .cinder-checkbox-field:has(> .cinder-form-field__label) > .cinder-checkbox-row {
+      margin-block: 0;
+    }
   }
 
   .cinder-checkbox {
