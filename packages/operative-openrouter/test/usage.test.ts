@@ -129,6 +129,24 @@ describe('usage', () => {
     expect(estimate.totalCost).toBe(100);
   });
 
+  // `estimateCost` costs a cache token with no rate at 0. Whether a write should fall back to the
+  // prompt rate is open: this states what a price with no write rate gives today.
+  it('estimates a write at nothing when the price names no write rate', () => {
+    const usage = buildOpenRouterUsage({
+      prompt_tokens: 100,
+      completion_tokens: 0,
+      prompt_tokens_details: { cache_write_tokens: 40 },
+    });
+
+    const estimate = estimateCost(usage, MODEL, {
+      customPricing: {
+        [MODEL]: { promptCostPerMillionTokens: 1_000_000, completionCostPerMillionTokens: 0 },
+      },
+    });
+
+    expect(estimate).toMatchObject({ promptCost: 60, cacheWriteCost: 0, totalCost: 60 });
+  });
+
   it('exports the whole prompt as input, each token once', async () => {
     const observations: SemanticExecutionObservation[] = [];
     const exporter = createSemanticEventExporter({
