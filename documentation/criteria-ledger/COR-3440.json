@@ -1,7 +1,7 @@
 {
   "issue": "COR-3440",
   "branch": "steve/cor-3440-openrouter-zdr",
-  "checkedAt": "1f218d9b07881092675b9e584c39b53a6ecb6cfd",
+  "checkedAt": "c5ca0c4d70c77292cf15044a96e2006203069e33",
   "briefVersion": "7c0e02356d2f",
   "status": "BLOCKED",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC-5",
       "status": "met-on-branch",
-      "evidence": "lint and typecheck exit 0; test and test:slow exit 0 on a disposable Sprite at 1f218d9b07 (bun 1.4.4)"
+      "evidence": "lint, typecheck and test exit 0 at this head; test:slow exit 0 on a disposable Sprite at 1f218d9b07 (bun 1.4.4), before the model ID change"
     },
     {
       "id": "AC-6",
