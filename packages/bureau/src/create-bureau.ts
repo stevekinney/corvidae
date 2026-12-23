@@ -91,7 +91,7 @@ import {
   type CreateAgentCatalogOptions,
   type AgentEditorRead,
 } from './agent-catalog';
-import { createIsAgentWithheld } from './agent-withheld';
+import { createIsAgentWithheld, planUnlessWithheld } from './agent-withheld';
 import { rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
@@ -674,12 +674,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       {
         runAgent: async (runId) => runAttribution.get(runId)?.agentName,
         agentDetail: (id) => agentCatalog.detail(id),
-        ...(options.hiddenModelsOfOwner === undefined
-          ? {}
-          : {
-              isWithheld: async (runId: string, agentName: string) =>
-                (await isAgentWithheld?.(await runOwner(runId), agentName)) === true,
-            }),
+        isWithheld: async (runId: string, agentName: string) =>
+          (await isAgentWithheld?.(await runOwner(runId), agentName)) === true,
       },
     ),
     ...createChildRunTools({
@@ -1699,10 +1695,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
   });
   // COR-3235: asked by every lookup made for a person; it reads the catalog when asked.
-  const isAgentWithheld =
-    options.hiddenModelsOfOwner === undefined
-      ? undefined
-      : createIsAgentWithheld(options.hiddenModelsOfOwner, (hides) => agentCatalog.withheld(hides));
+  const isAgentWithheld = createIsAgentWithheld(options.hiddenModelsOfOwner, (hides) =>
+    agentCatalog.withheld(hides),
+  );
   const core: BureauCore<D> = {
     isAgentWithheld,
     definitionEditors,
@@ -5127,11 +5122,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     resolveParent: resolveChildParent,
     isKnownRun,
-    planChild: async (agentName, parentRunId) =>
-      isAgentWithheld !== undefined &&
-      (await isAgentWithheld(await runOwner(parentRunId), agentName))
-        ? undefined
-        : planChildRun(agentName),
+    planChild: (agentName, parentRunId) =>
+      planUnlessWithheld(
+        isAgentWithheld,
+        () => runOwner(parentRunId),
+        agentName,
+        () => planChildRun(agentName),
+      ),
     startChild: startChildRun,
     getEngine: () => runtime.durable?.engine,
     cancelDurable: cancelDurableRun,
@@ -5205,10 +5202,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     runtimeServices,
     host: goalWorkflowHost,
     getDurable: () => runtime.durable,
-    planAgent: async (agentName, principal) =>
-      isAgentWithheld !== undefined && (await isAgentWithheld(principal, agentName))
-        ? undefined
-        : planChildRun(agentName),
+    planAgent: (agentName, principal) =>
+      planUnlessWithheld(
+        isAgentWithheld,
+        () => principal,
+        agentName,
+        () => planChildRun(agentName),
+      ),
     recordContributors: async (goalRunId, principal) =>
       runContributors.beginGoal(
         goalRunId,

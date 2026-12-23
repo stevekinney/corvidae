@@ -25,7 +25,7 @@ function keptPeople(
 ): readonly string[] | undefined {
   const kept = metadata?.[SHAPED_BY_METADATA_KEY];
   return Array.isArray(kept) && kept.every((person) => typeof person === 'string')
-    ? (kept as string[])
+    ? kept
     : undefined;
 }
 

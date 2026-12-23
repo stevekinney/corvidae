@@ -13,7 +13,10 @@ describe('noting a run started by hand', () => {
     const during = await notingPressedRun(
       (runId) => noted.push(runId),
       async () => {
-        afterwards = answered.promise.then(next);
+        afterwards = (async () => {
+          await answered.promise;
+          return next();
+        })();
         return next();
       },
     );

@@ -3,6 +3,7 @@
  * a turn, a child run or a model's search for agents, and is found by the same for anyone else.
  */
 import { createAgent, withBackendDescriptors } from '@lostgradient/operative';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -53,11 +54,11 @@ describe('an agent on a model a person is refused', () => {
     const { bureau } = await open();
 
     for (const agent of ['filed', 'coded']) {
-      await expect(bureau.tasks.start(agent, 'Go.', { principal: 'bob' })).rejects.toThrow(
-        `Unknown agent "${agent}"`,
-      );
+      const refused = await rejectionOf(bureau.tasks.start(agent, 'Go.', { principal: 'bob' }));
+      expect(refused).toMatchObject({ message: `Unknown agent "${agent}"` });
       const run = await bureau.tasks.start(agent, 'Go.', { principal: 'alice' });
-      expect((await run.result()).finishReason).not.toBe('error');
+      const result = await run.result();
+      expect(result.finishReason).not.toBe('error');
     }
   });
 

@@ -39,8 +39,12 @@ it('keeps a goal in flight from an agent the person changing it is refused', asy
     const request = goalRequest({ principal: 'bob' });
     await bureau.goals.create(request);
     const answers: string[] = [];
-    for (const agentName of ['planned', 'absent']) {
-      await pollUntil(async () => (await bureau.goals.get('g1'))?.active?.kind === 'attempt');
+    // The second name is of no agent, which the type of a name does not allow.
+    for (const agentName of ['planned', 'absent' as 'planned'] as const) {
+      await pollUntil(async () => {
+        const goal = await bureau.goals.get('g1');
+        return goal?.active?.kind === 'attempt';
+      });
       for (;;) {
         const { revision } = (await bureau.goals.get('g1'))!;
         const outcome = await bureau.goals.update('g1', {
