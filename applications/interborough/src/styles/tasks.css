@@ -340,7 +340,9 @@
 @media (width < 640px) {
   /* The engine's stack is flat text on the card, not a box inside the card. */
   .ib-run-explanation .ib-run-failure-explanation__stack {
-    /* Every line fits, so nothing scrolls: a frame's closing bracket hangs into the last character. */
+    /* The box reaches one character into the card's padding, where a frame's closing bracket hangs.
+       The lines keep the card's full text width, and nothing scrolls. */
+    margin-inline-end: -1ch;
     padding-inline: 0 1ch;
     border: 0;
     border-radius: 0;
