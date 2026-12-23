@@ -3,7 +3,9 @@
  * while the store fails and revocations are refused. Each revocation a sign-in or renewal sends is
  * judged as it is sent: none may name a token of the sign-in saved at that moment. At the end every
  * live token the record does not hold has a report of its own. A process that exits holding an
- * unsaved renewal is not covered: each makes one more call first.
+ * unsaved renewal is not covered: each makes one more call first. An issuer that hands one token to
+ * two code exchanges has limits the README states, so with one only what they leave out is judged:
+ * a token the sign-in found saved, and that has left the record since, is not saved again.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -17,6 +19,9 @@ import { createChatgptSignIn } from './index.ts';
 import { createMemoryCredentialStore } from './testing.ts';
 import type { CredentialRecord, CredentialStore, FetchImplementation } from './types.ts';
 
+/** How many schedules each case runs, numbered from one. */
+const seeds = 25;
+
 interface Faults {
   /** A save that throws and saved nothing. */
   fail?: boolean;
@@ -24,9 +29,25 @@ interface Faults {
   lands?: boolean;
   unreadable?: boolean;
   signOut?: boolean;
-  /** An issuer that may answer a code exchange with the saved token. */
+  /**
+   * An issuer that may answer a code exchange with the first sign-in's token, wherever that token
+   * has got to since, when the sign-in found it saved before its exchange.
+   */
   reissued?: boolean;
+  /**
+   * One process signs in, a second signs in, and the first renews what it then finds. Which steps
+   * come first is still the schedule's.
+   */
+  overtaken?: boolean;
 }
+
+type Happening =
+  | 'a read failed'
+  | 'a renewal went unsaved'
+  | 'a renewal went unsaved during a sign-in save'
+  | 'the first token was issued again after it left the record';
+
+const savedAgain = 'saved the first token again after it had left the record';
 
 /** A repeatable source of numbers in [0, 1). */
 function seeded(seed: number): () => number {
@@ -67,7 +88,7 @@ afterAll(() => {
   for (const spy of watched) spy.mockRestore();
 });
 
-/** Runs one schedule and returns everything it did wrong. */
+/** Runs one schedule and returns everything it did wrong, and what it went through. */
 async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults: Faults) {
   const random = seeded(seed);
   const start = Date.UTC(2026, 11, 12);
@@ -76,6 +97,9 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
   const issuer = await createFakeIssuer({ now, revocationEnds });
   const inner = createMemoryCredentialStore();
   const broken: string[] = [];
+  const happened = new Set<Happening>();
+  /** The sign-in saves that have not returned. */
+  let returning = 0;
 
   // Every store and network step waits here, and the pump lets one go at a time, in any order.
   const waiting: (() => void)[] = [];
@@ -99,18 +123,50 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
   const store: CredentialStore = {
     async read(key) {
       await gate();
-      if (account(key) && happens(faults.unreadable, 0.12)) throw new Error('unreadable');
+      if (account(key) && happens(faults.unreadable, 0.12)) {
+        happened.add('a read failed');
+        throw new Error('unreadable');
+      }
       const value = await inner.read(key);
-      await gate();
+      const signIn = signingIn.getStore();
+      if (account(key) && signIn !== undefined && !signIn.exchanged)
+        signIn.foundFirst =
+          (value?.value as CredentialRecord | undefined)?.tokens?.refreshToken === initialToken;
+      // A read, too, is now and then slow to return.
+      for (let step = account(key) && ordered && random() < 0.15 ? 30 : 1; step > 0; step -= 1)
+        await gate();
       return value;
     },
     async write(key, value, expectedRevision) {
       await gate();
-      if (account(key) && happens(faults.fail, 0.15)) throw new Error('not saved');
+      const record = account(key) ? (value as CredentialRecord) : undefined;
+      const stored = record && (await inner.read(key));
+      const before = stored?.value as CredentialRecord | undefined;
+      const renewal = record !== undefined && record.idToken === before?.idToken;
+      // Overtaken, a renewal mostly cannot be saved and a sign-in always can.
+      const failing = faults.overtaken === true ? renewal : faults.fail;
+      if (account(key) && happens(failing, faults.overtaken === true ? 0.8 : 0.15)) {
+        if (renewal) happened.add('a renewal went unsaved');
+        if (renewal && returning > 0) happened.add('a renewal went unsaved during a sign-in save');
+        throw new Error('not saved');
+      }
       const lands = account(key) && happens(faults.lands, 0.15);
+      const signInSave = record !== undefined && !renewal && record.tokens !== null;
       const written = await inner.write(key, value, expectedRevision);
-      // A committed save is slow to return: a renewal of what it saved has time to run.
-      for (let step = 0; step < (account(key) ? 8 : 1); step += 1) await gate();
+      if (
+        signInSave &&
+        written.ok &&
+        record.tokens?.refreshToken === initialToken &&
+        before !== undefined &&
+        before.tokens?.refreshToken !== initialToken
+      )
+        broken.push(savedAgain);
+      // A committed save is slow to return, now and then very: others sign in and renew meanwhile.
+      const often = faults.overtaken === true ? 0.6 : 0.2;
+      const slow = !account(key) ? 1 : ordered && random() < often ? 60 : 8;
+      if (signInSave) returning += 1;
+      for (let step = 0; step < slow; step += 1) await gate();
+      if (signInSave) returning -= 1;
       if (lands) throw new Error('saved, then lost');
       return written;
     },
@@ -119,6 +175,9 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
   };
 
   let clientId = '';
+  let initialToken: string | undefined;
+  /** For each sign-in: whether its last read before the code exchange found the first token saved. */
+  const signingIn = new AsyncLocalStorage<{ exchanged: boolean; foundFirst: boolean }>();
   const savedToken = async () => {
     const stored = await inner.read(clientId);
     return (stored?.value as CredentialRecord | undefined)?.tokens?.refreshToken;
@@ -170,32 +229,47 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
   ({ clientId } = await first.complete(issuer.authorize(initial.authorizationUrl)));
   issuer.state.onRevocation = () =>
     ordered && random() < 0.3 ? new Response('', { status: 503 }) : undefined;
+  initialToken = await savedToken();
   issuer.state.onToken = async (form) => {
     issuer.state.exchangedRefreshToken = undefined;
-    if (form.get('grant_type') !== 'authorization_code' || faults.reissued !== true) return;
-    const saved = random() < 0.3 ? await savedToken() : undefined;
-    if (saved !== undefined && issuer.liveRefreshTokens().includes(saved))
-      issuer.state.exchangedRefreshToken = saved;
+    const signIn = signingIn.getStore();
+    if (form.get('grant_type') !== 'authorization_code' || signIn === undefined) return;
+    signIn.exchanged = true;
+    if (faults.reissued !== true || !signIn.foundFirst || random() >= 0.5) return;
+    if ((await savedToken()) !== initialToken)
+      happened.add('the first token was issued again after it left the record');
+    issuer.state.exchangedRefreshToken = initialToken;
     return undefined;
   };
   ordered = true;
 
   const running: Promise<unknown>[] = [];
-  const count = 2 + Math.floor(random() * 3);
+  // Overtaken: which process does what is fixed, under 0.55 a sign-in and over it a renewal.
+  const fixed: [number, number][] | undefined =
+    faults.overtaken === true
+      ? [
+          [0, 0],
+          [1, 0],
+          [0, 0.6],
+        ]
+      : undefined;
+  const count = fixed?.length ?? 2 + Math.floor(random() * 3);
   for (let index = 0; index < count; index += 1) {
-    const signIn = processes[Math.floor(random() * 2)] ?? first;
-    const roll = random();
+    const signIn = processes[fixed?.[index]?.[0] ?? Math.floor(random() * 2)] ?? first;
+    const roll = fixed?.[index]?.[1] ?? random();
     if (roll < 0.55) {
       const subject = random() < 0.2 ? 'someone-else' : `subject-${clientId}`;
       running.push(
-        (async () => {
-          const begun = await signIn.begin({ redirectPort, clientId });
-          await signIn.complete(issuer.authorize(begun.authorizationUrl, { subject }));
-        })().catch(() => undefined),
+        signingIn
+          .run({ exchanged: false, foundFirst: false }, async () => {
+            const begun = await signIn.begin({ redirectPort, clientId });
+            await signIn.complete(issuer.authorize(begun.authorizationUrl, { subject }));
+          })
+          .catch(() => undefined),
       );
     } else if (roll < 0.85 || faults.signOut !== true) {
       // Time passes some steps in, which may be after a sign-in of this run saved.
-      const later = Math.floor(random() * 24);
+      const later = Math.floor(random() * (faults.overtaken === true ? 60 : 24));
       running.push(
         (async () => {
           for (let step = 0; step <= later; step += 1) await gate();
@@ -220,7 +294,7 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
         ),
       );
     }
-    if (random() < 0.4) await Promise.all(running);
+    if (fixed === undefined && random() < 0.4) await Promise.all(running);
   }
   await Promise.all(running);
   await waitUntil(() => waiting.length === 0 && cryptography.pending === 0);
@@ -250,38 +324,56 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
     .liveRefreshTokens()
     .filter((token) => token !== saved && !toldBySignOut.has(token) && !dropped.has(token));
   if (refused.length + unsent.length > reports) broken.push('left a token live and unreported');
-  return broken;
+  return { broken, happened };
 }
-const sent = 'sent a token of the saved sign-in';
-const ended = 'ended the saved token';
 
-// The fewest seeds that fail when a guard the schedules are for is taken out. A change to the order
-// of the package's reads and writes moves every schedule, so sweep a few hundred seeds again then.
+// Each case runs a range of seeds, so that a shifted read moves what happens to another seed of the
+// range instead of leaving the case passing for nothing, and says what the range must go through.
 describe('random schedules over two processes', () => {
-  test.each<[string, number, 'grant' | 'token', Faults]>([
+  test.each<[string, 'grant' | 'token', Faults, Happening]>([
     [
       'reads that fail, and saves: a failed read sends nothing and is reported',
-      19,
       'grant',
       { unreadable: true, fail: true },
+      'a read failed',
     ],
     [
-      'saves that fail, saved or not: a held renewal of the saved sign-in is left',
-      398,
+      'saves that fail, saved or not, with sign-outs',
       'grant',
-      { fail: true, lands: true },
+      { fail: true, lands: true, signOut: true },
+      'a renewal went unsaved',
     ],
-    ['a reissued token: one the saved sign-in held is not sent', 18, 'token', { reissued: true }],
-  ])('%s (seed %i)', async (_name, seed, revocationEnds, faults) => {
-    expect(await schedule(seed, revocationEnds, faults)).toEqual([]);
-  });
-
-  // The accepted limits, each only with an issuer that hands one token to two code exchanges.
-  test.each<[string, number, 'grant' | 'token', string[]]>([
-    ['saved between the two reads', 2654, 'grant', [sent, ended]],
-    ['back under a new identity token a late renewal takes for another', 339, 'token', [sent]],
-    ['already spent by a renewal not yet saved', 13, 'grant', [sent, ended]],
-  ])('accepted: a token %s (seed %i)', async (_name, seed, revocationEnds, broken) => {
-    expect(await schedule(seed, revocationEnds, { reissued: true })).toEqual(broken);
+    // With a reissuing issuer the README's limits stand, so only what it rules out is judged.
+    [
+      'a reissued token: one that had left the record is not saved again',
+      'token',
+      { reissued: true },
+      'the first token was issued again after it left the record',
+    ],
+    [
+      'a sign-in overtaken while its save returns',
+      'grant',
+      { overtaken: true },
+      'a renewal went unsaved during a sign-in save',
+    ],
+    [
+      'a sign-in overtaken while its lost save is read back',
+      'grant',
+      { overtaken: true, lands: true },
+      'a renewal went unsaved during a sign-in save',
+    ],
+  ])('%s', async (_name, revocationEnds, faults, happening) => {
+    const broken: string[] = [];
+    let happened = false;
+    for (let seed = 1; seed <= seeds; seed += 1) {
+      const result = await schedule(seed, revocationEnds, faults);
+      const judged = faults.reissued
+        ? result.broken.filter((each) => each === savedAgain)
+        : result.broken;
+      broken.push(...judged.map((each) => `seed ${seed}: ${each}`));
+      happened ||= result.happened.has(happening);
+    }
+    expect(broken).toEqual([]);
+    expect(happened).toBe(true);
   });
 });

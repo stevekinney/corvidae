@@ -592,7 +592,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         true,
       );
     const shared = issued.before?.has(tokens.refreshToken);
-    dropReplaced(clientId, tokens.refreshToken, existing, shared, record.idToken);
+    dropReplaced(clientId, tokens.refreshToken, existing, shared);
     try {
       await updateHost((current) => {
         if (current.unclaimedClientId !== clientId) return undefined;
@@ -776,11 +776,12 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     return 'not_confirmed';
   }
 
-  // What follows sends the tokens nothing keeps. A token is sent only after a read shows that no
-  // saved record holds it and that the saved sign-in does not descend from it: an issuer may end
-  // every token of a sign-in with any one of them. A read that fails, or a record that cannot be
-  // parsed, proves nothing: the token is not sent, and is reported as not confirmed. Tokens are
-  // compared, never revisions, and a record's `idToken` names its sign-in, which renewals keep.
+  // What follows sends the tokens nothing keeps. A token is sent only when a read, or the write that
+  // replaced its record, shows that no saved record holds it and that the saved sign-in does not
+  // descend from it: an issuer may end every token of a sign-in with any one of them. A read that
+  // fails, or a record that cannot be parsed, proves nothing: the token is not sent, and is reported
+  // as not confirmed. Tokens are compared, never revisions, and a record's `idToken` names its
+  // sign-in, which renewals keep.
 
   function noteDropped(clientId: string, outcome: RevocationOutcome): void {
     droppedOutcomes.set(clientId, combine(droppedOutcomes.get(clientId), outcome));
@@ -854,8 +855,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   }
 
   /**
-   * After a sign-in's record is saved: the tokens of the sign-ins before it. `savedIdToken` names the
-   * sign-in the record holds now. They are sent only when `shared` is `false`. `true` says the issuer
+   * After the record `existing` was replaced: the tokens of its sign-in, which include a renewal of
+   * it held unsaved. A held renewal of any other sign-in is left for the next call to save or settle.
+   * They are sent only when `shared` is `false`. `true` says the issuer
    * handed back a token the saved sign-in already held, so they may belong to the one now saved;
    * `undefined` says the read before the exchange failed.
    */
@@ -864,11 +866,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     kept: string,
     existing: Stored | undefined,
     shared: boolean | undefined,
-    savedIdToken: string | undefined,
   ): void {
-    // A renewal of the saved sign-in may be held by now: its token is that sign-in's live one.
     const pending = unsaved.get(clientId);
-    const held = pending?.record.idToken === savedIdToken ? undefined : pending;
+    const held = pending?.record.idToken === existing?.record?.idToken ? pending : undefined;
     if (held !== undefined) unsaved.delete(clientId);
     // What an unreadable record held is replaced too, and nothing can send it.
     if (existing !== undefined && existing.record === undefined) leave(clientId);
@@ -903,12 +903,12 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     const current = read.record;
     const shared = before?.has(refreshToken);
     if (current?.idToken === record.idToken)
-      return dropReplaced(clientId, refreshToken, existing, shared, record.idToken);
+      return dropReplaced(clientId, refreshToken, existing, shared);
     dropIssued(clientId, refreshToken, before, current);
     // Another sign-in's record: this one may have been saved first, and replaced what was there.
     if (existing !== undefined && existing.record?.idToken !== current?.idToken) {
       const kept = current?.tokens?.refreshToken ?? refreshToken;
-      dropReplaced(clientId, kept, existing, shared, current?.idToken);
+      dropReplaced(clientId, kept, existing, shared);
     }
   }
 
