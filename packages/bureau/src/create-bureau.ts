@@ -5829,6 +5829,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     // Read before the first await: a string, which nothing can change.
     contributorsOf: (runId) => runContributors.contributorsOf(runId),
+    markContributorsUnknown: (runId) => runContributors.markUnknown(runId),
     editorOf: async (reference) => {
       switch (reference.kind) {
         case 'agent':

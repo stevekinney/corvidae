@@ -321,6 +321,12 @@ export interface RunContributorStore {
     options?: { readonly existingOnly?: boolean },
   ): Promise<void>;
   /**
+   * Leaves run `runId` not fully known, whether or not it has a record yet. Unlike every other
+   * write here it rejects when storage refuses it: its caller holds a change back until the record
+   * says so.
+   */
+  markUnknown(runId: string): Promise<void>;
+  /**
    * The people `actor` adds by changing a run that is already going: `undefined`, so not fully
    * known, for one that names nobody in particular.
    */
@@ -579,6 +585,8 @@ export function createRunContributorStore(
       const added = people === undefined || people instanceof Promise ? people : [...people];
       return writing(runId, async () => add(keyOf(runId), await added, existingOnly));
     },
+    // A first write still under way reads what this leaves, and keeps it, so nothing is waited for.
+    markUnknown: (runId) => add(keyOf(runId), undefined),
     async joinGoal(goalRunId, people) {
       const added = people === undefined ? undefined : [...people];
       const key = goalKeyOf(goalRunId);
