@@ -1,9 +1,9 @@
 {
   "issue": "COR-3462_COR-3466",
   "branch": "steve/cinder-native-forms-and-links",
-  "checkedAt": "5ecc2a0cad896dc825dd8f36ecb3fabc1dbf329b",
+  "checkedAt": "b9760c63a8ec57ebd3012ec1ab072368eff480c5",
   "briefVersion": "ce907ebc4ecd",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "COR-3462 AC1",
@@ -12,8 +12,8 @@
     },
     {
       "id": "COR-3462 AC2",
-      "status": "not-met",
-      "evidence": "needs CI: submit is not prevented in newsletter-signup.test.ts (exit 0); the native post in a browser, unhydrated and hydrated, is in unhydrated-own-forms.playwright.ts, not run"
+      "status": "met-on-branch",
+      "evidence": "newsletter-signup.test.ts: submit is not prevented; unhydrated-own-forms.playwright.ts posts natively, unhydrated and hydrated: passed in Targeted checks run 51391967518 at 567efd1b40"
     },
     {
       "id": "COR-3462 AC3",
@@ -22,8 +22,8 @@
     },
     {
       "id": "COR-3462 AC4",
-      "status": "not-met",
-      "evidence": "needs CI: server render shows form, name and submit button, grouped-list.test.ts exit 0; operability unhydrated is in the browser spec, not run"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-own-forms.playwright.ts uses the server-rendered add row: passed in Targeted checks run 51391967518 at 567efd1b40"
     },
     {
       "id": "COR-3462 AC5",
@@ -32,13 +32,13 @@
     },
     {
       "id": "COR-3462 AC6",
-      "status": "not-met",
-      "evidence": "needs CI: unhydrated-own-forms.playwright.ts intercepts and reads back both posts; type-checked, not run"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-own-forms.playwright.ts reads back both posts: passed in Targeted checks run 51391967518 at 567efd1b40"
     },
     {
       "id": "COR-3462 AC7",
-      "status": "not-met",
-      "evidence": "needs CI: spec covers JavaScript off and on; not run, and its failure on main is reasoned, not observed"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-own-forms.playwright.ts, JavaScript off and on: passed in Targeted checks run 51391967518 at 567efd1b40; run 51379946058 ran the specs on main without the component changes: 13 tests failed for the missing behavior before the job limit, all 6 form tests among them"
     },
     {
       "id": "COR-3466 AC1",
@@ -62,13 +62,13 @@
     },
     {
       "id": "COR-3466 AC5",
-      "status": "not-met",
-      "evidence": "needs CI: no handler prevents a click (unit test, exit 0); navigation and the new tab are in unhydrated-pagination.playwright.ts, not run"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-pagination.playwright.ts navigates and opens a new tab: passed in Targeted checks run 51391967518 at 567efd1b40; the new-tab test passed 300 of 300 repeats on a Sprite"
     },
     {
       "id": "COR-3466 AC6",
       "status": "met-on-branch",
-      "evidence": "pagination.types.test.ts, one rejected literal per combination; package typecheck passed at head"
+      "evidence": "pagination.types.test.ts, one rejected literal per combination, and the optionality and type of each button-mode prop; package typecheck passed"
     },
     {
       "id": "COR-3466 AC7",
@@ -82,8 +82,8 @@
     },
     {
       "id": "COR-3466 AC9",
-      "status": "not-met",
-      "evidence": "needs CI: spec covers JavaScript off and on; not run, and its failure on main is reasoned, not observed"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-pagination.playwright.ts, JavaScript off and on: passed in Targeted checks run 51391967518 at 567efd1b40; run 51379946058 ran the specs on main without the component changes: 13 tests failed for the missing behavior before the job limit, 7 pagination tests among them"
     }
   ]
 }
