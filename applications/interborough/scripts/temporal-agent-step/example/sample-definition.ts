@@ -1,20 +1,25 @@
 import type { CreateAgentOptions } from '@lostgradient/operative';
-import { createTool, createToolbox } from 'armorer';
+import { createTool, createToolbox, type ToolboxOptions } from 'armorer';
 import { z } from 'zod';
 
 /** A deterministic example model and tool. The production Worker supplies its own definition. */
-export function sampleDefinition(value: string, onStore?: () => void): CreateAgentOptions {
+export function sampleDefinition(
+  value: string,
+  onStore?: () => void,
+  approvalPolicy?: ToolboxOptions['approvalPolicy'],
+): CreateAgentOptions {
   const store = createTool({
     name: 'store_fixture',
     description: 'Store the synthetic fixture value.',
     input: z.object({ value: z.string() }),
+    metadata: { mutates: true },
     execute: async ({ value: storedValue }) => {
       onStore?.();
       return `stored:${storedValue}`;
     },
   });
   return {
-    toolbox: createToolbox([store]),
+    toolbox: createToolbox([store], approvalPolicy === undefined ? {} : { approvalPolicy }),
     generate: async ({ conversation }) => {
       const result = conversation.getMessages().find((message) => message.role === 'tool-result');
       if (result === undefined) {
