@@ -466,7 +466,8 @@ export function selectLines(
 ): Set<number> {
   const selected = new Set<number>();
   for (const range of ranges) {
-    const [start, end] = typeof range === 'number' ? [range, range] : range;
+    // A JavaScript caller can hand over `null` or an object, which is ignored like any bad range.
+    const [start = Number.NaN, end = Number.NaN] = Array.isArray(range) ? range : [range, range];
     const valid =
       Number.isInteger(start) &&
       Number.isInteger(end) &&

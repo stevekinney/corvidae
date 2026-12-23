@@ -117,6 +117,15 @@ describe('markCodeLines over Shiki output', () => {
   });
 });
 
+test('selectLines ignores a range that is not a number or a pair, and does not throw', () => {
+  const ignored: unknown[] = [];
+  // What a JavaScript caller can pass despite the types.
+  const ranges = JSON.parse('[null, {}, [1], "2", 2]') as number[];
+
+  expect([...selectLines(ranges, 3, (range) => ignored.push(range))]).toEqual([2]);
+  expect(ignored).toEqual([null, {}, [1], '2']);
+});
+
 describe('readThemeColors', () => {
   test('reads the pair a single theme writes inline', () => {
     expect(readThemeColors(highlight('a'))).toEqual({
