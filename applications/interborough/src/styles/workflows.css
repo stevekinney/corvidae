@@ -389,6 +389,10 @@
   column-gap: var(--cinder-space-3);
 }
 
+.weft-workflows-table__link-id {
+  display: none;
+}
+
 .weft-workflows-table__status-origin,
 .weft-workflows-table__status-note {
   display: none;
@@ -409,6 +413,7 @@
     min-inline-size: 5.25rem;
   }
 
+  .weft-workflows-table__link-id,
   .weft-workflows-table__status-origin,
   .weft-workflows-table__status-step {
     display: inline;

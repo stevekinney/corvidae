@@ -433,6 +433,13 @@ test.describe('the sample world', () => {
           .locator('a.weft-workflows-table__run-link');
         await expect(runLink).toBeVisible();
 
+        if (width === 375) {
+          // Many runs share a name, and a phone's row draws no identifier, so each link says its own.
+          const links = await table.getByRole('row').getByRole('link').all();
+          const names = await Promise.all(links.map((link) => link.innerText()));
+          expect(new Set(names).size).toBe(names.length);
+        }
+
         const scroller = main.locator('.cinder-table-scroll');
         expect(
           await scroller.evaluate((element) => element.scrollWidth <= element.clientWidth),

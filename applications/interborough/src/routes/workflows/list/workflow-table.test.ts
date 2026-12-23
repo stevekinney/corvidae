@@ -31,7 +31,8 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
   test('names the workflow in words, or leads with when each run started when every row is one workflow', () => {
     const { container, rerender } = render(WorkflowTable, { props: { rows: [summary()] } });
     const link = () => container.querySelector<HTMLElement>('.weft-workflows-table__run-link');
-    expect(link()?.textContent).toBe('Order processing');
+    // The hidden identifier tells apart the links of a stacked list, where many runs share a name.
+    expect(link()?.textContent).toBe(`Order processing, ${summary().id}`);
     expect(link()?.title).toBe('order-processing');
     void rerender({ rows: [summary()], oneType: true });
     flushSync();
@@ -98,7 +99,7 @@ describe('WorkflowTable', () => {
 
     expect(getByText('Failed')).not.toBeNull();
     // The name leads the row and links to the run; the identifier is shown whole, never cut.
-    expect(getByRole('link', { name: 'Payment failing' })).not.toBeNull();
+    expect(getByRole('link', { name: /^Payment failing\s*, wf_/ })).not.toBeNull();
     expect(getByText('wf_4a9f1234567890abcdef2c10')).not.toBeNull();
     expect(container.textContent).not.toContain('…');
   });
@@ -195,7 +196,7 @@ describe('WorkflowTable', () => {
         typeCell.querySelector('.weft-workflows-table__tags') as Node,
       ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(typeCell.querySelector('a')?.textContent).toBe('Payments');
+    expect(typeCell.querySelector('a')?.textContent).toMatch(/^Payments, /);
   });
 
   test('renders agent-run provenance as a human link and hides its technical tag', () => {
