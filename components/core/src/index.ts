@@ -705,6 +705,7 @@ export type {
   ImageFit,
   ImageProps,
   ImageSize,
+  ImageSource,
 } from '@lostgradient/image/components/image/index.ts';
 
 export { default as Input } from '@lostgradient/input/components/input/index.ts';

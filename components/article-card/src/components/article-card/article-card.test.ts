@@ -121,6 +121,23 @@ describe('ArticleCard regions', () => {
     expect(required(container, 'article').hasAttribute('data-cinder-media')).toBe(true);
   });
 
+  test('the image forwards its sources, srcset and sizes', () => {
+    const { container } = render(ArticleCard, {
+      title: 'x',
+      image: {
+        src: '/cover.jpg',
+        alt: 'A cover',
+        sources: [{ srcset: '/cover.avif', type: 'image/avif' }],
+        srcset: '/cover.jpg 1x, /cover@2x.jpg 2x',
+        sizes: '50vw',
+      },
+    });
+    expect(required(container, 'picture source').getAttribute('srcset')).toBe('/cover.avif');
+    const image = required(container, '.cinder-article-card__media picture img');
+    expect(image.getAttribute('srcset')).toBe('/cover.jpg 1x, /cover@2x.jpg 2x');
+    expect(image.getAttribute('sizes')).toBe('50vw');
+  });
+
   test('the category is a badge with its text', () => {
     const { container } = render(ArticleCard, { title: 'x', category: 'Engineering' });
     expect(required(container, '.cinder-badge').textContent?.trim()).toBe('Engineering');

@@ -9,6 +9,9 @@
 
 ## 0.39.0
 
+- `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
+- `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
+- `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
 - A named subpath import such as `import { Button } from '@lostgradient/cinder/button'` keeps its component's styles in a production build. Vite drops a stylesheet that only the subpath's entry imports, so each component file now imports its own.
 - The base stylesheet, Table's and Button's are much smaller. Themed tokens are declared once instead of three times, and a light section nested in a dark one, or the reverse, now resolves every token for its own theme.
 - The base stylesheet no longer carries the styles only Cinder's components use, such as input frames and option rows. Each component brings what it needs. `_control-item.css` is gone.

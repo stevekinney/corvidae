@@ -86,6 +86,9 @@
           alt={media.alt}
           {...media.width === undefined ? {} : { width: media.width }}
           {...media.height === undefined ? {} : { height: media.height }}
+          {...media.sources === undefined ? {} : { sources: media.sources }}
+          {...media.srcset === undefined ? {} : { srcset: media.srcset }}
+          {...media.sizes === undefined ? {} : { sizes: media.sizes }}
           ratio={resolvedLayout === 'featured' ? '3 / 2' : '16 / 9'}
           fit="cover"
         />

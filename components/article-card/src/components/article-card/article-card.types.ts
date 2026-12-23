@@ -1,5 +1,7 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
+import type { ImageSource } from '@lostgradient/image/components/image/image.types.ts';
+
 /** The picture at the top, or inline start, of an article card. */
 export type ArticleCardImage = {
   /** Image source URL. */
@@ -10,6 +12,12 @@ export type ArticleCardImage = {
   width?: number;
   /** Native pixel height, so the browser can reserve space before the image loads. */
   height?: number;
+  /** Alternative formats or crops, drawn as a `<picture>`, as `Image` takes them. */
+  sources?: ImageSource[];
+  /** Candidate URLs of the image with width or density descriptors. */
+  srcset?: string;
+  /** Slot widths for a `srcset` with width descriptors. */
+  sizes?: string;
 };
 
 /** The person who wrote a post. */
