@@ -109,12 +109,15 @@ export async function sharedWorkspace() {
   const planAgent: { host?: Host } = {};
   /** The run of each call the `either` agent was asked for, in order. */
   const answeredRuns: string[] = [];
+  /** Every line the host logged or warned. */
+  const logged: string[] = [];
   const host = await startHost({
     environment: { INTERBOROUGH_HOME: home },
     port: 0,
     buildDirectory,
     workspaceId,
-    log: () => undefined,
+    log: (message) => logged.push(message),
+    warn: (message) => logged.push(message),
     chatgptPlan: {
       issuerFetch: issuer.fetch,
       planBaseURL: `http://127.0.0.1:${planEndpoint.port}/v1`,
@@ -229,6 +232,8 @@ export async function sharedWorkspace() {
   const responses = () => requests.filter((path) => path.endsWith('/responses')).length;
   return {
     host,
+    home,
+    logged,
     issuer,
     requests,
     sent,
