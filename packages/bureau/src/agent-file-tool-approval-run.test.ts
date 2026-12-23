@@ -196,6 +196,30 @@ describe('approvals on a file agent’s runs', () => {
     expect(pendingOf(harness.bureau, task.id)).toHaveLength(0);
   });
 
+  it('signs an approval on the display clock the Bureau judges its expiry by (COR-3319)', async () => {
+    // Years ahead of real time, so an approval signed on that would read as long expired.
+    const now = Date.parse('2040-01-01T00:00:00.000Z');
+    const plan = { current: { tool: 'issue-refund' as const, orderId: 'A1' } };
+    const harness = await start({
+      plan,
+      secret: 'file-agent-secret',
+      overrides: {
+        displayClock: { now: () => now, nowISO: () => new Date(now).toISOString() },
+      },
+    });
+    await harness.put('helper.md', agentFileText({ model: KNOWN_MODEL, tools: '[issue-refund]' }));
+    await harness.bureau.agents.refresh();
+    const task = await harness.bureau.tasks.start('helper', 'Go.', { principal: ALICE });
+    await task.result();
+    const [review] = pendingOf(harness.bureau, task.id);
+    if (review?.kind !== 'tool-approval') throw new Error('Expected a tool approval.');
+    expect(review.requestedAt).toBe(now);
+    expect(review.approval.approvalBinding?.expiresAt).toBe(now + 5 * 60_000);
+
+    await harness.bureau.reviews.resolve({ id: review.id, decision: 'approve', principal: BOB });
+    expect(executed).toEqual(['issue-refund:A1']);
+  });
+
   it('can only deny an approval when the Bureau has no agentApprovalSecret', async () => {
     const plan = { current: { tool: 'issue-refund' as const, orderId: 'A1' } };
     const harness = await start({ plan });

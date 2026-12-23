@@ -385,6 +385,12 @@ export interface BureauGoalUpdateRequest<TName extends string = string> {
   readonly maximumAttempts?: number | undefined;
   /** The principal making the change; a goal it does not own answers `not-found`. Omitted is a trusted, internal call. */
   readonly principal?: string | undefined;
+  /**
+   * COR-3422 — who is making the change, when the call is trusted and names no `principal`. It is
+   * recorded among the people who shaped the goal's later attempts and authorizes nothing. A change
+   * nobody can name leaves those attempts not fully known.
+   */
+  readonly editedBy?: string | undefined;
 }
 
 /** Why `update()` refused a request. Nothing was written. */

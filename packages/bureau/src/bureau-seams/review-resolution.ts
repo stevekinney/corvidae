@@ -241,6 +241,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
   const {
     assetServiceHolder,
     runtimeServices,
+    shownClock,
     store,
     runtime,
     diagnose,
@@ -268,6 +269,8 @@ export function createReviewResolution<D extends AgentDefinitions>(
 
   function listPendingReviews(): SessionPendingReview[] {
     const now = runtimeServices.clock.now();
+    // The clock a binding's expiry was signed on.
+    const expiryNow = shownClock.now();
     const reviews: SessionPendingReview[] = [];
     const { runs } = store.getState();
 
@@ -294,7 +297,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
           // `expiresAt` is excluded here with no write — `sweepExpiredReviews`
           // performs the write that transitions it to `'expired'`. An
           // unsigned approval (no `approvalBinding`) never expires this way.
-          if (approval.approvalBinding !== undefined && approval.approvalBinding.expiresAt <= now) {
+          if (
+            approval.approvalBinding !== undefined &&
+            approval.approvalBinding.expiresAt <= expiryNow
+          ) {
             continue;
           }
           const requestedAt = stepCompletedTimestamps[stepIndex] ?? now;
@@ -385,7 +391,10 @@ export function createReviewResolution<D extends AgentDefinitions>(
         if (!reviewId.startsWith(`approval:${runId}:`)) continue;
         if (resolvedReviewIds.has(reviewId) || invalidApprovalReviewIds.has(reviewId)) continue;
         if (reviews.some((review) => review.id === reviewId)) continue;
-        if (approval.approvalBinding !== undefined && approval.approvalBinding.expiresAt <= now) {
+        if (
+          approval.approvalBinding !== undefined &&
+          approval.approvalBinding.expiresAt <= expiryNow
+        ) {
           continue;
         }
         // COR-1596: each approval of a fire that continues is listed at its own time.
@@ -523,7 +532,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
     const callId = review.approval.callId;
     const refusal = input.decision === 'reject' ? 'Tool call rejected' : 'Tool call denied';
     const message = input.reason === undefined ? refusal : `${refusal}: ${input.reason}`;
-    const decidedAtISO = runtimeServices.clock.nowISO();
+    const decidedAtISO = shownClock.nowISO();
     const asked = reviewed ? undefined : askedOf(review);
     const outcome =
       input.decision === 'approve'
@@ -1464,7 +1473,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
             reviewedRecoveryForDecision(review, reviewed, policy, input, claimRequest),
           );
           actionStarted = true;
-          const approvedCallStartedAt = runtimeServices.clock.nowISO();
+          const approvedCallStartedAt = shownClock.nowISO();
           result = await approvalToolbox.resumeApproval(
             { ...approval, approvalToken: approval.approvalToken },
             {
@@ -1483,7 +1492,7 @@ export function createReviewResolution<D extends AgentDefinitions>(
           );
           approvalRunTimes.set(review.id, {
             startedAt: approvedCallStartedAt,
-            endedAt: runtimeServices.clock.nowISO(),
+            endedAt: shownClock.nowISO(),
           });
 
           // `resumeApproval` re-runs the tool's `beforeExecute` policy from

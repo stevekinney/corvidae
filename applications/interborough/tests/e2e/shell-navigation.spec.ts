@@ -108,6 +108,33 @@ test('a late Chat list cannot supersede a shortcut to Reviews', async ({ page })
   }
 });
 
+// The panes of Reviews measure their container as they mount, so the outlet's padding must be the
+// new page's by then. Reduced motion transitions every property of an element that does not opt out,
+// which held Chat's zero padding for a frame (COR-3319). The width is changed and read in one task,
+// so no frame can end that transition before it is seen.
+test('the outlet takes the padding of a list page at once when it leaves Chat', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(new URL('/chats', E2E_SHOWCASE_URL).href);
+  await expect(page.getByRole('region', { name: 'Open chat' })).toBeVisible();
+  const outlet = page.locator('main.weft-shell-outlet');
+  await expect(outlet).toHaveAttribute('data-width', 'panes');
+  const padding = await outlet.evaluate((element: HTMLElement) => {
+    const style = getComputedStyle(element);
+    const chat = style.paddingInlineEnd;
+    element.dataset['width'] = 'content';
+    const atOnce = style.paddingInlineEnd;
+    for (const animation of element.getAnimations()) animation.finish();
+    const settled = style.paddingInlineEnd;
+    element.dataset['width'] = 'panes';
+    return { chat, atOnce, settled };
+  });
+  expect(padding.chat).toBe('0px');
+  expect(Number.parseFloat(padding.settled)).toBeGreaterThan(0);
+  expect(padding.atOnce).toBe(padding.settled);
+});
+
 test('? opens the map of every shortcut, with ListDetail’s J and K', async ({ page }) => {
   await page.goto('/agents');
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();

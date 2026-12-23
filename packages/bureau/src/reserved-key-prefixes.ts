@@ -151,6 +151,10 @@ export const BUREAU_RESERVED_KEY_FAMILIES: readonly ReservedKeyFamily[] = [
     'who last edited a definition; a definition is not a chat’s',
   ),
   kept('bureau-hook:v1:', 'a hook’s definition, the owner’s and not a chat’s'),
+  contentFree(
+    'bureau-run-contributors:v1:',
+    'the principals that shaped a run, removed with the run',
+  ),
   purged('bureau-hook-delivery:v1:'),
   contentFree('bureau-hook-delivery-index-built:v1', 'the marker that the pending index was built'),
   contentFree(

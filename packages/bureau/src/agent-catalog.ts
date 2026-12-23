@@ -497,6 +497,8 @@ export interface CreateAgentCatalogOptions {
   readonly definitionEditors?: DefinitionEditorStore | undefined;
   /** Hands the composer the host-internal read of an agent's last editor (COR-3421). */
   readonly publishEditorOf?: ((read: AgentEditorRead) => void) | undefined;
+  /** Hands the composer the read of who saved a code agent's pinned overrides (COR-3422). */
+  readonly publishEditorsOfHash?: ((read: CodeAgentOverrides['editorsOfHash']) => void) | undefined;
   /** Where file agents' run snapshots live. */
   readonly snapshots?: AgentSnapshotStore | undefined;
   /**
@@ -719,6 +721,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     contributions: options?.codeAgentRuns?.contributions,
     definitionEditors: options?.definitionEditors,
   });
+  options?.publishEditorsOfHash?.((id, hash) => overrides.editorsOfHash(id, hash));
   // A code agent's revision is its override version; a disabled plugin's agent cannot run.
   options?.publishEditorOf?.(async (id, revision, hash) => {
     const code = await overrides.editorOf(id, revision, hash);

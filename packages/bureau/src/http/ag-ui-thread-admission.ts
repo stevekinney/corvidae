@@ -29,6 +29,8 @@ import {
 export type ThreadAdmissionBureau = {
   readonly tasks: Pick<Bureau['tasks'], 'workflow'>;
   readonly internals: Pick<Bureau['internals'], 'kv'>;
+  /** The clock approvals expire on, when the Bureau has one; the leases keep the runtime's. */
+  readonly displayClock?: Bureau['displayClock'];
 };
 
 /** The deciding half of admission: the thread's leases and the rule that says whether it is busy. */
@@ -118,7 +120,11 @@ export function createThreadAdmission(options: {
       // clock assumption the thread lease makes across processes (skew below the lease
       // length minus its renewal interval). A fast clock here admits a start a slow
       // holder could still approve.
-      return holdsPendingApproval(metadata, lastRunId, runtime.clock.now());
+      return holdsPendingApproval(
+        metadata,
+        lastRunId,
+        (bureau.displayClock ?? runtime.clock).now(),
+      );
     } catch {
       return true;
     }

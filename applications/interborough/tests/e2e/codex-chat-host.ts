@@ -8,7 +8,7 @@ import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-ap
 
 import { startHost } from '~/src/host/host.ts';
 
-import { createCodexHostHome } from './capture-host-clock.ts';
+import { captureDisplayClock, createCodexHostHome } from './capture-host-clock.ts';
 
 const APP_SERVER = new URL(
   '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts',
@@ -27,8 +27,11 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
   );
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');
+  // In a capture the chat's times hold still, across a restart too; otherwise there is no such clock.
+  const displayClock = captureDisplayClock();
   const openHost = (port: number) =>
     startHost({
+      ...(displayClock === undefined ? {} : { displayClock }),
       environment: { INTERBOROUGH_HOME: home },
       buildDirectory,
       port,

@@ -117,6 +117,11 @@ export interface EffectiveCodeAgentDeployment {
   readonly contributions?: AgentContributions | undefined;
   /** The secret that signs the approvals a rebuilt toolbox raises; unsigned without one. */
   readonly approvalSecret?: string | undefined;
+  /**
+   * The clock those approvals are signed on (COR-3319): the Bureau's `displayClock`, which it judges
+   * their expiry by. Omitted, the one the agent's own toolbox has.
+   */
+  readonly approvalNow?: (() => number) | undefined;
   /** Resolves the secrets a rebuilt toolbox's tools ask for. */
   readonly secretResolver?: ToolSecretResolver | undefined;
   /** What to do with a step whose model cannot do `effort`; see the file agent generate. */
@@ -308,6 +313,7 @@ export function effectiveCodeAgent(
       // The binding lifetime, clock and approval policy the host built the toolbox with carry
       // over; without them armorer's 5-minute default would replace a longer configured lifetime.
       ...getToolboxApprovalOptions(own),
+      ...(deployment.approvalNow === undefined ? {} : { approvalNow: deployment.approvalNow }),
       policy: createToolApprovalHooks(overrides.approvals, { tools: governed }),
       ...(overrides.limits?.tools === undefined
         ? {}

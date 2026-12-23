@@ -29,6 +29,7 @@ import type {
   SessionListOptions,
   SessionStore,
 } from '@lostgradient/operative';
+import { UNSTARTED_RUN_REFERENCE_GRACE_MILLISECONDS } from '../agent-file-runtime';
 import { RunRemovedEvent } from '../events';
 import type { WorkflowState } from '@lostgradient/weft';
 import { serializeUnknownError } from '../serialization';
@@ -79,6 +80,7 @@ export function createMaintenance<D extends AgentDefinitions>(
   const {
     options,
     runtimeServices,
+    shownClock,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -431,6 +433,32 @@ export function createMaintenance<D extends AgentDefinitions>(
   }
 
   /**
+   * COR-3422 — removes the contributor records of runs that are gone, whichever removed them:
+   * task retention, the run retention setting, or the engine's own. A run is there while the
+   * engine, the run store or a task record holds it. A failure here stops no other pass.
+   */
+  async function reconcileRunContributors(): Promise<void> {
+    try {
+      await core.runContributors.reconcile({
+        now: runtimeServices.clock.now(),
+        graceMilliseconds: UNSTARTED_RUN_REFERENCE_GRACE_MILLISECONDS,
+        exists: async (runId) =>
+          store.getRun(runId) !== undefined ||
+          catalogRunIds.has(runId) ||
+          (await runtime.durable?.engine.get(runId)) != null ||
+          (await core.tasks.record(runId)) !== undefined,
+      });
+    } catch (error: unknown) {
+      diagnose({
+        level: 'error',
+        scope: 'durable-maintenance',
+        message: `[bureau] Contributor records could not be reconciled: ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+    }
+  }
+
+  /**
    * COR-1477 — removes every terminal task older than {@link BureauRetentionOptions.tasks}
    * (default 30 days) through {@link deleteRun}, which removes the run from the
    * run store, so the store's `run.removed` event fires and Bureau's own
@@ -486,6 +514,8 @@ export function createMaintenance<D extends AgentDefinitions>(
       async (record) => {
         // COR-1670: whatever kind of task this was, its run's peer call records end with it.
         peers.releasePeerCalls(record.taskId);
+        // COR-3422: and the record of who shaped it.
+        await core.runContributors.forget(record.taskId);
         if (record.kind === 'schedule-fire') {
           await peers.releaseScheduledFire(record.taskId, 'removed', {
             sessionId: record.contextId,
@@ -848,7 +878,8 @@ export function createMaintenance<D extends AgentDefinitions>(
     const window = currentSettings()['retention.chats'];
     if (window === undefined || window === 'forever' || !runtime.sessionStore) return 0;
     try {
-      const cutoff = runtimeServices.clock.now() - window.olderThan;
+      // Compared with `updatedAt`, here and under the deletion's lease, so on the clock that wrote it.
+      const cutoff = shownClock.now() - window.olderThan;
       const oldest = await peers.listSessions({
         origin: 'chat',
         sortBy: 'updatedAt',
@@ -1073,6 +1104,7 @@ export function createMaintenance<D extends AgentDefinitions>(
           cause: error,
         });
       }
+      await reconcileRunContributors();
       try {
         await core.runCreationLedger?.prune();
         await core.forkLedger.prune();
@@ -1398,6 +1430,7 @@ export function createMaintenance<D extends AgentDefinitions>(
             cause: error,
           });
         }
+        await reconcileRunContributors();
         // COR-424 — expired run-creation receipts ride the same pass.
         try {
           await core.runCreationLedger?.prune();

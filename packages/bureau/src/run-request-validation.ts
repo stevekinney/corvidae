@@ -135,6 +135,11 @@ export type SessionTaskFields = {
    * if admission rejects.
    */
   readonly onSessionSaved?: ((runId: string, session: AgentSession) => void) | undefined;
+  /**
+   * COR-3422 — the run whose interrupted work this one takes up: the new run holds its people, as
+   * a run another run started does.
+   */
+  readonly continuesRunId?: string | undefined;
   /** Internal fence which prevents a retired continuation creator from admitting its task. */
   readonly taskAdmissionFence?: ((runId: string) => string) | undefined;
   /** Internal continuation-only authorization immediately after durable prepare. */

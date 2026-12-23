@@ -110,6 +110,7 @@ export function createSessions<D extends AgentDefinitions>(
     workspace,
     assetServiceHolder,
     runtimeServices,
+    shownClock,
     store,
     runtime,
     diagnose,
@@ -210,7 +211,7 @@ export function createSessions<D extends AgentDefinitions>(
     }
     const lastRunId = session.metadata['lastRunId'];
     if (typeof lastRunId !== 'string') return false;
-    if (holdsPendingApproval(session.metadata, lastRunId, runtimeServices.clock.now())) return true;
+    if (holdsPendingApproval(session.metadata, lastRunId, shownClock.now())) return true;
     if (session.metadata['lastRunStatus'] !== 'running') return false;
     const held = store.getRun(lastRunId);
     if (held !== undefined) return held.status === 'running' || held.status === 'aborting';
@@ -271,7 +272,7 @@ export function createSessions<D extends AgentDefinitions>(
       if (recorded !== null) return { contextId: id, changed: false, archivedAt: recorded };
       if (await contextHasLiveTask(read)) throw new ContextBusyError(id);
       assertArchiveAdmissionOpen('archive');
-      const archivedAt = runtimeServices.clock.nowISO();
+      const archivedAt = shownClock.nowISO();
       // What the updater found, as its last attempt judged it.
       const found: { archivedAt: string | null; moved: boolean } = {
         archivedAt: null,
@@ -421,6 +422,8 @@ export function createSessions<D extends AgentDefinitions>(
       throw new Error(`The durable workflow of run "${runId}" was not purged and is still stored`);
     }
     await durable.checkpointStore.clear(runId);
+    // COR-3422: the record of who shaped the run goes with its workflow.
+    await core.runContributors.forget(runId);
   }
 
   /** The statuses after which a durable workflow no longer changes. */
@@ -1098,7 +1101,7 @@ export function createSessions<D extends AgentDefinitions>(
           terminalReviewSessions.set(runId, {
             sessionId: session.id,
             agentName: session.agentName,
-            requestedAt: Date.parse(session.updatedAt) || runtimeServices.clock.now(),
+            requestedAt: core.savedAsks.askedAt(session),
           });
           let transferred = false;
           await peers.restoreTerminalReviewSession(session, runId, undefined, async (toolbox) => {

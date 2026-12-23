@@ -4,6 +4,7 @@ import { createAdmissionTracker } from '../admission-tracker';
 
 import { createClosedAcknowledgement, foldTerminalCleanup } from '../closed-acknowledgement';
 import type { ActiveRun } from '../create-run';
+import { runConversationEnvironment } from '../display-clock';
 import { toAgentRunError } from '../errors';
 import type { CombinedOperativeEventMap } from '../events';
 import { createActiveRunLiveness } from '../liveness';
@@ -46,7 +47,10 @@ export function createDurableActiveRun(
     ? options.conversation
     : // AB-321: forwards the resolved runtime into the Conversation's own
       // environment seam, matching `create-run.ts`'s in-memory path.
-      new Conversation(options.conversation, { runtime });
+      new Conversation(
+        options.conversation,
+        runConversationEnvironment({ runtime, displayClock: options.displayClock }),
+      );
 
   const liveness = createActiveRunLiveness({
     id: runId,

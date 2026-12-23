@@ -827,7 +827,7 @@ describe('running a schedule now', () => {
 
     expect(result.outcome).toBe('started');
     expect(runs).toEqual(['2026-01-01T03:00:00.000Z']);
-    expect(resolved).toEqual([{ id: 'daily', manual: true }]);
+    expect(resolved).toEqual([{ id: 'daily', revision: before.revision, manual: true }]);
     const after = await summaryOf(engine, 'daily');
     expect(after.nextFireAt).toBe(before.nextFireAt);
     expect(after.lastFireAt).toBeUndefined();
@@ -842,7 +842,11 @@ describe('running a schedule now', () => {
     // The cadence goes on as if nothing had happened.
     await tickEngine(engine, clock, at('2026-01-01T09:00:00.000Z'));
     expect(runs).toEqual(['2026-01-01T03:00:00.000Z', '2026-01-01T09:00:00.000Z']);
-    expect(resolved.at(-1)).toEqual({ id: 'daily', occurrence: at('2026-01-01T09:00:00.000Z') });
+    expect(resolved.at(-1)).toEqual({
+      id: 'daily',
+      revision: before.revision,
+      occurrence: at('2026-01-01T09:00:00.000Z'),
+    });
   });
 
   it('reports skipped while a run is going and the policy is skip', async () => {
@@ -895,9 +899,9 @@ describe('running a schedule now', () => {
     await releaseRunningWorkflows(engine);
     expect(await fieldOf(engine, 'daily', 'queuedRuns')).toEqual([]);
     expect(resolved).toEqual([
-      { id: 'daily', manual: true },
-      { id: 'daily', manual: true },
-      { id: 'daily', manual: true },
+      { id: 'daily', revision: 1, manual: true },
+      { id: 'daily', revision: 1, manual: true },
+      { id: 'daily', revision: 1, manual: true },
     ]);
   });
 

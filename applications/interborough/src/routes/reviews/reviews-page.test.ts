@@ -11,16 +11,18 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { invalidateForBureauEvent } from '~/src/application/bureau-event-queries.ts';
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
-import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { StubFault, type BureauHandler } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import { BUREAU_RESYNC_KIND } from '~/src/lib/live-source/bureau-event-frame.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
   AUTHORIZATION_SCOPES,
@@ -733,7 +735,7 @@ describe('one list failing', () => {
   }
 
   test('says so with a banner and Try again, on a page that is up', async () => {
-    const { container, findByText } = openFailing(
+    const { container, findByRole, findByText } = openFailing(
       new StubFault('EngineFailure', 500, 'The Bureau broke.'),
       {},
     );
@@ -745,6 +747,10 @@ describe('one list failing', () => {
       ),
     );
     expect(container.textContent).not.toContain(REVIEWS_COPY.allCaughtUp);
+
+    stub?.on('bureau.reviews.list', () => ({ reviews: [], nextPageToken: null, total: 0 }));
+    await fireEvent.click(await findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(container.textContent).not.toContain('The server broke.'));
   });
 
   test('still refuses the whole page when the Bureau refuses the caller', async () => {
@@ -829,6 +835,111 @@ describe('the approval’s details', () => {
 
     await fireEvent.click(getByRole('button', { name: 'Show the whole diff' }));
     await waitFor(() => expect(viewer.textContent).toContain('line-1500'));
+  });
+});
+
+describe('a review event', () => {
+  /** Opens `address` over `world` with both feeds live, so only an event or a person asks again. */
+  function openLive(address: string, world: BureauWorld, list?: BureauHandler) {
+    stub = installBureauWorld(world);
+    if (list !== undefined) stub.on('bureau.reviews.list', list);
+    router.navigate(address, { replace: true });
+    const clients: QueryClient[] = [];
+    const { container, findByRole } = render(Harness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: AUTHORIZATION_SCOPES,
+        onQueryClient: (client: QueryClient) => clients.push(client),
+        live: true,
+      },
+    } as never);
+    const queryClient = clients[0]!;
+    /** Waits for the page to be quiet, and returns how many times the lists have been asked for. */
+    const quietReads = async (): Promise<number> => {
+      await quietFor(50);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      return stub!.callsTo('bureau.reviews.list').length;
+    };
+    const send = (kind: string) => invalidateForBureauEvent(queryClient, { kind });
+    return { container, findByRole, queryClient, quietReads, send };
+  }
+
+  const pageOf = (reviews: readonly unknown[]) => ({
+    reviews,
+    nextPageToken: null,
+    total: reviews.length,
+  });
+
+  test('shows the first review of an empty inbox after an event that changed nothing', async () => {
+    const world = emptyBureauWorld();
+    const { container, quietReads, send } = openLive('/reviews', world);
+    const arrival = await quietReads();
+
+    // The feed's catch-up asks the lists again, and the Bureau answers with what is already shown.
+    send(BUREAU_RESYNC_KIND);
+    expect(await quietReads()).toBe(arrival + 2);
+
+    world.reviews = [APPROVAL];
+    send('review.requested');
+    await quietReads();
+    expect(rows(container)).toHaveLength(1);
+  });
+
+  test('is heard after the lists failed to load on the page before and on this one', async () => {
+    let failing = true;
+    const { container, findByRole, quietReads, send } = openLive(
+      '/checks',
+      emptyBureauWorld(),
+      (params) => {
+        if (failing) throw new StubFault('EngineFailure', 500, 'The Bureau broke.');
+        return pageOf(params['status'] === 'pending' ? [APPROVAL] : []);
+      },
+    );
+    expect(await quietReads()).toBeGreaterThan(0);
+    router.navigate('/reviews');
+    await findByRole('button', { name: 'Try again' });
+
+    // Each event asks each list once, however the Bureau answers: a failure never asks again.
+    const arrival = await quietReads();
+    send('review.requested');
+    expect(await quietReads()).toBe(arrival + 2);
+    expect(container.textContent).toContain('The server broke.');
+
+    failing = false;
+    send('review.requested');
+    expect(await quietReads()).toBe(arrival + 4);
+    expect(rows(container)).toHaveLength(1);
+    expect(container.textContent).not.toContain('The server broke.');
+  });
+
+  test('is heard after a read the page before left behind fails', async () => {
+    const leftBehind = Promise.withResolvers<never>();
+    let waiting: readonly unknown[] = [];
+    const { container, queryClient, quietReads, send } = openLive(
+      '/checks',
+      emptyBureauWorld(),
+      (params) => {
+        if (params['status'] !== 'pending') return pageOf([]);
+        // The navigation's read of the waiting reviews names no limit; the Reviews page's own does.
+        return params['limit'] === undefined ? leftBehind.promise : pageOf(waiting);
+      },
+    );
+    const calls = () => stub!.callsTo('bureau.reviews.list').length;
+    await waitFor(() => expect(calls()).toBe(1));
+    router.navigate('/reviews');
+    await waitFor(() => expect(container.textContent).toContain(REVIEWS_COPY.allCaughtUp));
+    await quietFor(50);
+    expect(queryClient.isFetching()).toBe(1);
+
+    // The failure belongs to a read this page did not make, so it asks for nothing.
+    const arrival = calls();
+    leftBehind.reject(new StubFault('EngineFailure', 500, 'The Bureau broke.'));
+    expect(await quietReads()).toBe(arrival);
+
+    waiting = [APPROVAL];
+    send('review.requested');
+    expect(await quietReads()).toBe(arrival + 2);
+    expect(rows(container)).toHaveLength(1);
   });
 });
 

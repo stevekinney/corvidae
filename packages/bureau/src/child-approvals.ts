@@ -41,7 +41,10 @@ function childApprovalReviewId(
 
 /** What {@link createChildApprovals} reads from the Bureau around it. */
 export type ChildApprovalsDependencies = {
+  /** When a review is asked, and how old it is, on the runtime's clock. */
   readonly now: () => number;
+  /** When a chat says a review was decided: the display clock's time, when the Bureau has one. */
+  readonly shownNow: () => number;
   /** The session and agent of the run whose tool call started the child, as this process holds them. */
   readonly parentOf: (runId: string) => {
     readonly sessionId?: string | undefined;
@@ -212,7 +215,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
     const receipt =
       input.decisionSurface === undefined
         ? {}
-        : { decisionSurface: input.decisionSurface, decidedAt: dependencies.now() };
+        : { decisionSurface: input.decisionSurface, decidedAt: dependencies.shownNow() };
     entry.settle(
       input.decision === 'approve'
         ? { outcome: 'approve', ...receipt, ...(input.remember === true ? { remember: true } : {}) }

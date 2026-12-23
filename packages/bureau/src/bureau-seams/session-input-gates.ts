@@ -161,6 +161,9 @@ export function createSessionInputGates<D extends AgentDefinitions>(
       now: runtimeServices.clock.now,
       timers: runtimeServices.timers,
       signal: backgroundShutdownController.signal,
+      // COR-3422 — whoever sent the input joins the run's people before the run reads it.
+      recordSender: (caller) =>
+        core.runContributors.join(runId, core.runContributors.changeContribution(caller, runId)),
       onError: (error) =>
         diagnose({
           level: 'error',

@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { compile, compileModule, preprocess } from 'svelte/compiler';
 import ts from 'typescript';
+import { isInternalPackage, openReleaseRange } from './release-ranges.ts';
 import { exportSourceTarget } from './workspace-exports.ts';
 
 /** An entry of a published `exports` map: one file, or conditions that each resolve to one file. */
@@ -24,6 +25,33 @@ export const releaseWorkspaceDirectories = {
   editor: 'components/editor',
   chat: 'components/chat',
 } as const;
+
+/**
+ * The dependency fields a Cinder-family release publishes. Each package of ours is named by a range
+ * from the version the release was built against (`openReleaseRange`). The application supplies
+ * Cinder, so Cinder is a peer only and never a dependency.
+ */
+export function releaseDependencyFields(options: {
+  /** Every runtime package the release leaves external, with the version it was built against. */
+  dependencies: ReadonlyMap<string, string>;
+  /** Whether the release also names a package as a peer. Svelte always is one. */
+  isPeer: (name: string) => boolean;
+  /** The oldest Svelte version the release supports. */
+  svelte: string;
+}): { dependencies: Record<string, string>; peerDependencies: Record<string, string> } {
+  const cinder = '@lostgradient/cinder';
+  const entries = [...options.dependencies].map(
+    ([name, version]) =>
+      [name, isInternalPackage(name) ? openReleaseRange(version) : version] as const,
+  );
+  return {
+    dependencies: Object.fromEntries(entries.filter(([name]) => name !== cinder)),
+    peerDependencies: Object.fromEntries([
+      ['svelte', `^${options.svelte}`],
+      ...entries.filter(([name]) => options.isPeer(name)),
+    ]),
+  };
+}
 
 /** Where the stripped-TypeScript library lives in a packed release, beside `dist` and `src`. */
 const libraryDirectory = './lib/';

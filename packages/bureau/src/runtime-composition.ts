@@ -579,6 +579,7 @@ async function buildRuntimeComposition(
   const sessionStore = kv
     ? (dependencies.createSessionStore ?? createSessionStore)(kv, {
         runtime: runtimeServices,
+        displayClock: options.displayClock,
         beforeCleanup: dependencies.beforeSessionCleanup,
       })
     : undefined;

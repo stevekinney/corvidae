@@ -161,6 +161,7 @@ import type { SkillCatalogChange } from '@lostgradient/bureau/skills';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import {
   type GenerateFunction,
+  type RuntimeClock,
   type RuntimeServices,
   type Validator,
 } from '@lostgradient/operative';
@@ -686,6 +687,16 @@ export type HostOptions = {
    */
   readonly runtime?: RuntimeServices;
   /**
+   * The clock of the times a person reads in a chat, passed through as `BureauOptions.displayClock`,
+   * which names the messages that do not take it (COR-3319), and of the approvals the demo plugin
+   * signs. The design-review capture holds it still, so two boots of one revision show the same times
+   * on it, while {@link HostOptions.runtime} runs on in real time for every lease and timer. A toolbox
+   * in {@link HostOptions.extraAgents} that signs approvals must be built with its `now` as
+   * `approvalNow`. Omitted, as every host a person runs omits it, those times are read as they always
+   * were.
+   */
+  readonly displayClock?: RuntimeClock;
+  /**
    * Where a run gets its id when its start names none, passed through as
    * `BureauOptions.generateWorkflowId` (COR-2952). The showcase's sample world gives its workflow
    * runs ids it derives from its story, so the Run ID the run page shows is the same each time it
@@ -1174,12 +1185,16 @@ async function openHostDocuments(
  * one is in flight changes nothing. A failure is reported and clears the request, so the person
  * can ask again; the entry's callback exits the process itself.
  */
-/** The runtime services and run-id source the host passes its Bureau, each only when it was given one. */
+/**
+ * The runtime services, display clock and run-id source the host passes its Bureau, each only when
+ * it was given one.
+ */
 function runtimeBureauOptions(
-  options: Pick<HostOptions, 'runtime' | 'generateWorkflowId'>,
-): Pick<BureauOptions, 'runtime' | 'generateWorkflowId'> {
+  options: Pick<HostOptions, 'runtime' | 'displayClock' | 'generateWorkflowId'>,
+): Pick<BureauOptions, 'runtime' | 'displayClock' | 'generateWorkflowId'> {
   return {
     ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+    ...(options.displayClock === undefined ? {} : { displayClock: options.displayClock }),
     ...(options.generateWorkflowId === undefined
       ? {}
       : { generateWorkflowId: options.generateWorkflowId }),
@@ -1319,7 +1334,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   const a2aAgents = options.a2aAgents === undefined ? undefined : [...options.a2aAgents];
   // The plugin lists are read the same way, so the Bureau and the routes see the plugins this host was started with.
   const packagePlugins = [
-    ...(options.plugins ?? workspacePlugins()),
+    ...(options.plugins ?? workspacePlugins(options.displayClock)),
     ...(options.reviewedOperations === undefined ? [] : [options.reviewedOperations.releasePlugin]),
   ];
   const developmentPlugins = [...(options.developmentPlugins ?? [])];

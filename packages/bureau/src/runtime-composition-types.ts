@@ -1,5 +1,6 @@
 import type { EventMap } from '@lostgradient/lifecycle';
 import type { AgentDefinitionDrift, AgentDefinitionPin } from './agent-definition-pin';
+import type { AgentDefinitionUse } from './run-definition-contributors';
 import type { StartedRunEvidence } from './disabled-agent-admission';
 import type { SecretAnswerStore } from './secret-answers';
 import { TypedEventTarget, HookRegistry } from '@lostgradient/lifecycle';
@@ -458,6 +459,19 @@ export type ScheduledFireServicesNotice = {
   readonly agentName: string;
   /** The request context the fire runs under, which a later approval of its tool resumes under. */
   readonly requestContext: ToolRequestContext;
+  /**
+   * COR-3422 — the definitions the fire is running from. Absent for a fire recovered after a
+   * restart, whose schedule revision is no longer known, so what it recorded as it fired stands.
+   */
+  readonly definitions?: {
+    readonly scheduleId: string;
+    readonly scheduleRevision: number;
+    /** Whether a person started it by hand, who is not told here. */
+    readonly manual: boolean;
+    /** The input the schedule fired. */
+    readonly input: unknown;
+    readonly agent: AgentDefinitionUse;
+  };
 };
 /** What {@link RuntimeCompositionDependencies.onScheduledSessionKnown} is told. */
 export type ScheduledSessionNotice = {
