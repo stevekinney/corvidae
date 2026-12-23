@@ -1,6 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '@lostgradient/chip/components/chip/chip.css';
 @import '@lostgradient/combobox/components/combobox/combobox.css';
+@import '@lostgradient/date-picker/components/date-picker/date-picker.css';
 @import '@lostgradient/form-field/components/form-field/form-field.css';
 @import '@lostgradient/input/components/input/input.css';
 @import '@lostgradient/number-input/components/number-input/number-input.css';
@@ -65,6 +66,25 @@
 
   .cinder-schedule-builder__unit {
     flex: 0 1 12.5rem;
+  }
+
+  /* The date field carries its format under it, so this row lines up along its tops. */
+  .cinder-schedule-builder__field-row[data-cinder-fields='calendar'] {
+    align-items: flex-start;
+  }
+
+  .cinder-schedule-builder__start {
+    flex: 0 1 11rem;
+    min-inline-size: 9rem;
+  }
+
+  /* The words that finish the row's sentence, centred on the fields beside them. */
+  .cinder-schedule-builder__words {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--cinder-control-height-md);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-default);
   }
 
   .cinder-schedule-builder__day-of-month {
