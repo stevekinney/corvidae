@@ -137,6 +137,12 @@ export type EventCalendarProps = Omit<
   previousDaysLabel?: string;
   /** Accessible name of the next button in the `days` layout. @default "Next days" */
   nextDaysLabel?: string;
+  /**
+   * Time of a timed entry in the `days` layout. `start` and `end` are instants, and `end` is left
+   * out when the event has none, so format them in the calendar's `timeZone`. Defaults to the
+   * locale's own times, such as `2:00 – 3:00 PM`.
+   */
+  timeLabel?: (event: EventCalendarEvent, time: { start: Date; end?: Date }) => string;
   /** Label of an all-day entry in the `days` layout. @default "All day" */
   allDayLabel?: string;
   /** Text of the overflow button for `count` hidden events. Defaults to `+N more`. */

@@ -8,5 +8,6 @@ export const appFixtureDeclarations = {
     'calendar-interval',
     'calendar-interval-invalid',
     'after-completion',
+    'after-completion-words',
   ],
 } as const satisfies Record<string, readonly string[]>;

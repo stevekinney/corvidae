@@ -191,6 +191,14 @@ const OPT_IN_REPEATS_OPTIONS: readonly RepeatsOption[] = [
   { value: 'after-completion', label: 'After completion' },
 ];
 
+/** The units in `requested` an after-completion repeat can count in, or all of them for none. */
+export function afterCompletionUnitsFor(
+  requested: readonly ScheduleCalendarUnit[] | undefined,
+): readonly ScheduleCalendarUnit[] {
+  const units = CALENDAR_UNITS.filter((unit) => requested?.includes(unit));
+  return units.length > 0 ? units : CALENDAR_UNITS;
+}
+
 /**
  * The choices the Repeats field offers: the ones `requested` names, in its order, or the default
  * ones; then `current` when they leave it out, so the field can always show what it holds.
@@ -287,10 +295,16 @@ export function availableTimeZones(): string[] {
 export function defaultScheduleValue(
   timeZone: string = browserTimeZone(),
   requested?: readonly ScheduleRepeats[],
+  afterCompletionUnits?: readonly ScheduleCalendarUnit[],
 ): ScheduleValue {
   const [first = 'daily'] = requested ?? [];
   const repeats = requested?.includes('daily') ? 'daily' : first;
-  return valueFromDraft({ ...baseDraft(timeZone), repeats }, timeZone);
+  const draft = { ...baseDraft(timeZone), repeats };
+  const [unit = draft.calendarUnit] = afterCompletionUnitsFor(afterCompletionUnits);
+  return valueFromDraft(
+    repeats === 'after-completion' ? { ...draft, calendarUnit: unit } : draft,
+    timeZone,
+  );
 }
 
 function pad2(n: number): string {

@@ -282,15 +282,7 @@
             oninput={handleInput}
             onkeydown={handleKeydown}
           />
-          {#if sheet}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="cinder-command-palette__close"
-              label={closeLabel}
-              onclick={() => dialogState.requestClose()}
-            />
-          {:else if closeButtonVisible}
+          {#if closeButtonVisible}
             <Button
               variant="ghost"
               size="sm"
@@ -302,6 +294,14 @@
             >
               {#snippet leadingIcon()}<X />{/snippet}
             </Button>
+          {:else if sheet}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="cinder-command-palette__close"
+              label={closeLabel}
+              onclick={() => dialogState.requestClose()}
+            />
           {:else if escapeHint !== false}
             <span class="cinder-command-palette__escape" aria-hidden="true">
               <Kbd size="sm" label={escapeHint} />

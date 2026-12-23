@@ -48,7 +48,9 @@ afterEach(() => {
 
 async function openPalette(props: Record<string, unknown> = {}) {
   const result = render(Fixture, { props });
-  await waitUntil(() => result.container.querySelectorAll('[role="option"]').length > 0);
+  const ready =
+    Array.isArray(props['items']) && props['items'].length === 0 ? 'combobox' : 'option';
+  await waitUntil(() => result.container.querySelector(`[role="${ready}"]`) !== null);
   const input = result.container.querySelector<HTMLInputElement>('[role="combobox"]')!;
   return { ...result, input };
 }
@@ -167,12 +169,21 @@ describe('CommandPalette close button', () => {
     await waitUntil(() => closed === 1);
   });
 
-  test('the sheet keeps its one text button', async () => {
+  test('the sheet has one button: text by default, the icon with closeButtonVisible', async () => {
     setTestViewportWidth(375);
-    const { container } = await openPalette({ closeButtonVisible: true });
-    const buttons = container.querySelectorAll('.cinder-command-palette__search button');
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0]!.textContent?.trim()).toBe('Close');
+    const buttonsIn = (container: HTMLElement) =>
+      container.querySelectorAll<HTMLButtonElement>('.cinder-command-palette__search button');
+    const plain = await openPalette({});
+    expect(buttonsIn(plain.container)).toHaveLength(1);
+    expect(buttonsIn(plain.container)[0]!.textContent?.trim()).toBe('Close');
+    plain.unmount();
+
+    const icon = await openPalette({ closeButtonVisible: true, escapeHint: 'Esc' });
+    const [close, ...others] = buttonsIn(icon.container);
+    expect(others).toHaveLength(0);
+    expect(close!.textContent?.trim()).toBe('');
+    expect(close!.getAttribute('aria-label')).toBe('Close');
+    expect(close!.title).toBe('Close (Esc)');
   });
 });
 
@@ -192,6 +203,19 @@ describe('CommandPalette Shift+Return', () => {
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(selected).toEqual(['alpha']);
     expect(queries).toHaveLength(1);
+  });
+
+  test.each([
+    ['a disabled first row', [{ value: 'alpha', label: 'Alpha', disabled: true }]],
+    ['no rows', []],
+  ])('fires with an empty query and %s', async (_, items) => {
+    const queries: string[] = [];
+    const { input } = await openPalette({
+      items,
+      onShiftEnter: ({ query }: { query: string }) => queries.push(query),
+    });
+    await fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    expect(queries).toEqual(['']);
   });
 
   test('is ignored while composing text', async () => {

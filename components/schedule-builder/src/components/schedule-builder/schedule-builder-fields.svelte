@@ -13,12 +13,14 @@
   import ScheduleBuilderTimeInput from './schedule-builder-time-input.svelte';
   import CronFields from './schedule-builder-cron-fields.svelte';
   import type {
+    ScheduleBuilderProps,
     ScheduleBuilderVariant,
     ScheduleCalendarUnit,
     ScheduleIntervalUnit,
     ScheduleRepeats,
   } from './schedule-builder.types.ts';
   import {
+    afterCompletionUnitsFor,
     CALENDAR_UNITS,
     INTERVAL_UNITS,
     customDaysLabel,
@@ -41,10 +43,6 @@
     label: intervalUnitLabels[unit],
   }));
   const calendarUnitLabels: Record<ScheduleCalendarUnit, string> = { days: 'Days', weeks: 'Weeks' };
-  const calendarUnitOptions = CALENDAR_UNITS.map((unit) => ({
-    value: unit,
-    label: calendarUnitLabels[unit],
-  }));
 
   let {
     baseId,
@@ -54,6 +52,8 @@
     timeZoneOptions,
     timeZoneVisible,
     requestedRepeats,
+    afterCompletionUnits,
+    afterCompletionText,
     onCalendarCountChange,
     onCalendarUnitChange,
     onStartDateChange,
@@ -74,6 +74,8 @@
     timeZoneOptions: readonly ComboboxOption[];
     timeZoneVisible: boolean;
     requestedRepeats: readonly ScheduleRepeats[] | undefined;
+    afterCompletionUnits: ScheduleBuilderProps['afterCompletionUnits'];
+    afterCompletionText: ScheduleBuilderProps['afterCompletionText'];
     onCalendarCountChange: (value: number | null) => void;
     onCalendarUnitChange: (event: Event) => void;
     onStartDateChange: (value: string | undefined) => void;
@@ -113,6 +115,22 @@
   // One choice is not a question, so nothing asks it.
   const showRepeats = $derived(repeatsOptions.length > 1);
   const calendarUnitLabel = $derived(calendarUnitLabels[draft.calendarUnit]);
+  // The chosen unit is always offered, so the field can show what it holds.
+  const calendarUnitOptions = $derived.by(() => {
+    const offered =
+      repeats === 'after-completion'
+        ? afterCompletionUnitsFor(afterCompletionUnits)
+        : CALENDAR_UNITS;
+    return CALENDAR_UNITS.filter(
+      (unit) => offered.includes(unit) || unit === draft.calendarUnit,
+    ).map((unit) => ({ value: unit, label: calendarUnitLabels[unit] }));
+  });
+  const afterCompletionWords = $derived.by(() => {
+    const words = afterCompletionText?.after ?? 'after completion';
+    if (calendarUnitOptions.length > 1) return words;
+    const unit = draft.calendarCount === 1 ? draft.calendarUnit.slice(0, -1) : draft.calendarUnit;
+    return `${unit} ${words}`;
+  });
 
   async function handleRepeatsChange(event: Event): Promise<void> {
     const select = event.currentTarget as HTMLSelectElement;
@@ -296,6 +314,9 @@
   </div>
 {:else if repeats === 'after-completion'}
   <div class="cinder-schedule-builder__field-row">
+    {#if afterCompletionText?.before}
+      <span class="cinder-schedule-builder__words">{afterCompletionText.before}</span>
+    {/if}
     <div class="cinder-schedule-builder__count">
       <NumberInput
         id={`${baseId}-calendar-count`}
@@ -305,8 +326,10 @@
         bind:value={() => draft.calendarCount, onCalendarCountChange}
       />
     </div>
-    {@render calendarUnitField()}
-    <span class="cinder-schedule-builder__after">after completion</span>
+    {#if calendarUnitOptions.length > 1}
+      {@render calendarUnitField()}
+    {/if}
+    <span class="cinder-schedule-builder__words">{afterCompletionWords}</span>
   </div>
 {:else if repeats === 'cron'}
   <CronFields {baseId} {cronFields} onFieldChange={onCronFieldChange} />

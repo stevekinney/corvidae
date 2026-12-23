@@ -53,8 +53,9 @@ export type CommandPaletteProps = {
   /** Accessible name of the list of results, such as "Results". The list is unnamed without it. */
   listLabel?: string | undefined;
   /**
-   * Shift and Return pressed in the search field, as an action of its own. Return still chooses
-   * the selected row. Without this, Shift and Return act like Return.
+   * Shift and Return pressed in the search field, as an action of its own, whatever the query or
+   * the rows are. Return still chooses the selected row. Without this, Shift and Return act like
+   * Return.
    */
   onShiftEnter?: ((details: { query: string }) => void) | undefined;
   /**
@@ -80,8 +81,9 @@ export type CommandPaletteProps = {
    */
   closeLabel?: string;
   /**
-   * Whether the centred panel shows a Close button too: an icon that takes the place of the key
-   * hint and gives the key in its tooltip, "Close (esc)". The sheet form always shows its own.
+   * Whether every form of the palette closes with an icon button at the end of the search row,
+   * which gives the key in its tooltip, "Close (esc)". It takes the place of the centred panel's
+   * key hint and of the sheet's text button.
    * @default false
    */
   closeButtonVisible?: boolean;

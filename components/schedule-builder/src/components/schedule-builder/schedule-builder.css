@@ -79,7 +79,7 @@
   }
 
   /* The words that finish the row's sentence, centred on the fields beside them. */
-  .cinder-schedule-builder__after {
+  .cinder-schedule-builder__words {
     display: inline-flex;
     align-items: center;
     min-block-size: var(--cinder-control-height-md);

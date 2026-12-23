@@ -42,6 +42,7 @@
     toolbarVisible,
     emptyDaysVisible,
     dayLabel,
+    timeLabel,
     todayLabel,
     previousDaysLabel,
     nextDaysLabel,
@@ -55,6 +56,7 @@
     dayCount: number;
     toolbar: EventCalendarProps['toolbar'];
     dayLabel: EventCalendarProps['dayLabel'];
+    timeLabel: EventCalendarProps['timeLabel'];
     onStartDateChange: EventCalendarProps['onStartDateChange'];
     todayIso: string;
     /** A zone the runtime knows, or `undefined` for the host's own. */
@@ -136,11 +138,13 @@
     new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone }),
   );
 
-  function timeOf({ startInstant, endInstant, multiDay }: EventCalendarDayEntry): string {
+  function timeOf({ event, startInstant, endInstant, multiDay }: EventCalendarDayEntry): string {
     if (!startInstant) return '';
-    if (!endInstant || endInstant.getTime() === startInstant.getTime()) {
-      return timeFormat.format(startInstant);
+    const ends = endInstant !== undefined && endInstant.getTime() !== startInstant.getTime();
+    if (timeLabel) {
+      return timeLabel(event, { start: startInstant, ...(ends ? { end: endInstant } : {}) });
     }
+    if (!ends) return timeFormat.format(startInstant);
     // `formatRange` adds both dates to a range that crosses midnight, which the days already say.
     const sameDay = !multiDay && dayKey(startInstant) === dayKey(endInstant);
     return sameDay

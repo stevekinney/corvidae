@@ -74,6 +74,7 @@
     toolbarVisible = true,
     toolbar,
     dayLabel,
+    timeLabel,
     todayLabel = 'Today',
     previousMonthLabel = 'Previous month',
     nextMonthLabel = 'Next month',
@@ -548,6 +549,7 @@
       {toolbarVisible}
       {emptyDaysVisible}
       {dayLabel}
+      {timeLabel}
       {todayLabel}
       {previousDaysLabel}
       {nextDaysLabel}

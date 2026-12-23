@@ -95,6 +95,26 @@ describe('EventCalendar days layout', () => {
     ).toEqual(['all-day', 'timed', 'marked']);
   });
 
+  test('timeLabel words a timed entry, given its instants and no end when it has none', () => {
+    const { container } = render(EventCalendar, {
+      props: {
+        ...base,
+        events: [
+          { id: 'a', title: 'Dentist', start: '2026-11-09T22:00:00Z', end: '2026-11-09T23:00:00Z' },
+          { id: 'b', title: 'Call', start: '2026-11-09T23:30:00Z' },
+          { id: 'c', title: 'Recycling', start: '2026-11-09' },
+        ],
+        timeLabel: (event: EventCalendarEvent, time: { start: Date; end?: Date }) =>
+          `${event.id} ${time.start.toISOString()} ${'end' in time ? time.end.toISOString() : 'open'}`,
+      },
+    });
+    expect(entriesOf(dayOf(container, '2026-11-09'))).toEqual([
+      'All day Recycling',
+      'a 2026-11-09T22:00:00.000Z 2026-11-09T23:00:00.000Z Dentist',
+      'b 2026-11-09T23:30:00.000Z open Call',
+    ]);
+  });
+
   test('an entry is a link or a button, and either reports the event', async () => {
     const chosen: string[] = [];
     const { getByRole } = render(EventCalendar, {

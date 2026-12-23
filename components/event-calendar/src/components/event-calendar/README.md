@@ -77,6 +77,8 @@ The day grid is a WAI-ARIA grid with one tabbable day. Arrow keys move by a day 
 - An entry's name is its kind, its time and its title. Its `tone` is for the month and agenda, where every entry has the same shape.
 - The built-in toolbar moves by `dayCount` days. Pass a `toolbar` snippet to replace it: it gets the visible days as `label`, and `previous`, `next` and `today` to call. Set `toolbarVisible={false}` to leave it out and drive `startDate` yourself.
 - `dayLabel` words each day's heading, which also names its region.
+- `timeLabel` words a timed entry's time from its start and end instants, for a page with its own time format.
+- `--cinder-event-calendar-day-min-block-size` sets how tall the columns are at least, `22.5rem` by default. The list ignores it.
 - The number of columns is always `dayCount` above 35rem, so choose fewer days for a tablet.
 - `onDaySelect` and `maxEventsPerDay` belong to the month: a day here isn't a control, and shows everything on it.
 
@@ -119,6 +121,7 @@ The day grid is a WAI-ARIA grid with one tabbable day. Arrow keys move by a day 
 | `onEventSelect` | `(opaque)` | no | — | Called with the original event object when its chip is activated. Not expressible in JSON Schema; see the component types for the signature. |
 | `onMonthChange` | `(opaque)` | no | — | Called with `YYYY-MM` when the visible month changes. Not expressible in JSON Schema; see the component types for the signature. |
 | `onStartDateChange` | `(opaque)` | no | — | Called with `YYYY-MM-DD` when the `days` layout moves to another first day. Not expressible in JSON Schema; see the component types for the signature. |
+| `timeLabel` | `(opaque)` | no | — | Time of a timed entry in the `days` layout. `start` and `end` are instants, and `end` is left out when the event has none, so format them in the calendar's `timeZone`. Defaults to the locale's own times, such as `2:00 – 3:00 PM`. Not expressible in JSON Schema; see the component types for the signature. |
 | `toolbar` | `(opaque)` | no | — | Replaces the toolbar of the `days` layout. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

@@ -11,7 +11,7 @@
   const timeZone = 'America/Los_Angeles';
 
   function valueFor(name: string): ScheduleValue {
-    if (name === 'after-completion') {
+    if (name.startsWith('after-completion')) {
       return { afterCompletion: { unit: 'days', count: 90 }, timeZone };
     }
     if (name.startsWith('calendar-interval')) {
@@ -50,8 +50,15 @@
   {value}
   onValueChange={handleChange}
   {computeNextFires}
-  {...fixtureName === 'after-completion'
+  {...fixtureName.startsWith('after-completion')
     ? { repeatsOptions: ['after-completion'] as const, timeZoneVisible: false }
+    : {}}
+  {...fixtureName === 'after-completion-words'
+    ? {
+        variant: 'compact' as const,
+        afterCompletionUnits: ['days'] as const,
+        afterCompletionText: { before: 'Next one appears', after: 'after I complete this one' },
+      }
     : {}}
   label="Data sync schedule"
 />

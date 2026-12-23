@@ -67,6 +67,8 @@ A day is a calendar day in the value's `timeZone`, not 24 hours, and neither rep
 
 `repeatsOptions` sets the choices and their order. With one choice there is nothing to pick, so the Repeats field isn't drawn, which is how one repeat renders alone. Set `timeZoneVisible` to `false` when the page chooses the zone somewhere else.
 
+`afterCompletionUnits` limits the units an after-completion repeat counts in, and a single unit is drawn as words instead of a field. `afterCompletionText` sets the words around the count: `{ before: 'Next one appears', after: 'after I complete this one' }` with `['days']` reads "Next one appears 90 days after I complete this one".
+
 ```svelte
 <ScheduleBuilder
   value={{ afterCompletion: { unit: 'days', count: 90 }, timeZone }}
@@ -113,6 +115,7 @@ Pass `overlap` to draw the select for what happens when a run is still going as 
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `afterCompletionUnits` | (`"days"` \| `"weeks"`)[] | no | — | The units an after-completion repeat can count in. With one, the unit is words after the count instead of a field. The value's own unit is always offered. Defaults to days and weeks. |
 | `catchUp` | `boolean` | no | — | Whether to catch up on occurrences missed while the app was off. The select is drawn only when this is set. |
 | `catchUpLabel` | `string` | no | `"If the app was off"` | Label of the catch-up select. |
 | `class` | `string` | no | — | Additional CSS classes applied to the root element. |
@@ -125,6 +128,7 @@ Pass `overlap` to draw the select for what happens when a run is still going as 
 | `timeZoneVisible` | `boolean` | no | `true` | Whether the Time zone field is drawn, for the choices that are read in a zone. |
 | `value` | { cron: `string`; timeZone: `string` } \| { every: { count: `integer`; unit: `"minutes"` \| `"hours"` }; timeZone: `string` } \| { calendarInterval: { count: `number`; startDate: `string`; unit: `"days"` \| `"weeks"` }; timeZone: `string` } \| { afterCompletion: { count: `number`; unit: `"days"` \| `"weeks"` }; timeZone: `string` } | no | — | The current recurrence value (controlled). When omitted, the component starts from every day at 9:00 AM (`0 9 * * *`) in the browser's time zone. |
 | `variant` | `"default"` \| `"compact"` | no | `"default"` | How the block is laid out: the full block with a Runs panel (`default`), or one row of fields and a plain Next runs list (`compact`). |
+| `afterCompletionText` | `(opaque)` | no | — | The words around the count of an after-completion repeat, such as `before` "Next one appears" and `after` "after I complete this one". Nothing comes before it by default, and "after completion" comes after it. Not expressible in JSON Schema; see the component types for the signature. |
 | `catchUpOptionLabels` | `(opaque)` | no | — | The words of the catch-up select's two choices. Not expressible in JSON Schema; see the component types for the signature. |
 | `computeNextFires` | `(opaque)` | no | — | Injected next-fires computation. The component passes the current value and the requested count and renders whatever fires the consumer returns. When omitted, the preview list is hidden (the component ships no date logic). Not expressible in JSON Schema; see the component types for the signature. |
 | `onCatchUpChange` | `(opaque)` | no | — | Called with `true` or `false` when the catch-up select changes. Not expressible in JSON Schema; see the component types for the signature. |

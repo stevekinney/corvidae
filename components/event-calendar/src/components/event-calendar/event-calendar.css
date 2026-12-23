@@ -398,7 +398,8 @@
     align-content: start;
     gap: var(--cinder-space-1);
     min-inline-size: 0;
-    min-block-size: 22.5rem;
+    /* A page sets --cinder-event-calendar-day-min-block-size for taller or shorter columns. */
+    min-block-size: var(--cinder-event-calendar-day-min-block-size, 22.5rem);
     padding: var(--cinder-space-2);
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);

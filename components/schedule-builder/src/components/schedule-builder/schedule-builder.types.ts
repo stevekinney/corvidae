@@ -164,6 +164,17 @@ export type ScheduleBuilderProps = Omit<
    * choice is always offered.
    */
   repeatsOptions?: readonly ScheduleRepeats[] | undefined;
+  /**
+   * The units an after-completion repeat can count in. With one, the unit is words after the count
+   * instead of a field. The value's own unit is always offered. Defaults to days and weeks.
+   */
+  afterCompletionUnits?: readonly ScheduleCalendarUnit[] | undefined;
+  /**
+   * The words around the count of an after-completion repeat, such as `before`
+   * "Next one appears" and `after` "after I complete this one". Nothing comes before it by
+   * default, and "after completion" comes after it.
+   */
+  afterCompletionText?: { before?: string | undefined; after?: string | undefined } | undefined;
   /** Accessible label for the whole control. Defaults to "Schedule". */
   label?: string | undefined;
   /**
@@ -254,6 +265,17 @@ export type ScheduleBuilderSchemaProps = {
    * `calendar-interval` and `after-completion`. With one choice the Repeats field is not drawn.
    */
   repeatsOptions?: readonly ScheduleRepeats[] | undefined;
+  /**
+   * The units an after-completion repeat can count in. With one, the unit is words after the count
+   * instead of a field. The value's own unit is always offered. Defaults to days and weeks.
+   */
+  afterCompletionUnits?: readonly ScheduleCalendarUnit[] | undefined;
+  /**
+   * The words around the count of an after-completion repeat, such as `before`
+   * "Next one appears" and `after` "after I complete this one". Nothing comes before it by
+   * default, and "after completion" comes after it.
+   */
+  afterCompletionText?: { before?: string | undefined; after?: string | undefined } | undefined;
   /** Accessible label for the whole control. Defaults to "Schedule". */
   label?: string | undefined;
   /**

@@ -16,7 +16,7 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 
 - **Status**: `status` shows one message under the rows, which stay usable: `{ kind: 'loading', title: 'Searching…' }`, or `info`, `success`, `warning` and `error`, each with an optional `description` and an `action` such as "Try again". The query and the selected row stay as they are. An `error` is an alert and the rest are polite. Use `empty` when there are no rows at all; it isn't shown while `status` is set.
 - **List name**: `listLabel="Results"` names the listbox.
-- **Close button**: `closeButtonVisible` adds an icon Close button to the centred panel in place of the key hint, with the key in its tooltip ("Close (esc)"). The sheet always has its own.
+- **Close button**: `closeButtonVisible` closes every form of the palette with an icon button, in place of the centred panel's key hint and the sheet's text button, with the key in its tooltip ("Close (esc)").
 - **Shift+Return**: `onShiftEnter` receives `{ query }` and makes Shift+Return an action of its own, while Return still chooses the selected row. Without it, Shift+Return acts like Return. Show the shortcut in the row or the footer.
 
 ## Usage
@@ -108,7 +108,7 @@ A backdrop click closes the palette only when the press starts and the click end
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Class merged onto the palette panel. |
-| `closeButtonVisible` | `boolean` | no | `false` | Whether the centred panel shows a Close button too: an icon that takes the place of the key hint and gives the key in its tooltip, "Close (esc)". The sheet form always shows its own. |
+| `closeButtonVisible` | `boolean` | no | `false` | Whether every form of the palette closes with an icon button at the end of the search row, which gives the key in its tooltip, "Close (esc)". It takes the place of the centred panel's key hint and of the sheet's text button. |
 | `closeLabel` | `string` | no | `"Close"` | Accessible name of the Close button beside the search field, and its visible text in the sheet form. |
 | `escapeHint` | `string` \| `false` | no | `"esc"` | The key hint at the end of the search field, drawn as a `Kbd` ("esc"), which says how to close the palette. `false` leaves it out. The bottom sheet shows a Close button instead and never the hint. |
 | `label` | `string` | no | — | Accessible name for the dialog, wired via `aria-label`. |
@@ -121,7 +121,7 @@ A backdrop click closes the palette only when the press starts and the click end
 | `footer` | `(opaque)` | no | — | Optional footer, e.g. for keybinding hints. Not part of the listbox. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | Receives the current query so consumers can filter. Not expressible in JSON Schema; see the component types for the signature. |
 | `onClose` | `(opaque)` | no | — | Fired after any close path routed through the palette close lifecycle. Not expressible in JSON Schema; see the component types for the signature. |
-| `onShiftEnter` | `(opaque)` | no | — | Shift and Return pressed in the search field, as an action of its own. Return still chooses the selected row. Without this, Shift and Return act like Return. Not expressible in JSON Schema; see the component types for the signature. |
+| `onShiftEnter` | `(opaque)` | no | — | Shift and Return pressed in the search field, as an action of its own, whatever the query or the rows are. Return still chooses the selected row. Without this, Shift and Return act like Return. Not expressible in JSON Schema; see the component types for the signature. |
 | `status` | `(opaque)` | no | — | A message shown under the rows while they stay usable: loading, nothing else matched, failed, offline or done. An `error` is an alert and the rest are polite, and each is announced once. The query and the selected row stay as they are. While it is set, `empty` is not shown. Not expressible in JSON Schema; see the component types for the signature. |
 | `triggerRef` | `(opaque)` | no | — | Element to restore focus to on close. Falls back to `captureFocus()`. Not expressible in JSON Schema; see the component types for the signature. |
 

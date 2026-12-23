@@ -196,6 +196,58 @@ describe('ScheduleBuilder after completion, alone', () => {
     expect(values.at(-1)).toEqual({ afterCompletion: { unit: 'days', count: 30 }, timeZone });
   });
 
+  test('one unit is words after the count, inside the words the page gives', async () => {
+    const props = {
+      value: afterNinetyDays,
+      variant: 'compact' as const,
+      repeatsOptions: ['after-completion' as const],
+      timeZoneVisible: false,
+      afterCompletionUnits: ['days' as const],
+      afterCompletionText: { before: 'Next one appears', after: 'after I complete this one' },
+    };
+    const { container, getByRole, queryByLabelText, rerender } = render(ScheduleBuilder, { props });
+    const words = () => container.textContent?.replaceAll(/\s+/g, ' ').trim();
+    expect(queryByLabelText('Unit')).toBeNull();
+    expect(getByRole('spinbutton', { name: 'Days' })).toBeTruthy();
+    // The compact row is all there is: no summary sentence and no runs.
+    expect(words()).toBe('Next one appears Days days after I complete this one');
+    await rerender({ ...props, value: { afterCompletion: { unit: 'days', count: 1 }, timeZone } });
+    expect(words()).toBe('Next one appears Days day after I complete this one');
+  });
+
+  test('offers the units it is given and always the one the value has', async () => {
+    const { getByLabelText } = render(ScheduleBuilder, {
+      props: {
+        value: { afterCompletion: { unit: 'weeks', count: 2 }, timeZone },
+        repeatsOptions: ['after-completion'],
+        afterCompletionUnits: ['days'],
+      },
+    });
+    const unit = getByLabelText('Unit') as HTMLSelectElement;
+    expect([...unit.options].map((option) => option.value)).toEqual(['days', 'weeks']);
+    expect(unit.value).toBe('weeks');
+  });
+
+  test('starts from a unit it offers, alone or chosen from another repeat', async () => {
+    const values: ScheduleValue[] = [];
+    const alone = render(ScheduleBuilder, {
+      props: { repeatsOptions: ['after-completion'], afterCompletionUnits: ['weeks'] },
+    });
+    expect(alone.container.textContent).toContain('1 week after completion.');
+    alone.unmount();
+
+    const { getByLabelText } = render(ScheduleBuilder, {
+      props: {
+        value: everyThreeDays,
+        repeatsOptions: ['calendar-interval', 'after-completion'],
+        afterCompletionUnits: ['weeks'],
+        onValueChange: (value: ScheduleValue) => values.push(value),
+      },
+    });
+    await fireEvent.change(getByLabelText('Repeats'), { target: { value: 'after-completion' } });
+    expect(values).toEqual([{ afterCompletion: { unit: 'weeks', count: 3 }, timeZone }]);
+  });
+
   test('without a value, starts from its one choice', async () => {
     const { container } = render(ScheduleBuilder, {
       props: { repeatsOptions: ['after-completion'] },

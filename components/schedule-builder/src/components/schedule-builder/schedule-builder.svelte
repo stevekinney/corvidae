@@ -27,6 +27,7 @@
     ScheduleValue,
   } from './schedule-builder.types.ts';
   import {
+    afterCompletionUnitsFor,
     availableTimeZones,
     browserTimeZone,
     cronFieldsValid,
@@ -56,6 +57,8 @@
     timeZones,
     timeZoneVisible = true,
     repeatsOptions,
+    afterCompletionUnits,
+    afterCompletionText,
     label = 'Schedule',
     variant = 'default',
     overlap,
@@ -111,7 +114,7 @@
   }
 
   const initialValue = untrack(
-    () => value ?? defaultScheduleValue(browserTimeZone(), repeatsOptions),
+    () => value ?? defaultScheduleValue(browserTimeZone(), repeatsOptions, afterCompletionUnits),
   );
 
   const initialDraft = draftFromValue(initialValue);
@@ -200,6 +203,7 @@
       defaultScheduleValue(
         browserTimeZone(),
         untrack(() => repeatsOptions),
+        untrack(() => afterCompletionUnits),
       );
     seedFrom(next);
     lastKnownValue = next;
@@ -225,7 +229,12 @@
     // expression it lowered to, so neither choice starts from nothing.
     const days = fixedDays[previous.repeats] ?? previous.days;
     const cron = cronForDraft(previous);
-    draft = { ...previous, repeats: nextRepeats, days: [...days], cron };
+    const units = afterCompletionUnitsFor(afterCompletionUnits);
+    const calendarUnit =
+      nextRepeats === 'after-completion' && !units.includes(previous.calendarUnit)
+        ? units[0]!
+        : previous.calendarUnit;
+    draft = { ...previous, repeats: nextRepeats, days: [...days], cron, calendarUnit };
     if (nextRepeats === 'cron') cronFields = splitCron(cron);
     emitChange();
   }
@@ -391,6 +400,8 @@
     {timeZoneOptions}
     {timeZoneVisible}
     requestedRepeats={repeatsOptions}
+    {afterCompletionUnits}
+    {afterCompletionText}
     onCalendarCountChange={handleCalendarCountChange}
     onCalendarUnitChange={handleCalendarUnitChange}
     onStartDateChange={handleStartDateChange}
