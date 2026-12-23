@@ -1,0 +1,278 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { realpath } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { join } from 'node:path';
+import { text } from 'node:stream/consumers';
+
+import { encodeStorageKeyComponent, textValueStore } from '@lostgradient/storage';
+import { PostgresStorage } from '@lostgradient/storage-postgres';
+import { spawnPipedWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
+
+import { closingDevelopmentServer, developmentServerReady } from './diagnostics';
+import {
+  approvalDefinition,
+  approvalWorkflowName,
+  type ProviderReceipt,
+} from './example/approval-contract';
+import { databaseUrl } from './example/environment-configuration';
+import type { runApprovedAgent } from './example/workflow';
+
+export interface Run {
+  readonly workflowId: string;
+  readonly runId: string;
+  readonly operationId: string;
+}
+
+export interface OpenApproval {
+  readonly approvalId: string;
+  readonly revision: number;
+  readonly actionDigest: string;
+  readonly expiresAt: number;
+  readonly status: string;
+}
+
+/** What `decide.js` prints: the operation envelope. */
+export interface Envelope {
+  readonly ok: boolean;
+  readonly data?: { readonly updateId: string; readonly receipt: Record<string, unknown> };
+  readonly error?: { readonly code: string; readonly details?: { readonly failureType?: string } };
+}
+
+export interface Hold {
+  /** Resolves when the request reaches the provider. */
+  readonly arrived: Promise<void>;
+  release(): void;
+}
+
+/** A loopback provider the test owns. It records one effect per operation ID. */
+async function startProvider() {
+  const effects = new Map<string, ProviderReceipt>();
+  const dispatches: string[] = [];
+  const unrecorded = new Set<string>();
+  const failing = new Set<string>();
+  const holds = new Map<string, { arrive(): void; released: Promise<void> }>();
+
+  async function answer(request: IncomingMessage, response: ServerResponse) {
+    const operationId = decodeURIComponent(request.url!.slice('/operations/'.length));
+    const body = await text(request);
+    if (request.method === 'POST') {
+      dispatches.push(operationId);
+      if (failing.has(operationId)) {
+        response.writeHead(500).end();
+        return;
+      }
+      if (!unrecorded.has(operationId) && !effects.has(operationId)) {
+        const parameters = JSON.parse(body) as { arguments: { value: string } };
+        effects.set(operationId, {
+          operationId,
+          receiptId: `receipt/${operationId}`,
+          result: `stored:${parameters.arguments.value}`,
+        });
+      }
+    }
+    const hold = holds.get(`${request.method} ${operationId}`);
+    if (hold !== undefined) {
+      hold.arrive();
+      await hold.released;
+    }
+    const receipt = effects.get(operationId);
+    if (receipt === undefined) response.writeHead(404).end();
+    else {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(receipt));
+    }
+  }
+
+  const server = createServer((request, response) => {
+    void answer(request, response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert(address !== null && typeof address !== 'string');
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    effects,
+    dispatches,
+    unrecorded,
+    failing,
+    dispatchCount: (operationId: string) => dispatches.filter((id) => id === operationId).length,
+    hold(method: 'GET' | 'POST', operationId: string): Hold {
+      const arrived = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      holds.set(`${method} ${operationId}`, {
+        arrive: arrived.resolve,
+        released: released.promise,
+      });
+      return { arrived: arrived.promise, release: () => released.resolve() };
+    },
+    async close() {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
+/** Run one scenario against the installed example, its own server, provider and budget scope. */
+export async function verifyApproval(
+  name: string,
+  scenario: (harness: Awaited<ReturnType<typeof createHarness>>) => Promise<void>,
+): Promise<void> {
+  const [directory] = process.argv.slice(2);
+  const url = databaseUrl();
+  assert(directory !== undefined && url !== undefined);
+  Runtime.install({ logger: new DefaultLogger('ERROR') });
+  const environment = await TestWorkflowEnvironment.createLocal();
+  process.stderr.write(developmentServerReady);
+  try {
+    const harness = await createHarness(environment, directory, url, name);
+    try {
+      await scenario(harness);
+      await harness.replay();
+    } finally {
+      await harness.close();
+    }
+  } finally {
+    process.stderr.write(closingDevelopmentServer);
+    await environment.teardown();
+  }
+}
+
+async function createHarness(
+  environment: TestWorkflowEnvironment,
+  directory: string,
+  connectionString: string,
+  name: string,
+) {
+  const namespace = environment.namespace ?? 'default';
+  const taskQueue = `corvidae-approval-${name}`;
+  const budgetScope = `${name}-${randomUUID()}`;
+  const provider = await startProvider();
+  const storage = new PostgresStorage({ url: connectionString });
+  const store = textValueStore(storage, { disposeUnderlyingStorage: false });
+  const prefix =
+    'operative:mediated-budget:v1:' +
+    ['corvidae-agent-example', budgetScope].map(encodeStorageKeyComponent).join(':');
+  const runs: Run[] = [];
+  const workers: ReturnType<typeof startWorker>[] = [];
+  const { workflow } = environment.client;
+  const handle = ({ workflowId, runId }: Run) =>
+    workflow.getHandle<typeof runApprovedAgent>(workflowId, runId, { followRuns: false });
+
+  function startWorker() {
+    const child = spawnPipedWithHangGuard([
+      process.execPath,
+      '--trace-deprecation',
+      join(directory, 'dist', 'approval-worker.js'),
+      environment.address,
+      namespace,
+      taskQueue,
+      provider.url,
+      budgetScope,
+    ]);
+    const output = Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return { child, output };
+  }
+
+  return {
+    provider,
+    handle,
+    startWorker() {
+      const worker = startWorker();
+      workers.push(worker);
+      return worker;
+    },
+    async start(label: string, approvalLifetimeMilliseconds?: number): Promise<Run> {
+      const workflowId = `${name}-${label}`;
+      const started = await workflow.start<typeof runApprovedAgent>(approvalWorkflowName, {
+        workflowId,
+        taskQueue,
+        args: [
+          {
+            sessionId: label,
+            definition: approvalDefinition,
+            prompt: 'Remember the example value.',
+            ...(approvalLifetimeMilliseconds === undefined ? {} : { approvalLifetimeMilliseconds }),
+          },
+        ],
+      });
+      const runId = started.firstExecutionRunId;
+      const run = { workflowId, runId, operationId: `operation/${runId}` };
+      runs.push(run);
+      return run;
+    },
+    /** The open request at `revision`, once the Workflow has published it. */
+    async openApproval(run: Run, revision = 1): Promise<OpenApproval> {
+      let state: OpenApproval | undefined;
+      await waitUntil(
+        async () => {
+          // The Query is unregistered until the step has parked and the request is open.
+          state = await handle(run)
+            .query<OpenApproval>('sempiternal.approval.state')
+            .catch(() => undefined);
+          return state?.revision === revision;
+        },
+        { message: `approval revision ${revision} of ${run.workflowId}` },
+      );
+      assert(state);
+      return state;
+    },
+    /** Run the installed `decide.js`, as a reviewer would. */
+    async decide(run: Run, command: Record<string, unknown>, principal = 'alice') {
+      const child = spawnPipedWithHangGuard([
+        process.execPath,
+        '--trace-deprecation',
+        join(directory, 'dist', 'decide.js'),
+        environment.address,
+        namespace,
+        run.workflowId,
+        run.runId,
+        principal,
+        JSON.stringify(command),
+      ]);
+      const [output, diagnostics] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      await child.exited;
+      assert.equal(diagnostics, '');
+      return JSON.parse(output) as Envelope;
+    },
+    async allocated(): Promise<string> {
+      const stored = await store.get(`${prefix}:balance`);
+      return stored === null ? '0' : (JSON.parse(stored) as { allocated: string }).allocated;
+    },
+    /** The reservation's committed states, or `undefined` when none was ever made. */
+    async reservation(run: Run): Promise<string[] | undefined> {
+      const stored = await store.get(
+        `${prefix}:request:${encodeStorageKeyComponent(run.operationId)}`,
+      );
+      if (stored === null) return undefined;
+      const row = JSON.parse(stored) as { receipts: { receipt: { state: string } }[] };
+      return row.receipts.map((entry) => entry.receipt.state);
+    },
+    async replay() {
+      const workflowsPath = await realpath(join(directory, 'workflow.ts'));
+      for (const run of runs) {
+        const history = await handle(run).fetchHistory();
+        await Worker.runReplayHistory({ workflowsPath }, history, run.workflowId);
+      }
+    },
+    async close() {
+      for (const { child, output } of workers) {
+        child.kill('SIGINT');
+        await child.exited;
+        const [, diagnostics] = await output;
+        process.stderr.write(diagnostics);
+      }
+      await provider.close();
+      await storage[Symbol.asyncDispose]();
+    },
+  };
+}
