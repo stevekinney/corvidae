@@ -86,6 +86,12 @@ export interface CodeAgentOverrides {
    * when `id` is not a code agent the catalog runs.
    */
   editorOf(id: string, version?: number, hash?: string): Promise<DefinitionEditor | undefined>;
+  /**
+   * COR-3422 — who saved each version of code agent `id` whose overrides hash `hash`, which is what
+   * a run pins: a revert repeats a hash, and the exact version cannot be told. `undefined` for any
+   * other agent.
+   */
+  editorsOfHash(id: string, hash: string): Promise<readonly DefinitionEditor[] | undefined>;
   /** The saved versions of code agent `id`, newest first; empty for any other identifier. */
   versions(id: string): Promise<readonly AgentOverrideVersionRecord[]>;
   /**
@@ -474,6 +480,25 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
       // An agent nobody has changed is the host's code and its plugins'.
       if (state.version === null) return DEPLOYMENT_EDITOR;
       return (await editors.read(editorKeyOf(id, state.version), state.hash)) ?? UNKNOWN_EDITOR;
+    },
+    async editorsOfHash(id, hash) {
+      if (!isCodeAgent(id)) return undefined;
+      // The oldest versions are the ones removed, so the version a run was resolved from, the
+      // newest then, is among these.
+      const listed = await store.list(id);
+      const matching = listed.filter((record) => record.hash === hash);
+      if (matching.length === 0) {
+        // The host's own code and its plugins', when the overrides are none and no save made them:
+        // which only a history with nothing removed can say.
+        const unsaved = hash === hashAgentOverrides({}) && (await store.history(id)) !== undefined;
+        return [unsaved ? DEPLOYMENT_EDITOR : UNKNOWN_EDITOR];
+      }
+      return Promise.all(
+        matching.map(
+          async (record) =>
+            (await editors.read(editorKeyOf(id, record.version), hash)) ?? UNKNOWN_EDITOR,
+        ),
+      );
     },
     async save(id, overrides, writeOptions) {
       // Read before the first await: the caller owns `writeOptions`.

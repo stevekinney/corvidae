@@ -38,6 +38,11 @@ export interface SessionInputDeliveryOptions {
   readonly onError?: ((error: unknown) => void) | undefined;
   /** Disposes the gate when it aborts (the bureau shutting down). */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * COR-3422 — records whoever sent an input on the run that takes it, before the run does. Never
+   * rejects.
+   */
+  readonly recordSender: (caller: string) => Promise<void>;
 }
 
 /**
@@ -112,12 +117,21 @@ export function createSessionInputDeliveryGate(
   options: SessionInputDeliveryOptions,
 ): SessionInputGate {
   const { sessionId, runId, incarnation, mailbox, deliveryStore, isOwnerLive } = options;
+  /** The records of senders still being made, which the run's delivery waits for. */
+  const recording: Promise<void>[] = [];
   return createMailboxSessionInputGate({
     mailbox,
     acceptHead: ({ kind, target }) => !isRunTargetedSessionInput(kind) || target === runId,
-    decode: (claim) => decodeSessionInputCommand(claim, incarnation, options.now()),
+    decode: (claim) => {
+      const input = decodeSessionInputCommand(claim, incarnation, options.now());
+      recording.push(options.recordSender(claim.receipt.caller));
+      return input;
+    },
     deliveries: {
-      claim: (commandIds) => deliveryStore.claim(sessionId, runId, commandIds, isOwnerLive),
+      claim: async (commandIds) => {
+        await Promise.all(recording.splice(0));
+        return deliveryStore.claim(sessionId, runId, commandIds, isOwnerLive);
+      },
     },
     now: options.now,
     timers: options.timers,

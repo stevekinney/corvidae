@@ -23,6 +23,7 @@ import {
 } from './agent-library-candidate.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
+import { oldestAcceptedInstalls, openReleaseRange } from './release-ranges.ts';
 
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
@@ -610,7 +611,14 @@ try {
   // Model connections installs its own archive first: the rest is its optional integration, which
   // its check installs only after showing that the package works without it.
   const installedFirst = library === 'model-connections' ? tarballs.slice(0, 1) : tarballs;
-  await $`npm install --ignore-scripts --no-audit --no-fund ${installedFirst}`.cwd(consumer);
+  // The oldest of each of our packages the tarball accepts, not the newest npm would choose.
+  const oldest = oldestAcceptedInstalls(
+    await $`tar -xOzf ${tarballs[0] ?? ''} package/package.json`.json(),
+    tarballs,
+  );
+  await $`npm install --ignore-scripts --no-audit --no-fund ${[...installedFirst, ...oldest]}`.cwd(
+    consumer,
+  );
   const packageName = libraryManifests[library].name;
   if (
     library === 'armorer' &&
@@ -665,8 +673,8 @@ try {
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
   } else if (library === 'bungalow') {
-    // Bungalow shares Hoard's types with its callers, so it depends on the one installed Hoard at
-    // its exact version and ships no copy of Hoard's source.
+    // Bungalow shares Hoard's types with its callers, so it depends on a range that accepts the one
+    // installed Hoard and ships no copy of Hoard's source.
     const installedRoot = join(consumer, 'node_modules/@lostgradient');
     const bungalowManifest = (await Bun.file(
       join(installedRoot, 'bungalow/package.json'),
@@ -676,8 +684,10 @@ try {
     const hoardManifest = (await Bun.file(join(installedRoot, 'hoard/package.json')).json()) as {
       version: string;
     };
-    if (bungalowManifest.dependencies?.['@lostgradient/hoard'] !== hoardManifest.version) {
-      throw new Error('Bungalow does not depend on the installed Hoard at its exact version');
+    const expectedHoard = openReleaseRange(hoardManifest.version);
+    const declaredHoard = bungalowManifest.dependencies?.['@lostgradient/hoard'];
+    if (declaredHoard !== expectedHoard) {
+      throw new Error(`Bungalow depends on Hoard ${declaredHoard}, not ${expectedHoard}`);
     }
     if (
       await Bun.file(
@@ -1335,9 +1345,10 @@ try {
     const installed: { peerDependencies: Record<string, string> } = await Bun.file(
       join(consumer, 'node_modules', packageName, 'package.json'),
     ).json();
-    if (installed.peerDependencies['@lostgradient/cinder'] !== '^' + cinderVersion) {
+    const expectedCinder = openReleaseRange(cinderVersion);
+    if (installed.peerDependencies['@lostgradient/cinder'] !== expectedCinder) {
       throw new Error(
-        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ^${cinderVersion}`,
+        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ${expectedCinder}`,
       );
     }
     await $`npm install --ignore-scripts --no-audit --no-fund ${'@lostgradient/cinder@' + cinderVersion}`.cwd(
@@ -1473,23 +1484,30 @@ try {
       peerDependencies: Record<string, string>;
       exports: Record<string, unknown>;
     } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
-    // The peer is the exact Storage Postgres release the workflow was given, never a range.
-    const expectedStoragePostgres = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
-    if (!expectedStoragePostgres) {
+    // The peer starts at the Storage Postgres release the workflow was given, which the consumer
+    // installs.
+    const storagePostgresVersion = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
+    if (!storagePostgresVersion) {
       throw new Error(
         'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',
       );
     }
+    const expectedStoragePostgres = openReleaseRange(storagePostgresVersion);
     if (installed.peerDependencies['@lostgradient/storage-postgres'] !== expectedStoragePostgres) {
       throw new Error(
-        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not exactly ${expectedStoragePostgres}`,
+        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not ${expectedStoragePostgres}`,
       );
     }
     const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
     try {
       await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');
       const peers = ['@lostgradient/storage-postgres', 'pg'].map(
-        (name) => name + '@' + (installed.peerDependencies[name] ?? ''),
+        (name) =>
+          name +
+          '@' +
+          (name === '@lostgradient/storage-postgres'
+            ? storagePostgresVersion
+            : (installed.peerDependencies[name] ?? '')),
       );
       await $`npm install --ignore-scripts --no-audit --no-fund ${[...tarballs, ...peers]}`.cwd(
         peerConsumer,

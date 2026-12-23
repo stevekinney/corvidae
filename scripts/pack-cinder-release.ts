@@ -30,6 +30,7 @@ import {
   libraryImports,
   librarySideEffect,
   missingTargets,
+  releaseDependencyFields,
   releaseExportTarget,
   releaseWorkspaceDirectories,
   rewriteWorkspaceSpecifiers,
@@ -330,19 +331,6 @@ for (const [dependency, specifier] of releasedDependencies) {
     specifier === 'catalog:' ? catalog.get(dependency) : publicDependencies.get(dependency);
   if (!resolved) throw new Error(`No release version for ${dependency}`);
   dependencies.set(dependency, resolved);
-}
-
-const peerDependencies = new Map([['svelte', `^${repositoryManifest.catalog.svelte}`]]);
-if (!isCinder) {
-  for (const [dependency, dependencyVersion] of dependencies) {
-    if (
-      dependency.startsWith('@milkdown/') ||
-      dependency.startsWith('prosemirror-') ||
-      publicDependencies.has(dependency)
-    ) {
-      peerDependencies.set(dependency, dependencyVersion);
-    }
-  }
 }
 
 const cinderWorkspace = join(repositoryRoot, 'components/core');
@@ -687,8 +675,15 @@ try {
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),
       ),
-      dependencies: Object.fromEntries(dependencies),
-      peerDependencies: Object.fromEntries(peerDependencies),
+      ...releaseDependencyFields({
+        dependencies,
+        isPeer: (dependency) =>
+          !isCinder &&
+          (dependency.startsWith('@milkdown/') ||
+            dependency.startsWith('prosemirror-') ||
+            publicDependencies.has(dependency)),
+        svelte: repositoryManifest.catalog.svelte,
+      }),
       ...(imports ? { imports } : {}),
       sideEffects: sourceManifest.sideEffects.map(librarySideEffect),
       publishConfig: { access: 'public' },

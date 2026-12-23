@@ -182,17 +182,20 @@ function parseDefinitionEditor(
   }
   const digest = own(value, 'digest');
   if (own(value, 'version') !== 1 || typeof digest !== 'string') return undefined;
-  const editor = own(value, 'editor');
-  const by = own(editor, 'by');
-  const principal = own(editor, 'principal');
-  const runId = own(editor, 'runId');
+  const editor = readStoredEditor(own(value, 'editor'));
+  return editor === undefined ? undefined : { digest, editor };
+}
+
+/** A stored editor, from its own properties, or `undefined` when `value` is not one. */
+export function readStoredEditor(value: unknown): StoredDefinitionEditor | undefined {
+  const by = own(value, 'by');
+  const principal = own(value, 'principal');
+  const runId = own(value, 'runId');
   if (by === 'person' && typeof principal === 'string' && principal !== '') {
-    return { digest, editor: { by, principal } };
+    return { by, principal };
   }
-  if (by === 'agent-run' && typeof runId === 'string' && runId !== '') {
-    return { digest, editor: { by, runId } };
-  }
-  if (by === 'deployment') return { digest, editor: { by } };
+  if (by === 'agent-run' && typeof runId === 'string' && runId !== '') return { by, runId };
+  if (by === 'deployment') return { by };
   return undefined;
 }
 

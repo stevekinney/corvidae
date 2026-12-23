@@ -68,6 +68,12 @@ export interface WorkflowServicesResolverScheduleInfo {
   id: string;
   occurrence?: number;
   /**
+   * The schedule's `revision` this run was launched from, so a host can tell whether the schedule
+   * it reads is the one that fired. Present for a run being launched, and absent when services
+   * are provided again to one that is recovered.
+   */
+  revision?: number;
+  /**
    * Present and `true` when a person started this run by hand with `engine.triggerSchedule`
    * instead of the cadence. A manual run has no `occurrence`.
    */

@@ -17,9 +17,15 @@ import { withWorker } from '../../../testing/workerd/src/index.ts';
 // Runs unchanged under Node, Bun and workerd: it imports the root entry and nothing else.
 const connectionFixtures = `
 import {
+  createMemoryDiscoveryCache,
   createModelConnectionResolver,
+  createModelDiscovery,
+  createProviderAdmission,
   parseModelConnection,
+  type AdmissionRequest,
+  type AdmissionSnapshot,
   type ConnectionAuthority,
+  type DiscoverySnapshot,
   type ModelConnection,
 } from '@lostgradient/model-connections';
 
@@ -74,6 +80,116 @@ export async function runConnectionFixtures(): Promise<string[]> {
   results.push('credential reads: ' + reads);
   return results;
 }
+
+/** The billing policy: admission takes payer and mode from the host's records, never the caller. */
+export async function runBillingFixtures(): Promise<string[]> {
+  let reads = 0;
+  const request: AdmissionRequest = {
+    principal: 'user-1',
+    workspace: 'workspace-1',
+    operation: 'model.invoke',
+    deployment: 'deployment-1',
+    workload: 'interactive',
+    environment: 'saas',
+    mode: 'api-key',
+    billing: 'api-key',
+    selectionId: 'selection-1',
+  };
+  const snapshot: AdmissionSnapshot = {
+    capability: {
+      provider: 'provider',
+      provenance: 'Throwaway fixture',
+      deployments: ['saas'],
+      workloads: ['interactive'],
+      grants: [],
+      billing: ['api-key'],
+      modes: ['api-key'],
+    },
+    environment: 'saas',
+    workload: 'interactive',
+    grants: [],
+    principalRestriction: {},
+    installationRestriction: {},
+    selection: {
+      selectionId: 'selection-1',
+      connectionId: connection.id,
+      mode: 'api-key',
+      billing: 'api-key',
+      accountId: 'account-1',
+      generation: 1,
+    },
+    accountId: 'account-1',
+    generation: 1,
+    blockedThroughGeneration: 0,
+  };
+  const admit = async (asked: AdmissionRequest, held: AdmissionSnapshot) => {
+    const { record } = await createProviderAdmission({
+      authority: {
+        lookup: async () => ({ memberOfWorkspace: true, grantedOrganizations: [], connection }),
+      },
+      admission: { lookup: async () => held },
+      failures: { recordFailure: async () => {} },
+      readCredential: async () => {
+        reads += 1;
+        return 'throwaway';
+      },
+    }).admit(connection, asked);
+    return record.outcome + ':' + record.reason + ':' + record.billing;
+  };
+  return [
+    await admit(request, snapshot),
+    await admit({ ...request, billing: 'plan' }, snapshot),
+    await admit(request, {
+      ...snapshot,
+      installationRestriction: { billing: [] },
+    }),
+    await admit(request, { ...snapshot, selection: null }),
+    'credential reads: ' + reads,
+  ];
+}
+
+/** Account discovery: the host's view of the account decides what a catalog read may answer. */
+export async function runDiscoveryFixtures(): Promise<string[]> {
+  let providerCalls = 0;
+  const signedIn: DiscoverySnapshot = {
+    memberOfWorkspace: true,
+    grantedOrganizations: [],
+    connection,
+    accountId: 'account-1',
+    signedIn: true,
+    epoch: 'epoch-1',
+    deploymentAvailable: true,
+  };
+  const discover = async (held: DiscoverySnapshot) => {
+    const result = await createModelDiscovery({
+      authority: { lookup: async () => held },
+      provider: {
+        discover: async () => {
+          providerCalls += 1;
+          return { models: [{ id: 'model-a', capabilities: ['chat'] }], health: 'healthy' };
+        },
+      },
+      cache: createMemoryDiscoveryCache(),
+      clock: { now: () => 1_000 },
+      freshForMilliseconds: 60_000,
+      quotaStaleAfterMilliseconds: 60_000,
+    }).read(connection, {
+      principal: 'user-1',
+      workspace: 'workspace-1',
+      operation: 'model.list',
+      deployment: 'deployment-1',
+    });
+    if (!result.ok) return result.failure + (result.reason === undefined ? '' : ':' + result.reason);
+    const { status, models, quota } = result.catalog;
+    return status + ':' + models.map((model) => model.id).join() + ':quota ' + quota.state;
+  };
+  return [
+    await discover(signedIn),
+    await discover({ ...signedIn, signedIn: false }),
+    await discover({ ...signedIn, memberOfWorkspace: false }),
+    'provider calls: ' + providerCalls,
+  ];
+}
 `;
 
 const credentialFixtures = `
@@ -84,8 +200,9 @@ import {
   type SealedRecordStore,
 } from '@lostgradient/model-connections/credential-store';
 
-function memoryRecords(writable: boolean): SealedRecordStore {
-  const records = new Map<string, { text: string; revision: string }>();
+type StoredRecords = Map<string, { text: string; revision: string }>;
+
+function memoryRecords(writable: boolean, records: StoredRecords = new Map()): SealedRecordStore {
   return {
     writable,
     versioned: true,
@@ -111,15 +228,15 @@ async function refusal(work: () => unknown): Promise<string> {
 }
 
 export async function runCredentialFixtures(): Promise<string[]> {
-  const cryptoKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
-    'encrypt',
-    'decrypt',
-  ]);
-  const keys = { current: { keyId: 'candidate', cryptoKey } };
-  const open = (writable: boolean) =>
+  const generateKey = () =>
+    crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const cryptoKey = await generateKey();
+  const otherKey = await generateKey();
+  const stored: StoredRecords = new Map();
+  const open = (writable: boolean, key = cryptoKey) =>
     createSealedCredentialStore({
-      records: memoryRecords(writable),
-      keys,
+      records: memoryRecords(writable, stored),
+      keys: { current: { keyId: 'candidate', cryptoKey: key } },
       workspaceId: 'workspace-1',
     });
   const key = 'outbound-credentials:user-1:workspace-1:provider:one';
@@ -127,6 +244,10 @@ export async function runCredentialFixtures(): Promise<string[]> {
   await credentials.write(key, { kind: 'throwaway' }, undefined);
   return [
     'allowed: ' + JSON.stringify((await credentials.read(key))?.value),
+    // Sealed: the stored text hides the secret, and the same key name with other key bytes reads none.
+    'records: ' + stored.size,
+    'in plain text: ' + [...stored.values()].some(({ text }) => text.includes('throwaway')),
+    'under another key: ' + JSON.stringify((await open(true, otherKey).read(key))?.value),
     await refusal(() => credentials.read('outbound-credentials:user-1:workspace-2:provider:one')),
     await refusal(() => open(false).write(key, {}, undefined)),
     await refusal(() => createBungalowRecordStore(undefined as never)),
@@ -139,7 +260,11 @@ import * as root from '@lostgradient/model-connections';
 import * as account from '@lostgradient/model-connections/chatgpt-account';
 import * as store from '@lostgradient/model-connections/credential-store';
 import * as signIn from '@lostgradient/model-connections/sign-in-store';
-import { runConnectionFixtures } from './connection-fixtures.js';
+import {
+  runBillingFixtures,
+  runConnectionFixtures,
+  runDiscoveryFixtures,
+} from './connection-fixtures.js';
 import { runCredentialFixtures } from './credential-fixtures.js';
 
 console.log(
@@ -148,6 +273,8 @@ console.log(
       (entry) => Object.keys(entry).length > 0,
     ),
     connections: await runConnectionFixtures(),
+    billing: await runBillingFixtures(),
+    discovery: await runDiscoveryFixtures(),
     credentials: await runCredentialFixtures(),
   }),
 );
@@ -196,13 +323,19 @@ try {
 // entry has, not only the ones the fixtures call.
 const worker = `
 import * as root from '@lostgradient/model-connections';
-import { runConnectionFixtures } from './connection-fixtures.js';
+import {
+  runBillingFixtures,
+  runConnectionFixtures,
+  runDiscoveryFixtures,
+} from './connection-fixtures.js';
 
 export default {
   fetch: async () =>
     Response.json({
       exports: Object.keys(root).sort(),
       connections: await runConnectionFixtures(),
+      billing: await runBillingFixtures(),
+      discovery: await runDiscoveryFixtures(),
     }),
 };
 `;
@@ -216,11 +349,31 @@ const expectedConnections = [
   'credential reads: 1',
 ];
 
+const expectedBilling = [
+  'admitted:admitted:api-key',
+  'denied:claim-mismatch:api-key',
+  'denied:restricted-by-installation:api-key',
+  'denied:missing-selection:api-key',
+  'credential reads: 1',
+];
+
+const expectedDiscovery = [
+  'fresh:model-a:quota unknown',
+  'signed-out',
+  'refused:not-a-member',
+  'provider calls: 1',
+];
+
 const expected = {
   entries: [true, true, true, true],
   connections: expectedConnections,
+  billing: expectedBilling,
+  discovery: expectedDiscovery,
   credentials: [
     'allowed: {"kind":"throwaway"}',
+    'records: 1',
+    'in plain text: false',
+    'under another key: null',
     'refused:workspace-mismatch',
     'refused:read-only',
     'This adapter needs an open home from the optional @lostgradient/bungalow package. Install it and pass the home it opens.',
@@ -362,7 +515,12 @@ export async function verifyInstalledModelConnections(
         },
         async ({ dispatchFetch }) => (await dispatchFetch('https://example.test/')).json(),
       ),
-      { exports: rootExports, connections: expectedConnections },
+      {
+        exports: rootExports,
+        connections: expectedConnections,
+        billing: expectedBilling,
+        discovery: expectedDiscovery,
+      },
     );
   } finally {
     process.chdir(workingDirectory);

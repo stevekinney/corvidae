@@ -36,6 +36,8 @@ import type { Bureau, BureauShutdownReport } from '../bureau-types/facade';
 import type { ContextDeletionReport } from '../bureau-types/contexts';
 import type { ServerFrame } from '../bureau-types/frames';
 import type { BureauEventMap } from '../events';
+import type { RunContributorStore } from '../run-contributors';
+import type { AgentContributors } from '../run-definition-contributors';
 import type {
   BureauSteeringGate,
   SteeringCommandAdmissionOutcome,
@@ -589,6 +591,10 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly flowController: FlowController | undefined;
   /** Who last edited each definition (COR-3421). */
   readonly definitionEditors: DefinitionEditorStore;
+  /** Everyone who shaped each run (COR-3422). */
+  readonly runContributors: RunContributorStore;
+  /** The people the definition a run was resolved from names (COR-3422). */
+  readonly agentContributors: AgentContributors;
   /** The hook origins of schedules. */
   readonly scheduleHookOrigins: ReturnType<typeof createRunHookOrigins>['scheduleHookOrigins'];
   /** The run creation ledger, with a key-value store. */
