@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3237",
+  "branch": "steve/cor-3237-worker-status-controls",
+  "checkedAt": "6a06f3854bb21208d8c5f76e8d190024667a61ce",
+  "briefVersion": "cd8ea9a92d98",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-list.test.ts: 'tells two Workers of one name apart by identifier, in words and in control names' and 'keeps a pending action on its own Worker when the list is reordered'; each guard removed once and seen to fail"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-list.test.ts: 'offers new work only to a connected, eligible Worker', 'says each state in different words, not only color', 'draws no control on a read-only or revoked row, though the host listed actions'; keyboard paths are in worker-capabilities.playwright.ts, not yet run"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-list.test.ts: 'has no prop that could carry an address, configuration or a credential' (svelte-check enforces it); the component imports Cinder only; no applications/ file changed"
+    }
+  ]
+}
