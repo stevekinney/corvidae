@@ -12,9 +12,14 @@ type Workspace = Awaited<ReturnType<typeof sharedWorkspace>>;
 
 const agentFile = (model: string) => `---\nname: Same\nmodel: ${model}\n---\nAnswer.\n`;
 
+const teamFile = (child: string) =>
+  `---\nname: Team\nmodel: openai/gpt-4.1\nchildren: [${child}]\n---\nLead.\n`;
+
 const FILES = {
   'agents/filed.md': agentFile('chatgpt/gpt-5'),
   'agents/control.md': agentFile('chatgpt/no-such-model'),
+  'agents/team-filed.md': teamFile('filed'),
+  'agents/team-control.md': teamFile('control'),
   'validators/ok.json': JSON.stringify({ kind: 'match', description: 'ok', phrases: ['planned'] }),
 };
 
@@ -54,67 +59,92 @@ function comparable(answer: unknown): string {
 
 let made = 0;
 
-/** Every way `actor` asks for `agent`, and what each answers. */
-async function asked(workspace: Workspace, actor: string, agent: string) {
+/** The ways of asking that look an agent up. */
+const LOOKUPS = ['definition', 'models', 'schedule', 'goal', 'team', 'run', 'chat'];
+
+/** Every way `actor` asks for `agent`, or the `only` one, and what each answers. */
+async function asked(workspace: Workspace, actor: string, agent: string, only?: string) {
   const answers: Record<string, string> = {};
-  const ask = async (name: string, method: string, params: object) => {
-    const answered = await rpc(workspace, actor, method, params);
-    answers[name] = comparable(answered.error ?? answered.result);
-    return answered;
+  const rpcAs = (method: string, params: object) => rpc(workspace, actor, method, params);
+  const answer = async (method: string, params: object) => {
+    const answered = await rpcAs(method, params);
+    return answered.error ?? answered.result;
   };
-  await ask('definition', 'bureau.agents.definitions.get', { id: agent });
-  await ask('models', 'bureau.agents.models', { agentName: agent });
-  await ask('schedule', 'bureau.schedules.create', { agentName: agent, spec: '1d', input: 'Go.' });
-  await ask('goal', 'bureau.goals.create', {
-    agentName: agent,
-    prompt: 'work',
-    identity: { name: `goal-${++made}`, version: '1' },
-    validator: { name: 'ok', version: await validatorVersion(workspace) },
-    bounds: { maximumAttempts: 1, maximumTotalSteps: 3 },
-  });
-  await ask('validate', 'bureau.workflows.validate', { definition: stepping(agent) });
-  const id = `by-${actor}-${++made}-${agent}`;
-  const created = await rpc(workspace, actor, 'bureau.workflows.create', {
-    id,
-    definition: stepping(agent),
-  });
-  answers['create'] = comparable(created.error ?? 'made').replace(id, 'WORKFLOW');
-  const stored = await rpc(workspace, actor, 'bureau.workflows.get', { id });
-  if (stored.result !== undefined) {
-    // What a person wrote is what is stored.
-    expect(stored.result.text).toContain(`"${agent}"`);
-    const updated = await rpc(workspace, actor, 'bureau.workflows.update', {
-      id,
-      expectedHash: stored.result.hash,
-      definition: { ...stepping(agent), title: 'Renamed' },
-    });
-    answers['update'] = comparable(updated.error ?? 'saved');
-  }
-  const started = await rpc(workspace, actor, 'bureau.workflows.start', {
-    id: `steps-${agent}`,
-    input: null,
-  });
-  if (started.error !== undefined) answers['run'] = comparable(started.error);
-  else {
-    let run: any;
-    await waitUntil(async () => {
-      run = (
-        await rpc(workspace, actor, 'bureau.workflows.runs.get', { runId: started.result.runId })
-      ).result;
-      return run !== undefined && run.status !== 'running';
-    });
-    answers['run'] = comparable([run.status, run.failure]);
-  }
-  const chat = await workspace.call(actor, 'POST', `/bureau/ag-ui/agents/${agent}/run`, {
-    threadId: `session-${crypto.randomUUID()}`,
-    runId: crypto.randomUUID(),
-    messages: [{ id: crypto.randomUUID(), role: 'user', content: 'plan' }],
-    tools: [],
-    context: [],
-    state: {},
-    forwardedProps: {},
-  });
-  answers['chat'] = comparable([chat.status, chat.text]);
+  const team = { name: 'New team', model: 'openai/gpt-4.1', instructions: 'Lead.' };
+  const ways: Record<string, () => Promise<unknown>> = {
+    definition: () => answer('bureau.agents.definitions.get', { id: agent }),
+    models: () => answer('bureau.agents.models', { agentName: agent }),
+    schedule: () =>
+      answer('bureau.schedules.create', { agentName: agent, spec: '1d', input: 'Go.' }),
+    goal: async () =>
+      answer('bureau.goals.create', {
+        agentName: agent,
+        prompt: 'work',
+        identity: { name: `goal-${++made}`, version: '1' },
+        validator: { name: 'ok', version: await validatorVersion(workspace) },
+        bounds: { maximumAttempts: 1, maximumTotalSteps: 3 },
+      }),
+    // A saved parent of the agent, as a member reads it, lists it and saves it, and a new one.
+    team: async () => {
+      const read = await rpcAs('bureau.agents.definitions.get', { id: `team-${agent}` });
+      const listed = await rpcAs('bureau.agents.definitions.list', {});
+      return [
+        read.error ?? read.result,
+        listed.result?.agents.find((entry: any) => entry.id === `team-${agent}`),
+        await answer('bureau.agents.definitions.create', {
+          id: `made-${++made}`,
+          definition: { ...team, children: [agent] },
+        }).then((created: any) => created.code ?? created.problem ?? 'made'),
+        await answer('bureau.agents.definitions.update', {
+          id: `team-${agent}`,
+          expectedHash: read.result?.hash,
+          definition: { ...team, children: [agent] },
+        }).then((saved: any) => saved.message ?? saved.problem ?? 'saved'),
+      ];
+    },
+    validate: () => answer('bureau.workflows.validate', { definition: stepping(agent) }),
+    workflow: async () => {
+      const id = `by-${actor}-${++made}-${agent}`;
+      const created = await rpcAs('bureau.workflows.create', { id, definition: stepping(agent) });
+      const stored = await rpcAs('bureau.workflows.get', { id });
+      if (stored.result === undefined) return comparable(created.error).replace(id, 'WORKFLOW');
+      // What a person wrote is what is stored.
+      expect(stored.result.text).toContain(`"${agent}"`);
+      const updated = await rpcAs('bureau.workflows.update', {
+        id,
+        expectedHash: stored.result.hash,
+        definition: { ...stepping(agent), title: 'Renamed' },
+      });
+      return updated.error ?? 'saved';
+    },
+    run: async () => {
+      const started = await rpcAs('bureau.workflows.start', {
+        id: `steps-${agent}`,
+        input: null,
+      });
+      if (started.error !== undefined) return started.error;
+      let run: any;
+      await waitUntil(async () => {
+        run = (await rpcAs('bureau.workflows.runs.get', { runId: started.result.runId })).result;
+        return run !== undefined && run.status !== 'running';
+      });
+      return [run.status, run.failure];
+    },
+    chat: async () => {
+      const chat = await workspace.call(actor, 'POST', `/bureau/ag-ui/agents/${agent}/run`, {
+        threadId: `session-${crypto.randomUUID()}`,
+        runId: crypto.randomUUID(),
+        messages: [{ id: crypto.randomUUID(), role: 'user', content: 'plan' }],
+        tools: [],
+        context: [],
+        state: {},
+        forwardedProps: {},
+      });
+      return [chat.status, chat.text];
+    },
+  };
+  for (const [name, way] of Object.entries(ways))
+    if (only === undefined || only === name) answers[name] = comparable(await way());
   return answers;
 }
 
@@ -130,6 +160,7 @@ async function validatorVersion(workspace: Workspace): Promise<string> {
 
 async function opened() {
   const workspace = await sharedWorkspace(FILES);
+  await connectSharedKey(workspace);
   for (const agent of ['filed', 'control']) {
     const written = await rpc(workspace, 'admin', 'bureau.workflows.create', {
       id: `steps-${agent}`,
@@ -259,16 +290,29 @@ describe('an agent on the plan, to a member who may not use it', () => {
     await same(workspace, 'before a plan');
     await workspace.signIn('admin');
     await same(workspace, 'with the plan');
+    // The control: the holder's answers do tell the two apart, at every lookup.
+    const held = await asked(workspace, 'admin', 'filed');
+    const none = await asked(workspace, 'admin', 'control');
+    for (const lookup of LOOKUPS) expect(held[lookup], lookup).not.toEqual(none[lookup]);
     const disconnected = await workspace.call('admin', 'DELETE', '/host/chatgpt');
     expect(disconnected.status).toBeLessThan(300);
     await same(workspace, 'after a disconnect');
     expect(workspace.sent).toEqual([]);
   });
 
+  // The catalog reads the plan's rows on demand, so each lookup is asked before any other has.
+  test.each(LOOKUPS)('is unknown to the first %s asked for after a sign-in', async (lookup) => {
+    const workspace = await opened();
+    await workspace.signIn('admin');
+
+    const withheld = await asked(workspace, 'bob', 'filed', lookup);
+
+    expect(withheld).toEqual(await asked(workspace, 'bob', 'control', lookup));
+  });
+
   test('stays the holder’s working child after another administrator saves its parent', async () => {
     const workspace = await opened();
     await workspace.signIn('admin');
-    await connectSharedKey(workspace);
     const parent = (instructions: string) => ({
       name: 'Team',
       model: 'openai/gpt-4.1',
