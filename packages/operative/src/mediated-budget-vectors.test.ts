@@ -1,3 +1,8 @@
+import {
+  accountingVectors,
+  expectedAccountingSteps,
+  replayAccountingVector,
+} from '@lostgradient/backchannel/accounting-testing';
 import { textValueStore, type Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
@@ -288,8 +293,10 @@ function find(id: string): Vector {
 
 describe('shared budget transition vectors', () => {
   test.each(vectors.map((entry) => [entry.id, entry] as const))(
-    'Operative matches %s',
-    async (_id, definition) => {
+    'the transition helper and the stored Operative budget match %s',
+    async (id, definition) => {
+      const shared = accountingVectors.find((entry) => entry.id === id)!;
+      expect(replayAccountingVector(shared)).toEqual(expectedAccountingSteps(shared));
       expect(await check(definition)).toEqual([]);
     },
   );

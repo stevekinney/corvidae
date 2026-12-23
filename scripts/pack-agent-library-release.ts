@@ -183,6 +183,10 @@ const privateEntries = new Map([
           join(repository, 'packages/backchannel/src/semantic-events.ts'),
         ] as const,
         [
+          '@lostgradient/backchannel/accounting',
+          join(repository, 'packages/backchannel/src/accounting.ts'),
+        ] as const,
+        [
           '@lostgradient/credentials/api-key-verification',
           join(repository, 'packages/credentials/src/api-key-verification.ts'),
         ] as const,
