@@ -281,10 +281,13 @@
       Runs of {humanizeName(scopedType)}
     {/if}
   {/snippet}
+  <!-- On a phone the Live updates switch is inside the Filter sheet, so the sentence says where. -->
   {#snippet snapshot()}
     {liveController.enabled
       ? 'New runs appear here as they start.'
-      : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}{' '}
+      : phoneViewport.current
+        ? 'This list does not refresh on its own. Turn on Live updates in Filter to see new runs as they start.'
+        : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}{' '}
       <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
   {/snippet}
   {#snippet headerActions()}
