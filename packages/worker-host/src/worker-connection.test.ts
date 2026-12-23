@@ -232,6 +232,11 @@ async function installation(person: 'alpha' | 'bravo') {
 
 type Installation = Awaited<ReturnType<typeof installation>>;
 
+/** A call that ends without reaching its barrier fails the test instead of hanging it. */
+async function reached(held: { entered: Promise<void> }, result: Promise<unknown>): Promise<void> {
+  await Promise.race([held.entered, result]);
+}
+
 /** Everything a canary could be written as. */
 function forms(secret: string): string[] {
   const bytes = Buffer.from(secret, 'utf8');
@@ -322,7 +327,7 @@ describe('a permitted Activity', () => {
     const request = alpha.request() as { model: string; tools: string[] };
     const input = { prompt: 'hello' };
     const result = alpha.module.run(request as WorkerConnectionRequest, input, alpha.context);
-    await held.entered;
+    await reached(held, result);
     request.model = 'model-two';
     request.tools.push('shell');
     input.prompt = 'changed';
@@ -343,6 +348,10 @@ describe('a request this machine does not permit', () => {
     [
       "another owner's reference",
       (_: Installation, other: Installation) => ({ connection: other.request().connection }),
+    ],
+    [
+      'another principal in this scope',
+      (own: Installation) => ({ owner: { ...own.request().owner, principal: 'principal-bravo' } }),
     ],
     ['another scope', (own: Installation) => ({ owner: { ...own.request().owner, scope: 'x' } })],
     ['an old generation', () => ({ generation: 3 })],
@@ -388,6 +397,40 @@ describe('a request this machine does not permit', () => {
     const result = await harness.run(alpha.request(), {}, alpha.context);
     expect(result).toEqual({ status: 'denied', dispatched: false });
     expect(alpha.calls).toHaveLength(0);
+  });
+
+  test('reads no credential for an approval withdrawn before the admission', async () => {
+    const alpha = await installation('alpha');
+    const held = alpha.gate.at('connection', alpha.gate.counts.get('connection')! + 2);
+    const result = alpha.run();
+    await reached(held, result);
+    alpha.state.grants = [];
+    held.release();
+    expect(await result).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.credentialReads).toHaveLength(0);
+  });
+
+  test.each([
+    [
+      'the approval does not list the Activity',
+      (machine: Installation) => [{ ...machine.planGrant, activities: ['model.other'] }],
+    ],
+    [
+      'two approvals share the reference',
+      (machine: Installation) => [machine.planGrant, machine.planGrant],
+    ],
+  ])('is denied when %s', async (_name, grants) => {
+    const alpha = await installation('alpha');
+    alpha.state.grants = grants(alpha);
+    expect(await alpha.run()).toEqual({ status: 'denied', dispatched: false });
+    expect(alpha.credentialReads).toHaveLength(0);
+  });
+
+  test('sends nothing for an attempt that was already aborted', async () => {
+    const alpha = await installation('alpha');
+    alpha.abort.abort();
+    expect(await alpha.run()).toEqual({ status: 'disconnected', dispatched: false });
+    expect(alpha.credentialReads).toHaveLength(0);
   });
 
   test('keeps the Activity list it was made with', async () => {
@@ -527,7 +570,7 @@ describe.each(changes)('when %s', (_name, apply, status) => {
     const alpha = await installation('alpha');
     const held = alpha.gate.at('credential', read);
     const result = alpha.run();
-    await held.entered;
+    await reached(held, result);
     await apply(alpha);
     held.release();
     expect(await result).toEqual(refusal);
@@ -539,7 +582,7 @@ describe.each(changes)('when %s', (_name, apply, status) => {
     const alpha = await installation('alpha');
     const held = alpha.gate.at('connection', last);
     const result = alpha.run();
-    await held.entered;
+    await reached(held, result);
     await apply(alpha);
     held.release();
     expect(await result).toEqual(refusal);
@@ -550,7 +593,7 @@ describe.each(changes)('when %s', (_name, apply, status) => {
     const alpha = await installation('alpha');
     const held = alpha.gate.at('provider', 1);
     const result = alpha.run();
-    await held.entered;
+    await reached(held, result);
     await apply(alpha);
     held.release();
     expect(await result).toMatchObject({ status: 'completed', dispatched: true });
@@ -564,7 +607,7 @@ describe.each(changes)('when %s', (_name, apply, status) => {
     };
     const held = alpha.gate.at('provider', 1);
     const result = alpha.run();
-    await held.entered;
+    await reached(held, result);
     await apply(alpha);
     held.release();
     const outcome = await result;
@@ -643,7 +686,7 @@ describe('a sent request that fails', () => {
     };
     const held = alpha.gate.at('provider', 1);
     const result = alpha.run();
-    await held.entered;
+    await reached(held, result);
     alpha.abort.abort();
     held.release();
     expect(await result).toEqual({ status: 'ambiguous', dispatched: true });
