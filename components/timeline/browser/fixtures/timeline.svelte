@@ -60,7 +60,7 @@
       datetime: '2026-05-23T13:20:00Z',
       timestamp: '8:20 AM',
       title: 'Done',
-      status: 'Done',
+      status: 'Done' as const,
       duration: '23 hours, 59 minutes',
     },
   ];

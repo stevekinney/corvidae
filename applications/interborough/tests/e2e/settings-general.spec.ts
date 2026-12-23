@@ -63,7 +63,9 @@ test('a dropdown’s arrow scrolls under the sticky restart notice, not over it'
   page,
 }) => {
   await openGeneral(page);
-  const chevron = settingRow(page, 'sidebar').locator('.cinder-select-field__chevron');
+  // A short window leaves enough page below the first dropdown to scroll it up to the notice.
+  await resizeAndSettle(page, { width: 1280, height: 480 });
+  const chevron = page.locator('[data-setting] .cinder-_field-chevron').first();
   await expect(chevron).toBeAttached();
   const topmost = await chevron.evaluate((element) => {
     const notice = document.querySelector('[data-testid="settings-restart-summary"]');
