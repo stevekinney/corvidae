@@ -191,7 +191,7 @@ export function routeEngineSchedules(
         owned(id) ? engine.skipNext(id, guard, occurrence) : weft.skipNext(id, guard, occurrence),
       unskip: (id, occurrence, guard) =>
         owned(id) ? engine.unskip(id, occurrence, guard) : weft.unskip(id, occurrence, guard),
-      runNow: (id) => (owned(id) ? engine.runNow(id) : weft.runNow(id)),
+      runNow: (id, pressed) => (owned(id) ? engine.runNow(id) : weft.runNow(id, pressed)),
       missed: (id, options) => (owned(id) ? engine.missed(id, options) : weft.missed(id, options)),
       agentName: (id) => (owned(id) ? engine.agentName(id) : weft.agentName(id)),
       inputPreview: (id) => (owned(id) ? engine.inputPreview(id) : weft.inputPreview(id)),

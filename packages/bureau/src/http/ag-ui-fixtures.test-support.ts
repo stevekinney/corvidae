@@ -347,7 +347,7 @@ export function aliceHandlerOver(bureau: AgUiBureau): Handler {
   const mount = createAgUiMount(
     bureau,
     authorization,
-    { includes: (agentName) => agentName === 'assistant' },
+    { includes: async (agentName) => agentName === 'assistant' },
     {},
   );
   return createOperationHandler({

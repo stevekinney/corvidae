@@ -89,6 +89,7 @@ import { startScheduleTick } from '../schedule-tick';
 import { toScheduleSpec } from '../schedule-spec';
 import { unopenableNewSessionIdentifierReason } from '../reserved-identifiers';
 import type { EngineScheduleRecords } from '../schedules/engine-schedules';
+import { notingPressedRun } from '../schedule-hand-run';
 import type { AgentExecutionDriver, AgentExecutionSchedules } from '../weft-execution-driver';
 
 /** The callables schedule operations reads from elsewhere in `constructBureau`. */
@@ -201,7 +202,12 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     // COR-1667 — resolve the name the way a fire does (`agentCatalog.find`, which includes file
     // agents), so a typo is refused now instead of as `missing-agent` at the first fire. An agent
     // that goes missing later still fails at fire time, unchanged.
-    if (core.agentCatalog.find(definition.agentName) === undefined) {
+    // COR-3235: looked up as the person the schedule runs for; one naming nobody is the
+    // deployment's own.
+    if (
+      core.agentCatalog.find(definition.agentName) === undefined ||
+      (await core.isAgentWithheld?.(definition.principal, definition.agentName)) === true
+    ) {
       throw new UnknownScheduleAgentError(definition.agentName);
     }
     // The durable admission and rename reservation are one conditional transaction in the journal.
@@ -1070,11 +1076,20 @@ export function createScheduleOperations<D extends AgentDefinitions>(
 
   async function runScheduleNow(
     scheduleId: string,
+    pressed: { readonly actor?: ScheduleActor | undefined } = {},
   ): Promise<import('@lostgradient/weft').ScheduleTriggerResult | undefined> {
-    if (!runtime.durable) return undefined;
+    const engine = runtime.durable?.engine;
+    if (engine === undefined) return undefined;
     refuseWorkflowSchedule(scheduleId);
     await refuseUnstartableWorkflowSchedule(scheduleId);
-    return runtime.durable.engine.triggerSchedule(scheduleId);
+    const press = () => engine.triggerSchedule(scheduleId);
+    const principal = pressed.actor?.principal;
+    if (principal === undefined) return press();
+    // COR-3235 — whoever asked is on the run's record before it goes, or with it while queued.
+    return notingPressedRun((runId) => {
+      const who = core.runContributors.changeContribution(principal, runId);
+      void core.runContributors.begin(runId, who);
+    }, press);
   }
 
   /**
@@ -1253,7 +1268,15 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         'BAD_REQUEST',
       );
     }
-    if (update.agentName !== undefined && core.agentCatalog.find(update.agentName) === undefined) {
+    if (
+      update.agentName !== undefined &&
+      (core.agentCatalog.find(update.agentName) === undefined ||
+        // COR-3235: the schedule's owner, not whoever changes it: its fires run for them.
+        (await core.isAgentWithheld?.(
+          storedInput?.principal ?? storedWorkflowOwner,
+          update.agentName,
+        )) === true)
+    ) {
       throw new UnknownScheduleAgentError(update.agentName);
     }
     if (update.input !== undefined && update.input.trim() === '') {

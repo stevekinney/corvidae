@@ -15,6 +15,7 @@ import {
   sessionArchivedAtOf,
 } from '@lostgradient/operative';
 import type { AgentDefinitions } from '../agent-catalog';
+import type { HiddenModel } from '../agent-models';
 import {
   type BureauCore,
   STEERING_APPEND_ATTEMPTS,
@@ -61,15 +62,20 @@ import { modelPolicyOf } from '../settings/settings-options';
 export interface SteeringAdmissionPeers {
   /** The session id of a run this process holds. */
   readonly getRunSessionIdentifier: (runState: { activeRun: ActiveRun }) => string;
-  /** Whether an agent definition permits a model. */
+  /**
+   * Whether an agent definition permits a model. An agent that runs on a model `hides` answers for
+   * is, to whoever is switching, one this Bureau cannot find (COR-3235).
+   */
   readonly agentAllowsModel: (
     agentName: string,
     override: { readonly model: string; readonly provider?: string | undefined },
+    hides?: HiddenModel,
   ) => boolean;
   /** The refusal of a model switch to a model with no price, if any. */
   readonly unpricedSwitchRefusalOf: (
     agentName: string,
     override: { readonly model: string; readonly provider?: string | undefined },
+    hides?: HiddenModel,
   ) => string | undefined;
   /** Applies one steering log event to a session gate and its cursor. */
   readonly applySteeringEvent: (
@@ -420,7 +426,13 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
               : { target: steeringTarget, override }
         ) satisfies ImplementedSteeringCommand['requestedValue'];
       }
-      const { descriptors } = core.models.catalog();
+      // COR-3235: a model withheld from the caller is not in the catalog this command is decided by.
+      const { hiddenModels } = request;
+      const rows = core.models.catalog().descriptors;
+      const descriptors =
+        steeringTarget === 'model' && hiddenModels !== undefined
+          ? rows.filter((row) => !hiddenModels(row))
+          : rows;
       // COR-1559: a `model` override may name the provider that serves the model. It is held to
       // the catalog, and below to the agent, as the pair when it does, and as the name alone
       // (every record written before the field existed) when it does not.
@@ -471,7 +483,11 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
         steeringTarget === 'model' &&
         configurationRequest.policyRef === undefined &&
         override !== undefined &&
-        !peers.agentAllowsModel(session.agentName, { model: override, provider: overrideProvider })
+        !peers.agentAllowsModel(
+          session.agentName,
+          { model: override, provider: overrideProvider },
+          request.hiddenModels,
+        )
       ) {
         return refuseSteering(
           {
@@ -521,11 +537,15 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
       !keyAlreadyBound &&
       !inMemoryKeyBound
     ) {
-      const reason = peers.unpricedSwitchRefusalOf(session.agentName, {
-        model: resolvedRequestedValue.override,
-        provider:
-          'provider' in resolvedRequestedValue ? resolvedRequestedValue.provider : undefined,
-      });
+      const reason = peers.unpricedSwitchRefusalOf(
+        session.agentName,
+        {
+          model: resolvedRequestedValue.override,
+          provider:
+            'provider' in resolvedRequestedValue ? resolvedRequestedValue.provider : undefined,
+        },
+        request.hiddenModels,
+      );
       if (reason !== undefined) throw new UnpricedSwitchRefusedError(reason);
     }
 
