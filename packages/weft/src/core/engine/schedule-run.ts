@@ -259,6 +259,7 @@ async function resolveScheduledRunServices(
       launchOptions: { id: workflowId, tags: [SCHEDULE_ORIGIN_TAG] },
       schedule: {
         id: state.id,
+        revision: state.revision,
         ...(occurrence !== undefined ? { occurrence } : {}),
         ...(manual === true ? { manual } : {}),
       },

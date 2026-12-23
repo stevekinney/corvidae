@@ -86,7 +86,8 @@ const questionAndApproval: GenerateFunction = async ({ conversation }) => {
   return ask(messages, ENVIRONMENT_SIGNAL, ENVIRONMENT_QUESTION);
 };
 
-export function createQuestionAgents() {
+/** `approvalNow` is the clock the release's approval is signed on: the host's `displayClock` in a capture. */
+export function createQuestionAgents(approvalNow?: () => number) {
   return {
     [TWO_QUESTIONS_AGENT_NAME]: createAgent({
       name: TWO_QUESTIONS_AGENT_NAME,
@@ -111,6 +112,7 @@ export function createQuestionAgents() {
         ],
         {
           approvalSecret: APPROVAL_SECRET,
+          ...(approvalNow === undefined ? {} : { approvalNow }),
           // Only the release waits for approval: the question the run asks is not a mutation.
           policy: {
             beforeExecute: ({ toolName }) =>

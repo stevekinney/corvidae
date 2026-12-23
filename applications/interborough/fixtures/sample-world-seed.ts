@@ -33,7 +33,11 @@
 import { openLocalBungalow, type RootLock } from '@lostgradient/bungalow';
 import { ANONYMOUS_LOCAL_OWNER } from '@lostgradient/bureau';
 import { createMemoryAuthority, type MemoryAuthority } from '@lostgradient/memory';
-import { createAgentSession, SESSION_OWNER_METADATA_KEY } from '@lostgradient/operative';
+import {
+  createAgentSession,
+  SESSION_OWNER_METADATA_KEY,
+  type RuntimeClock,
+} from '@lostgradient/operative';
 import { Conversation } from 'conversationalist';
 
 import { setPluginsEnabled } from '~/src/host/demo-plugin-home.ts';
@@ -69,6 +73,7 @@ import {
 } from './sample-world-host.ts';
 import { createSampleWorldIdentifiers } from './sample-world-identifiers.ts';
 import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
+import { storyDisplayClock } from './story-display-clock.ts';
 
 /**
  * The moments of the story (Central time; daylight time ends Nov 1 at 2:00 AM, so October is UTC-5
@@ -227,7 +232,7 @@ const SEED_AUTHORIZATION_REVISION = 'interborough:sample-world-seed';
  */
 export type SampleWorldHostOptions = Omit<
   HostOptions,
-  'runtime' | 'generateWorkflowId' | keyof ReturnType<typeof showcaseHostOptions>
+  'runtime' | 'displayClock' | 'generateWorkflowId' | keyof ReturnType<typeof showcaseHostOptions>
 >;
 
 /** How {@link seedSampleWorld} leaves its host. */
@@ -251,7 +256,9 @@ export interface SampleWorldOptions {
    * The real clock the story's offset clock runs forward on (`OffsetRuntime`): `Date.now` unless a
    * caller supplies one. A design-review capture supplies one that stands still, so a record's time
    * is the instant the story set and never that instant plus the milliseconds the seed took, which
-   * made the Storage keys of two boots of one revision differ (COR-3148).
+   * made the Storage keys of two boots of one revision differ (COR-3148). With one, the times a chat
+   * shows are read on a clock that stays still after the caller lets it run ({@link
+   * storyDisplayClock}, COR-3319).
    */
   readonly realNow?: () => number;
 }
@@ -401,8 +408,9 @@ const SAY_HELLO_MILLISECONDS = 8000;
  * (`sample-world-history.ts`), then the chats': Issue refund asks for order 4471 twenty seconds
  * after its run starts.
  */
-function samplePacing(runtime: OffsetRuntime, director: Director): ShowcasePacing {
+function samplePacing({ runtime, director, displayClock }: Story): ShowcasePacing {
   return {
+    ...(displayClock === undefined ? {} : { approvalNow: displayClock.now }),
     // The story leaves the 4471 refund waiting on you. Its approval's deadline is the binding's, five
     // minutes by default, and a browser suite or a capture outlasts that (COR-2280 draws it Expired).
     approvalBindingTtlMilliseconds: SAMPLE_APPROVAL_BINDING_TTL_MILLISECONDS,
@@ -437,7 +445,15 @@ interface Story {
    * reads one instant for everything it stamps while it starts, so {@link startedFirst} orders them.
    */
   readonly clockStandsStill: boolean;
+  /**
+   * The clock of the times a chat shows, when {@link Story.clockStandsStill} ({@link
+   * storyDisplayClock}); otherwise `undefined`, and the hosts read those on {@link Story.runtime}.
+   */
+  readonly displayClock: RuntimeClock | undefined;
 }
+
+/** How far ahead of the story a host's clocks read it, on a clock that stands still. */
+const HOST_LEAD_MILLISECONDS = 1;
 
 /**
  * `runtime` with its wall clock one millisecond ahead from the second read on. A host stamps its
@@ -450,7 +466,7 @@ function startedFirst(runtime: OffsetRuntime): OffsetRuntime {
   let read = false;
   const now = (): number => {
     const instant = runtime.clock.now();
-    if (read) return instant + 1;
+    if (read) return instant + HOST_LEAD_MILLISECONDS;
     read = true;
     return instant;
   };
@@ -462,13 +478,14 @@ function startedFirst(runtime: OffsetRuntime): OffsetRuntime {
  * `options`, as they say (a port they leave out is the environment's).
  */
 async function startAt(story: Story, at: number, options?: SampleWorldHostOptions): Promise<Host> {
-  const { home, runtime, director } = story;
+  const { home, runtime, displayClock } = story;
   runtime.setTime(at);
   await story.validateHome();
   return startHost({
     ...(options ?? { port: 0 }),
     environment: { ...options?.environment, INTERBOROUGH_HOME: home },
     runtime: story.clockStandsStill ? startedFirst(runtime) : runtime,
+    ...(displayClock === undefined ? {} : { displayClock }),
     generateWorkflowId: story.generateWorkflowId,
     openHome: async (openOptions) => {
       await story.validateHome();
@@ -489,7 +506,7 @@ async function startAt(story: Story, at: number, options?: SampleWorldHostOption
       }
       return bungalow;
     },
-    ...showcaseHostOptions(samplePacing(runtime, director)),
+    ...showcaseHostOptions(samplePacing(story)),
   });
 }
 
@@ -576,6 +593,9 @@ async function billingChatEndedByARestart({ host, runtime }: SessionContext): Pr
     },
     runtime,
   });
+  // Saved as it is asked and again as it stops: a display clock dates a chat by its first save, so
+  // one save would say the chat began at 11:05 AM (COR-3319).
+  await store.save(record);
   runtime.setTime(SAMPLE_WORLD_TIMES.billingStopped);
   await store.save({
     ...record,
@@ -696,6 +716,9 @@ async function monday(
   await missedRunsLogged(context);
   storageAlertFires(context);
   const { release, refund, refund4472: refundEarlier } = SAMPLE_WORLD_CHATS;
+  // Both chats read 9:46 AM and the lists put the release question first, so it is saved second: on
+  // a clock that stands still the later save is the later chat (COR-3319).
+  await releaseHelperChatHeldByPlugin(context);
   runtime.setTime(SAMPLE_WORLD_TIMES.releaseAsked);
   await sendChatMessage(host, release.agent, release.threadId, release.message);
   const releaseReview = await pendingReviewOf(host, release.threadId);
@@ -706,7 +729,6 @@ async function monday(
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
   await writeReleaseHelperMemory(host, runtime);
-  await releaseHelperChatHeldByPlugin(context);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done
@@ -877,13 +899,20 @@ async function seedOwnedSampleWorld(
   // The ids the story's records carry come from the step it is on (COR-2952).
   let currentStep = 'seed';
   const sampleIdentifiers = createSampleWorldIdentifiers(() => currentStep);
+  const storyRuntime = createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1, {
+    ...(options.realNow === undefined ? {} : { realNow: options.realNow }),
+    identifiers: sampleIdentifiers.identifiers,
+  });
   const story: Story = {
     clockStandsStill: options.realNow !== undefined,
     home,
-    runtime: createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1, {
-      ...(options.realNow === undefined ? {} : { realNow: options.realNow }),
-      identifiers: sampleIdentifiers.identifiers,
-    }),
+    runtime: storyRuntime,
+    // A run's start is read on its host's runtime (`startedFirst`) and its steps on this clock, so
+    // both read the story the same way ahead: else a step in the run's first instant came before it.
+    displayClock:
+      options.realNow === undefined
+        ? undefined
+        : storyDisplayClock({ lastSet: () => storyRuntime.lastSet() + HOST_LEAD_MILLISECONDS }),
     generateWorkflowId: sampleIdentifiers.generateWorkflowId,
     director: { scene: {} },
     onStep: (name) => {

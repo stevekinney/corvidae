@@ -290,6 +290,7 @@ type TopLevelMembers =
   // The renamed top-level operations.
   | 'ownerOf'
   | 'editorOf'
+  | 'contributorsOf'
   | 'recovery'
   | 'maintain'
   | 'frames'
@@ -312,6 +313,8 @@ type TopLevelMembers =
   | 'completed'
   | 'signal'
   | 'runtimeServices'
+  // COR-3319: the clock of the times a person reads, for the HTTP adapter.
+  | 'displayClock'
   | 'peerCalls'
   // COR-3132: where a child run that is not an Operative agent puts an approval to a person.
   | 'childApprovals'

@@ -13,6 +13,8 @@ import { anthropicRows } from '@lostgradient/operative-anthropic';
 import { createTool, createToolbox } from 'armorer';
 import { z } from 'zod';
 
+import type { HeldDisplayClock } from './capture-host-clock.ts';
+
 export const REGENERATION_PROOF_AGENT = 'e2e:regeneration-proof';
 export const REGENERATION_PROOF_TOOL = 'regeneration-proof-lookup';
 export const EXPIRING_APPROVAL_AGENT = 'e2e:expiring-approval';
@@ -68,7 +70,17 @@ const regenerationModel =
 /** The retry's frozen clock starts ahead of the real clock that the host uses to sweep reviews. */
 const RETRY_APPROVAL_CLOCK_OFFSET_MILLISECONDS = 60 * 60 * 1000;
 
-export function createRegenerationProofAgent() {
+/** How long the expiry proof's approval waits before it lapses, in real time. */
+const EXPIRING_APPROVAL_MILLISECONDS = 20_000;
+
+/**
+ * How far a capture's clock moves when the approval has waited that long, which is also the binding's
+ * lifetime there. One second, so no chat's shown minute changes however many viewports prove it.
+ */
+const CAPTURE_EXPIRY_STEP_MILLISECONDS = 1_000;
+
+/** `displayClock` is the host's in a capture: the approvals are signed on it, as it judges them by it. */
+export function createRegenerationProofAgent(displayClock?: HeldDisplayClock) {
   let retryApprovalTime: number | undefined;
   const expiringTool = createTool({
     name: EXPIRING_APPROVAL_TOOL,
@@ -101,6 +113,7 @@ export function createRegenerationProofAgent() {
     }) satisfies GenerateFunction,
     toolbox: createToolbox([rememberTool], {
       approvalSecret: 'e2e-remember-approval-secret',
+      ...(displayClock === undefined ? {} : { approvalNow: displayClock.now }),
       approvalPolicy: { mode: 'on-mutation' },
     }),
     stopWhen: [stopWhen.pendingApproval(), stopWhen.noToolCalls()],
@@ -128,6 +141,9 @@ export function createRegenerationProofAgent() {
       // leave alone. An offset on a moving clock would still let validation expire it in 20 seconds.
       retryApprovalTime =
         userTurns > 1 ? Date.now() + RETRY_APPROVAL_CLOCK_OFFSET_MILLISECONDS : undefined;
+      // A capture's clock stands still, so the first binding lapses only when the proof moves it.
+      if (userTurns === 1)
+        displayClock?.moveAfter(EXPIRING_APPROVAL_MILLISECONDS, CAPTURE_EXPIRY_STEP_MILLISECONDS);
       return {
         content: '',
         toolCalls: [
@@ -142,8 +158,15 @@ export function createRegenerationProofAgent() {
     toolbox: createToolbox([expiringTool], {
       approvalSecret: 'e2e-expiring-approval-secret',
       approvalPolicy: { mode: 'on-mutation' },
-      approvalBindingTtlMs: 20_000,
-      approvalNow: () => retryApprovalTime ?? Date.now(),
+      ...(displayClock === undefined
+        ? {
+            approvalBindingTtlMs: EXPIRING_APPROVAL_MILLISECONDS,
+            approvalNow: () => retryApprovalTime ?? Date.now(),
+          }
+        : {
+            approvalBindingTtlMs: CAPTURE_EXPIRY_STEP_MILLISECONDS,
+            approvalNow: displayClock.now,
+          }),
     }),
     stopWhen: [stopWhen.pendingApproval(), stopWhen.noToolCalls()],
   });

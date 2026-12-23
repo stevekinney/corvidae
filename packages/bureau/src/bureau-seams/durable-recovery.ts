@@ -33,6 +33,7 @@ import {
   monitorRecoveredScheduledFire,
 } from '../recovered-run-classification';
 import { Conversation } from 'conversationalist';
+import { displayedConversation } from '../display-clock';
 import type { RecoveredRunVerdict, RecoveryRejectionReason } from '../events';
 import { type RecoveredWorkflowInfo, WorkflowRecoverySkippedEvent } from '@lostgradient/weft';
 import {
@@ -922,7 +923,10 @@ export function createDurableRecovery<D extends AgentDefinitions>(
                   options: {
                     generate: runRuntime.generate,
                     toolbox: runRuntime.toolbox,
-                    conversation: new Conversation(fullSession.conversationHistory),
+                    conversation: new Conversation(
+                      fullSession.conversationHistory,
+                      displayedConversation(core.displayClock),
+                    ),
                     // COR-2106 — children this run dispatches carry Bureau's tier.
                     ...bureauInvariantsField(runtime.bureauChildInvariants),
                     ...copyAgentOwnedRunOptions(reattachedSessionAgent?.options),
@@ -935,6 +939,7 @@ export function createDurableRecovery<D extends AgentDefinitions>(
                     // a mocked/custom-engine reattach.
                     onToolResultTaint: runRuntime.onToolResultTaint,
                     runtime: runtimeServices,
+                    displayClock: core.displayClock,
                     sessionId: ownedSessionId,
                     // COR-1265 — the Bureau tier, snapshotted.
                     hooks: runtime.composeRunHooks({

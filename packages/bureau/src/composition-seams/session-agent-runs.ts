@@ -22,6 +22,7 @@ import {
   sessionRecordedRevision,
 } from '../session-agent-revision';
 import { describeDefinitionDrift } from '../agent-definition-pin';
+import { displayedConversation } from '../display-clock';
 import type {
   BureauToolbox,
   CatalogAgentRunOptionsResolver,
@@ -367,7 +368,10 @@ export function createSessionAgentRuns(core: CompositionCore, peers: SessionAgen
       options: {
         generate: runRuntime.generate,
         toolbox: runToolbox,
-        conversation: new Conversation(session.conversationHistory),
+        conversation: new Conversation(
+          session.conversationHistory,
+          displayedConversation(options.displayClock),
+        ),
         // COR-2106 — children this run dispatches carry Bureau's tier.
         ...bureauInvariantsField(bureauChildInvariants),
         ...copyAgentOwnedRunOptions(sessionAgent?.options),
@@ -404,6 +408,7 @@ export function createSessionAgentRuns(core: CompositionCore, peers: SessionAgen
         // snapshotted into every run it starts — including a recovered run
         // rebuilt here from a persisted session.
         runtime: runtimeServices,
+        displayClock: options.displayClock,
         executeOptions: sessionExecuteOptions(sessionAgent?.options, requestContext),
         // Thread agentName and runId so curated tool.* bubble events stamped by
         // the resumed run carry the same {agentName, runId, step} metadata as the

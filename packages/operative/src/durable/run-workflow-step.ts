@@ -9,6 +9,7 @@ import type { AnyToolbox } from 'armorer';
 import type { ToolCall } from 'armorer/protocol';
 import { Conversation, type MessageInput, type MultiModalContent } from 'conversationalist';
 
+import { runConversationEnvironment } from '../display-clock';
 import { effectiveContextTail } from '../effective-context-record';
 import { toAgentRunError } from '../errors';
 import { buildStepDeps, createRunState } from '../loop';
@@ -69,9 +70,7 @@ function conversationForStep(deps: DurableRunDeps, snapshot: ConversationSnapsho
   ) {
     return live.conversation;
   }
-  return Conversation.from(snapshot, {
-    runtime: deps.options.runtime ?? createDefaultRuntimeServices(),
-  });
+  return Conversation.from(snapshot, runConversationEnvironment(deps.options));
 }
 
 function snapshotAfterStep(deps: DurableRunDeps, conversation: Conversation): ConversationSnapshot {

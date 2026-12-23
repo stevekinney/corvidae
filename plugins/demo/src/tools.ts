@@ -98,17 +98,20 @@ export function createLookupOrderTool() {
  * `approvalSecret`. A tool that reads runs and one that changes something waits for an operator,
  * the rule a file agent's tools follow with no `approvals`, and the chat's permission mode
  * applies as it does to a file agent. The hook governs the two tools only, because the Bureau adds
- * `requestHumanInput` and the like to a run.
+ * `requestHumanInput` and the like to a run. `approvalNow` is the clock its approvals are signed on,
+ * the toolbox's own default when it is left out.
  */
 export function createToolRunnerToolbox(
   approvalSecret: string | undefined,
   approvals: PluginSetupContext['approvals'],
   issueRefund: ReturnType<typeof createAdmittedRefundTool>,
+  approvalNow?: () => number,
 ) {
   const lookupOrder = createLookupOrderTool();
   const hostPolicy = approvals([lookupOrder.name]);
   return createToolbox([lookupOrder, issueRefund], {
     ...(approvalSecret === undefined ? {} : { approvalSecret }),
+    ...(approvalNow === undefined ? {} : { approvalNow }),
     policy: {
       async beforeAdmission(context) {
         if (context.toolName === issueRefund.name) return { allow: true, status: 'allow' };

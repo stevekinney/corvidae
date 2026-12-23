@@ -72,6 +72,7 @@ import {
   type BureauOwnershipHost,
   ownerOfPrincipal,
 } from './owner-predicate.ts';
+import { shownTime } from '../display-clock.ts';
 import { snapshotOf } from '../resolved-review-record.ts';
 import type { ReviewContinuation } from './review-continuation.ts';
 import { authorizeWorkspaceOperation } from './workspace-authorization.ts';
@@ -100,6 +101,11 @@ export type BureauReviewsOperationHost = {
      * holds, such as Temporal's. A host that provides none lists the Bureau's own reviews alone.
      */
     Partial<Pick<BureauReviews, 'listPending'>>;
+  /**
+   * `BureauOptions.displayClock`, when the Bureau has one (COR-3319). `reviews` gives its pending
+   * reviews on it, so the engine's pending ones, listed among them by time, are put on it too.
+   */
+  readonly displayClock?: Bureau['displayClock'];
 } & BureauOwnershipHost;
 
 /** How many running agent runs one `engine.list` page reads. */
@@ -1122,10 +1128,17 @@ export const reviewsListOperation = defineOperation<
       principal.workspace === undefined &&
       principal.hasScope('reviews:read')
     ) {
-      const now = Date.now();
-      const listed = await engine.listReviews({
+      const now = host.displayClock?.now() ?? Date.now();
+      const held = await engine.listReviews({
         status: status === 'pending' ? 'pending' : 'completed',
       });
+      const listed =
+        status === 'pending' && host.displayClock !== undefined
+          ? held.map((entry) => ({
+              ...entry,
+              createdAt: shownTime(entry.createdAt, host.displayClock),
+            }))
+          : held;
       // COR-2426: each workflow's name, read once per workflow; a workflow the engine no longer
       // holds, or that cannot be read, is listed without one.
       const workflowNames = new Map<string, string | undefined>();
