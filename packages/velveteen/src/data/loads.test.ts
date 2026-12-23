@@ -375,3 +375,26 @@ test("F03: abort releases a load coordinator even when application work ignores 
   controller.abort(reason);
   expect(await rejectionOf(work)).toBe(reason);
 });
+
+test("a component starts importing before the universal modules arrive, and its failure is still reported", async () => {
+  const universal = Promise.withResolvers<object>(),
+    requested = Promise.withResolvers<void>();
+  const missing = new Error("The component's file is missing");
+  const modules = registry([
+    { layoutUniversal: () => universal.promise },
+    {
+      page: () => {
+        requested.resolve();
+        return Promise.reject(missing);
+      },
+    },
+  ]);
+  const work = runUniversalLoads(
+    modules,
+    { ...payload(), branch: [{ node: 1, role: "page" }] },
+    options(),
+  );
+  await requested.promise;
+  universal.resolve({});
+  expect(await rejectionOf(work)).toBe(missing);
+});
