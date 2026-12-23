@@ -1,5 +1,15 @@
 # Cinder changelog
 
+## Unreleased
+
+- `EventCalendar` accepts `layout="days"`: `dayCount` days from `startDate`, side by side, and a list in a narrow container. Timed, all-day and `marked` entries look different, an event can name its `kind`, and `toolbar`, `toolbarVisible`, `emptyDaysVisible`, `dayLabel` and `timeLabel` fit it to a page. The month and agenda look as before.
+- `EventCalendar` accepts `timeZone`, which every layout places and times events in, including across a clock change.
+- `ScheduleBuilder` can offer two more repeats, named in `repeatsOptions`: `calendar-interval` counts days or weeks from a start date, and `after-completion` counts them from the last completion. With one option it draws no Repeats field. `timeZoneVisible` hides the zone field. `afterCompletionUnits` and `afterCompletionText` set the units and the words of an after-completion repeat.
+- `ScheduleValue` gains `{ calendarInterval, timeZone }` and `{ afterCompletion, timeZone }`. A builder emits them only when it offers those repeats, but code that reads a `ScheduleValue` must narrow it further than "`every`, or else `cron`".
+- `describeSchedule` is exported, and returns the sentence a schedule reads back as.
+- `CommandPalette` accepts `status`, a loading, info, success, warning or error message beside its rows, with an optional action. `listLabel` names the list, `closeButtonVisible` closes it with an icon button at every width, and `onShiftEnter` handles Shift+Return apart from Return.
+- `DatePicker` centres the icon in its calendar button, and its field has the height and label gap of the other fields. Its focus ring wraps the whole field.
+
 ## 0.37.0
 
 - Every component compiles without warnings on Svelte 5.61.1 through 5.63.0, so an application that fails its build on compiler warnings can use Svelte 5.62 and later. The `{@const}` tags, `class:` directives and `use:` actions that Svelte 5.62 deprecated are gone from the package, and the usage examples show `{const}` declarations.
