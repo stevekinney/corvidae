@@ -29,10 +29,14 @@ import {
 import { InputFailure, type CredentialInput, type StartDeadline } from './credential-input.ts';
 import { CommandFailure, errorCode, exitCodes, type ExitCode } from './failure.ts';
 import { createSecretStore, removeStagedSecrets } from './secret-store.ts';
+import {
+  inputFailureText,
+  protectedSource,
+  timeoutSeconds,
+  withinDeadline,
+} from './secure-input.ts';
 
 const enrollmentDatabaseName = 'enrollment.sqlite';
-const defaultTimeoutSeconds = 120;
-const maximumTimeoutSeconds = 600;
 
 export type PairingPorts = {
   readonly transport: WorkerTransport;
@@ -112,44 +116,6 @@ function destinationFrom(parsed: ParsedArguments): { origin: string; scopeId: st
   return { origin, scopeId: scope };
 }
 
-function timeoutSeconds(parsed: ParsedArguments): number {
-  if (parsed.timeout === undefined) return defaultTimeoutSeconds;
-  const seconds = /^\d{1,3}$/.test(parsed.timeout) ? Number(parsed.timeout) : 0;
-  if (seconds < 1 || seconds > maximumTimeoutSeconds)
-    throw usage(`--timeout needs a whole number of seconds from 1 to ${maximumTimeoutSeconds}.`);
-  return seconds;
-}
-
-/** Where the code comes from without a terminal, or `undefined` for the prompt. */
-function protectedSource(parsed: ParsedArguments): 'stdin' | number | undefined {
-  if (parsed.codeStdin) return 'stdin';
-  if (parsed.codeDescriptor === undefined) return undefined;
-  const descriptor = /^\d{1,4}$/.test(parsed.codeDescriptor) ? Number(parsed.codeDescriptor) : 0;
-  if (descriptor < 3) throw usage('--code-fd needs an inherited file descriptor, 3 or higher.');
-  return descriptor;
-}
-
-/** Runs one read under the deadline. */
-async function withinDeadline<Value>(
-  ports: PairingPorts,
-  seconds: number,
-  read: (signal: AbortSignal) => Promise<Value>,
-): Promise<Value> {
-  const deadline = ports.startDeadline(seconds * 1000);
-  try {
-    return await read(deadline.signal);
-  } finally {
-    deadline.cancel();
-  }
-}
-
-function inputFailureText(reason: InputFailure['reason'], seconds: number): string {
-  if (reason === 'timed_out') return `nothing arrived within ${seconds} seconds`;
-  if (reason === 'interrupted') return 'it was interrupted';
-  if (reason === 'too_long') return 'the input is too long';
-  return 'the input could not be read, or is a terminal that would show it';
-}
-
 /**
  * The one-use code, or `''` when the operator entered none. It is never repeated back.
  * `consequence` says what a failed read leaves behind.
@@ -163,7 +129,7 @@ async function readCode(
 ): Promise<string> {
   let text: string;
   try {
-    text = await withinDeadline(ports, seconds, (signal) =>
+    text = await withinDeadline(ports.startDeadline, seconds, (signal) =>
       source === undefined
         ? ports.input.readTerminal(prompt, false, signal)
         : ports.input.readProtected(source, signal),
@@ -309,7 +275,7 @@ export async function pair(
 ): Promise<ExitCode> {
   const destination = destinationFrom(parsed);
   const seconds = timeoutSeconds(parsed);
-  const source = protectedSource(parsed);
+  const source = protectedSource(parsed.codeStdin, parsed.codeDescriptor, '--code-fd');
   // Refused now rather than waiting for someone who is not there.
   if (!ports.input.isTerminal && source === undefined)
     throw usage(
@@ -359,7 +325,7 @@ export async function pair(
           return true;
         }
         try {
-          const answer = await withinDeadline(ports, seconds, (signal) =>
+          const answer = await withinDeadline(ports.startDeadline, seconds, (signal) =>
             ports.input.readTerminal('Type yes to pair: ', true, signal),
           );
           confirmation = answer.trim().toLowerCase() === 'yes' ? 'approved' : 'declined';
@@ -533,7 +499,7 @@ export async function unpair(
   ports: PairingPorts,
 ): Promise<ExitCode> {
   const seconds = timeoutSeconds(parsed);
-  const source = protectedSource(parsed);
+  const source = protectedSource(parsed.codeStdin, parsed.codeDescriptor, '--code-fd');
   removeStagedSecrets(home);
   const record = await readEnrollment(home, ports);
 

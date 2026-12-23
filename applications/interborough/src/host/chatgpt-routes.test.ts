@@ -5,9 +5,12 @@
 import { resolveProviderGenerate } from '@lostgradient/bureau';
 import { ChatgptAccountError, ChatgptSignInError } from '@lostgradient/chatgpt-sign-in';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
+import {
+  chatgptEligibility,
+  createCredentialEligibilityStore,
+} from '@lostgradient/host-eligibility';
 import { describe, expect, test } from 'bun:test';
 
-import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
   ChatgptOlderRecordError,
@@ -16,7 +19,6 @@ import {
 } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { homeCredentialsOver } from './home-credentials.test-support.ts';
-import { createCredentialEligibilityStore } from './host-eligibility.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';

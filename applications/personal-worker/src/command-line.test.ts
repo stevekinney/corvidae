@@ -58,6 +58,12 @@ describe('help and version', () => {
       'pair',
       'pairing status',
       'unpair',
+      'connect',
+      'connections',
+      'models',
+      'refresh',
+      'disconnect',
+      'capability',
     ]);
     const version = await invoke(['version']);
     expect(version.output).toBe(`corvidae-worker ${manifest.version}\n`);
@@ -72,7 +78,11 @@ describe('usage errors', () => {
     [['status', '-SECRET_MARKER'], 'Unknown flag'],
     [['SECRET-MARKER'], 'Unknown command'],
     [['login'], 'Unknown command'],
-    [['connect'], 'Unknown command'],
+    [['connect', '--key', 'SECRET-MARKER'], 'never taken from an argument'],
+    [['connect', '--api-key=SECRET-MARKER'], 'never taken from an argument'],
+    [['connect', 'SECRET-MARKER'], 'Too many arguments'],
+    [['connect', '--key-stdin', '--key-fd', '3'], 'Use one of --key-stdin and --key-fd'],
+    [['capability', '--share', '--withdraw'], 'Use one of --share and --withdraw'],
     [['start'], 'Unknown command'],
     [['doctor'], 'Unknown command'],
     [['status', 'SECRET-MARKER'], 'Too many arguments'],
