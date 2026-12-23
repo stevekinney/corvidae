@@ -89,9 +89,9 @@ async function open(
   width: number,
 ): Promise<Locator> {
   await resizeAndSettle(page, { width, height: 900 });
-  const document = rendered.get(`${component.name}-${variant}`);
-  if (document === undefined) throw new Error(`Nothing rendered for ${component.name}`);
-  await openServerRenderedPage(page, document, {
+  const served = rendered.get(`${component.name}-${variant}`);
+  if (served === undefined) throw new Error(`Nothing rendered for ${component.name}`);
+  await openServerRenderedPage(page, served, {
     path: `/server-rendered/display-titles/${component.name}-${variant}`,
   });
   // The host page pads its body, which would make the component narrower than the viewport.
@@ -101,7 +101,8 @@ async function open(
   });
   const root = page.locator(component.root);
   await expect(root).toBeVisible();
-  expect((await root.boundingBox())?.width).toBeCloseTo(width, 0);
+  const bounds = await root.boundingBox();
+  expect(bounds?.width).toBeCloseTo(width, 0);
   return page.locator(component.title);
 }
 
@@ -142,7 +143,8 @@ for (const component of COMPONENTS) {
       expect(
         await title.evaluate((element) => element.scrollWidth - element.clientWidth),
       ).toBeLessThanOrEqual(0);
-      expect((await title.boundingBox())?.width).toBeLessThanOrEqual(390);
+      const bounds = await title.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(390);
     });
 
     test('the font, weight, letter spacing and line height properties reach the title', async ({
