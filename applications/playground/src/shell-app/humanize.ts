@@ -63,3 +63,14 @@ export function humanizeComponentName(name: string): string {
     .filter((token) => token !== '')
     .join(' ');
 }
+
+/**
+ * The same name in sentence case, for interface labels: "Button group", "JSON schema editor".
+ * Acronyms keep their uppercase form wherever they fall.
+ */
+export function componentLabel(name: string): string {
+  return humanizeComponentName(name)
+    .split(' ')
+    .map((word, index) => (index === 0 || word === word.toUpperCase() ? word : word.toLowerCase()))
+    .join(' ');
+}

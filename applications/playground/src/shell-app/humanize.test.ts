@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'bun:test';
 
-import { humanizeComponentName } from './humanize.ts';
+import { componentLabel, humanizeComponentName } from './humanize.ts';
 
 describe('humanizeComponentName', () => {
   it('title-cases a single word', () => {
@@ -105,5 +105,13 @@ describe('humanizeComponentName', () => {
 
   it('returns an empty string for a name that is only hyphens', () => {
     expect(humanizeComponentName('---')).toBe('');
+  });
+});
+
+describe('componentLabel', () => {
+  it('uses sentence case and keeps acronyms wherever they fall', () => {
+    expect(componentLabel('floating-action-button')).toBe('Floating action button');
+    expect(componentLabel('json-schema-editor')).toBe('JSON schema editor');
+    expect(componentLabel('qr-code')).toBe('QR code');
   });
 });
