@@ -1,7 +1,7 @@
 {
   "issue": "COR-3267",
   "branch": "steve/cor-3267-worker-connect",
-  "checkedAt": "eb0b7f62f5acce41a55ff9ae54137ea82741b29a",
+  "checkedAt": "b1448f88ad0e7b5946e68d0a3816c61bc33ac5bb",
   "briefVersion": "f0d310aca5c2",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; not_connected, reauthorize_required, quota_exhausted, provider_unavailable and ineligible each call no other connection; sixteen scenarios interrupted at each record write and token or revocation request never end in a confirmed revocation while an unreported token is live"
+      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; not_connected, reauthorize_required, quota_exhausted, provider_unavailable and ineligible each call no other connection; interrupted commands and interrupted removals never end in a confirmed revocation while an unreported token is live"
     },
     {
       "id": "AC3",
