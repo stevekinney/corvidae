@@ -120,7 +120,9 @@ test('the sticky restart notice leaves reverse-tabbed settings visible', async (
       await page.keyboard.press('Shift+Tab');
       const input = page.locator('#weft-setting-engine-workflowClaimRenewInterval');
       await expect(input).toBeFocused();
-      const visibility = await input.evaluate((element) => {
+      const visibility = await input.evaluate(async (element) => {
+        // The page brings a focused setting clear of the notice on the frame after its focus.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
         const notice = document.querySelector('[data-testid="settings-restart-summary"]');
         if (!(notice instanceof HTMLElement)) throw new Error('Restart notice is missing');
         const box = element.getBoundingClientRect();
