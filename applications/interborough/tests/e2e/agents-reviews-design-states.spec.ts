@@ -322,7 +322,10 @@ test('draining routes lets a slower answer finish after a quicker one', async ({
     );
   }
   const answer = (name: string): Promise<string> =>
-    page.evaluate(async (drain) => (await fetch(`/host/providers?drain=${drain}`)).text(), name);
+    page.evaluate(async (drain) => {
+      const response = await fetch(`/host/providers?drain=${drain}`);
+      return response.text();
+    }, name);
 
   try {
     const answers = { quick: answer('quick'), slow: answer('slow') };
