@@ -87,7 +87,7 @@ export const APPROVAL_BOTTOM_CLEARANCE = 12;
  * the least room the decision row can keep above the transcript's end without its buttons' hit
  * area passing under the composer.
  */
-export const APPROVAL_BUTTON_HIT_OVERHANG = 8;
+const APPROVAL_BUTTON_HIT_OVERHANG = 8;
 
 /**
  * The room kept under the decision row at the transcript's end, in pixels, while the transcript
