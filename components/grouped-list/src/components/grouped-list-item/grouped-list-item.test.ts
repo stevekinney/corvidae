@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { createRawSnippet, tick } from 'svelte';
+import { createRawSnippet, flushSync, tick } from 'svelte';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
@@ -338,6 +338,36 @@ describe('GroupedListItem action keys', () => {
 
     expect(container.querySelectorAll('button')).toHaveLength(3);
   });
+
+  test.each(['x', 'y'])('keeps focus on %s when the two buttons swap places', async (held) => {
+    const { button, change } = rowWith([action('x'), action('y')]);
+    const focused = button(held);
+    focused.focus();
+
+    await change([action('y'), action('x')]);
+    await press('Enter');
+
+    expect(document.activeElement).toBe(focused);
+    expect(fired).toEqual([held]);
+  });
+
+  test.each(['x', 'y'])(
+    'leaves focus where it was moved on purpose while %s was being moved',
+    async (held) => {
+      const elsewhere = document.body.appendChild(document.createElement('input'));
+      const { button, rerender } = rowWith([action('x'), action('y')]);
+      button(held).focus();
+
+      const changing = rerender({ actions: [action('y'), action('x')] });
+      flushSync();
+      elsewhere.focus();
+      await changing;
+      await tick();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    },
+  );
 
   test('a row without focus takes none when its actions change', async () => {
     const { change } = rowWith([action('drain')]);

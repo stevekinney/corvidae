@@ -89,10 +89,17 @@
   // `$state` because the element comes and goes with the actions.
   let actionsElement = $state<HTMLDivElement>();
 
-  /** A removed button leaves focus on the page; the row it was in takes it instead. */
+  /**
+   * A moved or removed button leaves focus on the page. A moved one takes it back; for a removed
+   * one the row it was in takes it instead. Focus that has since gone elsewhere stays there.
+   */
   function keepFocusInRow(button: Element): void {
-    if (button.isConnected || !row?.isConnected) return;
+    if (!row?.isConnected) return;
     if (document.activeElement !== null && document.activeElement !== document.body) return;
+    if (button.isConnected) {
+      if (button instanceof HTMLElement) button.focus({ preventScroll: true });
+      return;
+    }
     const owner = row;
     if (!owner.hasAttribute('tabindex')) {
       owner.tabIndex = -1;

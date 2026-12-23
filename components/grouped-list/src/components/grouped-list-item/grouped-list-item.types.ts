@@ -24,9 +24,11 @@ export type GroupedListItemAction = {
   /**
    * Identifies the button within its row, so a change to the list cannot turn a focused button
    * into another action. It is a string unique within the row. A keyed button that stays keeps its
-   * element and focus; one whose key goes away is removed, and its focus moves to the row. Leave
-   * it out for a button that changes its label in place, such as Pause then Resume: the position
-   * is then the key, and the button keeps focus. One row may mix both.
+   * element and focus, even when it moves; one whose key goes away is removed, and its focus moves
+   * to the row. Without a key the button is tied to its position, so it keeps focus only while
+   * nothing before it comes or goes: leave the key out only for a button that changes its label in
+   * place, such as Pause then Resume, and key every button of a list that changes. One row may mix
+   * both.
    */
   key?: string;
   /** A secondary action by default. Use primary for the row’s main action. */
