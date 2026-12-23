@@ -278,11 +278,25 @@ describe('worker capabilities', () => {
       worker('decomposed', { name: 'Cafe\u0301' }),
       worker('wide', { name: 'Ｄeploy' }),
       worker('narrow', { name: 'deploy' }),
+      // Its twin hides a zero-width space, so the plain one needs its identifier too.
+      worker('plain', { name: 'Release' }),
+      worker('hiding', { name: 'Re\u200blease' }),
+      worker('sharp', { name: 'Straße' }),
+      worker('capitals', { name: 'STRASSE' }),
       worker('reports', { name: 'Reports' }),
       worker('indexing', { name: 'Indexing' }),
     ]);
 
-    for (const id of ['composed', 'decomposed', 'wide', 'narrow']) {
+    for (const id of [
+      'composed',
+      'decomposed',
+      'wide',
+      'narrow',
+      'plain',
+      'hiding',
+      'sharp',
+      'capitals',
+    ]) {
       expect(line(container, id, 'identifier')).toBe(id);
     }
     expect(line(container, 'reports', 'identifier')).toBeUndefined();
@@ -374,10 +388,16 @@ describe('worker capabilities', () => {
     const emptied = row(container, 'wrk-2');
     expect(document.activeElement).toBe(emptied);
 
-    await rerender({ workers: workers.toReversed() });
+    const changing = rerender({ workers: workers.toReversed() });
+    flushSync();
+    // A browser blurs a focused element it moves, which happy-dom does not; the row stops being
+    // focusable as it loses focus.
+    emptied.blur();
+    await changing;
     await tick();
 
     expect(document.activeElement).toBe(emptied);
+    expect(emptied.getAttribute('tabindex')).toBe('-1');
   });
 
   test('draws no nameless action and survives holes in the host’s lists', () => {
