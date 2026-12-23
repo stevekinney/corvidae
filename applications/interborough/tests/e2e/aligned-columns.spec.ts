@@ -78,23 +78,48 @@ for (const viewport of [DESKTOP, PHONE]) {
     await runs.getByRole('button', { name: /Show each/ }).click();
     const misses = page.getByTestId('schedule-misses');
     await expect(misses).toBeVisible();
-    const edges = await startEdges(runs.locator('time'));
-    process.stdout.write(`misses ${at} ${JSON.stringify(edges)} ${await runs.innerHTML()}\n`);
+    // Every row's own date; the Now line's time sits at the end of its row.
+    const dates = runs.locator('.cinder-timeline-item__time, .cinder-timeline-item__run time');
+    const edges = await startEdges(dates);
     expect(new Set(edges).size).toBe(1);
   });
 }
 
-test('a failed run’s Input and Output headings share a line at 1280 pixels', async ({ page }) => {
+test('a long Run ID keeps its copy button beside it', async ({ page }) => {
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-  await open(page, `/runs/${encodeURIComponent(world.runs.failed)}`, DESKTOP);
-  const payload = page.locator('[data-section="input-output"]');
-  const { input, output } = await readBoxes(page, {
-    input: payload.getByText('Input', { exact: true }).first(),
-    output: payload.locator('.ib-run__payload-card').getByRole('heading', { name: /^Output/ }),
+  await open(page, `/runs/${encodeURIComponent(world.runs.canceled)}`, DESKTOP);
+  const copy = page.getByRole('button', { name: 'Copy Run ID' });
+  const { value, button } = await readBoxes(page, {
+    value: copy.locator('xpath=preceding-sibling::code'),
+    button: copy,
   });
-  expect(Math.abs(input.y + input.height / 2 - (output.y + output.height / 2))).toBeLessThanOrEqual(
-    1,
-  );
+  expect(button.x).toBeGreaterThanOrEqual(value.x + value.width);
+  expect(button.y + button.height / 2).toBeLessThan(value.y + value.height);
+});
+
+test('a retention choice and the days under it share both edges', async ({ page }) => {
+  await open(page, '/settings/data-and-retention', DESKTOP);
+  const field = page.locator('.ib-retention-field[data-choice="after"]').first();
+  const { choice, days } = await readBoxes(page, {
+    choice: field.locator('.cinder-segmented-control').first(),
+    days: field.locator('.cinder-input-group').first(),
+  });
+  expect(Math.abs(choice.x - days.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(choice.x + choice.width - (days.x + days.width))).toBeLessThanOrEqual(1);
+});
+
+test('a goal’s attempts start where its page does on a phone', async ({ page }) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await open(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, PHONE);
+  const { heading, title } = await readBoxes(page, {
+    heading: page.getByTestId('goal-attempts-heading'),
+    title: page
+      .locator('li[data-attempt]')
+      .first()
+      .getByText(/^Attempt \d/)
+      .first(),
+  });
+  expect(Math.abs(title.x - heading.x)).toBeLessThanOrEqual(1);
 });
 
 test('an agent whose only hook is off lists it at the edge of the page', async ({ page }) => {

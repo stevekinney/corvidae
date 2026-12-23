@@ -7,7 +7,13 @@
    * A goal that has made none says so. Each row also has a Verdict button, which opens what the check
    * decided about that attempt (`goal-verdict-panel.svelte`).
    */
-  import { DataList, EmptyState, StackedListItem, StatusDot } from '@lostgradient/cinder';
+  import {
+    DataList,
+    EdgeToEdgeList,
+    EmptyState,
+    StackedListItem,
+    StatusDot,
+  } from '@lostgradient/cinder';
   import { Target } from '@lucide/svelte';
 
   import { GOALS_COPY } from '~/src/application/copy/goals.ts';
@@ -62,7 +68,7 @@
       {copy.attemptsHeading}
       <span class="ib-goal-attempts__count">{count}</span>
     </h2>
-    <div>
+    <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
       <DataList items={[...rows]} key={rowKey} statusTrack="12rem" aria-label={copy.attemptsLabel}>
         {#snippet children(row: AttemptRow)}
           <StackedListItem
@@ -95,7 +101,7 @@
           </StackedListItem>
         {/snippet}
       </DataList>
-    </div>
+    </EdgeToEdgeList>
   {/if}
 </section>
 

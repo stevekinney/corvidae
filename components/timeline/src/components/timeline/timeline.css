@@ -535,6 +535,17 @@
       'line line .';
   }
 
+  /* What a band opens starts at that inset too, so the dates inside it line up with the rest. */
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__band
+    > .cinder-stacked-list-item
+    > .cinder-stacked-list-item__details {
+    padding-inline-start: calc(
+      var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap)
+    );
+  }
+
   .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
     > .cinder-timeline-item
     > .cinder-timeline-item__run
@@ -630,7 +641,7 @@
     /* A header with a title is two lines here, so the marker stays with the date, its first. A row
        that is only a date keeps the marker centred on it. */
     .cinder-timeline[data-cinder-variant='list']
-      .cinder-timeline-item__event:has(.cinder-timeline-item__title)
+      .cinder-timeline-item__event:has(.cinder-timeline-item__title:not(:empty))
       .cinder-timeline-item__marker {
       align-self: start;
       margin-top: var(--_cinder-timeline-first-line-offset);

@@ -444,9 +444,9 @@
    * the list instead of bursting out of it. */
   .cinder-description-list__identifier-group {
     display: inline-flex;
-    /* The copy button drops under the value when the two no longer fit one line, so a narrow list
-       (320px) or a long unbroken value never pushes the button past the row. */
-    flex-wrap: wrap;
+    /* The copy button stays beside its value. The value gives up the room and breaks onto another
+       line, so neither leaves a narrow row (320px), and the button never sits on a line of its own. */
+    flex-wrap: nowrap;
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -458,6 +458,7 @@
    * button's box is a real 24px square (the inline appearance drops the button's own floor, which
    * left a 16px box), and the coarse-pointer target grows from its pseudo-element. */
   .cinder-description-list__identifier-group .cinder-copy-button[data-cinder-icon-only] {
+    flex: none;
     min-inline-size: 1.5rem;
     min-block-size: 1.5rem;
     justify-content: center;
