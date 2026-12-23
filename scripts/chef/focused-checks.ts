@@ -21,8 +21,10 @@
 //   prettier        bunx prettier --check on the changed files that still exist
 //   lint:root       bun run lint:root. With --pull-request, leave it to hosted CI for routine diffs.
 //   typecheck:root  bun run typecheck:root, when a changed file is at the root or under scripts/
-//   turbo           bunx turbo run lint typecheck, filtered to each changed workspace and its
-//                   dependents (`--filter=...name`)//   tests           the direct tests only (owner decision, 2026-11-16): each changed
+//   turbo           bunx turbo run lint typecheck, filtered to each changed workspace. Its
+//                   dependents are left to CI (owner decision, 2026-12-23): the `ci` label's
+//                   `--affected` job, or the full `main.yml` run for a branch without one.
+//   tests           the direct tests only (owner decision, 2026-11-16): each changed
 //                   `*.test.ts` file, and the test files beside each changed source file (same
 //                   directory, same stem), plus the fast-lane tests `scripts/computed-path-tests.ts`
 //                   lists for the changed paths, which read files by a path no sibling or import
@@ -448,8 +450,8 @@ export function planSteps(input: PlanInput): PlannedStep[] {
         'lint',
         'typecheck',
         `--concurrency=${TURBO_CONCURRENCY}`,
-        // `...name` adds the workspaces that depend on a changed one: a type error there is this change's.
-        ...names.map((n) => `--filter=...${n}`),
+        // Never `...name`: CI checks the dependents, which for one component can be dozens of tasks.
+        ...names.map((n) => `--filter=${n}`),
       ],
     });
   const direct = input.direct;

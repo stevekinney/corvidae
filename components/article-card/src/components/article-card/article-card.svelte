@@ -78,6 +78,9 @@
           alt={image.alt}
           {...image.width === undefined ? {} : { width: image.width }}
           {...image.height === undefined ? {} : { height: image.height }}
+          {...image.sources === undefined ? {} : { sources: image.sources }}
+          {...image.srcset === undefined ? {} : { srcset: image.srcset }}
+          {...image.sizes === undefined ? {} : { sizes: image.sizes }}
           ratio={resolvedLayout === 'featured' ? '3 / 2' : '16 / 9'}
           fit="cover"
         />

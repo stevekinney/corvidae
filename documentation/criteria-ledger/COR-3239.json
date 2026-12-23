@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3239",
+  "branch": "steve/cor-3239-usage-breakdown",
+  "checkedAt": "1e6e28dcad19bb217f2dadb76e8a3f95223a8574",
+  "briefVersion": "866f7e8b4f03",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "usage-breakdown.test.ts: 'a reported zero and an unknown value read differently', 'a subscription call with an unknown allowance has no bar and no percentage', 'a charge and a retail estimate are two labelled rows and never one figure', 'a contradiction reads the safer way and does not throw', 'an unpriced call says the price is unknown and never zero', 'no mix of figures lets the words and the bar disagree'; usage-breakdown.types.test.ts refuses contradictory records"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "usage-breakdown.test.ts: 'a count above 2^53 and a long fraction keep every digit', 'every random run of digits up to the limit comes through the display', 'a number of more than 100 digits is unknown, in the bar as well', 'no pair of unlike units or currencies ever gives a bar'; parts are shown as parts and nothing is summed. CI run 51340482827 passed the browser spec at b43a7839"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Two consumers with their own adapters in browser/fixtures, tested in usage-consumer-adapters.test.ts; meter name and value text asserted in usage-breakdown.test.ts and in the browser spec, which passed in CI run 51340482827 at b43a7839. The second round's changes have not run in a browser"
+    }
+  ]
+}

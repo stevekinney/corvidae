@@ -2,15 +2,7 @@
  * COR-3267: connecting, using and removing a model account, in process over a fake issuer, a fake
  * provider and a real loopback listener.
  */
-import {
-  chmodSync,
-  cpSync,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { openLocalBungalow } from '@lostgradient/bungalow';
@@ -30,8 +22,10 @@ import {
   alterRecords,
   API_KEY,
   connectChatgpt,
+  connectionsLeft,
   connectOpenai,
   dyingAfter,
+  emptySealingKey,
   honestDisconnect,
   installation,
   liveTokens,
@@ -39,7 +33,9 @@ import {
   put,
   refresh,
   registrationOf,
+  removalLeft,
   removeChatgpt,
+  unreadableHome,
   type Installation,
 } from './connection-installation.test-support.ts';
 import { chatgptAccount, type ConnectionPorts } from './connection-session.ts';
@@ -52,12 +48,7 @@ import {
 import type { HostProbes } from './host-profile.ts';
 import { instanceGuardFileName, readInstallation } from './installation.ts';
 import { acquireGuard } from './instance-guard.ts';
-import {
-  freshDirectory,
-  personalMachine,
-  removeFreshDirectories,
-  snapshot,
-} from './worker.test-support.ts';
+import { personalMachine, removeFreshDirectories, snapshot } from './worker.test-support.ts';
 
 afterEach(removeFreshDirectories);
 
@@ -401,17 +392,6 @@ describe('a connection that cannot be used', () => {
     expect(await storedCredentials(worker.home)).toEqual([]);
   });
 });
-
-/** Empties the sealing key, after which nothing in the connection home can be read. */
-async function emptySealingKey(home: string): Promise<void> {
-  const bungalow = await openLocalBungalow({
-    name: 'corvidae-worker',
-    root: join(home, 'model-connections'),
-    access: 'write',
-  });
-  await bungalow.deploymentSecrets.write('worker-connection-key', '');
-  bungalow.close();
-}
 
 describe('records the commands did not finish or did not write', () => {
   test('a key that is not the one connected is never sent', async () => {
@@ -1630,25 +1610,6 @@ describe('what a failed reconnect says it dropped', () => {
   });
 });
 
-/** Both providers connected, then the sealing key emptied: only a removal is left to do. */
-async function unreadableHome() {
-  const worker = await installation();
-  await worker.run(connectChatgpt);
-  await worker.run(connectOpenai);
-  await emptySealingKey(worker.home);
-  return worker;
-}
-
-const removalLeft = (worker: Installation) =>
-  existsSync(join(worker.home, 'model-connections.removing'));
-const connectionsLeft = (worker: Installation) =>
-  existsSync(join(worker.home, 'model-connections'));
-
-const disconnects = [
-  ['chatgpt', removeChatgpt],
-  ['openai', ['disconnect', '--provider', 'openai']],
-] as const;
-
 describe('a removal of unreadable connections that is interrupted', () => {
   async function killedAfter(last: number) {
     const worker = await unreadableHome();
@@ -1656,64 +1617,6 @@ describe('a removal of unreadable connections that is interrupted', () => {
     await worker.run(removeChatgpt, { ports: dying.ports });
     return worker;
   }
-
-  /**
-   * One unreadable home, put back before each case: connecting two providers for every case is slow,
-   * and a removal's steps depend on the entries of the home it is counted on.
-   */
-  async function interruptions() {
-    const worker = await unreadableHome();
-    const saved = join(freshDirectory('unreadable'), 'home');
-    cpSync(worker.home, saved, { recursive: true });
-    async function killAfter(last: number): Promise<number> {
-      rmSync(worker.home, { recursive: true });
-      cpSync(saved, worker.home, { recursive: true });
-      const dying = dyingAfter(worker, last);
-      await worker.run(removeChatgpt, { ports: dying.ports });
-      return dying.made();
-    }
-    const steps = await killAfter(Infinity);
-    // The rename, one call for each entry, and the last one that forgets.
-    expect(steps).toBeGreaterThan(10);
-    expect(removalLeft(worker) || connectionsLeft(worker)).toBe(false);
-    return { worker, steps, killAfter };
-  }
-
-  test.each(disconnects)(
-    'at any filesystem step, is finished and reported by a %s disconnect',
-    async (_provider, command) => {
-      const { worker, steps, killAfter } = await interruptions();
-
-      for (let last = 0; last < steps; last += 1) {
-        expect(await killAfter(last)).toBe(last + 1);
-        expect(connectionsLeft(worker)).toBe(last === 0);
-        expect(await worker.code(command)).toBe(4);
-        expect(removalLeft(worker)).toBe(false);
-      }
-    },
-  );
-
-  test.each(disconnects)(
-    'at any filesystem step, is finished by a read and still reported by a %s disconnect',
-    async (provider, command) => {
-      const { worker, steps, killAfter } = await interruptions();
-      const connect = provider === 'openai' ? connectOpenai : connectChatgpt;
-
-      for (let last = 0; last < steps; last += 1) {
-        const started = last > 0;
-        expect(await killAfter(last)).toBe(last + 1);
-        expect(await worker.code(['connections'])).toBe(0);
-        // That command finished the removal: what is left says only that one was started.
-        if (started)
-          expect(readdirSync(join(worker.home, 'model-connections.removing'))).toEqual([]);
-        // A removal that never started leaves the unreadable home, which refuses a connect.
-        expect(await worker.code(connect)).toBe(started ? 0 : 3);
-        expect(removalLeft(worker)).toBe(started);
-        expect(await worker.code(command)).toBe(4);
-        expect(removalLeft(worker)).toBe(false);
-      }
-    },
-  );
 
   test('is kept through other commands until a disconnect has said so', async () => {
     const worker = await killedAfter(1);
