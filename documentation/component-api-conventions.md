@@ -1,6 +1,6 @@
 # Component API conventions
 
-Cinder's components share one public vocabulary, so a reader who knows one component can guess the next. `packages/component-tooling/scripts/check-prop-conventions.ts` enforces the rules a program can check, and each family's `lint` runs it. The rest is the standard for review.
+Cinder's components share one public vocabulary, so a reader who knows one component can guess the next. `packages/component-tooling/scripts/check-prop-conventions.ts` enforces the rules a program can check, and the `lint` of each Cinder family, Chat and Editor runs it. Terminal's `lint` does not. The rest is the standard for review.
 
 ## Admitting a component
 
@@ -15,7 +15,7 @@ A callback is named by what it tells the parent.
 | A native DOM event, passed straight through | the event's own name | `onclick`, `onkeydown`, `onload` |
 | That the component changed a bindable prop | `on<Prop>Change` | `open` and `onOpenChange` |
 | A proposed change, which the parent can replace or refuse | `on<Prop>ChangeRequest` | `onCheckedChangeRequest` |
-| That the person closed it, by Escape, a press outside or a button | `onDismiss` | `Modal`, `SelectionPopover` |
+| That the person closed it, by Escape, a press outside, a button, or scrolling away from it | `onDismiss` | `Modal`, `SelectionPopover` |
 | That it closed, for any reason | `onClose` | `ToolCallPanel` |
 | That the person abandoned a pending action | `onCancel` | `ConfirmDialog` |
 | That the closing animation finished | `onExitComplete` | `Drawer` |
@@ -35,9 +35,9 @@ The checker holds both halves. A lowercase `on*` prop must name a DOM event and 
 
 Bind a prop when the component changes it itself. Do not expose `defaultValue`: use `value = $bindable(fallback)`. If a native form reset needs a target, capture the mount-time value with `untrack(() => value)` and keep that variable private.
 
-A bindable prop that holds open state, a selection or a value has an `on<Prop>Change` callback, for a parent that wants to hear about a change without binding. It follows five rules:
+Give a new bindable prop that holds open state, a selection or a value an `on<Prop>Change` callback, for a parent that wants to hear about a change without binding. Some older props, such as DataTable's `sort` and Drawer's `detent`, do not have one yet. The callback follows five rules:
 
-- It runs when the component changes the prop, once per change, with the new value.
+- It runs when the component changes the prop, once per change, with the value the component chose. A parent whose own setter ignores that value still hears it.
 - It does not run when the parent writes the prop. The parent already knows.
 - It does not run when the value stays the same, or when a request callback refused the change.
 - It does not run on a native form reset, which sends no `change` event either.

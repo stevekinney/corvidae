@@ -27,7 +27,8 @@
   - `onOpenChange`: `AlertDialog`, `CommandMenu`, `CommandPalette`, `ConfirmDialog`, `Drawer`, `Dropdown`, `InlineConfirm`, `Modal`, `Popover`, `SpeedDial`, `ToolCallPanel`, `ToolCallRail` and `ToolPicker`. `NavigationBar` has `onMobileMenuOpenChange`.
   - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
   - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
-  - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.- Breaking: `GroupedListItem` loses `largeActions`, `Select` loses `flush`, and `StackedListItem` loses `compactTimeBeforeTitle`. On a touch screen a row's compact buttons reach the touch size through their hit area.
+  - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
+- Breaking: `GroupedListItem` loses `largeActions`, `Select` loses `flush`, and `StackedListItem` loses `compactTimeBeforeTitle`. On a touch screen a row's compact buttons reach the touch size through their hit area.
 - `DescriptionList` accepts `density="compact"`, which draws `two-column` rows a line apart. `SchemaForm` accepts `size`, the size of its text, number and choice controls. `ApprovalCard` accepts `requiresSecondPress`, for an approval that takes a second press although it can be undone.
 - An external `Link` and an external `EmptyState` action tell screen readers that they open a new tab. `newTabLabel` translates the words.
 - `SchemaView` marks a required field with the shared asterisk instead of a red dot, and a code block has the same quiet edge as a panel.

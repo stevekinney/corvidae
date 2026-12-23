@@ -81,8 +81,9 @@
   }: StackedListItemProps = $props();
 
   function toggleExpanded(): void {
-    expanded = !expanded;
-    onExpandedChange?.(expanded);
+    const nextExpanded = !expanded;
+    expanded = nextExpanded;
+    onExpandedChange?.(nextExpanded);
   }
 
   // Density resolution: an explicit per-row `density` prop wins; otherwise the

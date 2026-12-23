@@ -55,8 +55,9 @@
   }: ToolCallRailProps = $props();
 
   function toggleOpen(): void {
-    open = !open;
-    onOpenChange?.(open);
+    const nextOpen = !open;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
   }
 
   const listId = $props.id();

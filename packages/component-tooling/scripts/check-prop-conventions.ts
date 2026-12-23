@@ -292,10 +292,17 @@ function passesOnDomEvent(
       const declaration = signature.getParameters()[0]?.valueDeclaration;
       if (!declaration) return false;
       const parameterType = checker.getTypeAtLocation(declaration);
+      // `Event & { currentTarget: HTMLImageElement }` only narrows the target, so the event decides.
+      const eventType = parameterType.isIntersection()
+        ? parameterType.types.find((part) => isEventLikeParameterType(part))
+        : parameterType;
+      // Svelte's own handler types return `any`.
+      const returnsAny = (signature.getReturnType().flags & ts.TypeFlags.Any) !== 0;
       return (
-        isEventLikeParameterType(parameterType) &&
-        checker.isTypeAssignableTo(domEvent, parameterType) &&
-        returnsNothing(signature)
+        eventType !== undefined &&
+        isEventLikeParameterType(eventType) &&
+        checker.isTypeAssignableTo(domEvent, eventType) &&
+        (returnsAny || returnsNothing(signature))
       );
     })
   );

@@ -146,7 +146,7 @@ describe('check-prop-conventions type-aware surface pass', () => {
     'dom-events':
       'export type DomEventsProps = { onclickcapture?: (event: MouseEvent) => void; onenterpictureinpicture?: (event: Event) => void; onselectionchange?: (event: Event) => void; onclose?: (event: Event) => void };',
     'renamed-dom-event':
-      'export type RenamedDomEventProps = { onLoad?: (event: Event) => void; onError?: ((event: Event) => void) | undefined };',
+      'export type RenamedDomEventProps = { onLoad?: (event: Event) => void; onError?: ((event: Event) => void) | undefined; onBlur?: (event: FocusEvent) => any; onKeyDown?: (event: KeyboardEvent & { currentTarget: HTMLInputElement }) => void };',
     // A value, another event than the DOM's, a promise the component waits for, and no DOM event.
     'own-event':
       'export type OwnEventProps = { onError?: (error: Error) => void; onSelect?: (event: MouseEvent) => void; onSubmit?: (event: SubmitEvent) => void | Promise<void>; onBeforeKeyDown?: (event: KeyboardEvent) => void };',
@@ -260,7 +260,7 @@ describe('check-prop-conventions type-aware surface pass', () => {
   });
 
   test('flags a camelCase handler that only passes on the DOM event it is named after', () => {
-    expect(flaggedNames('renamed-dom-event')).toEqual(['onError', 'onLoad']);
+    expect(flaggedNames('renamed-dom-event')).toEqual(['onBlur', 'onError', 'onKeyDown', 'onLoad']);
     expect(violationsByFixture.get('renamed-dom-event')?.[0]?.message).toContain('`onload`');
   });
 

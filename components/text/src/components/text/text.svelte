@@ -34,8 +34,9 @@
   }: TextProps = $props();
 
   function toggleExpanded(): void {
-    expanded = !expanded;
-    onExpandedChange?.(expanded);
+    const nextExpanded = !expanded;
+    expanded = nextExpanded;
+    onExpandedChange?.(nextExpanded);
   }
 
   const defaultElements = {

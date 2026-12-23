@@ -57,10 +57,10 @@
     }),
   );
 
-  // Runs only for typing, so a form reset, which `bind:value` follows, reports no change.
+  // `bind:value` has already written the value, on its own listener. This one runs only for typing,
+  // so a form reset, which `bind:value` follows too, reports no change.
   const handleInput: NonNullable<TextareaProps['oninput']> = (event) => {
-    value = event.currentTarget.value;
-    onValueChange?.(value);
+    onValueChange?.(event.currentTarget.value);
     consumerOninput?.(event);
   };
 </script>
