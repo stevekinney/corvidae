@@ -482,7 +482,7 @@
     .cinder-event-calendar__entry-control::before,
   .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control::after {
     position: absolute;
-    inset-block: 0;
+    inset: 0 var(--cinder-space-1);
     display: grid;
     align-content: center;
     font-size: var(--cinder-text-lg);
@@ -493,12 +493,12 @@
   .cinder-event-calendar__entry[data-continues-before]
     .cinder-event-calendar__entry-control::before {
     content: '‹' / '';
-    inset-inline-start: var(--cinder-space-1);
+    justify-content: start;
   }
 
   .cinder-event-calendar__entry[data-continues-after] .cinder-event-calendar__entry-control::after {
     content: '›' / '';
-    inset-inline-end: var(--cinder-space-1);
+    justify-content: end;
   }
 
   .cinder-event-calendar__entry-control {

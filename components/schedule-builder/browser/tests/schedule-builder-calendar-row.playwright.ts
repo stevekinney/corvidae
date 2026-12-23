@@ -1,12 +1,13 @@
 /// <reference lib="dom" />
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('the start date lines up with the fields beside it, its icon centred in its button', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(fixtureRoute('schedule-builder', { fixtureName: 'calendar-interval' }), {
     waitUntil: 'load',
   });

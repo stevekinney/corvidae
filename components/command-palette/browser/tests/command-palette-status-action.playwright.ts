@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const hasTouch of [false, true]) {
@@ -26,7 +27,7 @@ for (const hasTouch of [false, true]) {
         1.5,
       );
 
-      await page.setViewportSize({ width: 280, height: 900 });
+      await resizeAndSettle(page, { width: 280, height: 900 });
       const text = (await description.boundingBox())!;
       const wrapped = (await action.boundingBox())!;
       expect(wrapped.y).toBeGreaterThanOrEqual(text.y + text.height + 4);

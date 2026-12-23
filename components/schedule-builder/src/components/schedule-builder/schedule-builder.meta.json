@@ -5,9 +5,9 @@
   "purpose": "Recurrence control: Repeats, At and Time zone emit a cron or counted interval with its IANA zone, read back with its next runs, with optional overlap and catch-up selects.",
   "tags": ["schedule", "recurrence", "cron", "form"],
   "useWhen": [
-    "Letting a user define when a job or notification recurs, supplying your own date/cron library to compute upcoming fire times.",
+    "Letting a user define when a job recurs, supplying your own date/cron library to compute upcoming fire times.",
     "You want plain repeat choices that still round-trip to a portable cron or interval value, with custom cron one choice away.",
-    "Something comes back every few days or weeks from a date, or a number of days after it was last completed."
+    "It repeats some days or weeks after a date or its last completion."
   ],
   "avoidWhen": [
     {
