@@ -70,6 +70,19 @@ test('a color opens on its picker, and one touch there is ready to apply', async
   await expect(apply).toBeEnabled();
 });
 
+// The icon is hidden on a phone, but its empty wrapper kept its gap and pushed the word aside.
+test('Export is centered in its button', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  const offset = await page.getByTestId('open-export').evaluate((button) => {
+    const range = document.createRange();
+    range.selectNodeContents(button.querySelector('.cinder-button__label')!);
+    const word = range.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    return word.left - box.left - (box.right - word.right);
+  });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
 // The page never said it was being tapped, so Safari ringed the whole body of the second sheet.
 // The opacity slider's touch area lay over the hue slider, so a finger on hue changed the opacity.
 test('a finger anywhere on the hue slider changes the hue, never the opacity', async ({ page }) => {

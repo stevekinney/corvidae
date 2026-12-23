@@ -495,7 +495,8 @@
     .app-bar__rule,
     .app-bar__save :global(svg),
     .app-bar :global(.app-bar__checks-icon),
-    .app-bar :global([data-testid='open-export'] svg),
+    /* With its wrapper: an empty one still took a gap, which pushed the word off center. */
+    .app-bar :global([data-testid='open-export'] > :has(> svg)),
     .app-bar__to-fix,
     .app-bar :global([data-testid='back-to-components']) {
       display: none;
