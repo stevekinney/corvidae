@@ -35,7 +35,7 @@ Browser component libraries live in `components/`: Cinder, Chat, Editor, and Ter
 
 The applications under `applications/` are the playground, Interborough, the terminal example (a local browser terminal backed by a Bun PTY), and the [personal Worker command](./applications/personal-worker/README.md). `bun run --filter=@lostgradient/playground dev` starts the component playground, and `bun run --filter=@lostgradient/playground build` exports it as a static site. The `weft` package owns its `weft` and `weft-mcp` source executables. Interborough, under `applications/interborough`, serves the Weft operator console and a Bureau on one loopback origin (`bun run --filter=@lostgradient/interborough dev`), and owns the console's browser tests. Component workspaces own their browser fixtures and tests; cross-family cases live in `components/core/browser`. The shared host under `components/examples/browser` compiles Svelte and serves assets with Bun. No workspace uses Vite.
 
-Coding agents connect to the Cinder component knowledge at `https://cinder.website/mcp`, a remote MCP server that needs no install; this repository's `.mcp.json` connects Claude Code to it, and [the playground's README](./applications/playground/README.md) describes its tools.
+Coding agents connect to the Cinder component knowledge at `https://cinder.website/mcp`, a remote MCP server that needs no install; this repository's `.mcp.json` connects Claude Code to it, [the setup page](https://cinder.website/mcp-server) covers other clients, and [the playground's README](./applications/playground/README.md) describes its tools.
 
 Source libraries export TypeScript directly. The package manifest declares the source entry.
 

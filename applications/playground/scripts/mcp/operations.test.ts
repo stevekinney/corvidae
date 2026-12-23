@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { ComponentKnowledge } from './component-knowledge.ts';
 import { DecisionKnowledge } from './decision-knowledge.ts';
-import { createKnowledgeHandler } from './mcp-endpoint.ts';
+import { createKnowledgeHandler, toolNames } from './mcp-endpoint.ts';
 import type { KnowledgeHost } from './operations.ts';
 import { TokenKnowledge } from './token-knowledge.ts';
 
@@ -590,6 +590,12 @@ describe('find_tokens', () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent.code).toBe('Unprocessable');
   });
+});
+
+test('the setup page describes exactly the tools the server lists', async () => {
+  const page = await Bun.file(new URL('../../src/mcp-server.md', import.meta.url)).text();
+  const described = [...page.matchAll(/^\| `(\w+)` +\|/gmu)].map((match) => match[1]!);
+  expect(described.toSorted()).toEqual(toolNames().toSorted());
 });
 
 describe('the output schemas the server lists', () => {

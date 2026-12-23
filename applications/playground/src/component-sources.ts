@@ -49,7 +49,7 @@ export const DOCUMENTATION_CINDER_COMPONENTS = [
   'tooltip',
 ] as const;
 
-/** The landing page's and the guide's: the same sidebar, the landing's specimens, code samples. */
+/** The landing and Markdown pages': the same sidebar, the landing's specimens, code samples. */
 export const LANDING_CINDER_COMPONENTS = [
   'alert',
   'button',
