@@ -142,6 +142,7 @@
     "remark-rehype": "^11.1.2",
     "remark-stringify": "^11.0.0",
     "saxes": "6.0.0",
+    "sempiternal-web": "0.2.4",
     "shiki": "^3.21.0",
     "smol-toml": "^1.9.0",
     "standardwebhooks": "^1.1.1",
