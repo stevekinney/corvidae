@@ -313,7 +313,7 @@ In a workspace with members (`workspaceAuthentication`), the ChatGPT plan is one
 
 A run also cannot use the plan when Bureau does not know everyone who shaped it:
 
-- a schedule run by hand;
+- a schedule run by hand with nobody named: `bureau.schedules.runNow` records its caller over HTTP, and through the facade only when given `actor`;
 - a definition with no editor on record, such as an agent file changed on disk, or a schedule changed by anything other than Bureau's own operations;
 - a goal a plugin created;
 - a run signalled through `contexts.signal`, or changed by someone nobody named;
@@ -321,7 +321,7 @@ A run also cannot use the plan when Bureau does not know everyone who shaped it:
 - an unsaved agent tried with `bureau.agents.try`, whose definition nobody is recorded as writing;
 - a model call that belongs to no run, such as a compaction's summarizer.
 
-A run that sends a chat's history is also judged on everyone who has written in that chat (`bureau.contributorsOfContext`), and a fork carries them with it. So once someone who may not use the plan has written in a chat, nobody's run in it can use the plan: start a new chat, or grant that person `use`. A chat that already had messages before its writers were recorded cannot use the plan in a shared workspace, and neither can a chat that a schedule run by hand wrote in. A one-person home is unaffected. What a subagent or an earlier workflow step produced is read like any tool result and is not counted. Steering a chat (model, effort, permission mode, pause) names nobody.
+A run that sends a chat's history is also judged on everyone who has written in that chat (`bureau.contributorsOfContext`), and a fork carries them with it. So once someone who may not use the plan has written in a chat, nobody's run in it can use the plan: start a new chat, or grant that person `use`. A chat that already had messages before its writers were recorded cannot use the plan in a shared workspace. A one-person home is unaffected. Earlier words follow the work: a subagent holds everyone who wrote in the chat above it, a goal's attempt holds everyone who shaped the attempts before it, whoever answers a review has written in its run and chat, and whoever presses Run now has shaped that run. A run Bureau cannot place has earlier words nobody can name. What a subagent or an earlier workflow step answered is read like any tool result and is not counted, and neither is what a run recalls from memory. Steering a chat (model, effort, permission mode, pause) names nobody.
 
 The owner of a run who may use the plan reads why in its error. A scheduled or triggered run records only that it failed. To everyone else a run that names a plan model answers as it does when no plan is signed in.
 
