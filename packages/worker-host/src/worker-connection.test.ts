@@ -24,6 +24,8 @@ import {
 import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
 import { z } from 'zod';
 
+import type { WorkerPairingIdentity } from './pairing-identity.ts';
+import { createWorkerBinding } from './worker-binding.ts';
 import {
   createWorkerConnectionActivities,
   type LocalConnectionGrant,
@@ -32,7 +34,17 @@ import {
   type WorkerModelActivity,
   type WorkerProviderCall,
 } from './worker-connection.ts';
-import { barrier } from './worker-host.test-support.ts';
+import {
+  admit,
+  approving,
+  barrier,
+  createControlPlane,
+  createInstallation,
+  ORIGIN,
+  OTHER_ORIGIN,
+  OWNER,
+  SCOPE,
+} from './worker-host.test-support.ts';
 
 /** Both principals name their connection this way: a name alone must select nothing. */
 const DISPLAY_NAME = 'work';
@@ -88,9 +100,10 @@ function memoryCredentialStore() {
 
 /** One enrolled machine with a selected plan connection and a selected API-key connection. */
 async function installation(person: 'alpha' | 'bravo') {
-  const principal = `principal-${person}`;
+  const digit = person === 'alpha' ? 'a' : 'b';
+  const principal = `${digit.repeat(8)}-0000-4000-8000-000000000001`;
   const workspace = `workspace-${person}`;
-  const scope = `scope-${person}`;
+  const scope = `${digit.repeat(8)}-0000-4000-8000-000000000002`;
   const planId = `connection-plan-${person}`;
   const keyId = `connection-key-${person}`;
   const secrets = new Map([
@@ -149,6 +162,7 @@ async function installation(person: 'alpha' | 'bravo') {
   const approval = (id: string, reference: string, billing: 'plan' | 'api-key') => ({
     reference: { scope: DISPLAY_NAME, id: `${reference}-${person}` },
     connectionId: id,
+    origin: ORIGIN,
     principal,
     scope,
     revision: 1,
@@ -162,7 +176,8 @@ async function installation(person: 'alpha' | 'bravo') {
 
   const state = {
     grants: [planGrant, keyGrant] as LocalConnectionGrant[],
-    enrollment: { principal, scope, generation: 4 } as WorkerConnectionEnrollment | undefined,
+    enrollment: { origin: ORIGIN, principal, scope, generation: 4 } as
+      WorkerConnectionEnrollment | undefined,
     authority: { ok: true } as WorkerAuthorityCheck,
     available: true,
     respond: (async (call: WorkerProviderCall) => ({
@@ -355,7 +370,9 @@ describe('a request this machine does not permit', () => {
     ],
     [
       'another principal in this scope',
-      (own: Installation) => ({ owner: { ...own.request().owner, principal: 'principal-bravo' } }),
+      (own: Installation, other: Installation) => ({
+        owner: { ...own.request().owner, principal: other.request().owner.principal },
+      }),
     ],
     ['another scope', (own: Installation) => ({ owner: { ...own.request().owner, scope: 'x' } })],
     ['an old generation', () => ({ enrollmentGeneration: 3 })],
@@ -730,7 +747,7 @@ describe('the scope an approval was made in', () => {
   test('admits nothing and lists nothing under another scope, and counts again on return', async () => {
     const alpha = await installation('alpha');
     const home = alpha.enrollment!;
-    const elsewhere = { ...home, scope: 'scope-elsewhere', generation: 5 };
+    const elsewhere = { ...home, scope: SCOPE, generation: 5 };
     alpha.state.enrollment = elsewhere;
 
     const result = await alpha.run({
@@ -746,6 +763,126 @@ describe('the scope an approval was made in', () => {
     alpha.state.enrollment = { ...home, generation: 6 };
     expect(await alpha.run({ enrollmentGeneration: 4 })).toMatchObject({ status: 'denied' });
     expect(await alpha.run({ enrollmentGeneration: 6 })).toMatchObject({ status: 'completed' });
+  });
+});
+
+/** Runs a request for the enrolled pairing and reports the status and what was listed. */
+async function offered(machine: Installation) {
+  const enrolled = machine.state.enrollment!;
+  const result = await machine.run({
+    owner: { principal: enrolled.principal, scope: enrolled.scope },
+    enrollmentGeneration: enrolled.generation,
+  });
+  const summaries = await machine.module.summaries();
+  return { status: result.status, listed: summaries.length };
+}
+
+describe('the pairing an approval belongs to', () => {
+  // Every part of the identity has a row, or this does not compile.
+  const another: Record<keyof WorkerPairingIdentity, string> = {
+    origin: OTHER_ORIGIN,
+    scope: SCOPE,
+    principal: OWNER,
+  };
+  const parts = Object.keys(another) as (keyof WorkerPairingIdentity)[];
+
+  test.each(parts)('admits and lists nothing when the %s differs', async (part) => {
+    const alpha = await installation('alpha');
+    expect(await offered(alpha)).toEqual({ status: 'completed', listed: 2 });
+    alpha.state.grants = [{ ...alpha.planGrant, [part]: another[part] }];
+    expect(await offered(alpha)).toEqual({ status: 'denied', listed: 0 });
+  });
+
+  test.each(parts)('matches nothing when both sides lack the %s', async (part) => {
+    const alpha = await installation('alpha');
+    const grant: Record<string, unknown> = { ...alpha.planGrant };
+    const enrollment: Record<string, unknown> = { ...alpha.state.enrollment };
+    delete grant[part];
+    delete enrollment[part];
+    alpha.state.grants = [grant as LocalConnectionGrant];
+    alpha.state.enrollment = enrollment as WorkerConnectionEnrollment;
+    const summaries = await alpha.module.summaries();
+    expect(summaries).toEqual([]);
+    expect(await alpha.run()).toMatchObject({ status: 'denied' });
+    expect(alpha.credentialReads).toHaveLength(0);
+  });
+
+  test.each([
+    ['origin', 'https://control.example.test/'],
+    ['origin', 'https://Control.example.test'],
+    ['origin', 'http://control.example.test'],
+    ['origin', ''],
+    ['scope', 'workspace'],
+    ['principal', ''],
+  ] satisfies [keyof WorkerPairingIdentity, string][])(
+    'matches nothing when both sides hold the malformed %s "%s"',
+    async (part, value) => {
+      const alpha = await installation('alpha');
+      alpha.state.grants = [{ ...alpha.planGrant, [part]: value }];
+      alpha.state.enrollment = { ...alpha.state.enrollment!, [part]: value };
+      expect(await offered(alpha)).toEqual({ status: 'denied', listed: 0 });
+    },
+  );
+
+  test.each([
+    ['port', 'https://control.example.test', 'https://control.example.test:8443'],
+    ['scheme', 'https://localhost:8443', 'http://localhost:8443'],
+    ['case', 'https://control.example.test', 'https://CONTROL.example.test'],
+    ['trailing slash', 'https://control.example.test', 'https://control.example.test/'],
+  ])('tells two origins apart by %s', async (_name, approved, enrolled) => {
+    const alpha = await installation('alpha');
+    alpha.state.grants = [{ ...alpha.planGrant, origin: approved }];
+    alpha.state.enrollment = { ...alpha.state.enrollment!, origin: enrolled };
+    expect(await offered(alpha)).toEqual({ status: 'denied', listed: 0 });
+    alpha.state.enrollment = { ...alpha.state.enrollment, origin: approved };
+    expect(await offered(alpha)).toEqual({ status: 'completed', listed: 1 });
+  });
+
+  test('is not another control plane that reports the same scope, owner and generation', async () => {
+    const alpha = await installation('alpha');
+    const machine = createInstallation();
+    const enrol = async (origin: string, plane = machine.control) => {
+      const binding =
+        plane === machine.control
+          ? machine.host()
+          : createWorkerBinding(
+              { origin, scopeId: SCOPE },
+              {
+                storage: machine.storage,
+                secrets: machine.secrets.store,
+                controller: plane.controller,
+                createCredential: async () => ({
+                  keyId: crypto.randomUUID(),
+                  secret: `fake-machine-secret-${crypto.randomUUID()}`,
+                }),
+                now: () => machine.time.now,
+              },
+            );
+      expect(await binding.enroll(approving())).toMatchObject({ ok: true });
+      const session = await admit(binding);
+      const status = await binding.status();
+      if (!status.ok) throw new Error(status.code);
+      alpha.state.enrollment = {
+        origin: status.origin!,
+        scope: status.scopeId!,
+        principal: status.principalId!,
+        generation: session.generation,
+      };
+      return { binding, enrollment: alpha.state.enrollment };
+    };
+
+    const first = await enrol(ORIGIN);
+    const { origin, scope, principal } = first.enrollment;
+    alpha.state.grants = [{ ...alpha.planGrant, origin, scope, principal }];
+    expect(await offered(alpha)).toEqual({ status: 'completed', listed: 1 });
+
+    expect(await first.binding.unpair()).toMatchObject({ ok: true });
+    const copy = createControlPlane(() => machine.time.now, OTHER_ORIGIN);
+    const second = await enrol(OTHER_ORIGIN, copy);
+    expect(second.enrollment).toEqual({ ...first.enrollment, origin: OTHER_ORIGIN });
+
+    expect(await offered(alpha)).toEqual({ status: 'denied', listed: 0 });
+    expect(alpha.calls).toHaveLength(1);
   });
 });
 

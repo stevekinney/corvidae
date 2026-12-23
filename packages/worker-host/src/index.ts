@@ -14,6 +14,7 @@ export {
   type EnrollmentRecord,
 } from './enrollment-record.ts';
 export { ENROLLMENT_STORAGE_KEY } from './enrollment-store.ts';
+export type { WorkerPairingIdentity } from './pairing-identity.ts';
 export type * from './types.ts';
 export { createWorkerBinding } from './worker-binding.ts';
 export {

@@ -5,7 +5,7 @@
  *
  * - **Activities are code.** The list is taken once, from the objects the host passes. No name,
  *   path or module text arriving later can add one.
- * - **Trust is local.** Owner, scope and generation come from the enrollment; the connection,
+ * - **Trust is local.** Origin, scope, principal and generation come from the enrollment; the connection,
  *   models, tools and billing source from the user's approval. A request only claims them.
  * - **The credential stays here.** It is read by the shared admission, handed to the Activity's
  *   `send` and put in no result. Nothing is logged and no thrown message is read.
@@ -32,6 +32,8 @@ import {
 import type { RegisteredConnection } from '@lostgradient/model-connections/sign-in-store';
 import { z } from 'zod';
 
+import { samePairing, type WorkerPairingIdentity } from './pairing-identity.ts';
+
 /** One request of the controller, version 1. Every field is a claim this machine checks. */
 export type WorkerConnectionRequest = Readonly<{
   version: 1;
@@ -54,31 +56,32 @@ export type WorkerConnectionRequest = Readonly<{
   tools: readonly string[];
 }>;
 
-/** What this machine's enrollment says now. */
-export type WorkerConnectionEnrollment = Readonly<{
-  principal: string;
-  scope: string;
-  generation: number;
-}>;
+/**
+ * What this machine's enrollment says now: the binding's `origin`, `scopeId` as `scope` and
+ * `principalId` as `principal`, with the session's pairing generation.
+ */
+export type WorkerConnectionEnrollment = WorkerPairingIdentity & Readonly<{ generation: number }>;
 
-/** What this machine's user approved for one reference. */
-export type LocalConnectionGrant = Readonly<{
-  reference: WorkerConnectionReference;
-  /** The connection's identifier in this machine's registry. */
-  connectionId: string;
-  principal: string;
-  /** The deployment scope it was approved in. It admits nothing under another scope. */
-  scope: string;
-  /**
-   * The connection revision the user approved. Pin only a revision the host keeps across restarts:
-   * a counter that restarts would later name a different credential with an approved number.
-   */
-  revision: number;
-  billing: ConnectionBilling;
-  activities: readonly string[];
-  models: readonly string[];
-  tools: readonly string[];
-}>;
+/**
+ * What this machine's user approved for one reference. It belongs to the pairing identity it was
+ * made under and admits nothing under any other. It counts again after pairing back with the same
+ * control plane, workspace and person, so a host that wants unpairing to end approvals removes them.
+ */
+export type LocalConnectionGrant = WorkerPairingIdentity &
+  Readonly<{
+    reference: WorkerConnectionReference;
+    /** The connection's identifier in this machine's registry. */
+    connectionId: string;
+    /**
+     * The connection revision the user approved. Pin only a revision the host keeps across restarts:
+     * a counter that restarts would later name a different credential with an approved number.
+     */
+    revision: number;
+    billing: ConnectionBilling;
+    activities: readonly string[];
+    models: readonly string[];
+    tools: readonly string[];
+  }>;
 
 /** What an Activity's `send` receives. `credential` must not leave the provider request. */
 export type WorkerProviderCall = Readonly<{
@@ -113,7 +116,11 @@ export type WorkerConnectionPorts = Readonly<{
   activities: readonly WorkerModelActivity[];
   /** Answers at once; `undefined` when this machine is not enrolled. */
   enrollment(): WorkerConnectionEnrollment | undefined;
-  /** Answers at once with every approval the user has not withdrawn. */
+  /**
+   * Answers at once with every approval the user has not withdrawn. Unpairing withdraws none:
+   * an approval counts again after pairing back with the same control plane, workspace and person,
+   * so a host that wants unpairing to end approvals removes them.
+   */
   grants(): readonly LocalConnectionGrant[];
   /** The shared registry of this machine's connections. */
   connections(): Promise<readonly RegisteredConnection[]>;
@@ -188,7 +195,7 @@ function matches(reference: WorkerConnectionReference, other: WorkerConnectionRe
   return reference.scope === other.scope && reference.id === other.id;
 }
 
-/** The one approval of `reference`, made by the enrolled principal in the enrolled scope. */
+/** The one approval of `reference`, made under the enrolled pairing. */
 function approvalOf(
   approvals: readonly LocalConnectionGrant[],
   reference: WorkerConnectionReference,
@@ -196,11 +203,7 @@ function approvalOf(
 ): LocalConnectionGrant | undefined {
   const found = approvals.filter((grant) => matches(grant.reference, reference));
   const [grant] = found;
-  return found.length === 1 &&
-    grant?.principal === enrolled.principal &&
-    grant.scope === enrolled.scope
-    ? grant
-    : undefined;
+  return found.length === 1 && grant && samePairing(grant, enrolled) ? grant : undefined;
 }
 
 /**
