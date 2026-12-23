@@ -229,13 +229,18 @@ async function connectProvider(page: Page): Promise<{ readonly firstAnswer: Prom
   return { firstAnswer };
 }
 
+/** Stops intercepting once every request already being answered has its answer. */
+async function drainRoutes(page: Page): Promise<void> {
+  await page.unrouteAll({ behavior: 'wait' });
+}
+
 /** Drain every intercepted request before Chromium aborts requests at the offline boundary. */
 async function goOfflineAfterRoutes(
   page: Page,
   context: BrowserContext,
   pageErrors: Parameters<typeof goOffline>[1],
 ): Promise<void> {
-  await page.unrouteAll({ behavior: 'wait' });
+  await drainRoutes(page);
   await goOffline(context, pageErrors);
 }
 
@@ -289,7 +294,41 @@ test('the offline boundary waits for a later provider answer', async ({
   } finally {
     releaseSecond();
     await context.setOffline(false);
-    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+    if (!page.isClosed()) await drainRoutes(page);
+  }
+});
+
+test('draining routes lets a slower answer finish after a quicker one', async ({ page }) => {
+  await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+  const gates = { quick: Promise.withResolvers<void>(), slow: Promise.withResolvers<void>() };
+  const started = { quick: Promise.withResolvers<void>(), slow: Promise.withResolvers<void>() };
+  for (const name of ['quick', 'slow'] as const) {
+    await page.route(
+      (url) => url.searchParams.get('drain') === name,
+      async (route) => {
+        started[name].resolve();
+        await gates[name].promise;
+        await route.fulfill({ body: name });
+      },
+    );
+  }
+  const answer = (name: string): Promise<string> =>
+    page.evaluate(async (drain) => (await fetch(`/host/providers?drain=${drain}`)).text(), name);
+
+  try {
+    const answers = { quick: answer('quick'), slow: answer('slow') };
+    await Promise.all([started.quick.promise, started.slow.promise]);
+    const drained = drainRoutes(page);
+    gates.quick.resolve();
+    expect(await answers.quick).toBe('quick');
+    // A round trip to the browser: whatever the quick answer set off has reached it by now.
+    await page.evaluate(() => navigator.onLine);
+    gates.slow.resolve();
+    expect(await answers.slow).toBe('slow');
+    await drained;
+  } finally {
+    gates.quick.resolve();
+    gates.slow.resolve();
   }
 });
 
@@ -430,7 +469,7 @@ test('[agents-row-actions-witness] /agents shows the ready file-agent action slo
       source: SOURCE,
     });
   } finally {
-    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+    if (!page.isClosed()) await drainRoutes(page);
   }
 });
 
@@ -541,7 +580,7 @@ for (const width of [1280, 375] as const) {
       }
     } finally {
       await context.setOffline(false);
-      if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+      if (!page.isClosed()) await drainRoutes(page);
     }
   });
 }
@@ -676,7 +715,7 @@ for (const width of [1280, 375] as const) {
         });
       } finally {
         pending.resolve();
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
       }
     });
   });
@@ -891,7 +930,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
           state: 'shared agent delete error',
           source: SOURCE,
         });
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
 
         await stabilizeAgentVersions(page, id);
         await page.goto(`/agents/${id}/settings`);
@@ -926,7 +965,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
       } finally {
         release();
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
         await removeWorkflow(request, workflow);
         await removeAgent(request, id);
       }
@@ -1256,7 +1295,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         }
         await expect(page.locator('[data-review-row]')).toHaveCount(12);
       } finally {
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
       }
     });
 
@@ -1287,7 +1326,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         source: SOURCE,
       });
       release();
-      await page.unrouteAll({ behavior: 'wait' });
+      await drainRoutes(page);
 
       const threadId = newThreadId('design-resolved-elsewhere');
       threads.push(threadId);
@@ -1341,7 +1380,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         state: 'resolved elsewhere, row left',
         source: SOURCE,
       });
-      await page.unrouteAll({ behavior: 'wait' });
+      await drainRoutes(page);
 
       await stabilizeReviewWitness(page, review.id);
       await page.goto('/reviews?tab=done');
