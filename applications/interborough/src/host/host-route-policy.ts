@@ -89,7 +89,6 @@ const routeClasses: Readonly<Record<string, WorkspaceOperationClass>> = {
   'GET /host/chatgpt/sign-in': 'administrator-shared',
   'DELETE /host/chatgpt/sign-in': 'administrator-shared',
   'POST /host/chatgpt/sign-in': 'administrator-shared',
-  // Model connections (COR-3235): any member reaches them and `connection-access.ts` decides.
   'GET /host/codex/models': 'administrator-shared',
   'GET /host/codex': 'administrator-shared',
   'POST /host/codex/install': 'administrator-shared',
