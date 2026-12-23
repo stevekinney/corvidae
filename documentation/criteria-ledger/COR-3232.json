@@ -1,9 +1,9 @@
 {
   "issue": "COR-3232",
   "branch": "steve/cor-3232-model-observations",
-  "checkedAt": "5aaa3e1fb83df80107854befc0ac8e790fc62200",
+  "checkedAt": "fb4a1d491d9e49a314d1a7da78ebba87b512f9e6",
   "briefVersion": "18abd8cc18de",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -13,17 +13,17 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations.test.ts 'usage and amounts' and the unknown-count rows; unstated-counts.test.ts; unstated-usage.test.ts and stop-seen.test.ts in the Anthropic, Gemini, OpenAI and OpenRouter packages; operative-openrouter/test/usage.test.ts keeps cache writes out of prompt; create-peer-call-tool.test.ts; codex-delegation.test.ts"
+      "evidence": "semantic-model-observations.test.ts 'usage and amounts' and the unknown-count rows; unstated-counts.test.ts; unstated-usage.test.ts and stop-seen.test.ts in the Anthropic, Gemini, OpenAI and OpenRouter packages; operative-openrouter/test/usage.test.ts; create-peer-call-tool.test.ts; codex-delegation.test.ts"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations-recovery.test.ts crash before, during, after the answer, after the save and a late release, under both ownership modes; 'leaves a lost connection, a timeout and fallover open'"
+      "evidence": "semantic-model-observations-recovery.test.ts crash rows under both ownership modes; 'leaves a lost connection, a timeout and fallover open'; operative-openai/test/connection-observations.test.ts rejected, refused and lost calls"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations.test.ts 'flush and a description under way', 'a destination that cannot keep up' and the canary test; semantic-model-observations-recovery.test.ts flush, close, failed-read and late-description tests"
+      "evidence": "semantic-model-observations.test.ts 'flush and a description under way', 'a hold on the process after a flush or a close', 'a destination that cannot keep up' and the canary test; semantic-model-observations-recovery.test.ts"
     }
   ]
 }
