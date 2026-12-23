@@ -67,15 +67,20 @@ for (const runtime of runtimes) {
   };
 }
 
-const register = (url, headers) =>
-  fetch(`${url}/api/v1/worker-sessions`, { method: 'POST', headers, body: '{}' });
+async function register(url, headers) {
+  const response = await fetch(`${url}/api/v1/worker-sessions`, {
+    method: 'POST',
+    headers,
+    body: '{}',
+  });
+  return response.status;
+}
 const credentials = await withServer(['workers:write'], async (_, url) => ({
-  missing: (await register(url, {})).status,
-  wrong: (await register(url, { 'X-API-Key': 'another-fake-key' })).status,
+  missing: await register(url, {}),
+  wrong: await register(url, { 'X-API-Key': 'another-fake-key' }),
 }));
-credentials.withoutScope = await withServer(
-  ['workflows:read'],
-  async (_, url) => (await register(url, { 'X-API-Key': 'fake-key-not-a-secret' })).status,
+credentials.withoutScope = await withServer(['workflows:read'], (_, url) =>
+  register(url, { 'X-API-Key': 'fake-key-not-a-secret' }),
 );
 
 const engine = new Engine();

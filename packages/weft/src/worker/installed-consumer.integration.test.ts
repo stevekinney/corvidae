@@ -88,8 +88,9 @@ const runtimes = [
   { name: 'node', path: await resolveNativeNode() },
   { name: 'bun', path: process.execPath },
 ] as const;
+const nodeVersion = await run([runtimes[0].path, '--version'], temporary);
 const runtimeVersions = {
-  node: (await run([runtimes[0].path, '--version'], temporary)).trim(),
+  node: nodeVersion.trim(),
   bun: `v${Bun.version}`,
 };
 
