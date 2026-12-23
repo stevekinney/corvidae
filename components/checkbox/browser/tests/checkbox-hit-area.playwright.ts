@@ -162,3 +162,65 @@ test.describe('Checkbox hit area, coarse pointer', () => {
     }
   });
 });
+
+// COR-3446: the 44px row used to give its extra height back with negative margins, so it overlapped
+// whatever came next, and a tap near its edge landed on that neighbour. `elementFromPoint` and a
+// box measurement both look right in that state, so these cases send real taps.
+test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () => {
+  for (const testId of ['single-line', 'long-label', 'task-long-label', 'described']) {
+    test(`${testId}: a tap on either edge reaches only the checkbox`, async ({ browser }) => {
+      const { page, close } = await coarsePage(browser);
+      try {
+        await openAlignment(page);
+        const column = page.locator(`[data-testid="${testId}"]`);
+        await column.evaluate((element) => {
+          element.style.display = 'grid';
+          for (const position of ['afterbegin', 'beforeend'] as const) {
+            const button = document.createElement('button');
+            button.textContent = 'Neighbor';
+            button.style.minBlockSize = '44px';
+            button.addEventListener('click', () => {
+              button.dataset['taps'] = String(Number(button.dataset['taps'] ?? 0) + 1);
+            });
+            element.insertAdjacentElement(position, button);
+          }
+        });
+        const input = column.locator('.cinder-checkbox');
+        const row = column.locator('.cinder-checkbox-row');
+        const neighbors = column.getByRole('button', { name: 'Neighbor' });
+        await row.scrollIntoViewIfNeeded();
+        const hit = await boxOf(row);
+        const x = (hit.left + hit.right) / 2;
+
+        await page.touchscreen.tap(x, hit.top + 1);
+        await expect(input).toBeChecked();
+        await page.touchscreen.tap(x, hit.bottom - 1);
+        await expect(input).not.toBeChecked();
+        await expect(column.locator('[data-taps]')).toHaveCount(0);
+
+        for (const index of [0, 1]) {
+          await neighbors.nth(index).tap();
+          await expect(neighbors.nth(index)).toHaveAttribute('data-taps', '1');
+        }
+        await expect(input).not.toBeChecked();
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  test('a group keeps every hit area inside its own box', async ({ browser }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      await openAlignment(page);
+      const { first, second } = await groupRows(page);
+      const items = await boxOf(
+        page.locator('[data-testid="coarse-group"] .cinder-checkbox-group__items'),
+      );
+      expect((await boxOf(first)).top).toBeGreaterThanOrEqual(items.top - 0.5);
+      expect((await boxOf(second)).bottom).toBeLessThanOrEqual(items.bottom + 0.5);
+    } finally {
+      await close();
+    }
+  });
+});

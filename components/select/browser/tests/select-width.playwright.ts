@@ -100,6 +100,31 @@ test.describe('Select width (computed style)', () => {
     }
   });
 
+  test('auto keeps the chevron inside the select when a layout stretches the field', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage);
+    for (const id of ['width-auto', 'width-auto-lg']) {
+      const field = page.locator('.cinder-select-field', { has: page.locator(`select#${id}`) });
+      const edges = await field.evaluate((element) => {
+        // A full-width form row does this to every field in it.
+        if (element instanceof HTMLElement) element.style.inlineSize = '100%';
+        const end = (selector: string) => {
+          const match = element.querySelector(selector);
+          if (!match) throw new Error(`Missing ${selector}`);
+          return match.getBoundingClientRect().right;
+        };
+        return {
+          field: element.getBoundingClientRect().right,
+          select: end('select'),
+          chevron: end('.cinder-select-field__chevron'),
+        };
+      });
+      expect(edges.field, `${id} field is stretched`).toBeGreaterThan(edges.select + 100);
+      expect(edges.chevron, `${id} chevron`).toBeLessThan(edges.select);
+    }
+  });
+
   test('auto keeps the bordered look of the default variant', async ({ componentPage }) => {
     const page = await openFixture(componentPage);
     const border = (id: string) =>
