@@ -122,7 +122,7 @@ describe('SettingRow', () => {
   test('caps only descriptions at a reading measure on wide setting rows', async () => {
     const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-setting-row__field \.cinder-form-field__description\s*\{[^}]*max-inline-size:\s*56ch;/,
+      /\.cinder-setting-row__field \.cinder-form-field__description\s*\{[^}]*max-inline-size:\s*52ch;/,
     );
     expect(css).not.toMatch(
       /\.cinder-setting-row__field \.cinder-form-field__note\s*\{[^}]*max-inline-size:/,
