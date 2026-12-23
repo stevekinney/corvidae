@@ -51,10 +51,10 @@ test('never lets a missing asset be stored, so a deploy still rolling out cannot
     worker.fetch(new Request(`${origin}/assets/digest/chunk.js`), {
       ASSETS: { fetch: async () => new Response('asset', { status }) },
     });
-  expect((await answer(404)).headers.get('cache-control')).toBe('no-store');
-  expect((await answer(200)).headers.get('cache-control')).toBe(
-    'public, max-age=31536000, immutable',
-  );
+  const missing = await answer(404);
+  expect(missing.headers.get('cache-control')).toBe('no-store');
+  const found = await answer(200);
+  expect(found.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
 });
 
 test('answers /mcp and its server card itself, and sends every other path to the assets', async () => {
