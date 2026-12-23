@@ -111,10 +111,7 @@ export const TASK_COPY = {
     missed: {
       /** The title of a schedule with no name of its own. */
       untitled: 'A schedule',
-      /** Line two's last part: how many runs were missed, and since when. */
-      since: (count: number, day: string): string =>
-        `missed ${String(count)} ${count === 1 ? 'time' : 'times'} since ${day}`,
-      /** A phone's line two's last part: since when, the count being in the status (row 05w). */
+      /** The row's time: since when, the count being in the status. */
       sinceDay: (day: string): string => `since ${day}`,
       /** The accessible name of the list of missed occurrences under the expanded row. */
       occurrencesLabel: 'Missed occurrences',

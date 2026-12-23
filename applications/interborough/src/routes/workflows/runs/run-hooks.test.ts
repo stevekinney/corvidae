@@ -10,7 +10,7 @@ import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import type { TaskFailedHook, TaskHook, TaskHooks } from '~/src/lib/bureau-tasks.ts';
 import {
   hookLineParts,
-  hookLineString,
+  hookPartText,
   hookPointString,
   hookPointText,
   hookSourceText,
@@ -144,42 +144,51 @@ describe('line two of a row (C3-07)', () => {
       { words: 'priority 100' },
       { words: 'has side effects' },
     ]);
-    expect(hookLineString(parts)).toBe(
-      'Acme audit, acme-audit:redact-secrets, priority 100, has side effects',
-    );
+    expect(parts.map(hookPartText)).toEqual([
+      'Acme audit',
+      'acme-audit:redact-secrets',
+      'priority 100',
+      'has side effects',
+    ]);
   });
 
   test('reads "no side effects" for a safe hook, and a Bureau hook as Interborough', () => {
     expect(
-      hookLineString(
-        hookLineParts(
-          { id: 'onRunStart#1', source: 'bureau', priority: 1000, replay: 'safe' },
-          context,
-        ),
-      ),
-    ).toBe('Interborough, onRunStart#1, priority 1000, no side effects');
+      hookLineParts(
+        { id: 'onRunStart#1', source: 'bureau', priority: 1000, replay: 'safe' },
+        context,
+      ).map(hookPartText),
+    ).toEqual(['Interborough', 'onRunStart#1', 'priority 1000', 'no side effects']);
   });
 
   test('says an extreme priority as an order, never as its sixteen digits', () => {
     const line = (priority: number) =>
-      hookLineString(
-        hookLineParts({ id: 'guard', source: 'bureau', priority, replay: 'safe' }, context),
+      hookLineParts({ id: 'guard', source: 'bureau', priority, replay: 'safe' }, context).map(
+        hookPartText,
       );
 
-    expect(line(-9_007_199_254_740_991)).toBe('Interborough, guard, runs last, no side effects');
-    expect(line(9_007_199_254_740_991)).toBe('Interborough, guard, runs first, no side effects');
-    expect(line(3000)).toBe('Interborough, guard, priority 3000, no side effects');
+    expect(line(-9_007_199_254_740_991)).toEqual([
+      'Interborough',
+      'guard',
+      'runs last',
+      'no side effects',
+    ]);
+    expect(line(9_007_199_254_740_991)).toEqual([
+      'Interborough',
+      'guard',
+      'runs first',
+      'no side effects',
+    ]);
+    expect(line(3000)).toEqual(['Interborough', 'guard', 'priority 3000', 'no side effects']);
   });
 
   test('leaves out the priority and the replay of a hook known only from its failure, and a source it has none of', () => {
     expect(
-      hookLineString(
-        hookLineParts(
-          { id: 'acme-audit:redact', source: null, priority: undefined, replay: undefined },
-          context,
-        ),
-      ),
-    ).toBe('acme-audit:redact');
+      hookLineParts(
+        { id: 'acme-audit:redact', source: null, priority: undefined, replay: undefined },
+        context,
+      ).map(hookPartText),
+    ).toEqual(['acme-audit:redact']);
   });
 });
 

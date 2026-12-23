@@ -272,6 +272,7 @@
   }
 
   .ib-review-row__from {
+    --ib-later-fact-display: inline-block;
     white-space: normal;
   }
 }
@@ -284,6 +285,7 @@
   }
 
   .ib-review-row__from {
+    --ib-later-fact-display: inline-block;
     white-space: normal;
   }
 }

@@ -722,7 +722,7 @@ describe('a schedule’s run that is due', () => {
         ?.textContent ?? '';
     await waitFor(() =>
       expect(meta()).toMatch(
-        /^Schedule, Order refund can’t load, no provider is connected, Tool runner, due /,
+        /^Schedule Order refund can’t load no provider is connected Tool runner due /,
       ),
     );
   });
@@ -797,12 +797,12 @@ describe('the runs a schedule missed', () => {
     });
     expect(row.textContent).toContain('Daily summary');
     expect(row.textContent).toContain('Missed runs');
-    expect(row.textContent).toContain('missed 2 times since');
+    expect(row.textContent).toMatch(/Missed runs 2\s.*since Oct 30/s);
     // It follows the window, leads its line two once with the status on a phone (`wrapMeta`), and
     // keeps the whole line as its tooltip (rows 05w, 05x).
     expect(row.getAttribute('data-cinder-phone-width')).toBe('viewport');
     expect(row.classList.contains('cinder-stacked-list-item--wrap-meta')).toBe(true);
-    expect(row.querySelector('[title*="missed 2 times since"]')).not.toBeNull();
+    expect(row.querySelector('[title*="every day at 9:00\u00a0AM"]')).not.toBeNull();
 
     await fireEvent.click(within(row).getByRole('button', { name: /Show/ }));
     const occurrences = within(row).getByRole('list', {

@@ -166,36 +166,18 @@ export function occurrenceWords(at: number, zone: string): string {
 }
 
 /**
- * Which line two the missed row says, by the room it has: `wide` the whole line (row 09q),
- * `tablet` without the cadence (row 05x), `compact` the few words a phone has room for (row 05w).
+ * The facts of the missed row's second line: "Schedule", "Assistant", and, where the row has room,
+ * "every day at 3:00 AM (9:00 AM UTC)". The status column says how many runs were missed and the
+ * time says since when, so the line repeats neither. The schedule's own zone stays in the cadence.
  */
-export type MissedLineForm = 'wide' | 'tablet' | 'compact';
-
-/**
- * Line two of the missed row, in the order each width's row draws it:
- *
- * - wide: "Schedule, Assistant, every day at 3:00 AM (9:00 AM UTC), missed 4 times since Oct 30"
- * - tablet: "Schedule, Assistant, missed 4 times since Oct 30"
- * - compact: "Schedule, since Oct 30"
- *
- * Each form is whole, so none is cut into an ellipsis that hides how many runs were missed. The
- * schedule's own zone stays in the cadence; the day of the first miss is the viewer's.
- */
-export function missedLineTwo(
+export function missedFacts(
   missed: MissedRuns,
-  zone: string,
   agentLabel: (agentName: string) => string,
-  form: MissedLineForm = 'wide',
-): string {
-  const copy = TASK_COPY.list;
-  const day = missedDay(missed.since, zone);
-  if (form === 'compact') {
-    return [copy.kinds.schedule, copy.missed.sinceDay(day)].join(copy.separator);
-  }
+  cadence: boolean,
+): readonly string[] {
   return [
-    copy.kinds.schedule,
+    TASK_COPY.list.kinds.schedule,
     ...(missed.agentName === null ? [] : [agentLabel(missed.agentName)]),
-    ...(form === 'wide' ? [missed.cadence] : []),
-    copy.missed.since(missed.count, day),
-  ].join(copy.separator);
+    ...(cadence ? [missed.cadence] : []),
+  ];
 }

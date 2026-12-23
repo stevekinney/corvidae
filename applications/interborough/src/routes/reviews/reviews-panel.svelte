@@ -38,6 +38,7 @@
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
@@ -668,7 +669,10 @@
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
               <span class="ib-review-row__kind">
                 <span class="ib-review-row__from"
-                  >{line.kind}{from === undefined ? '' : `, ${from}`}</span
+                  ><RowFacts
+                    facts={[line.kind, ...(from === undefined ? [] : [from])]}
+                    prose
+                  /></span
                 >
               </span>
             {/snippet}
@@ -697,7 +701,7 @@
               <span
                 class="ib-review-row__risk"
                 hidden={risk === undefined}
-                data-testid="review-row-risk">{risk === undefined ? '' : `, ${risk}`}</span
+                data-testid="review-row-risk">{risk ?? ''}</span
               >
             {/snippet}
           </SelectableRow>
