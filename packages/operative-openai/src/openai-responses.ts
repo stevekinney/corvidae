@@ -365,6 +365,8 @@ function assembleOutput(output: ReadonlyArray<OutputItem>, usage: Usage | undefi
         blockType: entry.type,
         partIndex: index,
         usage,
+        // Output is assembled only after the response's status was checked.
+        stopSeen: true,
       });
     }
   });

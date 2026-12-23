@@ -197,6 +197,7 @@ async function consumeAnthropicStream(
       blockType: state.violation.blockType,
       partIndex: state.violation.position,
       usage,
+      stopSeen: state.stopReason !== undefined,
     });
   }
   // A stream that ends before a block it opened has stopped was cut off. The half block is never

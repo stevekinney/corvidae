@@ -150,6 +150,23 @@ describe('the Chat Completions stream normalizer', () => {
   });
 });
 
+describe('the Chat Completions stream normalizer on a failed stream', () => {
+  it.each(rows)('names a count only when $count', async ({ input, output, unstated }) => {
+    async function* chunks() {
+      const usage = { prompt_tokens: input, completion_tokens: output };
+      yield { ...head, object: 'chat.completion.chunk' as const, choices: [], usage };
+      yield { error: { message: 'Busy.', code: 503 } };
+    }
+    let failure: unknown;
+    for await (const event of normalizeOpenAIStream(chunks() as never)) {
+      if (event.type === 'stream:error') failure = event.error;
+    }
+    expect((failure as { usage?: { unstated?: unknown } }).usage?.unstated).toEqual(
+      unstated as never,
+    );
+  });
+});
+
 describe('tool arguments cut off with their stream', () => {
   const calls = [{ id: 'call_1', name: 'prune', arguments: '{"olderThanDays":36' }];
   const cut: ReadonlyArray<[string, () => GenerateFunction]> = [
