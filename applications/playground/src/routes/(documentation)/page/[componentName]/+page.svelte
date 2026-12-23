@@ -48,8 +48,6 @@
 </script>
 
 <svelte:head>
-  <title>{data.head.title}</title>
-  {@html data.head.tags}
   {#if data.liveReload}
     <meta name="cinder-live-reload" content="/events" />
     {#if data.liveRevision !== undefined}<meta

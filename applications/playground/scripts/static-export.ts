@@ -23,11 +23,12 @@ import {
   discoverComponents,
   discoverExamples,
   discoverSidebarComponents,
+  documentedComponents,
 } from '../src/discover.ts';
 import { readEnvironmentConfiguration } from '../src/environment-configuration.ts';
 import { REPOSITORY_ROOT } from '../src/playground-paths.ts';
 import { getStaticDocuments } from '../src/playground-server.ts';
-import { COMPOUND_COMPONENT_FAMILIES } from '../src/shell-app/compound-families.generated.ts';
+import { SITE_ORIGIN } from '../src/site-origin.ts';
 import { THEME_BUILDER_PATH, THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
 import staticHostConfiguration from '../static-host.json';
 import { createExportReport, EXPORT_REPORT_PATH, writeExportReport } from './export-report.ts';
@@ -51,8 +52,6 @@ export type StaticExportOptions = {
   outputDirectory?: string;
   sidebarComponents?: string[];
   allComponents?: string[];
-  /** Test-only override. Real exports must supply PLAYGROUND_BASE_URL. */
-  baseUrl?: string;
   /** Test-only override of the npm registry lookup the MCP knowledge assets record. */
   publishedVersion?: PublishedVersionLookup;
 };
@@ -173,29 +172,22 @@ function hasSymbolicLinkFrom(base: string, target: string): boolean {
   return false;
 }
 
-function sitemapXml(baseUrl: string, routes: readonly string[]): string {
-  const urls = routes.map((route) => `${baseUrl}${route}`);
-  if (new Set(urls).size !== urls.length) {
-    throw new Error('[static-export] sitemap route inventory contains duplicate URLs');
-  }
-  if (urls.some((url) => !url.startsWith('https://') || new URL(url).search !== '')) {
-    throw new Error('[static-export] sitemap must contain clean absolute HTTPS URLs only');
-  }
-  const entries = urls.map((url) => `  <url><loc>${url}</loc></url>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
-}
-
+/**
+ * Verify that the application's sitemap lists the exported routes once each, and nothing else. A
+ * test's partial export passes `complete: false`: the sitemap then lists pages it did not write.
+ */
 export function assertSitemapMatchesRoutes(
   xml: string,
   baseUrl: string,
   routes: readonly string[],
+  complete = true,
 ): void {
   if (!xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')) {
     throw new Error('[static-export] sitemap must be UTF-8 XML');
   }
   const actual = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]!);
   const expected = routes.map((route) => `${baseUrl}${route}`);
-  if (actual.length !== expected.length || new Set(actual).size !== actual.length) {
+  if ((complete && actual.length !== expected.length) || new Set(actual).size !== actual.length) {
     throw new Error('[static-export] sitemap route count is missing or duplicated');
   }
   for (const url of expected) {
@@ -375,7 +367,7 @@ async function renderCssGraph(entryPath: string, context: StaticExportContext): 
   }
 }
 
-/** What one export produced: every written file's URL, and the canonical routes in sitemap order. */
+/** What one export produced: every written file's URL, and the canonical routes the sitemap lists. */
 export type StaticExportResult = {
   files: Set<string>;
   routes: string[];
@@ -387,12 +379,10 @@ export async function runStaticExport(
   const start = Date.now();
   process.stdout.write('[static-export] rendering playground to build/…\n');
   const outputDirectory = assertSafeOutputDirectory(options.outputDirectory ?? OUTPUT_DIRECTORY);
-  // Unit tests invoke the function directly and do not have a deployment
-  // origin. The executable build path below always calls requireProductionBaseUrl.
-  const baseUrl =
-    options.baseUrl ??
-    readEnvironmentConfiguration().playgroundBaseUrl ??
-    'https://playground.local';
+  // The same choice the application makes for its canonical links and sitemap.
+  const baseUrl = requireProductionBaseUrl(
+    readEnvironmentConfiguration().playgroundBaseUrl ?? SITE_ORIGIN,
+  );
   const documents = await getStaticDocuments();
   const context: StaticExportContext = {
     outputDirectory,
@@ -408,12 +398,6 @@ export async function runStaticExport(
 
   const sidebarComponents = options.sidebarComponents ?? (await discoverSidebarComponents());
   const allComponents = options.allComponents ?? (await discoverComponents());
-  const sidebarRoutes = [
-    ...new Set([
-      ...sidebarComponents,
-      ...sidebarComponents.flatMap((name) => COMPOUND_COMPONENT_FAMILIES[name] ?? []),
-    ]),
-  ];
   if (sidebarComponents.length === 0) {
     throw new Error('[static-export] no sidebar components discovered — nothing to render');
   }
@@ -471,7 +455,7 @@ export async function runStaticExport(
    * any navigable compound-family children — those used to be materialized only
    * by the `/c/<name>` loop, which is gone.
    */
-  const documentationRoutes = [...new Set([...allComponents, ...sidebarRoutes])];
+  const documentationRoutes = documentedComponents(allComponents, sidebarComponents);
   // The preview frame is deliberately absent: it is noindex and never a sitemap entry.
   const canonicalRoutes = [
     '/',
@@ -542,23 +526,22 @@ export async function runStaticExport(
     await render(mediaPath, context);
   }
 
-  const sitemap = sitemapXml(baseUrl, canonicalRoutes);
-  assertSitemapMatchesRoutes(sitemap, baseUrl, canonicalRoutes);
+  const sitemap = (await render('/sitemap.xml', context)) ?? '';
+  assertSitemapMatchesRoutes(
+    sitemap,
+    baseUrl,
+    canonicalRoutes,
+    options.sidebarComponents === undefined && options.allComponents === undefined,
+  );
   if (sitemap.includes(THEME_PREVIEW_PATH)) {
     throw new Error('[static-export] the sitemap must not list the theme preview frame');
   }
-  await writeFile(join(outputDirectory, 'sitemap.xml'), sitemap);
-  await writeFile(
-    join(outputDirectory, 'robots.txt'),
-    `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`,
-  );
+  await render('/robots.txt', context);
   // Cloudflare reads this file and never serves it, so it is not a rendered URL.
   await writeFile(
     join(outputDirectory, '_headers'),
     assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration)),
   );
-  context.rendered.add('/sitemap.xml');
-  context.rendered.add('/robots.txt');
 
   const { fingerprintedUrlBySourceUrl } = await fingerprintStaticAssets(outputDirectory);
   for (const [sourceUrl, fingerprintedUrl] of fingerprintedUrlBySourceUrl) {
@@ -617,7 +600,7 @@ export function assertThemeBuilderPages(
   previewHtml: string,
   baseUrl: string,
 ): void {
-  const canonical = `<link rel="canonical" href="${baseUrl}${THEME_BUILDER_PATH}" />`;
+  const canonical = `<link rel="canonical" href="${baseUrl}${THEME_BUILDER_PATH}"/>`;
   if (!builderHtml.includes(canonical) || builderHtml.split('rel="canonical"').length !== 2) {
     throw new Error(`[static-export] ${THEME_BUILDER_PATH}: expected exactly one ${canonical}`);
   }
@@ -641,12 +624,13 @@ export function assertDocumentationMetadata(
 ): void {
   const canonical = `${baseUrl}${canonicalPath}`;
   const required = [
-    `<link rel="canonical" href="${canonical}" />`,
-    `<meta property="og:url" content="${canonical}" />`,
-    `<meta property="og:image" content="${baseUrl}/social.png" />`,
-    '<meta name="twitter:card" content="summary_large_image" />',
-    '<meta name="twitter:title" content="',
-    '<meta name="twitter:description" content="',
+    `<link rel="canonical" href="${canonical}"/>`,
+    '<meta name="description" content="',
+    '<meta property="og:title" content="',
+    '<meta property="og:description" content="',
+    `<meta property="og:url" content="${canonical}"/>`,
+    `<meta property="og:image" content="${baseUrl}/social.png"/>`,
+    '<meta name="twitter:card" content="summary_large_image"/>',
     '<script type="application/ld+json">',
   ];
   const missing = required.filter((value) => !html.includes(value));
@@ -744,9 +728,9 @@ export function assertDocumentationPagesArePreRendered(
  * that calls `runStaticExport` can never overwrite the real one.
  */
 async function main(): Promise<void> {
-  const baseUrl = requireProductionBaseUrl();
+  requireProductionBaseUrl();
   const startedAt = performance.now();
-  const { routes } = await runStaticExport({ baseUrl });
+  const { routes } = await runStaticExport();
   const report = await createExportReport({
     directory: OUTPUT_DIRECTORY,
     routes,

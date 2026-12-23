@@ -317,3 +317,20 @@ export async function discoverSidebarComponents(): Promise<string[]> {
     .map(({ name }) => name)
     .filter((name) => !COMPOSE_ONLY_COMPONENTS.has(name));
 }
+
+/** The components with a `/page/<name>`: every one discovered, and each sidebar family's parts. */
+export function documentedComponents(all: readonly string[], sidebar: readonly string[]): string[] {
+  return [
+    ...new Set([
+      ...all,
+      ...sidebar,
+      ...sidebar.flatMap((name) => COMPOUND_COMPONENT_FAMILIES[name] ?? []),
+    ]),
+  ];
+}
+
+export async function discoverDocumentedComponents(): Promise<string[]> {
+  return documentedComponents(
+    ...(await Promise.all([discoverComponents(), discoverSidebarComponents()])),
+  );
+}

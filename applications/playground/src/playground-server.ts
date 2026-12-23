@@ -78,11 +78,7 @@ import {
   setManifestCache,
   setManifestPromise,
 } from './manifest-cache.ts';
-import {
-  documentHead,
-  type ComponentDocumentData,
-  type DocumentServices,
-} from './native-document-data.ts';
+import type { ComponentDocumentData, DocumentServices } from './native-document-data.ts';
 import { createNativeDocuments } from './native-documents.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
@@ -96,12 +92,7 @@ import {
   tokenTypeInputs,
 } from './prepared-component-facts.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
-import {
-  documentationPageMetadata,
-  escapeHtml,
-  FAVICON_HREF,
-  PRE_PAINT_THEME_SCRIPT,
-} from './render-shell.ts';
+import { escapeHtml, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
 import {
   isSnapshotMode,
@@ -661,10 +652,6 @@ async function loadNativeComponent(
     sidebarComponents,
     sidebarCategories,
     stylesheets: componentStylesheetUrls,
-    head: documentHead(
-      documentationPageMetadata(componentName),
-      readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin,
-    ),
     liveReload: isLiveReloadAdvertised(),
     snapshot,
     preview,
@@ -1058,7 +1045,13 @@ const documentServices = {
   },
 } satisfies Omit<
   DocumentServices,
-  'loadLanding' | 'loadGuide' | 'loadMcpServer' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+  | 'loadLanding'
+  | 'loadGuide'
+  | 'loadMcpServer'
+  | 'liveReload'
+  | 'liveRevision'
+  | 'exampleVersions'
+  | 'documentedComponents'
 >;
 const nativeDocuments = createNativeDocuments(documentServices);
 const staticDocuments = createNativeDocuments(documentServices, true);
