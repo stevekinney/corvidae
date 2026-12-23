@@ -492,7 +492,7 @@ describe('the fires a schedule missed', () => {
       tier: 'warning',
       icon: 'calendar-x',
       title: `Nightly digest missed its ${clock(NOW - 90 * 60_000)} run`,
-      detail: `1 missed since ${day(NOW - 90 * 60_000)}, Assistant`,
+      detail: `1 missed since ${day(NOW - 90 * 60_000)} for Assistant`,
       href: '/schedules/s-1',
       emittedAtMs: NOW - 90 * 60_000,
     });
@@ -520,7 +520,7 @@ describe('the fires a schedule missed', () => {
 
     expect(rest).toEqual([]);
     expect(entry?.title).toBe(`Nightly digest missed its ${clock(newest)} run`);
-    expect(entry?.detail).toBe(`5 missed since ${day(oldest)}, Assistant`);
+    expect(entry?.detail).toBe(`5 missed since ${day(oldest)} for Assistant`);
     expect(entry?.emittedAtMs).toBe(newest);
   });
 
@@ -533,7 +533,7 @@ describe('the fires a schedule missed', () => {
     );
 
     expect(entry?.title).toMatch(/^Assistant missed its /);
-    expect(entry?.detail).toMatch(/, Assistant$/);
+    expect(entry?.detail).toMatch(/ for Assistant$/);
   });
 
   test('says when the one fire missed was skipped by a clock change', () => {
@@ -541,7 +541,7 @@ describe('the fires a schedule missed', () => {
       sources({ missedFires: [missed({ reason: 'dst-gap' })] }),
     );
 
-    expect(entry?.detail).toBe('Its time was skipped by a clock change, Assistant');
+    expect(entry?.detail).toBe('Its time was skipped by a clock change for Assistant');
   });
 
   test('is news for a day, and history after', () => {

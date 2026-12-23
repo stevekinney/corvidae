@@ -722,7 +722,7 @@ describe('a schedule’s run that is due', () => {
         ?.textContent ?? '';
     await waitFor(() =>
       expect(meta()).toMatch(
-        /^Schedule, Order refund can’t load, no provider is connected, Tool runner, due /,
+        /^Schedule Order refund can’t load no provider is connected Tool runner due /,
       ),
     );
   });

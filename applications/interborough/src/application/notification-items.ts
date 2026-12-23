@@ -68,6 +68,8 @@ export interface NotificationEntry {
   readonly title: string;
   /** The second line: what kind of wait it is and who it is for, or what the sentence is about. */
   readonly detail: string;
+  /** The agent `detail` ends with, which the bell draws a step stronger so it reads as a name. */
+  readonly agent?: string;
   /** The title of the chat the item is about, which the palette finds a waiting item by as well. */
   readonly chat?: string;
   /**
@@ -142,6 +144,7 @@ function reviewEntry(
 ): NotificationEntry {
   const sessionId = review.sessionId;
   const approval = review.kind === 'tool-approval';
+  const agent = agentOf(review.agentName, display);
   return {
     // A superseded approval comes back under the same review id with a higher round, and it is a
     // new question for the person, so the round is part of what was read.
@@ -155,10 +158,8 @@ function reviewEntry(
     // What is asked, as the Reviews page words it; the second line says what kind of wait it is and
     // whose it is.
     title: reviewTitle(review),
-    detail: NOTIFICATION_COPY.waiting(
-      approval ? 'approval' : 'answer',
-      agentOf(review.agentName, display),
-    ),
+    detail: NOTIFICATION_COPY.waiting(approval ? 'approval' : 'answer', agent),
+    agent,
     chat: chatTitle(chats, sessionId),
     ...(sessionId === undefined ? {} : { sessionId }),
     href: sessionId === undefined ? '/reviews' : chatSessionPath(sessionId),
@@ -243,7 +244,7 @@ function dayOf(milliseconds: number): string {
 /**
  * The item for a schedule that missed fires: how many it missed and since when, at the time its
  * newest miss was due, in the viewer's zone ("Daily summary missed its 3:00 AM run", "4 missed
- * since Oct 30, Assistant").
+ * since Oct 30 for Assistant").
  */
 function missedEntry(source: MissedFireSource, display: AgentDisplayName): NotificationEntry {
   const { scheduleId, name, fires, agentName } = source;
@@ -263,7 +264,8 @@ function missedEntry(source: MissedFireSource, display: AgentDisplayName): Notif
     tier: 'warning',
     icon: 'calendar-x',
     title: NOTIFICATION_COPY.missedRun(label, formatTimeOfDay(newest.occurrence)),
-    detail: `${summary}, ${agent}`,
+    detail: NOTIFICATION_COPY.missedFor(summary, agent),
+    agent,
     href: scheduleDetailPath(scheduleId),
     emittedAtMs: newest.occurrence,
   };

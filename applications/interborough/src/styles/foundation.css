@@ -554,7 +554,7 @@
   box-shadow: 0 0 0 2px var(--cinder-surface);
 }
 
-/* Cinder's popover pads its panel and caps it at 28rem; the rows run edge to edge, in a panel 420px wide on every screen. */
+/* Cinder's popover pads its panel and caps it at 28rem; the rows run edge to edge, in a panel 420px wide wherever it is anchored. */
 .weft-notification-popover {
   padding: 0;
   inline-size: 420px;
@@ -589,7 +589,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--cinder-space-2);
-  padding: 0 var(--cinder-space-2) 0 var(--cinder-space-3-5);
+  /* The ghost button's own edge and padding are inside its end, so its words, not its box, end on
+     the edge the times and the footer end on. */
+  padding: 0 calc(var(--cinder-space-3-5) - var(--cinder-space-3) - 1px) 0 var(--cinder-space-3-5);
   border-bottom: 1px solid var(--cinder-border-muted);
 }
 
@@ -610,6 +612,7 @@
 }
 
 .weft-notification-panel__unread {
+  margin-inline-start: var(--cinder-space-1-5);
   font-weight: 400;
   color: var(--cinder-text-secondary);
 }
@@ -714,6 +717,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Who asks, or whose schedule it is: a name, so it is told from the words around it. */
+.weft-notification-panel__item-agent {
+  color: var(--cinder-text-default);
+  font-weight: var(--cinder-font-medium);
+}
+
 .weft-notification-panel__item-time {
   flex: none;
   font-size: var(--cinder-text-xs);
@@ -731,10 +740,10 @@
   font-weight: 600;
 }
 
-/* Under 640px the popover is a bottom sheet whose own header already carries the title, with the
- * unread count, so the panel's repeats it for a screen reader only. */
+/* Under 640px the popover is a bottom sheet whose own header already carries the title, so the
+ * panel's repeats it for a screen reader only, and its bar shows the count beside Mark all read. */
 @media (max-width: 639.98px) {
-  .weft-notification-panel__title,
+  .weft-notification-panel__name,
   .weft-quick-settings__title {
     position: absolute;
     inline-size: 1px;
@@ -747,8 +756,15 @@
     border: 0;
   }
 
-  .weft-notification-panel__bar {
-    justify-content: flex-end;
+  .weft-notification-panel__unread {
+    margin-inline-start: 0;
+  }
+
+  /* The sheet insets its content, so the panel fills it: the anchored width would leave the two
+     sides uneven. */
+  .weft-notification-popover[data-cinder-sheet='drawer'] {
+    inline-size: auto;
+    max-inline-size: none;
   }
 }
 

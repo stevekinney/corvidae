@@ -10,10 +10,11 @@ import { CHECK_OUTCOME_WORDS } from '~/src/application/copy/checks.ts';
 import { CHECK_OUTCOMES } from '~/src/lib/bureau-checks.ts';
 import { checkFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
-  checkLineTwo,
+  checkFacts,
   checkOptions,
   checkPath,
   checkTitle,
+  checkVersion,
   checkWord,
   checksAreFiltered,
   checksQuery,
@@ -205,15 +206,15 @@ describe('the check in words', () => {
 });
 
 describe('line two of a row (C2-09)', () => {
-  test('reads the kind, the agent, and the version, in that order', () => {
+  test('reads the kind, then the agent, and leaves the version to the tooltip', () => {
     expect(
-      checkLineTwo(checkFixture('1', { checkId: 'judge@3', agentName: 'tool-runner' }), agentLabel),
-    ).toBe('Goal check, Tool runner, version 3');
+      checkFacts(checkFixture('1', { checkId: 'judge@3', agentName: 'tool-runner' }), agentLabel),
+    ).toEqual(['Goal check', 'Tool runner']);
   });
 
-  test('puts a scorer’s score to two decimals before its version', () => {
+  test('ends with a scorer’s score, to two decimals', () => {
     expect(
-      checkLineTwo(
+      checkFacts(
         checkFixture('1', {
           kind: 'scorer.recorded',
           checkId: 'politeness@2',
@@ -222,7 +223,7 @@ describe('line two of a row (C2-09)', () => {
         }),
         agentLabel,
       ),
-    ).toBe('Scorer, Tool runner, score 0.82, version 2');
+    ).toEqual(['Scorer', 'Tool runner', 'score 0.82']);
     expect(scoreText(1)).toBe('1.00');
     expect(scoreText(0)).toBe('0.00');
     expect(scoreText(0.8249)).toBe('0.82');
@@ -230,28 +231,27 @@ describe('line two of a row (C2-09)', () => {
 
   test('leaves the score out of a scorer row that has none, and every other kind’s', () => {
     expect(
-      checkLineTwo(
+      checkFacts(
         checkFixture('1', { kind: 'scorer.recorded', checkId: 'politeness@2', score: null }),
         agentLabel,
       ),
-    ).toBe('Scorer, assistant, version 2');
+    ).toEqual(['Scorer', 'assistant']);
     expect(
-      checkLineTwo(
+      checkFacts(
         checkFixture('1', { kind: 'run.guardrail', checkId: 'pii', outcome: 'block', score: 0.5 }),
         agentLabel,
       ),
-    ).toBe('Guardrail, assistant');
+    ).toEqual(['Guardrail', 'assistant']);
   });
 
-  test('leaves out an agent it cannot name, never reading "Unknown", and a version the id has none of', () => {
-    const line = checkLineTwo(
+  test('leaves out an agent it cannot name, never reading "Unknown"', () => {
+    const line = checkFacts(
       checkFixture('1', { kind: 'run.tripwire', checkId: 'spend-limit', agentName: null }),
       agentLabel,
     );
-    expect(line).toBe('Tripwire');
-    expect(line).not.toMatch(/unknown/i);
+    expect(line).toEqual(['Tripwire']);
     expect(
-      checkLineTwo(
+      checkFacts(
         checkFixture('1', {
           kind: 'session.tainted',
           checkId: 'prompt-injection',
@@ -259,7 +259,14 @@ describe('line two of a row (C2-09)', () => {
         }),
         agentLabel,
       ),
-    ).toBe('Session, Tool runner');
+    ).toEqual(['Session', 'Tool runner']);
+  });
+
+  test('says the version of a check’s id for the tooltip, and nothing when the id has none', () => {
+    expect(checkVersion({ kind: 'scorer.recorded', checkId: 'politeness@2' })).toBe(
+      'version\u00a02',
+    );
+    expect(checkVersion({ kind: 'run.tripwire', checkId: 'spend-limit' })).toBeUndefined();
   });
 
   test('names each kind in words, never its operation name', () => {
@@ -272,9 +279,9 @@ describe('line two of a row (C2-09)', () => {
         'session.tainted',
       ] as const
     ).map((kind) =>
-      checkLineTwo(checkFixture('1', { kind, checkId: 'x', agentName: null }), agentLabel),
+      checkFacts(checkFixture('1', { kind, checkId: 'x', agentName: null }), agentLabel),
     );
-    expect(lines).toEqual(['Goal check', 'Guardrail', 'Tripwire', 'Scorer', 'Session']);
+    expect(lines).toEqual([['Goal check'], ['Guardrail'], ['Tripwire'], ['Scorer'], ['Session']]);
   });
 });
 
