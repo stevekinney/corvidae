@@ -936,7 +936,7 @@
         "src/styles/accent-pressed-fill-wiring.test.ts",
         "src/styles/accent-stripe.test.ts",
         "src/styles/all.css",
-        "src/styles/border-tier-container-roots.slow.test.ts",
+        "src/styles/border-tier-container-roots.test.ts",
         "src/styles/cascade-identity.test.ts",
         "src/styles/check-token-tab-size.test.ts",
         "src/styles/chip-entry.css",
