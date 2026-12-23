@@ -145,7 +145,8 @@ describe('the Chat Completions stream normalizer', () => {
       if (event.type === 'stream:usage') reported.push(event.usage.unstated);
       if (event.type === 'stream:complete') reported.push(event.state.usage?.unstated);
     }
-    expect(reported[0]).toEqual(unstated as never);
+    // The usage event, then the accumulated state the stream completes with.
+    expect(reported).toEqual([unstated, unstated] as never);
   });
 });
 

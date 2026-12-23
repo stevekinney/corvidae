@@ -101,6 +101,20 @@ describe('the stream normalizer', () => {
   });
 });
 
+describe('the stream normalizer on a failed stream', () => {
+  it.each(rows)('names a count only when $count', async ({ input, output, unstated }) => {
+    async function* stream() {
+      yield events({ input_tokens: input, output_tokens: output })[0];
+      yield { type: 'error', error: { type: 'overloaded_error', message: 'Busy.' } };
+    }
+    let failure: unknown;
+    for await (const event of normalizeAnthropicStream(stream() as never)) {
+      if (event.type === 'stream:error') failure = event.error;
+    }
+    expect((failure as { usage?: { unstated?: unknown } }).usage?.unstated).toEqual(unstated);
+  });
+});
+
 describe('tool arguments cut off with their stream', () => {
   it.each([
     { cut: 'with no terminal event', noTerminal: true, stopReason: undefined },

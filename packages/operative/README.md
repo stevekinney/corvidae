@@ -156,6 +156,7 @@ const semanticEvents: SemanticEventOptions = {
       billing: 'plan',
       purpose: 'model-inference',
       senderClaim: { runtime: 'local' },
+      // A count the adapter names in `TokenUsage.unstated` is `unknown`, whatever this says.
       usage: { inputTokens: 'provider-reported', outputTokens: 'provider-reported' },
     }),
   },
@@ -169,7 +170,7 @@ const semanticEvents: SemanticEventOptions = {
 - **Outcomes:** a call whose signal is aborted is `failed`, with every count unknown, even when `generate` returned what had arrived. Another failed call has unknown counts unless the provider finished its response. A lost connection, a timeout, or any other error that is not a verdict on a response and states no status or billed usage has an unknown outcome, so the call stays `started`.
 - **Amounts:** `charge` and `modeledRetailValue` come only from your answer, and never appear on a `started` event. Run totals stay on the `cost` observation.
 - **Commitment:** once a durable run settles with a result, one that failed at a later step included, the process that made a saved step's successful call restates it as `committed`. A call saved by a process that then stopped stays provisional, and a run held in memory saves nothing and never commits. `await exporter.flush()` after the run's result also waits for this; it waits as long as the store does, and `close()` ends the wait. `stats().uncommitted` counts steps with a successful call that no saved record confirmed: the read failed, the record was gone, or another process saved the step.
-- **Restarts:** a durable call's stream comes from the run's execution and the checkpoint the engine committed before it ran the step, so a step that runs again is a new call and the first stays open. A replayed step calls nothing and emits nothing. To observe the calls a recovered run makes, pass `semanticEvents` to `reattachDurableActiveRun` inside Weft's `onRecoveredWorkflow`.
+- **Restarts:** a durable call's stream comes from the run's execution and the checkpoint the engine holds for it as the step starts, so a step that runs again, or one taken over while its first call is still held, makes a new call and the first stays open. A replayed step calls nothing and emits nothing. To observe the calls a recovered run makes, pass `semanticEvents` to `reattachDurableActiveRun` inside Weft's `onRecoveredWorkflow`.
 - **Not observed:** the calls a run does not make through its step loop, such as compaction summaries, goal judges, the `onMaximumSteps` handler and external runners. A subagent is observed only when its own run is given `semanticEvents`.
 
 ## Public API
