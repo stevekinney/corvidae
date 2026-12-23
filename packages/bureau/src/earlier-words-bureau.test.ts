@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import type { AgentDefinitions } from './agent-catalog.ts';
 import { createMemoryAssetStorage } from './assets/storage.ts';
+import { CATALOG_RUN_RECOVERY_KEY_PREFIX } from './catalog-run-recovery-record.ts';
 import { createBureau } from './create-bureau.ts';
 import type { RunContributors } from './run-contributors.ts';
 import { waitForTaskState } from './test';
@@ -229,6 +230,67 @@ describe('a later attempt of a goal', () => {
       expect(second).toEqual({ run: known(ALICE), chat: known() });
     },
   );
+});
+
+/** A memory storage that reads through `during` as a run's claim lands, before its task exists. */
+class ClaimBarrier extends MemoryStorage {
+  during: ((runId: string) => Promise<void>) | undefined;
+
+  override async conditionalBatch(...parameters: Parameters<MemoryStorage['conditionalBatch']>) {
+    const written = await super.conditionalBatch(...parameters);
+    const key = parameters[1].find((operation) =>
+      operation.key.startsWith(CATALOG_RUN_RECOVERY_KEY_PREFIX),
+    )?.key;
+    const during = this.during;
+    if (key !== undefined && during !== undefined) {
+      this.during = undefined;
+      await during(key.slice(CATALOG_RUN_RECOVERY_KEY_PREFIX.length));
+    }
+    return written;
+  }
+}
+
+describe('a goal’s attempt', () => {
+  async function judged(storage: MemoryStorage = new MemoryStorage()) {
+    return start({ storage, overrides: { validators: [createCheckValidator()] } });
+  }
+
+  async function attemptOf(world: EditorWorld) {
+    await world.bureau.goals.create({
+      agentName: 'writer',
+      prompt: 'work',
+      identity: { name: 'goal', version: '1' },
+      validator: CHECK,
+      bounds: GOAL_BOUNDS,
+      principal: ALICE,
+    });
+    const runId = await engineRunIdOf(world);
+    await world.bureau.durableEngine()!.getHandle(runId).result();
+    return runId;
+  }
+
+  async function engineRunIdOf(world: EditorWorld) {
+    let runId: string | undefined;
+    await waitUntil(async () => {
+      const listed = await world.bureau.durableEngine()!.list();
+      runId = listed.items.find((item) => item.type === 'agentRun')?.id;
+      return runId !== undefined;
+    });
+    return runId!;
+  }
+
+  it('is sent no chat’s history, as its claim says before its task exists', async () => {
+    const storage = new ClaimBarrier();
+    const world = await judged(storage);
+    let during: RunContributors | undefined;
+    storage.during = async (runId) => {
+      during = await world.bureau.contributorsOfContext(runId);
+    };
+
+    await attemptOf(world);
+
+    expect(during).toEqual(known());
+  });
 });
 
 describe('a schedule run by hand', () => {

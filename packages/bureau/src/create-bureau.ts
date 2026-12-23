@@ -5645,9 +5645,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     try {
       const chat = await chatOfRun(runId);
       const session = chat === undefined ? undefined : await runtime.sessionStore?.load(chat.id);
-      // A chat that was saved and is gone is not the absence of one.
       if (chat === undefined || session === undefined) {
-        if (chat?.incarnation !== undefined) return { known: false };
         // One Bureau opened before its first save, as a fire's own chat is, holds no words.
         const unsaved = chat !== undefined && (await runContributors.chats.opened(chat.id));
         return unsaved || (await hasNoEarlierWords(runId))

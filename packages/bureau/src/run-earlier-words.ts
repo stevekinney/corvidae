@@ -14,14 +14,14 @@ import {
   type Contribution,
   type RunContributorStore,
 } from './run-contributors';
-import { isTaskOrigin, type StoredTaskOrigin, taskOriginParentOf } from './task-origin';
+import { type StoredTaskOrigin, taskOriginParentOf } from './task-origin';
 
 /**
  * Whether `origin` is that of a run another run or a goal started, which is sent no chat's history:
  * what it is sent that others wrote is on its record from its start.
  */
 export function startedByAnotherRun(origin: StoredTaskOrigin | null | undefined): boolean {
-  return taskOriginParentOf(origin) !== null && isTaskOrigin(origin);
+  return taskOriginParentOf(origin) !== null;
 }
 
 /**
