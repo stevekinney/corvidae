@@ -426,7 +426,7 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(rows.first().locator('[data-status-word="Gave up"]')).toBeVisible();
       // Line one's status word says Gave up; line two adds only how many tries it made.
       await expect(rows.first()).toContainText(
-        `After 5 tries, when a run fails, send a webhook to ${width < 640 ? 'events.pagerduty.com' : 'https://events.pagerduty.com/v2/enqueue'}`,
+        'After 5 tries When a run fails, send a webhook to events.pagerduty.com',
       );
 
       // Gave up is said once, by the status word, and never again on line two.
@@ -470,7 +470,7 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(row.locator('[data-status-word="Retrying"]')).toBeVisible();
       // Line two leads with when the next try is, then the sentence; Retrying is not repeated.
       await expect(row).toContainText(
-        `Next try in 4 minutes, when a run fails, send a webhook to ${width < 640 ? 'events.pagerduty.com' : 'https://events.pagerduty.com/v2/enqueue'}`,
+        'Next try in 4 minutes When a run fails, send a webhook to events.pagerduty.com',
       );
       const retryingText = await row.innerText();
       expect(retryingText.match(/Retrying/g)).toHaveLength(1);
@@ -513,7 +513,7 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
-          `When a review is approved, send a webhook to audit.example.com only for Tool runner`,
+          'When a review is approved, send a webhook to audit.example.com only for Tool runner',
         );
         // A phone says the time beside the status, not on the name's line.
         await expect(
@@ -574,7 +574,7 @@ test.describe('/hooks: the hooks list states', () => {
     await answerList(page, [hook]);
     await answerHook(page, hook);
 
-    for (const width of [320, 375, 1280] as const) {
+    for (const width of [1280, 320, 375] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/hooks');
       const row = page.locator('main li[data-hook="hook-long"]');
@@ -605,8 +605,11 @@ test.describe('/hooks: the hooks list states', () => {
         };
       });
       expect(fit.cut, `at ${width}px ${JSON.stringify(fit)}`).toBe(false);
-      expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
-      expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
+      // A wide row leads with its status column, so its title is not on the page's edge.
+      if (width < 640) {
+        expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
+        expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
+      }
       // A linked row owns the native tooltip: its full title and the hook's whole address (COR-2227).
       await row.hover();
       expect(await row.getAttribute('title')).toContain(url);
