@@ -382,7 +382,10 @@ test('a process killed as the issuer answers leaves no sign-out claiming a revoc
  * The shipped command disconnecting into a pipe whose reader has gone. The home is arranged so that
  * it has nothing to send: the shipped command cannot be pointed at the fake issuer.
  */
-async function disconnectIntoClosedPipe(arrange: 'a mark' | 'an unreadable home') {
+async function disconnectIntoClosedPipe(
+  arrange: 'a mark' | 'an unreadable home' | 'an API key',
+  redirection = '',
+) {
   const world = await createProviderWorld();
   const root = freshDirectory('connect-closed');
   const home = join(root, 'home');
@@ -395,23 +398,32 @@ async function disconnectIntoClosedPipe(arrange: 'a mark' | 'an unreadable home'
   const run = (argumentList: readonly string[], writeOutput?: () => unknown) =>
     invoke([...argumentList, '--home', home], {
       connections,
+      input: {
+        isTerminal: false,
+        readTerminal: () => Promise.reject(new Error('The key comes from standard input.')),
+        readProtected: () => Promise.resolve(`${API_KEY}\n`),
+        end: () => undefined,
+      },
       ...(writeOutput === undefined ? {} : { writeOutput }),
     });
   await run(['init']);
-  await run(connectChatgpt);
+  const provider = arrange === 'an API key' ? 'openai' : 'chatgpt';
+  const connected = await run(arrange === 'an API key' ? connectOpenai : connectChatgpt);
+  expect(connected.code).toBe(0);
   if (arrange === 'a mark') {
     await run(connectChatgpt);
     await run(disconnect('chatgpt'), () => Promise.reject(new Error('closed')));
-  } else writeFileSync(join(home, 'model-connections', 'secrets', 'worker-connection-key'), '');
+  } else if (arrange === 'an unreadable home')
+    writeFileSync(join(home, 'model-connections', 'secrets', 'worker-connection-key'), '');
 
   const child = spawnWithHangGuard(
     [
       '/bin/bash',
       '-c',
-      '"$@" | exec sleep 0; exit "${PIPESTATUS[0]}"',
+      `"$@" ${redirection} | exec sleep 0; exit "\${PIPESTATUS[0]}"`,
       'closed',
       main,
-      ...disconnect('chatgpt'),
+      ...disconnect(provider),
       '--home',
       home,
     ],
@@ -435,12 +447,22 @@ async function disconnectIntoClosedPipe(arrange: 'a mark' | 'an unreadable home'
   ]);
   // A write that reached the pipe before its reader went would fail here, not pass unnoticed.
   expect(output).toBe('');
+  const said = {
+    'a mark':
+      "chatgpt: removed here. No request was sent to the provider; end the session in the account's settings. The next disconnect --provider chatgpt reports it again.",
+    'an unreadable home':
+      'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings. The next disconnect reports it again.',
+    'an API key': 'openai: removed here. The key still works until it is revoked at the provider.',
+  }[arrange];
+  // With standard error in the same pipe there is nobody to tell, and only the exit code is left.
   expect(errors).toBe(
-    'corvidae-worker: The connection was removed, but the report could not be written (EPIPE). What was not confirmed is kept, and the next disconnect reports it.\n',
+    redirection === ''
+      ? `corvidae-worker: The connection was removed, but the report could not be written (EPIPE). ${said}\n`
+      : '',
   );
   expect(code).toBe(3);
-  const again = await run(disconnect('chatgpt'));
-  expect(again.code).toBe(4);
+  const again = await run(disconnect(provider));
+  expect(again.code).toBe(arrange === 'an API key' ? 5 : 4);
 }
 
 const closedPipeAfterAMark = await scenario(() => disconnectIntoClosedPipe('a mark'));
@@ -454,6 +476,15 @@ const closedPipeAfterARemoval = await scenario(() =>
 
 test('a removal whose report goes to a closed pipe is reported again', () =>
   rethrow(closedPipeAfterARemoval));
+
+const closedPipeAfterAKey = await scenario(() => disconnectIntoClosedPipe('an API key'));
+
+test('an API key removed with no one to tell is said to still work, and nothing is promised', () =>
+  rethrow(closedPipeAfterAKey));
+
+const closedPipeForBoth = await scenario(() => disconnectIntoClosedPipe('an API key', '2>&1'));
+
+test('a closed standard error does not change the exit code', () => rethrow(closedPipeForBoth));
 
 const shippedRefusal = await scenario(async () => {
   const root = freshDirectory('connect-shipped');

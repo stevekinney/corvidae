@@ -17,8 +17,10 @@ import { inspectPath } from './host-profile.ts';
 
 bypassProxyForLoopback();
 
-// A reader that has gone is told to whoever waits for the write; it is not a crash.
+// A reader that has gone is not a crash. On standard output whoever waits for the write is told; on
+// standard error nobody is left to tell, and the command's exit code stands.
 process.stdout.on('error', () => undefined);
+process.stderr.on('error', () => undefined);
 
 // `exitCode` rather than `exit`, so piped output is not cut off.
 process.exitCode = await runCommandLine(Bun.argv.slice(2), {

@@ -662,6 +662,8 @@ describe('disconnect', () => {
       remoteRevocation: 'confirmed',
       requestSent: true,
       removedEveryConnection: false,
+      earlier: false,
+      unfinished: false,
     });
     expect(result.code).toBe(0);
     expect(worker.world.issuer.revokedTokens).toHaveLength(1);
@@ -1857,6 +1859,154 @@ describe('a removal of unreadable connections that fails', () => {
     expect(result.errors).toContain('(EROFS). Nothing was removed.');
     expect(connectionsLeft(worker)).toBe(true);
   });
+});
+
+const unwritable = () => Promise.reject(Object.assign(new Error('closed'), { code: 'EPIPE' }));
+
+describe('what --json says beside the removal', () => {
+  test('names an earlier sign-in that may still be active', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await worker.run(connectChatgpt);
+
+    const report = await removeChatgptReport(worker);
+
+    expect(report).toMatchObject({ earlier: true, unfinished: false });
+  });
+
+  test.each<[string, boolean]>([
+    ['with nothing connected since', false],
+    ['beside a connection made since', true],
+  ])('names an unreported removal, %s', async (_name, again) => {
+    const worker = await unreadableHome();
+    await worker.run(removeChatgpt, { writeOutput: unwritable });
+    if (again) await worker.run(connectChatgpt);
+
+    const report = await removeChatgptReport(worker);
+
+    expect(report).toMatchObject({ earlier: false, unfinished: true });
+    expect(await worker.code(removeChatgpt)).toBe(5);
+  });
+
+  test('keeps the reason for a failed removal when the object cannot be written', async () => {
+    const worker = await unreadableHome();
+
+    const result = await worker.run([...removeChatgpt, '--json'], {
+      writeOutput: unwritable,
+      ports: {
+        beforeWrite: () => {
+          throw Object.assign(new Error('read-only'), { code: 'EROFS' });
+        },
+      },
+    });
+
+    expect(result.code).toBe(3);
+    expect(result.errors).toContain('(EROFS). Nothing was removed.');
+  });
+});
+
+const unwritten =
+  'corvidae-worker: The connection was removed, but the report could not be written (EPIPE). ';
+
+describe('a report that cannot be written', () => {
+  type Row = [
+    string,
+    readonly string[],
+    (worker: Installation) => Promise<unknown>,
+    string,
+    number,
+  ];
+  const rows: Row[] = [
+    [
+      'a confirmed revocation, promising nothing',
+      removeChatgpt,
+      (worker) => worker.run(connectChatgpt),
+      'chatgpt: removed here and revoked at the provider.',
+      5,
+    ],
+    [
+      'a refused renewal, promising nothing',
+      removeChatgpt,
+      async (worker) => {
+        await worker.run(connectChatgpt);
+        worker.world.issuer.retire(newestToken(worker));
+        await worker.run(refresh);
+      },
+      "chatgpt: removed here. No request was sent to the provider; end the session in the account's settings.",
+      5,
+    ],
+    [
+      'an unconfirmed revocation, which is told again',
+      removeChatgpt,
+      async (worker) => {
+        await worker.run(connectChatgpt);
+        worker.world.issuer.state.onRevocation = () => new Response('', { status: 503 });
+      },
+      "chatgpt: removed here. The provider did not confirm revocation; end the session in the account's settings. The next disconnect --provider chatgpt reports it again.",
+      4,
+    ],
+    [
+      'an API key, which still works',
+      removeOpenai,
+      (worker) => worker.run(connectOpenai),
+      'openai: removed here. The key still works until it is revoked at the provider.',
+      5,
+    ],
+    [
+      'every connection',
+      removeOpenai,
+      async (worker) => {
+        await worker.run(connectChatgpt);
+        await emptySealingKey(worker.home);
+      },
+      'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings. The next disconnect reports it again.',
+      4,
+    ],
+    [
+      'a removal beside an unreported one, which alone is told again',
+      removeOpenai,
+      async (worker) => {
+        await worker.run(connectChatgpt);
+        await emptySealingKey(worker.home);
+        await worker.run(removeOpenai, { writeOutput: unwritable });
+        await worker.run(connectOpenai);
+      },
+      'openai: removed here. An earlier removal of the stored connections was not reported until now; end the sessions and revoke the keys in each account’s settings. The next disconnect reports the earlier removal again.',
+      4,
+    ],
+  ];
+
+  test.each(rows)('says on standard error %s', async (_name, command, arrange, said, next) => {
+    const worker = await installation();
+    await arrange(worker);
+
+    const result = await worker.run(command, { writeOutput: unwritable });
+
+    expect(result.errors).toBe(`${unwritten}${said}\n`);
+    expect(result.code).toBe(3);
+    expect(await worker.code(command)).toBe(next);
+  });
+});
+
+test('a set-aside directory that cannot be removed after the report is named', async () => {
+  const worker = await unreadableHome();
+  const left = join(worker.home, 'model-connections.removing');
+  let written = '';
+
+  const result = await worker.run(removeChatgpt, {
+    writeOutput: (text) => {
+      written += text;
+      writeFileSync(join(left, 'in-the-way'), '');
+    },
+  });
+
+  expect(written).toContain('both were removed here');
+  expect(result.errors).toBe(
+    `corvidae-worker: The removal is done and reported, but ${left} could not be removed (ENOTEMPTY). Delete that directory: until it is gone, disconnect reports the removal again.\n`,
+  );
+  expect(result.code).toBe(3);
+  expect(await worker.code(removeChatgpt)).toBe(4);
+  expect(removalLeft(worker)).toBe(false);
 });
 
 describe('a record of a newer version', () => {

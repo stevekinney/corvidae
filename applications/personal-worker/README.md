@@ -105,8 +105,10 @@ With `--json`, `connections`, `models` and `disconnect` print these:
 ```json
 { "version": 1, "connections": [{ "provider": "chatgpt", "state": "connected" }] }
 { "version": 1, "provider": "openai", "billing": "api-key", "models": ["…"] }
-{ "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed", "requestSent": true, "removedEveryConnection": false }
+{ "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed", "requestSent": true, "removedEveryConnection": false, "earlier": false, "unfinished": false }
 ```
+
+In the `disconnect` object, `earlier` and `unfinished` are always present. `earlier` says a sign-in this home can no longer revoke may still be active. `unfinished` says the object also reports an earlier removal of the stored connections that nothing had yet been told of, so end the sessions and revoke the keys in each account's settings.
 
 `billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. `requestSent` says whether a revocation request was sent at all. A failure prints no JSON, apart from a removal that could not be done: its exit code and `(reason: …)` say what happened.
 
@@ -125,7 +127,7 @@ Only a `disconnect` that has reported it removes such a note, after printing. An
 
 `disconnect` removes nothing, of either provider, while a record belongs to a newer version. Once the sealing key or the connection state is unreadable, only a record whose sealed envelope is newer can be recognized: a newer record inside a current envelope is removed with the rest.
 
-A report counts as delivered when writing it completes, so a closed pipe does not count: `disconnect` then exits 3, keeps its note, and the next `disconnect` reports it again. A standard output that was closed outright, not piped, is replaced by the runtime with one that accepts everything, and counts as delivered.
+A report counts as delivered when writing it completes, so a closed pipe does not count: `disconnect` then exits 3 and prints the text report on standard error. It says the next `disconnect` reports something again only when something is kept: a ChatGPT note, or the directory of an unreported removal. Nothing is kept for an API key, which still works until it is revoked at the provider. A closed standard error never changes the exit code. If the empty directory cannot be removed after the report, `disconnect` exits 3, names it, and reports the removal again until it is gone. A standard output that was closed outright, not piped, is replaced by the runtime with one that accepts everything, and counts as delivered.
 
 A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection. Revoking a sign-in that does not permit plan use has its requests cut off after ten seconds (the retries' waits can add about a second and a half), after which it is reported as unconfirmed.
 
@@ -169,7 +171,7 @@ They are in `model-connections/` in the home, a Bungalow home of its own. The re
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
 | 1 | No installation: any command that needs one. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
-| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, or a `disconnect` whose report could not be written. |
+| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, or a `disconnect` whose report could not be written or whose emptied directory could not be removed. |
 | 4 | Removed here, but revocation was not confirmed: `unpair`, `pairing status` after it, or `disconnect`. |
 | 5 | `not_connected`: the provider has no connection here. |
 | 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |

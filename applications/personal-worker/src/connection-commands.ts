@@ -817,8 +817,22 @@ const everyConnection: Removed = {
   },
 };
 
-/** Resolves once the report has been written. Nothing it says is forgotten before then. */
-type Report = (removed: Removed) => Promise<void>;
+/** Drops what stood for a removal, once its report has been delivered. */
+function forget(installation: Installation, ports: ConnectionPorts): void {
+  try {
+    forgetRemoval(installation, ports);
+  } catch (error) {
+    throw new CommandFailure(
+      `The removal is done and reported, but ${removalDirectory(installation)} could not be removed (${errorCode(error) ?? 'no error code'}). Delete that directory: until it is gone, disconnect reports the removal again.`,
+    );
+  }
+}
+
+/**
+ * Resolves once the report has been written. Nothing it says is forgotten before then. `again` says
+ * what the next disconnect still reports if it cannot be written, and is absent when nothing is kept.
+ */
+type Report = (removed: Removed, again?: string) => Promise<void>;
 
 /**
  * Removes a provider and reports it. What could not be revoked is forgotten only after the report
@@ -833,9 +847,10 @@ async function removeProvider(
   const unfinished = holdsUnfinishedRemoval(installation);
   /** Everything is gone: say so, and only then drop what stood for it. */
   const reportEverything = async () => {
-    await report(everyConnection);
-    forgetRemoval(installation, ports);
-    return everyConnection;
+    const removed: Removed = { ...everyConnection, unfinished };
+    await report(removed, 'The next disconnect reports it again.');
+    forget(installation, ports);
+    return removed;
   };
   let home: ConnectionHome;
   try {
@@ -858,11 +873,19 @@ async function removeProvider(
     const removed: Removed = unfinished
       ? { unfinished, removal: { ...found.removal, remoteRevocation: 'unconfirmed' } }
       : found;
-    await report(removed);
+    const marked = provider === 'chatgpt' && home.state().unsettled.length > 0;
+    await report(
+      removed,
+      unfinished
+        ? 'The next disconnect reports the earlier removal again.'
+        : marked
+          ? 'The next disconnect --provider chatgpt reports it again.'
+          : undefined,
+    );
     // It is reported: a failure to forget it only has a later disconnect report it again.
     if (provider === 'chatgpt')
       await home.save({ ...home.state(), unsettled: [] }).catch(() => undefined);
-    if (unfinished) forgetRemoval(installation, ports);
+    if (unfinished) forget(installation, ports);
     return removed;
   } finally {
     home.close();
@@ -870,10 +893,10 @@ async function removeProvider(
 }
 
 function removalText(provider: ProviderName, { removal, earlier, unfinished }: Removed): string {
-  if (unfinished === true)
-    return `${provider}: removed here. An earlier removal of the stored connections was not reported until now; end the sessions and revoke the keys in each account’s settings.`;
   if (removal.removedEveryConnection)
     return 'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings.';
+  if (unfinished === true)
+    return `${provider}: removed here. An earlier removal of the stored connections was not reported until now; end the sessions and revoke the keys in each account’s settings.`;
   if (removal.remoteRevocation === 'not_applicable')
     return 'openai: removed here. The key still works until it is revoked at the provider.';
   if (removal.remoteRevocation === 'confirmed')
@@ -891,18 +914,20 @@ function removalText(provider: ProviderName, { removal, earlier, unfinished }: R
 async function disconnect(context: ConnectionCommandContext): Promise<number> {
   const { parsed, writeOutput } = context;
   const provider = providerOf(parsed);
-  const json = (removal: Removal) => `${JSON.stringify({ version: 1, provider, ...removal })}\n`;
-  const report: Report = async (removed) => {
+  const json = ({ removal, earlier, unfinished }: Removed) =>
+    `${JSON.stringify({ version: 1, provider, ...removal, earlier: earlier === true, unfinished: unfinished === true })}\n`;
+  // Standard error repeats the text report, so it says neither less nor more than that one.
+  const report: Report = async (removed, again) => {
+    const text = removalText(provider, removed);
     try {
-      await writeOutput(
-        parsed.json ? json(removed.removal) : `${removalText(provider, removed)}\n`,
-      );
+      await writeOutput(parsed.json ? json(removed) : `${text}\n`);
     } catch (error) {
       throw new CommandFailure(
-        `The connection was removed, but the report could not be written (${errorCode(error) ?? 'no error code'}). What was not confirmed is kept, and the next disconnect reports it.`,
+        `The connection was removed, but the report could not be written (${errorCode(error) ?? 'no error code'}). ${text}${again === undefined ? '' : ` ${again}`}`,
       );
     }
   };
+  const unreported = holdsUnfinishedRemoval(context.installation);
   try {
     // A removal that was interrupted is finished before anything else is done.
     removing(context.installation, () => finishRemoval(context.installation, context.ports));
@@ -911,15 +936,22 @@ async function disconnect(context: ConnectionCommandContext): Promise<number> {
       ? exitCodes.revocationUnconfirmed
       : exitCodes.ok;
   } catch (error) {
-    if (parsed.json && error instanceof UnremovedConnections)
-      await writeOutput(
-        json({
+    if (parsed.json && error instanceof UnremovedConnections) {
+      const failed: Removed = {
+        removal: {
           local: 'failed',
           remoteRevocation: 'unconfirmed',
           requestSent: false,
           removedEveryConnection: false,
-        }),
-      );
+        },
+        unfinished: unreported,
+      };
+      try {
+        await writeOutput(json(failed));
+      } catch {
+        // The failure itself is still said, on standard error.
+      }
+    }
     throw error;
   }
 }
