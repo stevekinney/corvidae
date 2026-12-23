@@ -267,7 +267,8 @@ export interface ModelObserverContext {
 /** Observes one run's provider calls in revision 2. */
 export function createModelObserver(emitter: object, context: ModelObserverContext) {
   const { run, runtime, options, readStepExecution, label } = context;
-  const deadline = options.deadlineMilliseconds ?? 5000;
+  // Read now: a caller may change its options while the run is under way.
+  const { describeDispatch, deadlineMilliseconds: deadline = 5000 } = options;
   const ordinals = new Map<number, number>();
   /** The execution each step under way was named with, so a retry cannot take a later one. */
   const executions = new Map<number, Promise<string | undefined>>();
@@ -282,7 +283,7 @@ export function createModelObserver(emitter: object, context: ModelObserverConte
   /** The host's answer, bounded in time. A throw, a rejection and a hang are one refusal. */
   function describe(dispatch: SemanticDispatch): MaybePromise<unknown> {
     try {
-      const answer: unknown = options.describeDispatch(dispatch);
+      const answer: unknown = Reflect.apply(describeDispatch, options, [dispatch]);
       if (typeof (answer as PromiseLike<unknown> | undefined)?.then !== 'function') return answer;
       return new Promise<unknown>((resolve) => {
         const timer = runtime.timers.setTimeout(() => resolve(undefined), deadline);
