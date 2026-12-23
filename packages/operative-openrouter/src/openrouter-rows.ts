@@ -138,7 +138,10 @@ function rowOf(
       outputPerMillionTokens: output,
       currency: 'USD',
       ...(cacheRead === undefined ? {} : { cacheReadPerMillionTokens: cacheRead }),
-      ...(cacheWrite === undefined ? {} : { cacheWritePerMillionTokens: cacheWrite }),
+      // An assumption about how OpenRouter bills: a model that lists no write price charges its
+      // writes as input. The adapter takes writes out of `prompt`, so with no rate here they
+      // would be estimated as free. A host's own price with no write rate still is.
+      cacheWritePerMillionTokens: cacheWrite ?? input,
     },
     availability: 'available',
     health: 'unknown',

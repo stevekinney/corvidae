@@ -29,6 +29,6 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 
 ## Rows
 
-A row exists for each model that outputs text, with its context window, maximum output, per-million-token prices (including cache read and write when listed), and whether it takes tools, structured output and native effort. Rows advertise text, image and document input only, which is what the Chat Completions request mapping can send. No row declares native decision kinds, so the plugin identity digest does not change with the fetched list. Router models priced `-1` have no row.
+A row exists for each model that outputs text, with its context window, maximum output, per-million-token prices (cache read when listed; cache write as listed, or the prompt price when it is not, on the assumption that OpenRouter then bills writes as input), and whether it takes tools, structured output and native effort. Rows advertise text, image and document input only, which is what the Chat Completions request mapping can send. No row declares native decision kinds, so the plugin identity digest does not change with the fetched list. Router models priced `-1` have no row.
 
 `src/openrouter-seed.ts` holds the raw `/models` records of the seed models. To refresh one, copy its record unedited from a fresh `GET /api/v1/models` response; a test checks each record against the recorded response under `src/test/`.

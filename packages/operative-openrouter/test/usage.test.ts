@@ -15,6 +15,7 @@ import {
   buildOpenRouterUsage,
   createOpenRouterProvider,
   createOpenRouterProviderStream,
+  openRouterRowsFromModels,
 } from '../src/index.ts';
 import {
   openRouterCachedResponse,
@@ -129,8 +130,8 @@ describe('usage', () => {
     expect(estimate.totalCost).toBe(100);
   });
 
-  // `estimateCost` costs a cache token with no rate at 0. Whether a write should fall back to the
-  // prompt rate is open: this states what a price with no write rate gives today.
+  // `estimateCost` costs a cache token with no rate at 0, so a host's own price that names no
+  // write rate counts writes as free. Only the catalog rows fill one in.
   it('estimates a write at nothing when the price names no write rate', () => {
     const usage = buildOpenRouterUsage({
       prompt_tokens: 100,
@@ -145,6 +146,68 @@ describe('usage', () => {
     });
 
     expect(estimate).toMatchObject({ promptCost: 60, cacheWriteCost: 0, totalCost: 60 });
+  });
+
+  /**
+   * A listed model with no write price, priced as Bureau's `usdPricingOfRow` prices its row.
+   * `main` counted the writes inside `prompt`, so these are its figures too.
+   */
+  function listedPricing() {
+    const [row] = openRouterRowsFromModels({
+      data: [
+        {
+          id: MODEL,
+          context_length: 100_000,
+          architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+          pricing: { prompt: '0.00001', completion: '0' },
+          supported_parameters: [],
+        },
+      ],
+    }).rows;
+    const price = row!.pricing!;
+    const written = price.cacheWritePerMillionTokens;
+    return {
+      customPricing: {
+        [MODEL]: {
+          promptCostPerMillionTokens: price.inputPerMillionTokens,
+          completionCostPerMillionTokens: price.outputPerMillionTokens,
+          ...(written === undefined ? {} : { cacheWriteCostPerMillionTokens: written }),
+        },
+      },
+    };
+  }
+
+  const written = {
+    prompt_tokens: 1000,
+    completion_tokens: 0,
+    total_tokens: 1000,
+    prompt_tokens_details: { cache_write_tokens: 400 },
+  };
+
+  it('estimates the writes of a listed model with no write price as input', () => {
+    const estimate = estimateCost(buildOpenRouterUsage(written), MODEL, listedPricing());
+
+    expect(estimate.totalCost).toBeCloseTo(0.01, 10);
+  });
+
+  it('stops a run at its budget after the step that would have stopped it on main', async () => {
+    // $0.01 a step with the writes priced, $0.006 with them free: $0.015 parts the two.
+    const response = { ...openRouterPlainResponse, usage: written };
+    const client = createMockOpenRouterClient([response, response, response, response]);
+    const run = createActiveRun({
+      generate: createOpenRouterProvider({ model: MODEL, client }),
+      toolbox: createToolbox([]),
+      conversation: new Conversation(),
+      stopWhen: () => false,
+      maximumSteps: 4,
+      costEstimation: { model: MODEL, pricing: listedPricing() },
+      costBudget: { perRunUsd: 0.015 },
+    });
+
+    const result = await run.result;
+
+    expect(result.finishReason).toBe('budget-exceeded');
+    expect(result.steps).toHaveLength(2);
   });
 
   it('exports the whole prompt as input, each token once', async () => {
