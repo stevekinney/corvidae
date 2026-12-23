@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { hydrateServerHtml, renderSvelteOnServer, setupHappyDom } from '@lostgradient/testing';
+import {
+  hydrateServerHtml,
+  prepareSvelteServerSources,
+  renderSvelteOnServer,
+  setupHappyDom,
+} from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -18,8 +23,16 @@ const { default: RelativeTime } = await import('./relative-time.svelte');
 const { createRawSnippet, flushSync } = await import('svelte');
 const relativeTimeSource = new URL('./relative-time.svelte', import.meta.url).pathname;
 const localeSource = new URL('./relative-time-locale.fixture.svelte', import.meta.url).pathname;
+const mixedSource = new URL('./relative-time-mixed.fixture.svelte', import.meta.url).pathname;
 const afternoon = '2026-12-22T15:00:00Z';
+/** Zones and locales `Intl` rejects. */
+const rejected = [{ timeZone: 'Mars/Base' }, { timeZone: '' }, { locale: 'de_DE' }];
+await prepareSvelteServerSources([relativeTimeSource, localeSource, mixedSource]);
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
+const rejectedHtml = await Promise.all(
+  rejected.map((props) => renderSvelteOnServer(relativeTimeSource, { date: afternoon, ...props })),
+);
+const mixedHtml = await renderSvelteOnServer(mixedSource, {});
 const [
   relativeTimeServerHtml,
   plainDateHtml,
@@ -253,6 +266,25 @@ describe('RelativeTime', () => {
     expect(timeElement(germanDateHtml).textContent).toBe('22. Dezember 2026');
     expect(timeElement(germanContextHtml).textContent).toBe('22. Dezember 2026');
     expect(timeElement(denverDateHtml).textContent).toBe('December 21, 2026');
+  });
+
+  // The HTML the component served before it wrote a date, for a zone or locale it cannot format.
+  test.each(rejected.map((props, index) => [JSON.stringify(props), index] as const))(
+    'serves an empty time element for %s',
+    (_, index) => {
+      expect(rejectedHtml[index]).toBe(
+        '<!--[--><time class="cinder-relative-time" datetime="2026-12-22T15:00:00.000Z"><!--[-1--><!--]--></time><!--]-->',
+      );
+    },
+  );
+
+  test('a page with one rejected zone still serves its other date', () => {
+    const host = document.createElement('div');
+    host.innerHTML = mixedHtml;
+    expect([...host.querySelectorAll('time')].map((time) => time.textContent)).toEqual([
+      '',
+      'December 22, 2026',
+    ]);
   });
 
   // COR-3465: both strings were printed by the component as it was before the server date.

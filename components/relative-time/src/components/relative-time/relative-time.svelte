@@ -134,14 +134,20 @@
   });
   // What server HTML and the first client render draw: the calendar date, since neither knows the
   // reader's clock or zone. Never `navigator.language` here, or the two would differ.
-  const serverText = $derived(
-    validTimestamp
-      ? formatDate(timestamp, resolvedLocale, {
-          dateStyle: 'long',
-          timeZone: timeZone ?? 'UTC',
-        })
-      : '',
-  );
+  const serverText = $derived.by(() => {
+    if (!validTimestamp) return '';
+    try {
+      return formatDate(timestamp, resolvedLocale, {
+        dateStyle: 'long',
+        timeZone: timeZone ?? 'UTC',
+      });
+    } catch (error) {
+      // A zone or locale `Intl` rejects draws nothing rather than failing the page. Guessing
+      // another would show a wrong date.
+      if (error instanceof RangeError) return '';
+      throw error;
+    }
+  });
   $effect(() => {
     if (!tick || typeof window === 'undefined') return;
     const currentTimestamp = timestamp;
