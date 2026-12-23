@@ -67,7 +67,7 @@ async function serving() {
     const body = (await response.json()) as { result?: unknown; error?: unknown };
     return JSON.stringify(body.result ?? body.error);
   };
-  return Object.assign(call, { handler });
+  return Object.assign(call, { handler, harness });
 }
 
 type Schema = {
@@ -210,6 +210,43 @@ describe('an agent on a withheld model', () => {
       // The parents run on a model everyone has: only a withheld child takes their card away.
       expect(answers[0], withheld).toBe(answers[1]);
     }
+  });
+
+  test('gives no sizes for its reference documents, as a file that is not ready has none', async () => {
+    const call = await serving();
+    await call.harness.put('notes.txt', 'Notes.\n');
+    for (const [agent, model] of [
+      ['filed', PLAN],
+      ['control', UNKNOWN],
+    ] as const) {
+      await call.harness.put(
+        `${agent}.md`,
+        agentFileText({ name: 'Same', model, a2a: 'true', references: '[notes.txt]' }),
+      );
+    }
+    await call.harness.bureau.agents.refresh();
+    // To a caller refused nothing the plan's agent is ready, and its document has a size.
+    const open = createBureauHandler(call.harness.bureau, { unauthenticatedAccess: 'allow' });
+    const unrefused = await open(
+      new Request('http://127.0.0.1/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'bureau.agents.definitions.get',
+          params: { id: 'filed' },
+        }),
+      }),
+    );
+    expect(await unrefused.text()).toContain('"referenceSizes":[{"path":"notes.txt"');
+
+    const read = async (id: string) =>
+      comparable(await call('bureau.agents.definitions.get', { id }));
+    const withheld = await read('filed');
+
+    expect(withheld).toBe(await read('control'));
+    expect(withheld).toContain('"referenceSizes":null');
   });
 
   test('the A2A directory names none of them', async () => {

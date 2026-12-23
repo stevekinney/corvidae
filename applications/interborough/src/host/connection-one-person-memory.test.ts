@@ -1,11 +1,15 @@
 /**
  * COR-3235: a home one person uses leaves no memory out for want of knowing who shaped it, whether
- * the run that stored it has no record, as one stored before these records, or its task has expired.
+ * the run that stored it has no record, as one stored before these records, or its task has expired,
+ * and withholds no agent from that person.
  */
+import { openBungalow } from '@lostgradient/bungalow';
+import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { createAgent, stopWhen } from '@lostgradient/operative';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -30,8 +34,13 @@ const remembering = createAgent({
   stopWhen: stopWhen.noToolCalls(),
 });
 
-async function chat(host: Host, threadId: string, content: string): Promise<string> {
-  const response = await fetch(new URL('/bureau/ag-ui/agents/remembering/run', host.url), {
+async function chat(
+  host: Host,
+  threadId: string,
+  content: string,
+  agent = 'remembering',
+): Promise<string> {
+  const response = await fetch(new URL(`/bureau/ag-ui/agents/${agent}/run`, host.url), {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
     body: JSON.stringify({
@@ -104,5 +113,80 @@ describe('a home one person uses', () => {
 
     expect(given).toContain('amethyst');
     expect(given).toContain('basalt');
+  });
+
+  test('finds an agent on the plan, which it has nobody to withhold it from', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'interborough-one-person-plan-'));
+    cleanups.push(() => rm(home, { recursive: true, force: true }));
+    // The home's identity is written before anything else is put in it.
+    const bungalow = await openBungalow({
+      name: 'interborough',
+      environment: { INTERBOROUGH_HOME: home },
+    });
+    bungalow.close();
+    await mkdir(join(home, 'agents'), { recursive: true });
+    await writeFile(
+      join(home, 'agents', 'filed.md'),
+      '---\nname: Filed\nmodel: chatgpt/gpt-5\n---\nAnswer.\n',
+    );
+    const item = {
+      type: 'message',
+      id: 'message-1',
+      role: 'assistant',
+      status: 'completed',
+      content: [{ type: 'output_text', text: 'planned', annotations: [] }],
+    };
+    const events = [
+      { type: 'response.output_item.done', output_index: 0, item },
+      {
+        type: 'response.completed',
+        response: {
+          id: 'response-1',
+          status: 'completed',
+          output: [item],
+          usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+        },
+      },
+    ];
+    const planEndpoint = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: (request) =>
+        new URL(request.url).pathname.endsWith('/models')
+          ? Response.json({
+              models: [{ slug: 'gpt-5', display_name: 'GPT-5', visibility: 'list' }],
+            })
+          : new Response(
+              events
+                .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+                .join(''),
+              { headers: { 'content-type': 'text/event-stream' } },
+            ),
+    });
+    cleanups.push(() => planEndpoint.stop(true));
+    const issuer = await createFakeIssuer({ now: () => Date.now() });
+    const host = await startHost({
+      environment: { INTERBOROUGH_HOME: home },
+      port: 0,
+      chatgptPlan: {
+        issuerFetch: issuer.fetch,
+        planBaseURL: `http://127.0.0.1:${planEndpoint.port}/v1`,
+        now: () => Date.now(),
+        wait: () => Promise.resolve(),
+      },
+    });
+    cleanups.push(() => host.close());
+    const started = await fetch(new URL('/host/chatgpt/sign-in', host.url), {
+      method: 'POST',
+      headers: { origin: host.url.origin },
+    });
+    const url = new URL(((await started.json()) as { authorizationUrl: string }).authorizationUrl);
+    const redirect = new URL(url.searchParams.get('redirect_uri')!);
+    await fetch(`${redirect.origin}${redirect.pathname}?${issuer.authorize(url)}`);
+    await waitUntil(() => host.bureau.agents.find('filed') !== undefined);
+
+    const answered = await chat(host, 'thread-plan', 'Hello.', 'filed');
+
+    expect(answered).toContain('RUN_FINISHED');
   });
 });

@@ -19,14 +19,12 @@ export type MemoryAdmission = NonNullable<RecallForModelOptions['admit']>;
  */
 export const SHAPED_BY_METADATA_KEY = 'shapedBy';
 
-/** The people a memory's writer kept with it, or `undefined` when it kept none. */
+/** The people a memory's writer kept with it, or `undefined` when it kept no list of them. */
 function keptPeople(
   metadata: Readonly<Record<string, unknown>> | undefined,
-): readonly string[] | undefined {
+): readonly unknown[] | undefined {
   const kept = metadata?.[SHAPED_BY_METADATA_KEY];
-  return Array.isArray(kept) && kept.every((person) => typeof person === 'string')
-    ? kept
-    : undefined;
+  return Array.isArray(kept) ? kept : undefined;
 }
 
 /** For a run whose people cannot be read: only what a person wrote themselves. */
@@ -63,7 +61,11 @@ export function createSharedMemoryAdmission(
     const current = await own;
     if (!current.known) return false;
     const stored = await contributorsOf(record.runId);
-    const people = stored.known ? stored.people : keptPeople(record.metadata);
-    return people?.every((person) => current.people.includes(person)) ?? false;
+    const people: readonly unknown[] | undefined = stored.known
+      ? stored.people
+      : keptPeople(record.metadata);
+    // What was kept need not be a list of people: anything else in it is nobody on this run.
+    const present: ReadonlySet<unknown> = new Set(current.people);
+    return people?.every((person) => present.has(person)) ?? false;
   };
 }
