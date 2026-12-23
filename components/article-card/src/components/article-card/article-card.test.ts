@@ -274,6 +274,108 @@ describe('ArticleCard stylesheet contract', () => {
   });
 });
 
+describe('ArticleCard plain layout', () => {
+  test('carries the layout attribute and puts the date before the body, once', () => {
+    const { container } = render(ArticleCard, {
+      title: 'x',
+      layout: 'plain',
+      date: '2026-03-14',
+      readingTime: '6 min read',
+      author: { name: 'Priya Raman' },
+    });
+    expect(required(container, 'article').getAttribute('data-cinder-layout')).toBe('plain');
+    const time = required(container, '.cinder-article-card__layout > time');
+    expect(time.getAttribute('datetime')).toBe('2026-03-14');
+    expect(time.textContent).toBe('Mar 14, 2026');
+    expect(time.nextElementSibling?.className).toBe('cinder-article-card__body');
+    expect(container.querySelectorAll('time')).toHaveLength(1);
+    const footer = required(container, 'footer');
+    expect(footer.querySelector('time')).toBeNull();
+    expect(footer.textContent).toContain('6 min read');
+    expect(footer.textContent).toContain('Priya Raman');
+  });
+
+  test('keeps the locale and time zone behavior of the date', () => {
+    const { container } = render(ArticleCard, {
+      title: 'x',
+      layout: 'plain',
+      date: '2026-03-14T02:00:00Z',
+      locale: 'de-DE',
+      timeZone: 'America/Los_Angeles',
+    });
+    expect(required(container, 'time').textContent).toBe('13.03.2026');
+  });
+
+  test('draws no image, keeps the category, and drops the footer without a reading time or author', () => {
+    const { container } = render(ArticleCard, {
+      title: 'x',
+      layout: 'plain',
+      category: 'Engineering',
+      date: '2026-03-14',
+      image: { src: '/cover.jpg', alt: 'A cover' },
+    });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.cinder-article-card__media')).toBeNull();
+    expect(required(container, 'article').hasAttribute('data-cinder-media')).toBe(false);
+    expect(required(container, '.cinder-badge').textContent?.trim()).toBe('Engineering');
+    expect(container.querySelector('footer')).toBeNull();
+  });
+
+  test('with no date draws no time element', () => {
+    const { container } = render(ArticleCard, { title: 'x', layout: 'plain', date: 'nonsense' });
+    expect(container.querySelector('time')).toBeNull();
+  });
+
+  test('with href the title is still the only link and focusable element', () => {
+    const { container } = render(ArticleCard, {
+      title: 'x',
+      href: '/post',
+      layout: 'plain',
+      date: '2026-03-14',
+    });
+    expect(container.querySelectorAll(FOCUSABLE)).toHaveLength(1);
+    expect(required(container, 'a').closest('h3')).not.toBeNull();
+  });
+});
+
+describe('ArticleCard title settings', () => {
+  /** The declarations of the first rule that starts with `selector`, on one line each. */
+  async function declarations(selector: string): Promise<string> {
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    const start = css.indexOf(`\n  ${selector} {`);
+    if (start === -1) throw new Error(`Expected a rule for ${selector}`);
+    return css
+      .slice(start, css.indexOf('}', start))
+      .replaceAll(/\s+/g, ' ')
+      .replaceAll('( ', '(')
+      .replaceAll(' )', ')');
+  }
+
+  test('each title property is read with the value the title had before as its fallback', async () => {
+    const title = await declarations('.cinder-article-card__title');
+    for (const declaration of [
+      'font-family: var(--cinder-article-card-title-font-family, inherit);',
+      'font-size: var(--cinder-article-card-title-font-size, var(--cinder-text-xl));',
+      'font-weight: var(--cinder-article-card-title-font-weight, var(--cinder-font-semibold));',
+      'letter-spacing: var(--cinder-article-card-title-letter-spacing, inherit);',
+      'line-height: var(--cinder-article-card-title-line-height, var(--cinder-leading-tight));',
+    ]) {
+      expect(title).toContain(declaration);
+    }
+    expect(title.match(/font-family:/g)).toHaveLength(1);
+  });
+
+  test('the featured title reads the same size property, with its own size as the fallback', async () => {
+    expect(
+      await declarations(
+        ".cinder-article-card[data-cinder-layout='featured'] .cinder-article-card__title",
+      ),
+    ).toContain(
+      'font-size: var(--cinder-article-card-title-font-size, clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl)));',
+    );
+  });
+});
+
 describe('ArticleCard title measure', () => {
   test('the title fills its line and its link keeps no inline ring room', async () => {
     const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();

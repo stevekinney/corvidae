@@ -34,5 +34,27 @@
     "grid"
   ],
   "rationale": "Nearest alternative: Card — a generic surface whose interactive mode wraps the whole card in an overlay action, with no horizontal layout and no byline footer; ArticleCard is a post summary whose title is the one link, with its own image, category, date and author.",
-  "exampleOrder": ["stacked-grid", "featured-with-list", "text-only"]
+  "exampleOrder": ["stacked-grid", "featured-with-list", "text-only", "plain-list"],
+  "settableVariables": [
+    {
+      "name": "--cinder-article-card-title-font-family",
+      "description": "The title's font (default: inherit, the card's sans font). Only the title reads it."
+    },
+    {
+      "name": "--cinder-article-card-title-font-size",
+      "description": "The title's size (default: var(--cinder-text-xl); featured: clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl))). Its cqi resolves against the card's width."
+    },
+    {
+      "name": "--cinder-article-card-title-font-weight",
+      "description": "The title's weight (default: var(--cinder-font-semibold))."
+    },
+    {
+      "name": "--cinder-article-card-title-letter-spacing",
+      "description": "The title's letter spacing (default: inherit)."
+    },
+    {
+      "name": "--cinder-article-card-title-line-height",
+      "description": "The title's line height (default: var(--cinder-leading-tight))."
+    }
+  ]
 }

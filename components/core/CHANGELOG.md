@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ArticleCard` accepts `layout="plain"`, with no box and the date in a column of its own, and custom properties for the title's font, size, weight, letter spacing and line height, such as `--cinder-article-card-title-font-size`.
 - `Hero` and `ArticleHeader` titles can be set at display sizes with custom properties for the font, size, weight, letter spacing, line height and widest width, such as `--cinder-hero-title-font-size` and `--cinder-hero-title-max-inline-size`. Unset, they look as before.
 - A named subpath import such as `import { Button } from '@lostgradient/cinder/button'` keeps its component's styles in a production build. Vite drops a stylesheet that only the subpath's entry imports, so each component file now imports its own.
 - The base stylesheet, Table's and Button's are much smaller. Themed tokens are declared once instead of three times, and a light section nested in a dark one, or the reverse, now resolves every token for its own theme.

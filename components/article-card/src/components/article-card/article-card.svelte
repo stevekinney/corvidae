@@ -44,8 +44,11 @@
   // An untyped caller's other values fall back, never <h7> or an unknown layout attribute.
   const level = $derived(headingLevel === 2 || headingLevel === 4 ? headingLevel : 3);
   const resolvedLayout = $derived(
-    layout === 'horizontal' || layout === 'featured' ? layout : 'stacked',
+    layout === 'horizontal' || layout === 'featured' || layout === 'plain' ? layout : 'stacked',
   );
+  // `plain` draws no picture, and puts the date in a column of its own ahead of the body.
+  const plain = $derived(resolvedLayout === 'plain');
+  const media = $derived(plain ? undefined : image);
   const resolvedLocale = $derived(locale ?? localeContext?.locale ?? 'en-US');
 
   // A date that does not parse draws nothing, never the text "Invalid date". A date-only string
@@ -55,9 +58,11 @@
     const zone = timeZone ?? (/^\d{4}-\d{2}-\d{2}$/.test(date) ? 'UTC' : undefined);
     return formatDate(date, resolvedLocale, { dateStyle: 'medium', timeZone: zone });
   });
+  // The date in the footer; `plain` draws it before the body instead.
+  const footerDate = $derived(plain ? undefined : dateText);
   const hasMeta = $derived(
     author !== undefined ||
-      dateText !== undefined ||
+      footerDate !== undefined ||
       (readingTime !== undefined && readingTime !== ''),
   );
 </script>
@@ -67,17 +72,20 @@
   class={classNames('cinder-article-card', customClassName)}
   aria-labelledby={titleId}
   data-cinder-layout={resolvedLayout === 'stacked' ? undefined : resolvedLayout}
-  data-cinder-media={image ? '' : undefined}
+  data-cinder-media={media ? '' : undefined}
   data-cinder-interactive={href ? '' : undefined}
 >
   <div class="cinder-article-card__layout">
-    {#if image}
+    {#if plain && dateText !== undefined && date !== undefined}
+      <time class="cinder-article-card__date" datetime={date}>{dateText}</time>
+    {/if}
+    {#if media}
       <div class="cinder-article-card__media">
         <Image
-          src={image.src}
-          alt={image.alt}
-          {...image.width === undefined ? {} : { width: image.width }}
-          {...image.height === undefined ? {} : { height: image.height }}
+          src={media.src}
+          alt={media.alt}
+          {...media.width === undefined ? {} : { width: media.width }}
+          {...media.height === undefined ? {} : { height: media.height }}
           ratio={resolvedLayout === 'featured' ? '3 / 2' : '16 / 9'}
           fit="cover"
         />
@@ -117,10 +125,10 @@
           {/if}
           <!-- The date and reading time travel as one unit, so the dot between them can never be
                left leading a wrapped line. -->
-          {#if (dateText !== undefined && date !== undefined) || readingTime}
+          {#if (footerDate !== undefined && date !== undefined) || readingTime}
             <span class="cinder-article-card__facts">
-              {#if dateText !== undefined && date !== undefined}
-                <time class="cinder-article-card__item" datetime={date}>{dateText}</time>
+              {#if footerDate !== undefined && date !== undefined}
+                <time class="cinder-article-card__item" datetime={date}>{footerDate}</time>
               {/if}
               {#if readingTime}
                 <span class="cinder-article-card__item">{readingTime}</span>

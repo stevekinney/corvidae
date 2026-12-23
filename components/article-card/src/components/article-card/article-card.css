@@ -62,11 +62,14 @@
   }
 
   .cinder-article-card__title {
+    /* A flex item sized to its content; the cap lets a long word break instead of running out. */
+    max-inline-size: 100%;
     margin: 0;
-    font-family: var(--cinder-font-heading);
-    font-size: var(--cinder-text-xl);
-    font-weight: var(--cinder-font-semibold);
-    line-height: var(--cinder-leading-tight);
+    font-family: var(--cinder-article-card-title-font-family, inherit);
+    font-size: var(--cinder-article-card-title-font-size, var(--cinder-text-xl));
+    font-weight: var(--cinder-article-card-title-font-weight, var(--cinder-font-semibold));
+    letter-spacing: var(--cinder-article-card-title-letter-spacing, inherit);
+    line-height: var(--cinder-article-card-title-line-height, var(--cinder-leading-tight));
     /* Balanced, a two-line title shrank to about half the body's measure and left a blank band
        beside it; `pretty` fills the line and only avoids a one-word last line (round four). */
     text-wrap: pretty;
@@ -109,8 +112,14 @@
   }
 
   @media (hover: hover) {
-    .cinder-article-card[data-cinder-interactive]:hover {
+    /* `:where` adds no specificity, so the focus ring above still wins over the hover shadow. */
+    .cinder-article-card[data-cinder-interactive]:where(:not([data-cinder-layout='plain'])):hover {
       box-shadow: var(--cinder-shadow-md);
+    }
+
+    .cinder-article-card[data-cinder-layout='plain'][data-cinder-interactive]:hover
+      .cinder-article-card__link {
+      text-decoration: underline;
     }
   }
 
@@ -227,9 +236,51 @@
     }
   }
 
+  /* ── Plain ── no box: a row in a list, with the date in a column of its own once there is room.
+     The focus ring above still draws around the card. */
+  .cinder-article-card[data-cinder-layout='plain'] {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .cinder-article-card[data-cinder-layout='plain'] .cinder-article-card__layout {
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-article-card[data-cinder-layout='plain'] .cinder-article-card__body {
+    padding: 0;
+  }
+
+  .cinder-article-card__date {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  /* The column is a fixed width, because each card is its own grid: only that lines the titles up
+     from card to card. A longer date wraps inside it. */
+  @container (width >= 32rem) {
+    .cinder-article-card[data-cinder-layout='plain'] .cinder-article-card__layout {
+      display: grid;
+      grid-template-columns: 8rem minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: var(--cinder-space-6);
+    }
+
+    .cinder-article-card[data-cinder-layout='plain'] .cinder-article-card__body {
+      grid-column: 2;
+    }
+  }
+
   /* ── Featured ── larger type always; a two-column split once the card is wide. */
   .cinder-article-card[data-cinder-layout='featured'] .cinder-article-card__title {
-    font-size: clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl));
+    font-size: var(
+      --cinder-article-card-title-font-size,
+      clamp(var(--cinder-text-2xl), 4.5cqi, var(--cinder-text-4xl))
+    );
   }
 
   .cinder-article-card[data-cinder-layout='featured'] .cinder-article-card__excerpt {
