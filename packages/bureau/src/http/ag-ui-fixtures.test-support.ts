@@ -3,7 +3,11 @@
  * drive it: scripted runs (no model), requests for the four routes, and the
  * credentials of a few callers.
  */
-import { createDefaultRuntimeServices, type RuntimeServices } from '@lostgradient/lifecycle';
+import {
+  createDefaultRuntimeServices,
+  type RuntimeClock,
+  type RuntimeServices,
+} from '@lostgradient/lifecycle';
 import {
   type AgentSkills,
   type BackendDescriptor,
@@ -97,6 +101,8 @@ export type HarnessOptions = {
   readonly agUi?: AgUiOptions;
   /** The runtime the Bureau itself runs on (its clock included), where a test must move it. */
   readonly bureauRuntime?: RuntimeServices;
+  /** The clock of the times a person reads, where a test gives the Bureau one (COR-3319). */
+  readonly displayClock?: RuntimeClock;
   /** `'manual'` keeps the Bureau from sweeping on its own timers, so state a test leaves stale stays stale. */
   readonly maintenance?: 'automatic' | 'manual';
   /** Serve with these credentials instead of the one anonymous local caller. */
@@ -218,6 +224,7 @@ async function build(
     // The handler serves the asset operations and the content route, so it needs the service.
     assets: { storage: createMemoryAssetStorage() },
     ...(options.bureauRuntime === undefined ? {} : { runtime: options.bureauRuntime }),
+    ...(options.displayClock === undefined ? {} : { displayClock: options.displayClock }),
     ...(options.retention === undefined ? {} : { retention: options.retention }),
     ...(options.maintenance === undefined ? {} : { maintenance: options.maintenance }),
     ...(options.onDiagnostic === undefined ? {} : { onDiagnostic: options.onDiagnostic }),

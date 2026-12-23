@@ -359,6 +359,19 @@ describe('bureau.reviews.list as one inbox (COR-1828)', () => {
     ]);
   });
 
+  it('shows an engine review no later than the display clock, in order with the others (COR-3319)', async () => {
+    const host: BureauReviewsOperationHost = {
+      ...hostOf({
+        pending: [pendingApproval('approval:b', 200)],
+        engine: [engineReview('e-a', 100), engineReview('e-c', 900)],
+      }),
+      displayClock: { now: () => 300, nowISO: () => new Date(300).toISOString() },
+    };
+    const body = await call(host, READER_KEY, 'bureau.reviews.list', {});
+    expect(ids(body)).toEqual(['engine:e-a', 'bureau:approval:b', 'engine:e-c']);
+    expect(body.result?.reviews.map(({ requestedAt }) => requestedAt)).toEqual([100, 200, 300]);
+  });
+
   it('breaks a tie on source, Bureau first, then on id', async () => {
     const host = hostOf({
       pending: [pendingApproval('approval:z', 100), pendingApproval('approval:a', 100)],

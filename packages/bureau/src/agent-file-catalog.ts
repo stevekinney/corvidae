@@ -592,6 +592,11 @@ export interface AgentFileCatalogOptions {
    */
   readonly approvalSecret?: string | undefined;
   /**
+   * The clock those approvals are signed on (COR-3319): the Bureau's `displayClock`, which it judges
+   * their expiry by. Omitted, the toolbox's own default.
+   */
+  readonly approvalNow?: (() => number) | undefined;
+  /**
    * The tools a person allowed for the rest of the chat a run belongs to (COR-1828), read when the
    * run's tool call is decided. Omitted, nothing is remembered. A run whose context names no run id
    * has no chat to read, so its calls ask as the agent file says.
@@ -1471,6 +1476,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           ...(options.approvalSecret === undefined
             ? {}
             : { approvalSecret: options.approvalSecret }),
+          ...(options.approvalNow === undefined ? {} : { approvalNow: options.approvalNow }),
           ...(options.secretResolver === undefined
             ? {}
             : { secretResolver: options.secretResolver }),

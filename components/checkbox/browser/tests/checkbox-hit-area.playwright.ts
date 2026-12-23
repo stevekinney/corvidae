@@ -162,3 +162,103 @@ test.describe('Checkbox hit area, coarse pointer', () => {
     }
   });
 });
+
+// COR-3446: the 44px row used to give its extra height back with negative margins, so it overlapped
+// whatever came next, and a tap near its edge landed on that neighbour. `elementFromPoint` and a
+// box measurement both look right in that state, so these cases send real taps.
+test.describe('Checkbox edge taps beside adjacent controls, coarse pointer', () => {
+  for (const testId of ['single-line', 'long-label', 'task-long-label', 'described']) {
+    test(`${testId}: a tap on either edge reaches only the checkbox`, async ({ browser }) => {
+      const { page, close } = await coarsePage(browser);
+      try {
+        await openAlignment(page);
+        const column = page.locator(`[data-testid="${testId}"]`);
+        await column.evaluate((element) => {
+          element.style.display = 'grid';
+          for (const position of ['afterbegin', 'beforeend'] as const) {
+            const button = document.createElement('button');
+            button.textContent = 'Neighbor';
+            button.style.minBlockSize = '44px';
+            button.addEventListener('click', () => {
+              button.dataset['taps'] = String(Number(button.dataset['taps'] ?? 0) + 1);
+            });
+            element.insertAdjacentElement(position, button);
+          }
+          // Put both boundaries on whole pixels. Chromium rounds a tap's position, so a tap 1px from
+          // a fractional boundary can land on either side of it, whatever the styles are.
+          const above = element.firstElementChild as HTMLElement;
+          const below = element.lastElementChild as HTMLElement;
+          const { bottom } = above.getBoundingClientRect();
+          element.style.marginBlockStart = `${Math.ceil(bottom) - bottom}px`;
+          const { top } = below.getBoundingClientRect();
+          below.style.marginBlockStart = `${Math.ceil(top) - top}px`;
+        });
+        const input = column.locator('.cinder-checkbox');
+        const row = column.locator('.cinder-checkbox-row');
+        const neighbors = column.getByRole('button', { name: 'Neighbor' });
+        await row.scrollIntoViewIfNeeded();
+        const hit = await boxOf(row);
+        const x = (hit.left + hit.right) / 2;
+
+        // Chromium can move a tap to a tappable neighbour a few pixels away, so check more than the
+        // outermost pixel.
+        for (const inset of [1, 5, 9]) {
+          await page.touchscreen.tap(x, hit.top + inset);
+          await expect(input, `${inset}px inside the top edge`).toBeChecked();
+          await page.touchscreen.tap(x, hit.bottom - inset);
+          await expect(input, `${inset}px inside the bottom edge`).not.toBeChecked();
+        }
+        await expect(column.locator('[data-taps]')).toHaveCount(0);
+
+        // The edges that face the checkbox, where an overlapping row would take the tap.
+        const above = await boxOf(neighbors.nth(0));
+        const below = await boxOf(neighbors.nth(1));
+        await page.touchscreen.tap(x, above.bottom - 1);
+        await expect(neighbors.nth(0)).toHaveAttribute('data-taps', '1');
+        await page.touchscreen.tap(x, below.top + 1);
+        await expect(neighbors.nth(1)).toHaveAttribute('data-taps', '1');
+        await expect(input).not.toBeChecked();
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  test('a group keeps every hit area inside its own box', async ({ browser }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      await openAlignment(page);
+      const { first, second } = await groupRows(page);
+      const items = await boxOf(
+        page.locator('[data-testid="coarse-group"] .cinder-checkbox-group__items'),
+      );
+      const firstBox = await boxOf(first);
+      const secondBox = await boxOf(second);
+      expect(firstBox.top).toBeGreaterThanOrEqual(items.top - 0.5);
+      expect(secondBox.bottom).toBeLessThanOrEqual(items.bottom + 0.5);
+    } finally {
+      await close();
+    }
+  });
+
+  test('a group of checkboxes without labels keeps its hit areas apart', async ({ browser }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      await openAlignment(page);
+      await page
+        .locator('[data-testid="coarse-group"] .cinder-form-field__label')
+        .evaluateAll((labels) => labels.forEach((label) => label.remove()));
+      const { first, second } = await groupRows(page);
+      await first.scrollIntoViewIfNeeded();
+      const firstBox = await boxOf(first);
+      const secondBox = await boxOf(second);
+      expect(secondBox.top - firstBox.bottom).toBeGreaterThanOrEqual(8);
+
+      await page.touchscreen.tap((firstBox.left + firstBox.right) / 2, firstBox.bottom - 1);
+      await expect(page.locator('#coarse-first')).toBeChecked();
+      await expect(page.locator('#coarse-second')).not.toBeChecked();
+    } finally {
+      await close();
+    }
+  });
+});

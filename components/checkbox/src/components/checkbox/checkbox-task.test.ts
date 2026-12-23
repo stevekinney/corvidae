@@ -104,6 +104,24 @@ describe('Checkbox hit area (COR-2316)', () => {
     expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 
+  test('a press on the touch hit area toggles the checkbox once, and never when disabled', async () => {
+    for (const disabled of [false, true]) {
+      const onValueChange = mock((_next: boolean) => {});
+      const id = `hit-area-press-${disabled}`;
+      const { container } = render(Checkbox, { id, label: 'Row', disabled, onValueChange });
+      const input = requiredInstance(container.querySelector(`#${id}`), HTMLInputElement);
+      const hitArea = requiredInstance(
+        container.querySelector('.cinder-checkbox-row__hit-area'),
+        HTMLElement,
+      );
+
+      await fireEvent.click(hitArea);
+
+      expect(input.checked).toBe(!disabled);
+      expect(onValueChange).toHaveBeenCalledTimes(disabled ? 0 : 1);
+    }
+  });
+
   test('a press on the row of a disabled checkbox changes nothing', async () => {
     const onValueChange = mock((_next: boolean) => {});
     const { container } = render(Checkbox, { id: 'row-disabled', disabled: true, onValueChange });

@@ -244,6 +244,11 @@ export interface ShowcasePacing {
    * leaves waiting does not lapse while a browser suite or a design-review capture is using it.
    */
   readonly approvalBindingTtlMilliseconds?: number;
+  /**
+   * The clock the approvals are signed on, in epoch milliseconds: the host's `displayClock`, which
+   * it judges their expiry by (COR-3319). Omitted, each toolbox's own default.
+   */
+  readonly approvalNow?: () => number;
 }
 
 /** How Tool runner asks for each of its tools: Lookup order Never, Issue refund Always, Triage refunds On changes. */
@@ -620,6 +625,7 @@ export function createShowcaseToolRunnerToolbox(pacing: ShowcasePacing = {}) {
     ...(pacing.approvalBindingTtlMilliseconds === undefined
       ? {}
       : { approvalBindingTtlMs: pacing.approvalBindingTtlMilliseconds }),
+    ...(pacing.approvalNow === undefined ? {} : { approvalNow: pacing.approvalNow }),
     policy: createToolApprovalHooks(SHOWCASE_TOOL_APPROVAL, {
       tools: tools.map((tool) => tool.name),
     }),
@@ -660,6 +666,7 @@ export function showcaseAgentScripts(
 export function showcaseWorkflowAuthor(
   tools: BureauOwnTools,
   generate: GenerateFunction = showcaseWorkflowAuthorGenerate(),
+  approvalNow?: () => number,
 ) {
   const held = Object.fromEntries(
     Object.keys(SHOWCASE_WORKFLOW_AUTHOR_TOOLS).flatMap((name) => {
@@ -676,6 +683,7 @@ export function showcaseWorkflowAuthor(
     tools: held,
     toolboxOptions: () => ({
       approvalSecret: SHOWCASE_APPROVAL_SECRET,
+      ...(approvalNow === undefined ? {} : { approvalNow }),
       policy: createToolApprovalHooks(SHOWCASE_WORKFLOW_AUTHOR_TOOLS, { tools: held }),
     }),
     stopWhen: stopWhen.noToolCalls(),
@@ -733,7 +741,8 @@ export function showcaseBuiltInAgents(
           allowedCandidates: SHOWCASE_MODEL_SWITCHER_MODELS,
           stopWhen: stopWhen.noToolCalls(),
         }),
-      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
+      'workflow-author': (tools) =>
+        showcaseWorkflowAuthor(tools, scripts['workflow-author'], pacing.approvalNow),
       echo: () =>
         createAgent({
           name: 'echo',

@@ -69,6 +69,7 @@ import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgra
 import { type Tool, type ToolRequestContext } from 'armorer';
 import type { PluginHost } from '@lostgradient/interborough-plugin';
 import { shutdownThenRethrow } from './composition-failure';
+import { bureauClocks } from './display-clock';
 import {
   BUREAU_PLUGIN_NAME,
   validateBuiltInPluginOptions,
@@ -350,6 +351,7 @@ import {
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
+import { displayReviews } from './reviews/displayed-reviews';
 import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
 import { routeEngineSchedules } from './schedules/engine-schedules';
@@ -826,6 +828,12 @@ async function constructBureau<const D extends AgentDefinitions>(
   // (not `runtime`) to avoid colliding with the pre-existing local `runtime`
   // below, which names the unrelated `RuntimeComposition` value.
   const runtimeServices: RuntimeServices = options.runtime ?? createDefaultRuntimeServices();
+  // COR-3319 — a stamp a chat shows, and whatever compares one, reads `shownClock`; everything else
+  // reads `runtimeServices.clock`.
+  const { displayClock, shownClock, approvalNow, savedAsks } = bureauClocks(
+    options.displayClock,
+    runtimeServices,
+  );
   // COR-1524: when this Bureau was built, on its own clock, for telling a reference left by an
   // earlier process apart. COR-2009: a plugin that did not load needs attention from here, and a
   // missed window that began before it is the catch-up after the host was off. Every time it is
@@ -1675,6 +1683,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     pluginRegistry,
     ownsStore,
     runtimeServices,
+    displayClock,
+    shownClock,
+    savedAsks,
     constructedAtMilliseconds,
     store,
     emitter,
@@ -3266,6 +3277,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         toolCatalog: () => agentToolCatalog,
         contributions: options.agentContributions,
         approvalSecret: options.agentApprovalSecret,
+        approvalNow,
         ...(runtime.secretAnswers === undefined
           ? {}
           : { secretResolver: secretResolverOf(runtime.secretAnswers) }),
@@ -3338,6 +3350,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               ...(options.agentApprovalSecret === undefined
                 ? {}
                 : { approvalSecret: options.agentApprovalSecret }),
+              approvalNow,
               // COR-1828: a tool a person allowed for the rest of the chat skips its `on-changes` ask.
               rememberedTools: approvalGrantsOfRun,
               contributions: options.agentContributions,
@@ -4405,6 +4418,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose,
     serializeError: serializeUnknownError,
     runtime: runtimeServices,
+    displayClock,
   });
   const { loadConversation, saveSession, persistSessionUpdate } = sessionPersistence;
 
@@ -4924,6 +4938,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   // review of the parent run, held only while its tool call waits in this process.
   const childApprovals = createChildApprovals({
     now: runtimeServices.clock.now,
+    shownNow: shownClock.now,
     parentOf: (runId) => {
       const run = store.getRun(runId);
       const sessionId = run === undefined ? '' : getRunSessionIdentifier(run);
@@ -5204,7 +5219,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
   });
-  const reviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
+  const routedReviews = routeEngineReviews(weftReviews, selectedExecution?.reviews, {
     audit: recordEngineAudit,
     unaudited: (reviewId) =>
       diagnose({
@@ -5212,6 +5227,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         scope: 'audit-trail',
         message: `[bureau] Could not read review "${reviewId}" back to record its decision`,
       }),
+  });
+  const reviews = displayReviews(routedReviews, emitter, runtimeServices.clock, {
+    displayClock,
+    savedAsks,
   });
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
@@ -5722,6 +5741,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       }),
     },
     runtimeServices,
+    displayClock,
     memory: runtime.memory,
     surfaces,
     get lifecycle() {
@@ -6447,7 +6467,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             terminalReviewSessions.set(restoredRunId, {
               sessionId: session.id,
               agentName: session.agentName,
-              requestedAt: Date.parse(session.updatedAt) || runtimeServices.clock.now(),
+              requestedAt: savedAsks.askedAt(session),
             });
             await restoreTerminalReviewSession(session, restoredRunId, committed);
           }

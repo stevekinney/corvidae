@@ -62,6 +62,9 @@ export type SqlStorageCursor<T = Record<string, SqlStorageValue>> = Iterable<T>;
  * guarantee (`conditionalBatch`'s read-compare-write, `batch`'s multi-write,
  * `scan`'s snapshot read) calls `exec()` with no `await` in between.
  *
+ * The row type `T` carries the same constraint as Cloudflare's published `SqlStorage`. Without it,
+ * that type is not assignable to this one.
+ *
  * @example
  * ```ts
  * import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
@@ -74,7 +77,7 @@ export type SqlStorageCursor<T = Record<string, SqlStorageValue>> = Iterable<T>;
  * ```
  */
 export interface Sql {
-  exec<T = Record<string, SqlStorageValue>>(
+  exec<T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>>(
     query: string,
     ...bindings: SqlStorageValue[]
   ): SqlStorageCursor<T>;
