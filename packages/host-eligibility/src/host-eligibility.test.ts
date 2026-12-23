@@ -461,6 +461,36 @@ describe('what the host confirms', () => {
     expect(await disabled.eligibility.canConnect('plan')).toBe(false);
   });
 
+  test('any one read that fails while a request is admitted denies it', async () => {
+    let failed = 0;
+    // The first read the admission makes fails, then the second, until it makes no more.
+    for (let failing = 1; failing === failed + 1; failing += 1) {
+      const inner = memoryStore();
+      let reads: number | undefined;
+      const store: CredentialStore = {
+        ...inner,
+        read: (key) => {
+          if (reads === undefined || (reads += 1) !== failing) return inner.read(key);
+          failed = failing;
+          return Promise.reject(new Error('down'));
+        },
+      };
+      const { eligibility } = harness(
+        { ...INSTALLED, connection: planConnection, capability: planCapability },
+        store,
+      );
+      await eligibility.select('plan');
+      const bound = await eligibility.bind('plan', 'direct');
+      if (!bound.ok) throw new Error('the plan did not bind');
+      reads = 0;
+
+      const admitted = await bound.admission.admit(bound.connection, bound.request);
+
+      if (failed === failing) expect(admitted.ok, `read ${failing}`).toBe(false);
+    }
+    expect(failed).toBeGreaterThanOrEqual(2);
+  });
+
   test('an unreadable record denies instead of admitting', async () => {
     const store = memoryStore();
     await store.write('eligibility-state', { version: 2 }, undefined);

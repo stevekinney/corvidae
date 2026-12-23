@@ -218,6 +218,29 @@ describe('who shaped a chat', () => {
     expect(await first.answer()).toEqual(known(ALICE));
   });
 
+  it('gains whoever changed the agent that was asked for the new answer', async () => {
+    const world = await start();
+    const first = await turn(world, ALICE);
+    const session = await world.bureau.contexts.get(first.chat);
+    await changeWriter(world, BOB);
+    await world.bureau.contexts.regenerate(first.chat, {
+      owner: ALICE,
+      commandId: 'again',
+      messageId: session!.conversationHistory.ids.at(-1)!,
+    });
+
+    expect(await first.answer()).toEqual(known(ALICE, BOB));
+  });
+
+  it('is not known to a run of an earlier chat under the same id', async () => {
+    const world = await start();
+    const first = await turn(world, ALICE, 'remade');
+    await world.bureau.contexts.delete('remade');
+    await turn(world, ALICE, 'remade');
+
+    expect(await first.answer()).toEqual(UNKNOWN);
+  });
+
   it('takes whom an input adds to the run that takes it', async () => {
     const held = waiting();
     const world = await start({ overrides: held.overrides });

@@ -477,6 +477,13 @@ describe('caller by operation', () => {
     expect(await home.store.read(home.sharingKey)).toBeUndefined();
   });
 
+  test('once the plan is disconnected only who held it is still told of their runs', async () => {
+    const home = await workspace();
+    await home.access.end(home.directory.get('alice')!, home.plan);
+    expect(await home.access.mayKnowOf(home.plan, 'team:alice')).toBe(true);
+    expect(await home.access.mayKnowOf(home.plan, 'team:bob')).toBe(false);
+  });
+
   test('a plan nobody holds is managed by administrators and used by nobody', async () => {
     const home = await workspace();
     home.directory.delete('alice');

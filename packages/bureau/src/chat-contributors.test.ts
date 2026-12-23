@@ -231,6 +231,16 @@ describe('a chat', () => {
 });
 
 describe('writes that race', () => {
+  test('a run that opens a chat saved and not yet sealed keeps its first writer', async () => {
+    const { records, chat, current, read } = setUp();
+    await records.chats.open('chat', ['alice'], current);
+    chat.incarnation = 'first';
+    // The second run read the chat before the save, so it too takes itself for the first.
+    await records.chats.open('chat', ['bob'], current);
+    await records.chats.seal('chat', 'first');
+    expect(await read()).toEqual(known('alice', 'bob'));
+  });
+
   test('two people writing at once are both on the record', async () => {
     const held = barrier();
     const { make, add, read } = setUp(held.storage);

@@ -862,18 +862,16 @@ export function createRunCreation<D extends AgentDefinitions>(
       const current = chatIncarnationFrom(runtime.sessionStore, sessionId);
       await core.runContributors.joinChat(runId, sessionId, beforeSave, current);
     }
-    // Whether the save made the chat's first words, so this start seals the record it opened.
-    let madeFirstWords = false;
     return {
       duringSave: (current) => {
-        madeFirstWords = !chatHadWords && !hasWords(current);
         // The people were recorded for the chat read before the save, not one made since.
         if (beforeSave && current && current.incarnation !== beforeSave.incarnation) {
           throw new BureauError('The session was replaced while the run started.', 'CONFLICT');
         }
       },
       afterSave: async (saved) => {
-        if (!madeFirstWords || saved === undefined) return;
+        // A chat that had no words has the record this start opened, which its save seals.
+        if (chatHadWords || saved === undefined) return;
         await core.runContributors.chats.seal(sessionId, saved.incarnation);
       },
     };
