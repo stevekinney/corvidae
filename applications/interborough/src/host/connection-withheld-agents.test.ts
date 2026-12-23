@@ -5,6 +5,8 @@
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { sharedWorkspace } from './connection-workspace.test-support.ts';
 
@@ -52,7 +54,7 @@ function comparable(answer: unknown): string {
     .replaceAll(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, 'TIME')
     .replaceAll(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gu, 'ID')
     .replaceAll(
-      /(?:timestamp|startedAt|createdAt|updatedAt|durationMilliseconds)\\*":\d+/gu,
+      /(?:timestamp|startedAt|createdAt|updatedAt|durationMilliseconds|durationMs)\\*":\d+/gu,
       'TIME',
     );
 }
@@ -190,7 +192,11 @@ async function same(workspace: Workspace, phase: string) {
 }
 
 /** The shared OpenAI key, saved by an administrator and answered here: nothing leaves the host. */
-async function connectSharedKey(workspace: Workspace): Promise<void> {
+async function connectSharedKey(
+  workspace: Workspace,
+  /** Waited for before each completion is answered, so a test can hold one open. */
+  beforeAnswer: () => Promise<void> = () => Promise.resolve(),
+): Promise<void> {
   const realFetch = globalThis.fetch;
   cleanups.push(() => {
     globalThis.fetch = realFetch;
@@ -201,6 +207,7 @@ async function connectSharedKey(workspace: Workspace): Promise<void> {
     if (url.includes('/models'))
       return Response.json({ object: 'list', data: [{ id: 'gpt-4.1', object: 'model' }] });
     const body = await new Request(input, init).text();
+    await beforeAnswer();
     const answer = {
       id: 'answer',
       created: 1,
@@ -347,5 +354,218 @@ describe('an agent on the plan, to a member who may not use it', () => {
     const held = await rpc(workspace, 'admin', 'bureau.agents.definitions.get', { id: 'team' });
     expect(held.result.state).toBe('ready');
     expect(held.result.definition.children).toEqual(['filed']);
+  });
+});
+
+const AGENTS = ['filed', 'control'] as const;
+
+/**
+ * Both agents on a shared model, with the plan signed in. `move` is the administrator's file edit:
+ * one agent to the plan's model, the other to a model the deployment does not have.
+ */
+async function beforeTheMove(beforeAnswer?: () => Promise<void>) {
+  const workspace = await sharedWorkspace({
+    ...FILES,
+    'agents/filed.md': agentFile('openai/gpt-4.1'),
+    'agents/control.md': agentFile('openai/gpt-4.1'),
+  });
+  await connectSharedKey(workspace, beforeAnswer);
+  await workspace.signIn('admin');
+  const move = async () => {
+    for (const agent of AGENTS)
+      await writeFile(join(workspace.home, `agents/${agent}.md`), FILES[`agents/${agent}.md`]);
+    await waitUntil(async () => {
+      for (const id of AGENTS) {
+        const read = await rpc(workspace, 'bob', 'bureau.agents.definitions.get', { id });
+        if (read.result?.state !== 'invalid') return false;
+      }
+      return true;
+    });
+  };
+  return { workspace, move };
+}
+
+async function answered(workspace: Workspace, actor: string, method: string, params: object) {
+  const reply = await rpc(workspace, actor, method, params);
+  return reply.error ?? reply.result;
+}
+
+async function chatted(workspace: Workspace, actor: string, agent: string) {
+  const threadId = `session-${crypto.randomUUID()}`;
+  const messageId = crypto.randomUUID();
+  const chat = await workspace.call(actor, 'POST', `/bureau/ag-ui/agents/${agent}/run`, {
+    threadId,
+    runId: crypto.randomUUID(),
+    messages: [{ id: messageId, role: 'user', content: 'plan' }],
+    tools: [],
+    context: [],
+    state: {},
+    forwardedProps: {},
+  });
+  expect(chat.text).toContain('RUN_FINISHED');
+  const answerId = /"messageId":"([^"]+)"/u.exec(chat.text)?.[1];
+  return { threadId, answerId: answerId! };
+}
+
+async function settledGoal(workspace: Workspace, actor: string, goalRunId: string) {
+  let goal: any;
+  await waitUntil(async () => {
+    goal = await answered(workspace, actor, 'bureau.goals.get', { goalRunId });
+    return ['succeeded', 'failed', 'stopped', 'exhausted'].includes(goal.status);
+  });
+  return goal;
+}
+
+async function createdGoal(workspace: Workspace, actor: string, agent: string) {
+  const created = await answered(workspace, actor, 'bureau.goals.create', {
+    agentName: agent,
+    prompt: 'work',
+    identity: { name: `goal-${++made}`, version: '1' },
+    validator: { name: 'ok', version: await validatorVersion(workspace) },
+    bounds: { maximumAttempts: 3, maximumTotalSteps: 9 },
+    retryPolicy: { retryOn: ['validator-fail-retryable'] },
+  });
+  return created.goal.goalRunId as string;
+}
+
+/** What `actor` reads of the tasks that name `marker`, without what differs between any two. */
+async function tasksNaming(workspace: Workspace, actor: string, marker: string) {
+  const listed = await answered(workspace, actor, 'bureau.tasks.list', {});
+  return (listed.tasks as any[])
+    .filter((task) => JSON.stringify(task).includes(marker))
+    .map((task) => [task.status, task.error ?? task.failure ?? null]);
+}
+
+describe('work set up before an agent moved onto the plan', () => {
+  test('a goal’s next attempt finds what it would for an agent on an unknown model', async () => {
+    let gate: PromiseWithResolvers<void> | undefined;
+    let held = 0;
+    const { workspace, move } = await beforeTheMove(async () => {
+      if (gate === undefined) return;
+      held += 1;
+      await gate.promise;
+    });
+    gate = Promise.withResolvers<void>();
+    const goals = new Map<string, string>();
+    for (const agent of AGENTS) goals.set(agent, await createdGoal(workspace, 'bob', agent));
+    await waitUntil(() => held >= AGENTS.length);
+    await move();
+    gate.resolve();
+
+    const read = new Map<string, string>();
+    for (const agent of AGENTS) {
+      const goalRunId = goals.get(agent)!;
+      const goal = await settledGoal(workspace, 'bob', goalRunId);
+      const stored = JSON.stringify([goal, await tasksNaming(workspace, 'bob', goalRunId)]);
+      read.set(agent, comparable(stored).replaceAll(/goal-run-\d+|goal-\d+/gu, 'GOAL'));
+    }
+
+    expect(read.get('filed')).toBe(read.get('control')!);
+  });
+
+  test('a chat asked again answers what it would for an agent on an unknown model', async () => {
+    const { workspace, move } = await beforeTheMove();
+    const chats = new Map<string, Awaited<ReturnType<typeof chatted>>>();
+    for (const agent of AGENTS) chats.set(agent, await chatted(workspace, 'bob', agent));
+    await move();
+
+    const read = new Map<string, string>();
+    for (const agent of AGENTS) {
+      const { threadId: contextId, answerId } = chats.get(agent)!;
+      const again = await answered(workspace, 'bob', 'bureau.contexts.regenerate', {
+        contextId,
+        commandId: `again-${agent}`,
+        messageId: answerId,
+      });
+      const window = await answered(workspace, 'bob', 'bureau.contexts.window', { contextId });
+      const switched = await answered(workspace, 'bob', 'bureau.contexts.steer', {
+        contextId,
+        commandId: `switch-${agent}`,
+        override: { provider: 'openai', model: 'gpt-4.1' },
+      });
+      const stored = await answered(workspace, 'bob', 'bureau.contexts.get', { contextId });
+      read.set(
+        agent,
+        comparable([again, window, switched.outcome ?? switched, stored])
+          .replaceAll(contextId, 'CONTEXT')
+          .replaceAll(`again-${agent}`, 'COMMAND')
+          .replaceAll(`switch-${agent}`, 'COMMAND'),
+      );
+    }
+
+    expect(read.get('filed')).toBe(read.get('control')!);
+  });
+
+  test('a schedule run by hand notifies what it would for an agent on an unknown model', async () => {
+    const { workspace, move } = await beforeTheMove();
+    const schedules = new Map<string, string>();
+    for (const agent of AGENTS) {
+      const created = await answered(workspace, 'other-admin', 'bureau.schedules.create', {
+        agentName: agent,
+        spec: '1d',
+        input: 'Go.',
+      });
+      schedules.set(agent, created.id);
+    }
+    await move();
+
+    const read = new Map<string, string>();
+    for (const agent of AGENTS) {
+      const scheduleId = schedules.get(agent)!;
+      const run = await answered(workspace, 'other-admin', 'bureau.schedules.runnow', {
+        scheduleId,
+      });
+      expect(run.outcome).toBe('started');
+      let notified: any;
+      await waitUntil(async () => {
+        const listed = await answered(workspace, 'other-admin', 'bureau.notifications.list', {});
+        notified = (listed.notifications as any[]).find((entry) =>
+          JSON.stringify(entry).includes(run.taskId),
+        );
+        return notified !== undefined;
+      });
+      read.set(
+        agent,
+        comparable([notified.kind, notified.title, notified.body])
+          .replaceAll(run.taskId, 'TASK')
+          .replaceAll(scheduleId, 'SCHEDULE'),
+      );
+    }
+
+    expect(read.get('filed')).toBe(read.get('control')!);
+  });
+
+  test('a holder’s goal, chat and hand run of an agent on the plan reach it', async () => {
+    const workspace = await sharedWorkspace(FILES);
+    await workspace.signIn('admin');
+    // Made in the app: the plan serves no chat of a file written by hand, whoever asks.
+    const made = await answered(workspace, 'admin', 'bureau.agents.definitions.create', {
+      id: 'mine',
+      definition: { name: 'Mine', model: 'chatgpt/gpt-5', instructions: 'Answer.' },
+    });
+    expect(made.hash).toBeDefined();
+    const chat = await chatted(workspace, 'admin', 'mine');
+    const created = await answered(workspace, 'admin', 'bureau.schedules.create', {
+      agentName: 'mine',
+      spec: '1d',
+      input: 'Go.',
+    });
+
+    const again = await answered(workspace, 'admin', 'bureau.contexts.regenerate', {
+      contextId: chat.threadId,
+      commandId: 'again',
+      messageId: chat.answerId,
+    });
+    const goal = await settledGoal(
+      workspace,
+      'admin',
+      await createdGoal(workspace, 'admin', 'mine'),
+    );
+    const before = workspace.sent.length;
+    await answered(workspace, 'admin', 'bureau.schedules.runnow', { scheduleId: created.id });
+
+    expect(again).toMatchObject({ messageId: chat.answerId });
+    expect(goal.status).toBe('succeeded');
+    await waitUntil(() => workspace.sent.length > before);
   });
 });

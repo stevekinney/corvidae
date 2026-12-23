@@ -4,6 +4,7 @@
  * `createBureau`; the contexts facade, the review records and the steering admission call into it.
  */
 import type { AgentDefinitions } from '../agent-catalog';
+import type { HiddenModel } from '../agent-models';
 import { externalRunnerOf, isExternalSession, runnerStateMetadata } from '../external-runner-agent';
 import type { AnyToolbox } from 'armorer';
 import { getOwn } from 'conversationalist';
@@ -154,8 +155,9 @@ export function createSessionForks<D extends AgentDefinitions>(
   function unpricedSwitchRefusalOf(
     agentName: string,
     override: { readonly model: string; readonly provider?: string | undefined },
+    hides?: HiddenModel,
   ): string | undefined {
-    const agent = core.agentCatalog.find(agentName) ?? core.tryAgents.peek(agentName);
+    const agent = agentSeenBy(agentName, hides);
     const budgeted = agent === undefined ? undefined : readFileAgentCostBudget(agent);
     if (budgeted === undefined) return undefined;
     return unpricedSwitchReason(
@@ -163,6 +165,15 @@ export function createSessionForks<D extends AgentDefinitions>(
       allowedDescriptorsOfFileAgent(budgeted.models, core.models.catalog().descriptors),
       override,
     );
+  }
+
+  /**
+   * The agent `agentName` as whoever is refused the models `hides` answers for finds it: not at all
+   * when it runs on one of them (COR-3235).
+   */
+  function agentSeenBy(agentName: string, hides: HiddenModel | undefined) {
+    if (hides !== undefined && core.agentCatalog.withheld(hides).has(agentName)) return undefined;
+    return core.agentCatalog.find(agentName) ?? core.tryAgents.peek(agentName);
   }
 
   /**
@@ -175,8 +186,9 @@ export function createSessionForks<D extends AgentDefinitions>(
   function agentAllowsModel(
     agentName: string,
     override: { readonly model: string; readonly provider?: string | undefined },
+    hides?: HiddenModel,
   ): boolean {
-    const agent = core.agentCatalog.find(agentName) ?? core.tryAgents.peek(agentName);
+    const agent = agentSeenBy(agentName, hides);
     if (agent === undefined) return true;
     const descriptors = core.models.catalog().descriptors;
     const allowed = describeAgentModels(agent, descriptors);
@@ -541,10 +553,14 @@ export function createSessionForks<D extends AgentDefinitions>(
    */
   async function getContextWindow(
     contextId: string,
-    windowOptions?: { readonly incarnation?: string | undefined },
+    windowOptions?: {
+      readonly incarnation?: string | undefined;
+      readonly hiddenModels?: HiddenModel | undefined;
+    },
   ): Promise<ContextWindowReport | undefined> {
     // Read before the first await: the caller's options are not read again.
     const expectedIncarnation = windowOptions?.incarnation;
+    const hides = windowOptions?.hiddenModels;
     const sessions = peers.requireSessionStore();
     const session = await sessions.load(contextId);
     if (session === undefined) return undefined;
@@ -554,8 +570,7 @@ export function createSessionForks<D extends AgentDefinitions>(
     const steering = await getSessionSteering(contextId);
     // Deleted while its steering was read.
     if (steering === undefined) return undefined;
-    const agent =
-      core.agentCatalog.find(session.agentName) ?? core.tryAgents.peek(session.agentName);
+    const agent = agentSeenBy(session.agentName, hides);
     const catalog = core.models.catalog().descriptors;
     const named =
       steering.model ?? (agent === undefined ? null : describeAgentModels(agent, catalog).default);

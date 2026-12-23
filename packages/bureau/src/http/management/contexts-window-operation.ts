@@ -91,7 +91,11 @@ export const contextsWindowOperation = defineOperation<
     ) {
       throw resourceNotFound('context', contextId);
     }
-    const report = await host.contexts.window(contextId, { incarnation: session.incarnation });
+    const report = await host.contexts.window(contextId, {
+      incarnation: session.incarnation,
+      // COR-3235: the report is of the agent as its reader finds it.
+      hiddenModels: await host.hiddenModels(principal),
+    });
     // The id holds another incarnation now (or none): the context authorized is gone.
     if (report === undefined) throw resourceNotFound('context', contextId);
     return {

@@ -186,9 +186,13 @@ export interface GoalPortsDependencies {
   readonly getDurable: () => DurableActiveRunContext | undefined;
   /** Reads the recovery record that says whose run holds an attempt's deterministic id. */
   readonly readRunRecord: RunRecordReader;
-  /** `undefined` when the catalog has no agent by this name, or a person disabled it (COR-2429). */
+  /**
+   * `undefined` when the catalog has no agent by this name, or a person disabled it (COR-2429), or
+   * it is withheld from `principal`, whose goal this is (COR-3235).
+   */
   readonly planAgent: (
     agentName: string,
+    principal?: string,
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined
@@ -427,7 +431,7 @@ export function createGoalPorts(dependencies: GoalPortsDependencies): GoalWorkfl
     // time, and adopting it needs nothing from today's catalog: an agent that
     // was removed or made non-durable since must not strand its finished or
     // running attempt. This is deliberately after the adoption above.
-    const plan = await planAgent(agentName);
+    const plan = await planAgent(agentName, record.principal);
     if (plan === undefined) {
       return failed(
         ATTEMPT_RUN_FAILURE_DETAIL.runStart(`agent "${agentName}" is no longer in the catalog`),

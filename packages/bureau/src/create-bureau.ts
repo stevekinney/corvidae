@@ -3760,9 +3760,16 @@ async function constructBureau<const D extends AgentDefinitions>(
           !isTryAgentName(name) &&
           agentDisabled.isDisabled(name) &&
           (await admitsRunOnDisabledAgent(recorded?.startedEvidence, disabledAgentAdmissionReads));
+        // COR-3235: taken from the catalog as the person whose run this is. A run that recorded an
+        // agent file's definition is built from it above, as the run of any agent is.
         agent = isTryAgentName(name)
           ? tryAgents.find(name, ownerOrLocal(context.principal))
-          : agentCatalog.find(name, { includeDisabled });
+          : await planUnlessWithheld(
+              isAgentWithheld,
+              () => context.principal,
+              name,
+              () => agentCatalog.find(name, { includeDisabled }),
+            );
         agentBinding = agent === undefined ? undefined : readFileAgentBinding(agent);
       }
     } catch (error) {
