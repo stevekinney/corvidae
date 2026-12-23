@@ -1,9 +1,9 @@
 {
   "issue": "COR-3232",
   "branch": "steve/cor-3232-model-observations",
-  "checkedAt": "df4a9e52678be1296db3b90891b6d7b2d5cc9179",
+  "checkedAt": "08018f5ba030b3e5bd098ffa9511c5773687a30f",
   "briefVersion": "18abd8cc18de",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "semantic-model-observations-recovery.test.ts crash rows under both ownership modes; 'leaves a lost connection, a timeout and fallover open'; operative-openai/test/connection-observations.test.ts rejected, refused and lost calls"
+      "evidence": "semantic-model-observations-recovery.test.ts crash rows under both ownership modes; 'leaves a lost connection, a timeout and fallover open'; operative-openai/test/connection-observations.test.ts rejected, refused, provider-failed, never-ended and lost calls"
     },
     {
       "id": "AC4",
