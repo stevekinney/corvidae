@@ -59,6 +59,31 @@ test('the storage value stays inside its row at 200% text', async ({ page }) => 
   }
 });
 
+test('a dropdown’s arrow scrolls under the sticky restart notice, not over it', async ({
+  page,
+}) => {
+  await openGeneral(page);
+  const chevron = settingRow(page, 'sidebar').locator('.cinder-select-field__chevron');
+  await expect(chevron).toBeAttached();
+  const topmost = await chevron.evaluate((element) => {
+    const notice = document.querySelector('[data-testid="settings-restart-summary"]');
+    if (!(notice instanceof HTMLElement) || !(element instanceof HTMLElement)) {
+      throw new Error('Nothing to compare');
+    }
+    // The arrow takes no pointer events, and a hit test is how the paint order is read.
+    element.style.pointerEvents = 'auto';
+    element.scrollIntoView({ block: 'start' });
+    const box = element.getBoundingClientRect();
+    const bar = notice.getBoundingClientRect();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    return {
+      covered: y > bar.top && y < bar.bottom && x > bar.left && x < bar.right,
+      notice: notice.contains(document.elementFromPoint(x, y)),
+    };
+  });
+  expect(topmost).toEqual({ covered: true, notice: true });
+});
+
 test('the sticky restart notice leaves reverse-tabbed settings visible', async ({ page }) => {
   await openGeneral(page);
   for (const { width, height } of [
