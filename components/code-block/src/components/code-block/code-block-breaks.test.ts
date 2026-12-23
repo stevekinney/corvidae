@@ -203,6 +203,46 @@ describe('CodeBlock — break opportunities in a wrapping block', () => {
     );
   });
 
+  // `"…from." },` on a phone put `},` on a row of its own (Loupe UI-279 on the workflow Code tab).
+  test('a bracket that closes a line after a space stays with the word before it', async () => {
+    const code = '{\n  "branch": { "text": "to release from." },\n  "next": 1\n}';
+    const boxesOf = (root: Element) =>
+      [...root.querySelectorAll('.cinder-code-block__word')].map((box) => box.textContent);
+
+    const plain = render(CodeBlock, { code, wrap: true });
+    expect(boxesOf(plain.container)).toEqual(['from." },']);
+    // Plain wrapping code draws each line as a block of its own, with no newline between them.
+    expect(plain.container.querySelector('pre code')?.textContent).toBe(code.replaceAll('\n', ''));
+    cleanup();
+
+    const tokens = (source: string): string =>
+      `<pre class="shiki"><code>${source
+        .split('\n')
+        .map(
+          (line) =>
+            `<span class="line">${line
+              .split(/(?<=")(?= \})|(?=,$)/)
+              .map((token) => `<span style="color:#032f62">${token}</span>`)
+              .join('')}</span>`,
+        )
+        .join('\n')}</code></pre>`;
+    const view = render(CodeBlock, { code, language: 'json', wrap: true, highlighter: tokens });
+    await waitFor(() =>
+      expect(view.container.querySelector('.cinder-code-block__highlighted code')).not.toBeNull(),
+    );
+    const highlighted = view.container.querySelector('.cinder-code-block__highlighted code');
+    await waitFor(() => expect(boxesOf(view.container)).toEqual(['from." },']));
+    expect(highlighted?.textContent).toBe(code);
+
+    await view.rerender({ code, language: 'json', wrap: false, highlighter: tokens });
+    await waitFor(() => expect(boxesOf(view.container)).toEqual([]));
+    const original = document.createElement('div');
+    original.innerHTML = tokens(code);
+    expect(view.container.querySelector('.cinder-code-block__highlighted code')?.innerHTML).toBe(
+      original.querySelector('code')?.innerHTML,
+    );
+  });
+
   test('highlighted code of a block that does not wrap has no break opportunity', async () => {
     const { container } = render(CodeBlock, {
       code: ENDPOINT,

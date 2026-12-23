@@ -163,16 +163,47 @@ function breakPoints(text: string): string[] {
 /** The class a word takes when it has places to break, so a wrapping block keeps it in one box. */
 const wordClass = 'cinder-code-block__word';
 
+/** A run of text, the pieces it may break between, and whether it is drawn in a box of its own. */
+export interface WordRun {
+  readonly text: string;
+  readonly pieces: string[];
+  readonly boxed: boolean;
+}
+
+/** Closing punctuation with nothing else in it: the ` },` that ends `"type": "string" },`. */
+const ONLY_CLOSING = /^[,;:.)\]}"'”’»›]+$/u;
+
+/** The same, with the spaces that part it from the word before it on its line. */
+const SPACED_CLOSING = /^[^\S\n]+[,;:.)\]}"'”’»›]+$/u;
+
 /**
  * Cuts `text` into its words and the whitespace between them, each word with the pieces it may break
  * between: a word with one piece has no place to break and is drawn as plain text, and one with
- * more is drawn in a box of its own (`wordClass`). The runs joined are exactly `text`.
+ * more is drawn in a box of its own (`wordClass`). Closing punctuation that ends a line after a space
+ * shares the box of the word before it, so it never wraps to a row of its own. The runs joined are
+ * exactly `text`.
  */
-export function splitWords(text: string): { text: string; pieces: string[] }[] {
-  return text
-    .split(/(\s+)/)
-    .filter((run) => run !== '')
-    .map((run) => ({ text: run, pieces: /^\s/.test(run) ? [run] : breakPoints(run) }));
+export function splitWords(text: string): WordRun[] {
+  const parts = text.split(/(\s+)/).filter((run) => run !== '');
+  const runs: WordRun[] = [];
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index] ?? '';
+    if (/^\s/.test(part)) {
+      runs.push({ text: part, pieces: [part], boxed: false });
+      continue;
+    }
+    const pieces = breakPoints(part);
+    const closing = (parts[index + 1] ?? '') + (parts[index + 2] ?? '');
+    const endsLine = parts[index + 3]?.includes('\n') ?? true;
+    if (endsLine && SPACED_CLOSING.test(closing) && !ONLY_CLOSING.test(part)) {
+      const last = pieces.pop() ?? '';
+      runs.push({ text: part + closing, pieces: [...pieces, last + closing], boxed: true });
+      index += 2;
+      continue;
+    }
+    runs.push({ text: part, pieces, boxed: pieces.length > 1 });
+  }
+  return runs;
 }
 
 /** Text a block must leave as it is: a flag (one atomic box) and a note (prose, not code). */
@@ -191,12 +222,19 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
     if (node instanceof Text && node.parentElement?.closest(KEEP_WHOLE) == null) nodes.push(node);
   }
   const boxes: HTMLElement[] = [];
-  for (const node of nodes) {
-    const runs = splitWords(node.data);
-    if (!runs.some((run) => run.pieces.length > 1)) continue;
+  for (const [position, node] of nodes.entries()) {
+    const next = nodes[position + 1];
+    // The next token closes this one after a space (`"string"`, then ` }`): its last word needs a box
+    // for that token to join.
+    const closes = next !== undefined && sameLine(node, next) && SPACED_CLOSING.test(next.data);
+    const split = splitWords(node.data);
+    const runs = split.map((run, index) =>
+      closes && index === split.length - 1 && /\S$/.test(run.text) ? { ...run, boxed: true } : run,
+    );
+    if (!runs.some((run) => run.boxed)) continue;
     const fragment = document.createDocumentFragment();
     for (const run of runs) {
-      if (run.pieces.length < 2) {
+      if (!run.boxed) {
         fragment.append(run.text);
         continue;
       }
@@ -211,10 +249,17 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
     }
     node.replaceWith(fragment);
   }
-  const moves = boxes.flatMap((box) => {
-    const move = joinClosingPunctuation(container, box);
-    return move === undefined ? [] : [move];
-  });
+  const moves: Move[] = [];
+  for (const box of boxes) {
+    // A line can close in more than one token (` }`, then `,`), so each one that follows joins.
+    for (
+      let move = joinClosingPunctuation(container, box);
+      move !== undefined;
+      move = joinClosingPunctuation(container, box)
+    ) {
+      moves.push(move);
+    }
+  }
   return () => {
     for (const { node, parent, before } of moves.toReversed()) {
       parent.insertBefore(node, before);
@@ -227,17 +272,27 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
 /** Punctuation that closes what comes before it, with no letter, digit or space: `,`, `);`, `"]`. */
 const CLOSING_PUNCTUATION = /^[^\s\p{L}\p{N}]+/u;
 
+/** A node moved into a box, and where the cleanup puts it back. */
+interface Move {
+  readonly node: Node;
+  readonly parent: Node;
+  readonly before: Node | null;
+}
+
+/** Whether two text nodes are on one line of highlighted code. */
+const sameLine = (first: Text, second: Text): boolean =>
+  !first.data.includes('\n') &&
+  first.parentElement?.closest('.line') === second.parentElement?.closest('.line');
+
 /**
  * A highlighter gives a comma after a string a token of its own, outside the string's box. A URL
  * wider than the row fills its box, so that token could only start the next row, alone. Moves the
- * punctuation that directly follows `box` into it, in its own token so it keeps its colour, and says
- * where it came from so the cleanup can put it back.
+ * punctuation that directly follows `box`, or closes it after a space, into it, in its own token so
+ * it keeps its colour, and says where it came from so the cleanup can put it back.
  */
-function joinClosingPunctuation(
-  container: HTMLElement,
-  box: HTMLElement,
-): { node: Node; parent: Node; before: Node | null } | undefined {
-  const last = box.lastChild;
+function joinClosingPunctuation(container: HTMLElement, box: HTMLElement): Move | undefined {
+  let last: Node | null = box.lastChild;
+  while (last?.lastChild != null) last = last.lastChild;
   if (last === null) return undefined;
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   walker.currentNode = last;
@@ -245,7 +300,8 @@ function joinClosingPunctuation(
   if (!(next instanceof Text) || next.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) {
     return undefined;
   }
-  const punctuation = CLOSING_PUNCTUATION.exec(next.data)?.[0];
+  if (last instanceof Text && !sameLine(last, next)) return undefined;
+  const punctuation = (CLOSING_PUNCTUATION.exec(next.data) ?? SPACED_CLOSING.exec(next.data))?.[0];
   if (punctuation === undefined) return undefined;
   if (punctuation.length < next.data.length) next.splitText(punctuation.length);
   const token = next.parentElement;
