@@ -3,7 +3,7 @@
   "branch": "steve/cor-3231-shared-accounting",
   "checkedAt": "404a23a9096e78a2f9561d463114ae2bad8a1fbc",
   "briefVersion": "8e8908d28af8",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
