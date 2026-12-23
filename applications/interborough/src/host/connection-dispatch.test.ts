@@ -38,7 +38,7 @@ const known = (...people: string[]) =>
   ({ known: true, people: people.map((name) => `team:${name}`) }) satisfies RunContributors;
 
 /** The reads the judgment makes, each of which a test may hold open. */
-type Read = 'contributors' | 'owner' | 'member' | 'record';
+type Read = 'contributors' | 'chat' | 'owner' | 'member' | 'record';
 
 async function home() {
   const directory = new Map(
@@ -47,10 +47,8 @@ async function home() {
       entry,
     ]),
   );
-  const run: { owner: string | undefined; shaped: RunContributors | Error } = {
-    owner: 'team:alice',
-    shaped: known('alice'),
-  };
+  const run: { owner: string | undefined; shaped: RunContributors | Error; chat: RunContributors } =
+    { owner: 'team:alice', shaped: known('alice'), chat: known() };
   // One read is held open after it has its answer, so the answer it gives is the old one.
   const held: { read?: Read | undefined; reached: () => void; release: Promise<void> } = {
     reached: () => undefined,
@@ -93,7 +91,7 @@ async function home() {
       if (shaped instanceof Error) throw shaped;
       return answer('contributors', shaped);
     },
-    contributorsOfContext: async () => ({ known: true, people: [] }),
+    contributorsOfContext: async () => answer('chat', run.chat),
     plan: () => ({}) as ChatgptPlan,
   });
   const { connection } = await registry.ensure(PLAN_CONNECTION_SOURCE);
@@ -157,6 +155,28 @@ describe('a run in a workspace with members', () => {
     }
     Object.assign(shared.run, { owner: 'team:alice', shaped: known('alice') });
     expect(await shared.connections.planOptions.mayUse!(undefined)).toBe(false);
+  });
+
+  test('judges everyone who shaped the chat with everyone who shaped the run', async () => {
+    const shared = await home();
+    await shared.grant('bob');
+    // A run with no chat answers with nobody, and is judged on its own record.
+    expect(await shared.mayUse()).toBe(true);
+    shared.run.chat = known('alice', 'bob');
+    expect(await shared.mayUse()).toBe(true);
+    shared.run.chat = known('carol');
+    expect(await shared.mayUse()).toBe(false);
+    shared.run.chat = { known: false };
+    expect(await shared.mayUse()).toBe(false);
+    // The chat's people never stand in for the run's.
+    Object.assign(shared.run, { shaped: known(), chat: known('alice') });
+    expect(await shared.mayUse()).toBe(false);
+  });
+
+  test('sees someone write in the chat while the judgment is under way', async () => {
+    const shared = await home();
+    expect(await shared.mayUse()).toBe(true);
+    expect(await shared.during('chat', () => (shared.run.chat = known('carol')))).toBe(false);
   });
 
   // A person is any member who is not a service: the home's local operator is one.
