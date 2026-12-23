@@ -1313,6 +1313,18 @@ describe('a renewal of an earlier sign-in than the one a save replaces', () => {
     expect(harness.issuer.liveRefreshTokens()).not.toContain(earlier);
   });
 
+  test('is left, over a record that cannot be read, until the next call', async () => {
+    const { harness, clientId } = await signedIn();
+    const held = await holdRenewal(harness, harness.signIn, clientId);
+    await spoil(harness, clientId);
+    await signInAgain(harness, harness.signIn, clientId);
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([]);
+    await harness.signIn.getAccessToken(clientId);
+    await settle(harness.signIn);
+    expect(sent(harness)).toEqual([held]);
+  });
+
   test('is settled by the next call, with no record', async () => {
     const { harness, clientId } = await signedIn();
     const { store } = harness.flaky;

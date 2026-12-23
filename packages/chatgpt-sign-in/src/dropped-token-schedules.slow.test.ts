@@ -4,8 +4,9 @@
  * judged as it is sent: none may name a token of the sign-in saved at that moment. At the end every
  * live token the record does not hold has a report of its own. A process that exits holding an
  * unsaved renewal is not covered: each makes one more call first. An issuer that hands one token to
- * two code exchanges has limits the README states, so with one only what they leave out is judged:
- * a token the sign-in found saved, and that has left the record since, is not saved again.
+ * two code exchanges has limits the README states, so with one the revocation of a saved token is
+ * not judged, and a token the sign-in found saved, and that has left the record since, must not be
+ * saved again.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -18,9 +19,6 @@ import { redirectPort } from './harness.test-support.ts';
 import { createChatgptSignIn } from './index.ts';
 import { createMemoryCredentialStore } from './testing.ts';
 import type { CredentialRecord, CredentialStore, FetchImplementation } from './types.ts';
-
-/** How many schedules each case runs, numbered from one. */
-const seeds = 25;
 
 interface Faults {
   /** A save that throws and saved nothing. */
@@ -47,6 +45,9 @@ type Happening =
   | 'a renewal went unsaved during a sign-in save'
   | 'the first token was issued again after it left the record';
 
+/** What the accepted limits look like. */
+const sent = 'sent a token of the saved sign-in';
+const ended = 'ended the saved token';
 const savedAgain = 'saved the first token again after it had left the record';
 
 /** A repeatable source of numbers in [0, 1). */
@@ -200,7 +201,7 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
         dropped.add(token);
         const saved = await savedToken();
         if (saved !== undefined && issuer.grantOf(token) === issuer.grantOf(saved))
-          broken.push('sent a token of the saved sign-in');
+          broken.push(sent);
       }
     }
     const response = await issuer.fetch(input, init);
@@ -310,7 +311,7 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
 
   const saved = await savedToken();
   // A token can be revoked while another record stands and be saved afterwards.
-  const ended = [...revoked].some(
+  const endedSaved = [...revoked].some(
     (token) =>
       dropped.has(token) &&
       saved !== undefined &&
@@ -318,7 +319,7 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
         ? token === saved
         : issuer.grantOf(token) === issuer.grantOf(saved)),
   );
-  if (ended) broken.push('ended the saved token');
+  if (endedSaved) broken.push(ended);
   const refused = [...dropped].filter((token) => !revoked.has(token));
   const unsent = issuer
     .liveRefreshTokens()
@@ -327,48 +328,54 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
   return { broken, happened };
 }
 
-// Each case runs a range of seeds, so that a shifted read moves what happens to another seed of the
-// range instead of leaving the case passing for nothing, and says what the range must go through.
+// Each case runs schedules 1 to its count, enough that each guard it is for fails several of them: a
+// change to the order of the package's reads and writes moves every schedule, and one of several is
+// not lost that way. It also says what those schedules must go through.
 describe('random schedules over two processes', () => {
-  test.each<[string, 'grant' | 'token', Faults, Happening]>([
+  test.each<[string, 'grant' | 'token', Faults, Happening, number]>([
     [
       'reads that fail, and saves: a failed read sends nothing and is reported',
       'grant',
-      { unreadable: true, fail: true },
+      { unreadable: true, fail: true, lands: true },
       'a read failed',
+      300,
     ],
     [
       'saves that fail, saved or not, with sign-outs',
       'grant',
       { fail: true, lands: true, signOut: true },
       'a renewal went unsaved',
+      50,
     ],
-    // With a reissuing issuer the README's limits stand, so only what it rules out is judged.
+    // With a reissuing issuer the README's limits stand, so what they describe is not judged.
     [
       'a reissued token: one that had left the record is not saved again',
       'token',
       { reissued: true },
       'the first token was issued again after it left the record',
+      200,
     ],
     [
       'a sign-in overtaken while its save returns',
       'grant',
       { overtaken: true },
       'a renewal went unsaved during a sign-in save',
+      200,
     ],
     [
       'a sign-in overtaken while its lost save is read back',
       'grant',
       { overtaken: true, lands: true },
       'a renewal went unsaved during a sign-in save',
+      200,
     ],
-  ])('%s', async (_name, revocationEnds, faults, happening) => {
+  ])('%s', async (_name, revocationEnds, faults, happening, seeds) => {
     const broken: string[] = [];
     let happened = false;
     for (let seed = 1; seed <= seeds; seed += 1) {
       const result = await schedule(seed, revocationEnds, faults);
       const judged = faults.reissued
-        ? result.broken.filter((each) => each === savedAgain)
+        ? result.broken.filter((each) => each !== sent && each !== ended)
         : result.broken;
       broken.push(...judged.map((each) => `seed ${seed}: ${each}`));
       happened ||= result.happened.has(happening);
