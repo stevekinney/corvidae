@@ -2,6 +2,7 @@ import type { WorkflowState, WorkflowTimelineEntry } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
+import { findDisclosure, getDisclosure } from '../../../lib/disclosure.test-support.ts';
 
 import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import { RUN_LOG_CASES, linesOf, logLine } from '../runs/run-log-cases.test-support.ts';
@@ -80,7 +81,7 @@ describe('TimelineTab logs', () => {
   for (const runCase of RUN_LOG_CASES) {
     test(`shows the lines of ${runCase.name} beside the steps they belong to`, async () => {
       const entries = runCase.entries.map((each) => entry(each.step, each.stepIndex));
-      const { container, getByRole } = renderTimeline(entries, linesOf(runCase));
+      const { container } = renderTimeline(entries, linesOf(runCase));
 
       for (const each of runCase.entries) {
         const expected = runCase.byStep.find(([step]) => step === each.step)?.[1] ?? [];
@@ -100,7 +101,7 @@ describe('TimelineTab logs', () => {
       if (runCase.beforeFirst.length === 0) {
         expect(before).toBeNull();
       } else {
-        await fireEvent.click(getByRole('button', { name: /^Logged before the first step/ }));
+        await fireEvent.click(getDisclosure(container, /^Logged before the first step/));
         const lines = [...(before?.querySelectorAll('li') ?? [])].map((item) => item.textContent);
         expect(lines).toEqual(
           runCase.beforeFirst.map((message) => expect.stringContaining(message)),
@@ -111,11 +112,11 @@ describe('TimelineTab logs', () => {
 
   test('keeps the lines before the first step closed until asked for', async () => {
     const entries = [entry(0, 2)];
-    const { findByRole, queryByRole, getByText } = renderTimeline(entries, [
+    const { container, queryByRole, getByText } = renderTimeline(entries, [
       logLine(0, 0, 'early'),
       logLine(1, 2, 'late'),
     ]);
-    const trigger = await findByRole('button', { name: 'Logged before the first step, 1 line' });
+    const trigger = await findDisclosure(container, 'Logged before the first step, 1 line');
     expect(queryByRole('list', { name: 'Log lines from before the first step' })).toBeNull();
     await fireEvent.click(trigger);
     expect(getByText('early')).not.toBeNull();

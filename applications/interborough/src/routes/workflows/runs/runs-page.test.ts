@@ -8,6 +8,7 @@
 import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
+import { queryDisclosure } from '../../../lib/disclosure.test-support.ts';
 
 import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import { TASK_COPY } from '~/src/application/copy/tasks.ts';
@@ -244,9 +245,7 @@ describe('a run’s page', () => {
       expect(without.queryByRole('heading', { level: 1 })?.textContent).toContain('echo'),
     );
     expect(without.queryAllByRole('tab').length).toBe(0);
-    expect(
-      without.queryByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading }),
-    ).not.toBeNull();
+    expect(queryDisclosure(without.container, RUN_DETAIL_COPY.howItRan.heading)).not.toBeNull();
     for (const name of ['Input and output', 'Run details']) {
       // The sections a finished run shows without opening How it ran.
       expect(without.queryByRole('heading', { level: 2, name })).not.toBeNull();

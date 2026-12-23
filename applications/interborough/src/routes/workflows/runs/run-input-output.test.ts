@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { getDisclosure } from '../../../lib/disclosure.test-support.ts';
 
 import type { WorkflowState } from '@lostgradient/weft';
 
@@ -191,7 +192,7 @@ describe('a workflow’s input and output', () => {
       },
     });
 
-    expect(getByRole('button', { name: 'Error details' })).not.toBeNull();
+    expect(getDisclosure(document.body, 'Error details')).not.toBeNull();
   });
 
   test('COR-2533: a failed run only the Bureau holds says why, then what it stored about the failure', async () => {

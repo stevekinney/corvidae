@@ -470,8 +470,9 @@ async function settle(
 
 /** Opens a disclosure unless it is already open, so a reveal holds after a resize too. */
 async function expand(disclosure: Locator): Promise<void> {
-  if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  const details = disclosure.locator('..');
+  if (!(await details.evaluate((node) => node.hasAttribute('open')))) await disclosure.click();
+  await expect(details).toHaveJSProperty('open', true);
 }
 
 /** Types into a picker and chooses the option with that text, as a person does. */
@@ -507,7 +508,12 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   // The test delivery's line opens to the tries, each of which got no answer from the address.
   '/hooks/:hook': async (page) => {
-    await expand(page.getByRole('button', { name: /^Test event/ }).first());
+    await expand(
+      page
+        .locator('summary')
+        .filter({ hasText: /^\s*Test event/ })
+        .first(),
+    );
     await expect(page.getByText('No answer').first()).toBeVisible();
   },
   '/hooks': async (page) => {
@@ -520,7 +526,7 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   // The whole log is closed until asked for; open it so its lines are measured too.
   '/runs/:run (steps and logs)': async (page) => {
     const logs = page.locator('[data-section="logs"]');
-    await expand(logs.getByRole('button', { name: /^Logs/ }));
+    await expand(logs.locator('summary').filter({ hasText: /^Logs/ }));
     await expect(logs.getByText('finished after the last step')).toBeVisible();
     await expect(logs.getByText(/vvvvvvvvvv/)).toBeVisible();
   },

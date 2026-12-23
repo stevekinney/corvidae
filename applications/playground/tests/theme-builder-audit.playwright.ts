@@ -310,16 +310,19 @@ for (const size of [
     await expect(editor.getByTestId('color-authored-text')).toHaveCount(0);
     // One disclosure for the rest, not a header "Details" as well.
     await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
-    const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
-    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('summary').filter({ hasText: /^\s*Details\s*$/ })).toHaveCount(0);
+    const advanced = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
+    await expect(advanced.locator('..')).toHaveJSProperty('open', false);
     await advanced.click();
     await expect(page.getByLabel('Color space')).toBeVisible();
     // Opened once, it stays open for the next color, so a reader of channels is not asked again.
     await selectToken(page, 'Colors', 'accent.text');
-    await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await expect(
+      page
+        .locator('summary')
+        .filter({ hasText: /^\s*Advanced\s*$/ })
+        .locator('..'),
+    ).toHaveJSProperty('open', true);
   });
 }
 
@@ -340,7 +343,10 @@ for (const size of [
     // One disclosure in the sheet: the picker is with the rest in Advanced.
     await expect(page.getByRole('button', { name: 'More ways to set the color' })).toHaveCount(0);
     await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^\s*Advanced\s*$/ })
+      .click();
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
     // Apply stays pinned in view while the picker is, so a picked color can be applied.
     await page.getByTestId('color-picker-region').scrollIntoViewIfNeeded();
@@ -402,7 +408,7 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
 
   // Moving the editor into the phone sheet and back must preserve the open inspector.
   await resizeAndSettle(page, { width: 375, height: 667 });
-  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toBeHidden();
+  await expect(page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ })).toBeHidden();
   await resizeAndSettle(page, DESKTOP);
   for (const name of ['Advanced', ...disclosures]) {
     await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(

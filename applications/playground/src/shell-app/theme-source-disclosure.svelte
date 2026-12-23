@@ -45,6 +45,7 @@
 
 <div class="disclosure" data-testid="source-disclosure">
   <Collapsible
+    lazy
     variant="flat"
     trigger="Where this value comes from"
     {idBase}

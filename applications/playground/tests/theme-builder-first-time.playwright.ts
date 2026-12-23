@@ -143,8 +143,9 @@ test.describe('a first visit', () => {
     const advanced = page.getByTestId('token-advanced');
     await expect(advanced).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
+    await expect(page.locator('summary').filter({ hasText: /^\s*Details\s*$/ })).toHaveCount(0);
     await expect(advanced.getByText('CSS property')).toHaveCount(0);
-    await advanced.getByRole('button', { name: 'Advanced' }).click();
+    await advanced.locator('summary').filter({ hasText: 'Advanced' }).click();
     await expect(advanced.getByText('CSS property')).toBeVisible();
   });
 
@@ -337,7 +338,7 @@ test.describe('a first visit', () => {
     await expect(downloadCss).toBeVisible();
     await expect(downloadCss).toHaveText('Download CSS');
     await expect(dialog.getByTestId('export-portable')).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Other formats' }).click();
+    await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
     await expect(dialog.getByTestId('export-portable')).toBeVisible();
     expect(await offScaleText(dialog)).toEqual([]);
   });

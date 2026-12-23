@@ -29,10 +29,37 @@
     border: none;
     border-radius: var(--cinder-radius-md);
     cursor: pointer;
+    user-select: none;
+    /* A `summary` draws a disclosure triangle of its own; the chevron replaces it. */
+    list-style: none;
 
     transition:
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard),
       color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-collapsible__trigger::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The panel slides where the browser can animate `::details-content`; elsewhere it opens at
+     once. A `lazy` panel slides through Svelte instead. */
+  .cinder-collapsible[data-cinder-animated]::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--cinder-duration-base) var(--cinder-ease-standard),
+      content-visibility var(--cinder-duration-base) allow-discrete;
+  }
+
+  .cinder-collapsible[data-cinder-animated][open]::details-content {
+    block-size: auto;
+    overflow: visible;
+    transition:
+      block-size var(--cinder-duration-base) var(--cinder-ease-standard),
+      content-visibility var(--cinder-duration-base) allow-discrete,
+      overflow 0s var(--cinder-duration-base) allow-discrete;
   }
 
   @media (pointer: coarse) {
@@ -51,6 +78,9 @@
 
   /* State and variant rules select through child combinators, so a Collapsible's own attributes
    * never reach a Collapsible nested in its panel (COR-2634). */
+  /* Unhydrated, only the element's own `open` knows whether it is open, and the server marker is
+     what says nothing has hydrated yet. */
+  .cinder-collapsible[data-cinder-server-open][open] > .cinder-collapsible__trigger,
   .cinder-collapsible[data-cinder-expanded] > .cinder-collapsible__trigger {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
@@ -58,12 +88,12 @@
 
   /* Sticky-hover suppression on touch. */
   @media (hover: hover) {
-    .cinder-collapsible__trigger:hover:not(:disabled) {
+    .cinder-collapsible__trigger:hover:not([aria-disabled='true']) {
       background: var(--cinder-surface-raised-hover);
     }
   }
 
-  .cinder-collapsible__trigger:active:not(:disabled) {
+  .cinder-collapsible__trigger:active:not([aria-disabled='true']) {
     background: var(--cinder-surface-raised-pressed);
   }
 
@@ -79,15 +109,16 @@
     }
   }
 
-  .cinder-collapsible__trigger:disabled {
-    cursor: not-allowed;
+  /* A `summary` has no `disabled`, so it takes no pointer events instead. */
+  .cinder-collapsible__trigger[aria-disabled='true'] {
     color: var(--cinder-text-disabled);
+    pointer-events: none;
   }
 
   /* The label carries the shared `.cinder-_label-text` colour, which beats the colour a disabled
    * trigger sets and left a locked section looking exactly like an open one. The label takes the
    * trigger's colour, so the disabled one always wins. */
-  .cinder-collapsible__trigger:disabled > .cinder-collapsible__label {
+  .cinder-collapsible__trigger[aria-disabled='true'] > .cinder-collapsible__label {
     color: inherit;
   }
 
@@ -121,6 +152,10 @@
     transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  .cinder-collapsible[data-cinder-server-open][open]
+    > .cinder-collapsible__trigger
+    > .cinder-collapsible__chevron
+    > path,
   .cinder-collapsible[data-cinder-expanded]
     > .cinder-collapsible__trigger
     > .cinder-collapsible__chevron
@@ -136,6 +171,10 @@
     transform: rotate(-90deg);
   }
 
+  .cinder-collapsible[data-cinder-chevron='start'][data-cinder-server-open][open]
+    > .cinder-collapsible__trigger
+    > .cinder-collapsible__chevron
+    > path,
   .cinder-collapsible[data-cinder-chevron='start'][data-cinder-expanded]
     > .cinder-collapsible__trigger
     > .cinder-collapsible__chevron
@@ -226,30 +265,31 @@
 
   @media (hover: hover) {
     .cinder-collapsible[data-cinder-variant='flat']
-      > .cinder-collapsible__trigger:hover:not(:disabled) {
+      > .cinder-collapsible__trigger:hover:not([aria-disabled='true']) {
       background: transparent;
     }
 
     .cinder-collapsible[data-cinder-variant='flat']
-      > .cinder-collapsible__trigger:hover:not(:disabled)
+      > .cinder-collapsible__trigger:hover:not([aria-disabled='true'])
       > .cinder-collapsible__chevron {
       color: var(--cinder-text-default);
     }
   }
 
   .cinder-collapsible[data-cinder-variant='flat']
-    > .cinder-collapsible__trigger:active:not(:disabled) {
+    > .cinder-collapsible__trigger:active:not([aria-disabled='true']) {
     background: transparent;
   }
 
   /* The compact trigger keeps its drawn height. Its touch area extends only vertically. */
   @media (any-pointer: coarse) {
-    .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger:not(:disabled) {
+    .cinder-collapsible[data-cinder-variant='flat']
+      > .cinder-collapsible__trigger:not([aria-disabled='true']) {
       position: relative;
     }
 
     .cinder-collapsible[data-cinder-variant='flat']
-      > .cinder-collapsible__trigger:not(:disabled)::before {
+      > .cinder-collapsible__trigger:not([aria-disabled='true'])::before {
       content: '';
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
@@ -281,6 +321,11 @@
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-collapsible__chevron
       > path {
+      transition: none;
+    }
+
+    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
+      .cinder-collapsible[data-cinder-animated]::details-content {
       transition: none;
     }
   }

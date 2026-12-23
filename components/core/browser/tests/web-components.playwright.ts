@@ -289,21 +289,21 @@ test('Cinder upgrades plain HTML with theme, native form, and single-open accord
   await expect(select).toHaveValue('daily');
   await expect(host).toHaveJSProperty('value', 'daily');
 
-  const daily = page.getByRole('button', { name: 'Daily digest' });
-  const instant = page.getByRole('button', { name: 'As they arrive' });
+  const daily = page.locator('summary').filter({ hasText: 'Daily digest' });
+  const instant = page.locator('summary').filter({ hasText: 'As they arrive' });
   const firstPanel = page.getByText('Receive one email with the day’s updates.');
   const secondPanel = page.getByText('Receive an email for each update.');
-  await expect(daily).toHaveAttribute('aria-expanded', 'false');
+  await expect(daily.locator('..')).toHaveJSProperty('open', false);
   await expect(daily).toHaveCSS('border-bottom-left-radius', '0px');
   await expect(firstPanel).toBeHidden();
   await daily.focus();
   await daily.press('Enter');
-  await expect(daily).toHaveAttribute('aria-expanded', 'true');
+  await expect(daily.locator('..')).toHaveJSProperty('open', true);
   await expect(firstPanel).toBeVisible();
   await instant.click();
-  await expect(daily).toHaveAttribute('aria-expanded', 'false');
+  await expect(daily.locator('..')).toHaveJSProperty('open', false);
   await expect(firstPanel).toBeHidden();
-  await expect(instant).toHaveAttribute('aria-expanded', 'true');
+  await expect(instant.locator('..')).toHaveJSProperty('open', true);
   await expect(secondPanel).toBeVisible();
   await expect(instant).toHaveCSS('display', 'flex');
 
@@ -311,8 +311,8 @@ test('Cinder upgrades plain HTML with theme, native form, and single-open accord
     .locator('cinder-accordion')
     .evaluate((element) => element.setAttribute('multiple', ''));
   await daily.click();
-  await expect(daily).toHaveAttribute('aria-expanded', 'true');
-  await expect(instant).toHaveAttribute('aria-expanded', 'true');
+  await expect(daily.locator('..')).toHaveJSProperty('open', true);
+  await expect(instant.locator('..')).toHaveJSProperty('open', true);
   expect(errors).toEqual([]);
 });
 
@@ -320,7 +320,7 @@ test('accordion spacing follows the component width', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 720 });
   await page.goto('/web-components/index.html');
   const accordion = page.locator('cinder-accordion');
-  const trigger = accordion.getByRole('button', { name: 'Daily digest' });
+  const trigger = accordion.locator('summary').filter({ hasText: 'Daily digest' });
   await expect(trigger).toHaveCSS('padding-block-start', '16px');
 
   await accordion.evaluate((element) => element.style.setProperty('inline-size', '20rem'));
@@ -345,7 +345,7 @@ test('edits to authored items preserve the live panel contents', async ({ page }
   await message.click();
   const draft = page.getByRole('textbox', { name: 'Draft' });
   await draft.fill('Keep this text');
-  await page.getByRole('button', { name: 'As they arrive' }).click();
+  await page.locator('summary').filter({ hasText: 'As they arrive' }).click();
   await message.click();
   await expect(draft).toHaveValue('Keep this text');
   await item.evaluate((element) => element.toggleAttribute('disabled', true));
@@ -363,10 +363,9 @@ test('edits to authored items preserve the live panel contents', async ({ page }
   });
   await page.getByRole('button', { name: 'New option' }).click();
   await expect(page.getByText('Added after the accordion mounted.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'As they arrive' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  await expect(
+    page.locator('summary').filter({ hasText: 'As they arrive' }).locator('..'),
+  ).toHaveJSProperty('open', false);
 });
 
 test('authored select options set the reset value and update the native control', async ({

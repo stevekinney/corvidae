@@ -188,7 +188,7 @@
     </section>
   {/if}
 
-  <Collapsible variant="flat" trigger="Colors that follow this one" bind:open={dependentsOpen}>
+  <Collapsible lazy variant="flat" trigger="Colors that follow this one" bind:open={dependentsOpen}>
     <div data-testid="color-dependents">
       {#if dependents === null}
         <p class="muted">Tracing dependents…</p>

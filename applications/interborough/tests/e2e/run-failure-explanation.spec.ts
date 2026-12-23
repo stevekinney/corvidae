@@ -157,10 +157,12 @@ for (const width of [1920, 375]) {
 
       await action.press('Enter');
       const details = page.locator('[data-section="how-it-ran"]');
-      await expect(details.getByRole('button', { name: /^How it ran/ })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
+      await expect(
+        details
+          .locator('summary')
+          .filter({ hasText: /^How it ran/ })
+          .locator('..'),
+      ).toHaveJSProperty('open', true);
       await expectTabOpen(details, 'Steps');
     });
   });

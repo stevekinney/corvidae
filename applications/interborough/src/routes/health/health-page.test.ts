@@ -776,9 +776,7 @@ describe('Advanced', () => {
       }),
     });
     const advanced = await view.findByTestId('advanced-diagnostics');
-    expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
-      'false',
-    );
+    expect((advanced as HTMLDetailsElement).open).toBe(false);
     const attention = await view.findByTestId('needs-attention');
     const action = await within(attention).findByRole('link', { name: 'Open alerts' });
     expect(action.getAttribute('href')).toBe('/health?advanced=alerts');
@@ -786,9 +784,7 @@ describe('Advanced', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/health');
       expect(window.location.search).toBe('?advanced=alerts');
-      expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
-        'true',
-      );
+      expect((advanced as HTMLDetailsElement).open).toBe(true);
     });
     expect(advanced.querySelector('[data-section="metrics"]')).not.toBeNull();
     expect(advanced.querySelector('[data-section="alerts"]')).not.toBeNull();
@@ -806,8 +802,8 @@ describe('Advanced', () => {
     const advanced = await view.findByTestId('advanced-diagnostics');
     expect(advanced.textContent).toContain('Advanced');
     expect(advanced.textContent).toContain('Metrics, alerts and checks');
-    const trigger = advanced.querySelector('button[aria-expanded]');
-    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    const trigger = advanced.querySelector('summary');
+    expect((advanced as HTMLDetailsElement).open).toBe(false);
     expect(view.queryByRole('link', { name: /^Open metrics$/ })).toBeNull();
     // It is the last thing on the page.
     expect(
@@ -823,9 +819,7 @@ describe('Advanced', () => {
     expect(view.getByRole('link', { name: /^Open alerts$/ })).not.toBeNull();
     expect(view.getByRole('link', { name: /^Open system checks$/ })).not.toBeNull();
     const advanced = view.getByTestId('advanced-diagnostics');
-    expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect((advanced as HTMLDetailsElement).open).toBe(true);
     // Checks counts the same problems as Needs attention.
     await waitFor(() =>
       expect(advanced.textContent).toContain('3 need attention, Storage, Schedules, Providers'),

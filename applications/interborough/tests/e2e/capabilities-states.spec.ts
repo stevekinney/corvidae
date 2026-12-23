@@ -497,8 +497,12 @@ for (const width of WIDTHS) {
       await expect(detail.getByTestId('tool-input-schema')).toContainText('The branch to delete.');
       // The schema is one press away under the fields (owner, 2026-12-23).
       await expect(
-        detail.getByTestId('tool-input-schema').getByRole('button', { name: /JSON schema/ }),
-      ).toHaveAttribute('aria-expanded', 'false');
+        detail
+          .getByTestId('tool-input-schema')
+          .locator('summary')
+          .filter({ hasText: /JSON schema/ })
+          .locator('..'),
+      ).toHaveJSProperty('open', false);
       await expect(page.getByTestId('tool-blocked-note')).toHaveText(
         copy.tool.blockedNote('An agent allowed Delete branch'),
       );
@@ -871,8 +875,8 @@ for (const width of [1920, 1280, 768, 375] as const) {
       await expect(field).toContainText('text');
       await expect(field).toContainText('At least 1 character');
       // 2: the schema is under the fields, closed until asked for (owner, 2026-12-23).
-      const source = inputs.getByRole('button', { name: /JSON schema/ });
-      await expect(source).toHaveAttribute('aria-expanded', 'false');
+      const source = inputs.locator('summary').filter({ hasText: /JSON schema/ });
+      await expect(source.locator('..')).toHaveJSProperty('open', false);
       await detail.getByTestId('tool-risk').hover();
       await expect(page.getByRole('tooltip')).toBeVisible();
       // Captured once settled, before the geometry is judged, so a miss still leaves the screens.

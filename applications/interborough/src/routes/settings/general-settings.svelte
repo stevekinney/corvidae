@@ -280,6 +280,7 @@
   {#each sections as section (section.id)}
     {#if section.id === 'advanced'}
       <Collapsible
+        lazy
         trigger={SETTINGS_COPY.general.sections.advanced.title}
         chevron="start"
         variant="flat"

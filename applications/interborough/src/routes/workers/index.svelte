@@ -748,6 +748,7 @@
       {/if}
 
       <Collapsible
+        lazy
         open={advancedOpen}
         onToggle={(next) => (advancedOpen = next)}
         chevron="start"

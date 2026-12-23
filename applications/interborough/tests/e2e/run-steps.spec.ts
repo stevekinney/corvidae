@@ -183,7 +183,7 @@ test('each step shows the log lines placed under it, and the whole log is still 
 
   // The whole log, in the rail: every line the run logged, including the one logged after the last step.
   const logs = page.locator('[data-section="logs"]');
-  await logs.getByRole('button', { name: /^Logs/ }).click();
+  await logs.locator('summary').filter({ hasText: /^Logs/ }).click();
   const lines = logs.getByRole('list', { name: 'Log lines' }).getByRole('listitem');
   await expect(lines).toHaveCount(4);
   await expect(logs.getByText('finished after the last step')).toBeVisible();
@@ -252,7 +252,7 @@ test('a checkpoint opens as a replay with an Alert and no colored edge', async (
   // Checkpoints are in How it ran's Events and logs tab (COR-2424).
   await openHowItRan(page);
   await page.getByRole('tab', { name: 'Events and logs' }).click();
-  await page.getByRole('button', { name: 'Checkpoints' }).click();
+  await page.locator('summary').filter({ hasText: 'Checkpoints' }).click();
   const list = page.locator('.weft-checkpoints-tab__list');
   await expect(list).toBeVisible();
   await list.locator('.weft-checkpoints-tab__row').first().click();
@@ -289,7 +289,11 @@ test('the steps, logs and related runs do not scroll sideways at 375, 768 and 12
     await page.goto(`/runs/${RUN_STEPS_RUN_ID}?step=${String(firstStep.step)}`);
     await openHowItRan(page);
     await expect(page.locator('article[data-step]')).toBeVisible();
-    await page.locator('[data-section="logs"]').getByRole('button', { name: /^Logs/ }).click();
+    await page
+      .locator('[data-section="logs"]')
+      .locator('summary')
+      .filter({ hasText: /^Logs/ })
+      .click();
     await expect(
       page.locator('[data-section="logs"]').getByText('finished after the last step'),
     ).toBeVisible();

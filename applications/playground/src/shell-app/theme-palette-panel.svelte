@@ -349,7 +349,7 @@
   </div>
 
   {#if proposal !== null}
-    <Collapsible variant="flat" trigger="Review each color" data-testid="palette-review">
+    <Collapsible lazy variant="flat" trigger="Review each color" data-testid="palette-review">
       <div class="review">
         <Select
           id="palette-gamut"

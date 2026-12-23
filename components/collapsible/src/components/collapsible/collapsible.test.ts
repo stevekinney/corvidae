@@ -38,12 +38,14 @@ function iconSnippet(label = 'Brand mark') {
   }));
 }
 
-function trigger(container: HTMLElement): HTMLButtonElement {
-  const button = container.querySelector('.cinder-collapsible__trigger');
-  if (!(button instanceof HTMLButtonElement)) {
-    throw new Error('Expected Collapsible trigger button to render.');
-  }
-  return button;
+function trigger(container: HTMLElement): HTMLElement {
+  const summary = container.querySelector<HTMLElement>('summary.cinder-collapsible__trigger');
+  if (summary === null) throw new Error('Expected Collapsible trigger to render.');
+  return summary;
+}
+
+function isOpen(container: HTMLElement): boolean {
+  return container.querySelector('details')?.open === true;
 }
 
 test('expanded trigger clears its bottom radii at the panel seam', async () => {
@@ -99,8 +101,9 @@ test('rounded panel preserves overflow from public children', async () => {
   expect(panelInnerBlock).toContain('border-bottom-right-radius: var(--cinder-radius-md)');
 });
 
+/** The panel a person can see: the one inside an open `<details>`. */
 function panel(container: HTMLElement): HTMLElement | null {
-  return container.querySelector('.cinder-collapsible__panel');
+  return container.querySelector('details[open] > .cinder-collapsible__panel');
 }
 
 function triggerLabel(container: HTMLElement): HTMLElement | null {
@@ -115,13 +118,13 @@ describe('Collapsible (uncontrolled)', () => {
     });
 
     expect(panel(container)).toBeNull();
-    expect(trigger(container).getAttribute('aria-expanded')).toBe('false');
+    expect(isOpen(container)).toBe(false);
 
     await fireEvent.click(trigger(container));
 
     expect(panel(container)).not.toBeNull();
     expect(panel(container)?.textContent).toContain('panel body');
-    expect(trigger(container).getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen(container)).toBe(true);
   });
 
   test('open panel wires aria-controls, region role, and aria-labelledby', async () => {
@@ -140,12 +143,16 @@ describe('Collapsible (uncontrolled)', () => {
   });
 
   test('omits aria-controls while closed so the reference never dangles', async () => {
-    // The panel is removed from the DOM when closed (the {#if} has no Transition
+    // A lazy panel is removed from the DOM when closed (the {#if} has no Transition
     // layer keeping it mounted). aria-controls={open ? panelId : undefined} must
     // therefore drop the attribute entirely when closed — pointing aria-controls
     // at a non-existent id is an invalid ARIA reference. This component is the
     // sole owner of that behavior since the Transition removal (bbb08520, #253).
-    const { container } = render(Collapsible, { trigger: 'Toggle', children: bodySnippet() });
+    const { container } = render(Collapsible, {
+      trigger: 'Toggle',
+      lazy: true,
+      children: bodySnippet(),
+    });
 
     // Closed by default: no panel in the DOM, no aria-controls on the trigger.
     expect(panel(container)).toBeNull();
@@ -189,7 +196,7 @@ describe('Collapsible (uncontrolled)', () => {
     await fireEvent.click(trigger(container)); // open
 
     expect(panel(container)).not.toBeNull();
-    expect(trigger(container).getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen(container)).toBe(true);
   });
 
   test('unmounting an open animated panel owns transition cancellation cleanly', async () => {
@@ -258,7 +265,7 @@ describe('Collapsible (controlled)', () => {
 });
 
 describe('Collapsible disabled', () => {
-  test('disabled trigger is a real disabled button that does not toggle', async () => {
+  test('a disabled trigger is aria-disabled, out of the tab order, and does not toggle', async () => {
     const onToggle = mock(() => {});
     const { container } = render(Collapsible, {
       trigger: 'Toggle',
@@ -268,7 +275,8 @@ describe('Collapsible disabled', () => {
     });
 
     const button = trigger(container);
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('tabindex')).toBe('-1');
 
     await fireEvent.click(button);
 
@@ -349,17 +357,17 @@ describe('Collapsible trigger forms', () => {
 });
 
 describe('Collapsible keyboard semantics', () => {
-  // happy-dom does not synthesize a click from keydown on a native <button>,
-  // so we assert the trigger is a real enabled button — native Enter/Space
+  // happy-dom does not synthesize a click from keydown on a native <summary>,
+  // so we assert the trigger is a real enabled summary — native Enter/Space
   // activation is the browser's responsibility. The keydown fires without error.
-  test('trigger is a native enabled button with correct aria', async () => {
+  test('trigger is a native enabled summary', async () => {
     const { container } = render(Collapsible, { trigger: 'Toggle', children: bodySnippet() });
     const button = trigger(container);
 
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.getAttribute('type')).toBe('button');
-    expect(button.disabled).toBe(false);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.tagName).toBe('SUMMARY');
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(button.hasAttribute('tabindex')).toBe(false);
+    expect(isOpen(container)).toBe(false);
 
     await fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' });
     await fireEvent.keyDown(button, { key: ' ', code: 'Space' });
@@ -499,7 +507,7 @@ describe('Collapsible variant', () => {
     );
     expect(opened.get('transform')).toBe('rotate(0deg)');
     await fireEvent.click(row);
-    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen(start.container)).toBe(true);
   });
 
   test('flat keeps the toggle behavior', async () => {
@@ -509,9 +517,9 @@ describe('Collapsible variant', () => {
       variant: 'flat',
       animated: false,
     });
-    expect(trigger(container).getAttribute('aria-expanded')).toBe('false');
+    expect(isOpen(container)).toBe(false);
     await fireEvent.click(trigger(container));
-    expect(trigger(container).getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen(container)).toBe(true);
   });
 });
 
@@ -520,12 +528,12 @@ describe('Collapsible disabled trigger', () => {
     const css = await Bun.file(new URL('./collapsible.css', import.meta.url)).text();
     const rule = declarationsFor(
       css,
-      '.cinder-collapsible__trigger:disabled > .cinder-collapsible__label',
+      ".cinder-collapsible__trigger[aria-disabled='true'] > .cinder-collapsible__label",
     );
     expect(rule.get('color')).toBe('inherit');
-    expect(declarationsFor(css, '.cinder-collapsible__trigger:disabled').get('color')).toBe(
-      'var(--cinder-text-disabled)',
-    );
+    expect(
+      declarationsFor(css, ".cinder-collapsible__trigger[aria-disabled='true']").get('color'),
+    ).toBe('var(--cinder-text-disabled)');
   });
 });
 

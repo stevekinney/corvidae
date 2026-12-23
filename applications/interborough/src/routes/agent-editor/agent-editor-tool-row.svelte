@@ -51,6 +51,7 @@
     <span class="weft-tool-row__line" data-testid="agent-tool-line">{summary.line}</span>
     {#if summary.expandable}
       <Collapsible
+        lazy
         trigger={copy.toolDisclosure}
         variant="flat"
         class="weft-tool-row__more"

@@ -224,7 +224,7 @@ test('6. exports source, CSS and portable output that match the preview', async 
   expect(css.text).toMatch(/--cinder-duration-moderate:\s*333ms/);
 
   // The complete portable export is blocked with a reason; the subset says what it omits.
-  await dialog.getByRole('button', { name: 'Other formats' }).click();
+  await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
   await expect(dialog.getByTestId('export-portable-blocked')).toContainText('no faithful DTCG');
   const portable = await downloadText(dialog, /^Download .*-light-default\.tokens\.json$/);
   const document = JSON.parse(portable.text) as Record<string, any>;

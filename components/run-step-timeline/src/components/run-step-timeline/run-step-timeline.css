@@ -383,7 +383,7 @@
   @media (hover: hover) {
     .cinder-run-step-timeline__details
       .cinder-collapsible[data-cinder-variant='flat']
-      > .cinder-collapsible__trigger:hover:not(:disabled) {
+      > .cinder-collapsible__trigger:hover:not([aria-disabled='true']) {
       background: var(--cinder-surface-hover);
     }
   }

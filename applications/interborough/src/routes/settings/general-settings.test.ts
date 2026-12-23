@@ -84,10 +84,19 @@ const fieldOf = (container: HTMLElement, key: string) =>
 
 const updates = () => stub?.callsTo('bureau.settings.update') ?? [];
 
+/** The summary of the Advanced disclosure. */
+function advancedTrigger(container: HTMLElement): HTMLElement {
+  const summary = [...container.querySelectorAll('summary')].find(
+    (candidate) => candidate.textContent?.trim() === 'Advanced',
+  );
+  if (summary === undefined) throw new Error('Advanced has no trigger');
+  return summary;
+}
+
 async function openAdvanced(container: HTMLElement): Promise<void> {
-  const disclosure = within(container).getByRole('button', { name: 'Advanced' });
+  const disclosure = advancedTrigger(container);
   await fireEvent.click(disclosure);
-  expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+  expect(disclosure.closest('details')?.open).toBe(true);
 }
 
 /** The text of a row's status line. */
@@ -181,12 +190,12 @@ describe('the page', () => {
     expect(runs).not.toContain('retention.audit');
     expect(runs).not.toContain('decisions.model');
     expect(runs).not.toContain('a2a.push.enabled');
-    const disclosure = view.getByRole('button', { name: 'Advanced' });
-    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+    const disclosure = advancedTrigger(view.container);
+    expect(disclosure.closest('details')?.open).toBe(false);
     expect(row(view.container, 'tools.decide')).toBeNull();
     expect(row(view.container, 'tools.wakeup')).not.toBeNull();
     await fireEvent.click(disclosure);
-    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(disclosure.closest('details')?.open).toBe(true);
     expect(row(view.container, 'tools.decide')).not.toBeNull();
     expect(row(view.container, 'engine.history')).not.toBeNull();
   });
@@ -451,7 +460,7 @@ describe('a save', () => {
       expectedRevision: 8,
     });
     expect(row(view.container, 'tools.wakeup')?.dataset['dirty']).toBe('false');
-    await fireEvent.click(view.getByRole('button', { name: 'Advanced' }));
+    await fireEvent.click(advancedTrigger(view.container));
     expect(row(view.container, 'tools.decide')).toBeNull();
     await openAdvanced(view.container);
     expect(toggleOf(view.container, 'tools.decide').getAttribute('aria-checked')).toBe('false');
@@ -730,7 +739,7 @@ describe('a save', () => {
     const found = row(view.container, 'logs.maximumLinesPerRun');
     await waitFor(() => expect(found?.textContent).toContain(SETTINGS_COPY.couldNotSave));
     expect(fieldOf(view.container, 'logs.maximumLinesPerRun').value).toBe('300');
-    await fireEvent.click(view.getByRole('button', { name: 'Advanced' }));
+    await fireEvent.click(advancedTrigger(view.container));
     expect(row(view.container, 'logs.maximumLinesPerRun')).toBeNull();
     await openAdvanced(view.container);
     expect(fieldOf(view.container, 'logs.maximumLinesPerRun').value).toBe('300');
@@ -941,7 +950,7 @@ describe('the restart banner', () => {
         '2 changes wait for a restart',
       ),
     );
-    await fireEvent.click(view.getByRole('button', { name: 'Advanced' }));
+    await fireEvent.click(advancedTrigger(view.container));
     expect(view.getByTestId('settings-restart-summary').textContent).toContain(
       '2 changes wait for a restart',
     );

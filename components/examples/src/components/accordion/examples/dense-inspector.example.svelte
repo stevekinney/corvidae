@@ -11,13 +11,13 @@
 </script>
 
 <Accordion multiple bind:expandedIds class="dense-inspector">
-  <Accordion.Item id="selection" title="Selection">
+  <Accordion.Item lazy id="selection" title="Selection">
     Current workflow edge, matched transition, and queued activity identifiers.
   </Accordion.Item>
-  <Accordion.Item id="metadata" title="Metadata">
+  <Accordion.Item lazy id="metadata" title="Metadata">
     Retry policy, namespace, task queue, and worker lease timing.
   </Accordion.Item>
-  <Accordion.Item id="payload" title="Payload">
+  <Accordion.Item lazy id="payload" title="Payload">
     Normalized event fields and source artifact references.
   </Accordion.Item>
 </Accordion>

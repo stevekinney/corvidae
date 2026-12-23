@@ -638,6 +638,7 @@
           <div class="cinder-run-step-timeline__details">
             {#each step.details as detail (detail.id)}
               <Collapsible
+                lazy
                 idBase={runStepDetailIdBase(row, detail)}
                 trigger={detail.label}
                 variant="flat"

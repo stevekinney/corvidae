@@ -2006,7 +2006,7 @@ describe('a hook’s delivery log', () => {
 
   async function openLogItem(container: HTMLElement, id: string): Promise<HTMLElement> {
     const item = logItem(container, id);
-    const trigger = item?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const trigger = item?.querySelector('summary');
     if (item === null || item === undefined || trigger === null || trigger === undefined) {
       throw new Error(`No delivery ${id} in the log.`);
     }

@@ -69,7 +69,7 @@ for (const width of [320, 375, 1280]) {
     // Snapshot mode, the route's default, zeroes every transition; this test needs the real one.
     await page.goto(fixtureRoute('collapsible', { snapshot: false }), { waitUntil: 'load' });
     const collapsible = page.getByTestId('collapsible-reference-flat-closed');
-    const trigger = collapsible.getByRole('button', { name: 'Returns', exact: true });
+    const trigger = collapsible.locator('summary').filter({ hasText: /^\s*Returns\s*$/ });
     // Stretched to the viewport's edges, as the issue's page of one Collapsible was: inside the
     // fixture's padding the reach never becomes page overflow.
     await collapsible.evaluate((element: HTMLElement) => {
@@ -104,7 +104,7 @@ for (const width of [320, 375, 1280]) {
         // The easing is not linear: bisect the timeline for the frame that reads 45 degrees.
         // Opening turns away from 0 degrees and closing turns back toward it.
         const duration = Number(turning.effect!.getComputedTiming().duration);
-        const rising = button.getAttribute('aria-expanded') === 'true';
+        const rising = (button.parentElement as HTMLDetailsElement).open;
         let low = 0;
         let high = duration;
         for (let step = 0; step < 30; step += 1) {
@@ -124,10 +124,7 @@ for (const width of [320, 375, 1280]) {
         turning.finish();
         return measured;
       });
-      await expect(trigger).toHaveAttribute(
-        'aria-expanded',
-        direction === 'opening' ? 'true' : 'false',
-      );
+      await expect(trigger.locator('..')).toHaveJSProperty('open', direction === 'opening');
       expect(held, `${direction}: the chevron turns through a transition`).not.toBeNull();
       expect(held, direction).toEqual({ angle: 45, reach: 0, trigger: 0, document: 0 });
     }

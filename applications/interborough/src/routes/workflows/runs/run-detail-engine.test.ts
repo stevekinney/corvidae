@@ -9,6 +9,7 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window, type DetachedWindowAPI } from 'happy-dom';
 import { readFileSync } from 'node:fs';
+import { findDisclosure, isDisclosureOpen } from '../../../lib/disclosure.test-support.ts';
 
 import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
@@ -151,8 +152,8 @@ async function openTab(view: ReturnType<typeof mount>, name: string): Promise<vo
 
 /** Opens How it ran, as a person does, when the page gives it closed. */
 async function openHowItRan(view: ReturnType<typeof mount>): Promise<void> {
-  const trigger = await view.findByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
-  if (trigger.getAttribute('aria-expanded') !== 'true') await fireEvent.click(trigger);
+  const trigger = await findDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
+  if (!isDisclosureOpen(trigger)) await fireEvent.click(trigger);
 }
 
 describe('the Tags row of a run the engine holds (rows 54j, 55d)', () => {
@@ -436,11 +437,11 @@ describe('a run the engine holds', () => {
 
     const view = mount(id);
     await openTab(view, 'Events and logs');
-    const trigger = await view.findByRole('button', { name: 'Events' });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    const trigger = await findDisclosure(view.container, 'Events');
+    expect(isDisclosureOpen(trigger)).toBe(false);
     await fireEvent.click(trigger);
 
-    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
+    await waitFor(() => expect(isDisclosureOpen(trigger)).toBe(true));
     expect(router.search.get('tab')).toBeNull();
   });
 
@@ -716,7 +717,7 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT('events:read'));
     await openTab(view, 'Events and logs');
-    await fireEvent.click(await view.findByRole('button', { name: 'Events' }));
+    await fireEvent.click(await findDisclosure(view.container, 'Events'));
 
     expect(await view.findByText(/Requires events:read/)).not.toBeNull();
     expect(
@@ -734,8 +735,8 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT('queries:read', 'signals:write'));
     await openTab(view, 'Inspector');
-    await fireEvent.click(await view.findByRole('button', { name: 'Ask a question' }));
-    await fireEvent.click(await view.findByRole('button', { name: 'Send a signal' }));
+    await fireEvent.click(await findDisclosure(view.container, 'Ask a question'));
+    await fireEvent.click(await findDisclosure(view.container, 'Send a signal'));
 
     const run = await view.findByRole('button', { name: 'Run' });
     expect(run.hasAttribute('disabled')).toBe(true);
@@ -750,7 +751,7 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT());
     await openTab(view, 'Inspector');
-    await fireEvent.click(await view.findByRole('button', { name: 'Ask a question' }));
+    await fireEvent.click(await findDisclosure(view.container, 'Ask a question'));
     await fireEvent.input(await view.findByLabelText('Query name'), {
       target: { value: 'getTotal' },
     });
@@ -825,7 +826,7 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT());
     await openTab(view, 'Inspector');
-    await fireEvent.click(await view.findByRole('button', { name: 'Send an update' }));
+    await fireEvent.click(await findDisclosure(view.container, 'Send an update'));
 
     expect(await view.findByText('insufficient balance')).not.toBeNull();
     expect(view.getByLabelText('Update name')).not.toBeNull();
@@ -837,7 +838,7 @@ describe('the sections a caller sees', () => {
 
     const view = mount(id, ALL_BUT('updates:write'));
     await openTab(view, 'Inspector');
-    await fireEvent.click(await view.findByRole('button', { name: 'Send an update' }));
+    await fireEvent.click(await findDisclosure(view.container, 'Send an update'));
 
     expect(await view.findByText('insufficient balance')).not.toBeNull();
     expect(view.container.querySelector('[id^="update-name-"]')).toBeNull();
@@ -920,7 +921,7 @@ describe('the lines a run logged', () => {
 
     const view = mount(id);
 
-    await fireEvent.click(await view.findByRole('button', { name: /^Logs, 2 lines/ }));
+    await fireEvent.click(await findDisclosure(view.container, /^Logs, 2 lines/));
     const rail = await view.findByRole('list', { name: 'Log lines' });
     expect(within(rail).getAllByRole('listitem')).toHaveLength(2);
 

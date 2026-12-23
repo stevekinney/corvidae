@@ -146,16 +146,21 @@ test.describe('export and re-import', () => {
     await expect(dialog.getByLabel(/I have read the \d+ items?/)).toHaveCount(0);
     await expect(dialog.getByTestId('export-css-blocked')).toHaveCount(0);
     // Deployment CSS and the source lead; the other formats fold under "Other formats".
-    await dialog.getByRole('button', { name: 'Other formats' }).click();
+    await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
     await expect(dialog.getByTestId('export-tailwind')).toBeVisible();
     await expect(dialog.getByTestId('export-tailwind-blocked')).toHaveCount(0);
     await expect(dialog.getByTestId('export-source')).toContainText('Source file');
     // The CSS and source cards say what each file is for; the format's particulars are in Details.
     await dialog
       .getByTestId('export-source-details')
-      .getByRole('button', { name: 'Details' })
+      .locator('summary')
+      .filter({ hasText: 'Details' })
       .click();
-    await dialog.getByTestId('export-css-details').getByRole('button', { name: 'Details' }).click();
+    await dialog
+      .getByTestId('export-css-details')
+      .locator('summary')
+      .filter({ hasText: 'Details' })
+      .click();
     await expect(dialog.getByTestId('export-source')).toContainText('not a standard DTCG');
     await expect(dialog.getByTestId('export-portable-blocked')).toContainText(
       '4 tokens have no faithful DTCG representation',
@@ -325,7 +330,7 @@ test.describe('clipboard', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openReady(page);
     const dialog = await openExport(page);
-    await dialog.getByRole('button', { name: 'Other formats' }).click();
+    await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
     await dialog.getByRole('button', { name: /^Copy .*\.validation-report\.json$/ }).click();
     await expect(dialog.getByTestId('export-status')).toContainText('Copied');
     // The report is far down the list; its confirmation is still where the person is looking.

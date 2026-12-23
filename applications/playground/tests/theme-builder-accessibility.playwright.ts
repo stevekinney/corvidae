@@ -206,7 +206,7 @@ test.describe('axe on every builder surface and state', () => {
     await select(page, 'Colors', 'accent.solid');
     await page.getByRole('button', { name: 'Create palette' }).click();
     await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-    await page.getByRole('button', { name: 'Review each color' }).click();
+    await page.locator('summary').filter({ hasText: 'Review each color' }).click();
     await expect(page.getByTestId('palette-roles-light')).toBeVisible();
     await clean(page, 'palette proposal');
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();

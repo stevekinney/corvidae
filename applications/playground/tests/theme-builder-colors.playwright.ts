@@ -194,7 +194,10 @@ test.describe('on a phone', () => {
       .toBe(true);
     // The half-height sheet folds the picker away, which once pushed Apply out of view.
     await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await page
+      .locator('summary')
+      .filter({ hasText: /^\s*Advanced\s*$/ })
+      .click();
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
   });
 
@@ -205,14 +208,14 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
     await page.locator(`[data-token-path="accent.solid"]`).click();
     // The sheet's one disclosure: Enter toggles it and never applies the color.
-    const more = page.getByRole('button', { name: 'Advanced', exact: true });
+    const more = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
     await expect(more).toBeVisible();
     await more.focus();
-    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect(more.locator('..')).toHaveJSProperty('open', false);
     await page.keyboard.press('Enter');
-    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(more.locator('..')).toHaveJSProperty('open', true);
     await page.keyboard.press('Enter');
-    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect(more.locator('..')).toHaveJSProperty('open', false);
   });
 
   test('the editor sheet keeps its body and grabber focus outlines inside the panel', async ({
@@ -400,7 +403,7 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await page.getByRole('button', { name: 'Review each color' }).click();
+  await page.locator('summary').filter({ hasText: 'Review each color' }).click();
   // The note on the gamut says what happens to a color in words, with no internal identifier.
   await expect(page.getByTestId('palette-algorithm')).not.toContainText(/grid|\(/);
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();

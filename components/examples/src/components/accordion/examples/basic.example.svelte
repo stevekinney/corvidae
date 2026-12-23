@@ -18,14 +18,14 @@
 </script>
 
 <Accordion bind:expandedIds>
-  <Accordion.Item id={item1Id} title="What is Cinder?">
+  <Accordion.Item lazy id={item1Id} title="What is Cinder?">
     Cinder is a Svelte 5 design system built for composability and accessibility.
   </Accordion.Item>
-  <Accordion.Item id={item2Id} title="How do I install it?">
+  <Accordion.Item lazy id={item2Id} title="How do I install it?">
     Run <code>bun add @lostgradient/cinder</code> and import components from
     <code>@lostgradient/cinder</code> or via subpath imports.
   </Accordion.Item>
-  <Accordion.Item id={item3Id} title="Does it support SSR?">
+  <Accordion.Item lazy id={item3Id} title="Does it support SSR?">
     Yes — every component is SSR-safe and renders meaningful HTML before hydration.
   </Accordion.Item>
 </Accordion>

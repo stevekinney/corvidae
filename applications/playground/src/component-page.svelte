@@ -1505,7 +1505,7 @@
                       {/if}
                     </div>
                     <Accordion class="dx-stage__source" bind:expandedIds={overviewExpandedIds}>
-                      <AccordionItem id={overviewStage.sourceItemId} title="Show code">
+                      <AccordionItem lazy id={overviewStage.sourceItemId} title="Show code">
                         {@render exampleSourcePanel(overviewStage.scenario, overviewStage.title)}
                       </AccordionItem>
                     </Accordion>
@@ -1590,7 +1590,7 @@
                                 class="dx-stage__source"
                                 bind:expandedIds={disclosure.expandedIds}
                               >
-                                <AccordionItem id={`source-${scenario}`} title="Show code">
+                                <AccordionItem lazy id={`source-${scenario}`} title="Show code">
                                   {@render exampleSourcePanel(scenario, title)}
                                 </AccordionItem>
                               </Accordion>
@@ -1828,6 +1828,7 @@
               <!-- -- Raw artifacts (demoted from a primary tab) -- -->
               <section class="dx-section dx-raw">
                 <Collapsible
+                  lazy
                   trigger="Raw artifacts"
                   onToggle={(open) => {
                     if (open) hasOpenedRawArtifacts = true;

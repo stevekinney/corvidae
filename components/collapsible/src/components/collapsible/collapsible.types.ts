@@ -11,15 +11,21 @@ export type CollapsibleChevron = 'start' | 'end';
 export type CollapsibleTriggerState = { open: boolean; disabled: boolean };
 
 export type CollapsibleProps = Omit<
-  HTMLAttributes<HTMLDivElement>,
-  'class' | 'children' | 'ontoggle'
+  HTMLAttributes<HTMLDetailsElement>,
+  'class' | 'children' | 'ontoggle' | 'open'
 > & {
   /** Trigger label: a plain string, or a snippet receiving `{ open, disabled }`. */
   trigger: string | Snippet<[CollapsibleTriggerState]>;
   /** Optional decorative icon rendered inside the disclosure trigger. */
   leadingIcon?: Snippet | undefined;
-  /** Panel content shown when open. */
+  /** Panel content, hidden while closed. */
   children: Snippet;
+  /**
+   * Mounts the panel content only while open and unmounts it after the exit animation. Off by
+   * default, so closed content is in the server HTML and a page that never hydrates can open it.
+   * @default false
+   */
+  lazy?: boolean;
   /**
    * Bindable open state. Without `bind:open`, this seeds local state and can be
    * updated by parent prop changes, while trigger clicks update local state.
@@ -95,6 +101,11 @@ export interface CollapsibleSchemaProps {
    * @default false
    */
   open?: boolean;
+  /**
+   * Mounts the panel content only while open and unmounts it after the exit animation.
+   * @default false
+   */
+  lazy?: boolean;
   /**
    * When true, the trigger cannot be toggled.
    * @default false

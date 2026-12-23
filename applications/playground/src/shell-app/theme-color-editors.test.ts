@@ -129,7 +129,10 @@ async function open(
 
 const byId = <T extends HTMLElement>(id: string) => target.querySelector<T>(`[id="${id}"]`);
 const button = (label: string) =>
-  [...target.querySelectorAll('button')].find((node) => node.textContent?.trim() === label);
+  // A button, or the `summary` of a disclosure.
+  [...target.querySelectorAll<HTMLButtonElement>('button, summary')].find(
+    (node) => node.textContent?.trim() === label,
+  );
 const text = (testId: string) =>
   target.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim();
 

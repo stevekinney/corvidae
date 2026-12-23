@@ -18,6 +18,8 @@
     children,
   }: AccordionProps = $props();
 
+  const instanceId = $props.id();
+
   // Multi-mode delegates to the shared collection helper; single-mode keeps the
   // "open one at a time" invariant local. Both update `expandedIds` in place so
   // the bindable parent prop sees the change.
@@ -42,6 +44,11 @@
     },
     get expandedIds() {
       return expandedIds;
+    },
+    // A caller may seed two ids into a single-open accordion. A shared name would make the browser
+    // close one of them, so the group has a name only while at most one is open.
+    get groupName() {
+      return !multiple && expandedIds.length <= 1 ? `${instanceId}-group` : undefined;
     },
     toggle,
   });

@@ -284,6 +284,7 @@ import './{artifact.files[0].filename}';</code
               {/if}
             {/if}
             <Collapsible
+              lazy
               variant="flat"
               trigger="Details"
               data-testid={`export-${artifact.kind}-details`}
@@ -348,7 +349,7 @@ import './{artifact.files[0].filename}';</code
         {/each}
       </ul>
       {#if others.length > 0}
-        <Collapsible variant="flat" trigger="Other formats" data-testid="export-other-formats">
+        <Collapsible lazy variant="flat" trigger="Other formats" data-testid="export-other-formats">
           {#snippet children()}
             <ul class="export__list" aria-label="Other export formats">
               {#each others as artifact (artifact.kind)}
