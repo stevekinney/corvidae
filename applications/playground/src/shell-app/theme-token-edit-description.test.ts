@@ -21,5 +21,6 @@ describe('a token description shows its first sentence', () => {
 test('a refused commit names another token after the reason, never first', () => {
   expect(refusalMessage({ message: 'Too small.', path: 'a.b' }, 'a.b')).toBe('Too small.');
   expect(refusalMessage({ message: 'Too small.' }, 'a.b')).toBe('Too small.');
+  expect(refusalMessage({ message: 'Too small.', path: null }, 'a.b')).toBe('Too small.');
   expect(refusalMessage({ message: 'Too small.', path: 'c.d' }, 'a.b')).toBe('Too small. (c.d)');
 });

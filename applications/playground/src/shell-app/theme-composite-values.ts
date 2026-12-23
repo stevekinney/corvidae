@@ -464,9 +464,9 @@ export function shadowCss(value: JsonValue): string | null {
     const color = readDtcgColor(layer['color']);
     const lengths = ['offsetX', 'offsetY', 'blur', 'spread'].map((key) => {
       const length = layer[key];
-      return isRecord(length) && typeof length['value'] === 'number'
-        ? `${length['value']}${String(length['unit'])}`
-        : null;
+      if (!isRecord(length)) return null;
+      const { value: amount, unit } = length;
+      return typeof amount === 'number' && typeof unit === 'string' ? `${amount}${unit}` : null;
     });
     if (color === null || lengths.includes(null)) return null;
     const inset = layer['inset'] === true ? 'inset ' : '';

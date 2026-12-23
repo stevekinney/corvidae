@@ -19,5 +19,6 @@ test('a shadow value is drawn layer by layer', () => {
 
 test('a shadow with a linked part is not drawn', () => {
   expect(shadowCss([{ ...layer, offsetX: '{fx.a}' }])).toBeNull();
+  expect(shadowCss([{ ...layer, offsetX: { value: 1 } }])).toBeNull();
   expect(shadowCss([])).toBeNull();
 });

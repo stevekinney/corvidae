@@ -377,7 +377,7 @@ export function validateParentMessage(
   if (restores !== undefined && restores !== true) {
     return reject('malformed-message', 'restores must be true or absent');
   }
-  const restoring = restores === true ? { restores } : {};
+  const restoring = restores === true ? { restores: true as const } : {};
   if (fonts === undefined) {
     return {
       status: 'accepted',

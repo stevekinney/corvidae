@@ -471,10 +471,9 @@ export function buildEdit(
  * the one at fault it is named after the reason.
  */
 export function refusalMessage(
-  outcome: { message: string; path?: string | undefined },
+  outcome: { message: string; path?: string | null | undefined },
   own: string,
 ): string {
-  return outcome.path === undefined || outcome.path === own
-    ? outcome.message
-    : `${outcome.message} (${outcome.path})`;
+  const { message, path } = outcome;
+  return path === undefined || path === null || path === own ? message : `${message} (${path})`;
 }
