@@ -120,7 +120,7 @@ test.describe('/hooks: the hooks list states', () => {
       'Refund audit',
     ]);
     await expect(rows.nth(0)).toContainText(
-      'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+      'When a run fails, send a webhook to events.pagerduty.com',
     );
     // The hook that is off says Off once, on its switch, says no time, and keeps its switch off.
     const refund = rows.nth(4);
@@ -513,7 +513,7 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
-          `When a review is approved, send a webhook to ${width < 640 ? 'audit.example.com' : 'https://audit.example.com/refunds'}, only for Tool runner`,
+          `When a review is approved, send a webhook to audit.example.com only for Tool runner`,
         );
         // A phone says the time beside the status, not on the name's line.
         await expect(
@@ -560,7 +560,7 @@ test.describe('/hooks: the hooks list states', () => {
     }
   }
 
-  test('/hooks and /hooks/:hook show a long webhook address by its host on a phone, whole in its tooltip, and the full value in the editor', async ({
+  test('/hooks and /hooks/:hook show a long webhook address by its host, whole in its tooltip, and the full value in the editor', async ({
     page,
   }) => {
     const token = 't'.repeat(300);
@@ -574,7 +574,7 @@ test.describe('/hooks: the hooks list states', () => {
     await answerList(page, [hook]);
     await answerHook(page, hook);
 
-    for (const width of [320, 375] as const) {
+    for (const width of [320, 375, 1280] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/hooks');
       const row = page.locator('main li[data-hook="hook-long"]');

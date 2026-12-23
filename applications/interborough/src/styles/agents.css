@@ -104,14 +104,13 @@
 /* The count and, for a built-in agent, "Built in" after it. */
 .ib-agent-row__count {
   flex: none;
-  /* One width for every row's count, so each row's count starts on the same left edge whatever it
-   * says ("4 chats", "12 chats", "Built in"). */
+  /* One width for every row's count, so the counts share a start edge and where each agent comes
+   * from shares an end edge, whatever they say ("4 chats", "No chats yet", "Built in"). */
+  display: flex;
+  gap: var(--cinder-space-2-5);
+  justify-content: space-between;
   inline-size: 18ch;
   white-space: nowrap;
-}
-
-.ib-agent-row__origin {
-  margin-inline-start: var(--cinder-space-2-5);
 }
 
 .ib-agent-row__title {

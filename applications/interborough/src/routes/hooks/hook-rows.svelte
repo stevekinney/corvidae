@@ -5,7 +5,7 @@
    * as a sentence on line two ("When a run fails, send a webhook to events.pagerduty.com"), with an
    * On switch at the far right. A hook that is off leads with Off and says no time, and moves its
    * last delivery to line two, so the status column never reads it as healthy. A phone says the time
-   * beside the word it belongs to ("Delivered Oct 30"), and only the host of a webhook's address. A hook whose last
+   * beside the word it belongs to ("Delivered Oct 30"). A webhook's address is said by its host alone. A hook whose last
    * delivery failed comes first, so what needs looking at is at the top. The whole row is the link to
    * the hook's own page, where its deliveries are.
    *
@@ -147,7 +147,7 @@
       {@const word = standing.word}
       {@const withdrawn = hook.declaredBy?.withdrawn === true}
       {@const delivered = hookTime(hook, now)}
-      {@const text = hookRowText(hook, now, phoneViewport.current ? 'host' : 'path', titleOf)}
+      {@const text = hookRowText(hook, now, 'host', titleOf)}
       {@const whole = hookRowText(hook, now, 'full', titleOf)}
       <!-- A hook that is off says Off once, on its switch, so it passes no status; the last delivery
            stays on line two. -->
@@ -197,7 +197,7 @@
               {...{ 'data-changes': true }}
               id={`hook-${hook.id}-on`}
               label={hook.enabled ? HOOKS_COPY.row.on : HOOKS_COPY.row.off}
-              nameDetail={hookRowSentence(hook, 'path', titleOf)}
+              nameDetail={hookRowSentence(hook, 'host', titleOf)}
               mutating
               checked={hook.enabled}
               disabled={switching.isPending || withdrawn}

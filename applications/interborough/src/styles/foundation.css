@@ -770,8 +770,9 @@
     max-inline-size: none;
     /* The rows and the footer run to the sheet's own edges, so their tint is no box inside it and
        their words start under the sheet's title. This element scrolls, so the margin is its own:
-       it would cut one its content had. */
+       it would cut one its content had. The footer's tint ends the sheet, so nothing shows under it. */
     margin-inline: calc(-1 * var(--cinder-space-5));
+    margin-block-end: calc(-1 * var(--cinder-space-4));
   }
 
   .weft-notification-popover[data-cinder-sheet='drawer']

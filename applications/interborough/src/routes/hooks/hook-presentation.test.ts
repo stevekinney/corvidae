@@ -494,15 +494,13 @@ describe('an event as a clause of a row’s sentence', () => {
 });
 
 describe('a hook as a row of the list', () => {
-  test('shows a webhook destination while redacting its query values, and keeps the whole address for the tooltip', () => {
+  test('says a webhook by its host alone, as a path or a query can hold a secret, and keeps the whole address for the tooltip', () => {
     const webhook = listed({
       action: { type: 'webhook', url: 'https://events.pagerduty.com/v2/q?token=secret&attempt=3' },
     });
     expect(hookRowSentence(webhook)).toBe(
-      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=…&attempt=…',
+      'When a review is waiting, send a webhook to events.pagerduty.com',
     );
-    // A phone names the host alone: a path breaks over two lines there.
-    expect(hookRowSentence(webhook, 'host')).toMatch(/send a webhook to [^/]+$/);
     expect(hookRowSentence(webhook, 'full')).toBe(
       'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=secret&attempt=3',
     );
@@ -553,7 +551,7 @@ describe('a hook as a row of the list', () => {
     expect(text).toEqual({
       title: 'Refund audit',
       facts: [
-        'When a review is waiting, send a webhook to https://audit.example.com/refunds',
+        'When a review is waiting, send a webhook to audit.example.com',
         'only for Tool runner',
       ],
     });
@@ -583,7 +581,7 @@ describe('a hook as a row of the list', () => {
       lastDelivery: summary({ updatedAt: 5 }),
     });
     expect(hookRowText(off, 5).facts).toEqual([
-      'When a review is waiting, send a webhook to https://example.com/a',
+      'When a review is waiting, send a webhook to example.com',
       'only for Tool runner',
       `last delivery ${activityTime(5, 5)}`,
     ]);
@@ -607,7 +605,7 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
     error: null,
   };
   const named = { name: 'Refund audit' };
-  const sentence = 'When a review is waiting, send a webhook to https://example.com/a';
+  const sentence = 'When a review is waiting, send a webhook to example.com';
 
   test('names the next try in the app’s wording, ahead of the sentence', () => {
     const retrying = listed({

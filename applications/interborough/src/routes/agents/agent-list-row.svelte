@@ -100,11 +100,9 @@
         <span class="ib-agent-row__count">
           <span data-testid="agent-chat-count">{count}</span>
           {#if row.codex}
-            <span class="ib-agent-row__origin">Codex</span>
+            <span>Codex</span>
           {:else if row.builtIn}
-            <span class="ib-agent-row__origin" data-testid="agent-built-in"
-              >{AGENTS_COPY.row.builtIn}</span
-            >
+            <span data-testid="agent-built-in">{AGENTS_COPY.row.builtIn}</span>
           {/if}
         </span>
       {:else if row.codex}

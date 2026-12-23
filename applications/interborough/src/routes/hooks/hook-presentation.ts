@@ -430,7 +430,8 @@ export function hookMatches(
   if (terms.length === 0) return true;
   const haystack = [
     hookSentence(hook, titleOf),
-    hookRowSentence(hook, 'path', titleOf),
+    // The whole address, so a hook is still found by a path its row does not draw.
+    hookRowSentence(hook, 'full', titleOf),
     hook.name ?? '',
     ...hook.events,
   ]
@@ -559,23 +560,6 @@ export function webhookHost(url: string): string {
   }
 }
 
-/**
- * The address a webhook row can show safely: its destination and query keys identify where it goes,
- * while query values stay in the editor and the row tooltip. A malformed address stays visible so
- * the person can correct it.
- */
-function webhookRowAddress(url: string): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.host === '') return url;
-    const query = [...parsed.searchParams.keys()];
-    const suffix = query.length === 0 ? '' : `?${query.map((key) => `${key}=…`).join('&')}`;
-    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${suffix}`;
-  } catch {
-    return url;
-  }
-}
-
 /** The part of a hook a list row's sentence reads. */
 type RowHook = {
   readonly events: readonly string[];
@@ -589,23 +573,17 @@ function subjectName(id: string): string {
 }
 
 /**
- * How much of a webhook's address a row says: all of it (the tooltip), its path with the query
- * values redacted (a wide row), or its host alone (a phone, where a path breaks over two lines).
+ * How much of a webhook's address a row says: all of it (the tooltip), or its host alone (the row
+ * itself). A service can put its secret in the path, as Slack does, so a list never draws the path.
  */
-export type RowAddress = 'full' | 'path' | 'host';
+export type RowAddress = 'full' | 'host';
 
 /** What a row's action says. */
 function rowActionPhrase(action: Hook['action'], address: RowAddress): string {
   const row = HOOKS_COPY.row;
   switch (action.type) {
     case 'webhook':
-      return row.webhook(
-        address === 'full'
-          ? action.url
-          : address === 'host'
-            ? webhookHost(action.url)
-            : webhookRowAddress(action.url),
-      );
+      return row.webhook(address === 'full' ? action.url : webhookHost(action.url));
     case 'start-workflow':
       return row.startWorkflow(subjectName(action.workflowId));
     case 'notify':
@@ -617,12 +595,12 @@ function rowActionPhrase(action: Hook['action'], address: RowAddress): string {
 
 /**
  * A hook as the sentence on line two of its list row: `When a run fails, send a webhook to
- * https://events.pagerduty.com/v2/enqueue?token=…`. A hook limited to a workflow reads it inside the sentence (`When a run
+ * events.pagerduty.com`. A hook limited to a workflow reads it inside the sentence (`When a run
  * finishes in Triage inbox, notify me`). `address` says how much of a webhook's address it names.
  */
 export function hookRowSentence(
   hook: RowHook,
-  address: RowAddress = 'path',
+  address: RowAddress = 'host',
   titleOf: PluginTitleOf = pluginWords,
 ): string {
   const workflow =
@@ -670,7 +648,7 @@ export function hookRowText(
     readonly problems?: ListedHook['problems'];
   },
   now: number,
-  address: RowAddress = 'path',
+  address: RowAddress = 'host',
   titleOf: PluginTitleOf = pluginWords,
 ): HookRowText {
   const sentence = hookRowSentence(hook, address, titleOf);

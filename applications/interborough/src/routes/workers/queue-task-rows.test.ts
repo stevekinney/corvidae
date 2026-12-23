@@ -46,7 +46,7 @@ describe('queueTaskRows', () => {
       new Set(),
       NOW,
     );
-    expect(row?.line).toBe('Failed after 1 try, The Slack channel #releases no longer exists.');
+    expect(row?.line).toBe('Failed after 1 try: The Slack channel #releases no longer exists.');
   });
 
   test('a failed task with no recorded cause says its result could not be saved', () => {

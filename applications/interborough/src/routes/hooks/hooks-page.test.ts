@@ -403,13 +403,13 @@ describe('the hooks list', () => {
     expect(broken.getByRole('link', { name: 'Page the team' })).not.toBeNull();
     // A delivery that gave up adds its tries on line two, with no next try; line one says Gave up (row 84j).
     expect(lineTwo(view.container, 'broken')).toBe(
-      'After 1 try When a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
+      'After 1 try When a review is waiting or a schedule misses a run, send a webhook to example.com',
     );
     expect(broken.queryByText('review.requested', { exact: true })).toBeNull();
     // A hook with no name is titled by its sentence.
     expect(
       within(row(view.container, 'quiet')!).getByRole('link', {
-        name: 'When a review is waiting, send a webhook to https://example.com/quiet',
+        name: 'When a review is waiting, send a webhook to example.com',
       }),
     ).not.toBeNull();
     expect(within(row(view.container, 'quiet')!).getByText('Delivered')).not.toBeNull();
@@ -434,10 +434,10 @@ describe('the hooks list', () => {
 
     await waitFor(() => expect(lineTwo(view.container, 'waiting')).toStartWith('Next try'));
     expect(lineTwo(view.container, 'waiting')).toBe(
-      'Next try in 4 minutes When a review is waiting, send a webhook to https://example.com/waiting',
+      'Next try in 4 minutes When a review is waiting, send a webhook to example.com',
     );
     expect(lineTwo(view.container, 'done')).toBe(
-      'When a review is waiting, send a webhook to https://example.com/done',
+      'When a review is waiting, send a webhook to example.com',
     );
   });
 
@@ -486,7 +486,7 @@ describe('the hooks list', () => {
     await waitFor(() => expect(row(view.container, 'alpha')).not.toBeNull());
     const toggle = within(row(view.container, 'alpha')!).getByRole('switch');
     expect(toggle.getAttribute('aria-label')).toBe(
-      `${HOOKS_COPY.row.on}, When a review is waiting, send a webhook to https://example.com/alpha`,
+      `${HOOKS_COPY.row.on}, When a review is waiting, send a webhook to example.com`,
     );
     expect(within(row(view.container, 'alpha')!).getByText(HOOKS_COPY.row.on)).not.toBeNull();
   });
@@ -516,26 +516,25 @@ describe('the hooks list', () => {
     ]);
 
     await waitFor(() => expect(rowIds(view.container).length).toBe(4));
-    const sentenceOf = (id: string): string =>
-      `When a review is waiting, send a webhook to https://example.com/${id}`;
+    const sentence = 'When a review is waiting, send a webhook to example.com';
     // These hooks have no name, so each is titled by its sentence and line two says only what else
     // limits it: a hook for everything has no line two, a workflow reads inside the sentence (the
     // title), and any other subject follows as line two. Each row is the link to its hook.
     expect(lineTwo(view.container, 'everyone')).toBeUndefined();
     expect(
-      within(row(view.container, 'everyone')!).getByRole('link', { name: sentenceOf('everyone') }),
+      within(row(view.container, 'everyone')!).getByRole('link', { name: sentence }),
     ).not.toBeNull();
     expect(lineTwo(view.container, 'nightly')).toBeUndefined();
     expect(
       within(row(view.container, 'nightly')!).getByRole('link', {
-        name: 'When a review is waiting in Nightly, send a webhook to https://example.com/nightly',
+        name: 'When a review is waiting in Nightly, send a webhook to example.com',
       }),
     ).not.toBeNull();
     expect(lineTwo(view.container, 'scoped')).toBe('Only for Researcher');
     expect(lineTwo(view.container, 'future')).toBe('Only for Blue');
     expect(
       within(row(view.container, 'scoped')!)
-        .getByRole('link', { name: sentenceOf('scoped') })
+        .getByRole('link', { name: sentence })
         .getAttribute('href'),
     ).toBe('/hooks/scoped');
   });
