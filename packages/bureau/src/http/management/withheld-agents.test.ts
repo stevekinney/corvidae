@@ -118,7 +118,7 @@ const INPUTS: Readonly<Record<string, (agent: string) => object>> = {
 const REFUSED_BEFORE_LOOKUP: ReadonlySet<string> = new Set(['bureau.agents.definitions.duplicate']);
 
 const registry = composeBureauOperations().flatMap((operation) => {
-  const schema = z.toJSONSchema(operation.inputSchema as z.ZodType, {
+  const schema = z.toJSONSchema(operation.inputSchema, {
     unrepresentable: 'any',
     io: 'input',
   }) as Schema;
@@ -156,7 +156,7 @@ describe('an agent on a withheld model', () => {
       if (!REFUSED_BEFORE_LOOKUP.has(operation.name)) {
         expect(answers[0], `${operation.name} ${withheld}`).not.toContain('-32602');
       }
-      expect(answers[0], `${operation.name} ${withheld}`).toBe(answers[1]!);
+      expect(answers[0], `${operation.name} ${withheld}`).toBe(answers[1]);
     }
   });
 
@@ -189,7 +189,7 @@ describe('an agent on a withheld model', () => {
     ['GET', '/a2a/:agent/.well-known/agent-card.json'],
     ['POST', '/a2a/:agent'],
   ])('%s %s answers as for an agent on an unknown model', async (method, path) => {
-    const handler = (await serving()).handler;
+    const { handler } = await serving();
     for (const [withheld, unknown] of PAIRS) {
       const answers: string[] = [];
       for (const agent of [withheld, unknown]) {
@@ -204,7 +204,7 @@ describe('an agent on a withheld model', () => {
         answers.push(comparable(`${response.status} ${await response.text()}`));
       }
       // The parents run on a model everyone has: only a withheld child takes their card away.
-      expect(answers[0], withheld).toBe(answers[1]!);
+      expect(answers[0], withheld).toBe(answers[1]);
     }
   });
 

@@ -210,14 +210,18 @@ describe('a handler that withholds rows from its caller', () => {
       );
       return (await response.json()) as { result: { outcome: string; conflict?: object } };
     };
+    const outcomeOf = async (...command: Parameters<typeof steer>) => {
+      const { result } = await steer(...command);
+      return result.outcome;
+    };
 
     // Admitted with the grant, then retried without it.
-    expect((await steer('had', OPUS_5_5.model)).result.outcome).toBe('accepted');
+    expect(await outcomeOf('had', OPUS_5_5.model)).toBe('accepted');
     access.granted = false;
-    expect((await steer('had', OPUS_5_5.model)).result.outcome).toBe('replayed');
+    expect(await outcomeOf('had', OPUS_5_5.model)).toBe('replayed');
     // A request that really is another one still conflicts.
-    expect((await steer('had', openai.model, openai.provider)).result.outcome).toBe('conflict');
-    expect((await steer('had', OPUS_5.model)).result.outcome).toBe('conflict');
+    expect(await outcomeOf('had', openai.model, openai.provider)).toBe('conflict');
+    expect(await outcomeOf('had', OPUS_5.model)).toBe('conflict');
 
     // Refused without the grant, then retried with it.
     const refused = await steer('lacked', OPUS_5.model);

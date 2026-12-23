@@ -39,9 +39,9 @@ export interface WithheldAgentsHost {
 type Withheld = ReadonlyMap<string, AgentFileProblem | undefined>;
 
 /** `value` with every withheld agent name under an agent key made one no agent has. */
-function unfound(value: unknown, withheld: Withheld, named = false): unknown {
-  if (typeof value === 'string') return named && withheld.has(value) ? value + UNFOUND : value;
-  if (Array.isArray(value)) return value.map((item) => unfound(item, withheld, named));
+function unfound(value: unknown, withheld: Withheld, namesAgent = false): unknown {
+  if (typeof value === 'string') return namesAgent && withheld.has(value) ? value + UNFOUND : value;
+  if (Array.isArray(value)) return value.map((item) => unfound(item, withheld, namesAgent));
   if (!isRecord(value)) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [key, unfound(item, withheld, AGENT_KEYS.has(key))]),

@@ -21,7 +21,7 @@ import type { BureauWorkspaceHost } from './workspace-principal.ts';
  */
 
 import type { RuntimeServices } from '@lostgradient/lifecycle';
-import type { OperationHandlerMount } from '@lostgradient/backchannel';
+import type { OperationHandlerMount, Principal } from '@lostgradient/backchannel';
 import {
   type A2AHandler,
   type A2ASecurityDeclaration,
@@ -46,7 +46,6 @@ import {
 import type { A2APushCheckpoints } from './a2a-push-checkpoint.ts';
 import type { A2APushDelivery, A2APushProjector } from './a2a-push-projector.ts';
 import type { A2ATaskRecords } from './a2a-task-record.ts';
-import type { Principal } from '@lostgradient/backchannel';
 import { ownerOfPrincipal } from './owner-predicate.ts';
 
 /** The path prefix every agent's A2A interface lives under. */
@@ -317,9 +316,8 @@ export function createBureauA2AMount(options: BureauA2AMountOptions): OperationH
       const agentName = agentOf(pathname);
       if (agentName === undefined) return notFound();
       await options.optedIn.ready;
-      if ((await options.withheldFrom?.(context.principal))?.has(agentName) === true) {
-        return notFound();
-      }
+      const withheld = await options.withheldFrom?.(context.principal);
+      if (withheld?.has(agentName) === true) return notFound();
       const optedIn = options.optedIn.includes(agentName);
       // An opted-out agent's tombstone serves its remaining tasks, never its card.
       if (!optedIn && (PUBLIC_ROUTE.test(pathname) || !(await options.hasTasks(agentName)))) {
