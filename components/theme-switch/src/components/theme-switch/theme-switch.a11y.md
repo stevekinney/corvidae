@@ -23,6 +23,10 @@ A `disabled` switch disables all three buttons and removes the group from the ta
 
 The icons are decorative (`aria-hidden`); each position's accessible name comes from its `aria-label`, which is also its tooltip. The selected state is `aria-checked`, and the track color is never the only cue: the raised thumb marks the selected position, and in forced-colors mode it is drawn with `Highlight` so the selection still shows. The sky and night tracks keep their own lightness in light and dark themes, and the icons on them use fixed contrast ramps so they stay readable on either.
 
+`aria-invalid` marks the radiogroup, and `aria-describedby` ties it to the message that explains the problem. The message is the caller's to show, because the danger edge alone would tell it by color. Inside a `FormField` or `SettingRow` with an `error`, the switch takes both from the field.
+
+The track's edge clears 3:1 against the page, and the selected thumb's edge clears 3:1 against the track, in light and dark.
+
 With a coarse pointer each position grows to a 44px target.
 
 ## Verification

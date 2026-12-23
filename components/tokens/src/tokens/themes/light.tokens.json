@@ -774,13 +774,21 @@
       "border": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.84, 0.05, 235]
+          "components": [0.62, 0.1, 235]
         }
       },
       "thumb": {
         "$value": {
           "colorSpace": "oklch",
           "components": [1, 0, 255]
+        }
+      }
+    },
+    "night": {
+      "border": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.38, 0.05, 265]
         }
       }
     }

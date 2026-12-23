@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `ThemeSwitch` accepts `aria-invalid` and `aria-describedby`, and takes both from a surrounding `FormField` or `SettingRow` with an `error`, so it can show and announce that a choice wasn't saved. An invalid switch draws the danger edge.
+- The edge of the `ThemeSwitch` track, and the edge of its selected thumb, clear 3:1 against what is behind them in light and dark. `--cinder-theme-switch-sky-border` is darker in light, and `--cinder-theme-switch-night-border` is lighter in dark.
+- `ThemeSwitch` keeps its own width in a column that stretches its children, such as a narrow `SettingRow`, and on touch screens its track lines up with what is around it instead of sitting 15px in.
 - `EventCalendar` accepts `layout="days"`: `dayCount` days from `startDate`, side by side, and a list in a narrow container. Timed, all-day and `marked` entries look different, an event can name its `kind`, and `toolbar`, `toolbarVisible`, `emptyDaysVisible`, `dayLabel` and `timeLabel` fit it to a page. The month and agenda look as before.
 - `EventCalendar` accepts `timeZone`, which every layout places and times events in, including across a clock change.
 - `ScheduleBuilder` can offer two more repeats, named in `repeatsOptions`: `calendar-interval` counts days or weeks from a start date, and `after-completion` counts them from the last completion. With one option it draws no Repeats field. `timeZoneVisible` hides the zone field. `afterCompletionUnits` and `afterCompletionText` set the units and the words of an after-completion repeat.

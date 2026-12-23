@@ -1823,7 +1823,7 @@
       "border": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.84, 0.05, 235]
+          "components": [0.62, 0.1, 235]
         },
         "$description": "The track's edge while Light is selected.",
         "$extensions": {
@@ -1832,7 +1832,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "light-dark(oklch(84% 0.05 235), oklch(60% 0.1 235))"
+            "cssRecipe": "light-dark(oklch(62% 0.1 235), oklch(60% 0.1 235))"
           }
         }
       },
@@ -1930,7 +1930,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "oklch(38% 0.05 265)"
+            "cssRecipe": "light-dark(oklch(38% 0.05 265), oklch(58% 0.05 265))"
           }
         }
       },
