@@ -47,7 +47,7 @@ on:
         description: Published Markdown dependency version for Cinder, Editor, and Chat.
         type: string
       cinder-version:
-        description: Published Cinder version for Editor and Chat, and the floor of the caret range API Key Settings and Connected Apps name as their Cinder peer.
+        description: Published Cinder version Editor, Chat, API Key Settings and Connected Apps are built against, and the oldest their Cinder peer range accepts.
         type: string
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.
@@ -65,13 +65,13 @@ on:
         description: Published Storage dependency version for Storage Postgres, Storage D1, Storage Cloudflare, Credentials, and MCP (and for a Backchannel MCP dry run).
         type: string
       storage-postgres-version:
-        description: Published Storage Postgres version that MCP names as its exact optional peer (and for a Backchannel MCP dry run).
+        description: Published Storage Postgres version that MCP names as the floor of its optional peer (and for a Backchannel MCP dry run).
         type: string
       credentials-version:
         description: Published Credentials dependency version for Backchannel and API Key Settings (and for a Backchannel Svelte or Backchannel MCP dry run).
         type: string
       backchannel-version:
-        description: Published Backchannel dependency version for Backchannel Svelte, Backchannel MCP, Bureau SDK, API Key Settings, and Connected Apps.
+        description: Published Backchannel dependency version for Backchannel Svelte and Backchannel MCP (equal to their version), Bureau SDK, API Key Settings, and Connected Apps.
         type: string
       backchannel-svelte-version:
         description: Published Backchannel Svelte dependency version for API Key Settings and Connected Apps.
@@ -83,10 +83,10 @@ on:
         description: Published Hoard dependency version for Bungalow (a dry run packs this version of Hoard).
         type: string
       operative-version:
-        description: Published Operative version for Operative provider packages.
+        description: Published Operative version for Operative provider packages, equal to their version.
         type: string
       operative-openai-version:
-        description: Published Operative OpenAI version for Operative OpenRouter.
+        description: Published Operative OpenAI version for Operative OpenRouter, equal to its version.
         type: string
       source-sha:
         description: Full green main SHA or "dispatch" to validate the current tip. Publication defaults to the last green main commit. Dry runs default to the dispatched ref.
