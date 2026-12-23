@@ -20,7 +20,7 @@ A novel interaction model includes a new disclosure or keyboard pattern, enterin
 
 ### Focus management
 
-Not applicable; the link and any action are focusable in document order, and the focus ring wraps the whole row.
+The link and any action are focusable in document order, and the focus ring wraps the whole row. An action with a `key` keeps its button, and focus, while its key stays; when the key goes, the button is removed and focus moves to the row, which is focusable only until focus leaves it, so no other action takes the focused button's place. Without a `key` the position is the key: a button that changes its label in place keeps focus, and a list that changes under it can give that position another action, so key any list that can change. If the last position goes away, focus moves to the row.
 
 ### Keyboard matrix
 
