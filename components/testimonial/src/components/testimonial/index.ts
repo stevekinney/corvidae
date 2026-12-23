@@ -1,4 +1,3 @@
-import './testimonial.css';
 import Testimonial from './testimonial.svelte';
 
 export default Testimonial;

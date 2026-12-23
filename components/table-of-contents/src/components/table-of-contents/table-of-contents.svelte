@@ -8,6 +8,7 @@
   import { TableOfContentsHeadingRegistry } from './table-of-contents-heading-registry.svelte.ts';
   import { TableOfContentsActiveHeadingTracker } from './table-of-contents-active-heading.svelte.ts';
   import type { TableOfContentsItem, TableOfContentsProps } from './table-of-contents.types.ts';
+  import './table-of-contents.css';
 
   type RuntimeProps = TableOfContentsProps & {
     'aria-label'?: unknown;

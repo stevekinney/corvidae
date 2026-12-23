@@ -39,6 +39,7 @@
   import Skeleton from '@lostgradient/skeleton/components/skeleton/skeleton.svelte';
   import Spinner from '@lostgradient/spinner/components/spinner/spinner.svelte';
   import { PHONE_VIEWPORT_BREAKPOINT } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import './combobox.css';
 
   let {
     id,

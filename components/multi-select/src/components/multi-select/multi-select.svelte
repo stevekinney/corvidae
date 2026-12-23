@@ -33,6 +33,7 @@
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { MultiSelectItem, MultiSelectProps } from './multi-select.types.ts';
+  import './multi-select.css';
 
   const CLEAR_LABEL = 'Clear selected items';
 

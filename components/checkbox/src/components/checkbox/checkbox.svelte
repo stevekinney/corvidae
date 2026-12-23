@@ -17,6 +17,7 @@
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
   import { default as FormField } from '@lostgradient/form-field/components/form-field/index.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import './checkbox.css';
 
   let {
     id,

@@ -1,8 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/calendar/components/calendar/calendar.css';
-@import '@lostgradient/grid/components/grid/grid.css';
-@import '@lostgradient/input/components/input/input.css';
-@import '@lostgradient/popover/components/popover/popover.css';
 
 @layer cinder.components {
   @media (any-pointer: coarse) {

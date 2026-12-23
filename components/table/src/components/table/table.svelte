@@ -37,6 +37,13 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
+  import '@lostgradient/checkbox/components/checkbox/checkbox.css';
+  import '../table-body/table-body.css';
+  import '../table-cell/table-cell.css';
+  import '../table-header/table-header.css';
+  import '../table-header-cell/table-header-cell.css';
+  import '../table-row/table-row.css';
+  import './table.css';
 
   const FIT_STACK_BREAKPOINT = '26rem';
 

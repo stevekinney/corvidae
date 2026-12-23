@@ -9,6 +9,7 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   import type { QrCodeProps } from './qr-code.types.ts';
+  import './qr-code.css';
 
   let {
     value,

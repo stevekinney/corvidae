@@ -10,6 +10,8 @@
 <script lang="ts">
   import type { StatisticGroupProps } from './statistic-group.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import '../statistic/statistic.css';
+  import './statistic-group.css';
 
   let {
     columns = 'auto',

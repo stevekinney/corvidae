@@ -42,6 +42,7 @@
     findFocusTargetBeforeNavigationItems,
     getNavigationBarBrandFocusTargets,
   } from './navigation-bar-focus.ts';
+  import './navigation-bar.css';
 
   const COLLAPSIBLE_MAX_WIDTH_REM = 47.99;
   const FALLBACK_ROOT_FONT_SIZE_PX = 16;

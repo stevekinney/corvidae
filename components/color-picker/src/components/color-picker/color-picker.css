@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/color-swatch-picker/components/color-swatch-picker/color-swatch-picker.css';
-@import '@lostgradient/copy-button/components/copy-button/copy-button.css';
 
 @layer cinder.components {
   /* ========================================

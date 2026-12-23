@@ -38,6 +38,7 @@
     resolveCountryList,
   } from './phone-input-formatting.ts';
   import { createPhoneInputState } from './phone-input-state.svelte.ts';
+  import './phone-input.css';
 
   let {
     id,

@@ -31,6 +31,8 @@
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { statusGlyph } from '@lostgradient/foundation/utilities/status-glyph.ts';
   import type { CapabilityGateProps } from './capability-gate.types.ts';
+  import '@lostgradient/spinner/components/spinner/spinner.css';
+  import './capability-gate.css';
 
   const KNOWN_STATES = [
     'supported',

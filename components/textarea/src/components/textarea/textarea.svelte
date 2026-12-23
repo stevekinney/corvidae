@@ -9,6 +9,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { resolveMaximumLength } from '../textarea-count.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
+  import '@lostgradient/form-field/components/form-field/form-field.css';
+  import './textarea.css';
 
   let {
     id,

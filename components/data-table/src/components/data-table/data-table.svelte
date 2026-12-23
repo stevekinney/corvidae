@@ -33,6 +33,7 @@
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { DataListGroup } from '@lostgradient/data-list/components/data-list/data-list.types.ts';
   import type { DataTableColumn, DataTableProps, DataTableRow } from './data-table.types.ts';
+  import './data-table.css';
 
   let {
     columns,

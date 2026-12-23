@@ -8,6 +8,7 @@
   import { getTabsContext } from '../tabs/tabs-context.ts';
   import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './tab-list.css';
 
   let { label, ariaLabelledby, class: className, children, ...rest }: TabListProps = $props();
 

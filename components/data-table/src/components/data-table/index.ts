@@ -1,4 +1,3 @@
-import './data-table.css';
 import DataTable from './data-table.svelte';
 
 export default DataTable;

@@ -11,6 +11,7 @@
   import { handleRovingKeydown } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
 
   import type { ThemeSwitchProps, ThemeSwitchValue } from './theme-switch.types.ts';
+  import './theme-switch.css';
 
   const positions: readonly { value: ThemeSwitchValue; label: string }[] = [
     { value: 'light', label: 'Light' },

@@ -27,6 +27,7 @@
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import { ChevronLeft, ChevronRight } from '@lostgradient/foundation/components/icons/index.ts';
   import { placeEvents, type EventCalendarDayEntry } from './event-calendar-days.ts';
+  import './event-calendar.css';
 
   type EventCalendarCell = {
     iso: string;

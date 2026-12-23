@@ -16,6 +16,7 @@
   } from '../../export/types.ts';
   import type { DiffReviewExportOptions } from '../../export/diff-review-export-types.ts';
   import type { DiffReviewResult } from '../../diff-review-state/index.ts';
+  import './review-editor.css';
 
   let {
     class: customClassName,

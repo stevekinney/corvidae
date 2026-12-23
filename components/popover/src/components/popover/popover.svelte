@@ -33,6 +33,7 @@
     createInheritedPortalStyle,
     findNearestOpenTopLayer,
   } from '@lostgradient/portal/components/portal/portal.utilities.svelte.ts';
+  import './popover.css';
 
   let {
     id: panelIdProp,

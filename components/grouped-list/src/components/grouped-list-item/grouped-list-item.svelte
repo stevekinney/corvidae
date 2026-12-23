@@ -14,6 +14,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListItemAction, GroupedListItemProps } from './grouped-list-item.types.ts';
+  import './grouped-list-item.css';
 
   let {
     title,

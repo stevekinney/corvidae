@@ -6,9 +6,9 @@
  * ```
  *
  * A consumer that imports `@lostgradient/cinder` (Interborough, the playground's bundles) gets each
- * component's CSS through that component's barrel, which runs `import './<name>.css'`. A bundler
- * emits those stylesheets in module evaluation order, so the order of the root barrel's exports is
- * the order of the component rules inside `@layer cinder.components`. `css-fingerprint.ts` only
+ * component's CSS through that component's `.svelte` file, which imports `./<name>.css` last. A
+ * bundler emits those stylesheets in module evaluation order, so a component's rules follow those of
+ * every component it renders inside `@layer cinder.components`. `css-fingerprint.ts` only
  * flattens `@import` chains, so it cannot see this order; this walk can.
  *
  * The walk follows static `import` and `export … from` statements (not `import type`/`export type`,

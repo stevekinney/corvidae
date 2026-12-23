@@ -9,6 +9,8 @@
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import { reserveScrollRoom } from './reserve-scroll-room.ts';
   import type { FormActionsProps } from './form-actions.types.ts';
+  import '@lostgradient/button/components/button/button.css';
+  import './form-actions.css';
 
   let {
     label = 'Form actions',

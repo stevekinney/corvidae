@@ -17,6 +17,7 @@
   } from '@lostgradient/foundation/_internal/collapsible-nesting-context.ts';
 
   import type { CollapsibleProps } from './collapsible.types.ts';
+  import './collapsible.css';
 
   let {
     trigger,

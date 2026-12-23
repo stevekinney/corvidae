@@ -1,4 +1,3 @@
-import './diff-review-comments.css';
 import DiffReviewComments from './diff-review-comments.svelte';
 
 export default DiffReviewComments;

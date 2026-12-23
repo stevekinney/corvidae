@@ -7,6 +7,7 @@
   import { MediaPlayerState } from '../_internal/media-player-state.svelte.ts';
   import MediaControls from '../_internal/media-controls.svelte';
   import type { AudioPlayerProps } from './audio-player.types.ts';
+  import './audio-player.css';
 
   let { src, label, class: customClassName, ...rest }: AudioPlayerProps = $props();
 

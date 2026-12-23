@@ -17,6 +17,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import './autocomplete.css';
 
   let {
     id,

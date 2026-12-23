@@ -5,6 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { WeekScheduleProps } from './week-schedule.types.ts';
+  import './week-schedule.css';
 
   let {
     days,

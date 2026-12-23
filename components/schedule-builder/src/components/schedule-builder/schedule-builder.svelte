@@ -40,6 +40,7 @@
     valueFromDraft,
     type ScheduleDraft,
   } from './schedule-builder.utilities.ts';
+  import './schedule-builder.css';
 
   const DEFAULT_OVERLAP_OPTIONS: readonly SchedulePolicyOption[] = [
     { value: 'skip', label: 'Skip this one' },

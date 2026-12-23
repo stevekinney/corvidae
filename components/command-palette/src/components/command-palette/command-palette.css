@@ -1,9 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-/* CommandItem styles live in their own sidecar. Pull them in here so that
- * importing `cinder/command-palette` brings in CommandItem styles. */
-@import '@lostgradient/command-menu/components/command-item/command-item.css';
-/* The sheet form's Close button. */
-@import '@lostgradient/button/components/button/button.css';
 
 @layer cinder.components {
   /* ========================================
@@ -225,10 +220,6 @@
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
   }
-
-  /* CommandItem styles have been extracted to command-item/command-item.css
-   * so both CommandPalette and CommandMenu can @import them without
-   * duplicating rules. The import is placed outside the @layer block above. */
 
   /* ----------------------------------------
  * Panel enter/exit transition

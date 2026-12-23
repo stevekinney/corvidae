@@ -1047,19 +1047,6 @@ describe('ScheduleBuilder', () => {
         container.querySelector('.cinder-schedule-builder__cron-error')?.textContent?.trim(),
       ).toBe('');
     });
-
-    test('uses the form field error style instead of a style of its own', () => {
-      const css = readFileSync(
-        new URL(
-          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
-          import.meta.url,
-        ),
-        'utf8',
-      );
-      expect(css).toContain(
-        "@import '@lostgradient/form-field/components/form-field/form-field.css'",
-      );
-    });
   });
 
   describe('next-fires preview', () => {

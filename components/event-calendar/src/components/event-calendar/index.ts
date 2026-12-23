@@ -1,4 +1,3 @@
-import './event-calendar.css';
 import EventCalendar from './event-calendar.svelte';
 
 export default EventCalendar;

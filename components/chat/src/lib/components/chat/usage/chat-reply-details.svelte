@@ -20,6 +20,7 @@
     type ChatReplyDetailsProps,
   } from './reply-details.types.ts';
   import { watchGlyph } from '../message/fit-line-labels.ts';
+  import './chat-usage.css';
 
   let {
     content,

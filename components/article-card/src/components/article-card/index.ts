@@ -1,4 +1,3 @@
-import './article-card.css';
 import ArticleCard from './article-card.svelte';
 
 export default ArticleCard;

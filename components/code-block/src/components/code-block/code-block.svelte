@@ -26,6 +26,7 @@
     lineToneClass,
   } from './code-block-lines.ts';
   import type { CodeBlockAnnotation, CodeBlockProps } from './code-block.types.ts';
+  import './code-block.css';
 
   let {
     code,

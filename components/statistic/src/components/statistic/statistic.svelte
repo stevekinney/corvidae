@@ -18,6 +18,7 @@
   import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
+  import './statistic.css';
 
   // $props.id() returns a framework-managed, SSR-stable id unique to this component
   // instance. Pass an explicit `id` prop to control the base when a specific value

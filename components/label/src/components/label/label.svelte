@@ -6,6 +6,7 @@
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type { LabelProps } from './label.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './label.css';
 
   let {
     for: forId,

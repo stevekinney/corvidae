@@ -21,6 +21,7 @@
     setDropdownSetOpen,
   } from './dropdown.context.ts';
   import type { DropdownProps } from './dropdown.types.ts';
+  import './dropdown.css';
 
   const generatedId = $props.id();
 

@@ -4,7 +4,6 @@
  *
  * @module
  */
-import './chat-usage.css';
 
 export { default as ChatBranchAction } from './chat-branch-action.svelte';
 export type { ChatBranchActionProps } from './chat-branch-action.types.ts';

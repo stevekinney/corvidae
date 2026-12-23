@@ -40,6 +40,7 @@
   } from './resizable-panels.types.ts';
   import type { ResizablePanelsLayoutState } from './resizable-panels-sizing.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
+  import './resizable-panels.css';
 
   let {
     panes,

@@ -21,6 +21,7 @@
   import TimelineItem from '../_timeline-item/timeline-item.svelte';
   import { buildTimelineRenderPlan } from './timeline-groups.ts';
   import type { TimelineProps } from './timeline.types.ts';
+  import './timeline.css';
 
   // The public TimelineProps omits `role`; this internal slot exists only so the
   // `role: _role` destructure below can strip a role injected through an untyped

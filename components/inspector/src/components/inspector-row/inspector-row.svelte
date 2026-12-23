@@ -16,6 +16,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { default as Popover } from '@lostgradient/popover/components/popover/index.ts';
   import type { InspectorRowProps, InspectorRowValue } from './inspector-row.types.ts';
+  import './inspector-row.css';
 
   let {
     label,

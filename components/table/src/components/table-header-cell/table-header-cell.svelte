@@ -12,6 +12,7 @@
   import { columnOf, spanOf } from '../table/table-column.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './table-header-cell.css';
 
   let {
     column,

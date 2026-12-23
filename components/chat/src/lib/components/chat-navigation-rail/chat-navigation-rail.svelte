@@ -11,6 +11,7 @@
     navigationIndexFromPointer,
     navigationScrollFromPointer,
   } from './chat-navigation-rail.ts';
+  import './chat-navigation-rail.css';
   let {
     messages,
     viewport = null,

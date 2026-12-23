@@ -14,6 +14,7 @@
 
   import AccessGateInline from './access-gate-inline.svelte';
   import type { AccessGateProps } from './access-gate.types.ts';
+  import './access-gate.css';
 
   let {
     granted,
