@@ -517,7 +517,7 @@
     {...rest}
     type="text"
     role="spinbutton"
-    inputmode="decimal"
+    inputmode={min !== undefined && min < 0 ? 'text' : 'decimal'}
     inputAttachment={attachInput}
     {...units === undefined || units.length === 0
       ? { trailing: trailingContent, trailingInteractive: true }

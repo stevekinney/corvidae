@@ -653,7 +653,7 @@
     margin: 0;
     padding-block: 0;
     /* The chevron is 18px wide, 4px in from the edge, with 2px between it and the unit. */
-    padding-inline: var(--cinder-space-2) calc(1.125rem + var(--cinder-space-1-5));
+    padding-inline: var(--cinder-space-2) var(--cinder-space-6);
     background: transparent;
     border: 0;
     /* All four corners, so it needs no right-to-left form; the start ones lie on the hairline. */

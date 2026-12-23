@@ -18,21 +18,6 @@
     transition: opacity var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease-out);
   }
 
-  /* The shared floating surface stops at 28rem and lets its content show past that, so a taller
-   * panel (a color picker with touch-sized rows, say) spilled out of its own bottom edge. An
-   * anchored popover takes the height the viewport has and scrolls the rest. One with an arrow
-   * draws outside its box, so it cannot scroll; the arrow marks a short hint, not a tall panel. */
-  .cinder-popover.cinder-_floating-surface:not([data-cinder-sheet]) {
-    max-block-size: calc(100dvh - var(--cinder-space-4));
-  }
-
-  .cinder-popover.cinder-_floating-surface:not(
-      [data-cinder-sheet],
-      :has(> .cinder-popover__arrow)
-    ) {
-    overflow: auto;
-  }
-
   .cinder-popover:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow), var(--cinder-shadow-lg);

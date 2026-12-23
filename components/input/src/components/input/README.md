@@ -87,7 +87,7 @@ On touch, the field is at least 44px tall. With an addon, tapping the top or bot
 | `onValueChange` | `(opaque)` | no | — | Notify after the bindable value has been committed. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChangeRequest` | `(opaque)` | no | — | Intercept a proposed value before the bindable value is written. Return a replacement value to transform it. Not expressible in JSON Schema; see the component types for the signature. |
 | `trailing` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
-| `units` | `(opaque)` | no | — | Units the value can be written in. They become a menu inside the field, at its end, so a number and its unit read as one control. The menu takes the trailing slot, so it replaces `trailing`. Include the unit in use even when it is not one of the usual ones, or the menu has nothing to select. Not expressible in JSON Schema; see the component types for the signature. |
+| `units` | `(opaque)` | no | — | Units the value can be written in. They become a menu inside the field, at its end, so a number and its unit read as one control. The menu takes the trailing slot, so it cannot be combined with `trailing`. A form submits the value alone, so send the unit yourself. Include the unit in use even when it is not one of the usual ones, or the menu has nothing to select. Not expressible in JSON Schema; see the component types for the signature. |
 | `value` | `(opaque)` | yes | — | Bindable current text value of the input. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

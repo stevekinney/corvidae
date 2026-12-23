@@ -31,6 +31,7 @@ type InputAddonProps = (
       trailing: Snippet;
       /** When true, the trailing adornment is interactive and included in the accessibility tree. Default `false`. */
       trailingInteractive?: boolean;
+      units?: never;
     }
   | {
       leading: Snippet;
@@ -39,6 +40,7 @@ type InputAddonProps = (
       trailing: Snippet;
       /** When true, the trailing adornment is interactive and included in the accessibility tree. Default `false`. */
       trailingInteractive?: boolean;
+      units?: never;
     }
 ) & {
   /** Additional class names applied to the grouped control frame when leading or trailing content is present. */
@@ -114,8 +116,8 @@ export type InputProps = Omit<HTMLInputAttributes, 'class' | 'size'> &
     size?: 'sm' | 'md' | 'lg';
     /**
      * Units the value can be written in. They become a menu inside the field, at its end, so a
-     * number and its unit read as one control. The menu takes the trailing slot, so it replaces
-     * `trailing`. Include the unit in use even when it is not one of the usual ones, or the menu
+     * number and its unit read as one control. The menu takes the trailing slot, so it cannot
+     * be combined with `trailing`. A form submits the value alone, so send the unit yourself. Include the unit in use even when it is not one of the usual ones, or the menu
      * has nothing to select.
      */
     units?: readonly InputUnit[];

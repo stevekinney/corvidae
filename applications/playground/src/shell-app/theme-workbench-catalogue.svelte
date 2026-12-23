@@ -711,11 +711,9 @@
       background: var(--cinder-surface-hover);
     }
   }
-  /* The selected row carries a start bar and a weight as well as a fill, so it never relies on color. */
+  /* The selected row carries a weight as well as a fill, so it never relies on color. */
   .row[aria-current='true'] {
     background: var(--cinder-surface-inset);
-    border-inline-start: 3px solid var(--cinder-accent-solid);
-    padding-inline-start: 9px;
     font-weight: var(--cinder-font-semibold);
   }
   .row:focus-visible {
@@ -820,8 +818,14 @@
     .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
     }
+    /* The fill collapses to Canvas here, as it does on Cinder's own selected rows. */
     .row[aria-current='true'] {
-      border-inline-start-color: Highlight;
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+    .row[aria-current='true'] * {
+      color: inherit;
     }
   }
 </style>

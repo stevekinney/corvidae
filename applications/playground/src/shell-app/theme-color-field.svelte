@@ -142,6 +142,7 @@
 <style>
   /* The color is the control, so the button has no face of its own. */
   .swatch {
+    position: relative;
     display: flex;
     flex: 0 0 auto;
     align-self: stretch;
@@ -151,6 +152,12 @@
     background: transparent;
     cursor: pointer;
     appearance: none;
+  }
+  /* The drawn square is smaller than a finger or a pointer needs, so its edges reach further. */
+  .swatch::after {
+    content: '';
+    position: absolute;
+    inset: -1px -5px;
   }
   .swatch:disabled {
     cursor: not-allowed;

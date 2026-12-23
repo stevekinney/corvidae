@@ -5,6 +5,8 @@
 <script lang="ts">
   import type { InputProps } from './input.types.ts';
 
+  import { untrack } from 'svelte';
+
   import { resolveFieldControl } from '@lostgradient/foundation/_internal/field-control.ts';
   import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -129,6 +131,9 @@
       : 'cinder-input-host',
   );
   let inputNode: HTMLInputElement | undefined = $state();
+  let unitNode: HTMLSelectElement | undefined = $state();
+  /** What a form reset returns the unit to: the one the field was first drawn with. */
+  const initialUnit = untrack(() => unit);
   let resetSyncTimeout: ReturnType<typeof setTimeout> | undefined;
 
   function syncValueAfterFormReset(): void {
@@ -136,6 +141,11 @@
     resetSyncTimeout = setTimeout(() => {
       resetSyncTimeout = undefined;
       if (inputNode) value = inputNode.value;
+      if (unitNode) {
+        unit = initialUnit;
+        // The browser moved the menu to its first option, which `unit` may not have changed from.
+        unitNode.value = initialUnit ?? '';
+      }
     }, 0);
   }
 
@@ -232,10 +242,11 @@
   {#if hasUnits}
     <span class="cinder-input-group__trailing cinder-input-group__units">
       <select
+        bind:this={unitNode}
         id={`${id}-unit`}
         class="cinder-input-group__unit"
         aria-label={unitLabel ?? (label === undefined ? 'Unit' : `${label} unit`)}
-        disabled={resolvedDisabled}
+        disabled={resolvedDisabled || rest.readonly === true}
         value={unit}
         onchange={(event) => {
           unit = event.currentTarget.value;

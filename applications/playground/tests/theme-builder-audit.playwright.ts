@@ -266,7 +266,8 @@ for (const width of [768, 800]) {
     await expect(selected).toBeInViewport({ ratio: 1 });
     await expect(selected).toHaveCSS('border-radius', '0px');
     await expect(selected.locator('.row__swatch')).toHaveCSS('border-radius', '0px');
-    await expect(selected).toHaveCSS('border-inline-start-style', 'solid');
+    // The owner ruled out accent stripes: a selected row is a tint and a weight.
+    await expect(selected).toHaveCSS('border-inline-start-width', '0px');
     const list = page.locator('[data-scroll-region="catalogue"]');
     const rowBox = (await selected.boundingBox())!;
     const listBox = (await list.boundingBox())!;

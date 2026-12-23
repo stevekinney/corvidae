@@ -60,6 +60,8 @@
     position: relative;
     width: 100%;
     aspect-ratio: 4 / 3;
+    /* At pure black its thumb sits on the bottom edge and touched the hue thumb below. */
+    margin-block-end: var(--cinder-space-1);
     border-radius: var(--cinder-radius-sm);
     /* domain-rendering: the saturation/value square paints the full color space
      * the user is picking from — its hue fill (fallback) and the black/white

@@ -635,6 +635,23 @@ describe('Input rendering', () => {
     expect(container.querySelector<HTMLInputElement>('#blur')!.value).toBe('4');
     await rerender({ disabled: true });
     expect(menu.disabled).toBe(true);
+    await rerender({ disabled: false, readonly: true });
+    expect(menu.disabled).toBe(true);
+  });
+
+  test('a form reset returns the unit with the value', async () => {
+    const form = document.createElement('form');
+    document.body.append(form);
+    const { container } = render(Input, {
+      target: form,
+      props: { id: 'blur', value: '4', units: [{ value: 'px' }, { value: 'rem' }], unit: 'rem' },
+    });
+    const menu = container.querySelector<HTMLSelectElement>('.cinder-input-group select')!;
+    await fireEvent.change(menu, { target: { value: 'px' } });
+    expect(menu.value).toBe('px');
+    form.reset();
+    await waitFor(() => expect(menu.value).toBe('rem'));
+    form.remove();
   });
 
   test('rest props are spread onto the input element', () => {

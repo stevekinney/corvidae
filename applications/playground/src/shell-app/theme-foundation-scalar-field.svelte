@@ -58,6 +58,8 @@
     const known = UNITS[fields.kind];
     return known.includes(fields.unit) ? known : [...known, fields.unit];
   });
+  /** An iPhone's decimal keypad has no minus key, so a value that may be negative needs the other. */
+  const signed = $derived((row.profile?.range?.min ?? -1) < 0);
   const problem = $derived(errors['amount'] ?? errors['unit']);
   // The range is said once: an error states it, so the hint steps aside while there is one.
   const description = $derived(
@@ -79,7 +81,7 @@
     <Input
       id={`${idBase}-amount`}
       label={label(fields.kind === 'fontWeight' ? 'weight' : 'value')}
-      inputmode="decimal"
+      inputmode={signed ? 'text' : 'decimal'}
       {...VERBATIM_FIELD}
       {disabled}
       {...description === '' ? {} : { description }}
