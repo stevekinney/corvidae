@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3249",
+  "branch": "steve/cor-3249-publish-model-connections",
+  "checkedAt": "ff45bf868a9b6e9e9d6441720b91b7b74f8ada10",
+  "briefVersion": "163aadec3703",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "Waiting on publication for the cold registry install. Before it: at 06d3fde21b, Node, Bun and workerd consumers of the packed model-connections exercise scope denial, billing policy, account discovery (and Node and Bun the sealed store); no dependency or provider SDK; Bungalow integration passes with bungalow@0.3.0 and hoard@0.1.1 from npm; packed credentials passes with storage@0.1.0 from npm"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Waiting on publication. Before it: credentials with no storage-version fails to pack (exit 1) and with storage 9.9.9 fails verification with ETARGET (exit 1); publint --strict and attw exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Waiting on publication for release URL, SHA, integrity and registry outcomes. Rollback and disable path written in documentation/repository/package-release-recovery.md"
+    }
+  ]
+}
