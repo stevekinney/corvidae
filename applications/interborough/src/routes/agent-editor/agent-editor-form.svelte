@@ -203,6 +203,7 @@
 <form
   id={AGENT_EDITOR_FORM_ID}
   class="weft-agent-form"
+  class:weft-agent-form--new={creating}
   aria-label={copy.formLabel}
   novalidate
   onsubmit={submit}
@@ -590,6 +591,18 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     max-inline-size: 48rem;
+  }
+
+  /* A new agent's fields and its Create button all show in a 1280 by 812 window, so its sections sit
+     close there. A taller window has the room to set them apart. */
+  .weft-agent-form--new {
+    gap: var(--cinder-space-2);
+  }
+
+  @media (min-height: 56rem) {
+    .weft-agent-form--new {
+      gap: var(--cinder-space-6);
+    }
   }
 
   .weft-agent-form__wide {
