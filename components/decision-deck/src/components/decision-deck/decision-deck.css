@@ -1,8 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-/* Compound composition aggregation: DecisionDeck renders Button for its round actions and Undo, so
- * `cinder/decision-deck/styles` must include its styling when a consumer imports the
- * component-specific style sidecar. */
-@import '@lostgradient/button/components/button/button.css';
 
 @layer cinder.components {
   /* ========================================

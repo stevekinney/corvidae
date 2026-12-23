@@ -22,38 +22,27 @@ color-scheme: light dark;
 
 That tells the browser cinder supports both schemes _and_ that the active one should follow the user's OS preference by default. So a user on macOS with **Dark** appearance sees the dark tokens; a user on **Light** sees the light tokens. No additional configuration required.
 
-To override the OS preference, cinder supports two related paths. They both influence `light-dark()` resolution, but only `data-theme` also gets Cinder's scoped semantic token redeclarations:
+To override the OS preference, cinder supports two related paths. They both influence `light-dark()` resolution, but only `data-theme` also redeclares Cinder's themed tokens for its subtree:
 
-- **`data-theme` attribute**: set `data-theme="light"` or `data-theme="dark"` on `:root` (or any ancestor of the styled element). Cinder's stylesheet maps those attributes to `color-scheme` and pins the core semantic surface, text, border, overlay, interaction, status, and control tokens wherever the `[data-theme]` selector matches, including scoped subtree themes:
+- **`data-theme` attribute**: set `data-theme="light"` or `data-theme="dark"` on `:root` (or any ancestor of the styled element). Cinder's stylesheet maps those attributes to `color-scheme`, and declares every themed token once for `:root` and both `[data-theme]` scopes together. `light-dark()` inside a custom property is resolved where the property is used, so each scope reads the arm its own `color-scheme` picks:
 
   ```css
-  :root[data-theme='dark'] {
-    color-scheme: dark;
-  }
-  :root[data-theme='light'] {
-    color-scheme: light;
+  :root,
+  [data-theme='dark'],
+  [data-theme='light'] {
+    --cinder-surface-canvas: light-dark(oklch(100% 0 255), oklch(14.5% 0.022 265));
+    --cinder-accent-solid-hover: oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h);
+    /* …and every other themed token */
   }
   [data-theme='dark'] {
     color-scheme: dark;
-    --cinder-surface: oklch(18.5% 0.024 265);
-    --cinder-surface-raised: oklch(23.5% 0.028 265);
-    --cinder-text-default: oklch(95% 0.01 265);
-    --cinder-border-ink: oklch(100% 0 0);
-    --cinder-accent-solid: oklch(72% 0.14 270);
-    --cinder-ring-color: oklch(from var(--cinder-accent-solid) 0.62 0.16 h);
   }
   [data-theme='light'] {
     color-scheme: light;
-    --cinder-surface: oklch(100% 0 255);
-    --cinder-surface-raised: oklch(100% 0 255);
-    --cinder-text-default: oklch(17% 0.018 245);
-    --cinder-border-ink: oklch(20% 0.02 255);
-    --cinder-accent-solid: oklch(52% 0.24 272);
-    --cinder-ring-color: oklch(from var(--cinder-accent-solid) 0.62 0.16 h);
   }
   ```
 
-- **Direct `color-scheme`**: set `color-scheme: light` or `color-scheme: dark` directly via CSS or inline style. This drives the `light-dark()` tokens, but it does not get the concrete scoped token redeclarations that Cinder wires to `[data-theme]`.
+- **Direct `color-scheme`**: set `color-scheme: light` or `color-scheme: dark` directly via CSS or inline style. This drives the `light-dark()` tokens, but it does not redeclare the tokens, so a token an ancestor replaced keeps the replacement there.
 
 The toggle recipe below uses `data-theme` because it's a single attribute mutation, plays nicely with CSS selectors elsewhere in your app, and doesn't leave inline styles lying around after the component unmounts.
 

@@ -244,7 +244,9 @@ describe('Home while it loads (02c, 02d)', () => {
       cinder(
         import.meta.resolve('../../../../../components/button/src/components/button/button.css'),
       ),
-    ).toContain('min-height: var(--_cinder-painted-height-sm);');
+    ).toMatch(
+      /\.button-size-small \{[^}]*--_cinder-button-painted-height: var\(--_cinder-painted-height-sm\);.*\{ min-height: var\(--_cinder-button-painted-height\);/,
+    );
     // The agent picker: a small Select, drawn at the small painted height, as its block is.
     const blocks = [
       ...cardOf(container, 'Start a chat').querySelectorAll<HTMLElement>('.cinder-skeleton'),

@@ -5,8 +5,6 @@
  */
 
 // The engine's own stylesheet positions its helper textarea, accessibility tree, and scrollbar.
-import '@xterm/xterm/css/xterm.css';
-import './terminal.css';
 import Terminal from './terminal.svelte';
 
 export default Terminal;

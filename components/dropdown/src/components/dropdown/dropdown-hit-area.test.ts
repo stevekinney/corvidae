@@ -62,7 +62,7 @@ describe('Dropdown trigger hit area', () => {
       'inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
     );
     expect(buttonCoarse).toMatch(
-      /\.cinder-button\[data-cinder-hit-target='44'\]\.button-size-small \{\s*min-height: var\(--_cinder-painted-height-sm\);/u,
+      /\.cinder-button\[data-cinder-hit-target='44'\]\[class\*='button-size-'\] \{\s*min-height: var\(--_cinder-button-painted-height\);/u,
     );
     const trigger = await Bun.file(
       new URL('../dropdown-trigger/dropdown-trigger.svelte', import.meta.url),

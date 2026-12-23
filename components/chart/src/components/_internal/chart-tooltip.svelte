@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte';
 
   import type { ChartGeometry, ChartTarget } from '../chart.types.ts';
+  import './chart-tooltip.css';
 
   let {
     id,

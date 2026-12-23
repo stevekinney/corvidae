@@ -18,8 +18,8 @@ const INK_STEP =
 describe('skeleton fill token', () => {
   test('the token is an ink step at :root and in every scoped theme block', () => {
     const flat = tokens.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
-    // :root, [data-theme='dark'] and [data-theme='light'] all carry the same recipe.
-    expect(flat.split(INK_STEP).length - 1).toBeGreaterThanOrEqual(3);
+    // One declaration, in the block `:root` and both [data-theme] scopes share.
+    expect(flat.split(INK_STEP).length - 1).toBe(1);
     expect(tokens).not.toContain('--cinder-skeleton-background: var(--cinder-surface');
   });
 

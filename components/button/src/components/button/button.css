@@ -4,7 +4,20 @@
  * BUTTON
  * ======================================== */
 
+  /* Each variant and each size sets the private properties below once, and one rule for each state
+     reads them, so a state's selector is written once and not once for each variant. The values here
+     are the secondary variant's, which no rule repeats. Rules that must outweigh another
+     component's override (the icon-only, current and pressed faces) still declare what they paint. */
   .cinder-button {
+    --_cinder-button-ring: var(--cinder-ring-color);
+    --_cinder-button-face: var(--cinder-button-background);
+    --_cinder-button-face-hover: var(--cinder-surface-raised-hover);
+    --_cinder-button-face-pressed: var(--cinder-surface-raised-pressed);
+    --_cinder-button-face-disabled: var(--cinder-surface-inset);
+    --_cinder-button-text: var(--cinder-button-foreground);
+    --_cinder-button-edge: var(--cinder-button-border);
+    --_cinder-button-edge-disabled: var(--cinder-border-muted);
+
     display: inline-flex;
     /* Keep the label intact beside flexible content. Only a label wider than the
        whole container needs to wrap, at the max-inline-size below. */
@@ -27,9 +40,7 @@
        `min-height` (every size's padding plus 1.25em is below it), so nothing grows at rest. */
     line-height: 1.25;
 
-    background: var(--cinder-button-background);
-    color: var(--cinder-button-foreground);
-    border: var(--cinder-border-width) solid var(--cinder-button-border);
+    border: var(--cinder-border-width) solid var(--_cinder-button-edge);
     border-radius: var(--cinder-button-radius);
 
     cursor: pointer;
@@ -41,12 +52,18 @@
       box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  .cinder-button,
+  .cinder-button[class*='button-variant-'] {
+    background: var(--_cinder-button-face);
+    color: var(--_cinder-button-text);
+    border-color: var(--_cinder-button-edge);
+  }
+
   .cinder-button:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow:
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
-      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
-        var(--_cinder-button-ring, var(--cinder-ring-color));
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--_cinder-button-ring);
   }
 
   /* Forced Colors Mode (Windows High Contrast, print, etc.) ignores `box-shadow`. Without this
@@ -64,20 +81,18 @@
   }
 
   /* Disabled — matches both native :disabled and aria-disabled for link variant.
- * Scoped with :not([data-cinder-loading]) so the loading state can own its own colors below
- * without the variant-specific disabled rules (higher specificity) silently winning.
+ * Scoped with :not([data-cinder-loading]) so a loading button keeps its variant's own colors.
  */
-  .cinder-button:disabled:not([data-cinder-loading]),
-  .cinder-button[aria-disabled='true']:not([data-cinder-loading]) {
+  .cinder-button:is(:disabled, [aria-disabled='true']):not([data-cinder-loading]) {
     cursor: not-allowed;
-    background: var(--cinder-surface-inset);
+    background: var(--_cinder-button-face-disabled);
     color: var(--cinder-text-disabled);
-    border-color: var(--cinder-border-muted);
+    border-color: var(--_cinder-button-edge-disabled);
     /* Colour tokens only, never an opacity fade (COR-2303). */
   }
 
-  /* Loading state — cursor + visible feedback. Per-variant loading overrides below restore
- * each variant's own colors so loading buttons don't read as permanently-disabled.
+  /* Loading state — cursor + visible feedback. The disabled rule above leaves a loading button
+ * alone, so it keeps its variant's colors and doesn't read as permanently disabled.
  */
   .cinder-button[data-cinder-loading] {
     /* The pinned width and the spinner leave the words no room to wrap: they overflow evenly into
@@ -144,51 +159,60 @@
  * Size variants
  * ---------------------------------------- */
 
-  /* `--_cinder-button-padding-x` carries each size's inline padding, so the icon trim below can
-     take from whichever size the button is. The two small sizes also close the icon-to-label gap
-     to 4px: 6px matched their inline padding, so the icon read as a separate item. */
+  /* What a size is. The rules after these read it: the root, the icon trim, the icon-only width, the
+     coarse-pointer height, the flush offset and a bare icon's glyph. A Button is a pill (COR-2310,
+     COR-2312): the radius token is the whole radius, and the corner a badge inside follows. */
   .cinder-button.button-size-extra-small {
+    --_cinder-button-text-size: var(--cinder-button-font-size-xs);
     --_cinder-button-padding-x: var(--cinder-button-padding-x-xs);
-    gap: var(--cinder-space-1);
-    font-size: var(--cinder-button-font-size-xs);
-    padding: var(--cinder-button-padding-y-xs) var(--cinder-button-padding-x-xs);
-    min-height: var(--cinder-button-height-xs);
-    border-radius: var(--cinder-button-radius-xs);
-    --_cinder-button-corner: var(--cinder-button-radius-xs);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-xs);
+    --_cinder-button-height: var(--cinder-button-height-xs);
+    --_cinder-button-painted-height: var(--_cinder-painted-height-xs);
+    --_cinder-button-corner: var(--cinder-button-radius-xs);
+    --_cinder-button-glyph: 0.75rem;
   }
 
   .cinder-button.button-size-small {
+    --_cinder-button-text-size: var(--cinder-button-font-size-sm);
     --_cinder-button-padding-x: var(--cinder-button-padding-x-sm);
-    gap: var(--cinder-space-1);
-    font-size: var(--cinder-button-font-size-sm);
-    padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
-    min-height: var(--cinder-button-height-sm);
-    border-radius: var(--cinder-button-radius-sm);
-    --_cinder-button-corner: var(--cinder-button-radius-sm);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-sm);
+    --_cinder-button-height: var(--cinder-button-height-sm);
+    --_cinder-button-painted-height: var(--_cinder-painted-height-sm);
+    --_cinder-button-corner: var(--cinder-button-radius-sm);
+    --_cinder-button-glyph: 0.875rem;
   }
 
   .cinder-button.button-size-medium {
+    --_cinder-button-text-size: var(--cinder-button-font-size-md);
     --_cinder-button-padding-x: var(--cinder-button-padding-x-md);
-    font-size: var(--cinder-button-font-size-md);
-    padding: var(--cinder-button-padding-y-md) var(--cinder-button-padding-x-md);
-    min-height: var(--cinder-button-height-md);
-    /* A Button is a pill (COR-2310, COR-2312): the radius token is the whole radius. The corner a
-       badge inside follows is the same radius. */
-    border-radius: var(--cinder-button-radius-md);
-    --_cinder-button-corner: var(--cinder-button-radius-md);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-md);
+    --_cinder-button-height: var(--cinder-button-height-md);
+    --_cinder-button-painted-height: var(--_cinder-painted-height-md);
+    --_cinder-button-corner: var(--cinder-button-radius-md);
+    --_cinder-button-glyph: 1rem;
   }
 
   .cinder-button.button-size-large {
+    --_cinder-button-text-size: var(--cinder-button-font-size-lg);
     --_cinder-button-padding-x: var(--cinder-button-padding-x-lg);
-    font-size: var(--cinder-button-font-size-lg);
-    padding: var(--cinder-button-padding-y-lg) var(--cinder-button-padding-x-lg);
-    min-height: var(--cinder-button-height-lg);
-    border-radius: var(--cinder-button-radius-lg);
-    --_cinder-button-corner: var(--cinder-button-radius-lg);
     --_cinder-button-padding-y: var(--cinder-button-padding-y-lg);
+    --_cinder-button-height: var(--cinder-button-height-lg);
+    --_cinder-button-painted-height: var(--_cinder-painted-height-lg);
+    --_cinder-button-corner: var(--cinder-button-radius-lg);
+    --_cinder-button-glyph: 1.25rem;
+  }
+
+  .cinder-button[class*='button-size-'] {
+    font-size: var(--_cinder-button-text-size);
+    padding: var(--_cinder-button-padding-y) var(--_cinder-button-padding-x);
+    min-height: var(--_cinder-button-height);
+    border-radius: var(--_cinder-button-corner);
+  }
+
+  /* The two small sizes close the icon-to-label gap to 4px: 6px matched their inline padding, so the
+     icon read as a separate item. */
+  .cinder-button:is(.button-size-extra-small, .button-size-small) {
+    gap: var(--cinder-space-1);
   }
 
   /* A badge inside a button (a count beside the label) follows the button's corner, inset by
@@ -226,19 +250,7 @@
      border, so the words start on the text edge (COR-2489). Only a quiet variant with a label is
      marked, so a face is never pulled past the edge. */
   .cinder-button[data-cinder-flush] {
-    margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-sm) + 1px));
-  }
-
-  .cinder-button[data-cinder-flush].button-size-extra-small {
-    margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-xs) + 1px));
-  }
-
-  .cinder-button[data-cinder-flush].button-size-medium {
-    margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-md) + 1px));
-  }
-
-  .cinder-button[data-cinder-flush].button-size-large {
-    margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-lg) + 1px));
+    margin-inline-start: calc(-1 * (var(--_cinder-button-padding-x) + 1px));
   }
 
   /* ----------------------------------------
@@ -252,20 +264,8 @@
     aspect-ratio: 1;
   }
 
-  .cinder-button[data-cinder-icon-only].button-size-extra-small {
-    min-width: var(--cinder-button-height-xs);
-  }
-
-  .cinder-button[data-cinder-icon-only].button-size-small {
-    min-width: var(--cinder-button-height-sm);
-  }
-
-  .cinder-button[data-cinder-icon-only].button-size-medium {
-    min-width: var(--cinder-button-height-md);
-  }
-
-  .cinder-button[data-cinder-icon-only].button-size-large {
-    min-width: var(--cinder-button-height-lg);
+  .cinder-button[data-cinder-icon-only][class*='button-size-'] {
+    min-width: var(--_cinder-button-height);
   }
 
   /* A compact button (in a header's actions) keeps its fine-pointer visual height. The coarse
@@ -293,8 +293,7 @@
 
   /* The two small sizes close the button's gap to 4px, so the chips take a longer step there and
      still sit 10px after the label, as they do at the larger sizes. */
-  .cinder-button.button-size-extra-small > .cinder-button__shortcut,
-  .cinder-button.button-size-small > .cinder-button__shortcut {
+  .cinder-button:is(.button-size-extra-small, .button-size-small) > .cinder-button__shortcut {
     margin-inline-start: var(--cinder-space-1-5);
   }
 
@@ -327,23 +326,8 @@
      (`cinder-icon-sm`) keeps it: utilities win over this layer. */
   .cinder-button > svg:not(.cinder-dropdown-trigger__caret) {
     flex: none;
-    inline-size: 1rem;
-    block-size: 1rem;
-  }
-
-  .cinder-button.button-size-extra-small > svg:not(.cinder-dropdown-trigger__caret) {
-    inline-size: 0.75rem;
-    block-size: 0.75rem;
-  }
-
-  .cinder-button.button-size-small > svg:not(.cinder-dropdown-trigger__caret) {
-    inline-size: 0.875rem;
-    block-size: 0.875rem;
-  }
-
-  .cinder-button.button-size-large > svg:not(.cinder-dropdown-trigger__caret) {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    inline-size: var(--_cinder-button-glyph, 1rem);
+    block-size: var(--_cinder-button-glyph, 1rem);
   }
 
   /* ----------------------------------------
@@ -378,71 +362,63 @@
  * Color variants
  * ---------------------------------------- */
 
+  /* The ring stays --cinder-ring-color, not the fill accent: the accent is the button's face, so an
+     accent ring would be invisible against it and fail WCAG 1.4.11 (3:1) against the page. */
   .cinder-button.button-variant-primary {
-    /* Ring uses the dedicated --cinder-ring-color (not the fill-accent):
-       the accent is the button face, so an accent ring would be invisible
-       against it and fail WCAG 1.4.11 (3:1) against the page. */
-    --_cinder-button-ring: var(--cinder-ring-color);
-    background: var(--cinder-accent-solid);
-    color: var(--cinder-accent-contrast);
-    border-color: transparent;
-  }
-
-  /* Variant-specific disabled overrides are now :not([data-cinder-loading]) so loading buttons
- * keep their variant colors instead of falling through to the grey disabled palette.
- */
-  .cinder-button.button-variant-primary:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-primary[aria-disabled='true']:not([data-cinder-loading]) {
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-disabled);
-    border-color: var(--cinder-border-muted);
-  }
-
-  .cinder-button.button-variant-secondary {
-    background: var(--cinder-button-background);
-    color: var(--cinder-button-foreground);
-    border-color: var(--cinder-button-border);
+    --_cinder-button-face: var(--cinder-accent-solid);
+    --_cinder-button-face-hover: var(--cinder-accent-solid-hover);
+    /* The gentler on-fill pressed token keeps the --cinder-accent-contrast label AA-legible on the
+       pressed fill (the general --cinder-accent-solid-active would drop it below 4.5:1). */
+    --_cinder-button-face-pressed: var(--cinder-accent-solid-active-on-fill);
+    --_cinder-button-text: var(--cinder-accent-contrast);
+    --_cinder-button-edge: transparent;
   }
 
   .cinder-button.button-variant-danger {
     --_cinder-button-ring: var(--cinder-status-danger-solid);
-    background: var(--cinder-status-danger-solid);
-    color: var(--cinder-status-danger-contrast);
-    border-color: transparent;
+    --_cinder-button-face: var(--cinder-status-danger-solid);
+    --_cinder-button-face-hover: var(--cinder-status-danger-solid-hover);
+    --_cinder-button-face-pressed: var(--cinder-status-danger-solid-active);
+    --_cinder-button-text: var(--cinder-status-danger-contrast);
+    --_cinder-button-edge: transparent;
   }
 
-  .cinder-button.button-variant-danger:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-danger[aria-disabled='true']:not([data-cinder-loading]) {
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-disabled);
-    border-color: var(--cinder-border-muted);
+  /* The variants with no face at rest draw none while disabled either. */
+  .cinder-button:is(
+    .button-variant-ghost,
+    .button-variant-ghost-accent,
+    .button-variant-ghost-danger,
+    .button-variant-link
+  ) {
+    --_cinder-button-face: transparent;
+    --_cinder-button-face-hover: var(--cinder-surface-hover);
+    --_cinder-button-face-pressed: var(--cinder-surface-pressed);
+    --_cinder-button-face-disabled: transparent;
+    --_cinder-button-edge: transparent;
+    --_cinder-button-edge-disabled: transparent;
   }
 
+  /* --cinder-text-muted is intentional for the ghost variant — it reads as intentionally
+   * de-emphasised (visually secondary to primary/secondary actions) while still meeting WCAG 1.4.3 AA
+   * (4.5:1) against the typical page surfaces in both themes: light-dark oklch(32% 0.014 245 / 82%
+   * 0.02 245) clears 4.5:1 against --cinder-surface (L≈98.5%/20%) and --cinder-surface-raised
+   * (L≈100%/26%). Switching to --cinder-text-default (L≈20%/92%) would meet a higher bar but remove
+   * the visual hierarchy distinction from secondary buttons. */
   .cinder-button.button-variant-ghost {
-    background: transparent;
-    /* --cinder-text-muted is intentional for the ghost variant — it reads as
-     * intentionally de-emphasised (visually secondary to primary/secondary actions)
-     * while still meeting WCAG 1.4.3 AA (4.5:1) against the typical page surfaces
-     * in both themes: light-dark oklch(32% 0.014 245 / 82% 0.02 245) clears 4.5:1
-     * against --cinder-surface (L≈98.5%/20%) and --cinder-surface-raised (L≈100%/26%).
-     * Switching to --cinder-text-default (L≈20%/92%) would meet a higher bar but remove
-     * the visual hierarchy distinction from secondary buttons. */
-    color: var(--cinder-text-muted);
-    border-color: transparent;
+    --_cinder-button-text: var(--cinder-text-muted);
   }
 
   .cinder-button.button-variant-ghost-danger {
     --_cinder-button-ring: var(--cinder-status-danger-solid);
-    background: transparent;
-    color: var(--cinder-status-danger-text);
-    border-color: transparent;
+    --_cinder-button-face-hover: var(--cinder-status-danger-background);
+    --_cinder-button-face-pressed: var(--cinder-status-danger-border);
+    --_cinder-button-text: var(--cinder-status-danger-text);
   }
 
-  /* An action inside a line of text (Undo, Remove): the label alone, in the accent text colour. */
-  .cinder-button.button-variant-ghost-accent {
-    background: transparent;
-    color: var(--cinder-accent-text);
-    border-color: transparent;
+  /* `ghost-accent` is an action inside a line of text (Undo, Remove): the label alone, in the accent
+     text colour. */
+  .cinder-button:is(.button-variant-ghost-accent, .button-variant-link) {
+    --_cinder-button-text: var(--cinder-accent-text);
   }
 
   /* link — the one action that ends a sentence of state ("Add the key"): an underlined accent word
@@ -452,9 +428,6 @@
   .cinder-button.button-variant-link {
     min-height: 0;
     padding: 0;
-    background: transparent;
-    color: var(--cinder-accent-text);
-    border-color: transparent;
     font-size: inherit;
     font-weight: inherit;
     line-height: inherit;
@@ -468,17 +441,34 @@
     margin-block: 0;
   }
 
-  .cinder-button.button-variant-link[data-cinder-loading] {
-    background: transparent;
-    color: var(--cinder-accent-text);
-    border-color: transparent;
+  /* soft — tinted accent background, accent foreground, no border. In dark a 24% fill and a label
+   * mixed toward white (Loupe audit round two, 2026-12-16), because the 16% fill was 1.3:1 from a dark
+   * page and the label read weak on it. Light is unchanged (16%, 6.3:1). Contrast ratios must be
+   * verified mechanically (WebAIM contrast checker) before shipping; see button.a11y.md. */
+  .cinder-button.button-variant-soft {
+    --_cinder-button-face: var(--cinder-accent-soft-background);
+    --_cinder-button-face-hover: var(--cinder-accent-soft-background-hover);
+    --_cinder-button-face-pressed: var(--cinder-accent-soft-background-active);
+    --_cinder-button-text: var(--cinder-accent-soft-text);
+    --_cinder-button-edge: transparent;
+    --_cinder-button-edge-disabled: transparent;
   }
 
-  .cinder-button.button-variant-link:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-link[aria-disabled='true']:not([data-cinder-loading]) {
-    background: transparent;
-    color: var(--cinder-text-disabled);
-    border-color: transparent;
+  /* soft-danger — tinted danger background, danger foreground, no border. */
+  .cinder-button.button-variant-soft-danger {
+    --_cinder-button-ring: var(--cinder-status-danger-solid);
+    --_cinder-button-face: var(--cinder-status-danger-background);
+    --_cinder-button-face-hover: var(--cinder-status-danger-border);
+    --_cinder-button-face-pressed: var(--cinder-status-danger-solid);
+    --_cinder-button-text: var(--cinder-status-danger-text);
+    --_cinder-button-edge: transparent;
+    --_cinder-button-edge-disabled: transparent;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-button:is(.button-variant-soft, .button-variant-soft-danger) {
+      --_cinder-button-edge: ButtonBorder;
+    }
   }
 
   .cinder-button[data-cinder-icon-only].button-variant-ghost {
@@ -493,55 +483,10 @@
     border-color: var(--cinder-status-danger-border);
   }
 
-  .cinder-button.button-variant-ghost:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-ghost[aria-disabled='true']:not([data-cinder-loading]) {
-    background: transparent;
-    color: var(--cinder-text-disabled);
-    border-color: transparent;
-  }
-
-  .cinder-button.button-variant-ghost-accent[data-cinder-loading] {
-    background: transparent;
-    color: var(--cinder-accent-text);
-    border-color: transparent;
-  }
-
-  .cinder-button.button-variant-ghost-accent:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-ghost-accent[aria-disabled='true']:not([data-cinder-loading]) {
-    background: transparent;
-    color: var(--cinder-text-disabled);
-    border-color: transparent;
-  }
-
-  .cinder-button.button-variant-ghost-danger[data-cinder-loading] {
-    background: transparent;
-    color: var(--cinder-status-danger-text);
-    border-color: transparent;
-  }
-
-  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[data-cinder-loading] {
-    background: var(--cinder-status-danger-background);
-    background: color-mix(in oklch, var(--cinder-status-danger-background), transparent 35%);
-    border-color: var(--cinder-status-danger-border);
-  }
-
-  .cinder-button.button-variant-ghost-danger:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-ghost-danger[aria-disabled='true']:not([data-cinder-loading]) {
-    background: transparent;
-    color: var(--cinder-text-disabled);
-    border-color: transparent;
-  }
-
-  .cinder-button[data-cinder-icon-only].button-variant-ghost:disabled:not([data-cinder-loading]),
-  .cinder-button[data-cinder-icon-only].button-variant-ghost[aria-disabled='true']:not(
-      [data-cinder-loading]
-    ),
-  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger:disabled:not(
-      [data-cinder-loading]
-    ),
-  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[aria-disabled='true']:not(
-      [data-cinder-loading]
-    ) {
+  .cinder-button[data-cinder-icon-only]:is(.button-variant-ghost, .button-variant-ghost-danger):is(
+      :disabled,
+      [aria-disabled='true']
+    ):not([data-cinder-loading]) {
     /* The box keeps its edge but loses its fill. The enabled icon-only ghost is a faint wash on
        the surface; a disabled one painted the heavier inset fill, so a row of disabled toolbar
        icons read as filled and louder than the enabled one beside them (Loupe audit round two,
@@ -555,12 +500,10 @@
      tone, so a disabled trash beside a disabled pencil drew the same grey circle and the row
      read as two edit controls (Loupe audit round four). The edge stays in the danger border
      colour and the glyph is the danger text softened toward the surface, still plainly recessed. */
-  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger:disabled:not(
-      [data-cinder-loading]
-    ),
-  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[aria-disabled='true']:not(
-      [data-cinder-loading]
-    ) {
+  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger:is(
+      :disabled,
+      [aria-disabled='true']
+    ):not([data-cinder-loading]) {
     color: color-mix(in oklab, var(--cinder-status-danger-text), var(--cinder-surface) 45%);
     border-color: var(--cinder-status-danger-border);
   }
@@ -572,56 +515,6 @@
     border-color: transparent;
   }
 
-  /* soft — tinted accent background, accent foreground, no border.
- * Background uses color-mix so it resolves against the theme-aware --cinder-accent-solid token
- * in both light and dark themes. Contrast ratios must be verified mechanically (WebAIM
- * contrast checker) before shipping; see button.a11y.md for the verification procedure. */
-  .cinder-button.button-variant-soft {
-    /* Ring uses --cinder-ring-color for consistency with primary and to keep a
-       single focus semantic; the bright fill-accent is reserved for fills/text. */
-    --_cinder-button-ring: var(--cinder-ring-color);
-    /* The soft accent pair: in dark a 24% fill and a label mixed toward white (Loupe audit round
-       two, 2026-12-16), because the 16% fill was 1.3:1 from a dark page and the label read weak
-       on it. Light is unchanged (16%, 6.3:1). */
-    background: var(--cinder-accent-soft-background);
-    color: var(--cinder-accent-soft-text);
-    border-color: transparent;
-  }
-
-  .cinder-button.button-variant-soft:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-soft[aria-disabled='true']:not([data-cinder-loading]) {
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-disabled);
-    border-color: transparent;
-  }
-
-  @media (forced-colors: active) {
-    .cinder-button.button-variant-soft {
-      border: 1px solid ButtonBorder;
-    }
-  }
-
-  /* soft-danger — tinted danger background, danger foreground, no border. */
-  .cinder-button.button-variant-soft-danger {
-    --_cinder-button-ring: var(--cinder-status-danger-solid);
-    background: var(--cinder-status-danger-background);
-    color: var(--cinder-status-danger-text);
-    border-color: transparent;
-  }
-
-  .cinder-button.button-variant-soft-danger:disabled:not([data-cinder-loading]),
-  .cinder-button.button-variant-soft-danger[aria-disabled='true']:not([data-cinder-loading]) {
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-disabled);
-    border-color: transparent;
-  }
-
-  @media (forced-colors: active) {
-    .cinder-button.button-variant-soft-danger {
-      border: 1px solid ButtonBorder;
-    }
-  }
-
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
  * "stick" after tap on touch devices that emulate :hover. */
   @media (hover: hover) {
@@ -629,100 +522,31 @@
       text-decoration: none;
     }
 
-    .cinder-button.button-variant-primary:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-accent-solid-hover);
-      border-color: transparent;
-    }
-
-    .cinder-button.button-variant-secondary:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-surface-raised-hover);
-    }
-
-    .cinder-button.button-variant-danger:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-status-danger-solid-hover);
-      border-color: transparent;
-    }
-
-    .cinder-button.button-variant-ghost:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-surface-hover);
+    .cinder-button:not(.button-variant-link):hover:not(:disabled):not([aria-disabled='true']) {
+      background: var(--_cinder-button-face-hover);
     }
 
     .cinder-button[data-cinder-icon-only].button-variant-ghost:hover:not(:disabled):not(
         [aria-disabled='true']
       ) {
-      background: var(--cinder-surface-hover);
       border-color: var(--cinder-border);
       color: var(--cinder-text-default);
-    }
-
-    .cinder-button.button-variant-ghost-accent:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-surface-hover);
-    }
-
-    .cinder-button.button-variant-ghost-danger:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-status-danger-background);
-      color: var(--cinder-status-danger-text);
-    }
-
-    .cinder-button[data-cinder-icon-only].button-variant-ghost-danger:hover:not(:disabled):not(
-        [aria-disabled='true']
-      ) {
-      background: var(--cinder-status-danger-background);
-      border-color: var(--cinder-status-danger-border);
-      color: var(--cinder-status-danger-text);
-    }
-
-    .cinder-button.button-variant-soft:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-accent-soft-background-hover);
     }
 
     /* A link keeps its underline on hover, as Link does: the rule above takes every button's off. */
     .cinder-button.button-variant-link:hover {
       text-decoration: underline;
     }
-
-    .cinder-button.button-variant-soft-danger:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-status-danger-border);
-      color: var(--cinder-status-danger-text);
-    }
   }
 
   /* :active rules placed AFTER @media (hover: hover) so press feedback overrides
  * hover paint when both states are active on hover-capable devices. Unwrapped
  * so they fire on tap. */
-  .cinder-button.button-variant-primary:active:not(:disabled):not([aria-disabled='true']) {
-    /* Use the gentler on-fill pressed token so the --cinder-accent-contrast label stays AA-legible
-       on the pressed fill (the general --cinder-accent-solid-active would drop the label below 4.5:1). */
-    background: var(--cinder-accent-solid-active-on-fill);
-  }
-
-  .cinder-button.button-variant-secondary:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-surface-raised-pressed);
-  }
-
-  .cinder-button.button-variant-danger:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-status-danger-solid-active);
-  }
-
-  .cinder-button.button-variant-ghost:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-surface-pressed);
-  }
-
-  .cinder-button.button-variant-ghost-accent:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-surface-pressed);
-  }
-
-  .cinder-button.button-variant-ghost-danger:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-status-danger-border);
-    color: var(--cinder-status-danger-text);
-  }
-
-  .cinder-button.button-variant-soft:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-accent-soft-background-active);
+  .cinder-button:not(.button-variant-link):active:not(:disabled):not([aria-disabled='true']) {
+    background: var(--_cinder-button-face-pressed);
   }
 
   .cinder-button.button-variant-soft-danger:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-status-danger-solid);
     color: var(--cinder-status-danger-contrast);
   }
 
@@ -740,74 +564,39 @@
    * the ring, so the accent-hued ring sits on the page instead of on a same-hue
    * fill (COR-1498, focus-ring-policy.md). An aria-disabled button that is not
    * loading has no fill and keeps the tight ring. */
-  .cinder-button.button-variant-primary:focus-visible:not(:disabled):not(
-      [aria-disabled='true']:not([data-cinder-loading])
-    ),
-  .cinder-button.button-variant-danger:focus-visible:not(:disabled):not(
-      [aria-disabled='true']:not([data-cinder-loading])
-    ) {
+  .cinder-button:is(.button-variant-primary, .button-variant-danger):focus-visible:not(
+      :disabled
+    ):not([aria-disabled='true']:not([data-cinder-loading])) {
     box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   @media (forced-colors: active) {
-    .cinder-button.button-variant-primary:focus-visible:not(:disabled):not(
-        [aria-disabled='true']:not([data-cinder-loading])
-      ),
-    .cinder-button.button-variant-danger:focus-visible:not(:disabled):not(
-        [aria-disabled='true']:not([data-cinder-loading])
-      ) {
+    .cinder-button:is(.button-variant-primary, .button-variant-danger):focus-visible:not(
+        :disabled
+      ):not([aria-disabled='true']:not([data-cinder-loading])) {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 3px;
     }
   }
 
   /* Current items keep their tint on hover. Pressed toggles use the filled face below. */
-  .cinder-button[aria-current='true'].button-variant-secondary:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']),
-  .cinder-button[aria-current='true'].button-variant-secondary:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']):where(:hover),
-  .cinder-button[aria-current='true'].button-variant-soft:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']),
-  .cinder-button[aria-current='true'].button-variant-soft:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']):where(:hover),
-  .cinder-button[aria-current='true'].button-variant-ghost:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']),
-  .cinder-button[aria-current='true'].button-variant-ghost:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']):where(:hover),
-  .cinder-button[aria-current='true'].button-variant-ghost-accent:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']),
-  .cinder-button[aria-current='true'].button-variant-ghost-accent:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']):where(:hover) {
+  .cinder-button[aria-current='true']:not(
+      .button-variant-primary,
+      .button-variant-danger,
+      .button-variant-link
+    ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
     background: var(--cinder-selected-background);
     color: var(--cinder-text-default);
     border-color: transparent;
     cursor: default;
   }
 
-  .cinder-button[aria-current='true'].button-variant-soft-danger:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']),
-  .cinder-button[aria-current='true'].button-variant-soft-danger:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']):where(:hover),
-  .cinder-button[aria-current='true'].button-variant-ghost-danger:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']),
-  .cinder-button[aria-current='true'].button-variant-ghost-danger:not(:disabled):not(
-      [aria-disabled='true']
-    ):not([aria-pressed='true']):where(:hover) {
+  .cinder-button[aria-current='true']:is(
+      .button-variant-soft-danger,
+      .button-variant-ghost-danger
+    ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
     background: var(--cinder-status-danger-background);
     color: var(--cinder-status-danger-text);
-    border-color: transparent;
-    cursor: default;
   }
 
   @media (forced-colors: active) {
@@ -903,36 +692,12 @@
       inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
-    .cinder-button[data-cinder-hit-target='44'].button-size-extra-small {
-      min-height: var(--_cinder-painted-height-xs);
+    .cinder-button[data-cinder-hit-target='44'][class*='button-size-'] {
+      min-height: var(--_cinder-button-painted-height);
     }
 
-    .cinder-button[data-cinder-hit-target='44'].button-size-small {
-      min-height: var(--_cinder-painted-height-sm);
-    }
-
-    .cinder-button[data-cinder-hit-target='44'].button-size-medium {
-      min-height: var(--_cinder-painted-height-md);
-    }
-
-    .cinder-button[data-cinder-hit-target='44'].button-size-large {
-      min-height: var(--_cinder-painted-height-lg);
-    }
-
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-icon-only].button-size-extra-small {
-      min-width: var(--_cinder-painted-height-xs);
-    }
-
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-icon-only].button-size-small {
-      min-width: var(--_cinder-painted-height-sm);
-    }
-
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-icon-only].button-size-medium {
-      min-width: var(--_cinder-painted-height-md);
-    }
-
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-icon-only].button-size-large {
-      min-width: var(--_cinder-painted-height-lg);
+    .cinder-button[data-cinder-hit-target='44'][data-cinder-icon-only][class*='button-size-'] {
+      min-width: var(--_cinder-button-painted-height);
     }
 
     .cinder-button[data-cinder-hit-target='44'][data-cinder-compact] {
@@ -954,62 +719,54 @@
       min-inline-size: var(--cinder-touch-target-min);
     }
 
-    /* Two neighbouring compact icon-only buttons each reach (44px - 24px) / 2 past their face, so
-       their hit areas would overlap across a header's 8px gap. The following one steps away by
-       the rest, widening the gap while both keep their drawn size (COR-2388). */
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]
-      + .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only],
-    /* A Tooltip wraps its button in a span of its own, so neighbours are the wrappers. */
-    .cinder-tooltip-wrapper:has(
-        > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]
+    /* Neighbouring compact buttons, each bare or in the span a Tooltip wraps its button in. Only an
+       icon-only one reaches past its face (a text button is wider than 44px, so its hit area adds
+       nothing inline). When either of the two is icon-only, the second steps away by the 10px that
+       reach needs, less the header's 8px gap: 2px (COR-2388). */
+    :is(
+        .cinder-button[data-cinder-compact][data-cinder-icon-only],
+        .cinder-tooltip-wrapper:has(> .cinder-button[data-cinder-compact][data-cinder-icon-only])
+      )
+      + .cinder-button[data-cinder-compact],
+    :is(
+        .cinder-button[data-cinder-compact][data-cinder-icon-only],
+        .cinder-tooltip-wrapper:has(> .cinder-button[data-cinder-compact][data-cinder-icon-only])
       )
       + .cinder-tooltip-wrapper
-      > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only] {
+      > .cinder-button[data-cinder-compact],
+    :is(
+        .cinder-button[data-cinder-compact],
+        .cinder-tooltip-wrapper:has(> .cinder-button[data-cinder-compact])
+      )
+      + .cinder-button[data-cinder-compact][data-cinder-icon-only],
+    :is(
+        .cinder-button[data-cinder-compact],
+        .cinder-tooltip-wrapper:has(> .cinder-button[data-cinder-compact])
+      )
+      + .cinder-tooltip-wrapper
+      > .cinder-button[data-cinder-compact][data-cinder-icon-only] {
       margin-inline-start: calc(
-        var(--cinder-touch-target-min) - var(--_cinder-compact-control-height) -
+        (var(--cinder-touch-target-min) - var(--_cinder-compact-control-height)) / 2 -
           var(--cinder-space-2)
       );
     }
 
-    /* A compact icon-only button beside any other compact button, in either order: only the
-       icon-only one reaches past its face (a text button is wider than 44px, so its hit area
-       adds nothing inline), so the second steps away by the 10px that reach needs, less the
-       header's 8px gap: 2px (COR-2388). */
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]
-      + .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only]),
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only])
-      + .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only],
-    .cinder-tooltip-wrapper:has(
-        > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]
+    /* When both are, each reaches (44px - 24px) / 2 past its face, so their hit areas would overlap
+       across the 8px gap. The following one steps away by the whole of it, widening the gap while
+       both keep their drawn size (COR-2388). */
+    :is(
+        .cinder-button[data-cinder-compact][data-cinder-icon-only],
+        .cinder-tooltip-wrapper:has(> .cinder-button[data-cinder-compact][data-cinder-icon-only])
+      )
+      + .cinder-button[data-cinder-compact][data-cinder-icon-only],
+    :is(
+        .cinder-button[data-cinder-compact][data-cinder-icon-only],
+        .cinder-tooltip-wrapper:has(> .cinder-button[data-cinder-compact][data-cinder-icon-only])
       )
       + .cinder-tooltip-wrapper
-      > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only]),
-    .cinder-tooltip-wrapper:has(
-        > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not(
-            [data-cinder-icon-only]
-          )
-      )
-      + .cinder-tooltip-wrapper
-      > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only],
-    /* A bare button beside a wrapped one, in either order. */
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]
-      + .cinder-tooltip-wrapper
-      > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only]),
-    .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only])
-      + .cinder-tooltip-wrapper
-      > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only],
-    .cinder-tooltip-wrapper:has(
-        > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only]
-      )
-      + .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not([data-cinder-icon-only]),
-    .cinder-tooltip-wrapper:has(
-        > .cinder-button[data-cinder-hit-target='44'][data-cinder-compact]:not(
-            [data-cinder-icon-only]
-          )
-      )
-      + .cinder-button[data-cinder-hit-target='44'][data-cinder-compact][data-cinder-icon-only] {
+      > .cinder-button[data-cinder-compact][data-cinder-icon-only] {
       margin-inline-start: calc(
-        (var(--cinder-touch-target-min) - var(--_cinder-compact-control-height)) / 2 -
+        var(--cinder-touch-target-min) - var(--_cinder-compact-control-height) -
           var(--cinder-space-2)
       );
     }

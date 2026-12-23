@@ -19,6 +19,7 @@
     statusOf,
     statusTone,
   } from './worker-list.utilities.ts';
+  import './worker-list.css';
 
   let {
     label,

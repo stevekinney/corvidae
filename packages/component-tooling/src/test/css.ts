@@ -67,6 +67,14 @@ export function injectStrippedStyles(...cssTexts: string[]): () => void {
 }
 
 /**
+ * `selector` on one line, with no space inside a parenthesis. The formatter wraps a long `:is()` or
+ * `:not()`, and happy-dom's `matches()` rejects a selector with that whitespace in it.
+ */
+export function collapseSelector(selector: string): string {
+  return selector.replace(/\s+/g, ' ').replace(/\(\s/g, '(').replace(/\s\)/g, ')').trim();
+}
+
+/**
  * Declarations of the first rule whose selector list contains exactly `selector`
  * (whitespace-normalised), as a property-to-value map. happy-dom cannot resolve
  * `var()` shorthands or flex alignment through `getComputedStyle`, so tests that

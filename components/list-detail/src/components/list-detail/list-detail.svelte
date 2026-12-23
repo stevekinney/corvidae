@@ -45,6 +45,7 @@
   import { Tooltip } from '@lostgradient/tooltip/components/tooltip/index.ts';
   import { LIST_DETAIL_SHORTCUTS } from './list-detail.constants.ts';
   import type { ListDetailProps, ListDetailSelectionChange } from './list-detail.types.ts';
+  import './list-detail.css';
 
   // The region declares the keys it handles from the same list an application's shortcut map reads.
   const LIST_DETAIL_KEY_SHORTCUTS = LIST_DETAIL_SHORTCUTS.map((shortcut) =>

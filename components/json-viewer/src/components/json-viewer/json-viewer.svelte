@@ -8,6 +8,7 @@
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
+  import './json-viewer.css';
 
   let {
     value,

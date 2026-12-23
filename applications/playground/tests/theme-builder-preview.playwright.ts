@@ -85,7 +85,8 @@ test.describe('routes', () => {
 
   test('the landing page offers the same action', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Theme builder' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Theme builder', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the theme builder' })).toBeVisible();
   });
 });
 

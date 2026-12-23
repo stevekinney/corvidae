@@ -142,6 +142,13 @@ try {
         `Browser build of ${name} loaded the base stylesheet from ${stylesheets.length} files: ${stylesheets.join(', ')}`,
       );
     }
+    // Pinned: a newer Vite must not change what a release is held to between two runs of one commit.
+    await $`npm install --save-dev --ignore-scripts --no-audit --no-fund vite@8.3.1 @sveltejs/vite-plugin-svelte@7.3.0`.cwd(
+      scratch,
+    );
+    const subpathStyles = join(scratch, 'subpath-styles.ts');
+    await copyFile(join(import.meta.dir, 'cinder-release-subpath-styles.ts'), subpathStyles);
+    await $`bun ${subpathStyles} ${name}`.cwd(scratch);
   }
   if (name === 'cinder') await $`npm audit --omit=dev --audit-level=high`.cwd(scratch);
 } finally {

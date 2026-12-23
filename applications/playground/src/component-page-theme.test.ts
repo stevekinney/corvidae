@@ -17,7 +17,6 @@ import {
   followSystemTheme,
   readInitialPreviewWidth,
   readInitialTheme,
-  readStoredNavFilter,
   synchronizeFocusModeQuery,
   synchronizePreviewWidthQuery,
 } from './component-page-theme.ts';
@@ -93,31 +92,6 @@ describe('readInitialPreviewWidth', () => {
       value: { location: { search: '' } },
     });
     expect(readInitialPreviewWidth()).toBeNull();
-  });
-});
-
-describe('readStoredNavFilter', () => {
-  it('returns "" when sessionStorage is unavailable', () => {
-    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: undefined });
-    expect(readStoredNavFilter()).toBe('');
-  });
-
-  it('returns the stored value when present', () => {
-    sessionStorage.setItem('cinder-playground-nav-filter', 'accordion');
-    expect(readStoredNavFilter()).toBe('accordion');
-    sessionStorage.removeItem('cinder-playground-nav-filter');
-  });
-
-  it('returns "" when sessionStorage.getItem throws', () => {
-    Object.defineProperty(globalThis, 'sessionStorage', {
-      configurable: true,
-      value: {
-        getItem: () => {
-          throw new Error('blocked');
-        },
-      },
-    });
-    expect(readStoredNavFilter()).toBe('');
   });
 });
 

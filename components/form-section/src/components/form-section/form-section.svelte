@@ -14,6 +14,7 @@
   import type { FormSectionHeadingLevel, FormSectionProps } from './form-section.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './form-section.css';
 
   let {
     as = 'section',

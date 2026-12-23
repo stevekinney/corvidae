@@ -8,6 +8,7 @@
   import { captureScrollAnchor } from '../../_internal/scroll-anchor.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { DataListGroup, DataListProps } from './data-list.types.ts';
+  import './data-list.css';
 
   let {
     items,

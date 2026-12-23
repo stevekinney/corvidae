@@ -1,4 +1,3 @@
-import './spectrum-chart.css';
 import SpectrumChart from './spectrum-chart.svelte';
 
 export default SpectrumChart;

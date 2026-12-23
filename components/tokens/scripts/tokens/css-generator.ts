@@ -14,6 +14,7 @@ import { renderStylesheetSkeleton } from '../../src/tokens/runtime/stylesheet-sk
 import type { ResolverDocument, TokenDocument } from '../../src/tokens/runtime/types.ts';
 import { prepareCss } from './css-preparation.ts';
 import { CSS_PLUGINS, PRETTIER_OPTIONS, REGENERATE_COMMAND } from './generator-configuration.ts';
+import { sharedThemePaths } from './theme-arms.ts';
 
 const spacingProperties = [
   'gap',
@@ -89,7 +90,6 @@ export async function buildTokensBaseCss(
     darkForcedReducedMotionResolveReferences,
   } = preparation;
 
-  const rootDeclarations = renderBaseDeclarations(baseIndex, baseResolveReferences);
   const darkDependentAliases = withDependentBaseAliases(
     darkOverrides,
     baseIndex,
@@ -128,13 +128,28 @@ export async function buildTokensBaseCss(
     'theme.light dependent aliases',
     lightResolveReferences,
   );
+  const shared = sharedThemePaths(darkAliases, lightAliases, baseIndex, {
+    base: baseResolveReferences,
+    dark: darkResolveReferences,
+    light: lightResolveReferences,
+  });
+  const rootDeclarations = renderBaseDeclarations(
+    baseIndex,
+    baseResolveReferences,
+    (path) => !shared.has(path),
+  );
+  const themedDeclarations = renderBaseDeclarations(baseIndex, baseResolveReferences, (path) =>
+    shared.has(path),
+  );
+  const ownTheme = (aliases: Map<string, CorpusEntry>) =>
+    new Map([...aliases].filter(([path]) => !shared.has(path)));
   const darkDeclarations = renderOverrideDeclarations(
-    darkAliases,
+    ownTheme(darkAliases),
     baseIndex,
     darkResolveReferences,
   );
   const lightDeclarations = renderOverrideDeclarations(
-    lightAliases,
+    ownTheme(lightAliases),
     baseIndex,
     lightResolveReferences,
   );
@@ -255,6 +270,7 @@ export async function buildTokensBaseCss(
 
 ${renderStylesheetSkeleton({
   root: rootDeclarations,
+  themed: themedDeclarations,
   dark: darkDeclarations,
   light: lightDeclarations,
   reducedMotion: reducedMotionDeclarations,

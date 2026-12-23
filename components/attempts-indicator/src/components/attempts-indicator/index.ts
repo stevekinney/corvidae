@@ -1,4 +1,3 @@
-import './attempts-indicator.css';
 import AttemptsIndicator from './attempts-indicator.svelte';
 
 export default AttemptsIndicator;

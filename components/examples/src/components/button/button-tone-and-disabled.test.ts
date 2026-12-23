@@ -18,6 +18,7 @@ import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule, type Container, type Document, type Rule } from 'postcss';
 
 import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+import { collapseSelector } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 import { retoningSelectors } from '@lostgradient/button/components/button/button-retoning.test-support.ts';
@@ -56,38 +57,34 @@ function isInsideMedia(rule: Rule): boolean {
   return false;
 }
 
-const loadingExcluded = /:not\(\s*\[data-cinder-loading\]\s*\)/;
-const disabledSelector = /:disabled|\[aria-disabled='true'\]/;
-
 /**
- * The declarations a disabled (not loading) button of `variant` ends up with: the base disabled
- * rule, then the variant's own, then (for an icon-only button) the icon-only ones, last rule wins.
+ * The declarations a disabled (not loading) button of `variant` ends up with: every unconditional
+ * rule that matches it, last rule wins, with the button's private properties resolved. A rule for
+ * the icon-only face or the disabled state outweighs the shared ones, as its selector does.
  */
 function disabledDeclarations(variant: ButtonVariant, iconOnly = false): Map<string, string> {
-  const merged = new Map<string, string>();
-  const rules: Rule[] = [];
+  const button = document.createElement('button');
+  button.className = `cinder-button button-variant-${variant}`;
+  button.disabled = true;
+  if (iconOnly) button.dataset['cinderIconOnly'] = '';
+  const matching: Rule[] = [];
   parse(buttonCss).walkRules((rule) => {
-    if (!isInsideMedia(rule)) rules.push(rule);
+    if (isInsideMedia(rule) || /:hover|:active|:focus|::/.test(rule.selector)) return;
+    if (button.matches(collapseSelector(rule.selector))) matching.push(rule);
   });
-  const matching = (applies: (selector: string) => boolean) =>
-    rules.filter((rule) =>
-      rule.selectors.some(
-        (selector) =>
-          disabledSelector.test(selector) && loadingExcluded.test(selector) && applies(selector),
-      ),
-    );
-  const hasVariant = (selector: string) =>
-    new RegExp(`\\.button-variant-${variant}(?![a-z-])`).test(selector);
-  const isIconOnly = (selector: string) => selector.includes('[data-cinder-icon-only]');
-  const layers = [
-    matching((selector) => !/\.button-variant-/.test(selector)),
-    matching((selector) => hasVariant(selector) && !isIconOnly(selector)),
-    ...(iconOnly ? [matching((selector) => hasVariant(selector) && isIconOnly(selector))] : []),
-  ];
-  for (const rule of layers.flat()) {
+  const disabledStates = matching.filter((rule) => rule.selector.includes(':disabled'));
+  const merged = new Map<string, string>();
+  for (const rule of [
+    ...matching.filter((candidate) => !disabledStates.includes(candidate)),
+    ...disabledStates,
+  ]) {
     rule.walkDecls((declaration) => {
       merged.set(declaration.prop, declaration.value);
     });
+  }
+  for (const [property, value] of merged) {
+    const reference = /^var\((--_cinder-button-[\w-]+)\)$/.exec(value)?.[1];
+    if (reference) merged.set(property, merged.get(reference) ?? value);
   }
   return merged;
 }
@@ -136,14 +133,9 @@ describe('Button disabled looks disabled in every variant', () => {
   test('no disabled rule paints a status or accent tone', () => {
     const rules: string[] = [];
     parse(buttonCss).walkRules((rule) => {
-      if (!rule.selector.includes(':disabled') && !rule.selector.includes("[aria-disabled='true']"))
-        return;
-      if (
-        /:hover|:active|:focus-visible|\[aria-pressed/.test(
-          rule.selector.replace(/:not\([^)]*\)/g, ''),
-        )
-      )
-        return;
+      // What the selector asks for, without what it excludes: `:not(:disabled)` paints a live button.
+      const asksFor = collapseSelector(rule.selector).replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '');
+      if (!asksFor.includes(':disabled') && !asksFor.includes("[aria-disabled='true']")) return;
       // The one exception: the disabled icon-only ghost-danger hint tested above.
       if (rule.selector.includes('icon-only].button-variant-ghost-danger')) return;
       rule.walkDecls((declaration) => {
@@ -185,10 +177,10 @@ describe('a primary Button never takes a container tone', () => {
     let color: string | undefined;
     primary.walkRules((rule) => {
       if (rule.selector !== '.cinder-button.button-variant-primary') return;
-      rule.walkDecls('background', (declaration) => {
+      rule.walkDecls('--_cinder-button-face', (declaration) => {
         background = declaration.value;
       });
-      rule.walkDecls('color', (declaration) => {
+      rule.walkDecls('--_cinder-button-text', (declaration) => {
         color = declaration.value;
       });
     });

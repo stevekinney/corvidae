@@ -1,7 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import './native-select.css';
 /* An option marked `code` draws its label with Text (truncate="middle"). */
-@import '@lostgradient/text/components/text/text.css';
 @layer cinder.components {
   /* ----------------------------------------
  * Listbox presentation: the trigger

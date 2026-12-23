@@ -1,5 +1,4 @@
 import ChoiceGridItem from '../choice-grid-item/choice-grid-item.svelte';
-import './choice-grid.css';
 import ChoiceGridRoot from './choice-grid.svelte';
 
 /**

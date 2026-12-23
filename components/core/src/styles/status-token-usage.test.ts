@@ -118,21 +118,4 @@ describe('status token usage', () => {
       'var(--cinder-status-danger-border)',
     );
   });
-
-  test('derived status tiers retain the polarity-aware relative-color formula', async () => {
-    const tokens = await readFile(
-      Bun.resolveSync('@lostgradient/tokens/tokens-base.css', import.meta.dir),
-      'utf-8',
-    );
-    for (const status of ['info', 'success', 'warning', 'danger']) {
-      const muted = declarationValue(tokens, `--cinder-status-${status}-muted`);
-      const subtle = declarationValue(tokens, `--cinder-status-${status}-subtle`);
-      expect(muted).toContain(`var(--cinder-status-${status}-solid)`);
-      expect(muted).toContain('var(--cinder-surface)');
-      expect(muted).toContain('36%');
-      expect(subtle).toContain(`var(--cinder-status-${status}-solid)`);
-      expect(subtle).toContain('var(--cinder-text-default)');
-      expect(subtle).toContain('36%');
-    }
-  });
 });

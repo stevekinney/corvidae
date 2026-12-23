@@ -32,6 +32,7 @@
   import type { ToolCallPanelProps, ToolCallPanelStatus } from './tool-call-panel.types.ts';
   import { readPanelPayload, formatJsonText } from './tool-call-panel.utilities.ts';
   import type { PanelPayload } from './tool-call-panel.utilities.ts';
+  import './tool-call-panel.css';
 
   let {
     open = $bindable(true),

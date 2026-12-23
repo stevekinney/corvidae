@@ -1,6 +1,7 @@
 import { cinderComponentFile } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import { sveltePlugin } from '@lostgradient/testing';
-import { dirname, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { compile, parse } from 'svelte/compiler';
 import { inlineImports } from './design-system/css.ts';
 import { ensureCinderGenerated } from './ensure-cinder-generated.ts';
@@ -77,6 +78,32 @@ function componentFile(
   return resolve(directory, `${name}.${suffix}`);
 }
 
+/** The stylesheets a component's `<script>` imports, in the order it lists them. */
+function scriptStylesheets(path: string): string[] {
+  const text = readFileSync(path, 'utf8');
+  return [...text.matchAll(/^\s*import\s+'([^']+\.css)';/gmu)].map((match) =>
+    Bun.resolveSync(match[1]!, dirname(path)),
+  );
+}
+
+/**
+ * `paths` in the order `components.css` loads them, so a component's rules follow those of the
+ * components it builds on. Foundation partials come first; a sheet Cinder doesn't list comes last.
+ */
+async function inCascadeOrder(paths: readonly string[]): Promise<string[]> {
+  const order: string[] = await Bun.file(
+    resolve(source, 'styles/components-css-order.json'),
+  ).json();
+  const positions = new Map(
+    order.map((path, index) => [path.split('/').slice(-3).join('/'), index]),
+  );
+  const position = (path: string) =>
+    basename(path).startsWith('_')
+      ? -1
+      : (positions.get(path.split(sep).slice(-3).join('/')) ?? order.length);
+  return [...new Set(paths)].toSorted((left, right) => position(left) - position(right));
+}
+
 const publish =
   'cinderPublishBindable={(property, value) => { if (!Object.is(host[property], value)) host[property] = value; }}';
 
@@ -124,11 +151,16 @@ function createCompoundSource(
   const foundation = inlineImports(
     Bun.resolveSync('@lostgradient/foundation/foundation.css', source),
   );
+  // The shadow root holds only this sheet, so it carries the root's styles and its part's.
+  const inlined = new Set<string>();
+  const partStylesheets = [part, name]
+    .flatMap((component) => scriptStylesheets(componentFile(component, 'svelte')))
+    .map((path) => inlineImports(path, inlined));
   const stylesheet = `@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.foundation {
 ${foundation}
 }
-${inlineImports(componentFile(name, 'css'))}`;
+${partStylesheets.join('\n')}`;
 
   // Parts render inside their original Svelte parent, which supplies their context and styles.
   return `<script lang="ts" module></script>
@@ -321,13 +353,15 @@ for (const [name, element] of [${registrations.join(', ')}]) {
   );
   const stylesheets = [
     resolve(source, 'styles/index.css'),
-    ...inputs
-      .filter(({ options }) => options.compound === undefined)
-      .flatMap(
-        ({ name, options }) =>
-          options.stylesheets ?? [componentFile(name, 'css', options.directory)],
-      ),
-    ...[...importedStylesheets].toSorted(),
+    ...(await inCascadeOrder([
+      ...inputs
+        .filter(({ options }) => options.compound === undefined)
+        .flatMap(
+          ({ name, options }) =>
+            options.stylesheets ?? [componentFile(name, 'css', options.directory)],
+        ),
+      ...[...importedStylesheets].toSorted(),
+    ])),
   ];
   const inlined = new Set<string>();
   const availableStylesheets = await Promise.all(

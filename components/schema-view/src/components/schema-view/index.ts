@@ -1,4 +1,3 @@
-import './schema-view.css';
 import SchemaView from './schema-view.svelte';
 
 export default SchemaView;

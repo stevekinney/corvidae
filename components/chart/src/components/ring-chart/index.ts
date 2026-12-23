@@ -1,4 +1,3 @@
-import './ring-chart.css';
 import RingChart from './ring-chart.svelte';
 
 export default RingChart;

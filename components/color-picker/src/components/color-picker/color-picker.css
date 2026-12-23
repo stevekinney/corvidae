@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/color-swatch-picker/components/color-swatch-picker/color-swatch-picker.css';
-@import '@lostgradient/copy-button/components/copy-button/copy-button.css';
 
 @layer cinder.components {
   /* ========================================
@@ -269,7 +267,9 @@
     gap: var(--cinder-space-1);
   }
 
-  .cinder-color-picker .cinder-color-picker__format {
+  /* `:where` keeps this resting face at one class, so CopyButton's hover, press and copied states
+     still show. */
+  :where(.cinder-color-picker) .cinder-color-picker__format {
     display: flex;
     /* The icon sits on the first line of a value that wraps, not on the middle of the block; the
        icon and the words pad themselves to centre a single line in the row's minimum height. */

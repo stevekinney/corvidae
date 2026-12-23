@@ -83,7 +83,6 @@
   },
   "sideEffects": [
     "./src/index.ts",
-    "**/*.css",
-    "src/lib/components/*/index.ts"
+    "**/*.css"
   ]
 }

@@ -38,6 +38,8 @@
     resolveCountryList,
   } from './phone-input-formatting.ts';
   import { createPhoneInputState } from './phone-input-state.svelte.ts';
+  import '@lostgradient/foundation/components/_form-field-error.css';
+  import './phone-input.css';
 
   let {
     id,

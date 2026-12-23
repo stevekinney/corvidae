@@ -1,11 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { cssImportOrder, familyPackages, packageRelativePath } from './css-import-order.ts';
+import { cssImportOrder, familyPackages } from './css-import-order.ts';
 import { barrelDirectories, ROOT_EXPORT_ORDER_PATH } from './generate-root-registries.ts';
+import { discoverCinderComponentDirectories } from './lib/component-families.ts';
 
 const packageRoot = join(import.meta.dir, '../../../components/core');
 const roots: string[] = [];
@@ -14,24 +15,28 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function lines(path: string): string[] {
-  return readFileSync(path, 'utf8').split('\n').filter(Boolean);
-}
-
 describe('the root barrel’s CSS evaluation order', () => {
-  // `fixtures/root-css-order.txt` is the order `main`'s hand-written `src/index.ts` evaluated the
-  // stylesheets in before COR-2393 generated it. Every application that imports the root gets the
-  // component rules of `@layer cinder.components` in this order, so the generated barrel keeps it:
-  // a stylesheet added since may appear anywhere, but the recorded ones never move.
-  test('keeps every recorded stylesheet, in the recorded order', () => {
-    const recorded = lines(join(import.meta.dir, 'fixtures', 'root-css-order.txt'));
-    // A family's stylesheet keeps the path it had in core, below its own package root.
-    const packages = familyPackages(packageRoot);
-    const current = cssImportOrder(join(packageRoot, 'src', 'index.ts'), packages).map((path) =>
-      packageRelativePath(path, [packageRoot, ...packages.values()]),
+  // `components.css` is the same cascade for an application that loads the stylesheets itself, so a
+  // component's rules have to come after the rules of every component it renders or borrows from.
+  // Importing the root gets this from module evaluation; the recorded order has to state it.
+  test('components.css lists each component after every stylesheet it builds on', () => {
+    const order: string[] = JSON.parse(
+      readFileSync(join(packageRoot, 'src/styles/components-css-order.json'), 'utf8'),
     );
-    const recordedSet = new Set(recorded);
-    expect(current.filter((path) => recordedSet.has(path))).toEqual(recorded);
+    const position = new Map(order.map((path, index) => [basename(path), index]));
+    const packages = familyPackages(packageRoot);
+    const early: string[] = [];
+    for (const { name, directory } of discoverCinderComponentDirectories()) {
+      const own = position.get(`${name}.css`);
+      const component = join(directory, `${name}.svelte`);
+      if (own === undefined || !existsSync(component)) continue;
+      for (const path of cssImportOrder(component, packages)) {
+        const other = position.get(basename(path));
+        if (other !== undefined && other > own) early.push(`${name}.css before ${basename(path)}`);
+      }
+    }
+    expect(position.size).toBeGreaterThan(200);
+    expect(early).toEqual([]);
   });
 
   test('evaluates the recorded barrels in the recorded order', () => {

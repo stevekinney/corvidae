@@ -1,4 +1,3 @@
-import './copyable-value.css';
 import CopyableValue from './copyable-value.svelte';
 
 export default CopyableValue;

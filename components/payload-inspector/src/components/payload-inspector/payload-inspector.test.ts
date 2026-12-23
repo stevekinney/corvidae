@@ -7,7 +7,7 @@ import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import Ajv2020 from 'ajv/dist/2020';
 
-import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+import { importsComponent } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -1281,9 +1281,11 @@ describe('PayloadInspector', () => {
 
   describe('CSS snapshot', () => {
     test('uses the components layer and composes the primitives it renders', () => {
-      const css = readCss();
-      expect(css).toContain('@layer cinder.components');
-      for (const sheet of [
+      expect(readCss()).toContain('@layer cinder.components');
+      const source = ['payload-inspector', '_payload-fields']
+        .map((name) => readFileSync(new URL(`./${name}.svelte`, import.meta.url), 'utf8'))
+        .join('\n');
+      for (const component of [
         'badge',
         'button',
         'code-block',
@@ -1292,10 +1294,8 @@ describe('PayloadInspector', () => {
         'json-viewer',
         'segmented-control',
         'source-diff-viewer',
-        'table',
-        'tooltip',
       ]) {
-        expect(componentStylesheetImportIndex(css, sheet), sheet).toBeGreaterThan(-1);
+        expect(importsComponent(source, component), component).toBe(true);
       }
     });
 

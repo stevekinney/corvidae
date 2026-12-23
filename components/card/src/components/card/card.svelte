@@ -21,6 +21,7 @@
   import { composeDescribedBy } from '@lostgradient/foundation/_internal/field-control.ts';
   import { setFramedSurfaceContext } from '@lostgradient/foundation/_internal/framed-surface-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './card.css';
 
   const generatedId = $props.id();
 

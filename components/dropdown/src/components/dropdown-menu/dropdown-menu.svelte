@@ -25,6 +25,7 @@
     getDropdownSetOpen,
   } from '../dropdown/dropdown.context.ts';
   import { createPortalAttachment } from '@lostgradient/portal/components/portal/index.ts';
+  import '@lostgradient/foundation/components/_floating-surface.css';
 
   function terminated(declaration: string): string {
     const trimmed = declaration.trim();

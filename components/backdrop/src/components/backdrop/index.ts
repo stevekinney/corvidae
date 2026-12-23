@@ -1,4 +1,3 @@
-import './backdrop.css';
 import Backdrop from './backdrop.svelte';
 
 export default Backdrop;

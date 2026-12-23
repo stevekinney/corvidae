@@ -24,6 +24,7 @@
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { BarChartProps } from './bar-chart.types.ts';
+  import './bar-chart.css';
 
   let {
     label,

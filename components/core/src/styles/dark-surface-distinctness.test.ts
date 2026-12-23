@@ -57,13 +57,12 @@ describe('dark tints are strong enough to part from a dark page', () => {
   test('the soft Button takes the shared soft accent pair at rest, hover and press', async () => {
     const source = await css('../../../button/src/components/button/button.css');
     expect(rule(source, '.cinder-button.button-variant-soft {')).toContain(
-      'background: var(--cinder-accent-soft-background);',
+      '--_cinder-button-face: var(--cinder-accent-soft-background);',
     );
-    expect(source).toContain('background: var(--cinder-accent-soft-background-hover);');
-    expect(source).toContain('background: var(--cinder-accent-soft-background-active);');
-    expect(rule(source, '.cinder-button.button-variant-soft {')).toContain(
-      'color: var(--cinder-accent-soft-text);',
-    );
+    const soft = rule(source, '.cinder-button.button-variant-soft {');
+    expect(soft).toContain('face-hover: var(--cinder-accent-soft-background-hover);');
+    expect(soft).toContain('face-pressed: var(--cinder-accent-soft-background-active);');
+    expect(soft).toContain('--_cinder-button-text: var(--cinder-accent-soft-text);');
   });
 });
 

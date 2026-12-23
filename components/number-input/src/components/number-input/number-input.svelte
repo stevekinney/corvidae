@@ -28,6 +28,7 @@
     type CommitSource,
     type ParseStatus,
   } from './number-input-logic.svelte.ts';
+  import './number-input.css';
 
   let {
     id,

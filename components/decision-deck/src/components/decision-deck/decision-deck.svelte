@@ -30,6 +30,7 @@
     DecisionDeckOutcome,
     DecisionDeckProps,
   } from './decision-deck.types.ts';
+  import './decision-deck.css';
 
   /** How many cards are drawn: the top card and the two under it. */
   const VISIBLE_CARDS = 3;

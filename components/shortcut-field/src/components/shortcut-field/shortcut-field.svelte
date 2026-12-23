@@ -7,6 +7,8 @@
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import ShortcutFieldControl from './shortcut-field-control.svelte';
   import type { ShortcutFieldProps } from './shortcut-field.types.ts';
+  import '@lostgradient/form-field/components/form-field/form-field.css';
+  import './shortcut-field.css';
 
   let {
     id: idProp,

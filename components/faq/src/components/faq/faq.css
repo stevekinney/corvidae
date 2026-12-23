@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/accordion/components/accordion/accordion.css';
-@import '@lostgradient/accordion/components/accordion-item/accordion-item.css';
 @layer cinder.components {
   /* Frequently asked questions: an accordion, or a printed list. The list lays out by the FAQ's
      own width through a container query, so it behaves the same in a narrow column as on a phone. */

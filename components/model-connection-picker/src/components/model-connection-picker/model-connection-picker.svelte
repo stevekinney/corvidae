@@ -19,6 +19,7 @@
     defaultModelConnectionPickerCopy,
     modelRows,
   } from './model-connection-picker.utilities.ts';
+  import './model-connection-picker.css';
 
   let {
     label,

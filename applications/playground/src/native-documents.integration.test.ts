@@ -20,6 +20,7 @@ test('a request using a superseded graph advertises its old revision', async () 
       documentation: null,
       examples: [],
       sidebarComponents: [],
+      sidebarCategories: [],
       stylesheets: [],
       head: { title: componentName, tags: '' },
       liveReload: true,

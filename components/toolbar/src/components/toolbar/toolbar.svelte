@@ -13,6 +13,7 @@
   } from '@lostgradient/foundation/utilities/roving-toolbar.ts';
   import { useMutationObserver } from '@lostgradient/foundation/utilities/use-mutation-observer.svelte.ts';
   import type { ToolbarProps } from './toolbar.types.ts';
+  import './toolbar.css';
 
   type ToolbarRuntimeProps = ToolbarProps & {
     role?: unknown;

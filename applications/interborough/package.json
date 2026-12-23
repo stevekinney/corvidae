@@ -110,6 +110,7 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "pngjs": "catalog:",
+    "sempiternal-web": "catalog:",
     "svelte-check": "catalog:",
     "typescript": "catalog:"
   }

@@ -56,6 +56,23 @@ export function writeSidebarScroll(scrollTop: number): void {
 }
 
 /**
+ * Svelte attachment, placed after `persistScrollPosition`, that centers the current page's link when
+ * it is out of view, as it is after arriving from search or a shared address. A link the reader
+ * can already see is left where it is.
+ */
+export const revealCurrentLink: Attachment<HTMLElement> = (element) => {
+  const link = element.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+  if (link === undefined || link.height === 0) return;
+  const frame = element.getBoundingClientRect();
+  // Search covers the top of the frame and the dock covers the bottom.
+  const top = element.querySelector('.dx-nav__search')?.getBoundingClientRect().bottom ?? frame.top;
+  const bottom =
+    element.querySelector('.dx-nav__dock')?.getBoundingClientRect().top ?? frame.bottom;
+  if (link.top >= top && link.bottom <= bottom) return;
+  element.scrollTop += (link.top + link.bottom) / 2 - (top + bottom) / 2;
+};
+
+/**
  * Svelte attachment that restores the saved scroll offset on mount and writes
  * the current offset back (debounced) whenever the element scrolls.
  *

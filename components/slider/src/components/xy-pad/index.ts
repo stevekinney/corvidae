@@ -1,4 +1,3 @@
-import './xy-pad.css';
 import XyPad from './xy-pad.svelte';
 
 export default XyPad;

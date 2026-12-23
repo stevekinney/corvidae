@@ -1,4 +1,3 @@
-import './theme-switch.css';
 import ThemeSwitch from './theme-switch.svelte';
 
 export default ThemeSwitch;

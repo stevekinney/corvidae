@@ -14,6 +14,7 @@
   } from '@lostgradient/foundation/utilities/color-luminance.ts';
   import { handleRovingKeydown } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
   import Check from '@lucide/svelte/icons/check';
+  import './color-swatch-picker.css';
 
   const labelId = $props.id();
 

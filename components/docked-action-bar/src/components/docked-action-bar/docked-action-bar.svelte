@@ -10,6 +10,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import StaleRegion from '@lostgradient/stale-region/components/stale-region/stale-region.svelte';
   import type { DockedActionBarProps } from './docked-action-bar.types.ts';
+  import './docked-action-bar.css';
 
   let {
     label = 'Actions',

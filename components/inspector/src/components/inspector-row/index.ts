@@ -1,4 +1,3 @@
-import './inspector-row.css';
 import InspectorRow from './inspector-row.svelte';
 
 export default InspectorRow;

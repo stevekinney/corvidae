@@ -1,5 +1,4 @@
 import NativeSelect from './native-select.svelte';
-import './select.css';
 import Select from './select.svelte';
 
 export default Select;
