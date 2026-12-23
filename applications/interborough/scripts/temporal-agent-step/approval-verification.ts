@@ -180,9 +180,39 @@ async function createHarness(
     return { child, output };
   }
 
+  /**
+   * Whether the Workflow has handled the digest for `revision`, and so published it. A Query sent
+   * before a Worker is polling would wait out its startup, so this reads History.
+   */
+  async function published(run: Run, revision: number): Promise<boolean> {
+    const { events = [] } = await handle(run).fetchHistory();
+    const described = new Set(
+      events
+        .filter(
+          (event) =>
+            event.activityTaskScheduledEventAttributes?.activityType?.name === 'describeApproval',
+        )
+        .map((event) => String(event.eventId)),
+    );
+    let digests = 0;
+    for (const event of events) {
+      const completed = event.activityTaskCompletedEventAttributes?.scheduledEventId;
+      if (described.has(String(completed))) digests++;
+      else if (digests >= revision && event.workflowTaskCompletedEventAttributes) return true;
+    }
+    return false;
+  }
+
   return {
     provider,
     handle,
+    /** Forget the sticky queue of a Worker that was killed, so no Query waits on it. */
+    async resetStickyQueue({ workflowId, runId }: Run) {
+      await environment.client.workflowService.resetStickyTaskQueue({
+        namespace,
+        execution: { workflowId, runId },
+      });
+    },
     startWorker() {
       const worker = startWorker();
       workers.push(worker);
@@ -209,18 +239,11 @@ async function createHarness(
     },
     /** The open request at `revision`, once the Workflow has published it. */
     async openApproval(run: Run, revision = 1): Promise<OpenApproval> {
-      let state: OpenApproval | undefined;
-      await waitUntil(
-        async () => {
-          // The Query is unregistered until the step has parked and the request is open.
-          state = await handle(run)
-            .query<OpenApproval>('sempiternal.approval.state')
-            .catch(() => undefined);
-          return state?.revision === revision;
-        },
-        { message: `approval revision ${revision} of ${run.workflowId}` },
-      );
-      assert(state);
+      await waitUntil(() => published(run, revision), {
+        message: `approval revision ${revision} of ${run.workflowId}`,
+      });
+      const state = await handle(run).query<OpenApproval>('sempiternal.approval.state');
+      assert.equal(state.revision, revision);
       return state;
     },
     /** Run the installed `decide.js`, as a reviewer would. */

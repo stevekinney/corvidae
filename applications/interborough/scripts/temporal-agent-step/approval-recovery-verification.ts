@@ -31,6 +31,7 @@ await verifyApproval('recovery', async (harness) => {
     await response!.arrived;
     worker.child.kill('SIGKILL');
     await worker.child.exited;
+    await harness.resetStickyQueue(run);
     worker = harness.startWorker();
     return run;
   }
