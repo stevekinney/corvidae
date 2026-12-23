@@ -25,6 +25,7 @@ export const appFixtureDeclarations = {
   'json-highlight': ['assertion'],
   'kanban-board': ['assertion'],
   link: ['assertion'],
+  'link-pagination': ['assertion'],
   'modal-region': ['assertion'],
   'navigation-bar': ['assertion'],
   'own-forms': ['assertion'],

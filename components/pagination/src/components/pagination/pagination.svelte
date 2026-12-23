@@ -15,6 +15,7 @@
     hasNextPage = false,
     totalCount,
     countLabel,
+    buildHref,
     onPrevious,
     onNext,
     class: customClassName,
@@ -28,6 +29,15 @@
   // to jump to, so each direction is enabled only when its callback exists and its availability
   // flag is set; a direction with no callback would otherwise be a button that does nothing.
   const callbackMode = $derived(onPrevious !== undefined || onNext !== undefined);
+
+  // The cursor hrefs are read off the rest props, not destructured above, because only there can a
+  // passed `undefined` be told from a missing prop: a single page of results has neither cursor and
+  // is still in link mode.
+  const cursorLinkMode = $derived(
+    buildHref === undefined && !callbackMode && ('previousHref' in rest || 'nextHref' in rest),
+  );
+  const linkMode = $derived(buildHref !== undefined || cursorLinkMode);
+  const { previousHref, nextHref, ...navAttributes } = $derived(rest);
 
   const canGoPrevious = $derived(
     callbackMode
@@ -104,9 +114,49 @@
     if (page < 1 || (totalPages !== undefined && page > totalPages) || page === currentPage) return;
     currentPage = page;
   }
+
+  // Where the step links go; `undefined` is an unavailable step.
+  const previousTarget = $derived(
+    buildHref === undefined ? previousHref : canGoPrevious ? buildHref(currentPage - 1) : undefined,
+  );
+  const nextTarget = $derived(
+    buildHref === undefined ? nextHref : canGoNext ? buildHref(currentPage + 1) : undefined,
+  );
 </script>
 
-<nav class={mergedClassName} aria-label="Pagination" {...rest}>
+{#snippet chevron(points: string)}
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <polyline {points} />
+  </svg>
+{/snippet}
+
+{#snippet stepLink(href: string | undefined, rel: 'prev' | 'next', label: string, points: string)}
+  <!-- An anchor with no href has no role, so an unavailable step names its own to keep its label. -->
+  <a
+    class="cinder-pagination__step"
+    aria-label={label}
+    {href}
+    rel={href === undefined ? undefined : rel}
+    role={href === undefined ? 'link' : undefined}
+    aria-disabled={href === undefined ? 'true' : undefined}
+  >
+    {@render chevron(points)}
+  </a>
+{/snippet}
+
+<nav class={mergedClassName} aria-label="Pagination" {...navAttributes}>
   {#if totalCount !== undefined}
     <p class="cinder-pagination__count" aria-live="polite">
       {countLabel ? countLabel(totalCount) : `${formatNumber(totalCount)} results`}
@@ -115,31 +165,21 @@
 
   <div class="cinder-pagination__controls">
     <!-- Previous -->
-    <button
-      type="button"
-      class="cinder-pagination__step"
-      aria-label="Go to previous page"
-      disabled={!canGoPrevious}
-      onclick={() => (callbackMode ? onPrevious?.() : goToPage(currentPage - 1))}
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-        focusable="false"
+    {#if linkMode}
+      {@render stepLink(previousTarget, 'prev', 'Go to previous page', '15 18 9 12 15 6')}
+    {:else}
+      <button
+        type="button"
+        class="cinder-pagination__step"
+        aria-label="Go to previous page"
+        disabled={!canGoPrevious}
+        onclick={() => (callbackMode ? onPrevious?.() : goToPage(currentPage - 1))}
       >
-        <polyline points="15 18 9 12 15 6" />
-      </svg>
-    </button>
+        {@render chevron('15 18 9 12 15 6')}
+      </button>
+    {/if}
 
-    {#if callbackMode}
+    {#if callbackMode || cursorLinkMode}
       {#if totalPages !== undefined}
         <p class="cinder-pagination__position" aria-live="polite">
           Page {currentPage} of {totalPages}
@@ -152,7 +192,7 @@
       <p class="cinder-pagination__position cinder-pagination__position--compact">
         {totalPages === undefined ? `Page ${currentPage}` : `Page ${currentPage} of ${totalPages}`}
       </p>
-      <!-- Page number buttons -->
+      <!-- Page numbers: links with `buildHref`, else buttons. -->
       <ul class="cinder-pagination__pages" role="list">
         {#each pageItems as item (typeof item === 'string' ? item : `page-${item}`)}
           {#if typeof item === 'string'}
@@ -160,19 +200,33 @@
               <span class="cinder-pagination__ellipsis">&hellip;</span>
             </li>
           {:else}
+            {const isCurrent = $derived(item === currentPage)}
+            {const label = $derived(
+              isCurrent ? `Page ${item}, current page` : `Go to page ${item}`,
+            )}
             <li>
-              <button
-                type="button"
-                class="cinder-pagination__page"
-                aria-label={item === currentPage
-                  ? `Page ${item}, current page`
-                  : `Go to page ${item}`}
-                aria-current={item === currentPage ? 'page' : undefined}
-                data-cinder-current={item === currentPage ? '' : undefined}
-                onclick={() => goToPage(item)}
-              >
-                {item}
-              </button>
+              {#if buildHref}
+                <a
+                  class="cinder-pagination__page"
+                  href={buildHref(item)}
+                  aria-label={label}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  data-cinder-current={isCurrent ? '' : undefined}
+                >
+                  {item}
+                </a>
+              {:else}
+                <button
+                  type="button"
+                  class="cinder-pagination__page"
+                  aria-label={label}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  data-cinder-current={isCurrent ? '' : undefined}
+                  onclick={() => goToPage(item)}
+                >
+                  {item}
+                </button>
+              {/if}
             </li>
           {/if}
         {/each}
@@ -180,28 +234,18 @@
     {/if}
 
     <!-- Next -->
-    <button
-      type="button"
-      class="cinder-pagination__step"
-      aria-label="Go to next page"
-      disabled={!canGoNext}
-      onclick={() => (callbackMode ? onNext?.() : goToPage(currentPage + 1))}
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-        focusable="false"
+    {#if linkMode}
+      {@render stepLink(nextTarget, 'next', 'Go to next page', '9 18 15 12 9 6')}
+    {:else}
+      <button
+        type="button"
+        class="cinder-pagination__step"
+        aria-label="Go to next page"
+        disabled={!canGoNext}
+        onclick={() => (callbackMode ? onNext?.() : goToPage(currentPage + 1))}
       >
-        <polyline points="9 18 15 12 9 6" />
-      </svg>
-    </button>
+        {@render chevron('9 18 15 12 9 6')}
+      </button>
+    {/if}
   </div>
 </nav>
