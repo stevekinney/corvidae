@@ -1,7 +1,7 @@
 {
   "issue": "COR-3476",
   "branch": "steve/cinder-images-and-dates-first-paint",
-  "checkedAt": "c29e97650c6352ca3af0fd1515928064ab059c0d",
+  "checkedAt": "6a90d4aeb5652c51782ca383fb1c7e21c6cd43e1",
   "briefVersion": "6b1577560e3b",
   "status": "READY",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "image-sources.playwright.ts written and placed; not run locally, CI result pending"
+      "evidence": "browser jobs of CI run 51427681359 passed at 619537eba; the individual spec was not checked in the log"
     },
     {
       "id": "AC6",

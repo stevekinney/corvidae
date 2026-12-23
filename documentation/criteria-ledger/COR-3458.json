@@ -1,19 +1,19 @@
 {
   "issue": "COR-3458",
   "branch": "steve/cinder-images-and-dates-first-paint",
-  "checkedAt": "c29e97650c6352ca3af0fd1515928064ab059c0d",
+  "checkedAt": "6a90d4aeb5652c51782ca383fb1c7e21c6cd43e1",
   "briefVersion": "07f47e63f241",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "Implemented, not verified: unhydrated-image.playwright.ts not run locally, CI result pending"
+      "evidence": "browser jobs of CI run 51427681359 passed at 619537eba; the individual spec was not checked in the log"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Implemented, not verified: unhydrated-image.playwright.ts covers ArticleHeader, ArticleCard and PersonCard, CI result pending"
+      "evidence": "browser jobs of CI run 51427681359 passed at 619537eba; the individual spec was not checked in the log"
     },
     {
       "id": "AC3",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "Implemented, not verified: neither its failure on main nor its pass has been observed, CI result pending"
+      "evidence": "browser jobs of CI run 51427681359 passed at 619537eba; the individual spec was not checked in the log; failure on main not observed"
     }
   ]
 }

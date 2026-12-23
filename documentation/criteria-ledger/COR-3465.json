@@ -1,7 +1,7 @@
 {
   "issue": "COR-3465",
   "branch": "steve/cinder-images-and-dates-first-paint",
-  "checkedAt": "c29e97650c6352ca3af0fd1515928064ab059c0d",
+  "checkedAt": "6a90d4aeb5652c51782ca383fb1c7e21c6cd43e1",
   "briefVersion": "4e87648c6982",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "relative-time.integration.test.ts, exact server and hydrated HTML for an invalid date, printed from main's component, exit 0"
+      "evidence": "relative-time.integration.test.ts: invalid date, and server HTML for Mars/Base, empty zone and de_DE equals HTML rendered from dbd6883a6b; exit 0"
     },
     {
       "id": "AC5",
