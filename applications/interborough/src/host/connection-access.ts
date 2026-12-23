@@ -193,11 +193,15 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     const entry = ownershipOf(sharing, connection.id);
     const recorded = entry === undefined || entry.ended ? undefined : entry.owner;
     if (!shared) return { ownership: 'personal', owner: recorded ?? homeOwner };
-    return {
-      ownership: 'personal',
-      owner:
-        recorded !== undefined && (await member(recorded)) !== undefined ? recorded : undefined,
-    };
+    // A lookup that fails leaves the plan its holder's: nobody takes it over on an outage, and
+    // everyone else is answered as while the holder is found, which is as though there were none.
+    const departed =
+      recorded !== undefined &&
+      (await member(recorded).then(
+        (found) => found === undefined,
+        () => false,
+      ));
+    return { ownership: 'personal', owner: departed ? undefined : recorded };
   }
 
   function grantOf(

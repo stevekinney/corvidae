@@ -182,15 +182,18 @@ function serve(
   };
   const member = async (request: Request) =>
     identified(request) ?? new Response('Workspace membership required', { status: 403 });
-  const startSignIn = async () => {
-    effects.signIns += 1;
-    return { authorizationUrl: 'https://issuer.example/authorize', attemptId: 'attempt-1' };
+  const signIns = {
+    holder: () => home.access.holderOf(home.plan),
+    start: async () => {
+      effects.signIns += 1;
+      return { authorizationUrl: 'https://issuer.example/authorize', attemptId: 'attempt-1' };
+    },
   };
   const operations = createOperationHandler({
     operations: connectionOperations(() => ({
       access: home.access,
       planId: home.plan,
-      startSignIn,
+      signIns,
       disconnectPlan: async (actor) => {
         await home.access.end(actor, home.plan);
         effects.signOuts += 1;
@@ -239,7 +242,7 @@ function serve(
       access: home.access,
       planId: home.plan,
       member,
-      startSignIn,
+      signIns,
       withoutAccess: async () => ({
         available: true,
         pending: false,

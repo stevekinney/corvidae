@@ -94,6 +94,33 @@ describe('a member who may not see the plan', () => {
     expect(await planId(workspace)).toBeString();
   });
 
+  test('reads the same of the plan itself when its holder cannot be looked up', async () => {
+    const workspace = await sharedWorkspace();
+    const read = async () => {
+      const answers: Record<string, string> = {};
+      for (const actor of ['bob', 'other-admin']) {
+        answers[`${actor} list`] = (await workspace.operation(actor, 'list')).text;
+        const status = await workspace.call(actor, 'GET', '/host/chatgpt');
+        answers[`${actor} status`] = `${status.status} ${status.text}`;
+        answers[`${actor} removal`] = JSON.stringify(
+          await workspace.call(actor, 'DELETE', '/host/chatgpt'),
+        );
+      }
+      return answers;
+    };
+    const none = await read();
+    await workspace.signIn('admin');
+    workspace.lookups.before = (owner) => {
+      if (owner === 'team:admin') throw new Error('the directory is down');
+    };
+    expect(await read()).toEqual(none);
+    // Nobody takes the plan over while its holder cannot be looked up.
+    const attempted = await workspace.call('other-admin', 'POST', '/host/chatgpt/sign-in');
+    expect(attempted.status, attempted.text).toBe(403);
+    workspace.lookups.before = undefined;
+    expect((await workspace.operation('admin', 'list')).text).toContain('"access":"owner"');
+  });
+
   test('cannot start an agent file that names its model, with a plan connected or not', async () => {
     const workspace = await sharedWorkspace({
       'agents/filed.md': '---\nname: Filed\nmodel: chatgpt/gpt-5\n---\nAnswer.\n',
