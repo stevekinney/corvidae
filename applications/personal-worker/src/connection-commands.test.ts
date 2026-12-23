@@ -1292,8 +1292,21 @@ describe('a reconnect that is refused', () => {
 
     expect(result.code).toBe(3);
     expect(result.errors).toContain('an account other than the one signed in before is refused');
-    expect(result.errors).toContain('provider may still hold');
+    expect(result.errors).toContain('What it was issued is revoked.');
     expect(await worker.state('chatgpt')).toBe('connected');
+    expect(await worker.code(removeChatgpt)).toBe(0);
+  });
+
+  test('as another account says so when the provider may still hold that sign-in', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+    failRevocations(worker, true);
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.errors).toContain('provider may still hold');
+    failRevocations(worker, false);
     expect(await worker.code(removeChatgpt)).toBe(4);
   });
 });
@@ -1537,10 +1550,12 @@ function reconnectingLate(worker: Installation, ports: Partial<ConnectionPorts> 
 describe('a token no record names', () => {
   test.each<[string, (worker: Installation) => Promise<unknown>]>([
     [
-      'a sign-in with another account',
+      'a sign-in with another account that could not be revoked',
       async (worker) => {
         worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+        failRevocations(worker, true);
         await worker.run(connectChatgpt);
+        failRevocations(worker, false);
       },
     ],
     ['a reconnect the deadline ended', (worker) => reconnectingLate(worker)],
@@ -1576,7 +1591,7 @@ describe('a token no record names', () => {
         await worker.run(connectChatgpt);
       },
     ],
-    ['a second sign-in', (worker) => worker.run(connectChatgpt)],
+    ['a second sign-in that could not revoke the first', (worker) => reconnectUnrevoked(worker)],
   ])('after %s and a saved renewal is never claimed revoked', async (_name, lose) => {
     const worker = await installation();
     await worker.run(connectChatgpt);
@@ -1590,7 +1605,7 @@ describe('a token no record names', () => {
   test('from an earlier sign-in is named as such', async () => {
     const worker = await installation();
     await worker.run(connectChatgpt);
-    await worker.run(connectChatgpt);
+    await reconnectUnrevoked(worker);
 
     const result = await worker.run(removeChatgpt);
 
@@ -1599,7 +1614,7 @@ describe('a token no record names', () => {
   });
 
   test.each<[string, (worker: Installation) => Promise<unknown>]>([
-    ['a replaced sign-in', (worker) => worker.run(connectChatgpt)],
+    ['a replaced sign-in', (worker) => reconnectUnrevoked(worker)],
     ['an unreadable home', (worker) => emptySealingKey(worker.home)],
   ])('is still told after a report of %s that could not be written', async (_name, arrange) => {
     const worker = await installation();
@@ -1625,6 +1640,166 @@ describe('a token no record names', () => {
     const report = await removeChatgptReport(worker);
 
     expect(report).toMatchObject({ remoteRevocation: 'unconfirmed', requestSent: false });
+  });
+});
+
+/** A revocation endpoint that answers 503 while `failing`. */
+function failRevocations(worker: Installation, failing: boolean): void {
+  worker.world.issuer.state.onRevocation = failing
+    ? () => new Response('', { status: 503 })
+    : undefined;
+}
+
+/** Connects again while the provider will not revoke, which leaves the replaced sign-in live. */
+async function reconnectUnrevoked(worker: Installation): Promise<void> {
+  failRevocations(worker, true);
+  await worker.run(connectChatgpt);
+  failRevocations(worker, false);
+}
+
+describe('a sign-in the connect command drops is revoked', () => {
+  test('a replaced one, so a later disconnect can confirm', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const replaced = newestToken(worker);
+
+    expect(await worker.code(connectChatgpt)).toBe(0);
+    expect(worker.world.issuer.revokedTokens).toEqual([replaced]);
+
+    const result = await worker.run(removeChatgpt);
+    expect(result.output).toContain('removed here and revoked at the provider.');
+    expect(result.code).toBe(0);
+  });
+
+  test('one for another account, which the command says', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.errors).toContain('What it was issued is revoked.');
+    expect(worker.world.issuer.revokedTokens).toEqual([newestToken(worker)]);
+    expect(await worker.code(removeChatgpt)).toBe(0);
+  });
+
+  test('but one the provider did not confirm stays told, whatever is confirmed later', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    failRevocations(worker, true);
+    await worker.run(connectChatgpt);
+    failRevocations(worker, false);
+    await worker.run(connectChatgpt);
+
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('a revoked one for another account does not settle an earlier lost answer', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    await reconnectingLate(worker);
+    worker.world.browser.subject = 'SYNTHETIC-SUBJECT-BRAVO';
+    await worker.run(connectChatgpt);
+
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('the replaced one does not settle a damaged record removed after it', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    // An unreadable pointer makes the next connect register again, beside the first record.
+    await put(worker.home, () => 'chatgpt-account', { version: 1, junk: true });
+    await worker.run(connectChatgpt);
+    await put(worker.home, registrationOf, { version: 1, junk: true });
+
+    expect(await worker.code(connectChatgpt)).toBe(0);
+
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('even when the deadline passes while it is being revoked', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const replaced = newestToken(worker);
+    const deadline = new AbortController();
+    let cut: boolean | undefined;
+
+    await worker.run(connectChatgpt, {
+      deadline: deadline.signal,
+      ports: {
+        fetch: (input, init) => {
+          if (input.endsWith('/oauth/revoke') && cut === undefined) {
+            deadline.abort();
+            cut = init!.signal!.aborted;
+          }
+          return worker.world.fetch(input, init);
+        },
+      },
+    });
+
+    expect(cut).toBe(false);
+    expect(worker.world.issuer.revokedTokens).toContain(replaced);
+  });
+
+  test.each([
+    ['at its limit', false],
+    ['with its limit already past', true],
+  ])('or gives up on finding where to revoke it %s', async (_name, past) => {
+    const worker = await installation();
+    worker.world.issuer.state.onExchanged = (body) => ({ ...(body as object), id_token: 7 });
+    const cleanup = new AbortController();
+    if (past) cleanup.abort();
+
+    const result = await worker.run(connectChatgpt, {
+      cleanup: cleanup.signal,
+      ports: {
+        fetch: (input, init) =>
+          input.endsWith('/openid-configuration')
+            ? stalled(init, () => queueMicrotask(() => cleanup.abort()))
+            : worker.world.fetch(input, init),
+      },
+    });
+
+    expect(result.code).toBe(8);
+    expect(result.errors).toContain('may still hold');
+  });
+
+  test('and confirming the replaced one does not claim the new one', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const replaced = newestToken(worker);
+    worker.world.issuer.state.scope = 'openid profile email offline_access';
+    worker.world.issuer.state.onRevocation = (form) =>
+      form.get('token') === replaced ? undefined : new Response('', { status: 503 });
+
+    const result = await worker.run(connectChatgpt);
+
+    expect(result.errors).toContain('may still hold');
+    expect(result.errors).not.toContain('is revoked');
+    failRevocations(worker, false);
+    expect(await worker.code(removeChatgpt)).toBe(4);
+  });
+
+  test('or the command stops waiting at its limit, and says so later', async () => {
+    const worker = await installation();
+    await worker.run(connectChatgpt);
+    const cleanup = new AbortController();
+    let waiting: AbortSignal | undefined;
+
+    const result = await worker.run(connectChatgpt, {
+      cleanup: cleanup.signal,
+      ports: {
+        fetch: (input, init) => {
+          if (!input.endsWith('/oauth/revoke')) return worker.world.fetch(input, init);
+          waiting = init!.signal!;
+          return stalled(init, () => queueMicrotask(() => cleanup.abort()));
+        },
+      },
+    });
+
+    expect(result.code).toBe(0);
+    expect(waiting?.aborted).toBe(true);
+    expect(await worker.code(removeChatgpt)).toBe(4);
   });
 });
 
@@ -1704,7 +1879,7 @@ describe('what a failed reconnect says it dropped', () => {
     });
 
     expect(result.errors).toBe(
-      `corvidae-worker: The sign-in failed (store_failed).${earlierRemoved} The provider may still hold that sign-in; end the session in the account’s settings.\n`,
+      `corvidae-worker: The sign-in failed (store_failed).${earlierRemoved} What it was issued is revoked.\n`,
     );
     expect(await worker.state('chatgpt')).toBe('reauthorize_required');
   });
@@ -1869,7 +2044,7 @@ describe('what --json says beside the removal', () => {
   test('names an earlier sign-in that may still be active', async () => {
     const worker = await installation();
     await worker.run(connectChatgpt);
-    await worker.run(connectChatgpt);
+    await reconnectUnrevoked(worker);
 
     const report = await removeChatgptReport(worker);
 
@@ -1894,7 +2069,7 @@ describe('what --json says beside the removal', () => {
     const worker = await unreadableHome();
     await worker.run(removeChatgpt, { writeOutput: unwritable });
     await worker.run(connectChatgpt);
-    await worker.run(connectChatgpt);
+    await reconnectUnrevoked(worker);
 
     const report = await removeChatgptReport(worker);
 
@@ -1962,8 +2137,8 @@ describe('a report that cannot be written', () => {
       'an API key, which still works',
       removeOpenai,
       (worker) => worker.run(connectOpenai),
-      'openai: removed here. Any key this home held still works until it is revoked at the provider.',
-      5,
+      'openai: removed here. Any key this home held still works until it is revoked at the provider. The next disconnect --provider openai reports it again.',
+      0,
     ],
     [
       'a key that could not be read',
@@ -1974,8 +2149,8 @@ describe('a report that cannot be written', () => {
           await opened.writeApiKey('');
         });
       },
-      'openai: removed here. The stored key could not be read; revoke any key this home held at the provider.',
-      5,
+      'openai: removed here. The stored key could not be read; revoke any key this home held at the provider. The next disconnect --provider openai reports it again.',
+      0,
     ],
     [
       'every connection',
@@ -2011,6 +2186,18 @@ describe('a report that cannot be written', () => {
     expect(result.code).toBe(3);
     expect(await worker.code(command)).toBe(next);
   });
+});
+
+test('a key no connection names is still told after a report that could not be written', async () => {
+  const worker = await installation();
+  await worker.run(connectOpenai);
+  // What a connect that died between storing the key and binding it leaves.
+  await alterRecords(worker.home, (opened) => opened.save({ ...opened.state(), connections: [] }));
+
+  await worker.run(removeOpenai, { writeOutput: unwritable });
+
+  const again = await worker.run(removeOpenai);
+  expect(again.output).toContain('still works until it is revoked');
 });
 
 test('a removed API key is still said to work when a later write fails', async () => {
@@ -2274,7 +2461,16 @@ async function untruths(
   const must = (truth: boolean, what: string) => {
     if (!truth) wrong.push(`${output}: ${what}: ${said.trim()}`);
   };
-  must((output === 'a closed pipe' ? [3] : [0, 4]).includes(result.code), `exit ${result.code}`);
+  // 4 says revocation is unconfirmed, and 0 that there is nothing left to confirm.
+  const settled = /revoked at the provider\.$|^openai: removed here\. Any key/m.test(said.trim());
+  const expected = report
+    ? report['remoteRevocation'] === 'unconfirmed'
+      ? 4
+      : 0
+    : settled
+      ? 0
+      : 4;
+  must(result.code === (output === 'a closed pipe' ? 3 : expected), `exit ${result.code}`);
   if (report === undefined) {
     if (live.length > 0) {
       must(/end the sessions?/.test(said), 'does not say a session is live');
@@ -2294,6 +2490,13 @@ async function untruths(
     if (orphaned.length > 0) must(hedged, 'no word of an earlier sign-in');
     if (provider === 'openai') must(!confirmed, 'claims a key was revoked');
   }
+
+  // The next disconnect of the same provider finds nothing, unless this report said it is kept.
+  const next = await worker.run(['disconnect', '--provider', provider]);
+  const kept = output === 'a closed pipe' && / reports (it|the earlier removal) again\./.test(said);
+  const nextSays = `${next.output}${next.errors}`;
+  if (kept) must([0, 4].includes(next.code), `next exit ${next.code}: ${nextSays.trim()}`);
+  else must(next.code === 5, `next exit ${next.code}: ${nextSays.trim()}`);
   return wrong;
 }
 
