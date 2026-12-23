@@ -389,8 +389,9 @@ function amounts(drawing: Drawing, allowance: UsageAllowance): Allowance {
       : basis === left
         ? isZero(basis.digits)
         : overspent;
-  // A reported use at a reported limit proves it, whatever an estimate adds.
-  const proven = overspent && spent?.estimated === false && limit?.estimated === false;
+  // A reported use at a reported limit proves it, whatever an estimate adds. Short of the limit,
+  // the reported use decides the bar, and nothing is said below.
+  const proven = spent?.estimated === false && limit?.estimated === false;
   let reached: string | undefined;
   if (exhausted === false) reached = undefined;
   else if (nothingLeft) reached = reachedWords(drawing, remaining.estimated && !proven);

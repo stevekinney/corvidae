@@ -328,6 +328,8 @@ describe('usage breakdown', () => {
       { remaining: tokens('0', 'estimated') },
       { used: tokens('5', 'estimated'), limit: tokens('5') },
       { used: tokens('5'), limit: tokens('5', 'estimated') },
+      { used: tokens('5', 'estimated'), limit: tokens('5'), remaining: tokens('0', 'estimated') },
+      { used: tokens('5'), limit: tokens('5', 'estimated'), remaining: tokens('0', 'estimated') },
       { remainingShare: { quality: 'estimated', percent: '0' } },
     ]) {
       const { container } = show(one(entry));
