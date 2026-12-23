@@ -34,6 +34,8 @@ Use it to let a person choose a color theme in a header, a user menu, or a setti
 
 The switch is a `radiogroup` of three buttons with `role="radio"`, so exactly one position is always selected. Clicking a position selects it. With keyboard focus on the group, the arrow keys move to the next or previous position (wrapping at the ends) and select it as they go, and Home and End select Light and Dark. Selecting the position that is already selected reports nothing.
 
+On touch screens each position is 44px wide, so the switch takes taps up to 15px past each end of its track. That room takes no place in the layout: leave at least 16px between the switch and another control beside it.
+
 ## Invalid
 
 When a choice can't be saved, mark the switch with `aria-invalid` and tie it to your message with `aria-describedby`. The switch takes the danger edge:
