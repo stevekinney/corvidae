@@ -3,11 +3,12 @@
  * It imports types only: no server, provider or wire package. It adds nothing up and prices
  * nothing; the ledger states each figure. Everything is made up.
  */
-import type { UsageRecord } from '@lostgradient/model-connection-picker/usage';
+import type { UsageQuota, UsageRecord } from '@lostgradient/model-connection-picker/usage';
 
 export type LedgerMonth = {
   readonly inputTokens: string;
   readonly outputTokens: string;
+  readonly totalTokens?: string;
   /** What was charged, one line for each currency. */
   readonly charges: readonly { readonly currency: string; readonly amount: string }[];
   /** What the same calls would have cost at list price. Never a charge. */
@@ -20,34 +21,69 @@ export type LedgerMonth = {
     /** `block` stops a call at the cap; `warn` only reports it. */
     readonly mode: 'block' | 'warn';
   };
-  readonly requestLimit?: { readonly used: string; readonly perMinute: string };
+  readonly requestLimit?: {
+    readonly used: string;
+    readonly perMinute: string;
+    readonly observedAt: number;
+  };
+  readonly credits?: { readonly left: string; readonly granted: string };
   /** Present when some calls have not been billed into the month yet. */
   readonly callsCounted?: string;
 };
 
+function quotasOf({ requestLimit, credits }: LedgerMonth): UsageQuota[] {
+  const reported = (value: string, unit: 'requests' | 'credits') =>
+    ({ quality: 'provider-reported', value, unit }) as const;
+  return [
+    ...(requestLimit === undefined
+      ? []
+      : [
+          {
+            label: 'Requests per minute',
+            observedAt: requestLimit.observedAt,
+            used: reported(requestLimit.used, 'requests'),
+            limit: reported(requestLimit.perMinute, 'requests'),
+          },
+        ]),
+    ...(credits === undefined
+      ? []
+      : [
+          {
+            label: 'Provider credits',
+            remaining: reported(credits.left, 'credits'),
+            limit: reported(credits.granted, 'credits'),
+          },
+        ]),
+  ];
+}
+
 export function fromLedgerMonth(month: LedgerMonth): UsageRecord {
-  const { budget, requestLimit } = month;
+  const { budget } = month;
+  const reported = (value: string) => ({ quality: 'provider-reported', value }) as const;
   const money = (value: string) =>
-    ({ quality: 'measured', value, unit: 'currency', currency: budget.currency }) as const;
+    ({
+      quality: 'provider-reported',
+      value,
+      unit: 'currency',
+      currency: budget.currency,
+    }) as const;
+  const quotas = quotasOf(month);
   return {
     billing: 'platform',
-    ranOn: 'hosted',
+    runtime: 'hosted',
     tokens: {
-      input: { quality: 'measured', value: month.inputTokens },
-      output: { quality: 'measured', value: month.outputTokens },
+      input: reported(month.inputTokens),
+      output: reported(month.outputTokens),
+      ...(month.totalTokens === undefined ? {} : { total: reported(month.totalTokens) }),
     },
     charge: {
       kind: 'charged',
-      amounts: month.charges.map(({ currency, amount }) => ({
-        quality: 'measured',
-        value: amount,
-        currency,
-      })),
+      amounts: month.charges.map(({ currency, amount }) => ({ ...reported(amount), currency })),
     },
     ...(month.listPrice === undefined
       ? {}
       : {
-          retailEstimate: [
+          modeledRetailValues: [
             {
               quality: 'estimated',
               value: month.listPrice.amount,
@@ -55,9 +91,8 @@ export function fromLedgerMonth(month: LedgerMonth): UsageRecord {
             },
           ],
         }),
-    budget: [
+    budgets: [
       {
-        id: 'monthly',
         label: budget.name,
         window: 'Calendar month',
         enforcement: budget.mode === 'block' ? 'enforced' : 'observed',
@@ -65,18 +100,7 @@ export function fromLedgerMonth(month: LedgerMonth): UsageRecord {
         limit: money(budget.cap),
       },
     ],
-    ...(requestLimit === undefined
-      ? {}
-      : {
-          quota: [
-            {
-              id: 'requests',
-              label: 'Requests per minute',
-              used: { quality: 'measured', value: requestLimit.used, unit: 'requests' },
-              limit: { quality: 'measured', value: requestLimit.perMinute, unit: 'requests' },
-            },
-          ],
-        }),
+    ...(quotas.length === 0 ? {} : { quotas }),
     ...(month.callsCounted === undefined ? {} : { partial: { covered: month.callsCounted } }),
   };
 }

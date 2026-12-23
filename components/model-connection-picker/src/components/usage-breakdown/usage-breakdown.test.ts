@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
-import type { UsageBreakdownProps, UsageQuantity, UsageRecord } from './usage-breakdown.types.ts';
+import type { UsageQuantity, UsageRecord } from './usage-breakdown.types.ts';
 
 setupHappyDom();
 
@@ -16,11 +16,12 @@ afterEach(() => {
 
 /** A record with nothing but where it came from; each test adds what it is about. */
 function record(overrides: Record<string, unknown> = {}): UsageRecord {
-  return { billing: 'api-key', ranOn: 'hosted', ...overrides };
+  return { billing: 'api-key', runtime: 'hosted', ...overrides };
 }
 
-function show(usage: UsageRecord | undefined, props: Partial<UsageBreakdownProps> = {}) {
-  return render(UsageBreakdown, { label: 'Usage', usage, ...props });
+// Untyped, so a test can hand the component what a careless host might.
+function show(usage: unknown, props: Record<string, unknown> = {}) {
+  return render(UsageBreakdown, { label: 'Usage', usage, ...props } as never);
 }
 
 const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -35,6 +36,12 @@ function rows(container: Element, section?: string): string[] {
   );
 }
 
+const texts = (container: Element, selector: string) =>
+  [...container.querySelectorAll(selector)].map((element) => squash(element.textContent));
+
+const captions = (container: Element) => texts(container, '[data-usage-caption]');
+const reached = (container: Element) => texts(container, '[data-usage-reached]');
+
 function meters(container: Element) {
   return [...container.querySelectorAll('[role="meter"]')].map((meter) => ({
     label: meter.getAttribute('aria-label'),
@@ -43,20 +50,26 @@ function meters(container: Element) {
   }));
 }
 
-const tokens = (value: string, quality = 'measured'): UsageQuantity =>
-  ({ quality, value, unit: 'tokens' }) as UsageQuantity;
-const dollars = (value: string, currency = 'USD'): UsageQuantity => ({
-  quality: 'measured',
+const of = (value: string, unit = 'tokens', quality = 'provider-reported') =>
+  ({ quality, value, unit }) as UsageQuantity;
+const tokens = (value: string, quality?: string) => of(value, 'tokens', quality);
+const dollars = (value: string, currency = 'USD') =>
+  ({ quality: 'provider-reported', value, unit: 'currency', currency }) as UsageQuantity;
+const paid = (value: unknown, currency = 'USD', quality = 'provider-reported') => ({
+  quality,
   value,
-  unit: 'currency',
   currency,
 });
+const charged = (...amounts: unknown[]) => ({ kind: 'charged', amounts });
+const count = (value: unknown, quality = 'provider-reported') => ({ quality, value });
 const counts = {
-  input: { quality: 'measured', value: '1200' },
-  output: { quality: 'measured', value: '340' },
-  cachedInput: { quality: 'measured', value: '1000' },
-  reasoning: { quality: 'estimated', value: '90' },
-} as const;
+  input: count('1200'),
+  output: count('340'),
+  cachedInput: count('1000'),
+  reasoning: count('90', 'estimated'),
+};
+const one = (entry: Record<string, unknown>) => record({ quotas: [{ label: 'Quota', ...entry }] });
+const note = 'Figures are as reported unless marked estimated.';
 
 describe('usage breakdown', () => {
   test('a subscription call with an unknown allowance has no bar and no percentage', () => {
@@ -65,195 +78,329 @@ describe('usage breakdown', () => {
     );
 
     expect(rows(container, 'tokens')).toEqual([
-      'Input: 1,200 (measured)',
-      'Of which cached input: 1,000 (measured)',
-      'Output: 340 (measured)',
+      'Input: 1,200',
+      'Of which cached input: 1,000',
+      'Output: 340',
       'Of which reasoning: 90 (estimated)',
     ]);
     expect(rows(container, 'cost')).toEqual(['Charge: Covered by your plan']);
-    expect(rows(container, 'quota')).toEqual(['Remaining: Unknown']);
+    expect(rows(container, 'quotas')).toEqual(['Remaining: Unknown']);
     expect(meters(container)).toEqual([]);
     expect(container.textContent).not.toContain('%');
   });
 
-  test('a stated share draws that share, with its window and reset and no amount', () => {
+  test('parts are drawn in under the figure they belong to', () => {
+    const { container } = show(record({ tokens: counts }));
+    const lists = [...container.querySelectorAll('[data-usage-section="tokens"] dl')];
+
+    expect(lists.map((list) => list.classList.contains('usage-breakdown__part'))).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  test('a stated total is shown as reported and never added up', () => {
+    const { container } = show(record({ tokens: { ...counts, total: count('9999') } }));
+
+    expect(rows(container, 'tokens').at(-1)).toBe('Total, as reported: 9,999');
+    expect(container.textContent).not.toContain('1,540');
+  });
+
+  test('a stated share draws that share, with its window, observation and reset', () => {
     const { container } = show(
       record({
         billing: 'plan',
-        quota: [
+        quotas: [
           {
-            id: 'week',
             label: 'Weekly allowance',
             window: '7 days',
+            observedAt: Date.UTC(2026, 0, 12, 9, 0),
             resetsAt: Date.UTC(2026, 0, 19, 9, 0),
-            remainingShare: { quality: 'measured', percent: '38' },
+            remainingShare: { quality: 'provider-reported', percent: '38.50' },
           },
         ],
       }),
+      { timeZone: 'UTC' },
     );
 
+    expect(captions(container)).toEqual(['38.50% left']);
+    expect(meters(container)).toEqual([
+      { label: 'Provider quota, Weekly allowance', text: '38.50% left', now: 38.5 },
+    ]);
     // The words between the date and the time differ between ICU builds, so only the date is held.
-    expect(rows(container, 'quota').map((row) => row.replace(/(2026).*UTC$/, '$1'))).toEqual([
-      'Remaining: 38% (measured)',
+    expect(rows(container, 'quotas').map((row) => row.replace(/(2026).*UTC$/, '$1'))).toEqual([
       'Window: 7 days',
+      'As of: Jan 12, 2026',
       'Resets: Jan 19, 2026',
     ]);
-    expect(container.querySelector('time')?.getAttribute('datetime')).toBe(
+    expect(container.querySelectorAll('time')[1]?.getAttribute('datetime')).toBe(
       '2026-01-19T09:00:00.000Z',
     );
-    expect(meters(container)).toEqual([
-      { label: 'Provider quota, Weekly allowance', text: 'Remaining: 38% (measured)', now: 38 },
-    ]);
   });
 
-  test('an exhausted allowance says so in words that agree with the bar', () => {
+  test('times are in the viewer’s zone unless the host names one, and say which', () => {
+    const before = process.env['TZ'];
+    process.env['TZ'] = 'America/Denver';
+    try {
+      const entry = { remainingShare: { quality: 'unknown' }, resetsAt: Date.UTC(2026, 0, 19, 9) };
+      const viewer = show(one(entry));
+      expect(viewer.container.querySelector('time')?.textContent).toMatch(/2:00.AM.MST$/);
+      cleanup();
+
+      const named = show(one(entry), { timeZone: 'Asia/Tokyo' });
+      expect(named.container.querySelector('time')?.textContent).toMatch(/6:00.PM.GMT\+9$/);
+      cleanup();
+
+      const wrong = show(one(entry), { timeZone: 'Nowhere/Special' });
+      expect(wrong.container.querySelector('time')?.textContent).toMatch(/MST$/);
+    } finally {
+      // The test lanes run in UTC.
+      process.env['TZ'] = before ?? 'UTC';
+    }
+  });
+
+  test('a reached limit comes first, toned by whether it is said to be enforced', () => {
+    const share = { remainingShare: { quality: 'provider-reported', percent: '0' } };
     const { container } = show(
       record({
-        billing: 'plan',
-        quota: [
-          {
-            id: 'share',
-            label: 'Weekly allowance',
-            remainingShare: { quality: 'measured', percent: '0' },
-          },
-          { id: 'amounts', label: 'Requests', used: tokens('500'), limit: tokens('500') },
-          { id: 'left', label: 'Left', remaining: tokens('0'), limit: tokens('500') },
+        quotas: [
+          { label: 'Enforced', enforcement: 'enforced', ...share },
+          { label: 'Observed', enforcement: 'observed', ...share },
+          { label: 'Unsaid', used: tokens('500'), limit: tokens('500') },
         ],
       }),
     );
 
-    expect(meters(container).map((meter) => [meter.text, meter.now])).toEqual([
-      ['Remaining: 0% (measured). Status: Limit reached', 0],
-      ['Used: 500 tokens (measured). Limit: 500 tokens (measured). Status: Limit reached', 100],
-      ['Remaining: 0 tokens (measured). Limit: 500 tokens (measured). Status: Limit reached', 0],
-    ]);
-    expect(rows(container, 'quota').filter((row) => row === 'Status: Limit reached')).toHaveLength(
-      3,
-    );
+    expect(reached(container)).toEqual(['Limit reached', 'Limit reached', 'Limit reached']);
+    expect(
+      [...container.querySelectorAll('[data-usage-reached] [data-cinder-status]')].map((dot) =>
+        dot.getAttribute('data-cinder-status'),
+      ),
+    ).toEqual(['danger', 'warning', 'warning']);
+    for (const entry of container.querySelectorAll('[data-usage-entry]')) {
+      expect(entry.children[1]?.hasAttribute('data-usage-reached')).toBe(true);
+    }
+    expect(captions(container)).toEqual(['0% left', '0% left', '500 of 500 tokens used']);
+    expect(meters(container).map((meter) => meter.now)).toEqual([0, 0, 100]);
   });
 
-  test('nothing left empties the bar even where the figures used disagree', () => {
+  test.each([
+    // used, remaining, limit, line above the bar, bar, reached, rows
+    ['used alone', ['400'], [], ['500'], '400 of 500 tokens used', 80, false, []],
+    ['remaining alone', [], ['100'], ['500'], '100 of 500 tokens left', 20, false, []],
+    [
+      'both, agreeing',
+      ['400'],
+      ['100'],
+      ['500'],
+      '100 of 500 tokens left',
+      20,
+      false,
+      ['Used: 400 tokens'],
+    ],
+    [
+      'all used up with some left',
+      ['500', 'estimated'],
+      ['100'],
+      ['500'],
+      undefined,
+      undefined,
+      false,
+      ['Used: 500 tokens (estimated)', 'Remaining: 100 tokens', 'Limit: 500 tokens'],
+    ],
+    [
+      'nothing left but not all used',
+      ['2'],
+      ['0'],
+      ['10'],
+      undefined,
+      undefined,
+      true,
+      ['Used: 2 tokens', 'Remaining: 0 tokens', 'Limit: 10 tokens'],
+    ],
+    [
+      'an overrun',
+      ['600'],
+      ['0'],
+      ['500'],
+      '600 of 500 tokens used',
+      100,
+      true,
+      ['Remaining: 0 tokens'],
+    ],
+    [
+      'remaining equal to the limit',
+      [],
+      ['500'],
+      ['500'],
+      '500 of 500 tokens left',
+      100,
+      false,
+      [],
+    ],
+    [
+      'a zero limit with use',
+      ['5'],
+      [],
+      ['0'],
+      undefined,
+      undefined,
+      true,
+      ['Used: 5 tokens', 'Limit: 0 tokens'],
+    ],
+    [
+      'nothing left, no limit',
+      [],
+      ['0'],
+      [],
+      undefined,
+      undefined,
+      true,
+      ['Remaining: 0 tokens', 'Limit: Unknown'],
+    ],
+  ] as const)('%s', (_name, used, remaining, limit, caption, percent, isReached, expected) => {
+    const quantity = ([value, quality]: readonly string[]) =>
+      value === undefined ? undefined : tokens(value, quality);
+    const { container } = show(
+      one({ used: quantity(used), remaining: quantity(remaining), limit: quantity(limit) }),
+    );
+
+    expect(captions(container)).toEqual(caption === undefined ? [] : [caption]);
+    expect<unknown>(meters(container).map((meter) => [meter.text, meter.now])).toEqual(
+      percent === undefined ? [] : [[caption, percent]],
+    );
+    expect(reached(container)).toEqual(isReached ? ['Limit reached'] : []);
+    expect(rows(container, 'quotas')).toEqual([...expected]);
+  });
+
+  test('five dollars against a limit of none is reached', () => {
+    const { container } = show(one({ used: dollars('5'), limit: dollars('0') }));
+
+    expect(reached(container)).toEqual(['Limit reached']);
+    expect(meters(container)).toEqual([]);
+  });
+
+  test('a conclusion that rests on an estimate is worded as one', () => {
+    for (const entry of [
+      { remaining: tokens('0', 'estimated') },
+      { used: tokens('5', 'estimated'), limit: tokens('5') },
+      { used: tokens('5'), limit: tokens('5', 'estimated') },
+      { remainingShare: { quality: 'estimated', percent: '0' } },
+    ]) {
+      const { container } = show(one(entry));
+      expect(reached(container)).toEqual(['Limit reached (estimated)']);
+      cleanup();
+    }
+  });
+
+  test('a line above a bar keeps each estimate’s mark', () => {
     const { container } = show(
       record({
-        quota: [
-          {
-            id: 'q',
-            label: 'Requests',
-            used: tokens('2'),
-            remaining: tokens('0'),
-            limit: tokens('10'),
-          },
+        quotas: [
+          { label: 'A', used: tokens('1', 'estimated'), limit: tokens('10') },
+          { label: 'B', remaining: tokens('1'), limit: tokens('1', 'estimated') },
+          { label: 'C', remainingShare: { quality: 'estimated', percent: '38' } },
         ],
       }),
     );
 
-    expect(meters(container).map((meter) => meter.now)).toEqual([0]);
-    expect(rows(container, 'quota')).toContain('Status: Limit reached');
+    expect(captions(container)).toEqual([
+      '1 (estimated) of 10 tokens used',
+      '1 of 1 token (estimated) left',
+      '38% (estimated) left',
+    ]);
   });
 
-  test('a charge with no amount listed is unknown', () => {
-    const { container } = show(record({ charge: { kind: 'charged', amounts: [] } }));
+  test('a real charge stands alone', () => {
+    const { container } = show(record({ charge: charged(paid('1.25')) }));
 
-    expect(rows(container, 'cost')).toEqual(['Charge: Unknown']);
-  });
-
-  test('a real charge shows its currency and quality', () => {
-    const { container } = show(
-      record({
-        charge: {
-          kind: 'charged',
-          amounts: [{ quality: 'measured', value: '1.25', currency: 'USD' }],
-        },
-      }),
-    );
-
-    expect(rows(container, 'cost')).toEqual(['Charge: $1.25 (measured)']);
+    expect(rows(container, 'cost')).toEqual(['Charge: $1.25']);
   });
 
   test('a charge and a retail estimate are two labelled rows and never one figure', () => {
     const { container } = show(
       record({
-        charge: {
-          kind: 'charged',
-          amounts: [{ quality: 'measured', value: '1.25', currency: 'USD' }],
-        },
-        retailEstimate: [{ quality: 'estimated', value: '4.75', currency: 'USD' }],
+        charge: charged(paid('1.25')),
+        modeledRetailValues: [paid('4.75', 'USD', 'estimated')],
       }),
     );
 
     expect(rows(container, 'cost')).toEqual([
-      'Charge: $1.25 (measured)',
+      'Charge: $1.25',
       'Retail estimate, not a charge: $4.75 (estimated)',
     ]);
     expect(container.textContent).not.toContain('6.00');
   });
 
-  test('a retail estimate is never a charge, whatever a careless host calls it', () => {
-    const { container } = show(
-      record({ retailEstimate: [{ quality: 'measured', value: '4.75', currency: 'USD' }] }),
-    );
-
-    expect(rows(container, 'cost')).toEqual(['Retail estimate, not a charge: $4.75 (estimated)']);
+  test('a contradiction reads the safer way and does not throw', () => {
+    for (const [usage, cost] of [
+      [
+        record({ modeledRetailValues: [paid('4.75')] }),
+        ['Retail estimate, not a charge: $4.75 (estimated)'],
+      ],
+      [record({ charge: charged(paid('1', 'USD', 'estimated')) }), ['Charge: Unknown']],
+      [record({ charge: { kind: 'covered-by-plan' } }), ['Charge: Unknown']],
+      [record({ billing: 'none', charge: charged(paid('1')) }), []],
+      [record({ charge: { kind: 'free', amounts: [paid('1')] } }), ['Charge: Unknown']],
+      [record({ charge: charged() }), ['Charge: Unknown']],
+    ] as const) {
+      const { container } = show(usage);
+      expect(rows(container, 'cost')).toEqual([...cost]);
+      cleanup();
+    }
+    for (const status of ['loading', 'empty']) {
+      const { container } = show(record({ tokens: counts }), { status });
+      expect(rows(container)).toEqual([]);
+      cleanup();
+    }
   });
 
   test('two currencies are two amounts with no sum and no shared bar', () => {
     const { container } = show(
       record({
-        charge: {
-          kind: 'charged',
-          amounts: [
-            { quality: 'measured', value: '10', currency: 'USD' },
-            { quality: 'measured', value: '20', currency: 'EUR' },
-          ],
-        },
-        budget: [
-          { id: 'b', label: 'Team budget', used: dollars('10'), limit: dollars('20', 'EUR') },
-        ],
+        charge: charged(paid('10'), paid('20', 'EUR')),
+        budgets: [{ label: 'Team budget', used: dollars('10'), limit: dollars('20', 'EUR') }],
       }),
     );
 
-    expect(rows(container, 'cost')).toEqual([
-      'Charge: $10.00 (measured)',
-      'Charge: €20.00 (measured)',
-    ]);
+    expect(rows(container, 'cost')).toEqual(['Charge: $10.00', 'Charge: €20.00']);
     expect(container.textContent).not.toContain('30');
     expect(meters(container)).toEqual([]);
   });
 
-  test('a budget stays apart from the quota and the charge, enforced or observed', () => {
+  test('a budget stays apart from the quota and the charge, and its enforcement is a claim', () => {
     const { container } = show(
       record({
         billing: 'platform',
-        charge: {
-          kind: 'charged',
-          amounts: [{ quality: 'measured', value: '2', currency: 'USD' }],
-        },
-        quota: [{ id: 'q', label: 'Requests per minute', used: tokens('1'), limit: tokens('10') }],
-        budget: [
+        charge: charged(paid('2')),
+        quotas: [
+          { label: 'Requests per minute', used: of('1', 'requests'), limit: of('10', 'requests') },
+        ],
+        budgets: [
           {
-            id: 'hard',
             label: 'Monthly budget',
             enforcement: 'enforced',
             used: dollars('25'),
             limit: dollars('100'),
           },
-          { id: 'soft', label: 'Team guide', enforcement: 'observed', used: dollars('25') },
-          { id: 'unsaid', label: 'Other' },
+          { label: 'Team guide', enforcement: 'observed', used: dollars('25') },
+          { label: 'Other' },
         ],
       }),
     );
 
-    expect(rows(container, 'budget')).toEqual([
-      'Used: $25.00 (measured)',
-      'Limit: $100.00 (measured)',
-      'Enforcement: Enforced',
-      'Used: $25.00 (measured)',
+    expect(captions(container)).toEqual(['1 of 10 requests used', '$25.00 of $100.00 used']);
+    expect(rows(container, 'budgets')).toEqual([
+      'Reported enforcement: Enforced',
+      'Used: $25.00',
       'Limit: Unknown',
-      'Enforcement: Observed only, not enforced',
+      'Reported enforcement: Observed only, not enforced',
       'Remaining: Unknown',
-      'Enforcement: Enforcement unknown',
+      'Reported enforcement: Unknown',
     ]);
-    expect(rows(container, 'cost')).toEqual(['Charge: $2.00 (measured)']);
+    expect(rows(container, 'cost')).toEqual(['Charge: $2.00']);
     expect(meters(container).map((meter) => [meter.label, meter.now])).toEqual([
       ['Provider quota, Requests per minute', 10],
       ['Budget, Monthly budget', 25],
@@ -261,11 +408,11 @@ describe('usage breakdown', () => {
   });
 
   test('a local model has counts and no money row', () => {
-    const { container } = show(record({ billing: 'none', ranOn: 'worker', tokens: counts }));
+    const { container } = show(record({ billing: 'none', runtime: 'local', tokens: counts }));
 
     expect(rows(container, 'details')).toEqual([
       'Billing source: Local model, nothing billed',
-      'Reported location: Worker',
+      'Reported location: Local Worker',
     ]);
     expect(rows(container, 'tokens')).toHaveLength(4);
     expect(container.querySelector('[data-usage-section="cost"]')).toBeNull();
@@ -279,101 +426,128 @@ describe('usage breakdown', () => {
     expect(container.textContent).not.toContain('0.00');
   });
 
-  test('a measured zero and an unknown value read differently', () => {
+  test('a reported zero and an unknown value read differently', () => {
     const { container } = show(
       record({
-        ranOn: 'unknown',
+        runtime: 'unknown',
         billing: 'unknown',
-        tokens: { input: { quality: 'measured', value: '0' }, output: { quality: 'unknown' } },
-        charge: { kind: 'charged', amounts: [{ quality: 'unknown' }] },
+        tokens: { input: count('0'), output: { quality: 'unknown' } },
+        charge: charged({ quality: 'unknown' }),
       }),
     );
 
     expect(rows(container)).toEqual([
-      'Billing source: Billing source unknown',
+      'Billing source: Unknown',
       'Reported location: Unknown',
-      'Input: 0 (measured)',
+      'Input: 0',
       'Output: Unknown',
       'Charge: Unknown',
     ]);
   });
 
-  test('partial usage says what is covered and that the rest is missing', () => {
-    const { container, rerender } = show(record({ partial: { covered: '3 of 5 model calls' } }));
+  test('the note about estimates is said once, only beside figures, and describes each meter', () => {
+    const { container } = show(one({ used: tokens('1'), limit: tokens('10') }));
+    const described = container.querySelector('[role="meter"]')!.getAttribute('aria-describedby')!;
 
-    expect(squash(container.querySelector('[data-usage-partial]')?.textContent)).toBe(
-      'Partial usage. Covers 3 of 5 model calls. The rest is missing.',
+    expect(squash(container.querySelector(`[id="${described}"]`)?.textContent)).toBe(note);
+    expect(container.textContent.split(note)).toHaveLength(2);
+    cleanup();
+
+    const unknown = show(
+      record({
+        tokens: { input: { quality: 'unknown' }, output: { quality: 'unknown' } },
+        quotas: [{ label: 'Q', used: { quality: 'unknown' } }],
+      }),
     );
-
-    void rerender({ label: 'Usage', usage: record({ partial: { covered: ' ' } }) });
-    return Promise.resolve().then(() => {
-      expect(squash(container.querySelector('[data-usage-partial]')?.textContent)).toBe(
-        'Partial usage. The rest is missing.',
-      );
-    });
+    expect(unknown.container.textContent).not.toContain(note);
   });
 
-  test('delayed, empty and failed have their own words in one place', () => {
-    for (const [status, words] of [
-      ['delayed', 'Usage has not arrived yet'],
-      ['empty', 'No usage recorded'],
-      ['failed', 'Usage could not be loaded'],
-    ] as const) {
-      const { container } = show(undefined, { status });
-      expect(squash(container.querySelector('[data-usage-status]')?.textContent)).toBe(words);
-      expect(container.querySelectorAll('dt')).toHaveLength(0);
+  test('partial usage says what is covered and that the rest is missing', async () => {
+    const { container, rerender } = show(record({ partial: { covered: '3 of 5 model calls' } }));
+    const partial = () => squash(container.querySelector('[data-usage-partial]')?.textContent);
+
+    expect(partial()).toBe('Partial usage. Covers 3 of 5 model calls. The rest is missing.');
+    await rerender({ label: 'Usage', usage: record({ partial: { covered: ' ' } }) });
+    expect(partial()).toBe('Partial usage. The rest is missing.');
+  });
+
+  test.each([
+    ['loading', 'Loading usage', undefined],
+    ['delayed', 'Usage has not arrived yet', 'warning'],
+    ['empty', 'No usage recorded', undefined],
+    ['failed', 'Usage could not be loaded', 'danger'],
+    ['on-strike', 'Usage status unknown', undefined],
+  ])('the %s status has its own words', (status, words, tone) => {
+    const { container } = show(undefined, { status });
+    const line = container.querySelector('[data-usage-status]')!;
+
+    expect(squash(line.textContent)).toBe(words);
+    expect(
+      line.querySelector('[data-cinder-status]')?.getAttribute('data-cinder-status') ?? undefined,
+    ).toBe(tone);
+    expect(container.querySelectorAll('dt')).toHaveLength(0);
+    expect(container.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
+
+  test('a delayed or failed load keeps the figures it has', () => {
+    for (const status of ['delayed', 'failed']) {
+      const { container } = show(record({ tokens: counts }), { status });
+      expect(rows(container, 'tokens')).toHaveLength(4);
+      expect(container.querySelector('[data-usage-status]')).not.toBeNull();
       cleanup();
     }
-
     const { container } = show(undefined);
     expect(container.textContent).toContain('No usage recorded');
   });
 
   test('a corrected value replaces the earlier one and is not announced', async () => {
-    const first = record({ tokens: counts });
-    const { container, rerender } = show(first);
+    const { container, rerender } = show(record({ tokens: counts }));
 
     await rerender({
       label: 'Usage',
-      usage: record({
-        corrected: true,
-        tokens: { ...counts, input: { quality: 'measured', value: '1250' } },
-      }),
+      usage: record({ corrected: true, tokens: { ...counts, input: count('1250') } }),
     });
 
-    expect(rows(container, 'tokens')[0]).toBe('Input: 1,250 (measured)');
+    expect(rows(container, 'tokens')[0]).toBe('Input: 1,250');
     expect(container.textContent).not.toContain('1,200');
     expect(container.textContent).toContain('Corrected since first reported');
     expect(container.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
+
+  test.each([false, 'yes', 1, null])('corrected: %p is not a correction', (corrected) => {
+    const { container } = show(record({ corrected }));
+
+    expect(container.textContent).not.toContain('Corrected since first reported');
   });
 
   test('a count above 2^53 and a long fraction keep every digit', () => {
     const { container } = show(
       record({
         tokens: {
-          input: { quality: 'measured', value: '9007199254740993' },
-          output: { quality: 'measured', value: 12345678901234567890123n },
+          input: count('9007199254740993'),
+          output: count(12345678901234567890123n),
         },
-        charge: {
-          kind: 'charged',
-          amounts: [
-            { quality: 'measured', value: '0.000000000001', currency: 'USD' },
-            { quality: 'measured', value: '123456789012345.123456789012', currency: 'USD' },
-            { quality: 'measured', value: '5.5', currency: 'JPY' },
-          ],
-        },
+        charge: charged(
+          paid('0.000000000001'),
+          paid('123456789012345.123456789012'),
+          paid('5.5', 'JPY'),
+          paid('1.500'),
+        ),
+        quotas: [{ label: 'Credits', used: of('1.0', 'credits'), limit: of('38.50', 'credits') }],
       }),
     );
 
     expect(rows(container, 'tokens')).toEqual([
-      'Input: 9,007,199,254,740,993 (measured)',
-      'Output: 12,345,678,901,234,567,890,123 (measured)',
+      'Input: 9,007,199,254,740,993',
+      'Output: 12,345,678,901,234,567,890,123',
     ]);
     expect(rows(container, 'cost')).toEqual([
-      'Charge: $0.000000000001 (measured)',
-      'Charge: $123,456,789,012,345.123456789012 (measured)',
-      'Charge: ¥5.5 (measured)',
+      'Charge: $0.000000000001',
+      'Charge: $123,456,789,012,345.123456789012',
+      'Charge: ¥5.5',
+      'Charge: $1.500',
     ]);
+    expect(captions(container)).toEqual(['1.0 of 38.50 credits used']);
   });
 
   test.each([
@@ -397,51 +571,82 @@ describe('usage breakdown', () => {
   ])('a bad count %p reads as unknown and does not throw', (value) => {
     const { container } = show(
       record({
-        tokens: { input: { quality: 'measured', value }, output: null },
-        charge: { kind: 'charged', amounts: [{ quality: 'measured', value, currency: 'USD' }] },
-        quota: [{ id: 'q', label: 'Quota', used: tokens(value as string), limit: tokens('10') }],
+        tokens: { input: count(value), output: null },
+        charge: charged(paid(value)),
+        quotas: [{ label: 'Quota', used: tokens(value as string), limit: tokens('10') }],
       }),
     );
 
     expect(rows(container, 'tokens')).toEqual(['Input: Unknown', 'Output: Unknown']);
     expect(rows(container, 'cost')).toEqual(['Charge: Unknown']);
-    expect(rows(container, 'quota')[0]).toBe('Used: Unknown');
+    expect(rows(container, 'quotas')[0]).toBe('Used: Unknown');
     expect(meters(container)).toEqual([]);
   });
 
-  test('a bad currency, quality, share, time or list reads as unknown', () => {
+  test.each([undefined, 'measured', 'guessed'])('the quality %p is unknown', (quality) => {
     const { container } = show(
       record({
-        charge: {
-          kind: 'charged',
-          amounts: [
-            { quality: 'measured', value: '1', currency: 'US' },
-            { quality: 'measured', value: '1', currency: '1AB' },
-            { quality: 'guessed', value: '1', currency: 'USD' },
-          ],
-        },
-        quota: [
-          { id: 'a', label: 'Over', remainingShare: { quality: 'measured', percent: '100.5' } },
-          {
-            id: 'b',
-            label: 'Never',
-            resetsAt: Number.NaN,
-            remainingShare: { quality: 'measured', percent: 'most' },
-          },
-          null,
+        tokens: { input: { quality, value: '1' }, output: count('1') },
+        quotas: [
+          { label: 'Q', used: { quality, value: '1', unit: 'tokens' }, limit: tokens('2') },
+          { label: 'S', remainingShare: { quality, percent: '1' } },
         ],
-        budget: 'none',
-        retailEstimate: {},
       }),
     );
 
-    expect(rows(container, 'cost')).toEqual([
-      'Charge: Unknown',
-      'Charge: Unknown',
-      'Charge: Unknown',
+    expect(rows(container, 'tokens')[0]).toBe('Input: Unknown');
+    expect(rows(container, 'quotas')).toEqual([
+      'Used: Unknown',
+      'Limit: 2 tokens',
+      'Remaining: Unknown',
     ]);
-    expect(rows(container, 'quota')).toEqual(['Remaining: Unknown', 'Remaining: Unknown']);
     expect(meters(container)).toEqual([]);
+  });
+
+  test.each([38, '100.5', 'most', '-1', undefined])('the share %p is unknown', (percent) => {
+    const { container } = show(one({ remainingShare: { quality: 'provider-reported', percent } }));
+
+    expect(rows(container, 'quotas')).toEqual(['Remaining: Unknown']);
+    expect(meters(container)).toEqual([]);
+  });
+
+  test('a number of more than 100 digits is unknown, in the bar as well', () => {
+    const longest = '9'.repeat(100);
+    const over = `1${'0'.repeat(100)}`;
+    const { container } = show(
+      record({
+        tokens: { input: count(longest), output: count(over) },
+        charge: charged(paid(over), paid(`1.${'1'.repeat(101)}`)),
+        quotas: [
+          { label: 'A', used: tokens(over), limit: tokens(longest) },
+          {
+            label: 'B',
+            used: { quality: 'provider-reported', value: BigInt(over), unit: 'tokens' },
+          },
+        ],
+      }),
+    );
+
+    expect(rows(container, 'tokens')[0]!.replaceAll(',', '')).toBe(`Input: ${longest}`);
+    expect(rows(container, 'tokens')[1]).toBe('Output: Unknown');
+    expect(rows(container, 'cost')).toEqual(['Charge: Unknown', 'Charge: Unknown']);
+    expect(rows(container, 'quotas')[0]).toBe('Used: Unknown');
+    expect(meters(container)).toEqual([]);
+    expect(container.textContent).not.toContain('∞');
+  });
+
+  test('a bad currency, time or list reads as unknown or is left out', () => {
+    const { container } = show(
+      record({
+        charge: charged(paid('1', 'US'), paid('1', '1AB')),
+        quotas: [{ label: 'Never', resetsAt: Number.NaN, observedAt: 'soon' }, null],
+        budgets: 'none',
+        modeledRetailValues: {},
+      }),
+    );
+
+    expect(rows(container, 'cost')).toEqual(['Charge: Unknown', 'Charge: Unknown']);
+    expect(rows(container, 'quotas')).toEqual(['Remaining: Unknown']);
   });
 
   test('a null where a value may be left out reads as left out', () => {
@@ -451,40 +656,35 @@ describe('usage breakdown', () => {
         model: null,
         tokens: null,
         charge: null,
-        retailEstimate: null,
+        modeledRetailValues: null,
         partial: null,
-        quota: [{ id: 'q', label: null, remainingShare: null, enforcement: null }],
+        quotas: [{ label: null, remainingShare: null, enforcement: null }],
       }),
     );
 
     expect(container.querySelector('[data-usage-partial]')).toBeNull();
     expect(container.querySelector('[data-usage-section="cost"]')).toBeNull();
-    expect(rows(container, 'quota')).toEqual([
+    expect(rows(container, 'quotas')).toEqual([
       'Remaining: Unknown',
-      'Enforcement: Enforcement unknown',
+      'Reported enforcement: Unknown',
     ]);
     cleanup();
 
-    const empty = show(null as unknown as undefined);
+    const empty = show(null);
     expect(empty.container.textContent).toContain('No usage recorded');
   });
 
   test('a fraction is not a number of tokens or requests, but is a number of credits', () => {
     const { container } = show(
       record({
-        quota: [
-          { id: 'a', label: 'Tokens', used: tokens('1.5'), limit: tokens('10') },
-          {
-            id: 'b',
-            label: 'Credits',
-            used: { quality: 'measured', value: '2.5', unit: 'credits' },
-            limit: { quality: 'measured', value: '10', unit: 'credits' },
-          },
+        quotas: [
+          { label: 'Tokens', used: tokens('1.5'), limit: tokens('10') },
+          { label: 'Credits', used: of('2.5', 'credits'), limit: of('10', 'credits') },
         ],
       }),
     );
 
-    expect(rows(container, 'quota')[0]).toBe('Used: Unknown');
+    expect(rows(container, 'quotas')[0]).toBe('Used: Unknown');
     expect(meters(container).map((meter) => [meter.label, meter.now])).toEqual([
       ['Provider quota, Credits', 25],
     ]);
@@ -494,11 +694,10 @@ describe('usage breakdown', () => {
     const limit = `1${'0'.repeat(40)}`;
     const { container } = show(
       record({
-        quota: [
-          { id: 'a', label: 'Barely', used: tokens('1'), limit: tokens(limit) },
-          { id: 'b', label: 'Nearly', used: tokens('9'.repeat(40)), limit: tokens(limit) },
-          { id: 'c', label: 'Over', used: tokens(`2${limit}`), limit: tokens(limit) },
-          { id: 'd', label: 'Zero limit', used: tokens('0'), limit: tokens('0') },
+        quotas: [
+          { label: 'Barely', used: tokens('1'), limit: tokens(limit) },
+          { label: 'Nearly', used: tokens('9'.repeat(40)), limit: tokens(limit) },
+          { label: 'Over', used: tokens(`2${limit}`), limit: tokens(limit) },
         ],
       }),
     );
@@ -507,48 +706,52 @@ describe('usage breakdown', () => {
   });
 
   test('long and right-to-left names stay text, without directional controls', () => {
-    const name = `<b>Model</b> ${String.fromCodePoint(0x202e)}שלום${'long'.repeat(40)}`;
+    const mark = String.fromCodePoint(0x202e);
+    const name = `<b>Model</b> ${mark}שלום${'long'.repeat(40)}`;
     const { container } = show(
-      record({ model: name, quota: [{ id: 'q', label: name, used: tokens('1') }] }),
+      record({ model: name, quotas: [{ label: name, used: tokens('1'), limit: tokens('2') }] }),
       { label: name },
     );
 
     expect(container.querySelector('b')).toBeNull();
-    expect(container.querySelector('section')?.getAttribute('aria-label')).not.toContain(
-      String.fromCodePoint(0x202e),
-    );
+    expect(container.querySelector('section')?.getAttribute('aria-label')).not.toContain(mark);
     expect(rows(container, 'details')[0]).toContain('<b>Model</b> שלום');
-    expect(rows(container, 'details')[0]).not.toContain(String.fromCodePoint(0x202e));
+    expect(rows(container, 'details')[0]).not.toContain(mark);
+    expect(meters(container)[0]!.label).toStartWith('Provider quota, <b>Model</b> שלום');
+    expect(meters(container)[0]!.label).not.toContain(mark);
+    expect(container.querySelector('[data-usage-entry] bdi')?.textContent).toBe(name);
   });
 
-  test('copy and the heading level can be replaced', () => {
-    const { container } = show(record({ charge: { kind: 'unpriced' } }), {
-      headingLevel: 4,
-      copy: { costHeading: 'Spend', unpriced: 'Not priced' },
-    });
+  test('an entry’s heading carries its label one level down, and a blank one is left out', () => {
+    const { container } = show(
+      record({
+        charge: { kind: 'unpriced' },
+        quotas: [
+          { label: 'Weekly', used: tokens('1') },
+          { label: '  ', used: tokens('1') },
+        ],
+      }),
+      { headingLevel: 4, copy: { costHeading: 'Spend', unpriced: 'Not priced' } },
+    );
 
     expect(container.querySelector('[data-usage-section="cost"] h4')?.textContent).toBe('Spend');
     expect(rows(container, 'cost')).toEqual(['Charge: Not priced']);
+    expect(texts(container, '[data-usage-section="quotas"] h4')).toEqual(['Provider quota']);
+    expect(texts(container, '[data-usage-entry] h5')).toEqual(['Weekly']);
+    expect(container.querySelectorAll('h3')).toHaveLength(0);
   });
 
-  test('every random run of up to 40 digits comes through the display', () => {
+  test('every random run of digits up to the limit comes through the display', () => {
     for (let round = 0; round < 60; round += 1) {
-      const length = 1 + Math.floor(Math.random() * 40);
+      const length = round === 0 ? 100 : 1 + Math.floor(Math.random() * 100);
       const digits = Array.from({ length }, (_, index) =>
         String(index === 0 ? 1 + Math.floor(Math.random() * 9) : Math.floor(Math.random() * 10)),
       ).join('');
       const { container } = show(
-        record({
-          tokens: {
-            input: { quality: 'measured', value: digits },
-            output: { quality: 'measured', value: BigInt(digits) },
-          },
-        }),
+        record({ tokens: { input: count(digits), output: count(BigInt(digits)) } }),
       );
 
-      const shown = rows(container, 'tokens').map((row) =>
-        row.replace(/^[^:]+: | \(measured\)$|,/g, ''),
-      );
+      const shown = rows(container, 'tokens').map((row) => row.replace(/^[^:]+: |,/g, ''));
       expect(shown).toEqual([digits, digits]);
       cleanup();
     }
@@ -557,8 +760,8 @@ describe('usage breakdown', () => {
   test('no pair of unlike units or currencies ever gives a bar', () => {
     const quantities: UsageQuantity[] = [
       tokens('5'),
-      { quality: 'measured', value: '5', unit: 'requests' },
-      { quality: 'measured', value: '5', unit: 'credits' },
+      of('5', 'requests'),
+      of('5', 'credits'),
       dollars('5'),
       dollars('5', 'EUR'),
       dollars('5', 'JPY'),
@@ -568,9 +771,7 @@ describe('usage breakdown', () => {
     for (const amount of quantities) {
       for (const limit of quantities) {
         for (const side of ['used', 'remaining'] as const) {
-          const { container } = show(
-            record({ quota: [{ id: 'q', label: 'Quota', [side]: amount, limit }] }),
-          );
+          const { container } = show(one({ [side]: amount, limit }));
           expect({ amount, limit, bars: meters(container).length }).toEqual({
             amount,
             limit,

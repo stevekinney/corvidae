@@ -20,58 +20,81 @@
   };
   const unpriced: UsageRecord = {
     billing: 'platform',
-    ranOn: 'unknown',
+    runtime: 'unknown',
     charge: { kind: 'unpriced' },
-    budget: [{ id: 'none', label: 'Team budget' }],
+    budgets: [{ label: 'Team budget' }],
   };
+
+  const earlier = fromLedgerMonth({
+    ...month,
+    inputTokens: '1200',
+    outputTokens: '80',
+    budget: { ...month.budget, name: 'Team budget', spent: '640' },
+  });
 
   let spent = $state('640');
   let corrected = $state(false);
 </script>
 
 <Container maxWidth="narrow" padded={false}>
-  <Stack gap="var(--cinder-space-6)">
+  <Stack gap="var(--cinder-space-8)">
     <div data-testid="exhausted">
-      <Text variant="h4" as="h2">Exhausted, large counts and a long name</Text>
-      <UsageBreakdown label="Organization usage, exhausted" usage={fromLedgerMonth(month)} />
+      <Stack gap="var(--cinder-space-4)">
+        <Text variant="h4" as="h2">Exhausted, large counts and a long name</Text>
+        <UsageBreakdown label="Organization usage, exhausted" usage={fromLedgerMonth(month)} />
+      </Stack>
     </div>
     <div data-testid="corrected">
-      <Text variant="h4" as="h2">Corrected</Text>
-      <UsageBreakdown
-        label="Organization usage, corrected"
-        usage={{
-          ...fromLedgerMonth({
-            ...month,
-            inputTokens: '1200',
-            outputTokens: '80',
-            charges: [{ currency: 'USD', amount: spent }],
-            budget: { ...month.budget, name: 'Team budget', spent },
-          }),
-          corrected,
-        }}
-      />
-      <Button
-        variant="secondary"
-        size="sm"
-        onclick={() => {
-          spent = '655';
-          corrected = true;
-        }}
-      >
-        Correct the charge
-      </Button>
+      <Stack gap="var(--cinder-space-4)">
+        <Text variant="h4" as="h2">Corrected</Text>
+        <UsageBreakdown
+          label="Organization usage, corrected"
+          usage={{
+            ...fromLedgerMonth({
+              ...month,
+              inputTokens: '1200',
+              outputTokens: '80',
+              charges: [{ currency: 'USD', amount: spent }],
+              budget: { ...month.budget, name: 'Team budget', spent },
+            }),
+            corrected,
+          }}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          onclick={() => {
+            spent = '655';
+            corrected = true;
+          }}
+        >
+          Correct the charge
+        </Button>
+      </Stack>
     </div>
     <div data-testid="unpriced">
-      <Text variant="h4" as="h2">Unpriced</Text>
-      <UsageBreakdown label="Organization usage, unpriced" usage={unpriced} />
+      <Stack gap="var(--cinder-space-4)">
+        <Text variant="h4" as="h2">Unpriced</Text>
+        <UsageBreakdown label="Organization usage, unpriced" usage={unpriced} />
+      </Stack>
     </div>
     <div data-testid="delayed">
-      <Text variant="h4" as="h2">Delayed, earlier figures kept</Text>
-      <UsageBreakdown label="Organization usage, delayed" status="delayed" usage={unpriced} />
+      <Stack gap="var(--cinder-space-4)">
+        <Text variant="h4" as="h2">Delayed, earlier figures kept</Text>
+        <UsageBreakdown label="Organization usage, delayed" status="delayed" usage={unpriced} />
+      </Stack>
+    </div>
+    <div data-testid="failed">
+      <Stack gap="var(--cinder-space-4)">
+        <Text variant="h4" as="h2">Failed, earlier figures kept</Text>
+        <UsageBreakdown label="Organization usage, failed" status="failed" usage={earlier} />
+      </Stack>
     </div>
     <div data-testid="empty">
-      <Text variant="h4" as="h2">Nothing recorded</Text>
-      <UsageBreakdown label="Organization usage, nothing recorded" status="empty" />
+      <Stack gap="var(--cinder-space-4)">
+        <Text variant="h4" as="h2">Nothing recorded</Text>
+        <UsageBreakdown label="Organization usage, nothing recorded" status="empty" />
+      </Stack>
     </div>
   </Stack>
 </Container>
