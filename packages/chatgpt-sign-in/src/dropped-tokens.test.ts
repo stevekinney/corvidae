@@ -661,6 +661,23 @@ describe('a save that throws', () => {
     expect(sent(harness)).toEqual([]);
   });
 
+  test('and cannot be read back: the new token and the replaced one are each reported', async () => {
+    const { harness, clientId } = await signedIn();
+    const diagnostics: unknown[] = [];
+    const signIn = createChatgptSignIn({
+      store: throwingStore(harness, { lands: true, readsAfter: false }),
+      fetch: harness.issuer.fetch,
+      applicationName: 'Test Application',
+      now: () => harness.clock.time,
+      onDiagnostic: (event) => diagnostics.push(event),
+    });
+    await rejection(signInAgain(harness, signIn, clientId));
+    expect(diagnostics).toEqual([
+      { kind: 'dropped_token_unconfirmed' },
+      { kind: 'dropped_token_unconfirmed' },
+    ]);
+  });
+
   test.each([true, false])(
     'and cannot be read back (landed: %p): revokes nothing, and says so',
     async (lands) => {

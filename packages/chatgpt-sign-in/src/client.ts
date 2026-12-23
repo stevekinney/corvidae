@@ -893,8 +893,13 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   ): Promise<void> {
     const { clientId } = record;
     const read = await lookUp(clientId);
-    // Either token may be live, the new one and the one it was to replace.
-    if (read.unknown) return leave(clientId);
+    if (read.unknown) {
+      // The new token and each one it was to replace may be live, and each is reported.
+      const replaced = [existing, unsaved.get(clientId)].filter((each) => each !== undefined);
+      const mayBeLive = 1 + replaced.length;
+      for (let index = 0; index < mayBeLive; index += 1) leave(clientId);
+      return;
+    }
     const current = read.record;
     const shared = before?.has(refreshToken);
     if (current?.idToken === record.idToken)

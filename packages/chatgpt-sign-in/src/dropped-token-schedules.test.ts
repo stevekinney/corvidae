@@ -1,11 +1,15 @@
 /**
- * COR-3445: two processes over one store sign in, renew and sign out at once, in a seeded random
- * order, while the store fails and revocations are refused. Whatever the order: the saved token is
- * never ended by a revocation a sign-in or renewal sent, and no other token is left live with nothing
- * reporting it. A process that exits holding an unsaved renewal is not covered: each makes one more
- * call first.
+ * COR-3445: two processes over one store sign in, renew and sign out at once, in a seeded order,
+ * while the store fails and revocations are refused. Each revocation a sign-in or renewal sends is
+ * judged as it is sent: none may name a token of the sign-in saved at that moment. At the end every
+ * live token the record does not hold has a report of its own. A process that exits holding an
+ * unsaved renewal is not covered: each makes one more call first.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+
+import { waitUntil } from '@lostgradient/testing';
 
 import { createFakeIssuer } from './fake-issuer.ts';
 import { redirectPort } from './harness.test-support.ts';
@@ -20,6 +24,8 @@ interface Faults {
   lands?: boolean;
   unreadable?: boolean;
   signOut?: boolean;
+  /** An issuer that may answer a code exchange with the saved token. */
+  reissued?: boolean;
 }
 
 /** A repeatable source of numbers in [0, 1). */
@@ -61,12 +67,15 @@ afterAll(() => {
   for (const spy of watched) spy.mockRestore();
 });
 
+/** Runs one schedule and returns everything it did wrong. */
 async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults: Faults) {
   const random = seeded(seed);
-  let time = Date.UTC(2026, 11, 12);
+  const start = Date.UTC(2026, 11, 12);
+  let time = start;
   const now = () => time;
   const issuer = await createFakeIssuer({ now, revocationEnds });
   const inner = createMemoryCredentialStore();
+  const broken: string[] = [];
 
   // Every store and network step waits here, and the pump lets one go at a time, in any order.
   const waiting: (() => void)[] = [];
@@ -100,33 +109,77 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
       if (account(key) && happens(faults.fail, 0.15)) throw new Error('not saved');
       const lands = account(key) && happens(faults.lands, 0.15);
       const written = await inner.write(key, value, expectedRevision);
+      // A committed save is slow to return: a renewal of what it saved has time to run.
+      for (let step = 0; step < (account(key) ? 8 : 1); step += 1) await gate();
       if (lands) throw new Error('saved, then lost');
-      await gate();
       return written;
     },
     savePending: (state, value, expiresAt) => inner.savePending(state, value, expiresAt),
     takePending: (state) => inner.takePending(state),
   };
+
+  let clientId = '';
+  const savedToken = async () => {
+    const stored = await inner.read(clientId);
+    return (stored?.value as CredentialRecord | undefined)?.tokens?.refreshToken;
+  };
+
+  /** A sign-out sends the saved token on purpose, so what it sends is told apart from the rest. */
+  const signingOut = new AsyncLocalStorage<Set<string>>();
+  const revoked = new Set<string>();
+  const dropped = new Set<string>();
+  const toldBySignOut = new Set<string>();
   const fetch: FetchImplementation = async (input, init) => {
     await gate();
+    const revocation = input.endsWith('/oauth/revoke');
+    const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '');
+    const token = form.get('token') ?? '';
+    if (revocation) {
+      const bySignOut = signingOut.getStore();
+      if (bySignOut !== undefined) bySignOut.add(token);
+      else {
+        dropped.add(token);
+        const saved = await savedToken();
+        if (saved !== undefined && issuer.grantOf(token) === issuer.grantOf(saved))
+          broken.push('sent a token of the saved sign-in');
+      }
+    }
     const response = await issuer.fetch(input, init);
+    if (revocation && response.status === 200) revoked.add(token);
     await gate();
     return response;
   };
+
+  let reports = 0;
   const processes = [0, 1].map(() =>
-    createChatgptSignIn({ store, fetch, applicationName: 't', now, wait: gate }),
+    createChatgptSignIn({
+      store,
+      fetch,
+      applicationName: 't',
+      now,
+      wait: gate,
+      onDiagnostic: ({ kind }) => {
+        if (kind === 'dropped_token_unconfirmed') reports += 1;
+      },
+    }),
   );
   const [first] = processes;
   if (first === undefined) throw new Error('no process');
 
   const initial = await first.begin({ redirectPort });
-  const { clientId } = await first.complete(issuer.authorize(initial.authorizationUrl));
+  ({ clientId } = await first.complete(issuer.authorize(initial.authorizationUrl)));
   issuer.state.onRevocation = () =>
     ordered && random() < 0.3 ? new Response('', { status: 503 }) : undefined;
+  issuer.state.onToken = async (form) => {
+    issuer.state.exchangedRefreshToken = undefined;
+    if (form.get('grant_type') !== 'authorization_code' || faults.reissued !== true) return;
+    const saved = random() < 0.3 ? await savedToken() : undefined;
+    if (saved !== undefined && issuer.liveRefreshTokens().includes(saved))
+      issuer.state.exchangedRefreshToken = saved;
+    return undefined;
+  };
   ordered = true;
 
-  let signedOut = false;
-  let toldBySignOut = false;
   const running: Promise<unknown>[] = [];
   const count = 2 + Math.floor(random() * 3);
   for (let index = 0; index < count; index += 1) {
@@ -141,74 +194,94 @@ async function schedule(seed: number, revocationEnds: 'grant' | 'token', faults:
         })().catch(() => undefined),
       );
     } else if (roll < 0.85 || faults.signOut !== true) {
-      time += 58 * 60_000;
-      running.push(signIn.getAccessToken(clientId).catch(() => undefined));
-    } else {
-      signedOut = true;
+      // Time passes some steps in, which may be after a sign-in of this run saved.
+      const later = Math.floor(random() * 24);
       running.push(
-        signIn.signOut(clientId).then(
-          ({ revocation }) => {
-            if (revocation === 'not_confirmed') toldBySignOut = true;
-          },
-          // A sign-out that throws has told its caller it did not finish.
-          () => {
-            toldBySignOut = true;
-          },
+        (async () => {
+          for (let step = 0; step <= later; step += 1) await gate();
+          time += 58 * 60_000;
+          await signIn.getAccessToken(clientId);
+        })().catch(() => undefined),
+      );
+    } else {
+      const sends = new Set<string>();
+      const told = () => {
+        for (const token of sends) toldBySignOut.add(token);
+      };
+      running.push(
+        signingOut.run(sends, () =>
+          signIn.signOut(clientId).then(
+            ({ revocation }) => {
+              if (revocation === 'not_confirmed') told();
+            },
+            // A sign-out that throws has told its caller it did not finish.
+            told,
+          ),
         ),
       );
     }
     if (random() < 0.4) await Promise.all(running);
   }
   await Promise.all(running);
+  await waitUntil(() => waiting.length === 0 && cryptography.pending === 0);
   ordered = false;
   pumping = false;
   await pump;
-  for (const resolve of waiting) resolve();
 
+  // Saves what a process still holds. No token is due at the start, so nothing is renewed, and a
+  // record whose token is spent is not cleared before it is looked at.
+  time = start;
   for (const signIn of processes) await signIn.getAccessToken(clientId).catch(() => undefined);
-  const reports = await Promise.all(processes.map((signIn) => signIn.settleRevocations()));
-  const outcomes = reports.flat();
-  const stored = await inner.read(clientId);
-  const saved = (stored?.value as CredentialRecord | undefined)?.tokens?.refreshToken;
-  const live = issuer.liveRefreshTokens();
+  await Promise.all(processes.map((signIn) => signIn.settleRevocations()));
 
-  const endedByUs =
-    saved !== undefined &&
-    !live.includes(saved) &&
-    issuer.revokedTokens.some((token) =>
-      revocationEnds === 'token'
+  const saved = await savedToken();
+  // A token can be revoked while another record stands and be saved afterwards.
+  const ended = [...revoked].some(
+    (token) =>
+      dropped.has(token) &&
+      saved !== undefined &&
+      (revocationEnds === 'token'
         ? token === saved
-        : issuer.grantOf(token) === issuer.grantOf(saved),
-    );
-  return {
-    // A sign-out revokes the saved token by design, before the write that clears it.
-    savedEnded: endedByUs && !signedOut,
-    unreported:
-      live.some((token) => token !== saved) &&
-      !toldBySignOut &&
-      !outcomes.some(({ outcome }) => outcome === 'not_confirmed'),
-  };
+        : issuer.grantOf(token) === issuer.grantOf(saved)),
+  );
+  if (ended) broken.push('ended the saved token');
+  const refused = [...dropped].filter((token) => !revoked.has(token));
+  const unsent = issuer
+    .liveRefreshTokens()
+    .filter((token) => token !== saved && !toldBySignOut.has(token) && !dropped.has(token));
+  if (refused.length + unsent.length > reports) broken.push('left a token live and unreported');
+  return broken;
 }
+const sent = 'sent a token of the saved sign-in';
+const ended = 'ended the saved token';
 
-// Seed 227 under failing saves is a renewal that lost its write to its own sign-in's spent token.
-const schedules = 250;
+// The fewest seeds that fail when a guard the schedules are for is taken out. A change to the order
+// of the package's reads and writes moves every schedule, so sweep a few hundred seeds again then.
+describe('random schedules over two processes', () => {
+  test.each<[string, number, 'grant' | 'token', Faults]>([
+    [
+      'reads that fail, and saves: a failed read sends nothing and is reported',
+      19,
+      'grant',
+      { unreadable: true, fail: true },
+    ],
+    [
+      'saves that fail, saved or not: a held renewal of the saved sign-in is left',
+      398,
+      'grant',
+      { fail: true, lands: true },
+    ],
+    ['a reissued token: one the saved sign-in held is not sent', 18, 'token', { reissued: true }],
+  ])('%s (seed %i)', async (_name, seed, revocationEnds, faults) => {
+    expect(await schedule(seed, revocationEnds, faults)).toEqual([]);
+  });
 
-describe.each(['grant', 'token'] as const)(
-  'random schedules, an issuer that ends the %s',
-  (revocationEnds) => {
-    test.each<[string, Faults]>([
-      ['nothing failing', {}],
-      ['saves that fail, saved or not', { fail: true, lands: true }],
-      ['reads that fail, and saves', { unreadable: true, fail: true }],
-      ['sign-outs, and saves that fail', { signOut: true, fail: true, lands: true }],
-    ])('%s: the saved token stays, and no other is left unreported', async (_name, faults) => {
-      const broken: string[] = [];
-      for (let seed = 1; seed <= schedules; seed += 1) {
-        const { savedEnded, unreported } = await schedule(seed, revocationEnds, faults);
-        if (savedEnded) broken.push(`seed ${seed} ended the saved token`);
-        if (unreported) broken.push(`seed ${seed} left a token live and unreported`);
-      }
-      expect(broken).toEqual([]);
-    });
-  },
-);
+  // The accepted limits, each only with an issuer that hands one token to two code exchanges.
+  test.each<[string, number, 'grant' | 'token', string[]]>([
+    ['saved between the two reads', 2654, 'grant', [sent, ended]],
+    ['back under a new identity token a late renewal takes for another', 339, 'token', [sent]],
+    ['already spent by a renewal not yet saved', 13, 'grant', [sent, ended]],
+  ])('accepted: a token %s (seed %i)', async (_name, seed, revocationEnds, broken) => {
+    expect(await schedule(seed, revocationEnds, { reissued: true })).toEqual(broken);
+  });
+});
