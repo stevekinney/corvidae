@@ -8,6 +8,7 @@ import {
 } from '@lostgradient/testing/temporary-path';
 
 import { runCommandLine, type CommandLineDependencies } from './command-line.ts';
+import type { HostProbes } from './host-profile.ts';
 import type { ProcessTable } from './instance-guard.ts';
 
 const made: string[] = [];
@@ -51,6 +52,15 @@ export function processTable(running: ReadonlyMap<number, string>): ProcessTable
   };
 }
 
+/** A person's own machine, whatever the machine running the tests is. */
+export const personalMachine: HostProbes = {
+  platform: 'linux',
+  environment: {},
+  inspect: () => {
+    throw Object.assign(new Error('No such file.'), { code: 'ENOENT' });
+  },
+};
+
 /** Runs the command in process and collects what it did. */
 export async function invoke(
   argumentList: readonly string[],
@@ -75,6 +85,11 @@ export async function invoke(
       end: () => undefined,
     },
     startDeadline: () => ({ signal: new AbortController().signal, cancel: () => undefined }),
+    connections: {
+      fetch: () => Promise.reject(new Error('No command should reach a provider.')),
+      openPage: () => Promise.reject(new Error('No command should open a browser.')),
+      probes: personalMachine,
+    },
     writeOutput: (text) => {
       output += text;
     },

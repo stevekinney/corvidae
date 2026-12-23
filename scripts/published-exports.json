@@ -418,7 +418,17 @@
         "./markdown-editor/variables": "./.metadata/markdown-editor/variables.json",
         "./review-editor/examples": "./.metadata/review-editor/examples.json",
         "./review-editor/schema": "./.metadata/review-editor/schema.json",
-        "./review-editor/variables": "./.metadata/review-editor/variables.json"
+        "./review-editor/variables": "./.metadata/review-editor/variables.json",
+        "./composer": {
+          "types": "./.types/src/lib/editor/composer.d.ts",
+          "browser": "./lib/lib/editor/composer.js",
+          "svelte": "./lib/lib/editor/composer.js",
+          "default": "./dist/lib/editor/composer.js"
+        },
+        "./markdown-field/examples": "./.metadata/markdown-field/examples.json",
+        "./markdown-field/schema": "./.metadata/markdown-field/schema.json",
+        "./markdown-field/variables": "./.metadata/markdown-field/variables.json",
+        "./token-readers": "./.metadata/token-readers.json"
       }
     },
     "@lostgradient/markdown": {
