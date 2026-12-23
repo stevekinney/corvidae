@@ -70,7 +70,6 @@
 
   .cinder-testimonial[data-cinder-size='featured'] .cinder-testimonial__quote {
     max-inline-size: var(--cinder-content-width-prose);
-    font-family: var(--cinder-font-heading);
     font-size: clamp(var(--cinder-text-xl), 3.5cqi, var(--cinder-text-3xl));
     font-weight: var(--cinder-font-medium);
     letter-spacing: var(--cinder-tracking-display);

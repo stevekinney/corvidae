@@ -71,7 +71,6 @@
   .cinder-article-header__title {
     margin: 0;
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-heading);
     font-size: clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl));
     font-weight: var(--cinder-font-bold);
     letter-spacing: var(--cinder-tracking-display);

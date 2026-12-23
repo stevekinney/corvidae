@@ -80,7 +80,6 @@
   .cinder-call-to-action__title {
     margin: 0;
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-heading);
     font-size: clamp(var(--cinder-text-2xl), 5cqi, var(--cinder-text-4xl));
     font-weight: var(--cinder-font-bold);
     letter-spacing: var(--cinder-tracking-display);

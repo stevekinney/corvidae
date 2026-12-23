@@ -65,7 +65,6 @@
 
   .cinder-article-card__title {
     margin: 0;
-    font-family: var(--cinder-font-heading);
     font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-tight);

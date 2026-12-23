@@ -122,4 +122,9 @@ describe('CallToAction', () => {
       /\.cinder-call-to-action__actions > \* \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
     );
   });
+
+  test('no font-family uses the heading weight token', async () => {
+    const css = await Bun.file(new URL('./call-to-action.css', import.meta.url)).text();
+    expect(css).not.toMatch(/font-family:[^;]*--cinder-font-heading/);
+  });
 });

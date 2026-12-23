@@ -298,3 +298,10 @@ describe('ArticleCard title measure', () => {
     expect(css).toMatch(/__link \{[^}]*padding-inline: 0;[^}]*margin-inline: 0;/);
   });
 });
+
+describe('ArticleCard font family', () => {
+  test('no font-family uses the heading weight token', async () => {
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    expect(css).not.toMatch(/font-family:[^;]*--cinder-font-heading/);
+  });
+});
