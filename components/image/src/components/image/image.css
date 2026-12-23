@@ -28,6 +28,11 @@
     image-rendering: pixelated;
   }
 
+  /* The picture makes no box of its own, so the frame's layout rules still reach the image. */
+  .cinder-image__picture {
+    display: contents;
+  }
+
   .cinder-image__img {
     display: block;
     width: 100%;

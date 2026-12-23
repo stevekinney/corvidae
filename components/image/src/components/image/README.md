@@ -18,6 +18,22 @@ Responsive image wrapper with aspect-ratio preservation, lazy loading, and fallb
 />
 ```
 
+## Picture sources
+
+`sources` draws a `<picture>` with one `<source>` per entry, in order, before the `<img>`. The browser takes the first source it supports and whose `media` matches, and falls back to `src`. This offers AVIF with a JPEG fallback:
+
+```svelte
+<Image
+  src="/photos/harbor.jpg"
+  sources={[{ srcset: '/photos/harbor.avif', type: 'image/avif' }]}
+  alt="Fishing boats in the harbor"
+  width={1200}
+  height={675}
+/>
+```
+
+`ArticleHeader` and `ArticleCard` take the same `sources`, with `srcset` and `sizes`, on their `image`.
+
 ## Before hydration
 
 Server HTML shows the image with no script. When the script attaches and finds the image still on its way, it hides it and fades it in on `load`; an image that has already arrived is never hidden. A `placeholder` sits behind the image and, on a page that is never hydrated, stays there: an image with transparent areas shows the placeholder through them.

@@ -119,6 +119,7 @@
     "grouped-list-time-led-fit.playwright.ts": "core",
     "image-compare.playwright.ts": "image-compare",
     "image-illustration-visibility.playwright.ts": "image",
+    "image-sources.playwright.ts": "image",
     "inline-confirm-strip.playwright.ts": "inline-confirm",
     "inline-confirm-two-press.playwright.ts": "inline-confirm",
     "input-frame-danger-ring.playwright.ts": "select",
