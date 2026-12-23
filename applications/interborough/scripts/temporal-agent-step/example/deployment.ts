@@ -7,7 +7,13 @@ type IncomingSnapshot = Omit<StepSnapshot, 'version'> & { readonly version: numb
 
 export type ExampleStep = (request: {
   readonly definition: string;
-  readonly input: { readonly prompt: string } | { readonly snapshot: IncomingSnapshot };
+  readonly input:
+    | { readonly prompt: string }
+    | {
+        readonly snapshot: IncomingSnapshot;
+        /** The result of an approved call, which replaces the parked one. */
+        readonly toolResult?: { readonly callId: string; readonly content: string };
+      };
 }) => Promise<StepResult>;
 
 export function deploymentOptions(args: readonly string[]) {

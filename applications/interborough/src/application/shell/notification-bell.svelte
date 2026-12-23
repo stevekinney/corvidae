@@ -31,6 +31,7 @@
     TriangleAlert,
   } from '@lucide/svelte';
 
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
   import { NOTIFICATION_COPY } from '../copy/shell.ts';
   import { RETRY_LABEL } from '../copy/views.ts';
@@ -45,9 +46,12 @@
 
   let open = $state(false);
 
-  /** The popover's title, with how many are unread: "Notifications 3 unread". */
+  /**
+   * The popover's title, with how many are unread: "Notifications 3 unread". A phone's sheet draws
+   * it as one plain line, so there it is the title alone, and the bar below says the count.
+   */
   const panelTitle = $derived(
-    store.unreadCount > 0
+    store.unreadCount > 0 && !phoneViewport.current
       ? `${NOTIFICATION_COPY.panelTitle} ${NOTIFICATION_COPY.unreadSummary(store.unreadCount)}`
       : NOTIFICATION_COPY.panelTitle,
   );
@@ -91,6 +95,11 @@
     return !item.read && item.tier !== 'info';
   }
 
+  /** An item's second line without the agent it ends with, which is drawn as a name of its own. */
+  function detailBefore(item: NotificationItem, agent: string): string {
+    return item.detail.slice(0, item.detail.length - agent.length);
+  }
+
   function markReadAndClose(item: NotificationItem): void {
     store.markRead(item.id);
     open = false;
@@ -119,8 +128,8 @@
   <div class="weft-notification-panel">
     <div class="weft-notification-panel__bar">
       <h2 class="weft-notification-panel__title">
-        {NOTIFICATION_COPY.panelTitle}{#if store.unreadCount > 0}{' '}<span
-            class="weft-notification-panel__unread"
+        <span class="weft-notification-panel__name">{NOTIFICATION_COPY.panelTitle}</span
+        >{#if store.unreadCount > 0}{' '}<span class="weft-notification-panel__unread"
             >{NOTIFICATION_COPY.unreadSummary(store.unreadCount)}</span
           >{/if}
       </h2>
@@ -171,7 +180,12 @@
           </span>
           <span class="weft-notification-panel__item-text">
             <span class="weft-notification-panel__item-title">{item.title}</span>
-            <span class="weft-notification-panel__item-detail">{item.detail}</span>
+            <span class="weft-notification-panel__item-detail"
+              >{#if item.agent === undefined}{item.detail}{:else}{detailBefore(
+                  item,
+                  item.agent,
+                )}<span class="weft-notification-panel__item-agent">{item.agent}</span>{/if}</span
+            >
           </span>
           <span class="weft-notification-panel__item-time">
             {formatCompactAge(item.emittedAtMs)}

@@ -19,6 +19,7 @@
   import Link from '@lostgradient/link/components/link/link.svelte';
 
   import type { ArticleHeaderProps } from './article-header.types.ts';
+  import './article-header.css';
 
   let {
     title,
@@ -124,6 +125,9 @@
         <Image
           src={image.src}
           alt={image.alt}
+          {...image.sources === undefined ? {} : { sources: image.sources }}
+          {...image.srcset === undefined ? {} : { srcset: image.srcset }}
+          {...image.sizes === undefined ? {} : { sizes: image.sizes }}
           ratio="16 / 9"
           fit="cover"
           loading="eager"

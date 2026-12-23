@@ -7,6 +7,8 @@ const valueFlags = {
   '--scope': 'a scope identifier',
   '--code-fd': 'a file descriptor number',
   '--timeout': 'a number of seconds',
+  '--provider': 'a provider, chatgpt or openai',
+  '--key-fd': 'a file descriptor number',
 } as const;
 type ValueFlag = keyof typeof valueFlags;
 
@@ -27,6 +29,12 @@ const commandFlags = new Map<string, readonly string[]>([
   ],
   ['pairing status', ['--json']],
   ['unpair', ['--json', '--code-stdin', '--code-fd', '--timeout']],
+  ['connect', ['--provider', '--key-stdin', '--key-fd', '--timeout']],
+  ['connections', ['--json']],
+  ['models', ['--provider', '--json']],
+  ['refresh', ['--provider']],
+  ['disconnect', ['--provider', '--json']],
+  ['capability', ['--share', '--withdraw']],
 ]);
 
 export type ParsedArguments = {
@@ -42,10 +50,23 @@ export type ParsedArguments = {
   readonly codeDescriptor: string | undefined;
   readonly timeout: string | undefined;
   readonly forgetUnrevoked: boolean;
+  readonly provider: string | undefined;
+  readonly keyStdin: boolean;
+  readonly keyDescriptor: string | undefined;
+  readonly share: boolean;
+  readonly withdraw: boolean;
 };
 
 /** The flags that are on or off. */
-const switchFlags = new Set(['--json', '--yes', '--code-stdin', '--forget-unrevoked']);
+const switchFlags = new Set([
+  '--json',
+  '--yes',
+  '--code-stdin',
+  '--forget-unrevoked',
+  '--key-stdin',
+  '--share',
+  '--withdraw',
+]);
 
 function usage(message: string): CommandFailure {
   return new CommandFailure(`${message} Run corvidae-worker --help.`, exitCodes.usage);
@@ -98,6 +119,10 @@ export function parseArguments(
       throw usage(
         'A pairing code is never taken from an argument, where other processes can read it. Use the prompt, --code-stdin or --code-fd, and get a new code.',
       );
+    } else if (name === '--key' || name === '--api-key') {
+      throw usage(
+        'An API key is never taken from an argument, where other processes can read it. Use the prompt, --key-stdin or --key-fd, and replace the key at the provider.',
+      );
     } else if (token.startsWith('-')) throw usage(`Unknown flag${flagName(token)}.`);
     else if (command === undefined) {
       if (token === 'pairing' && argumentList[index + 1] === 'status') {
@@ -114,12 +139,16 @@ export function parseArguments(
     if (flag === '--home' || allowed.includes(flag) || help) continue;
     throw usage(
       flag === '--json'
-        ? '--json applies only to status, pairing status and unpair.'
+        ? '--json applies only to status, pairing status, unpair, connections, models and disconnect.'
         : `${flag} does not apply to this command.`,
     );
   }
   if (switches.has('--code-stdin') && values.has('--code-fd'))
     throw usage('Use one of --code-stdin and --code-fd.');
+  if (switches.has('--key-stdin') && values.has('--key-fd'))
+    throw usage('Use one of --key-stdin and --key-fd.');
+  if (switches.has('--share') && switches.has('--withdraw'))
+    throw usage('Use one of --share and --withdraw.');
   return {
     command,
     help,
@@ -133,5 +162,10 @@ export function parseArguments(
     codeDescriptor: values.get('--code-fd'),
     timeout: values.get('--timeout'),
     forgetUnrevoked: switches.has('--forget-unrevoked'),
+    provider: values.get('--provider'),
+    keyStdin: switches.has('--key-stdin'),
+    keyDescriptor: values.get('--key-fd'),
+    share: switches.has('--share'),
+    withdraw: switches.has('--withdraw'),
   };
 }

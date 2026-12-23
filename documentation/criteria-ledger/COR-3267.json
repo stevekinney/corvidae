@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3267",
+  "branch": "steve/cor-3267-worker-connect",
+  "checkedAt": "74f0846c3bdd83c17dae70e79530e7a47d31a6a1",
+  "briefVersion": "f0d310aca5c2",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-connect.integration.test.ts (two temporary homes, two distinct synthetic credentials: a connection survives a new process and neither home selects the other's account) and connection-commands.test.ts (each refused profile starts no sign-in, reads no key, makes no network call and advertises nothing)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "connection-commands.test.ts: a cancelled attempt's callback never replaces a newer binding; refusal reasons call no other connection; 216 combinations of provider, stored state, revocation outcome and output hold every sign-out report to what is live at the fake provider"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Process and in-process tests scan every output and every non-secret record for the synthetic key, refresh token, verifier and account identifier; disconnect removes availability and the capability summary; redacted transcript and call counts are in the pull request body"
+    }
+  ]
+}

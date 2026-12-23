@@ -9,11 +9,13 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Clock from '@lucide/svelte/icons/clock';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListItemAction, GroupedListItemProps } from './grouped-list-item.types.ts';
+  import './grouped-list-item.css';
 
   let {
     title,
@@ -30,7 +32,6 @@
     action,
     actions,
     actionsTogether = false,
-    largeActions = false,
     chevron,
     chevronColumn = false,
     titleLines,
@@ -83,9 +84,42 @@
     tokens.add('noreferrer');
     return [...tokens].join(' ');
   });
+
+  let row: HTMLLIElement | undefined;
+  // `$state` because the element comes and goes with the actions.
+  let actionsElement = $state<HTMLDivElement>();
+
+  /**
+   * A moved or removed button leaves focus on the page. A moved one takes it back; for a removed
+   * one the row it was in takes it instead. Focus that has since gone elsewhere stays there.
+   */
+  function keepFocusInRow(button: Element): void {
+    if (!row?.isConnected) return;
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    if (button.isConnected) {
+      if (button instanceof HTMLElement) button.focus({ preventScroll: true });
+      return;
+    }
+    const owner = row;
+    if (!owner.hasAttribute('tabindex')) {
+      owner.tabIndex = -1;
+      owner.addEventListener('blur', () => owner.removeAttribute('tabindex'), { once: true });
+    }
+    owner.focus();
+  }
+
+  // Read which button holds focus before the list of buttons is patched: afterwards, a removed
+  // button has already lost it.
+  $effect.pre(() => {
+    for (const item of actions ?? []) void [item.key, item.href];
+    const focused = document.activeElement;
+    if (focused === null || !actionsElement?.contains(focused)) return;
+    void tick().then(() => keepFocusInRow(focused));
+  });
 </script>
 
 <li
+  bind:this={row}
   {...rest}
   class={classNames(
     'cinder-grouped-list-item',
@@ -93,7 +127,6 @@
     selected && 'cinder-grouped-list-item--selected',
     timed && 'cinder-grouped-list-item--timed',
     hasActions && 'cinder-grouped-list-item--actions',
-    hasActions && largeActions && 'cinder-grouped-list-item--large-actions',
     showChevron && 'cinder-grouped-list-item--chevron',
     !showChevron && chevronColumn && 'cinder-grouped-list-item--chevron-column',
     arriving && 'cinder-grouped-list-item--arriving',
@@ -170,12 +203,14 @@
     {/if}
     {#if hasActions && actions}
       <div
+        bind:this={actionsElement}
         class={classNames(
           'cinder-grouped-list-item__actions',
           actionsTogether && 'cinder-grouped-list-item__actions--together',
         )}
       >
-        {#each actions as item, index (index)}
+        <!-- A key is a string and a position a number, so the two can never be the same key. -->
+        {#each actions as item, index (item.key ?? index)}
           {const reasonId = $derived(`${generatedId}-action-${index}-reason`)}
           {#if item.href !== undefined}
             <Button

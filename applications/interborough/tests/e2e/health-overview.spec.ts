@@ -104,6 +104,12 @@ test.describe('the sample world', () => {
       state: 'storage details expanded',
       source: SOURCE,
     });
+    // Focus lands on the location's Copy button, whose tooltip is the top layer once it shows, so
+    // Escape closes that first and the panel next.
+    const copyTooltip = page.getByRole('tooltip', { name: 'Copy location' });
+    await expect(copyTooltip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(copyTooltip).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(details).toBeFocused();
     const advanced = page.getByTestId('advanced-diagnostics');
@@ -120,7 +126,10 @@ test.describe('the sample world', () => {
       source: SOURCE,
       ready: showAdvanced,
     });
-    await page.getByTestId('needs-attention').getByRole('link', { name: 'View storage' }).click();
+    // The row's two actions show as buttons on a desktop, never behind a menu.
+    const attention = page.getByTestId('needs-attention');
+    await expect(attention.getByRole('link', { name: 'Change retention' })).toBeVisible();
+    await attention.getByRole('link', { name: 'View storage' }).click();
     await expect(page).toHaveURL(/\/health\/storage/);
     const storageReady = async (currentPage: Page) => {
       await currentPage.locator('main.weft-shell-outlet').evaluate((outlet) => {
@@ -307,6 +316,10 @@ test.describe('the sample world', () => {
       await expect(main.getByRole('heading', { level: 2, name: /^Recent activity/ })).toHaveText(
         'Recent activity',
       );
+      const activityHeadingSize = await main
+        .getByRole('heading', { level: 2, name: /^Recent activity/ })
+        .evaluate((element) => getComputedStyle(element).fontSize);
+      await expect(attention.locator('h2')).toHaveCSS('font-size', activityHeadingSize);
       await expect(main.getByTestId('recent-activity-zone')).toContainText(
         await page.evaluate(
           () =>
@@ -348,6 +361,9 @@ test.describe('the sample world', () => {
         'Runs started',
         'Time to finish',
       ]);
+      for (const heading of await main.getByTestId('metric-cards').locator('h2').all()) {
+        await expect(heading).toHaveCSS('font-size', activityHeadingSize);
+      }
 
       // 76o: Advanced is collapsed at the foot, and holds no Diagnostics tab.
       const advanced = main.getByTestId('advanced-diagnostics');
@@ -415,12 +431,20 @@ test.describe('the sample world', () => {
             main.getByRole('switch', { name: 'Live updates', exact: true }),
           ).toBeVisible();
         }
-        await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(1);
+        // The list is a snapshot until Live updates is on, so nothing over it says Live.
+        await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(0);
         const runLink = table
           .locator('tbody tr')
           .first()
           .locator('a.weft-workflows-table__run-link');
         await expect(runLink).toBeVisible();
+
+        if (width === 375) {
+          // Many runs share a name, and a phone's row draws no identifier, so each link says its own.
+          const links = await table.getByRole('row').getByRole('link').all();
+          const names = await Promise.all(links.map((link) => link.innerText()));
+          expect(new Set(names).size).toBe(names.length);
+        }
 
         const scroller = main.locator('.cinder-table-scroll');
         expect(

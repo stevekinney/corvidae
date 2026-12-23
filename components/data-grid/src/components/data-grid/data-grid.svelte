@@ -85,6 +85,7 @@
     DataGridSelectionModel,
     DataGridSortModelItem,
   } from './data-grid.types.ts';
+  import './data-grid.css';
 
   const interactiveDescendantSelector = [
     'a[href]',

@@ -1,4 +1,3 @@
-import './radar-chart.css';
 import RadarChart from './radar-chart.svelte';
 
 export default RadarChart;

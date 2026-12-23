@@ -107,18 +107,20 @@ export function formatTimeOfDay(input: DateInput, options: DateFormatOptions = {
 
 /**
  * Name a time zone for a moment: "CST" (`short`) or "Central time" (`long`). The abbreviation
- * follows daylight saving, so the same zone reads "CDT" in summer.
+ * follows daylight saving, so the same zone reads "CDT" in summer. A zone with no generic name of its
+ * own, whose long form is only an offset ("GMT+00:00"), is named by its abbreviation ("UTC").
  */
 export function formatTimeZoneLabel(input: DateInput, options: TimeZoneLabelOptions = {}): string {
   const date = toDate(input);
   if (Number.isNaN(date.getTime())) return 'Invalid date';
   const locale = options.locale ?? 'en-US';
   const long = options.style === 'long';
-  const parts = new Intl.DateTimeFormat(locale, {
-    timeZone: options.timeZone,
-    timeZoneName: long ? 'longGeneric' : 'short',
-  }).formatToParts(date);
-  const name = parts.find((part) => part.type === 'timeZoneName')?.value ?? '';
+  const nameAs = (timeZoneName: 'longGeneric' | 'short'): string =>
+    new Intl.DateTimeFormat(locale, { timeZone: options.timeZone, timeZoneName })
+      .formatToParts(date)
+      .find((part) => part.type === 'timeZoneName')?.value ?? '';
+  const generic = long ? nameAs('longGeneric') : '';
+  const name = generic === '' || generic.startsWith('GMT') ? nameAs('short') : generic;
   // Intl title-cases the generic name ("Central Time"); the design writes "Central time".
   return long && isEnglish(options.locale) ? name.replace(/ Time$/, ' time') : name;
 }

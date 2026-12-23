@@ -7,19 +7,9 @@
 
 @import '@lostgradient/tokens/tokens.css' layer(cinder.tokens);
 @import '@lostgradient/foundation/foundation.css' layer(cinder.foundation);
-@import '@lostgradient/foundation/components/_dismiss-button.css';
-@import '@lostgradient/foundation/components/_field-label.css';
+/* The shared partials an application can use in its own markup. Every other partial styles only
+ * Cinder's components, and each component that uses one imports it. */
 @import '@lostgradient/foundation/components/_group-label.css';
-@import '@lostgradient/foundation/components/_floating-surface.css';
 @import '@lostgradient/foundation/components/_translucent-surface.css';
-@import '@lostgradient/foundation/components/_form-field-error.css';
-@import '@lostgradient/foundation/components/_label-value.css';
-@import '@lostgradient/foundation/components/_option-group.css';
-@import '@lostgradient/foundation/components/_row-item.css';
-@import '@lostgradient/foundation/components/_control-item.css';
-@import '@lostgradient/foundation/components/_input-frame.css';
-@import '@lostgradient/foundation/components/_field-chevron.css';
-@import '@lostgradient/foundation/components/_status-surface.css';
-@import '@lostgradient/foundation/components/_scroll-fade.css';
 @import '@lostgradient/foundation/components/_scroll-edge-fade.css';
 @import '@lostgradient/foundation/utilities.css' layer(cinder.utilities);

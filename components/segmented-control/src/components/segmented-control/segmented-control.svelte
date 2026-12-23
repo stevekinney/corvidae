@@ -23,6 +23,9 @@
     type SegmentedControlContextValue,
   } from './segmented-control-state.svelte.ts';
   import type { SegmentedControlProps } from './segmented-control.types.ts';
+  import '@lostgradient/form-field/components/form-field/form-field.css';
+  import '@lostgradient/radio-group/components/radio-group/radio-indicator.css';
+  import './segmented-control.css';
 
   let {
     id,

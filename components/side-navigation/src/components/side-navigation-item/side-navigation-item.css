@@ -2,10 +2,6 @@
 /* SideNavigationItem renders a StatusDot and a Tooltip around NavigationItem, so the
  * styles it needs travel with it. Sibling-leaf paths resolve identically in `src/` and the
  * verbatim-copied `dist/` because the layout mirrors. */
-@import '@lostgradient/badge/components/badge/badge.css';
-@import '@lostgradient/navigation-item/components/navigation-item/navigation-item.css';
-@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
-@import '@lostgradient/tooltip/components/tooltip/tooltip.css';
 
 @layer cinder.components {
   /* ========================================
@@ -18,6 +14,28 @@
 
   .cinder-side-navigation-item {
     position: relative;
+  }
+
+  .cinder-side-navigation__item {
+    container: cinder-side-navigation-item / inline-size;
+  }
+
+  /* When enlarged text leaves too little room for both words and a badge, let the row grow. */
+  @container cinder-side-navigation-item (max-width: 12em) {
+    .cinder-side-navigation-item:has(.cinder-side-navigation-item__badge):not(
+        [data-cinder-collapsed]
+      ) {
+      flex-wrap: wrap;
+    }
+
+    .cinder-side-navigation-item:not([data-cinder-collapsed]):has(
+        .cinder-side-navigation-item__badge
+      )
+      .cinder-side-navigation-item__label {
+      flex: 1 1 calc(100% - 3rem);
+      overflow: visible;
+      white-space: normal;
+    }
   }
 
   .cinder-side-navigation-item__icon {
@@ -46,10 +64,11 @@
    * room before the indicator does. It exists only on a row that passes `icon`; a legacy item that
    * puts its own icon inside `children` renders them as direct children of the link, as before. */
   .cinder-side-navigation-item__label {
-    display: inline-flex;
+    /* A block, not a flex box, whose text a browser cuts mid-letter with no ellipsis. */
+    display: block;
+    /* A disabled row is a button, which centres its text. */
+    text-align: start;
     flex: 0 1 auto;
-    align-items: center;
-    gap: var(--cinder-space-2);
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -10,7 +10,12 @@
     Callout,
     CodeBlock,
     Collapsible,
+    CopyButton,
+    Input,
     Kbd,
+    Segment,
+    SegmentedControl,
+    Select,
     StatusDot,
     Table,
     Toggle,
@@ -18,22 +23,23 @@
   } from '@lostgradient/cinder';
   import Accessibility from '@lucide/svelte/icons/accessibility';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-  import Check from '@lucide/svelte/icons/check';
-  import Copy from '@lucide/svelte/icons/copy';
+  import Maximize from '@lucide/svelte/icons/maximize-2';
+  import Minimize from '@lucide/svelte/icons/minimize-2';
   import Moon from '@lucide/svelte/icons/moon';
+  import Plug from '@lucide/svelte/icons/plug';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
-  import Sliders from '@lucide/svelte/icons/sliders-horizontal';
   import SwatchBook from '@lucide/svelte/icons/swatch-book';
   import Sun from '@lucide/svelte/icons/sun';
-  import X from '@lucide/svelte/icons/x';
+  import CinderWordmark from './brand/cinder-wordmark.svelte';
   import CodeHighlighterRoot from './code-highlighter-root.svelte';
   import GithubMark from './github-mark.svelte';
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
   import ChatPreview from './shell-app/chat-preview.svelte';
   import ComponentSearch from './shell-app/component-search.svelte';
-  import { humanizeComponentName } from './shell-app/humanize.ts';
+  import { componentLabel, humanizeComponentName } from './shell-app/humanize.ts';
+  import type { ComponentCategory, ProseContent } from './native-document-data.ts';
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
-  import { persistScrollPosition } from './shell-app/sidebar-scroll.ts';
+  import { persistScrollPosition, revealCurrentLink } from './shell-app/sidebar-scroll.ts';
   import { createEventSource } from './shell-app/event-source.svelte.ts';
   import { openFirstOwnerPopup } from './snapshot-open-owner-menu.ts';
   import { readAdvertisedLiveReloadUrl } from './shell-app/live-reload-advertisement.ts';
@@ -68,11 +74,9 @@
   import {
     applyTheme,
     followSystemTheme,
-    NAV_FILTER_STORAGE_KEY,
     PREVIEW_WIDTHS,
     readInitialPreviewWidth,
     readInitialTheme,
-    readStoredNavFilter,
     synchronizeFocusModeQuery,
     synchronizePreviewWidthQuery,
   } from './component-page-theme.ts';
@@ -131,15 +135,17 @@
      * bundle. Empty means no sidebar (snapshot and preview surfaces).
      */
     sidebarComponents?: string[];
+    /** The sidebar's groups. Without them the components are one unlabelled list. */
+    sidebarCategories?: ComponentCategory[];
     /** Featured example loaded with the document and hydrated by Velveteen. */
     overviewComponent?: Component | undefined;
     /**
-     * Landing mode. When set, the page renders this README in the prose column
-     * instead of component documentation — same nav, same top bar, same theme
-     * control. The site had two different chromes before this; now `/` and
-     * `/page/<name>` are the same layout with different content.
+     * The landing page's content, shown in place of component documentation: same
+     * sidebar, same theme control.
      */
-    readmeHtml?: string;
+    landing?: Snippet | undefined;
+    /** A page written in Markdown (the guide, the MCP server page), shown in the prose column. */
+    prose?: ProseContent | undefined;
     /** Extra top-bar actions, e.g. the landing page's colour-token trigger. */
     toolbarActions?: Snippet;
     /** Page-level overlays rendered inside the shell wrapper. */
@@ -165,17 +171,16 @@
     documentation: documentationProp,
     documentationError: documentationErrorProp,
     sidebarComponents = [],
+    sidebarCategories = [],
     overviewComponent,
-    readmeHtml,
+    landing,
+    prose,
     toolbarActions,
     overlays,
     onThemeChange,
   }: Props = $props();
 
   let bareComponentModule = $state(untrack(() => bareComponentModuleProp));
-
-  /** True on `/`, which renders the README through this same chrome. */
-  const isLanding = $derived(readmeHtml !== undefined);
 
   // Height of the sticky top bar, in pixels — used for scroll-spy activation
   // and smooth-scroll offset so anchored sections clear the bar.
@@ -307,6 +312,8 @@
   let isHydrated = $state(false);
   // The phone's bottom bar wraps onto more rows at a large text size, so the page reserves
   // exactly the room the bar takes rather than a fixed 4rem.
+  /** Visible width around the stage, which a stage at a wider simulated width scrolls inside. */
+  let stageRoom = $state(0);
   let navBarHeight = $state(0);
 
   /*
@@ -321,8 +328,6 @@
     theme = readInitialTheme();
     onThemeChange?.(theme);
     isHydrated = true;
-    navFilter = readStoredNavFilter();
-    navFilterRestored = true;
     // Adopted after hydration, not during init: the server cannot read the URL's
     // toolbar state without the two trees disagreeing.
     previewWidth = readInitialPreviewWidth();
@@ -386,56 +391,20 @@
   /** Focus mode expands the stage over the viewport; Escape exits. */
   let isFocusMode = $state(false);
 
-  /*
-   * Component-nav filter. Matches against both the raw kebab id and the
-   * humanized label, so typing either "alert-dialog" or "Alert dialog" works.
-   * Persisted across navigation. Selecting a component is a full document
-   * load, so without this a filtered list resets the moment you use it.
-   */
-  let navFilter = $state('');
-
-  /*
-   * Writes are held until the stored value has been restored. Without the guard
-   * this effect fires on the initial empty `navFilter` and clobbers the stored
-   * filter before the mount effect can read it back — the persistence would
-   * silently never work.
-   */
-  let navFilterRestored = $state(false);
-
-  $effect(() => {
-    if (!navFilterRestored) return;
-    try {
-      sessionStorage.setItem(NAV_FILTER_STORAGE_KEY, navFilter);
-    } catch {
-      // Private mode / disabled storage — filtering still works in-session.
-    }
-  });
-
-  const visibleComponents = $derived.by(() => {
-    const query = navFilter.trim().toLowerCase();
-    if (query === '') return sidebarComponents;
-    return sidebarComponents.filter(
-      (name) => name.includes(query) || humanizeComponentName(name).toLowerCase().includes(query),
-    );
-  });
-
   /**
-   * Groups `visibleComponents` by compound-family root, keyed on first
+   * Groups the sidebar's components by compound-family root, keyed on first
    * appearance so alphabetical ordering is preserved (`chat` sorts immediately
    * before `chat-composer-popover`, so its group lands in the same spot the
    * flat list already put it). A group is created on demand under a child's
-   * root key even when the root itself is absent from `visibleComponents` —
-   * the nav filter can hide the root while keeping a matching child (a search
-   * for "conversation" hides `chat` but keeps `chat-conversation-list`), and a
-   * fixture or filtered caller can pass a compose-only leaf directly without
-   * its root — either way the child stays reachable under a synthesized group
-   * rather than rendering as an orphaned top-level entry.
+   * root key even when the root itself is absent: a caller can pass a
+   * compose-only leaf without its root, and the child stays reachable under a
+   * synthesized group rather than rendering as an orphaned top-level entry.
    */
   type NavigationGroup = { name: string; children: string[] };
 
   const navigationGroups = $derived.by((): NavigationGroup[] => {
     const groups = new Map<string, NavigationGroup>();
-    for (const name of visibleComponents) {
+    for (const name of sidebarComponents) {
       const root = COMPOUND_COMPONENT_PARENTS[name];
       if (root !== undefined) {
         const group = groups.get(root) ?? { name: root, children: [] };
@@ -446,6 +415,28 @@
       if (!groups.has(name)) groups.set(name, { name, children: [] });
     }
     return [...groups.values()];
+  });
+
+  /**
+   * The families under their category's label. A family goes where its root is categorized, so a
+   * part never leaves its root for another group. Without categories the families are one
+   * unlabelled list.
+   */
+  const navigationCategories = $derived.by(() => {
+    if (sidebarCategories.length === 0) return [{ label: '', families: navigationGroups }];
+    const owner = new Map(
+      sidebarCategories.flatMap(({ label, components }) =>
+        components.map((name) => [name, label] as const),
+      ),
+    );
+    return sidebarCategories
+      .map(({ label }) => ({
+        label,
+        families: navigationGroups.filter(
+          ({ name, children }) => (owner.get(name) ?? owner.get(children[0] ?? '')) === label,
+        ),
+      }))
+      .filter(({ families }) => families.length > 0);
   });
 
   /*
@@ -627,8 +618,6 @@
    */
   const SINGLE_TYPE_PREVIEW_CHARS = 160;
 
-  // --- Import line copy --------------------------------------------------
-  let importCopied = $state(false);
   const importStatement = $derived(
     documentation === null
       ? ''
@@ -654,27 +643,6 @@
     return () => {
       cancelled = true;
     };
-  });
-
-  async function copyImport(): Promise<void> {
-    if (typeof navigator === 'undefined' || navigator.clipboard === undefined) return;
-    try {
-      await navigator.clipboard.writeText(importStatement);
-      importCopied = true;
-    } catch {
-      // Clipboard unavailable — copying is a convenience, never load-bearing.
-    }
-  }
-
-  // Reset the "copied" flag after a beat. Driving the timer through an $effect
-  // ties it to the component lifecycle, so a teardown mid-flight cancels it
-  // instead of writing to torn-down state.
-  $effect(() => {
-    if (!importCopied) return;
-    const timer = setTimeout(() => {
-      importCopied = false;
-    }, 1500);
-    return () => clearTimeout(timer);
   });
 
   // --- Playground controls ----------------------------------------------
@@ -859,38 +827,30 @@
   const liveMountFailed = $derived(mountErrors[LIVE_MOUNT_CONTAINER_ID] !== undefined);
 
   // --- Sections + scroll spy (data-driven) ------------------------------
-  type SectionDescriptor = { id: string; num: string; label: string };
+  type SectionDescriptor = { id: string; label: string };
 
   const sections = $derived.by<SectionDescriptor[]>(() => {
     if (documentation === null) return [];
-    const list: SectionDescriptor[] = [{ id: 'overview', num: '01', label: 'Overview' }];
+    const list: SectionDescriptor[] = [{ id: 'overview', label: 'Overview' }];
     if (
       documentation.component.useWhen.length > 0 ||
       documentation.component.avoidWhen.length > 0
     ) {
-      list.push({ id: 'guidance', num: '', label: 'When to use' });
+      list.push({ id: 'guidance', label: 'When to use' });
     }
     // No 'Playground' entry: the controls live in the persistent preview pane
     // beside the prose now, not as a section you scroll to. A TOC link would
     // point at an anchor that no longer exists.
-    if (examples.length > 0) list.push({ id: 'examples', num: '', label: 'Examples' });
-    if (propRows.length > 0) list.push({ id: 'props', num: '', label: 'Props' });
+    if (examples.length > 0) list.push({ id: 'examples', label: 'Examples' });
+    if (propRows.length > 0) list.push({ id: 'props', label: 'Props' });
     if (documentation.component.a11y !== undefined) {
-      list.push({ id: 'accessibility', num: '', label: 'Accessibility' });
+      list.push({ id: 'accessibility', label: 'Accessibility' });
     }
     if (documentation.component.related.length > 0) {
-      list.push({ id: 'related', num: '', label: 'Related' });
+      list.push({ id: 'related', label: 'Related' });
     }
-    // Renumber sequentially so the visible index always runs 01, 02, 03…
-    return list.map((section, index) => ({
-      ...section,
-      num: String(index + 1).padStart(2, '0'),
-    }));
+    return list;
   });
-
-  // Section id → display number, derived once so each section header reads its
-  // own number with an O(1) lookup instead of re-scanning `sections` by id.
-  const sectionNumber = $derived(new Map(sections.map((section) => [section.id, section.num])));
 
   let activeSection = $state('overview');
 
@@ -1056,31 +1016,22 @@
     >
       <!-- ===== Top bar ===== -->
 
-      {#if isLanding}
-        <!-- Landing: the README in the prose column, same chrome as every
-             component page. No hero, TOC, or preview pane — there is no
-             component to describe or mount. -->
+      {#if landing !== undefined}
+        {@render landing()}
+      {:else if prose !== undefined}
+        <!-- The guide and the MCP server page: Markdown in the prose column, same
+             chrome as every component page. No index or preview pane, because there
+             is no component to describe or mount. -->
         <div class="dx-hero">
           <div class="dx__inner">
-            <div class="dx-eyebrow">
-              <span class="dx-eyebrow__index">Design system</span>
-              <span class="dx-eyebrow__rule" aria-hidden="true"></span>
-            </div>
-            <h1 id="landing-title">cinder</h1>
-            <p class="dx-hero__lede">
-              Try the components, explore their props, and learn how to install Cinder.
-            </p>
-            <p class="dx-hero__meta">
-              <a class="dx-landing-cta" href={buildComponentHref(sidebarComponents[0] ?? 'button')}>
-                Browse components
-              </a>
-            </p>
+            <h1 id="prose-title">{prose.title}</h1>
+            <p class="dx-hero__lede">{prose.lede}</p>
           </div>
         </div>
 
         <div class="dx__inner">
-          <main class="dx-content dx-content--landing">
-            <div class="dx-prose readme-content">{@html readmeHtml}</div>
+          <main class="dx-content dx-content--guide">
+            {@render markdownProse(prose)}
           </main>
         </div>
       {:else if documentationError !== null}
@@ -1095,47 +1046,39 @@
         <!-- ===== Hero ===== -->
         <div class="dx-hero">
           <div class="dx__inner">
-            <div class="dx-eyebrow">
-              <span class="dx-eyebrow__index">{component.categoryLabel}</span>
-              <span class="dx-eyebrow__rule" aria-hidden="true"></span>
-            </div>
+            <p class="dx-category">{component.categoryLabel}</p>
             <h1 id="component-name">{component.name}</h1>
             <p class="dx-hero__lede">{component.purpose}</p>
-            <div class="dx-hero__meta">
-              <div class="dx-import">
-                <span class="dx-import__code">
-                  {#if highlightedImportStatement !== ''}
-                    {@html highlightedImportStatement}
-                  {:else}
-                    {importStatement}
-                  {/if}
-                </span>
-                <Tooltip text={importCopied ? 'Copied' : 'Copy import'}>
-                  <button
-                    type="button"
-                    class="dx-import__copy"
-                    data-copied={importCopied ? '' : undefined}
-                    aria-label={importCopied ? 'Copied import' : 'Copy import'}
-                    onclick={copyImport}
-                  >
-                    {#if importCopied}
-                      <Check size={14} strokeWidth={1.5} aria-hidden="true" />
-                    {:else}
-                      <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
-                    {/if}
-                  </button>
-                </Tooltip>
-              </div>
-              {#if component.tags.length > 0}
-                <div class="dx-tags">
-                  {#each component.tags as tag (tag)}
-                    <Badge variant="neutral" size="sm">{tag}</Badge>
-                  {/each}
-                </div>
-              {/if}
+            <div class="dx-import">
+              <span class="dx-import__code">
+                {#if highlightedImportStatement !== ''}
+                  {@html highlightedImportStatement}
+                {:else}
+                  {importStatement}
+                {/if}
+              </span>
+              <CopyButton value={importStatement} label="Copy import" copiedLabel="Copied import" />
             </div>
           </div>
         </div>
+
+        <nav class="dx-toc" aria-label="On this page">
+          <ul class="dx-toc__list dx__inner">
+            {#each sections as section (section.id)}
+              <li>
+                <a
+                  class="dx-toc__link"
+                  href="#{section.id}"
+                  data-active={activeSection === section.id ? '' : undefined}
+                  aria-current={activeSection === section.id ? 'location' : undefined}
+                  onclick={goToSection(section.id)}
+                >
+                  {section.label}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </nav>
 
         <!-- ===== Layout: Playground, then Documentation ===== -->
         <div class="dx__inner">
@@ -1152,39 +1095,51 @@
                      the shell's top bar and act on an iframe; they now sit with the
                      stage they resize, and work by constraining a plain container. -->
               {#if hasResizableStage || isFocusMode}
-                <div
-                  class="dx-viewport"
-                  role="group"
-                  aria-label={hasResizableStage ? 'Stage width' : 'Preview controls'}
-                >
+                <div class="dx-viewport" role="group" aria-label="Preview controls">
                   {#if hasResizableStage}
-                    <div class="dx-viewport__sizes">
+                    <SegmentedControl
+                      id="playground-stage-width"
+                      label="Stage width"
+                      labelVisible={false}
+                      spacing="compact"
+                      value={PREVIEW_WIDTHS.find(({ width }) => width === previewWidth)?.label}
+                      onValueChange={(label) =>
+                        selectPreviewWidth(
+                          PREVIEW_WIDTHS.find((option) => option.label === label)?.width ?? null,
+                        )}
+                    >
                       {#each PREVIEW_WIDTHS as option (option.label)}
-                        <button
-                          type="button"
-                          class="dx-viewport__size"
-                          aria-pressed={previewWidth === option.width}
-                          onclick={() => selectPreviewWidth(option.width)}
-                        >
-                          {option.label}
-                        </button>
+                        <Segment value={option.label}>{option.label}</Segment>
                       {/each}
-                    </div>
+                    </SegmentedControl>
                     <span class="dx-viewport__readout" aria-live="polite">
                       {previewWidth === null ? '' : `${previewWidth}px`}
                     </span>
                   {/if}
-                  <button
-                    type="button"
-                    class="dx-viewport__expand"
-                    aria-pressed={isFocusMode}
-                    onclick={() => setFocusMode(!isFocusMode)}
-                  >
-                    {isFocusMode ? 'Exit' : 'Expand'}
-                  </button>
+                  <div class="dx-viewport__expand">
+                    <Button
+                      variant="ghost"
+                      aria-pressed={isFocusMode}
+                      onclick={() => setFocusMode(!isFocusMode)}
+                    >
+                      {#snippet leadingIcon()}
+                        {#if isFocusMode}
+                          <Minimize size={15} strokeWidth={1.75} aria-hidden="true" />
+                        {:else}
+                          <Maximize size={15} strokeWidth={1.75} aria-hidden="true" />
+                        {/if}
+                      {/snippet}
+                      {isFocusMode ? 'Exit' : 'Expand'}
+                    </Button>
+                  </div>
                 </div>
               {/if}
-              <!-- Single wrapper: a branch with several top-level children trips
+              <div
+                class={['dx-playground__scroll', previewWidth !== null && 'is-sized']}
+                style:--dx-stage-room={stageRoom > 0 ? `${stageRoom}px` : undefined}
+                bind:clientWidth={stageRoom}
+              >
+                <!-- Single wrapper: a branch with several top-level children trips
                        happy-dom's fragment handling in the documentation tests.
 
                        Rendered UNCONDITIONALLY. Whether a snippet can be
@@ -1194,7 +1149,7 @@
                        on it is what deleted the entire Playground section for
                        ~20 components and told each of them, falsely, that it had
                        no adjustable props. See `canGenerateFromProps`. -->
-              <!-- When the bare component resolves from the page bundle, mount it
+                <!-- When the bare component resolves from the page bundle, mount it
                directly with the synthesized prop values so the preview
                re-renders as the controls change — a genuine "Live preview"
                (#405). `mountLivePreview` re-runs its attachment on every
@@ -1208,103 +1163,99 @@
                rather than show an error callout over what would otherwise be
                a working preview. With no featured fallback, the live branch
                stays and surfaces the error — better than a blank section. -->
-              <!-- `isHydrated` keeps the live mount off the server's tree: it
+                <!-- `isHydrated` keeps the live mount off the server's tree: it
                needs `bareComponentModule`, which only the client bundle
                supplies. Without the gate the server would render the
                featured-example branch and the client the live branch on
                its hydration pass — a mismatch. The live preview swaps in
                immediately after mount. -->
-              {#if componentName !== 'chat' && isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
-                {#snippet previewChildren()}
-                  {#if previewRecipe?.childrenHtml !== undefined}
-                    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                    {@html previewRecipe.childrenHtml}
-                  {:else if playgroundChildrenText !== ''}
-                    {playgroundChildrenText}
-                  {/if}
-                {/snippet}
-                <div class="dx-stage">
-                  <div class="dx-stage__bar">
-                    <span class="dx-stage__dot" aria-hidden="true"></span>
-                    <span class="dx-stage__label">Live preview</span>
-                  </div>
-                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                  <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                    {#if previewRecipe?.referenceHtml !== undefined}
-                      <!-- A styling primitive is invisible without something to
-                               be compared against. -->
+                {#if componentName !== 'chat' && isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
+                  {#snippet previewChildren()}
+                    {#if previewRecipe?.childrenHtml !== undefined}
                       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                      {@html previewRecipe.referenceHtml}
+                      {@html previewRecipe.childrenHtml}
+                    {:else if playgroundChildrenText !== ''}
+                      {playgroundChildrenText}
                     {/if}
-                    {#if mountErrors[LIVE_MOUNT_CONTAINER_ID] !== undefined}
-                      {@const error = mountErrors[LIVE_MOUNT_CONTAINER_ID]}
-                      <Callout variant="danger" title="This preview failed to render">
-                        <p>{error?.message}</p>
-                      </Callout>
-                    {/if}
-                    <div
-                      class="example-preview"
-                      id={LIVE_MOUNT_CONTAINER_ID}
-                      {@attach mountLivePreview(
-                        bareComponent,
-                        toMountProps(
-                          playgroundModel.controls,
-                          $state.snapshot(playgroundValues),
-                          playgroundModel.seeds,
-                          previewRecipe,
-                          previewChildren,
-                        ),
-                      )}
-                    ></div>
-                  </div>
-                  <p class="dx-stage__note">
-                    Renders with the props below. Adjust the controls to update it live.
-                  </p>
-                </div>
-              {:else if overviewExample !== undefined && !snapshotMode}
-                <!-- Fallback when the bare component can't be resolved (older
-                 page bundle, or a component whose default/named export isn't
-                 a constructor): mount the static featured example so the
-                 section still shows a rendered instance (#374), labelled
-                 honestly since only the snippet is prop-driven here. -->
-                <div class="dx-stage">
-                  <div class="dx-stage__bar">
-                    <span class="dx-stage__dot" aria-hidden="true"></span>
-                    <span class="dx-stage__label"
-                      >{componentName === 'chat' ? 'Live preview' : 'Featured example'}</span
-                    >
-                  </div>
-                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                  <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                    {#snippet mountedExample(scenario: string)}
-                      {#if mountErrors[`playground-mount-${scenario}`] !== undefined}
-                        {@const error = mountErrors[`playground-mount-${scenario}`]}
+                  {/snippet}
+                  <div class="dx-stage">
+                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                    <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
+                      {#if previewRecipe?.referenceHtml !== undefined}
+                        <!-- A styling primitive is invisible without something to
+                               be compared against. -->
+                        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                        {@html previewRecipe.referenceHtml}
+                      {/if}
+                      {#if mountErrors[LIVE_MOUNT_CONTAINER_ID] !== undefined}
+                        {@const error = mountErrors[LIVE_MOUNT_CONTAINER_ID]}
                         <Callout variant="danger" title="This preview failed to render">
                           <p>{error?.message}</p>
                         </Callout>
                       {/if}
                       <div
                         class="example-preview"
-                        id="playground-mount-{scenario}"
-                        {@attach mountScenario(scenario)}
+                        id={LIVE_MOUNT_CONTAINER_ID}
+                        {@attach mountLivePreview(
+                          bareComponent,
+                          toMountProps(
+                            playgroundModel.controls,
+                            $state.snapshot(playgroundValues),
+                            playgroundModel.seeds,
+                            previewRecipe,
+                            previewChildren,
+                          ),
+                        )}
                       ></div>
-                    {/snippet}
-                    {#if componentName === 'chat'}
-                      <ChatPreview {examples} children={mountedExample} />
-                    {:else}
-                      {@render mountedExample(overviewExample.scenario)}
-                    {/if}
+                    </div>
+                    <p class="dx-stage__note">
+                      <span class="dx-stage__label">Live preview</span>
+                      {hasGeneratedControls
+                        ? 'Renders with the values in the Props panel. Change one to update it.'
+                        : ''}
+                    </p>
                   </div>
-                  <p class="dx-stage__note">
-                    {componentName === 'chat'
-                      ? 'Choose a conversation to try. Restart clears changes to this example.'
-                      : canGenerateFromProps
-                        ? 'Shows the featured example. Adjust the controls to update the snippet.'
-                        : 'Shows the featured example.'}
-                  </p>
-                </div>
-              {:else if !snapshotMode && composesInto !== undefined && !livePreviewPossible}
-                <!-- Compound PARTS that cannot mount alone (they throw
+                {:else if overviewExample !== undefined && !snapshotMode}
+                  <!-- Fallback when the bare component can't be resolved (older
+                 page bundle, or a component whose default/named export isn't
+                 a constructor): mount the static featured example so the
+                 section still shows a rendered instance (#374), labelled
+                 honestly since only the snippet is prop-driven here. -->
+                  <div class="dx-stage">
+                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                    <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
+                      {#snippet mountedExample(scenario: string)}
+                        {#if mountErrors[`playground-mount-${scenario}`] !== undefined}
+                          {@const error = mountErrors[`playground-mount-${scenario}`]}
+                          <Callout variant="danger" title="This preview failed to render">
+                            <p>{error?.message}</p>
+                          </Callout>
+                        {/if}
+                        <div
+                          class="example-preview"
+                          id="playground-mount-{scenario}"
+                          {@attach mountScenario(scenario)}
+                        ></div>
+                      {/snippet}
+                      {#if componentName === 'chat'}
+                        <ChatPreview {examples} children={mountedExample} />
+                      {:else}
+                        {@render mountedExample(overviewExample.scenario)}
+                      {/if}
+                    </div>
+                    <p class="dx-stage__note">
+                      <span class="dx-stage__label"
+                        >{componentName === 'chat' ? 'Live preview' : 'Featured example'}</span
+                      >
+                      {componentName === 'chat'
+                        ? 'Choose a conversation to try. Restart clears changes to this example.'
+                        : hasGeneratedControls
+                          ? 'Adjust the props to update the code.'
+                          : ''}
+                    </p>
+                  </div>
+                {:else if !snapshotMode && composesInto !== undefined && !livePreviewPossible}
+                  <!-- Compound PARTS that cannot mount alone (they throw
                  without their provider) ship no examples of their own,
                  so every other branch leaves them a permanently empty
                  frame. Point at the root instead: that page documents
@@ -1316,24 +1267,20 @@
                  guidance first and swapped in the live preview when the
                  lazily imported module resolved, so the stage changed
                  under anything that had already read it. -->
-                <div class="dx-stage" data-stage-composed>
-                  <div class="dx-stage__bar">
-                    <span class="dx-stage__dot" aria-hidden="true"></span>
-                    <span class="dx-stage__label">Composed component</span>
+                  <div class="dx-stage" data-stage-composed>
+                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                    <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
+                      <p class="dx-stage__compose">
+                        {documentation.component.name} is composed inside
+                        <a href={buildComponentHref(composesInto)} target="_top">
+                          {humanizeComponentName(composesInto)}
+                        </a>, which supplies the context it reads. Its page shows the whole
+                        composition running.
+                      </p>
+                    </div>
                   </div>
-                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                  <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                    <p class="dx-stage__compose">
-                      {documentation.component.name} is composed inside
-                      <a href={buildComponentHref(composesInto)} target="_top">
-                        {humanizeComponentName(composesInto)}
-                      </a>, which supplies the context it reads. Its page shows the whole
-                      composition running.
-                    </p>
-                  </div>
-                </div>
-              {:else if !snapshotMode && livePreviewPossible}
-                <!-- Reserve the stage for components with NO examples (label,
+                {:else if !snapshotMode && livePreviewPossible}
+                  <!-- Reserve the stage for components with NO examples (label,
                  statistic, …). Without this branch the server renders
                  nothing here, and hydration then INSERTS the whole live
                  stage into an already-painted page — a layout shift, and
@@ -1346,21 +1293,34 @@
                  purpose, so reserving a box they never fill would leave
                  an empty frame. Both inputs come from the manifest, so
                  the server can make this call. -->
-                <div class="dx-stage" data-stage-reserved>
-                  <div class="dx-stage__bar">
-                    <span class="dx-stage__dot" aria-hidden="true"></span>
-                    <span class="dx-stage__label">Live preview</span>
+                  <div class="dx-stage" data-stage-reserved>
+                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                    <div
+                      class="dx-stage__canvas"
+                      role="region"
+                      aria-label="Preview"
+                      tabindex="0"
+                    ></div>
+                    <p class="dx-stage__note">
+                      <span class="dx-stage__label">Live preview</span>
+                      {hasGeneratedControls
+                        ? 'Renders with the values in the Props panel. Change one to update it.'
+                        : ''}
+                    </p>
                   </div>
-                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                  <div
-                    class="dx-stage__canvas"
-                    role="region"
-                    aria-label="Preview"
-                    tabindex="0"
-                  ></div>
-                  <p class="dx-stage__note">
-                    Renders with the props below. Adjust the controls to update it live.
-                  </p>
+                {/if}
+              </div>
+              <!-- The snippet is the one piece a synthesis failure really does invalidate: with an
+                   unsatisfiable required prop it would not compile if pasted. Withhold IT, and say
+                   why in the props panel, rather than withholding the whole section. -->
+              {#if componentName !== 'chat' && canGenerateFromProps && !isFocusMode}
+                <div class="dx-playground__snippet">
+                  <CodeBlock
+                    highlighter={depictHighlighter}
+                    code={playgroundSnippet}
+                    language="svelte"
+                    copyable
+                  />
                 </div>
               {/if}
             </div>
@@ -1372,17 +1332,8 @@
                 ]}
                 aria-label="Props"
               >
-                <!-- The snippet is the one piece a synthesis failure really
-                         does invalidate: with an unsatisfiable required prop it
-                         would not compile if pasted. Withhold IT, and say why
-                         below — rather than withholding the whole section. -->
-                {#if canGenerateFromProps}
-                  <CodeBlock
-                    highlighter={depictHighlighter}
-                    code={playgroundSnippet}
-                    language="svelte"
-                    copyable
-                  />
+                {#if hasGeneratedControls}
+                  <div class="dx-play__controls-head">Props</div>
                 {/if}
                 {#if playgroundNote !== null}
                   <p class="dx-play__note">
@@ -1424,16 +1375,12 @@
                     {/each}
                     <p class="dx-play__note">
                       Placeholder data, so the preview renders a real instance. Not adjustable here
-                      — the snippet above copies with these values.
+                      — the code copies with these values.
                     </p>
                   </div>
                 {/if}
                 {#if hasGeneratedControls}
                   <div class="dx-play__controls">
-                    <div class="dx-play__controls-head">
-                      <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
-                      Props
-                    </div>
                     {#each playgroundModel.controls as control (control.name)}
                       <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
                         <div class="dx-ctl__text">
@@ -1455,35 +1402,37 @@
                             }
                           />
                         {:else if control.kind === 'select'}
-                          <select
-                            class="dx-ctl__select"
-                            aria-label={control.name}
-                            value={String(playgroundValues[control.name] ?? control.value)}
-                            onchange={(event) =>
-                              (playgroundValues[control.name] = (
-                                event.currentTarget as HTMLSelectElement
-                              ).value)}
-                          >
-                            {#each control.options as option (option)}
-                              <option value={option}>{option}</option>
-                            {/each}
-                          </select>
+                          <Select
+                            id="pg-{control.name}"
+                            label={control.name}
+                            labelVisible={false}
+                            options={control.options.map((option) => ({
+                              value: option,
+                              label: option,
+                            }))}
+                            bind:value={
+                              () => String(playgroundValues[control.name] ?? control.value),
+                              (next) => (playgroundValues[control.name] = next)
+                            }
+                          />
                         {:else if control.kind === 'number'}
-                          <input
-                            class="dx-ctl__input"
+                          <Input
+                            id="pg-{control.name}"
                             type="number"
-                            aria-label={control.name}
-                            value={Number(playgroundValues[control.name] ?? control.value)}
+                            label={control.name}
+                            labelVisible={false}
+                            value={String(playgroundValues[control.name] ?? control.value)}
                             oninput={(event) =>
                               (playgroundValues[control.name] = Number(
                                 (event.currentTarget as HTMLInputElement).value,
                               ))}
                           />
                         {:else}
-                          <input
-                            class="dx-ctl__input"
+                          <Input
+                            id="pg-{control.name}"
                             type="text"
-                            aria-label={control.name}
+                            label={control.name}
+                            labelVisible={false}
                             value={String(playgroundValues[control.name] ?? control.value)}
                             oninput={(event) =>
                               (playgroundValues[control.name] = (
@@ -1499,66 +1448,21 @@
             {/if}
           </div>
           <div class="dx-layout">
-            <nav class="dx-toc" aria-label="On this page">
-              <ul class="dx-toc__list">
-                {#each sections as section (section.id)}
-                  <li>
-                    <a
-                      class="dx-toc__link"
-                      href="#{section.id}"
-                      data-active={activeSection === section.id ? '' : undefined}
-                      aria-current={activeSection === section.id ? 'location' : undefined}
-                      onclick={goToSection(section.id)}
-                    >
-                      <span class="dx-toc__num">{section.num}</span>
-                      <span>{section.label}</span>
-                    </a>
-                  </li>
-                {/each}
-              </ul>
-            </nav>
-
             <main class="dx-content">
               <!-- -- Overview -- -->
               <section id="overview" class="dx-section">
-                <div class="dx-section__head">
-                  <span class="dx-section__num">01</span>
-                  <h2 class="dx-section__title">Overview</h2>
-                  <span class="dx-section__rule" aria-hidden="true"></span>
-                </div>
-                {#snippet readmeBody()}
-                  <div class="dx-prose readme-content">
-                    {#each splitReadmeHtml(documentation.readme.html) as segment, i (i)}
-                      {#if segment.type === 'html'}
-                        {@html segment.content}
-                      {:else}
-                        {@const block = documentation.readme.codeBlocks[segment.index]}
-                        {#if block !== undefined}
-                          <StaticCodeBlock
-                            code={block.value}
-                            language={block.language ?? 'plaintext'}
-                            highlightedHtml={segment.fallbackHtml}
-                            copyable
-                          />
-                        {:else}
-                          <div class="readme-pre-fallback">{@html segment.fallbackHtml}</div>
-                        {/if}
-                      {/if}
-                    {/each}
-                  </div>
-                {/snippet}
+                <h2 class="dx-section__title">Overview</h2>
                 {#if overviewStage !== undefined}
                   <div class="dx-reference" role="region" aria-label="Reference usage">
                     <p class="dx-reference__label">Reference usage</p>
-                    {@render readmeBody()}
+                    {@render markdownProse(documentation.readme)}
                   </div>
                 {:else}
-                  {@render readmeBody()}
+                  {@render markdownProse(documentation.readme)}
                 {/if}
                 {#if overviewStage !== undefined}
                   <div class="dx-stage">
                     <div class="dx-stage__bar">
-                      <span class="dx-stage__dot" aria-hidden="true"></span>
                       <span class="dx-stage__label">Live preview</span>
                       <h3 class="dx-stage__title">{overviewStage.title}</h3>
                     </div>
@@ -1612,54 +1516,32 @@
               <!-- -- Guidance -- -->
               {#if component.useWhen.length > 0 || component.avoidWhen.length > 0}
                 <section id="guidance" class="dx-section">
-                  <div class="dx-section__head">
-                    <span class="dx-section__num">{sectionNumber.get('guidance') ?? ''}</span>
-                    <h2 class="dx-section__title">When to use</h2>
-                    <span class="dx-section__rule" aria-hidden="true"></span>
-                  </div>
+                  <h2 class="dx-section__title">When to use</h2>
                   <div class="dx-guide">
                     {#if component.useWhen.length > 0}
-                      <div class="dx-guide__card">
-                        <div class="dx-guide__head">
-                          <span class="dx-guide__icon dx-guide__icon--use">
-                            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-                          </span>
-                          Use when
-                        </div>
-                        <ul class="dx-guide__list dx-guide__list--use">
+                      <div>
+                        <h3>Use it for</h3>
+                        <ul>
                           {#each component.useWhen as item, index (index)}
-                            <li>
-                              <Check size={15} strokeWidth={1.5} aria-hidden="true" />
-                              <span>{item}</span>
-                            </li>
+                            <li>{item}</li>
                           {/each}
                         </ul>
                       </div>
                     {/if}
                     {#if component.avoidWhen.length > 0}
-                      <div class="dx-guide__card">
-                        <div class="dx-guide__head">
-                          <span class="dx-guide__icon dx-guide__icon--avoid">
-                            <X size={16} strokeWidth={1.5} aria-hidden="true" />
-                          </span>
-                          Avoid when
-                        </div>
-                        <ul class="dx-guide__list dx-guide__list--avoid">
+                      <div>
+                        <h3>Reach for something else</h3>
+                        <ul>
                           {#each component.avoidWhen as item, index (index)}
                             <li>
-                              <X size={15} strokeWidth={1.5} aria-hidden="true" />
-                              <span>
-                                {item.reason}
-                                {#if item.alternative !== undefined}
-                                  <a
-                                    class="dx-guide__alt"
-                                    href={buildComponentHref(item.alternative)}
-                                    target="_top"
-                                  >
-                                    Use {humanizeComponentName(item.alternative)} instead
-                                  </a>
-                                {/if}
-                              </span>
+                              {item.reason}
+                              {#if item.alternative !== undefined}
+                                <a
+                                  class="dx-guide__alt"
+                                  href={buildComponentHref(item.alternative)}
+                                  target="_top">Use {componentLabel(item.alternative)} instead</a
+                                >
+                              {/if}
                             </li>
                           {/each}
                         </ul>
@@ -1672,11 +1554,7 @@
               <!-- -- Examples -- -->
               {#if examples.length > 0}
                 <section id="examples" class="dx-section">
-                  <div class="dx-section__head">
-                    <span class="dx-section__num">{sectionNumber.get('examples') ?? ''}</span>
-                    <h2 class="dx-section__title">Examples</h2>
-                    <span class="dx-section__rule" aria-hidden="true"></span>
-                  </div>
+                  <h2 class="dx-section__title">Examples</h2>
                   <div class="dx-examples">
                     {#each examples as { scenario, title, description } (scenario)}
                       {@const disclosure = disclosureFor(exampleDisclosures, scenario)}
@@ -1687,7 +1565,9 @@
                             <div>
                               <h3 class="dx-example__title">{title}</h3>
                               {#if description !== undefined}
-                                <p class="dx-example__desc">{description}</p>
+                                <p class="dx-example__desc">
+                                  {@html renderPropDescription(description)}
+                                </p>
                               {/if}
                             </div>
                           </div>
@@ -1747,11 +1627,7 @@
               <!-- -- Props -- -->
               {#if propRows.length > 0}
                 <section id="props" class="dx-section props-section">
-                  <div class="dx-section__head">
-                    <span class="dx-section__num">{sectionNumber.get('props') ?? ''}</span>
-                    <h2 class="dx-section__title">Props</h2>
-                    <span class="dx-section__rule" aria-hidden="true"></span>
-                  </div>
+                  <h2 class="dx-section__title">Props</h2>
                   <!-- tabindex makes the scroll region keyboard-accessible (WCAG 2.1.1). -->
                   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                   <div
@@ -1880,11 +1756,7 @@
               {#if component.a11y !== undefined}
                 {@const a11y = component.a11y}
                 <section id="accessibility" class="dx-section">
-                  <div class="dx-section__head">
-                    <span class="dx-section__num">{sectionNumber.get('accessibility') ?? ''}</span>
-                    <h2 class="dx-section__title">Accessibility</h2>
-                    <span class="dx-section__rule" aria-hidden="true"></span>
-                  </div>
+                  <h2 class="dx-section__title">Accessibility</h2>
                   {#if a11y.pattern !== undefined}
                     <div class="dx-a11y-alert">
                       <Alert variant="info">
@@ -1934,16 +1806,12 @@
               <!-- -- Related -- -->
               {#if component.related.length > 0}
                 <section id="related" class="dx-section">
-                  <div class="dx-section__head">
-                    <span class="dx-section__num">{sectionNumber.get('related') ?? ''}</span>
-                    <h2 class="dx-section__title">Related</h2>
-                    <span class="dx-section__rule" aria-hidden="true"></span>
-                  </div>
+                  <h2 class="dx-section__title">Related</h2>
                   <div class="dx-related">
                     {#each component.related as related (related)}
                       <a class="dx-rel" href={buildComponentHref(related)} target="_top">
                         <span class="dx-rel__top">
-                          <span class="dx-rel__name">{humanizeComponentName(related)}</span>
+                          <span class="dx-rel__name">{componentLabel(related)}</span>
                           <ArrowUpRight
                             class="dx-rel__arrow"
                             size={16}
@@ -2038,66 +1906,61 @@
         aria-label="Components"
         bind:offsetHeight={navBarHeight}
         {@attach persistScrollPosition}
+        {@attach revealCurrentLink}
       >
-        <a class="dx-nav__brand" href="/">CINDER</a>
+        <a class="dx-nav__brand" href="/" aria-label="Cinder home"><CinderWordmark /></a>
         <ComponentSearch components={sidebarComponents} />
-        <div class="dx-nav__filter">
-          <label class="dx-nav__filter-label" for="sidebar-filter">Filter components</label>
-          <input
-            id="sidebar-filter"
-            class="dx-nav__filter-input"
-            type="search"
-            autocomplete="off"
-            placeholder="Button, Chat, Table…"
-            bind:value={navFilter}
-          />
-        </div>
         <span id="component-destination" class="cinder-sr-only"
           >Component documentation and examples</span
         >
         <ul class="dx-nav__list">
-          {#each navigationGroups as group (group.name)}
+          {#each navigationCategories as category, index (category.label)}
             <li>
-              <a
-                class="dx-nav__link"
-                href={buildComponentHref(group.name)}
-                aria-describedby="component-destination"
-                aria-current={group.name === componentName ? 'page' : undefined}
-              >
-                {humanizeComponentName(group.name)}
-              </a>
-              {#if group.children.length > 0}
-                <ul class="dx-nav__sublist">
-                  {#each group.children as child (child)}
-                    <li>
-                      <a
-                        class="dx-nav__link dx-nav__link--child"
-                        href={buildComponentHref(child)}
-                        aria-describedby="component-destination"
-                        aria-current={child === componentName ? 'page' : undefined}
-                      >
-                        {humanizeComponentName(child)}
-                      </a>
-                    </li>
-                  {/each}
-                </ul>
+              {#if category.label !== ''}
+                <span class="dx-nav__heading" id="navigation-category-{index}"
+                  >{category.label}</span
+                >
               {/if}
+              <ul
+                class="dx-nav__group"
+                aria-labelledby={category.label === '' ? undefined : `navigation-category-${index}`}
+              >
+                {#each category.families as family (family.name)}
+                  <li>
+                    {@render navigationLink(family.name, false)}
+                    {#if family.children.length > 0}
+                      <ul class="dx-nav__sublist">
+                        {#each family.children as child (child)}
+                          <li>{@render navigationLink(child, true)}</li>
+                        {/each}
+                      </ul>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
             </li>
           {/each}
-          {#if visibleComponents.length === 0}
-            <li class="dx-nav__empty">No components match “{navFilter}”.</li>
-          {/if}
         </ul>
         <!-- The dock stays pinned to the bottom of the scrolling column, so the
              theme builder and the page controls never scroll out of reach. -->
         <div class="dx-nav__dock">
-          <!-- A document navigation, not a client-side route: the theme builder is its own
-             document and bundle, so a documentation page imports none of it, and the browser
-             holds its first paint for the builder's stylesheet. -->
-          <a class="dx-nav__action" href="/theme-builder" data-velveteen-reload>
-            <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
-            <span class="dx-nav__action-label">Theme builder</span>
-          </a>
+          <div class="dx-nav__actions">
+            <!-- A document navigation, not a client-side route: the theme builder is its own
+               document and bundle, so a documentation page imports none of it, and the browser
+               holds its first paint for the builder's stylesheet. -->
+            <a class="dx-nav__action" href="/theme-builder" data-velveteen-reload>
+              <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span class="dx-nav__action-label">Theme builder</span>
+            </a>
+            <a
+              class="dx-nav__action dx-nav__action--secondary"
+              href="/mcp-server"
+              aria-current={prose?.path === '/mcp-server' ? 'page' : undefined}
+            >
+              <Plug size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span class="dx-nav__action-label">MCP server</span>
+            </a>
+          </div>
           <!-- The two page actions live here, not in a top bar. The band they
              came from restated the sidebar brand, the hero eyebrow, and the
              page `<h1>` — three duplications and one row of chrome for two
@@ -2139,6 +2002,39 @@
     {/if}
   </div>
 {/if}
+
+{#snippet markdownProse({ html, codeBlocks }: Pick<ProseContent, 'html' | 'codeBlocks'>)}
+  <div class="dx-prose readme-content">
+    {#each splitReadmeHtml(html) as segment, i (i)}
+      {#if segment.type === 'html'}
+        {@html segment.content}
+      {:else}
+        {@const block = codeBlocks[segment.index]}
+        {#if block !== undefined}
+          <StaticCodeBlock
+            code={block.value}
+            language={block.language ?? 'plaintext'}
+            highlightedHtml={segment.fallbackHtml}
+            copyable
+          />
+        {:else}
+          <div class="readme-pre-fallback">{@html segment.fallbackHtml}</div>
+        {/if}
+      {/if}
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet navigationLink(name: string, isChild: boolean)}
+  <a
+    class={['dx-nav__link', isChild && 'dx-nav__link--child']}
+    href={buildComponentHref(name)}
+    aria-describedby="component-destination"
+    aria-current={name === componentName ? 'page' : undefined}
+  >
+    {componentLabel(name)}
+  </a>
+{/snippet}
 
 {#snippet exampleSourcePanel(scenario: string, title: string)}
   {@const source = fetchedSource[scenario]}
@@ -2228,7 +2124,7 @@
   /* Single root for the documentation branch; see the template comment. */
   .dx-shell {
     /* Let the rail grow with the text without taking over a narrow tablet. */
-    --dx-nav-width: min(13.75rem, 36vw);
+    --dx-nav-width: min(15rem, 36vw);
     display: contents;
   }
 
@@ -2239,70 +2135,41 @@
     z-index: 20;
     width: var(--dx-nav-width);
     overflow-y: auto;
+    --nav-brand-height: calc(1.75rem + var(--cinder-space-4) + 2 * var(--cinder-space-2));
+    /* A link reached by keyboard stops clear of the pinned search above and dock below. */
+    scroll-padding-block: calc(var(--nav-brand-height) + 4rem) 7rem;
     /* Scrolling past the end of the component list stops there instead of scrolling the page. */
     overscroll-behavior: contain;
-    padding: var(--cinder-space-4) 0 0;
+    padding: 0;
     border-inline-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
     display: flex;
     flex-direction: column;
   }
 
+  /* The way home and search stay in reach when the list opens scrolled to a component far down it. */
   .dx-nav__brand {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
     display: block;
-    padding: var(--cinder-space-2) var(--cinder-space-5) var(--cinder-space-4);
+    flex: none;
+    box-sizing: border-box;
+    height: var(--nav-brand-height);
+    padding: calc(var(--cinder-space-4) + var(--cinder-space-2)) var(--cinder-space-5)
+      var(--cinder-space-2);
+    background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    font-weight: var(--cinder-font-semibold);
-    letter-spacing: 0.18em;
+    font-size: 1.75rem;
+    line-height: 1;
     text-decoration: none;
-    text-transform: uppercase;
   }
 
-  .dx-nav__filter {
-    padding: 0 var(--cinder-space-4) var(--cinder-space-3);
-  }
-
-  .dx-nav__filter-label {
-    display: block;
-    margin-block-end: var(--cinder-space-1);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-medium);
-    color: var(--cinder-text-muted);
-  }
-  .dx-nav__filter-input {
-    appearance: none;
-    width: 100%;
-    padding: var(--cinder-space-2) var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-control);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-canvas);
-    color: var(--cinder-text-default);
-    font-family: inherit;
-    font-size: var(--cinder-text-sm);
-  }
-
-  .dx-nav__filter-input::placeholder {
-    color: var(--cinder-text-subtle);
-  }
-
-  .dx-nav__filter-input:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-
-  @media (forced-colors: active) {
-    .dx-nav__filter-input:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      box-shadow: none;
-    }
-  }
-
-  .dx-nav__empty {
-    padding: var(--cinder-space-2) var(--cinder-space-5);
-    color: var(--cinder-text-subtle);
-    font-size: var(--cinder-text-sm);
+  .dx-nav :global(.dx-nav__search) {
+    position: sticky;
+    inset-block-start: var(--nav-brand-height);
+    z-index: 1;
+    background: var(--cinder-surface-raised);
   }
 
   /* Sticks to the bottom of the nav's own scroll box. The list above it grows
@@ -2313,16 +2180,24 @@
     background: var(--cinder-surface-raised);
   }
 
+  .dx-nav__actions {
+    padding-block: var(--cinder-space-1);
+    border-block-start: 1px solid var(--cinder-border-muted);
+  }
+
   .dx-nav__action {
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-3) var(--cinder-space-5);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    padding: var(--cinder-space-2) var(--cinder-space-5);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
     text-decoration: none;
+  }
+  .dx-nav__action[aria-current='page'] {
+    color: var(--cinder-accent-text);
+    font-weight: var(--cinder-font-semibold);
   }
   /* A long label wraps beside the icon; it never squeezes the icon. */
   .dx-nav__action :global(svg) {
@@ -2359,29 +2234,47 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    gap: var(--cinder-space-5);
     margin: 0;
-    padding: 0;
+    padding: var(--cinder-space-3) 0.875rem var(--cinder-space-5);
     list-style: none;
   }
 
-  .dx-nav__link {
-    display: block;
-    padding: var(--cinder-space-2) var(--cinder-space-5);
-    border-inline-start: 2px solid transparent;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-    text-decoration: none;
-  }
-
+  .dx-nav__group,
   .dx-nav__sublist {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  .dx-nav__list li,
+  .dx-toc__list li {
+    margin: 0;
+  }
+
+  .dx-nav__heading {
+    display: block;
+    padding: 0 var(--cinder-space-2) var(--cinder-space-1);
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .dx-nav__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cinder-space-2);
+    padding: 0.3125rem var(--cinder-space-2);
+    border-radius: var(--cinder-radius-md);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: 1.25rem;
+    text-decoration: none;
+  }
+
   .dx-nav__link--child {
-    padding-inline-start: var(--cinder-space-7);
-    font-size: var(--cinder-text-xs);
+    padding-inline-start: var(--cinder-space-5);
   }
 
   @media (hover: hover) {
@@ -2392,10 +2285,19 @@
   }
 
   .dx-nav__link[aria-current='page'] {
-    border-inline-start-color: var(--cinder-accent-solid);
-    background: var(--cinder-surface-hover);
+    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
     color: var(--cinder-text-default);
-    font-weight: var(--cinder-font-medium);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* Lost Gradient's cyan dot marks the page you are on. The weight and the tint say it too. */
+  .dx-nav__link[aria-current='page']::after {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--cinder-radius-full);
+    background: light-dark(#1fa9dc, #58cef8);
   }
 
   /* Focus-ring policy: transparent outline + a ring shadow, so forced-colors mode can still
@@ -2424,7 +2326,7 @@
   /* Narrow viewports: the nav becomes a bar fixed to the bottom edge, so the
      documentation gets the full width and the nav stays in reach. It is last in
      the document, so a static block would sit below the whole page. The search
-     palette lists every component, which is why the filter and list leave. */
+     palette lists every component, which is why the list leaves. */
   @media (max-width: 720px) {
     .dx-nav {
       inset-block: auto 0;
@@ -2445,17 +2347,21 @@
     }
 
     .dx-nav__brand {
-      padding: 0;
+      position: static;
+      height: auto;
+      padding: min(4px, var(--cinder-space-1)) 0;
+      /* At enlarged text the wordmark stops growing before it pushes search to another row. */
+      font-size: min(1.375rem, 12vw);
     }
 
     .dx-nav :global(.dx-nav__search) {
       /* Leave the wordmark on the search row when the trigger uses its short label. */
+      position: static;
       flex: 1 0 min(10.5rem, 168px);
       max-inline-size: 100%;
       padding: 0;
     }
 
-    .dx-nav__filter,
     .dx-nav__list {
       display: none;
     }
@@ -2472,12 +2378,23 @@
       container-type: inline-size;
     }
 
+    .dx-nav__actions {
+      display: flex;
+      align-items: center;
+      gap: min(12px, var(--cinder-space-3));
+      padding: 0;
+      border-block-start: 0;
+    }
+
     .dx-nav__action {
       position: relative;
       flex: none;
       justify-content: center;
       padding: var(--cinder-space-2);
-      border-block-start: 0;
+    }
+    /* Color marks the current page here: a heavier label would crowd the page controls. */
+    .dx-nav__action[aria-current='page'] {
+      font-weight: var(--cinder-font-medium);
     }
 
     .dx-nav__action::after {
@@ -2508,6 +2425,17 @@
     }
 
     @container (min-width: 17rem) {
+      .dx-nav__action:not(.dx-nav__action--secondary) .dx-nav__action-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+      }
+    }
+
+    /* The second label shows once the row has room for both beside the page controls. */
+    @container (min-width: 21.5rem) {
       .dx-nav__action-label {
         position: static;
         width: auto;
@@ -2525,9 +2453,7 @@
 
     .dx--with-sidebar {
       margin-inline-start: 0;
-      padding-block-end: calc(
-        max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom)
-      );
+      padding-block-end: calc(var(--dx-nav-bar-height, 6rem) + env(safe-area-inset-bottom));
     }
 
     /* Focus scrolls a control into view above the bar, not under it. The root scroller cannot
@@ -2537,8 +2463,7 @@
         :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1']))
       ) {
       scroll-margin-block-end: calc(
-        max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom) +
-          var(--cinder-space-2)
+        var(--dx-nav-bar-height, 6rem) + env(safe-area-inset-bottom) + var(--cinder-space-2)
       );
     }
   }
@@ -2556,128 +2481,56 @@
 
   /* ===== Hero ===== */
   .dx-hero {
-    /* Halved. The hairline `border-block-end` below already terminates the hero,
-       so the padding was doing the job twice — and it stacked with the layout's
-       own top padding for ~96px of nothing between them. */
-    padding-block: clamp(2rem, 5vw, 3.75rem) clamp(1.25rem, 2.5vw, 1.75rem);
-    border-block-end: 1px solid var(--cinder-border-muted);
+    padding-block: clamp(2rem, 3.5vw, 2.75rem) clamp(1.25rem, 2.5vw, 1.75rem);
   }
-  .dx-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: var(--cinder-space-3);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--cinder-text-subtle);
-    margin-block-end: var(--cinder-space-5);
-  }
-  .dx-eyebrow__index {
-    color: var(--cinder-accent-text);
-  }
-  .dx-eyebrow__rule {
-    flex: 1;
-    height: 1px;
-    background: var(--cinder-border-muted);
+  .dx-category {
+    margin: 0 0 var(--cinder-space-3);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .dx-hero h1 {
-    font-size: clamp(2.5rem, 6vw, 3.75rem);
-    line-height: 1.02;
-    letter-spacing: -0.03em;
-    font-weight: var(--cinder-font-semibold);
-    color: var(--cinder-text-default);
     margin: 0;
+    color: var(--cinder-text-default);
+    font-family: var(--playground-font-brand);
+    font-size: clamp(2.25rem, 6vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   .dx-hero__lede {
-    margin: var(--cinder-space-5) 0 0;
-    font-size: clamp(var(--cinder-text-lg), 2.2vw, var(--cinder-text-2xl));
-    line-height: var(--cinder-leading-normal);
+    max-width: 52ch;
+    margin: var(--cinder-space-4) 0 0;
     color: var(--cinder-text-muted);
-    max-width: 34ch;
+    font-size: var(--cinder-text-lg);
+    line-height: 1.5;
     text-wrap: pretty;
-  }
-  .dx-hero__meta {
-    margin-block-start: var(--cinder-space-7);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--cinder-space-2);
-  }
-  .dx-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-1-5, 0.375rem);
   }
 
   .dx-import {
     display: inline-flex;
-    align-items: stretch;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-inset);
-    overflow: hidden;
+    align-items: center;
+    gap: var(--cinder-space-2);
     max-width: 100%;
+    margin-block-start: var(--cinder-space-5);
+    padding: var(--cinder-space-1-5, 0.375rem) var(--cinder-space-2)
+      var(--cinder-space-1-5, 0.375rem) var(--cinder-space-4);
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--cinder-surface-inset);
   }
   .dx-import__code {
     /* A block, not a flex container: its text and highlighted spans must flow
        and wrap as one run. The control centers it vertically. */
     display: block;
-    align-self: center;
-    padding: var(--cinder-space-2) var(--cinder-space-3);
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     /* Wraps inside the control at narrow widths so the whole statement stays
        visible without scrolling or widening the page. */
     min-inline-size: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-  /* The tooltip wraps the copy button, so the wrapper is the flex item: only the code gives way. */
-  .dx-import :global(.cinder-tooltip-wrapper) {
-    flex: none;
-  }
-  /* A real button affordance, not a bare icon hugging the code field's edge:
-     a comfortable square hit target with its own raised surface, separated from
-     the code by the divider border, and a clear hover state. */
-  .dx-import__copy {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 2.25rem;
-    min-block-size: 2.25rem;
-    padding: 0 var(--cinder-space-2);
-    border: none;
-    border-inline-start: 1px solid var(--cinder-border);
-    background: var(--cinder-surface-raised);
-    color: var(--cinder-text-subtle);
-    cursor: pointer;
-    flex-shrink: 0;
-    transition:
-      background 120ms ease,
-      color 120ms ease;
-  }
-  @media (hover: hover) {
-    .dx-import__copy:hover {
-      background: var(--cinder-surface-hover);
-      color: var(--cinder-text-default);
-    }
-  }
-  .dx-import__copy[data-copied] {
-    color: var(--cinder-status-success-text);
-  }
-  .dx-import__copy:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-  @media (forced-colors: active) {
-    .dx-import__copy:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
-      box-shadow: none;
-    }
   }
 
   /* ===== Layout + TOC ===== */
@@ -2689,51 +2542,45 @@
    * ordinary desktop widths.
    */
   .dx-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'toc'
-      'docs';
     padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(3rem, 6vw, 5rem);
-    align-items: start;
     min-width: 0;
   }
 
   /*
-   * Playground: a real stage, with the props panel beside it rather than
-   * stacked under a 38rem column. The stage takes the space; the panel takes
-   * what a form needs and no more. The documentation follows directly below,
-   * so the block keeps only a modest gap beneath it.
+   * Playground: one card holding the width controls, the preview and the code that
+   * draws it, with the props panel beside it. The card takes the space; the panel
+   * takes what a form needs and no more. The documentation follows directly below.
    */
   .dx-playground {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
-    gap: clamp(1.5rem, 3vw, 2.5rem);
-    padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(1rem, 2vw, 1.5rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24.5rem);
+    gap: var(--cinder-space-6);
+    padding-block: var(--cinder-space-8) clamp(1rem, 2vw, 1.5rem);
     align-items: start;
   }
   .dx-playground__stage:only-child {
     grid-column: 1 / -1;
   }
+  .dx-playground__stage,
+  .dx-playground__panel {
+    min-width: 0;
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--cinder-surface);
+  }
   .dx-playground__stage {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-3);
-    min-width: 0;
-  }
-  .dx-playground__panel {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cinder-space-3);
-    min-width: 0;
+    overflow: hidden;
   }
   /* A note alone belongs in the page flow. Fractional line boxes can otherwise
      create a separate scroll region with no keyboard target. */
   @media (width > 1000px) {
     .dx-playground__panel--interactive {
       position: sticky;
-      top: calc(var(--dx-topbar-h) + 1.5rem);
-      max-height: calc(100vh - var(--dx-topbar-h) - 3rem);
+      /* Clears the section tabs, which stick to the top of the page. */
+      top: calc(var(--dx-topbar-h) + 4.5rem);
+      max-height: calc(100vh - var(--dx-topbar-h) - 6rem);
       overflow: auto;
       overscroll-behavior: contain;
     }
@@ -2743,84 +2590,19 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  .dx-toc {
-    grid-area: toc;
-  }
-  .dx-content {
-    grid-area: docs;
-    min-width: 0;
-  }
 
-  .dx-landing-cta {
-    display: inline-block;
-    padding: var(--cinder-space-2) var(--cinder-space-4);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-accent-solid);
-    color: var(--cinder-accent-contrast);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-medium);
-    text-decoration: none;
-  }
-
-  .dx-landing-cta:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-
-  @media (forced-colors: active) {
-    .dx-landing-cta:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      box-shadow: none;
-    }
-  }
-
-  /* Landing has no preview column, so the prose gets the full width. */
-  .dx-content--landing {
-    grid-column: 1 / -1;
+  .dx-content--guide {
     padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(3rem, 6vw, 5rem);
     max-width: 78rem;
-    margin-inline: auto;
   }
-  /* Stage controls: a compact instrument strip above the stage. */
+  /* Preview controls: the card's first row. */
   .dx-viewport {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--cinder-space-2);
-    padding: var(--cinder-space-1);
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-raised);
-  }
-  .dx-viewport__sizes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-  }
-  .dx-viewport__size,
-  .dx-viewport__expand {
-    padding: var(--cinder-space-1) var(--cinder-space-2);
-    border: 1px solid transparent;
-    border-radius: max(0px, calc(var(--cinder-radius-md) - var(--cinder-space-1) - 1px));
-    background: transparent;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    text-transform: uppercase;
-  }
-  @media (hover: hover) {
-    .dx-viewport__size:hover,
-    .dx-viewport__expand:hover {
-      background: var(--cinder-surface-hover);
-      color: var(--cinder-text-default);
-    }
-  }
-  .dx-viewport__size[aria-pressed='true'] {
-    border-color: var(--cinder-border-control);
-    background: var(--cinder-surface-canvas);
-    color: var(--cinder-text-default);
+    gap: var(--cinder-space-2) var(--cinder-space-3);
+    padding: var(--cinder-space-2-5, 0.625rem) var(--cinder-space-3);
+    border-block-end: 1px solid var(--cinder-border-muted);
   }
   .dx-viewport__expand {
     margin-inline-start: auto;
@@ -2828,61 +2610,46 @@
   .dx-viewport__readout {
     color: var(--cinder-text-subtle);
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
+    font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;
   }
   .dx-viewport__readout:empty {
     position: absolute;
   }
-  @media (max-width: 720px) {
-    .dx-viewport,
-    .dx-viewport__sizes {
-      row-gap: var(--cinder-space-3);
-    }
-    .dx-viewport__size,
-    .dx-viewport__expand {
-      position: relative;
-      min-block-size: 2rem;
-    }
-    .dx-viewport__size::after,
-    .dx-viewport__expand::after {
-      content: '';
-      position: absolute;
-      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
-      inset-inline: 0;
-    }
-  }
-  .dx-viewport__size:focus-visible,
-  .dx-viewport__expand:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-  @media (forced-colors: active) {
-    .dx-viewport__size:focus-visible,
-    .dx-viewport__expand:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      box-shadow: none;
-    }
-  }
 
-  /* The stage honours the simulated width, centred, so narrow settings read as
-     a device rather than a left-aligned sliver. */
   /*
-   * A width wider than the stage column still has to be reachable, or picking it
-   * does nothing visible — the stage takes the requested width and the column
-   * scrolls horizontally to it.
+   * The stage takes the simulated width, centred, so a narrow setting reads as a device. A width
+   * wider than the card still has to be reachable, so the area around the stage scrolls to it.
    */
-  .dx-playground__stage .dx-stage {
-    margin-block-start: 0;
-    width: var(--dx-stage-w, 100%);
-    max-width: none;
-    margin-inline: auto;
-  }
-  .dx-playground__stage {
+  .dx-playground__scroll {
+    display: flex;
+    flex: 1;
     overflow-x: auto;
   }
+  .dx-playground__scroll.is-sized {
+    background: var(--cinder-surface-inset);
+  }
+  .dx-playground__scroll .dx-stage {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--dx-stage-w, 100%);
+    margin: 0 auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .dx-playground__stage .dx-stage__canvas {
+    flex: 1;
     min-height: 18rem;
+  }
+  /* The code is the card's last row, so the card's border is the only one it has. */
+  .dx-playground__snippet {
+    border-block-start: 1px solid var(--cinder-border);
+  }
+  .dx-playground__snippet :global(.cinder-code-block) {
+    border: 0;
+    border-radius: 0;
   }
   /* Examples and demos may intentionally have a minimum usable width (a
      permission matrix or sortable row cannot collapse into 200px). Keep that
@@ -2896,8 +2663,10 @@
     outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
     outline-offset: calc(-1 * var(--cinder-ring-width));
   }
+  /* A stage taller than the window scrolls whole; a shorter one still fills it. */
   .dx.is-focus-mode .dx-playground__stage .dx-stage {
-    flex: 1 0 auto;
+    align-self: flex-start;
+    min-height: 100%;
   }
 
   /* Synthesized structural values — shown read-only so the reader can see what
@@ -2906,10 +2675,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-raised);
+    padding: 0 var(--cinder-space-4) var(--cinder-space-3);
+  }
+  .dx-play__seeds .dx-play__controls-head {
+    padding-inline: 0;
   }
   .dx-seed {
     display: flex;
@@ -2986,27 +2755,18 @@
     position: sticky;
     top: var(--dx-topbar-h);
     z-index: 30;
-    align-self: start;
-    margin-block-end: var(--cinder-space-5);
-    padding-block: var(--cinder-space-2) 0;
-    border-block-end: 1px solid var(--cinder-border-muted);
-    /* Match the surface this sits ON, not the page behind it. The section index
-     * lives inside the white documentation card, so filling it with `--cinder-surface-canvas`
-     * painted a grey band across the card, which read as a second nav bar.
-     * Sticky positioning still needs an opaque-enough fill to occlude content
-     * scrolling beneath, so this stays a near-solid surface rather than going
-     * fully transparent. */
-    background: color-mix(in oklch, var(--cinder-surface-raised), transparent 8%);
-    backdrop-filter: blur(8px);
+    border-block-end: 1px solid var(--cinder-border);
+    /* Opaque: the page scrolls beneath it. */
+    background: light-dark(oklch(100% 0 0), var(--cinder-surface-canvas));
     min-width: 0;
   }
   .dx-toc__list {
     list-style: none;
-    margin: 0;
-    padding: 0;
+    margin-block: 0;
+    padding-block: 0;
     display: flex;
     flex-direction: row;
-    gap: var(--cinder-space-1);
+    gap: var(--cinder-space-6);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -3014,26 +2774,15 @@
   .dx-toc__list::-webkit-scrollbar {
     display: none;
   }
-  /*
-   * A tab strip, styled as one. It used to carry vertical-RAIL CSS — a 2px
-   * `border-inline-start` that the active state recoloured — inside a horizontal
-   * flex row, so selecting a section just tinted a divider to the left of it.
-   * The correct treatment already existed, but only inside the ≤920px variant.
-   */
   .dx-toc__link {
-    position: relative;
-    display: flex;
-    align-items: baseline;
-    gap: var(--cinder-space-2-5, 0.625rem);
-    padding: var(--cinder-space-2) var(--cinder-space-2-5, 0.625rem);
+    display: block;
+    padding-block: var(--cinder-space-3) calc(var(--cinder-space-3) - 2px);
     border-block-end: 2px solid transparent;
-    /* Without this, labels wrapped mid-phrase at every width above 920px — the
-       only `nowrap` in the file was in the narrow variant. */
     white-space: nowrap;
-    color: var(--cinder-text-subtle);
+    color: var(--cinder-text-muted);
     text-decoration: none;
     font-size: var(--cinder-text-sm);
-    line-height: 1.3;
+    line-height: 1.4;
     transition:
       color 120ms ease,
       border-color 120ms ease;
@@ -3043,29 +2792,20 @@
       color: var(--cinder-text-default);
     }
   }
-  .dx-toc__num {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    color: var(--cinder-text-disabled);
-    width: 1.1rem;
-    flex-shrink: 0;
-  }
   .dx-toc__link[data-active] {
     color: var(--cinder-text-default);
-    font-weight: var(--cinder-font-medium);
-    border-block-end-color: var(--cinder-accent-solid);
+    font-weight: var(--cinder-font-semibold);
+    border-block-end-color: var(--cinder-text-default);
   }
-  .dx-toc__link[data-active] .dx-toc__num {
-    color: var(--cinder-accent-text);
-  }
+  /* The strip scrolls sideways, which clips an outset ring, so the ring is drawn inside. */
   .dx-toc__link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
   @media (forced-colors: active) {
     .dx-toc__link:focus-visible {
       outline: var(--cinder-ring-width) solid LinkText;
-      outline-offset: 3px;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
       box-shadow: none;
     }
   }
@@ -3075,41 +2815,19 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    /* Section headers already carry their own separator — an eyebrow number, a
-       title, and a hairline rule — so 72px between them was the third thing
-       saying the same boundary. */
     gap: clamp(2.5rem, 4vw, 3.5rem);
   }
   .dx-section {
     scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
-  .dx-section__head {
-    display: flex;
-    align-items: center;
-    gap: var(--cinder-space-3);
-    margin-block-end: var(--cinder-space-5);
-  }
-  .dx-section__num {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.1em;
-    color: var(--cinder-accent-text);
-    padding: 2px var(--cinder-space-2);
-    border: 1px solid color-mix(in oklch, var(--cinder-accent-solid), transparent 70%);
-    border-radius: var(--cinder-radius-sm);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
-  }
   .dx-section__title {
-    font-size: var(--cinder-text-2xl);
-    font-weight: var(--cinder-font-semibold);
-    letter-spacing: -0.01em;
+    margin: 0 0 var(--cinder-space-5);
     color: var(--cinder-text-default);
-    margin: 0;
-  }
-  .dx-section__rule {
-    flex: 1;
-    height: 1px;
-    background: var(--cinder-border-muted);
+    font-family: var(--playground-font-brand);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
 
   .dx-prose {
@@ -3162,7 +2880,7 @@
    * ONE prose scale, for both surfaces.
    *
    * These rules used to be split across four overlapping selector families —
-   * `.dx-prose`, `.readme-content`, `.dx-content--landing`, and the
+   * `.dx-prose`, `.readme-content`, `.dx-content--guide`, and the
    * `.cinder-markdown-content` utility that is served on every page and applied
    * to neither of them. The landing page and the component README therefore
    * disagreed on `pre`, `table`, and inline `code` for no reason anyone had
@@ -3191,6 +2909,7 @@
    * floor). A tinted field here fails WCAG exactly as it does in the component, so
    * the definition comes from the border rather than the fill. */
   .readme-content :global(pre) {
+    margin-block-end: var(--cinder-space-4);
     padding: var(--cinder-space-4);
     overflow-x: auto;
     border: 1px solid var(--cinder-border);
@@ -3208,6 +2927,9 @@
    * inner <pre> a second, unfocusable scroll region whenever a line was wider than the
    * viewport (axe `scrollable-region-focusable`, on plaintext README blocks at 390px). */
   .readme-content :global(.cinder-code-block pre) {
+    margin-block-end: 0;
+    /* Under the block's own language row, as it spaces a highlighted sample. */
+    padding-block-start: var(--cinder-space-2);
     overflow-x: visible;
     border: 0;
     border-radius: 0;
@@ -3218,6 +2940,10 @@
     .readme-content :global(pre code) {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+    }
+    /* A CodeBlock sizes its <pre> to its longest line, which would leave nothing to wrap. */
+    .readme-content :global(.cinder-code-block pre) {
+      width: auto;
     }
     .readme-content :global(:is(th, td)) {
       padding-inline: var(--cinder-space-2);
@@ -3235,6 +2961,7 @@
     overflow-wrap: normal;
   }
   .readme-content :global(pre code) {
+    padding: 0;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
   }
@@ -3323,18 +3050,11 @@
     border-block-end: 1px solid var(--cinder-border-muted);
     background: var(--cinder-surface-raised);
   }
-  .dx-stage__dot {
-    width: 7px;
-    height: 7px;
-    border-radius: var(--cinder-radius-full);
-    background: var(--cinder-border-strong);
-  }
   .dx-stage__label {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--cinder-text-subtle);
+    margin-inline-end: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
   }
   .dx-stage__title {
     margin: 0;
@@ -3344,11 +3064,9 @@
   }
   .dx-reference__label {
     margin: 0 0 var(--cinder-space-2);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--cinder-text-subtle);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
   }
   .dx-stage__canvas {
     padding: clamp(1rem, 2.5vw, 1.75rem);
@@ -3363,10 +3081,9 @@
   }
   .dx-stage__note {
     margin: 0;
-    padding: var(--cinder-space-1) var(--cinder-space-3) var(--cinder-space-2);
+    padding: var(--cinder-space-2) var(--cinder-space-4);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
-    border-block-start: 1px solid var(--cinder-border-subtle, var(--cinder-border));
   }
   /* Snapshot-mode body: just the mounted examples, no docs chrome, so the
      visual-regression / a11y harness captures a clean component mount. The light
@@ -3401,6 +3118,19 @@
   .example-preview {
     display: block;
     min-height: 2rem;
+  }
+  .dx-playground .dx-stage__canvas:has(> :global([data-example-preview-inline])) {
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+  }
+  .example-preview:global([data-example-preview-inline]) {
+    /* Centered in what is on screen, so a stage wider than the card doesn't cut it off. */
+    max-inline-size: calc(var(--dx-stage-room, 100%) - 2 * clamp(1rem, 2.5vw, 1.75rem));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
   }
   .preview-loading {
     display: flex;
@@ -3438,73 +3168,32 @@
   /* ===== Use / Avoid ===== */
   .dx-guide {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--cinder-space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--cinder-space-6) var(--cinder-space-8);
   }
-  .dx-guide__card {
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-lg);
-    background: var(--cinder-surface-raised);
-    padding: var(--cinder-space-5);
-    box-shadow: var(--cinder-shadow-sm);
-  }
-  .dx-guide__head {
-    display: flex;
-    align-items: center;
-    gap: var(--cinder-space-2-5, 0.625rem);
-    margin-block-end: var(--cinder-space-4);
-    font-weight: var(--cinder-font-semibold);
+  .dx-guide h3 {
+    margin: 0 0 var(--cinder-space-2);
     color: var(--cinder-text-default);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
   }
-  .dx-guide__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: var(--cinder-radius-md);
-  }
-  .dx-guide__icon--use {
-    color: var(--cinder-status-success-text);
-    background: var(--cinder-status-success-background);
-  }
-  .dx-guide__icon--avoid {
-    color: var(--cinder-status-danger-text);
-    background: var(--cinder-status-danger-background);
-  }
-  .dx-guide__list {
-    list-style: none;
+  .dx-guide ul {
+    max-width: 60ch;
     margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--cinder-space-3);
+    padding-inline-start: 1.125rem;
   }
-  .dx-guide__list li {
-    display: grid;
-    grid-template-columns: 1.1rem 1fr;
-    gap: var(--cinder-space-2-5, 0.625rem);
-    font-size: var(--cinder-text-sm);
-    line-height: var(--cinder-leading-snug);
+  .dx-guide li {
+    padding-block: 2px;
     color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: 1.5;
   }
-  .dx-guide__list--use :global(svg) {
-    color: var(--cinder-status-success-text);
-    margin-top: 1px;
-  }
-  .dx-guide__list--avoid :global(svg) {
-    color: var(--cinder-status-danger-text);
-    margin-top: 1px;
+  .dx-guide li::marker {
+    color: var(--cinder-text-subtle);
   }
   .dx-guide__alt {
-    display: inline-block;
-    margin-block-start: 2px;
     color: var(--cinder-accent-text);
     font-weight: var(--cinder-font-medium);
-    text-decoration: none;
-  }
-  .dx-guide__alt:hover {
-    text-decoration: underline;
   }
   .dx-guide__alt:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
@@ -3520,47 +3209,34 @@
   }
 
   /* ===== Playground ===== */
+  .dx-playground__panel > p {
+    padding: var(--cinder-space-3) var(--cinder-space-4);
+  }
+  .dx-playground__panel > :not(:first-child) {
+    border-block-start: 1px solid var(--cinder-border-muted);
+  }
   .dx-play__skipped {
     margin: 0;
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-subtle);
   }
-  .dx-play__controls {
-    container-type: inline-size;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-lg);
-    background: var(--cinder-surface-raised);
-    box-shadow: var(--cinder-shadow-sm);
-    /* Deliberately NOT sticky and NOT its own scroll container. `.dx-playground__panel`
-       is both now, and nesting a second sticky scroller inside a sticky scroller
-       makes neither behave: the inner box pins against a parent that is itself
-       moving, and a many-prop component ends up with two scrollbars competing for
-       the same gesture. */
-  }
   .dx-play__controls-head {
     padding: var(--cinder-space-3) var(--cinder-space-4);
-    border-block-end: 1px solid var(--cinder-border-muted);
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-2xs);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--cinder-text-subtle);
-    display: flex;
-    align-items: center;
-    gap: var(--cinder-space-2);
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
   }
-  /* The controls panel is a fixed 16.5rem column, so a side-by-side label/control
-     row squeezes long monospace prop names to one character per line. Stack instead:
-     label + description on their own row, the control full-width below. The boolean
-     toggle is tiny, so it stays inline at the end of the label row (see __row). */
+  /* The label and description sit above the control, so a long prop name keeps
+     its line. A switch is small enough to stay at the end of the label's row. */
   .dx-ctl {
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
     padding: var(--cinder-space-3-5, 0.875rem) var(--cinder-space-4);
-  }
-  .dx-ctl + .dx-ctl {
     border-block-start: 1px solid var(--cinder-border-muted);
+  }
+  .dx-ctl:first-child {
+    border-block-start: 0;
   }
   .dx-ctl__text {
     min-width: 0;
@@ -3568,15 +3244,16 @@
   .dx-ctl__name {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
     /* Break only when a token genuinely overflows the column, never per-character. */
     overflow-wrap: break-word;
   }
   .dx-ctl__desc {
-    font-size: var(--cinder-text-xs);
-    color: var(--cinder-text-subtle);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
     margin-block-start: 2px;
-    line-height: 1.4;
+    line-height: 1.45;
   }
   /* A boolean control keeps its label and toggle on one row (the toggle is small);
      the label text can shrink and the toggle pins to the inline end. */
@@ -3589,26 +3266,13 @@
   .dx-ctl--inline .dx-ctl__text {
     flex: 1;
   }
-  .dx-ctl__select,
-  .dx-ctl__input {
-    color-scheme: inherit;
-    border: 1px solid var(--cinder-border-control);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-default);
-    font-family: inherit;
-    font-size: var(--cinder-text-sm);
-    padding: var(--cinder-space-1-5) var(--cinder-space-2);
-    /* Fill the panel width rather than crowding against the right edge. */
-    inline-size: 100%;
-  }
 
   /* ===== Examples ===== */
   .dx-examples {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    gap: var(--cinder-space-6);
+    gap: var(--cinder-space-10);
   }
   .dx-example {
     scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
@@ -3636,6 +3300,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
+  }
+  .dx-example__body .dx-stage {
+    margin-block-start: 0;
   }
   .source-loading {
     margin: 0;
@@ -3829,6 +3496,8 @@
     .props-section :global(.cinder-table) {
       display: block;
       inline-size: 100%;
+      /* A table is at least as wide as its longest unwrapped cell; a card wraps instead. */
+      min-inline-size: 0;
     }
     .props-section :global(.cinder-table thead) {
       position: absolute;
@@ -3855,6 +3524,7 @@
     }
     .props-section :global(.cinder-table td > *) {
       min-inline-size: 0;
+      overflow-wrap: anywhere;
     }
     /* Labels come from each cell's own `data-label`, which the template emits
        from `PROP_COLUMNS`. The previous `nth-child` rules encoded column
@@ -4016,27 +3686,10 @@
     margin: 0 0 var(--cinder-space-2);
   }
   /* ===== Responsive ===== */
-  @media (max-width: 920px) {
-    .dx-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    /* Everything else this block used to set now lives in the base rules — it
-       was a duplicate that happened to be correct while the base was not. Only
-       the full-bleed edge treatment is genuinely narrow-viewport-specific. */
-    .dx-toc {
-      margin-inline: calc(var(--dx-gutter) * -1);
-      padding-inline: var(--dx-gutter);
-    }
-  }
-  @media (max-width: 640px) {
-    .dx-guide {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .dx * {
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important;
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
     }
     /* The hover lift is a position change, not a transition, so zeroing
        durations doesn't stop the instantaneous jump — suppress it outright. */
@@ -4051,7 +3704,7 @@
   @media (forced-colors: active) {
     /* The props table is excluded here and handled below: it is an
        `overflow-x: auto` scroll region, so its outline must be drawn inside. */
-    .dx :is(button, a, [tabindex]):not(.props-table-scroll):focus-visible {
+    .dx :is(a, [tabindex]):not(.props-table-scroll):focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 2px;
     }

@@ -154,6 +154,47 @@ describe('the Chats tab', () => {
     expect(lastListed(served)?.['activity']).toBeUndefined();
   });
 
+  test('counts every chat it lists, whoever started it, and leaves the header to the ones a person started', async () => {
+    landAt('/agents/researcher');
+    const all = [
+      { id: 'a', activity: 'idle', origin: 'chat' },
+      { id: 'b', activity: 'idle', origin: 'chat' },
+      { id: 'c', activity: 'running', origin: 'chat' },
+      { id: 'd', activity: 'idle', origin: 'chat' },
+      { id: 'goal', activity: 'awaiting-input', origin: 'goal' },
+      { id: 'put-away', activity: 'idle', origin: 'schedule', archived: true },
+    ];
+    serve({
+      'bureau.contexts.list': (params) => ({
+        contexts: all
+          .filter((chat) => params['origin'] === undefined || chat.origin === params['origin'])
+          .filter((chat) => params['archived'] !== 'exclude' || chat.archived !== true)
+          .map(({ id, activity }) => ({
+            ...CONTEXT,
+            id,
+            title: id,
+            agentName: 'researcher',
+            activity,
+          })),
+        nextOffset: null,
+      }),
+    });
+    const { container, findByRole, findByTestId } = mount();
+
+    await findByRole('radio', { name: /^All/ });
+    const words = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((element) =>
+        (element.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
+      );
+    await waitFor(() =>
+      expect(words('[role="radio"]')).toEqual(['All,5', 'Waiting on you,1', 'Running,1']),
+    );
+    expect(words('[role="tab"]')).toContain('Chats 5');
+    expect(container.querySelectorAll('[data-chat]')).toHaveLength(5);
+    const status = await findByTestId('agent-status');
+    await waitFor(() => expect(status.textContent).toContain('Running, 4 chats started by you'));
+  });
+
   test('marks a chat that is running or waiting on a person, in the order the Bureau cut them', async () => {
     landAt('/agents/researcher');
     serve({
@@ -248,9 +289,9 @@ describe('the Instructions tab', () => {
     ).toEqual(['references/style.md', 'references/glossary.md']);
     // Each document says its size, a whole number of units without its decimal.
     const items = [...references.querySelectorAll('li')];
-    expect(items[0]?.textContent).toContain('4 KB');
+    expect(items[0]?.textContent).toContain('4\u00a0KB');
     expect(items[0]?.textContent).not.toContain('4.0');
-    expect(items[1]?.textContent).toContain('1.5 KB');
+    expect(items[1]?.textContent).toContain('1.5\u00a0KB');
     // The documents are changed in the editor, which the note's link opens.
     const note = await findByTestId('agent-references-note');
     expect(note.textContent).toContain(
@@ -442,7 +483,7 @@ describe('the Hooks tab', () => {
     const row = view.container.querySelector<HTMLElement>('li[data-hook="hook-1"]');
     expect(row?.querySelector('.ib-hooks__event')?.textContent).toBe('review.approved');
     expect(row?.textContent).toContain(
-      'When a review is approved, send a webhook to https://audit.example.com/refunds',
+      'When a review is approved, send a webhook to audit.example.com',
     );
     // Delivered and on, with the time of its last delivery (row 38t).
     expect(row?.querySelector('[data-status-word="Delivered"]')).not.toBeNull();

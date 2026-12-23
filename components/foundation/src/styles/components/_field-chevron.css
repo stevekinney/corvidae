@@ -6,6 +6,8 @@
  * field's outer inline-end edge and centred on its block axis, and it takes no pointer events, so
  * a click on it lands on the field. Each field reserves room for it with its own inline-end
  * padding, and keeps its own state rules (disabled colour, read-only, ghost size, open rotation).
+ * It comes last in its control, so it paints over the field without a `z-index`; with one it also
+ * painted over a sticky bar the field scrolled under.
  * The glyph is `currentColor` cut with `clip-path`, so it follows `--cinder-text-muted`
  * through theme switches and loads no image, which a policy of `default-src 'none'` would
  * block.
@@ -20,7 +22,6 @@
     block-size: 1.125rem;
     transform: translateY(-50%);
     pointer-events: none;
-    z-index: 1;
 
     color: var(--cinder-text-muted);
     background-color: currentColor;

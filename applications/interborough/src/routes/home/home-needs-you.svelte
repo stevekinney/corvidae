@@ -25,6 +25,7 @@
 
   import { HOME_COPY } from '~/src/application/copy/home.ts';
   import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { waitedFor } from '~/src/lib/format/clock.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -39,7 +40,7 @@
   const clock = useMinuteClock();
   const reviews = waitingReviewsQuery();
   const agents = useAgentList();
-  // Which tools are dangerous, for "Can’t be undone". A catalog that cannot be read only leaves the
+  // Which tools are dangerous, for "Dangerous". A catalog that cannot be read only leaves the
   // phrase out.
   const catalog = createQuery(() => ({
     queryKey: queryKeys.agents.catalog(),
@@ -81,8 +82,15 @@
         >
           {#snippet title()}{row.title}{/snippet}
           {#snippet subtitle()}
-            {row.kind}{#if row.agent !== undefined}, {row.agent}{/if}{#if row.cantBeUndone}, {copy.cantBeUndone}{/if},
-            {waitedFor(row.requestedAt, clock())}
+            <RowFacts
+              facts={[
+                row.kind,
+                ...(row.agent === undefined ? [] : [row.agent]),
+                ...(row.dangerous ? [copy.dangerous] : []),
+                ...(row.cantBeUndone ? [copy.cantBeUndone] : []),
+                waitedFor(row.requestedAt, clock()),
+              ]}
+            />
           {/snippet}
         </GroupedListItem>
       {/each}

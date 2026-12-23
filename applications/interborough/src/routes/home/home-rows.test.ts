@@ -47,6 +47,7 @@ describe('needsYouRows', () => {
     expect(rows[0]).toMatchObject({
       kind: 'Question',
       agent: 'Request human input',
+      dangerous: false,
       cantBeUndone: false,
       action: 'Answer',
       href: '/reviews?review=bureau%3Ahuman-wait%3Arelease',
@@ -54,19 +55,35 @@ describe('needsYouRows', () => {
     expect(rows[1]).toMatchObject({
       kind: 'Approval',
       agent: 'Tool runner',
-      cantBeUndone: true,
+      dangerous: true,
+      cantBeUndone: false,
       action: 'Review',
     });
   });
 
-  test('says an approval can’t be undone only for a tool the catalog calls dangerous', () => {
-    const [row] = needsYouRows([REFUND_APPROVAL], {
-      agents: AGENTS,
-      tools: [{ name: 'issue-refund', tier: 'mutating' }],
-    });
-    expect(row?.cantBeUndone).toBe(false);
-    const [unread] = needsYouRows([REFUND_APPROVAL], { agents: AGENTS, tools: undefined });
-    expect(unread?.cantBeUndone).toBe(false);
+  test('says Dangerous for high risk, and can’t be undone only when the approval says so', () => {
+    const said = (action: object, tier: string | null) => {
+      if (REFUND_APPROVAL.kind !== 'tool-approval') throw new Error('The fixture is an approval.');
+      const review = {
+        ...REFUND_APPROVAL,
+        approval: {
+          ...REFUND_APPROVAL.approval,
+          action: { ...REFUND_APPROVAL.approval.action, ...action },
+        },
+      } as typeof REFUND_APPROVAL;
+      const [row] = needsYouRows([review], {
+        agents: AGENTS,
+        tools: tier === null ? undefined : [{ name: 'issue-refund', tier }],
+      });
+      return [row?.dangerous, row?.cantBeUndone];
+    };
+    expect(said({ risk: 'medium' }, 'dangerous')).toEqual([true, false]);
+    expect(said({ risk: 'high' }, null)).toEqual([true, false]);
+    // Every approval that declares no risk arrives as high; an ordinary tool is not dangerous for it.
+    expect(said({ risk: 'high' }, 'mutating')).toEqual([false, false]);
+    expect(said({ risk: 'medium', irreversible: true }, 'mutating')).toEqual([false, true]);
+    expect(said({ risk: 'high', irreversible: true }, 'dangerous')).toEqual([true, true]);
+    expect(said({ risk: 'high', irreversible: false }, 'dangerous')).toEqual([true, false]);
   });
 
   test('leaves out a review that is not waiting, and says the agent by its identifier until the catalog is read', () => {
@@ -114,16 +131,16 @@ describe('attentionRows', () => {
 
   test('lists the sample world’s three problems as the board does, storage first and the provider last', () => {
     const rows = attentionRows(SAMPLE_ATTENTION, context);
-    expect(rows.map((row) => [row.title, row.detail, row.action.label])).toEqual([
-      ['Storage is over its warning level', '1.6 GB used', 'Review storage'],
+    expect(rows.map((row) => [row.title, row.facts, row.action.label])).toEqual([
+      ['Storage is over its warning level', ['1.6\u00a0GB used'], 'Review storage'],
       [
         'Daily summary missed 4 runs since Oct 30',
-        'Schedule, Assistant, Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)',
+        ['Schedule', 'Assistant', 'Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)'],
         'View schedule',
       ],
       [
         'No model provider connected',
-        'Model agents can’t answer until one is connected. Assistant works now.',
+        ['Model agents can’t answer until one is connected. Assistant works now.'],
         'Connect a provider',
       ],
     ]);
@@ -148,7 +165,7 @@ describe('attentionRows', () => {
       ],
       context,
     );
-    expect(`${row?.title} ${row?.detail}`).not.toMatch(/threshold|capacity|limit|of /i);
+    expect(`${row?.title} ${row?.facts.join(' ')}`).not.toMatch(/threshold|capacity|limit|of /i);
   });
 
   test('words the rules this host measures besides storage, and one it has no sentence for', () => {
@@ -186,9 +203,9 @@ describe('attentionRows', () => {
       'Slowest steps are over their warning level',
       'queue.depth is over its warning level',
     ]);
-    expect(rows[0]?.detail).toBe('12.3% of recent runs failed');
-    expect(rows[1]?.detail).toBe('Slowest steps take 1m 30s');
-    expect(rows[2]?.detail).toBeUndefined();
+    expect(rows[0]?.facts).toEqual(['12.3% of recent runs failed']);
+    expect(rows[1]?.facts).toEqual(['Slowest steps take 1m 30s']);
+    expect(rows[2]?.facts).toEqual([]);
   });
 
   test('words a hook that failed or gave up, and a plugin that did not load', () => {
@@ -226,10 +243,10 @@ describe('attentionRows', () => {
       },
     ];
     const rows = attentionRows(items, context);
-    expect(rows.map((row) => [row.title, row.detail, row.action.label])).toEqual([
-      ['Notify Slack’s last delivery failed', '410 from hooks.slack.com', 'View hook'],
-      ['A hook’s delivery gave up', 'connection refused', 'View hook'],
-      ['voyage did not load', 'secret-missing', 'View plugins'],
+    expect(rows.map((row) => [row.title, row.facts, row.action.label])).toEqual([
+      ['Notify Slack’s last delivery failed', ['410 from hooks.slack.com'], 'View hook'],
+      ['A hook’s delivery gave up', ['connection refused'], 'View hook'],
+      ['voyage did not load', ['secret-missing'], 'View plugins'],
     ]);
     expect(rows[0]?.action.href).toBe('/hooks/hook-1');
   });
@@ -269,7 +286,7 @@ describe('attentionRows', () => {
   test('says a missed-runs row from the problem alone while the schedules are not read', () => {
     const [row] = attentionRows([SAMPLE_ATTENTION[2]!], { ...context, schedules: undefined });
     expect(row?.title).toBe('Daily summary missed 4 runs since Oct 30');
-    expect(row?.detail).toBe('Schedule');
+    expect(row?.facts).toEqual(['Schedule']);
   });
 
   test('says a schedule with no description of its own as a schedule, and one run as a run', () => {
@@ -439,8 +456,7 @@ describe('runningRows', () => {
       {
         key: 'run-daily',
         title: 'Daily summary',
-        line: 'Running, Schedule, Assistant, started 10:44\u00a0AM',
-        detail: 'Schedule, Assistant, started 10:44\u00a0AM',
+        facts: ['Schedule', 'Assistant', 'started 10:44\u00a0AM'],
         href: '/runs/run-daily',
       },
     ]);
@@ -472,9 +488,10 @@ describe('runningRows', () => {
 
   test('says a start before today by its day, and leaves out what it cannot name', () => {
     const yesterday = { ...daily, createdAt: '2026-11-01T16:12:00-06:00', agentName: null };
-    expect(runningRows([yesterday], context)[0]?.line).toBe(
-      'Running, Schedule, started Yesterday, 4:12\u00a0PM',
-    );
+    expect(runningRows([yesterday], context)[0]?.facts).toEqual([
+      'Schedule',
+      'started Yesterday, 4:12\u00a0PM',
+    ]);
   });
 });
 

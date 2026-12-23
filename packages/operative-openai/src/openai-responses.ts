@@ -17,6 +17,7 @@ import {
   ProviderError,
   ProviderStopError,
   resolveCommonParameters,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -129,6 +130,7 @@ function buildResponsesUsage(usage: OpenAIResponsesUsage): NonNullable<Usage> {
     prompt: cachedTokens !== undefined ? Math.max(inputTokens - cachedTokens, 0) : inputTokens,
     completion: outputTokens,
     total: usage.total_tokens ?? inputTokens + outputTokens,
+    ...unstatedCounts(usage.input_tokens, usage.output_tokens, usage.total_tokens),
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }
@@ -363,6 +365,8 @@ function assembleOutput(output: ReadonlyArray<OutputItem>, usage: Usage | undefi
         blockType: entry.type,
         partIndex: index,
         usage,
+        // Output is assembled only after the response's status was checked.
+        stopSeen: true,
       });
     }
   });

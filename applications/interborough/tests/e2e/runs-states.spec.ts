@@ -228,15 +228,18 @@ async function expectCompactMissedRuns(
 
   expect(read.viewportWidth).toBe(width);
   await expect(lineTwo).toBeVisible();
-  await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule, since Oct 30\s*$/);
+  await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule\s+Assistant\s*$/);
   await expect(row.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
-  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('Oct 30');
+  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('since Oct 30');
   await expect(show).toBeVisible();
   await expect(show).toBeEnabled();
   expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
   for (const [index, fragment] of read.fragments.entries()) {
-    // A first fragment below the status is itself a continuation.
-    if (index === 0 && fragment.middle <= (read.inlineBottom ?? 0)) continue;
+    // Beside the status, or after another fact on the same line: only a line's own start is held to
+    // the title's edge. A first fragment below the status starts a line.
+    if (fragment.middle <= (read.inlineBottom ?? 0)) continue;
+    const before = read.fragments[index - 1];
+    if (before !== undefined && Math.abs(before.middle - fragment.middle) < 2) continue;
     expect(Math.abs(fragment.left - read.titleLeft)).toBeLessThanOrEqual(0.5);
   }
 }
@@ -481,7 +484,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     // The missed runs' line two leaves the cadence out (05x).
     await expect(
       main.locator('li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-    ).toHaveText('Schedule, Assistant, missed 4 times since Oct 30');
+    ).toHaveText('Schedule Assistant');
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     await checkA11y('runs on a tablet');
   });
@@ -513,13 +516,11 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   });
 
   if (CAPTURING) {
-    test('wide, the missed runs say the schedule’s cadence before how many runs it missed (09q)', async ({
-      page,
-    }) => {
+    test('wide, the missed runs say the schedule’s cadence (09q)', async ({ page }) => {
       await openRuns(page, 1280);
       await expect(
         page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-      ).toHaveText(/^\s*Schedule, Assistant, every day at .+, missed 4 times since Oct 30\s*$/);
+      ).toHaveText(/^\s*Schedule\s+Assistant\s+every day at .+\s*$/);
       // This ordinary ready frame owns the paired light and dark desktop captures. The dedicated
       // dark case below remains an accessibility and legibility check only.
       await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
@@ -1186,6 +1187,7 @@ test.describe('COR-2886 phone Runs', () => {
         .querySelector('li[data-run] .cinder-stacked-list-item__title')!
         .getBoundingClientRect();
       const outlet = document.querySelector('.weft-shell-outlet')!;
+      const outletFrame = outlet.getBoundingClientRect();
       const scroller = [outlet, document.documentElement].find(
         (element) => element.scrollHeight > element.clientHeight,
       );
@@ -1199,14 +1201,21 @@ test.describe('COR-2886 phone Runs', () => {
         left: list.left,
         right: list.right,
         width: window.innerWidth,
-        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        outletLeft: outletFrame.left,
+        outletRight: outletFrame.right,
+        outletContentRight: outletFrame.left + outlet.clientWidth,
+        overflow:
+          document.documentElement.scrollWidth > window.innerWidth ||
+          outlet.scrollWidth > outlet.clientWidth,
         headerGap: filter.top - header.bottom,
         listGap: list.top - filter.bottom,
       };
     });
     expect(layout.width).toBe(320);
     expect(layout.left).toBeCloseTo(0);
-    expect(layout.right).toBeCloseTo(layout.width);
+    expect(layout.outletLeft).toBeCloseTo(0);
+    expect(layout.outletRight).toBeCloseTo(layout.width);
+    expect(layout.right).toBeCloseTo(layout.outletContentRight);
     expect(layout.overflow).toBe(false);
     // Row text keeps the page's own edge, and the list scrolls to its last row instead of
     // fitting a fixed number of rows above the tab bar.

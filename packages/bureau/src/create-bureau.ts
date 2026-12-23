@@ -91,6 +91,8 @@ import {
   type CreateAgentCatalogOptions,
   type AgentEditorRead,
 } from './agent-catalog';
+import { createIsAgentWithheld, planUnlessWithheld } from './agent-withheld';
+import { rowsSeenBy } from './agent-models';
 import { definitionDrift } from './agent-definition-pin';
 import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
 import type { AgentReferenceDocument } from './agent-file-writer';
@@ -256,8 +258,16 @@ import { createEngineRunTasksOf } from './engine-run-tasks';
 import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
 import { createBureauDefinitionEditors, editorOfActor, UNKNOWN_EDITOR } from './definition-editor';
 import type { CodeAgentOverrides } from './code-agent-overrides';
-import { combineContributions, createRunContributorStore } from './run-contributors';
+import {
+  combineContributions,
+  chatIncarnationFrom,
+  createRunContributorStore,
+  type Contribution,
+  type RunContributors,
+} from './run-contributors';
 import { createAgentContributors } from './run-definition-contributors';
+import { createSharedMemoryAdmission } from './memory-admission';
+import { earlierAttemptsContribution, startedByAnotherRun } from './run-earlier-words';
 import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
 import {
   createWorkflowRuntime,
@@ -664,6 +674,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       {
         runAgent: async (runId) => runAttribution.get(runId)?.agentName,
         agentDetail: (id) => agentCatalog.detail(id),
+        isWithheld: async (runId: string, agentName: string) =>
+          (await isAgentWithheld?.(await runOwner(runId), agentName)) === true,
       },
     ),
     ...createChildRunTools({
@@ -1133,6 +1145,15 @@ async function constructBureau<const D extends AgentDefinitions>(
           }),
       decideToolFor: (owner, offered) => lateDecisions.toolWiringFor(true, owner, offered),
       permissionModeOfRun: (runId) => permissionModeOfRun(runId),
+      // COR-3235: in a shared workspace a run recalls no one else's words. The record store is
+      // assigned later in this function; a recall reads it only once a run runs.
+      ...(workspace === undefined
+        ? {}
+        : {
+            contributorsOf: (runId: string) => runContributors.contributorsOf(runId),
+            memoryAdmissionFor: (runId: string | undefined) =>
+              createSharedMemoryAdmission((id) => runContributors.contributorsOf(id), runId),
+          }),
       // COR-1996: read at every step, so a policy change applies to a code agent's next step.
       modelPolicy: {
         current: () => modelPolicyOf(currentSettings()),
@@ -1662,6 +1683,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   // COR-3422 — who shaped each run, for Bureau's own reads only. The reads of the agents' editors
   // arrive with the agent catalog, built below.
   const runContributors = createRunContributorStore(runtime.kv, diagnose);
+  const incarnationOfChat = (sessionId: string) =>
+    chatIncarnationFrom(runtime.sessionStore, sessionId);
   let editorOfAgent: AgentEditorRead = async () => UNKNOWN_EDITOR;
   let editorsOfHash: CodeAgentOverrides['editorsOfHash'] = async () => undefined;
   const agentContributors = createAgentContributors({
@@ -1671,7 +1694,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose: (message, cause) =>
       diagnose({ level: 'error', scope: 'durable-maintenance', message, cause }),
   });
+  // COR-3235: asked by every lookup made for a person; it reads the catalog when asked.
+  const isAgentWithheld = createIsAgentWithheld(options.hiddenModelsOfOwner, (hides) =>
+    agentCatalog.withheld(hides),
+  );
   const core: BureauCore<D> = {
+    isAgentWithheld,
     definitionEditors,
     runContributors,
     agentContributors,
@@ -3156,11 +3184,11 @@ async function constructBureau<const D extends AgentDefinitions>(
       decisionModels: decisionModelNames(options.decisions),
       // A summarizer must name a row of the catalog as it is at the write (COR-1899), and an
       // embedder one memory can switch to now (COR-1898).
-      checkPatch: async (values) => [
-        ...summarizerFailures(values, models.catalog().descriptors),
+      checkPatch: async (values, hides) => [
+        ...summarizerFailures(values, rowsSeenBy(hides, models.catalog().descriptors)),
         ...decisionModelFailures(
           values,
-          models.catalog().descriptors,
+          rowsSeenBy(hides, models.catalog().descriptors),
           decisionModelNames(options.decisions),
         ),
         ...(await embedderSetting.failures(values)),
@@ -3732,9 +3760,16 @@ async function constructBureau<const D extends AgentDefinitions>(
           !isTryAgentName(name) &&
           agentDisabled.isDisabled(name) &&
           (await admitsRunOnDisabledAgent(recorded?.startedEvidence, disabledAgentAdmissionReads));
+        // COR-3235: taken from the catalog as the person whose run this is. A run that recorded an
+        // agent file's definition is built from it above, as the run of any agent is.
         agent = isTryAgentName(name)
           ? tryAgents.find(name, ownerOrLocal(context.principal))
-          : agentCatalog.find(name, { includeDisabled });
+          : await planUnlessWithheld(
+              isAgentWithheld,
+              () => context.principal,
+              name,
+              () => agentCatalog.find(name, { includeDisabled }),
+            );
         agentBinding = agent === undefined ? undefined : readFileAgentBinding(agent);
       }
     } catch (error) {
@@ -3796,14 +3831,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       // A file agent resumes on its own snapshot. A write that fails leaves the run not fully
       // known. Written after the drift check and the resolver, so it stands between neither.
       if (recorded !== undefined && agentBinding === undefined && runId !== '') {
-        await runContributors.join(
+        const editors = await agentContributors(
+          { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
           runId,
-          agentContributors(
-            { agentName: name, ...(agentPin === undefined ? {} : { pin: agentPin }) },
-            runId,
-          ),
-          { existingOnly: true },
         );
+        await runContributors.join(runId, editors, { existingOnly: true });
+        // The same people, not the record's: a run only starting has none yet.
+        await addToChatOfRun(runId, editors);
       }
       const resolution: CatalogAgentRunOptionsResolution = {
         status: 'resolved',
@@ -5011,7 +5045,16 @@ async function constructBureau<const D extends AgentDefinitions>(
       trackSubordinateRun,
       fileAgents,
       // COR-3422 — who shaped each run dispatched here.
-      contributors: { store: runContributors, ofAgent: agentContributors },
+      contributors: {
+        store: runContributors,
+        ofAgent: agentContributors,
+        ofEarlierAttempts: (goalRunId, attemptIndex) =>
+          earlierAttemptsContribution(
+            { records: runContributors, sessions: runtime.sessionStore },
+            goalRunId,
+            attemptIndex,
+          ),
+      },
       // COR-1577 — `requestHumanInput` for a durable `bureau.run()` run.
       humanInput: runtime.durable !== undefined ? options.humanInput : false,
       decideToolFor: (owner, offered) =>
@@ -5086,7 +5129,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     resolveParent: resolveChildParent,
     isKnownRun,
-    planChild: planChildRun,
+    planChild: (agentName, parentRunId) =>
+      planUnlessWithheld(
+        isAgentWithheld,
+        () => runOwner(parentRunId),
+        agentName,
+        () => planChildRun(agentName),
+      ),
     startChild: startChildRun,
     getEngine: () => runtime.durable?.engine,
     cancelDurable: cancelDurableRun,
@@ -5160,7 +5209,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     runtimeServices,
     host: goalWorkflowHost,
     getDurable: () => runtime.durable,
-    planAgent: planChildRun,
+    planAgent: (agentName, principal) =>
+      planUnlessWithheld(
+        isAgentWithheld,
+        () => principal,
+        agentName,
+        () => planChildRun(agentName),
+      ),
     recordContributors: async (goalRunId, principal) =>
       runContributors.beginGoal(
         goalRunId,
@@ -5585,12 +5640,74 @@ async function constructBureau<const D extends AgentDefinitions>(
           : (runId) => readDurableRunResult(durable, runId, { runtime: runtimeServices }),
     });
 
+  /**
+   * COR-3235 — the chat whose history run `runId`'s requests carry, or `undefined` when none can be
+   * named for it, which is not the same as its having none: see {@link hasNoEarlierWords}.
+   */
+  async function chatOfRun(
+    runId: string,
+  ): Promise<{ readonly id: string; readonly incarnation: string | undefined } | undefined> {
+    const run = store.getRun(runId);
+    const live = run === undefined ? '' : getRunSessionIdentifier(run);
+    const record = await tasks.record(runId);
+    const id = live === '' ? record?.contextId : live;
+    if (id === undefined || id === '') return undefined;
+    const incarnation = record?.contextId === id ? record.incarnation : '';
+    return { id, incarnation: incarnation === '' ? undefined : incarnation };
+  }
+
+  /**
+   * COR-3235 — whether Bureau can show that no chat's history reaches run `runId`: it keeps no
+   * history at all, or another run or a goal started this one, whose record took what it was sent.
+   */
+  async function hasNoEarlierWords(runId: string): Promise<boolean> {
+    if (runtime.sessionStore === undefined) return true;
+    const record = await tasks.record(runId);
+    if (record?.origin !== undefined) return startedByAnotherRun(record.origin);
+    // A run another started is a task only once its start committed; its claim says so before.
+    const claim = await runtime.loadCatalogRunRecoveryRecord(runId);
+    return claim.status === 'found' && startedByAnotherRun(claim.record.taskOrigin);
+  }
+
+  async function contributorsOfContext(runId: string): Promise<RunContributors> {
+    try {
+      const chat = await chatOfRun(runId);
+      const session = chat === undefined ? undefined : await runtime.sessionStore?.load(chat.id);
+      if (chat === undefined || session === undefined) {
+        // One Bureau opened before its first save, as a fire's own chat is, holds no words.
+        const unsaved = chat !== undefined && (await runContributors.chats.opened(chat.id));
+        return unsaved || (await hasNoEarlierWords(runId))
+          ? { known: true, people: [] }
+          : { known: false };
+      }
+      if (chat.incarnation !== undefined && chat.incarnation !== session.incarnation) {
+        return { known: false };
+      }
+      return await runContributors.chats.contributorsOf(chat.id, session.incarnation);
+    } catch (error) {
+      diagnose({
+        level: 'error',
+        scope: 'durable-maintenance',
+        message: `[bureau] Could not read who shaped the chat of run "${runId}": ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+      return { known: false };
+    }
+  }
+
+  /** COR-3235 — adds `people`, who changed run `runId`, to its chat, when it has one. */
+  async function addToChatOfRun(runId: string, people: Contribution): Promise<void> {
+    const chat = await chatOfRun(runId);
+    if (chat === undefined) return;
+    await runContributors.chats.add(chat.id, people, chat.incarnation, incarnationOfChat(chat.id));
+  }
+
   const bureau: Bureau<D> = {
     workspaceBinding: workspace,
     id: bureauId,
     plugins: pluginRegistry.plugins,
     // COR-2009: what needs attention, read now from the parts this Bureau has.
-    attention: () =>
+    attention: (hides) =>
       readAttention({
         // The Bureau's clock, which the engine stamps the missed occurrences it compares with by.
         now: runtimeServices.clock.now,
@@ -5601,7 +5718,9 @@ async function constructBureau<const D extends AgentDefinitions>(
         plugins: () => pluginRegistry.plugins.list(),
         pluginsComposedAt: constructedAtMilliseconds,
         runs: () => tasks.attentionRuns(),
-        ...(options.attention === undefined ? {} : { contributed: options.attention }),
+        ...(options.attention === undefined
+          ? {}
+          : { contributed: () => options.attention!(hides) }),
       }),
     reviews,
     schedules,
@@ -5826,6 +5945,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     // Read before the first await: a string, which nothing can change.
     contributorsOf: (runId) => runContributors.contributorsOf(runId),
+    contributorsOfContext,
     editorOf: async (reference) => {
       switch (reference.kind) {
         case 'agent':
@@ -6313,20 +6433,22 @@ async function constructBureau<const D extends AgentDefinitions>(
     });
   });
   scheduledSessionKnownHandler.resolve(async (session) => {
+    if (session.made) await runContributors.chats.seal(session.sessionId, session.incarnation);
     await tasks.bindIncarnation(session.runId, session.incarnation);
   });
   scheduledFireServicesHandler.resolve(async (fire, services) => {
     // COR-3422 — who shaped the fire, before its services are handed to the engine.
     const fired = fire.definitions;
     if (fired !== undefined) {
+      // A fire by hand holds who asked already (`runNow`); with nobody there, nobody can name them.
+      const pressed = fired.manual ? await runContributors.contributorsOf(fire.runId) : undefined;
       const shaped = async () => {
-        // A person who started it by hand is not told here, so nobody can name everyone.
-        const schedule = fired.manual
-          ? undefined
-          : await runContributors.editorContribution(
-              [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
-              fire.runId,
-            );
+        if (pressed !== undefined && !(pressed.known && pressed.people.length > 0))
+          return undefined;
+        const schedule = await runContributors.editorContribution(
+          [await editorOfSchedule(fired.scheduleId, fired.input, fired.scheduleRevision)],
+          fire.runId,
+        );
         return combineContributions(schedule, await agentContributors(fired.agent, fire.runId));
       };
       // A read that fails records the fire as not fully known and changes nothing else about it.
@@ -6341,6 +6463,16 @@ async function constructBureau<const D extends AgentDefinitions>(
           });
           return undefined;
         }),
+      );
+    }
+    // COR-3235 — the fire's people join its chat before its first step is saved there.
+    if (runtime.sessionStore !== undefined) {
+      const chat = await runtime.sessionStore.load(fire.sessionId);
+      await runContributors.joinChat(
+        fire.runId,
+        fire.sessionId,
+        chat,
+        incarnationOfChat(fire.sessionId),
       );
     }
     await registerScheduledFireReviews(fire, services);

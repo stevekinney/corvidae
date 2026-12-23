@@ -14,6 +14,9 @@
     type OpenModalOptions,
   } from '@lostgradient/foundation/_internal/modal-context.ts';
   import type { ModalRegionProps } from './modal-region.types.ts';
+  import '@lostgradient/button/components/button/button.css';
+  import '@lostgradient/confirm-dialog/components/confirm-dialog/confirm-dialog.css';
+  import '@lostgradient/modal/components/modal/modal.css';
 
   let { children }: ModalRegionProps = $props();
   let entries = $state<ModalEntry[]>([]);

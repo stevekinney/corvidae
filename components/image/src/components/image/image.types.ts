@@ -6,6 +6,18 @@ export type ImageFit = 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
 /** Values accepted by `size`. */
 export type ImageSize = 'icon' | 'avatar' | 'small' | 'medium' | 'large' | 'header';
 
+/** One `<source>` of the `<picture>` around an image. */
+export type ImageSource = {
+  /** Image URL, or a list of URLs with width or density descriptors. */
+  srcset: string;
+  /** MIME type, such as `image/avif`. A browser that cannot decode it skips the source. */
+  type?: string;
+  /** Slot widths for a `srcset` with width descriptors. */
+  sizes?: string;
+  /** Media query the source applies under, for a different crop at another width. */
+  media?: string;
+};
+
 /**
  * Props for the Image component.
  *
@@ -34,6 +46,11 @@ export type ImageProps = Omit<
    * decorative images so the choice is intentional, not silent.
    */
   alt: string;
+  /**
+   * Alternative formats or crops, drawn as `<source>` elements in a `<picture>` before the
+   * `<img>`. The browser takes the first it supports, and falls back to `src`.
+   */
+  sources?: ImageSource[];
   /** Native pixel width. */
   width?: number;
   /** Native pixel height. */

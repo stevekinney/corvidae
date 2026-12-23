@@ -1,10 +1,10 @@
 /**
- * Theme, preview-width, and nav-filter adoption for the documentation page.
+ * Theme and preview-width adoption for the documentation page.
  *
- * All three settings must render identically on the server and the client's
+ * Both settings must render identically on the server and the client's
  * first (pre-hydration) pass, then adopt their real value from the
- * environment (document/`localStorage`/URL/`sessionStorage`) once the client
- * is live — reading any of them during init instead would make the server's
+ * environment (document/`localStorage`/URL) once the client
+ * is live — reading either of them during init instead would make the server's
  * markup and the client's hydration render disagree. `component-page.svelte`
  * owns the `$state`/`$effect` wiring that does the seeding and adoption (see
  * its hydration-adoption effect); this module owns the pure reads and the
@@ -32,8 +32,6 @@ export const PREVIEW_WIDTHS = [
   { label: 'Desktop', width: 1280 },
   { label: 'Full', width: null },
 ] as const satisfies readonly { label: string; width: number | null }[];
-
-export const NAV_FILTER_STORAGE_KEY = 'cinder-playground-nav-filter';
 
 /**
  * A chosen theme is written as `color-scheme`, `data-theme` and `data-cinder-theme`.
@@ -63,19 +61,6 @@ export function readInitialTheme(): 'light' | 'dark' {
 export function readInitialPreviewWidth(): number | null {
   if (typeof window === 'undefined') return null;
   return readPreviewWidthFromSearch(new URLSearchParams(window.location.search));
-}
-
-/*
- * Persisted across navigation. Selecting a component is a full document load,
- * so without this a filtered list resets the moment you use it.
- */
-export function readStoredNavFilter(): string {
-  if (typeof sessionStorage === 'undefined') return '';
-  try {
-    return sessionStorage.getItem(NAV_FILTER_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
 }
 
 /**

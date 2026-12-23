@@ -11,6 +11,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Avatar from '@lostgradient/avatar/components/avatar/avatar.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
+  import './avatar-group.css';
 
   const defaultMaxVisible = 5;
 

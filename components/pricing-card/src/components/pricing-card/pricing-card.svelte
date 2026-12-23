@@ -8,6 +8,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import type { PricingCardProps } from './pricing-card.types.ts';
+  import './pricing-card.css';
 
   let {
     name,

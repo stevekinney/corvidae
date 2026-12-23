@@ -285,16 +285,19 @@ test('rejects sitemap route drift and duplicate URLs', () => {
   expect(() =>
     assertSitemapMatchesRoutes(valid.replace('/page/button', '/page/card'), baseUrl, routes),
   ).toThrow('missing');
+  expect(() => assertSitemapMatchesRoutes(valid, baseUrl, ['/'])).toThrow('count');
+  expect(() => assertSitemapMatchesRoutes(valid, baseUrl, ['/'], false)).not.toThrow();
 });
 
 test('rejects duplicate canonical tags and malformed JSON-LD', () => {
   const html = [
-    '<link rel="canonical" href="https://cinder.website/page/button" />',
-    '<meta property="og:url" content="https://cinder.website/page/button" />',
-    '<meta property="og:image" content="https://cinder.website/social.png" />',
-    '<meta name="twitter:card" content="summary_large_image" />',
-    '<meta name="twitter:title" content="Button" />',
-    '<meta name="twitter:description" content="Button docs" />',
+    '<link rel="canonical" href="https://cinder.website/page/button"/>',
+    '<meta name="description" content="Button docs"/>',
+    '<meta property="og:title" content="Button"/>',
+    '<meta property="og:description" content="Button docs"/>',
+    '<meta property="og:url" content="https://cinder.website/page/button"/>',
+    '<meta property="og:image" content="https://cinder.website/social.png"/>',
+    '<meta name="twitter:card" content="summary_large_image"/>',
     '<script type="application/ld+json">{"@context":"https://schema.org"}</script>',
   ].join('');
   expect(() =>
@@ -431,7 +434,17 @@ describe('static export', () => {
 
       expect(indexHtml).toContain('id="shell-root"');
       expect(indexHtml).toContain('id="velveteen-data"');
-      expect(indexHtml).toContain('readmeHtml');
+      expect(indexHtml).toContain('Components for product interfaces');
+      const guideHtml = await readFile(join(outputDirectory, 'guide', 'index.html'), 'utf8');
+      expect(guideHtml).toContain('id="prose-title"');
+      expect(guideHtml).toContain('<link rel="canonical" href="https://cinder.website/guide"/>');
+      const mcpServerHtml = await readFile(
+        join(outputDirectory, 'mcp-server', 'index.html'),
+        'utf8',
+      );
+      expect(mcpServerHtml).toContain(
+        '<link rel="canonical" href="https://cinder.website/mcp-server"/>',
+      );
       expect(indexHtml).toMatch(
         /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-\w+\.js/,
       );
@@ -443,11 +456,17 @@ describe('static export', () => {
       expect(pageData).toContain('examples');
       expect(pageData).toContain('prerendered');
       expect(indexHtml).not.toContain('data-canonical-documentation');
-      expect(indexHtml).toContain('<link rel="canonical" href="https://playground.local/" />');
+      expect(indexHtml).toContain('<link rel="canonical" href="https://cinder.website/"/>');
       expect(indexHtml).toContain('<script type="application/ld+json">');
       expect([...rendered].some((url) => url.endsWith('/social.png'))).toBe(true);
       expect(rendered.has('/sitemap.xml')).toBe(true);
       expect(rendered.has('/robots.txt')).toBe(true);
+      // The one-year rule names the directory this build's assets are really in.
+      const cachedDirectory = /^(\/assets\/[0-9a-f]{64})\/\*\n  cache-control: .*immutable$/m.exec(
+        await readFile(join(outputDirectory, '_headers'), 'utf8'),
+      )?.[1];
+      expect(cachedDirectory).toBeDefined();
+      expect(rendered.has(`${cachedDirectory}/social.png`)).toBe(true);
       // The MCP server's per-component detail, for a package with no documentation page too.
       expect(rendered.has('/mcp-knowledge/terminal/terminal.json')).toBe(true);
       const terminalDetail: unknown = JSON.parse(
@@ -467,10 +486,10 @@ describe('static export', () => {
       );
       expect([...socialImage.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
       expect(await readFile(join(outputDirectory, 'sitemap.xml'), 'utf8')).toContain(
-        'https://playground.local/page/button',
+        'https://cinder.website/page/button',
       );
       expect(await readFile(join(outputDirectory, 'robots.txt'), 'utf8')).toContain(
-        'Sitemap: https://playground.local/sitemap.xml',
+        'Sitemap: https://cinder.website/sitemap.xml',
       );
       expect([...rendered].some((url) => url.endsWith('/playground-styles/landing.css'))).toBe(
         true,
@@ -487,7 +506,7 @@ describe('static export', () => {
         'utf8',
       );
       expect(builderHtml).toContain(
-        '<link rel="canonical" href="https://playground.local/theme-builder" />',
+        '<link rel="canonical" href="https://cinder.website/theme-builder"/>',
       );
       expect(builderHtml).toMatch(
         /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-[a-z0-9]+\.js/,
@@ -519,13 +538,13 @@ describe('static export', () => {
           .map((url) => readFile(join(outputDirectory, url.slice(1)), 'utf8')),
       );
       expect(builderGraph.some((code) => code.includes(workerUrl))).toBe(true);
-      expect(previewHtml).toMatch(/<meta name="robots" content="noindex, nofollow"/);
+      expect(previewHtml).toContain('<meta name="robots" content="noindex"/>');
       expect(previewHtml).not.toContain('rel="canonical"');
       expect(previewHtml).toMatch(
         /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-[a-z0-9]+\.js/,
       );
       const sitemap = await readFile(join(outputDirectory, 'sitemap.xml'), 'utf8');
-      expect(sitemap).toContain('<loc>https://playground.local/theme-builder</loc>');
+      expect(sitemap).toContain('<loc>https://cinder.website/theme-builder</loc>');
       expect(sitemap).not.toContain('/theme-builder/preview');
       // The documentation landing page loads none of the builder's bundles.
       expect(indexHtml).not.toContain('theme-builder-bundle');

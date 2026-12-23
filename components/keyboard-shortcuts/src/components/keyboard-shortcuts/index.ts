@@ -1,4 +1,3 @@
-import './keyboard-shortcuts.css';
 import KeyboardShortcuts from './keyboard-shortcuts.svelte';
 
 export default KeyboardShortcuts;

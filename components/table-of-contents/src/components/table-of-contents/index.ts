@@ -1,4 +1,3 @@
-import './table-of-contents.css';
 import TableOfContents from './table-of-contents.svelte';
 
 export default TableOfContents;

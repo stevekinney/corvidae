@@ -265,7 +265,7 @@
     padding: var(--cinder-space-3);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
-    color: var(--cinder-text-secondary);
+    color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
 

@@ -30,15 +30,11 @@ async function listed(page: Page, rows: number): Promise<void> {
   const list = page.locator('main li[data-schedule]');
   await expect(list).toHaveCount(rows);
   // The workflow that can't load names its agent from its last saved version, and says a provider is
-  // missing once the agent's model is read; both come after the list. A desktop row says the agent
-  // on line two and a phone's third line says the provider, so each is read where it is said.
+  // missing once the agent's model is read; both come after the list.
   const refund = list.filter({ hasText: 'Weekly refund audit' });
-  const phone = (page.viewportSize()?.width ?? 1280) < 640;
-  await expect(
-    phone
-      ? refund.getByTestId('schedule-line-three')
-      : refund.locator('.cinder-stacked-list-item__meta'),
-  ).toContainText(phone ? 'provider' : 'Tool runner');
+  await expect(refund.locator('.ib-schedule-reason').filter({ hasText: 'provider' })).toHaveCount(
+    1,
+  );
 }
 
 for (const width of WIDTHS) {
@@ -71,11 +67,10 @@ for (const width of WIDTHS) {
     const words = main.locator('li[data-schedule]');
     await expect(words.nth(0)).toHaveAttribute('data-status-word', 'Missed runs');
     await expect(words.nth(0).locator('.cinder-status-dot__qualifier')).toHaveText('4');
-    // A desktop row of a schedule that will not start says so as its status; a phone keeps Active.
-    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute(
-      'data-status-word',
-      phone ? 'Active' : 'Needs attention',
-    );
+    // An active schedule that will not start names its blocking state on both layouts.
+    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute('data-status-word', 'Needs attention');
+    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute('data-status-key', 'active');
+    await expect(words.nth(phone ? 3 : 1).locator('[data-cinder-status="warning"]')).toBeVisible();
     await expect(words.nth(phone ? 1 : 3)).toHaveAttribute('data-status-word', 'Paused');
 
     const refund = words.nth(phone ? 3 : 1);
@@ -87,33 +82,45 @@ for (const width of WIDTHS) {
       // it is cut and it never starts with the word "Workflow".
       await expect(releaseMetadata).toHaveCSS('white-space', 'normal');
       await expect(releaseMetadata).not.toContainText('Workflow,');
-      expect(await release.getAttribute('title')).toContain('Active Release notes');
+      expect(await release.getAttribute('title')).toContain('Release notes');
     } else {
       await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
       await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
       await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
-      const visibleMetadata = await releaseMetadata.innerText();
-      expect(await release.getAttribute('title')).toBe(`Release notes digest\n${visibleMetadata}`);
+      // The cadence, what runs and the last run each start or end at one edge down the list.
+      const columns = await main.locator('.ib-schedule-columns').evaluateAll((rows) =>
+        rows.map((row) => {
+          const [cadence, runs, last] = [...row.children].map((cell) =>
+            cell.getBoundingClientRect(),
+          );
+          return [cadence?.left, runs?.left, last?.right].map((edge) => Math.round(edge ?? -1));
+        }),
+      );
+      expect(columns).toHaveLength(4);
+      expect(new Set(columns.map(String)).size).toBe(1);
     }
     if (width >= 640) {
-      // The problem is said once, on line two; the time says only when the run is due.
+      // Both problems are on a line of their own; the time says only when the run is due.
       await expect(refund.getByTestId('schedule-next')).toHaveText(/^Due /);
       await expect(refund.getByTestId('schedule-next')).not.toContainText('won’t start');
-      await expect(refund).not.toContainText('provider');
+      await expect(refund.locator('.ib-schedule-reason')).toHaveText([
+        'Order refund can’t load.',
+        'Won’t run until a provider is connected.',
+      ]);
     } else {
-      // A phone says each fact on a line of its own: the cadence, the workflow, then the provider.
+      // A phone puts the cadence beside the status, then each reason on a line of its own.
       const facts = refund.getByTestId('schedule-line-three').locator('.ib-schedule-fact');
-      await expect(facts.filter({ hasText: /^Mondays at/ })).toHaveCount(1);
+      await expect(refund.locator('.cinder-stacked-list-item__meta')).toHaveText(/^\s*Mondays at/);
       await expect(facts.filter({ hasText: 'Order refund can’t load' })).toHaveCount(1);
       await expect(
-        facts.filter({ hasText: 'won’t run until a provider is connected' }),
+        facts.filter({ hasText: 'Won’t run until a provider is connected' }),
       ).toHaveCount(1);
       // Rows are at least 44px tall.
       for (const row of await words.all()) {
         const box = await row.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
-      // The next run leads the third line and is never broken ("Next Fri Nov / 6, 11:00 AM",
+      // The next run is a line of its own and is never broken ("Next Fri Nov / 6, 11:00 AM",
       // COR-2181); a title keeps line one to itself, so it is never squeezed into two lines.
       for (const next of await main.getByTestId('schedule-next').all()) {
         const { lines } = await textLines(next);
@@ -125,6 +132,12 @@ for (const width of WIDTHS) {
       }
     }
     await captureForDesignReview(page, { route: '/schedules', state: 'ready', source: SOURCE });
+    if (!phone) {
+      await main.getByRole('radio', { name: /^Active\s*,\s*3$/ }).click();
+      await expect(
+        main.locator('li[data-schedule]').filter({ hasText: 'Weekly refund audit' }),
+      ).toHaveCount(1);
+    }
   });
 }
 
@@ -142,13 +155,12 @@ test('the schedule list uses the content width at 1920 pixels and keeps its 1280
       const outlet = section.closest('main');
       if (outlet === null) throw new Error('the schedule outlet is drawn');
       const outletStyle = getComputedStyle(outlet);
-      const outletBox = outlet.getBoundingClientRect();
       return {
         width: section.getBoundingClientRect().width,
         maxInlineSize: getComputedStyle(section).maxInlineSize,
         contentWidth: contentWidth * parseFloat(rootStyle.fontSize),
         available:
-          outletBox.width -
+          outlet.clientWidth -
           parseFloat(outletStyle.paddingInlineStart) -
           parseFloat(outletStyle.paddingInlineEnd),
       };
@@ -343,8 +355,6 @@ for (const width of WIDTHS) {
     const cleanup = main.locator('li[data-schedule]', { hasText: 'Weekly cleanup' });
     await expect(cleanup).toHaveAttribute('data-status-word', 'Can’t find workflow');
     await expect(cleanup).toContainText('weekly-cleanup was deleted');
-    // A desktop row sets the identifier small and monospaced; a phone says it on its third line.
-    if (width >= 640) await expect(cleanup.locator('code')).toHaveText('weekly-cleanup');
     if (width >= 640) await expect(cleanup).toContainText('No next run');
     else await expect(cleanup).not.toContainText('—');
     // The dot and the word are red, because it can't run at all.

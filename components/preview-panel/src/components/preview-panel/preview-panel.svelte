@@ -7,6 +7,7 @@
   import StatusDot from '@lostgradient/status-dot/components/status-dot/status-dot.svelte';
   import type { StatusDotStatus } from '@lostgradient/status-dot/components/status-dot/status-dot.types.ts';
   import type { PreviewPanelProps, PreviewPanelStatus } from './preview-panel.types.ts';
+  import './preview-panel.css';
 
   // The status is drawn as a dot and a word, so it is never colour alone and never bare lowercase.
   const STATUS_DOTS: Record<PreviewPanelStatus, { status: StatusDotStatus; label: string }> = {

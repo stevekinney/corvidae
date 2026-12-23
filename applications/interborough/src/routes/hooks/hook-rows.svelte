@@ -4,7 +4,8 @@
    * a status word beside the hook's name and the time of its last delivery on line one, and the hook
    * as a sentence on line two ("When a run fails, send a webhook to events.pagerduty.com"), with an
    * On switch at the far right. A hook that is off leads with Off and says no time, and moves its
-   * last delivery to line two, so the status column never reads it as healthy. A hook whose last
+   * last delivery to line two, so the status column never reads it as healthy. A phone says the time
+   * beside the word it belongs to ("Delivered Oct 30"). A webhook's address is said by its host alone. A hook whose last
    * delivery failed comes first, so what needs looking at is at the top. The whole row is the link to
    * the hook's own page, where its deliveries are.
    *
@@ -26,12 +27,14 @@
   import { STALE_COPY } from '~/src/application/copy/views.ts';
   import { showFault } from '~/src/application/toast-host.svelte';
   import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { updateHook, type ListedHook } from '~/src/lib/bureau-hooks.ts';
   import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
   import { getPlugins } from '~/src/lib/host-plugins.ts';
   import { hookPath } from '~/src/lib/identifier-paths.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
@@ -135,7 +138,7 @@
   <DataList
     items={[...ordered]}
     key={(hook) => hook.id}
-    statusColumn
+    statusColumn={ordered.some((hook) => hook.enabled)}
     trailingAlign="line"
     aria-label={HOOKS_COPY.rowsLabel}
   >
@@ -144,42 +147,47 @@
       {@const word = standing.word}
       {@const withdrawn = hook.declaredBy?.withdrawn === true}
       {@const delivered = hookTime(hook, now)}
-      {@const text = hookRowText(hook, now, false, titleOf)}
-      {@const whole = hookRowText(hook, now, true, titleOf)}
+      {@const text = hookRowText(hook, now, 'host', titleOf)}
+      {@const whole = hookRowText(hook, now, 'full', titleOf)}
+      <!-- A hook that is off says Off once, on its switch, so it passes no status; the last delivery
+           stays on line two. -->
+      {#snippet standingStatus()}
+        {#if word !== undefined}
+          <StatusDot
+            {word}
+            {...phoneViewport.current && delivered !== undefined ? { qualifier: delivered } : {}}
+            size="sm"
+            data-status-word={word}
+          />
+        {:else}
+          <StatusDot status="pending" label={HOOKS_COPY.row.noDelivery} size="sm" />
+        {/if}
+      {/snippet}
       <StackedListItem
         href={router.href(hookPath(hook.id))}
+        {...hook.enabled ? { status: standingStatus } : {}}
         tooltip={whole.title}
         {...hook.declaredBy === null ? {} : { badge: pluginBadge }}
-        {...delivered === undefined ? {} : { time: delivered }}
-        compactTimeBeforeTitle
+        {...delivered === undefined || phoneViewport.current ? {} : { time: delivered }}
         metaLines={1}
-        metaTooltip={whole.line}
+        metaTooltip={whole.facts.join('\n')}
         wrapMeta
         data-hook={hook.id}
         data-enabled={hook.enabled ? 'true' : 'false'}
       >
-        {#snippet status()}
-          <!-- A hook that is off says Off once, on its switch: the status column is left empty, and the
-               last delivery stays on line two. -->
-          {#if !hook.enabled}
-            {null}
-          {:else if word !== undefined}
-            <StatusDot {word} size="sm" data-status-word={word} />
-          {:else}
-            <StatusDot status="pending" label={HOOKS_COPY.row.noDelivery} size="sm" />
-          {/if}
-        {/snippet}
         {#snippet title()}{text.title}{/snippet}
         {#snippet meta()}
-          {#if text.line !== ''}
+          {#if text.facts.length > 0}
             <span class="ib-hooks__line">
               {#if showEventCodes}
                 {#each keyedByOccurrence(hook.events, (event) => event) as { key, item: event }, index (key)}
                   {#if index > 0},
                   {/if}<code class="ib-hooks__event">{event}</code>
                 {/each}{hook.events.length > 0 ? ': ' : ''}
-              {/if}<!-- An address breaks only after its separators, never inside a word. -->{#each text.line.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr
-                />{/each}
+              {/if}{#snippet fact(words: string)}
+                <!-- An address breaks only after its separators, never inside a word. -->
+                {#each words.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr />{/each}
+              {/snippet}<RowFacts facts={text.facts} {fact} prose />
             </span>
           {/if}
         {/snippet}
@@ -189,7 +197,7 @@
               {...{ 'data-changes': true }}
               id={`hook-${hook.id}-on`}
               label={hook.enabled ? HOOKS_COPY.row.on : HOOKS_COPY.row.off}
-              nameDetail={hookRowSentence(hook, false, titleOf)}
+              nameDetail={hookRowSentence(hook, 'host', titleOf)}
               mutating
               checked={hook.enabled}
               disabled={switching.isPending || withdrawn}
@@ -232,6 +240,7 @@
 
   /* A long sentence (a webhook's address) ends at the second line with an ellipsis; an unbroken value wraps anywhere. */
   .ib-hooks__line {
+    --ib-later-fact-display: inline-block;
     display: -webkit-box;
     overflow: hidden;
     overflow-wrap: anywhere;

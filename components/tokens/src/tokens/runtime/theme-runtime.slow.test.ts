@@ -14,6 +14,7 @@ import {
   tokensBaseCssPath,
 } from '../../../scripts/tokens/generator-configuration.ts';
 import { buildResolvedContexts } from '../../../scripts/tokens/resolved-contexts.ts';
+import { selectThemeArm } from '../../../scripts/tokens/theme-arms.ts';
 import { cinderSource } from '../../styles/cinder-source.test-support.ts';
 import { TOKEN_REGISTRY } from '../registry.generated.ts';
 import { AUTHORING_CATALOGUE } from './authoring-catalogue.generated.ts';
@@ -77,7 +78,11 @@ function expectOk(result: ThemeEvaluation) {
   return result;
 }
 
-/** Runtime properties and the CSS cascade must agree on every public property of a context. */
+/**
+ * Runtime properties and the CSS cascade must agree on every public property of a context. The
+ * runtime writes a theme's own value where the stylesheet writes both as a `light-dark()`, so both
+ * sides are read under the context's theme.
+ */
 async function expectRuntimeMatchesCss(
   result: Extract<ThemeEvaluation, { ok: true }>,
   css: string,
@@ -90,6 +95,9 @@ async function expectRuntimeMatchesCss(
     const runtime = await normalizeCssValues(
       new Map(Object.entries(result.properties[context.id]!)),
     );
+    const arm = context.theme === 'dark' ? 'dark' : 'light';
+    const themed = (value: string | undefined) =>
+      value === undefined ? undefined : selectThemeArm(value, arm);
     for (const [property, value] of runtime) {
       const componentDefault = componentDefaults.get(property);
       if (componentDefault !== undefined) {
@@ -97,7 +105,9 @@ async function expectRuntimeMatchesCss(
           false,
         );
       }
-      expect(componentDefault ?? cascaded.get(property), `${context.id} ${property}`).toBe(value);
+      expect(themed(componentDefault ?? cascaded.get(property)), `${context.id} ${property}`).toBe(
+        themed(value),
+      );
       compared++;
     }
   }

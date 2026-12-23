@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { dirname, join } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { run } from './check-playwright-collection.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
 const roots: string[] = [];
@@ -81,6 +82,31 @@ test('stale', () => { void fixtureRoute; });
 });
 const staleRun = await guard(stale);
 
+const other = 'components/other/browser';
+const empty = layout({
+  ...files,
+  [`${other}/playwright.config.ts`]: files[`${browser}/playwright.config.ts`],
+  [`${other}/harness.ts`]: files[`${browser}/harness.ts`],
+  [`${other}/tests/other.playwright.ts`]: `export {};
+`,
+});
+const emptyRun = await guard(empty);
+
+// A long listing from a process that ends with `process.exit`, as Playwright does. The child also
+// says whether each stream is a file, because a pipe only loses the end when its reader is late.
+const longListing = run(
+  [
+    process.execPath,
+    '-e',
+    `const { fstatSync } = require('node:fs');
+     for (let line = 0; line < 3000; line++) process.stdout.write('x'.repeat(70) + '\\n');
+     process.stdout.write('Total: 3000 tests in 1 file\\n');
+     process.stderr.write('files: ' + fstatSync(1).isFile() + ' ' + fstatSync(2).isFile() + '\\n');
+     process.exit(3);`,
+  ],
+  repositoryRoot,
+);
+
 afterAll(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
@@ -88,14 +114,29 @@ afterAll(() => {
 describe('check-playwright-collection', () => {
   test('prepares a package suite whose manifest is missing, then lists it', () => {
     expect(manifestBefore).toBe(false);
-    expect(freshRun.output).toContain(`${browser}/playwright.config.ts: Total: 1 test in 1 file`);
+    expect(freshRun.output).toContain('OK (1 configurations). Total: 1 test in 1 file');
     expect(freshRun.exitCode).toBe(0);
     expect(manifestAfter).toBe(true);
+  });
+
+  test('keeps the last line of a long listing from a process that exits at once', () => {
+    // Only the end is compared, so a failure does not print the whole listing.
+    const end = longListing.output.slice(-100);
+    expect(end).toContain('Total: 3000 tests in 1 file');
+    expect(longListing.output.length).toBeGreaterThan(200_000);
+    expect(end).toContain('files: true true');
+    expect(longListing.exitCode).toBe(3);
   });
 
   test('fails a spec that imports a module that is not there', () => {
     expect(staleRun.output).toContain('does not load every spec');
     expect(staleRun.output).toContain('./overlay-fixture.ts');
     expect(staleRun.exitCode).toBe(1);
+  });
+
+  test('fails a configuration that collects no test while another one does', () => {
+    expect(emptyRun.output).toContain(`${other}/playwright.config.ts collects no test`);
+    expect(emptyRun.output).not.toContain(`${browser}/playwright.config.ts collects no test`);
+    expect(emptyRun.exitCode).toBe(1);
   });
 });

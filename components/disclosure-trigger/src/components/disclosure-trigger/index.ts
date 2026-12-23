@@ -1,4 +1,3 @@
-import './disclosure-trigger.css';
 import DisclosureTrigger from './disclosure-trigger.svelte';
 
 export default DisclosureTrigger;

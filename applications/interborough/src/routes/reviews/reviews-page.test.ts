@@ -243,12 +243,12 @@ describe('the reviews page', () => {
     expect(rows(container)).toHaveLength(0);
   });
 
-  test('keeps an irreversible approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
+  test('keeps an irreversible approval consequence after its two core lines (rows 07c, 07f)', async () => {
     const { container } = open({ reviews: [APPROVAL] });
     await waitFor(() => expect(rows(container).length).toBe(1));
     const risk = container.querySelector('[data-testid="review-row-risk"]');
 
-    expect(risk?.textContent).toBe(`, ${REVIEWS_COPY.cantBeUndone}`);
+    expect(risk?.textContent).toBe(REVIEWS_COPY.cantBeUndone);
     // The separate meta line cannot be cut short with the agent or timestamp.
     expect(risk?.closest('.cinder-selectable-row__meta')).not.toBeNull();
     expect(risk?.closest('.ib-review-row__kind')).toBeNull();
@@ -1279,6 +1279,13 @@ describe('answering a Bureau question', () => {
     const disclosure = await findByTestId('review-said');
     expect(disclosure.textContent).toContain('said');
     expect(disclosure.textContent).toContain('I found two release branches');
+    const trigger = disclosure.querySelector('button');
+    if (!trigger) throw new Error('Missing context disclosure');
+    await fireEvent.click(trigger);
+    await waitFor(() => expect(disclosure.textContent).toContain(said));
+    expect(disclosure.textContent?.split('I found two release branches')).toHaveLength(2);
+    await fireEvent.click(trigger);
+    expect(trigger.textContent).toContain('I found two release branches');
     // The question itself is still the pane's heading, not repeated in the disclosure.
     expect(disclosure.textContent?.includes(CHOICES.prompt ?? '')).toBe(false);
   });

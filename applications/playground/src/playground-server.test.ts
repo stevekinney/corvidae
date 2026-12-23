@@ -214,7 +214,7 @@ describe('/ and the live-reload stream', () => {
 });
 
 describe('/', () => {
-  it('returns README-backed landing shell HTML', async () => {
+  it('returns the landing page with its categorized sidebar and a preview of each look', async () => {
     const response = await handleRequest(req('/'));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toStartWith('text/html');
@@ -223,10 +223,60 @@ describe('/', () => {
     expect(html).toContain('id="shell-root"');
     expect(html).toContain('id="velveteen-data"');
     expect(html).toContain('data-velveteen-start');
-    expect(html).toContain('Components for product interfaces.');
-    expect(html).toContain('href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"');
-    expect(html).toContain('readmeHtml');
+    expect(html).toContain('Components for product interfaces');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('dx-nav__heading');
+    expect(html).toContain('data-look="lost-gradient"');
+    expect(html).toContain('href="/guide"');
+    expect(html).toContain('href="/mcp-server"');
     expect(html).not.toContain('http-equiv="refresh"');
+  });
+});
+
+describe('/guide', () => {
+  it('returns the README in the documentation frame under one heading', async () => {
+    const response = await handleRequest(req('/guide'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<title>Guide');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"');
+    expect(html).toContain('dx-nav__heading');
+  });
+});
+
+describe('/mcp-server', () => {
+  it('returns the setup page under one heading, with a copy button on every sample', async () => {
+    const response = await handleRequest(req('/mcp-server'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<title>MCP server');
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    const samples = html.match(/data-readme-code-block/g) ?? [];
+    expect(samples.length).toBeGreaterThan(0);
+    expect(html.match(/aria-label="Copy code"/g)).toHaveLength(samples.length);
+  });
+
+  it('is linked from the navigation, which marks it current on this page only', async () => {
+    const linkOn = async (path: string) => {
+      const response = await handleRequest(req(path));
+      const html = await response.text();
+      return html.match(/<a\b[^>]*dx-nav__action[^>]*href="\/mcp-server"[^>]*>/)?.[0];
+    };
+    expect(await linkOn('/mcp-server')).toContain('aria-current="page"');
+    const onGuide = await linkOn('/guide');
+    expect(onGuide).toBeDefined();
+    expect(onGuide).not.toContain('aria-current');
+  });
+});
+
+describe('/fonts/schibsted-grotesk.woff2', () => {
+  it('serves the typeface the wordmark and titles use', async () => {
+    const response = await handleRequest(req('/fonts/schibsted-grotesk.woff2'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('font/woff2');
+    const bytes = await response.bytes();
+    expect(new TextDecoder().decode(bytes.slice(0, 4))).toBe('wOF2');
   });
 });
 
@@ -491,6 +541,15 @@ describe('/page/:name', () => {
     const html = await response.text();
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('id="app"');
+  });
+
+  it('groups the sidebar by category and marks the current component', async () => {
+    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
+    const html = await response.text();
+    expect(html).toMatch(/<span class="dx-nav__heading[^>]*>[A-Z]/);
+    expect(html).toMatch(
+      new RegExp(`<a[^>]*href="/page/${FIXTURE_COMPONENT}"[^>]*aria-current="page"`),
+    );
   });
 
   it('returns 200 HTML for a component of every synthetic source', async () => {

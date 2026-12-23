@@ -38,6 +38,19 @@ const WIDTHS = assertedWidths([1280, 375] as const);
  */
 const CAPTURING = designReviewCaptureDirectory() !== undefined;
 const MENU = WORKFLOW_COPY.page.menu;
+
+test('an unreadable workflow leaves space before its Steps heading on a phone', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openWorkflow(page, `/workflows/${encodeURIComponent(world.workflows.orderRefund)}`, 375);
+  const problem = detail(page).locator('.ib-workflow__overview-problem');
+  const heading = detail(page).getByRole('heading', { name: /^Steps/ });
+  await expect(problem).toBeVisible();
+  await expect(heading).toBeVisible();
+  const boxes = await readBoxes(page, { problem, heading });
+  expect(boxes.heading.y - (boxes.problem.y + boxes.problem.height)).toBeGreaterThanOrEqual(8);
+});
 const DELETE = WORKFLOW_COPY.deleteDialog;
 
 type JsonRecord = Record<string, unknown>;
@@ -98,7 +111,7 @@ async function openWorkflow(page: Page, path: string, width: number): Promise<vo
   ).toBeAttached();
 }
 
-/** Presses the start-side edge of DisclosureTrigger's invisible pointer target. */
+/** Presses just inside the top edge of DisclosureTrigger's pointer target, 24px tall or 44px on touch. */
 async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<void> {
   await trigger.scrollIntoViewIfNeeded();
   const point = await trigger.evaluate((element) => {
@@ -107,11 +120,9 @@ async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<
     return {
       coarse,
       x: box.right - 1,
-      y: box.top - (coarse ? 20 : 4),
-      height: box.height,
+      y: box.top + box.height / 2 - Math.max(box.height, coarse ? 44 : 24) / 2 + 1,
     };
   });
-  expect(point.height).toBeLessThan(point.coarse ? 44 : 24);
   if (point.coarse) await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);
 }
@@ -378,7 +389,7 @@ for (const width of WIDTHS) {
         await expect(line).toContainText('Waiting for the signal');
         await expect(line.locator('code', { hasText: 'notes-approved' })).toBeVisible();
         const runs = detail(page).getByTestId('workflow-recent-runs');
-        await expect(runs).toContainText('Workflow, You, waiting for the signal notes-approved');
+        await expect(runs).toContainText('Workflow You waiting for the signal notes-approved');
         await expect(runs).toContainText('step 4 of 4');
         await expect(runs).toContainText('Waiting');
         await captureForDesignReview(page, {

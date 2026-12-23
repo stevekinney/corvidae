@@ -160,6 +160,12 @@ import {
 import type { SkillCatalogChange } from '@lostgradient/bureau/skills';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import {
+  chatgptEligibility,
+  createCredentialEligibilityStore,
+  installationEnvironment,
+  workloadOfRun,
+} from '@lostgradient/host-eligibility';
+import {
   type GenerateFunction,
   type RuntimeClock,
   type RuntimeServices,
@@ -199,14 +205,12 @@ import {
 } from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
-import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
   createChatgptPlan,
   type ChatgptPlan,
   type ChatgptPlanOptions,
 } from './chatgpt-plan.ts';
-import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import { codexRoutes } from './codex-routes.ts';
 import {
@@ -215,6 +219,7 @@ import {
   serveComposedJsonRpc,
 } from './composed-json-rpc.ts';
 import { createConfigurationQueue, type ConfigurationQueue } from './configuration-queue.ts';
+import { createHostConnections } from './connection-host.ts';
 import { createDevReload, DEV_RELOAD_ROUTE, type DevReload } from './dev-reload.ts';
 import {
   createLocalAuthentication,
@@ -239,11 +244,6 @@ import {
 import { createHomeCredentials, PLAN_CONNECTION_SOURCE } from './home-credentials.ts';
 import { hookOptionsFor } from './hook-options.ts';
 import { buildDiagnostics, providerDiagnostics, type HostDiagnostics } from './host-diagnostics.ts';
-import {
-  createCredentialEligibilityStore,
-  installationEnvironment,
-  workloadOfRun,
-} from './host-eligibility.ts';
 import { createHostEvents } from './host-events.ts';
 import { HOST_STATUS_ROUTE, type HostStatus } from './host-status.ts';
 import { hostStorageReport, hostStorageSummary } from './host-storage.ts';
@@ -1111,6 +1111,18 @@ function bureauAuthenticationOptions(
   };
 }
 
+/** The operations the host adds to the Bureau's: the connections', and an embedder's reviewed ones. */
+function contributedOperations(
+  connections: NonNullable<BureauHandlerOptions['operations']>,
+  reviewed: HostOptions['reviewedOperations'],
+): Pick<BureauHandlerOptions, 'operations' | 'reviewEffects'> {
+  if (reviewed === undefined) return { operations: connections };
+  return {
+    operations: [...connections, ...reviewed.operations],
+    reviewEffects: reviewed.reviewEffects,
+  };
+}
+
 async function attachReviewedWorker(
   held: Held,
   reviewed: HostOptions['reviewedOperations'],
@@ -1416,7 +1428,25 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...PLAN_CONNECTION_SOURCE,
       id: credentials.registry.idOf(PLAN_CONNECTION_SOURCE),
     };
-    const chatgptPlan = createChatgptPlan({
+    // Who may list, manage and use a connection (COR-3235): the plan's dispatch and the routes ask it.
+    const connectionGate = createHostConnections({
+      credentials,
+      workspaceId: bungalow.workspaceId,
+      shared: options.workspaceAuthentication !== undefined,
+      directory: () =>
+        hostWorkspaceWithA2a(bungalow.workspaceId, options.workspaceAuthentication?.workspace),
+      runOwner: async (runId) => {
+        const task = await held.bureau?.tasks.get(runId);
+        return task?.owner;
+      },
+      contributorsOf: async (runId) =>
+        (await held.bureau?.contributorsOf(runId)) ?? { known: false },
+      contributorsOfContext: async (runId) =>
+        (await held.bureau?.contributorsOfContext(runId)) ?? { known: false },
+      plan: () => chatgptPlan,
+    });
+    const chatgptPlan: ChatgptPlan = createChatgptPlan({
+      ...connectionGate.planOptions,
       available: localCredentialStorage,
       store: chatgptStore,
       removeSupersededRecords: () => credentials.removeSupersededRecords(),
@@ -1468,7 +1498,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     };
     const codex = createCodexHost({
       home: localDatabaseHome(bungalow.database, databaseKinds),
-      plan: chatgptPlan,
+      plan: connectionGate.codexPlan(),
       enabled: () =>
         options.plugins === undefined && held.plugins?.settings()['codex']?.enabled !== false,
       readOpenAIKey: () => workspaceSecrets.read('openai-api-key'),
@@ -1913,11 +1943,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...(options.storageSizeReportIntervalMilliseconds === undefined
         ? {}
         : { storageSizeReportIntervalMs: options.storageSizeReportIntervalMilliseconds }),
+      hiddenModelsOfOwner: connectionGate.hiddenModelsOfOwner,
+      // One person's home has no one else's words to keep out of a recall.
+      isWorkspaceShared: () => options.workspaceAuthentication !== undefined,
       // Needs attention (COR-2009): no model provider connected is the host's to see, and so is a
       // plugin the host skipped before the Bureau composed the rest.
-      attention: async () => [
+      attention: async (hides) => [
         ...(await providerAttention({
-          rows: () => providers.current().rows,
+          rows: () => providers.current().rows.filter((row) => hides?.(row) !== true),
           auditTrail: () => held.bureau?.internals.auditTrail,
         })),
         ...pluginAttention(await pluginManager.snapshot(), pluginsLoadedAt),
@@ -2215,8 +2248,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ...providerRoutes(
         {
           ...providers,
+          // The plan's provider and rows, only for who may use the plan (COR-3235).
+          snapshot: (request: Request) =>
+            providers
+              .snapshot()
+              .then((snapshot) => connectionGate.providersSeenBy(request, snapshot, authority)),
           reload: async () => {
-            await chatgptPlan.refresh();
+            // In a workspace with members the plan is one of them's: another's reload reads none
+            // of it. Its list is read again at a sign-in and at a start.
+            if (options.workspaceAuthentication === undefined) await chatgptPlan.refresh();
             return providers.reload();
           },
         },
@@ -2224,14 +2264,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         authority,
         log,
       ),
-      ...chatgptRoutes(
-        {
-          ...chatgptPlan,
-          signOut: () => codex.disconnectPlan(() => chatgptPlan.signOut()),
-        },
-        refuseSettingsWrites,
+      ...connectionGate.routes({
+        authority,
+        signOut: () => codex.disconnectPlan(() => chatgptPlan.signOut()),
+        disconnectProvider: (provider, context) => providers.disconnect(provider, context),
+        refuse,
+        refuseWrites: refuseSettingsWrites,
         log,
-      ),
+      }),
       ...codexRoutes(codex, refuseSettingsWrites, log),
       ...pluginRoutes(pluginManager, refuseSettingsWrites, authority, log),
       // The nightly clean-up's standing, and "Clean up now" (COR-2009).
@@ -2453,12 +2493,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     });
     bureauHandler = createBureauHandler(bureau, {
       workspace,
-      ...(options.reviewedOperations === undefined
-        ? {}
-        : {
-            operations: options.reviewedOperations.operations,
-            reviewEffects: options.reviewedOperations.reviewEffects,
-          }),
+      hiddenModels: connectionGate.hiddenModels,
+      ...contributedOperations(connectionGate.operations(), options.reviewedOperations),
       // The local caller, unless the request carries a credential. With an A2A key configured
       // (COR-1904), a credential is checked against it, and A2A's JSON-RPC routes require one.
       ...bureauAuthenticationOptions(

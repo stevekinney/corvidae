@@ -263,12 +263,15 @@ describe('the page', () => {
       row.querySelector('.cinder-stacked-list-item__meta')?.textContent?.trim(),
     );
     expect(lineTwo).toEqual([
-      'Goal check, Tool runner, version 3',
-      'Scorer, Assistant, score 0.82, version 2',
-      'Tripwire, Tool runner',
-      'Session, Tool runner',
+      'Goal check Tool runner',
+      'Scorer Assistant score 0.82',
+      'Tripwire Tool runner',
+      'Session Tool runner',
       'Guardrail',
     ]);
+    // Nearly every row would repeat its version, so the row's tooltip says it and the line does not.
+    const scored = view.container.querySelector('[data-check-kind="scorer.recorded"]');
+    expect(scored?.getAttribute('title')).toMatch(/\nscore 0\.82\nversion.2$/);
   });
 
   test('groups the rows under day bands, newest first, once each (C2-07)', async () => {

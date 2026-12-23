@@ -1,4 +1,3 @@
-import './tool-picker.css';
 import ToolPicker from './tool-picker.svelte';
 
 export default ToolPicker;

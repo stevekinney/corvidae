@@ -26,6 +26,8 @@
     lineToneClass,
   } from './code-block-lines.ts';
   import type { CodeBlockAnnotation, CodeBlockProps } from './code-block.types.ts';
+  import '@lostgradient/foundation/components/_scroll-fade.css';
+  import './code-block.css';
 
   let {
     code,
@@ -196,7 +198,7 @@
      text. -->
 {#snippet broken(
   text: string,
-)}{#each splitWords(text) as run, runIndex (runIndex)}{#if run.pieces.length > 1}<span
+)}{#each splitWords(text) as run, runIndex (runIndex)}{#if run.boxed}<span
         class="cinder-code-block__word"
         >{#each run.pieces as piece, index (index)}{piece}{#if index < run.pieces.length - 1}<wbr
             />{/if}{/each}</span

@@ -32,7 +32,7 @@ const SOURCE = 'health-storage.spec.ts';
 // The pane's line: the day is a word for today and yesterday, and the date for any other. The
 // browser's clock is the sample world's in a capture and the real one otherwise.
 const UPDATED_SUMMARY =
-  /^Chat sessions, [\d.]+ (B|KB), updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
+  /^Chat sessions, [\d.]+\u00a0(B|KB), updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
 const WHEN = /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s(AM|PM)$/;
 
 /** The first rows of the table, as the key, the group, the size and the time each one says. */
@@ -86,7 +86,7 @@ async function expectCompletePhoneRow(row: Locator, width: number): Promise<void
   expect(measured.cells.map((cell) => cell.text)).toEqual([
     '2026-11-01T22:12:31Z',
     'Audit log',
-    '210 B',
+    '210\u00a0B',
     'Sun Nov 1, 4:12\u00a0PM',
   ]);
   expect(measured.width).toBeGreaterThan(0);
@@ -395,7 +395,7 @@ test.describe('Health › Storage on the sample world', () => {
     for (const [key, groupName, size, updated] of rows) {
       expect(key).toMatch(/^\S+$/);
       expect(groupName).not.toBe('');
-      expect(size).toMatch(/^\d[\d.]* (B|KB|MB)$/);
+      expect(size).toMatch(/^\d[\d.]*\u00a0(B|KB|MB)$/);
       expect(updated).toMatch(WHEN);
     }
     const summary = main.locator('tr[data-cinder-row-id="agent-session:summary-index"]');
@@ -640,6 +640,15 @@ test.describe('Health › Storage on the sample world', () => {
       source: SOURCE,
     });
     await checkA11y('health storage details popover');
+    // Opening moves focus to the panel's first control, whose tooltip then shows. Escape closes one
+    // layer at a time: the tooltip, then the panel.
+    const copyLocation = location.getByRole('button', { name: 'Copy location', exact: true });
+    await expect(copyLocation).toBeFocused();
+    const copyTooltip = page.getByRole('tooltip').filter({ hasText: 'Copy location' });
+    await expect(copyTooltip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(copyTooltip).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
@@ -885,7 +894,7 @@ const BANNER = 'app:welcome-banner';
 // 96 bytes, which the board's pane header says (row 80w): the text is padded with spaces, which JSON ignores.
 const BANNER_VALUE = '{"dismissed":true,"dismissedOn":"2026-11-01T22:12:00Z"}'.padEnd(96, ' ');
 const BANNER_SUMMARY =
-  /^App data and memory, \d+ B, updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
+  /^App data and memory, \d+\u00a0B, updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
 
 /** The address of one key's value, which the pane reads when a row is opened. */
 const valueAddress = (key: string): string => `/v1/storage/${encodeURIComponent(key)}`;
@@ -935,8 +944,13 @@ test.describe('Health › Storage writes and states', () => {
     await request.put(valueAddress(BANNER), { data: BANNER_VALUE });
   });
 
-  test.afterEach(async ({ request }) => {
-    await request.delete(valueAddress(BANNER));
+  test.afterEach(async ({ page, request }) => {
+    // A save refreshes the selected key. Retire its reader before removing the fixture.
+    try {
+      await page.close();
+    } finally {
+      await request.delete(valueAddress(BANNER));
+    }
   });
 
   /** Opens the banner key's pane. */
@@ -993,7 +1007,7 @@ test.describe('Health › Storage writes and states', () => {
     const dialog = page.getByRole('dialog', { name: 'Delete this key?' });
     await expect(dialog).toContainText(`${BANNER} and its`);
     await expect(dialog).toContainText(
-      /\d+ B value are removed from storage\. This can’t be undone\./,
+      /\d+\u00a0B value are removed from storage\. This can’t be undone\./,
     );
     await expect(dialog.getByRole('button', { name: 'Delete key' })).toBeVisible();
     await captureForDesignReview(page, {
@@ -1049,7 +1063,7 @@ test.describe('Health › Storage writes and states', () => {
     expect((alertBox?.y ?? 0) + (alertBox?.height ?? 0)).toBeLessThanOrEqual(editorBox?.y ?? 0);
     await expect(editor).toHaveValue('{\n  "dismissed": false\n}');
     await expect(pane.getByTestId('storage-key-summary')).toHaveText(
-      new RegExp(`^App data and memory, 96 B, ${BANNER}$`),
+      new RegExp(`^App data and memory, 96\u00a0B, ${BANNER}$`),
     );
     // Save value keeps its own label as the retry.
     await expect(pane.getByRole('button', { name: 'Save value' })).toBeEnabled();
@@ -1076,6 +1090,9 @@ test.describe('Health › Storage writes and states', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(pane.getByTestId('storage-save-failed')).toHaveCount(0);
     await expect(pane.getByRole('textbox', { name: 'Value' })).toHaveCount(0);
+    const saved = pane.getByRole('group', { name: 'Value' });
+    await expect(saved.getByText('Dismissed', { exact: true })).toBeVisible();
+    await expect(saved.getByText('No', { exact: true })).toBeVisible();
   });
 
   test('the app rewrites the key while it is edited: a warning with three ways on, the draft kept, and nothing overwritten', async ({
@@ -1130,7 +1147,7 @@ test.describe('Health › Storage writes and states', () => {
     await expect(editor).toHaveValue('{\n  "dismissed": false\n}');
     await expect(pane.getByRole('button', { name: 'Save value' })).toHaveCount(0);
     await expect(pane.getByTestId('storage-key-summary')).toHaveText(
-      new RegExp(`^App data and memory, \\d+ B, ${BANNER}$`),
+      new RegExp(`^App data and memory, \\d+\u00a0B, ${BANNER}$`),
     );
     expect(await storedText(request, BANNER)).toBe(theirs);
     await captureForDesignReview(page, {
@@ -1181,7 +1198,7 @@ test.describe('Health › Storage writes and states', () => {
       await expect(pane.getByText(`Value, text, ${size}`)).toBeVisible();
       await expect(pane.getByRole('radio')).toHaveCount(0);
       await expect(pane.getByTestId('storage-text-note')).toHaveText(
-        `Showing the first 64 KB. Copy value copies all ${size}. This value isn’t JSON, so there is no Fields or JSON switch.`,
+        `Showing the first 64\u00a0KB. Copy value copies all ${size}. This value isn’t JSON, so there is no Fields or JSON switch.`,
       );
       await expect(pane.getByRole('button', { name: 'Copy key' })).toBeVisible();
       await expect(pane.getByRole('button', { name: 'Copy value' })).toBeVisible();
@@ -1423,16 +1440,16 @@ test.describe('Health › Storage with the design’s own keys', () => {
     // 80g: the ten rows, each with its group, its size and its time in Central time. The Key
     // column leaves out the prefix the Group column gives (owner, 2026-11-19).
     expect(await firstRows(page, 10)).toEqual([
-      ['summary-index', 'Chat sessions', '1.2 KB', 'Today, 10:44\u00a0AM'],
-      ['415b1fd8…:messages', 'Chat sessions', '310 B', 'Today, 10:42\u00a0AM'],
-      ['preferences', 'App data and memory', '64 B', 'Today, 9:40\u00a0AM'],
-      ['goals', 'App data and memory', '410 B', 'Today, 9:00\u00a0AM'],
-      ['2026-11-02T16:33:08Z', 'Audit log', '220 B', 'Today, 10:33\u00a0AM'],
-      ['seeded-goal', 'Goals', '880 B', 'Today, 9:00\u00a0AM'],
-      ['run-1-12b71b8b…', 'Tasks', '540 B', 'Today, 9:00\u00a0AM'],
-      ['run-1-12b71b8b…', 'Runs', '2.4 KB', 'Today, 9:00\u00a0AM'],
-      ['415b1fd8…:0001', 'Chat steering', '180 B', 'Today, 10:42\u00a0AM'],
-      ['daily-summary', 'Schedules', '360 B', 'Today, 10:40\u00a0AM'],
+      ['summary-index', 'Chat sessions', '1.2\u00a0KB', 'Today, 10:44\u00a0AM'],
+      ['415b1fd8…:messages', 'Chat sessions', '310\u00a0B', 'Today, 10:42\u00a0AM'],
+      ['preferences', 'App data and memory', '64\u00a0B', 'Today, 9:40\u00a0AM'],
+      ['goals', 'App data and memory', '410\u00a0B', 'Today, 9:00\u00a0AM'],
+      ['2026-11-02T16:33:08Z', 'Audit log', '220\u00a0B', 'Today, 10:33\u00a0AM'],
+      ['seeded-goal', 'Goals', '880\u00a0B', 'Today, 9:00\u00a0AM'],
+      ['run-1-12b71b8b…', 'Tasks', '540\u00a0B', 'Today, 9:00\u00a0AM'],
+      ['run-1-12b71b8b…', 'Runs', '2.4\u00a0KB', 'Today, 9:00\u00a0AM'],
+      ['415b1fd8…:0001', 'Chat steering', '180\u00a0B', 'Today, 10:42\u00a0AM'],
+      ['daily-summary', 'Schedules', '360\u00a0B', 'Today, 10:40\u00a0AM'],
     ]);
 
     // The first row is open and tinted, and the pane says what the board's does.
@@ -1441,7 +1458,7 @@ test.describe('Health › Storage with the design’s own keys', () => {
     await expect(first).toHaveAttribute('aria-current', 'true');
     const pane = main.getByTestId('storage-key');
     await expect(pane.getByTestId('storage-key-summary')).toHaveText(
-      'Chat sessions, 1.2 KB, updated today, 10:44\u00a0AM',
+      'Chat sessions, 1.2\u00a0KB, updated today, 10:44\u00a0AM',
     );
     // 80k: Fields is the flat list of label and value the board draws.
     const value = pane.getByRole('group', { name: 'Value' });
@@ -1481,9 +1498,9 @@ test.describe('Health › Storage with the design’s own keys', () => {
     // 80q: the keys, their sizes, and their times in Central time.
     // The Key column leaves out the prefix its Group column gives (owner, 2026-11-19).
     expect(await firstRows(page, 3)).toEqual([
-      ['2026-11-01T22:12:31Z', 'Audit log', '210 B', 'Sun Nov 1, 4:12\u00a0PM'],
-      ['2026-11-02T15:00:02Z', 'Audit log', '224 B', 'Today, 9:00\u00a0AM'],
-      ['2026-11-02T16:33:08Z', 'Audit log', '220 B', 'Today, 10:33\u00a0AM'],
+      ['2026-11-01T22:12:31Z', 'Audit log', '210\u00a0B', 'Sun Nov 1, 4:12\u00a0PM'],
+      ['2026-11-02T15:00:02Z', 'Audit log', '224\u00a0B', 'Today, 9:00\u00a0AM'],
+      ['2026-11-02T16:33:08Z', 'Audit log', '220\u00a0B', 'Today, 10:33\u00a0AM'],
     ]);
     await main.locator('tbody tr[data-cinder-row-id]').nth(1).click();
     await expect(main.locator('tbody tr[aria-current="true"]')).toHaveCount(1);

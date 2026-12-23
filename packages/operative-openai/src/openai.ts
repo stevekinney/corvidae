@@ -15,6 +15,7 @@ import {
   ProviderError,
   resolveCommonParameters,
   ToolCallParseError,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -45,6 +46,8 @@ function customToolCallError(index: number, usage: GenerateResponse['usage']) {
     blockType: 'custom_tool_call',
     partIndex: index,
     usage,
+    // Both paths refuse it only after the finish reason was checked.
+    stopSeen: true,
   });
 }
 
@@ -101,8 +104,9 @@ function assertOpenAIStop(options: {
  * cache fields. To keep `TokenUsage.prompt` meaning "fresh, non-cached input"
  * across providers, cached tokens are subtracted out of `prompt` here.
  * `cacheReadTokens` is only set when the API actually reported the field —
- * never fabricated as `0`. OpenAI has no cache-write counterpart, so
- * `cacheCreationTokens` is always absent for this provider.
+ * never fabricated as `0`. The SDK also types `cache_write_tokens`, which this
+ * adapter does not map, so `cacheCreationTokens` is always absent and any
+ * written tokens stay in `prompt`.
  *
  * `prompt` is clamped at `0`: a malformed or inconsistent response (e.g.
  * `cached_tokens` exceeding `prompt_tokens`, or `prompt_tokens` missing while
@@ -119,6 +123,7 @@ function buildOpenAIUsage(
     prompt: cachedTokens !== undefined ? Math.max(promptTokens - cachedTokens, 0) : promptTokens,
     completion: usage.completion_tokens ?? 0,
     total: usage.total_tokens ?? promptTokens + (usage.completion_tokens ?? 0),
+    ...unstatedCounts(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens),
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }

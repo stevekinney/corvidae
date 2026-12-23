@@ -226,9 +226,8 @@ export const RUN_LOGS_COPY = {
   listLabel: 'Log lines',
   truncated: 'Cut short',
   truncatedTitle: 'The message was longer than the log keeps, so the end of it is missing.',
-  emptyTitle: 'Nothing was logged',
-  emptyDescription:
-    'This run has not logged anything. Lines are kept with the run for a limited time, so an old run may have lost them.',
+  emptyTitle: 'No log lines available',
+  emptyDescription: 'The run may have logged nothing, or its log lines may have expired.',
   dropped: (count: number): string =>
     count === 1
       ? '1 older line was removed to stay within the limit.'
@@ -556,7 +555,8 @@ export const RUN_DETAIL_COPY = {
       runsOn: (version: string): string => `runs on ${version}`,
       runAgain: 'Run again',
       openStep: (at: number): string => `Open step ${String(at)}`,
-      errorDetails: 'Show the error details',
+      errorDetails: 'Error details',
+      copyErrorDetails: 'Copy error details',
       /** The Tries row of the explanation when the history says how long the tries took (row 55b). */
       triesIn: (tries: string, took: string): string => `${tries}, ${took} in all`,
     },
@@ -582,7 +582,7 @@ export const RUN_DETAIL_COPY = {
         : `Interborough tried ${String(tries)} times in ${took}.`,
     /**
      * What Retry from this step does (row 55b): the steps it keeps. The version it runs on is said
-     * once in the block, beside its button (row 14t), and once in the header's caption (row 54z), so
+     * once in the block, beside its button (row 14t), and once under the header's status (row 54z), so
      * the sentence does not say it a third time in the first screen (COR-2489 design round).
      */
     retryKeeps: (at: number): string =>

@@ -38,12 +38,13 @@ import {
   DecisionSchemaRefusedError,
   standardSchemaFromJsonSchema,
 } from '../../decisions/json-schema-standard.ts';
+import type { ModelVisibilityHost } from '../../agent-models.ts';
 import type { BureauDecisions } from '../../decisions/types.ts';
 import { ownerOfPrincipal } from '../owner-predicate.ts';
 import { unaryTransports as transports, unknownKeyPolicy } from './management-schemas.ts';
 
 /** What `bureau.decisions.decide` reads from the handler's `host`. */
-export type BureauDecisionsOperationHost = {
+export type BureauDecisionsOperationHost = ModelVisibilityHost & {
   readonly decisions: Pick<BureauDecisions, 'decide' | 'models'>;
 };
 
@@ -213,8 +214,8 @@ export const decisionsModelsOperation = defineOperation<
   discoverable: true,
   transports,
   unknownKeyPolicy,
-  invoke: async ({ host }) => {
-    const { rows, hostModel } = host.decisions.models();
+  invoke: async ({ host, principal }) => {
+    const { rows, hostModel } = host.decisions.models(await host.hiddenModels(principal));
     return {
       rows: [...rows],
       hostModel: hostModel === null ? null : { name: hostModel.name, kinds: [...hostModel.kinds] },

@@ -92,8 +92,9 @@ describe('filled controls size from the control-height steps', () => {
   test('a coarse pointer makes each of them 44px through the step it reads', async () => {
     const block = coarseBlock();
     const button = await component('button');
+    expect(button).toContain('min-height: var(--_cinder-button-height);');
     for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
-      expect(button).toContain(`min-height: var(--cinder-button-height-${size});`);
+      expect(button).toContain(`--_cinder-button-height: var(--cinder-button-height-${size});`);
       expect(tokens).toContain(
         `--cinder-button-height-${size}: var(--cinder-control-height-${size});`,
       );

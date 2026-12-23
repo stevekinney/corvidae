@@ -1,7 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import './native-select.css';
 /* An option marked `code` draws its label with Text (truncate="middle"). */
-@import '@lostgradient/text/components/text/text.css';
 @layer cinder.components {
   /* ----------------------------------------
  * Listbox presentation: the trigger
@@ -33,6 +31,7 @@
     /* The row is at least as tall as its tallest part, so a prefix or mark taller than the value's
        line (the 200% text case) grows the trigger instead of spilling past this box (UI-223). */
     min-block-size: max-content;
+    line-height: max(1.25rem, 1.25em);
   }
 
   .cinder-select__prefix {
@@ -64,6 +63,7 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: max(1.25rem, 1.25em);
   }
 
   /* Muted words on the same line as a label: an option's suffix or the trigger's triggerSuffix. */

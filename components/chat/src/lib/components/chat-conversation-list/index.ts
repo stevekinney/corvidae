@@ -1,6 +1,4 @@
-import './chat-conversation-list-header.css';
 import ChatConversationListHeader from './chat-conversation-list-header.svelte';
-import './chat-conversation-list.css';
 import ChatConversationList from './chat-conversation-list.svelte';
 
 export default ChatConversationList;

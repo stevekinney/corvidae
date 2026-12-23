@@ -32,7 +32,8 @@ for (const viewport of viewports) {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     for (const [label, path] of [
-      ['home', '/'],
+      ['the guide', '/guide'],
+      ['the MCP server page', '/mcp-server'],
       ['Action Row', '/page/action-row'],
     ] as const) {
       test(`${label} has an unframed canvas with no body inset`, async ({ page }) => {
@@ -73,7 +74,7 @@ for (const viewport of viewports) {
     test('the introduction has readable leading and table headings use a single hairline', async ({
       page,
     }) => {
-      await openDocumentation(page, '/');
+      await openDocumentation(page, '/guide');
       const leading = await page.locator('.dx-hero__lede').evaluate((element) => {
         const style = getComputedStyle(element);
         return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -88,25 +89,25 @@ for (const viewport of viewports) {
       expect(Math.max(...widths)).toBeLessThanOrEqual(1);
     });
 
-    test('home and Action Row share the same outer canvas offsets', async ({ page }) => {
-      await openDocumentation(page, '/');
-      const home = await canvasOffsets(page);
+    test('the guide and Action Row share the same outer canvas offsets', async ({ page }) => {
+      await openDocumentation(page, '/guide');
+      const guide = await canvasOffsets(page);
       await openDocumentation(page, '/page/action-row');
       const component = await canvasOffsets(page);
 
-      expect(component.left).toBe(home.left);
+      expect(component.left).toBe(guide.left);
       // Vertical offsets differ only by hero content above the heading, so the
-      // eyebrow, which opens both heroes, is the shared vertical reference.
-      const eyebrowTop = async () =>
+      // hero itself is the shared vertical reference.
+      const heroTop = async () =>
         page.evaluate(() => {
-          const eyebrow = document.querySelector('.dx-eyebrow');
+          const hero = document.querySelector('.dx-hero');
           const canvas = document.querySelector('.dx');
-          if (eyebrow === null || canvas === null) throw new Error('The hero eyebrow is missing.');
-          return eyebrow.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
+          if (hero === null || canvas === null) throw new Error('The hero is missing.');
+          return hero.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
         });
-      const componentTop = await eyebrowTop();
-      await openDocumentation(page, '/');
-      expect(componentTop).toBe(await eyebrowTop());
+      const componentTop = await heroTop();
+      await openDocumentation(page, '/guide');
+      expect(componentTop).toBe(await heroTop());
     });
 
     test('the Component facts region is absent', async ({ page }) => {
@@ -116,7 +117,7 @@ for (const viewport of viewports) {
       await expect(page.locator('.dx-spec')).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'ActionRow' })).toBeVisible();
       await expect(page.locator('.dx-import')).toBeVisible();
-      await expect(page.locator('.dx-eyebrow__index')).toHaveText('Actions');
+      await expect(page.locator('.dx-category')).toHaveText('Actions');
     });
 
     for (const theme of ['light', 'dark'] as const) {
@@ -180,7 +181,7 @@ test('a Props note scrolls with the page while a long editor keeps its own scrol
   await expect(props).toHaveCSS('overflow-y', 'visible');
 
   await openDocumentation(page, '/page/button');
-  await expect(props.getByRole('button').first()).toBeVisible();
+  await expect(props.getByRole('switch').first()).toBeVisible();
   const scrollTop = await props.evaluate((panel) => {
     panel.scrollTop = panel.scrollHeight;
     return panel.scrollTop;
@@ -199,7 +200,7 @@ test.describe('import control at phone width', () => {
     const geometry = await page.evaluate(() => {
       const control = document.querySelector('.dx-import');
       const code = document.querySelector<HTMLElement>('.dx-import__code');
-      const copy = document.querySelector('.dx-import__copy');
+      const copy = document.querySelector('.dx-import .cinder-copy-button');
       if (control === null || code === null || copy === null) {
         throw new Error('The import control is missing.');
       }
@@ -224,4 +225,28 @@ test.describe('import control at phone width', () => {
     expect(geometry.copyInsideControl).toBe(true);
     expect(geometry.pageScrollWidth).toBeLessThanOrEqual(geometry.viewportWidth);
   });
+});
+
+test.describe('the MCP server link in the navigation', () => {
+  test('leaves the component list at its start on its own page', async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await openDocumentation(page, '/mcp-server');
+    await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+    await expect(page.locator('.dx-nav__list')).toBeVisible();
+    // The link sits in the pinned dock, so there is nothing to scroll the list to.
+    expect(await page.locator('nav.dx-nav').evaluate((element) => element.scrollTop)).toBe(0);
+  });
+
+  for (const width of [320, 375, 390, 720]) {
+    test(`keeps clear of the page controls at ${width}px`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 844 });
+      await openDocumentation(page, '/mcp-server');
+      const gap = await page.evaluate(() => {
+        const link = document.querySelector('.dx-nav__action[href="/mcp-server"]')!;
+        const control = document.querySelector('.dx-nav__footer :is(a, button)')!;
+        return control.getBoundingClientRect().left - link.getBoundingClientRect().right;
+      });
+      expect(gap).toBeGreaterThanOrEqual(12);
+    });
+  }
 });

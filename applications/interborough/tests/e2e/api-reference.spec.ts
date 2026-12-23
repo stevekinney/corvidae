@@ -140,6 +140,42 @@ test('Operations lists the seven operations of Interborough’s API with their s
   await captureAtEveryWidth(page, 'operation-open', 'Operations');
 });
 
+test('an operation’s JSON reads in its dark colours when the page follows a dark system', async ({
+  page,
+}) => {
+  // The page names no theme, so it follows the system: on a dark one the code's tokens take Shiki's
+  // dark colours, never its near-black light ones (design review, 2026-11-19).
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`${ROUTE}?group=operations`);
+  await page.getByRole('button', { name: 'Request and response for POST /api/runs' }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  const tokens = page
+    .getByRole('region', { name: 'Request body' })
+    .locator("pre.shiki span[style*='--shiki-dark']");
+  await expect(tokens.first()).toBeVisible();
+  // Each token is drawn in a colour other than the light one Shiki wrote beside its dark one. Shiki
+  // writes both as variables (`--shiki-light`, `--shiki-dark`), and `light-dark()` picks one.
+  const mismatches = await tokens.evaluateAll((spans) => {
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    const resolve = (value: string) => {
+      probe.style.color = value;
+      return getComputedStyle(probe).color;
+    };
+    const wrong = spans.flatMap((span) => {
+      const light = span.style.getPropertyValue('--shiki-light').trim();
+      const dark = span.style.getPropertyValue('--shiki-dark').trim();
+      if (light === '' || dark === '' || resolve(light) === resolve(dark)) return [];
+      const drawn = getComputedStyle(span).color;
+      return drawn === resolve(light) ? [`${span.textContent}: ${drawn}`] : [];
+    });
+    probe.remove();
+    return { total: spans.length, wrong };
+  });
+  expect(mismatches.total).toBeGreaterThan(0);
+  expect(mismatches.wrong).toEqual([]);
+});
+
 test('Discovery documents lists the three documents, each with its address and a Copy button named for it', async ({
   page,
 }) => {

@@ -17,6 +17,7 @@
   import { lockBodyScroll, pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
+  import './backdrop.css';
 
   const DEFAULT_TRANSITION_DURATION = 200;
 

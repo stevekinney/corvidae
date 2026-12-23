@@ -1,11 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { TASK_COPY } from '~/src/application/copy/tasks.ts';
-import {
-  runLineTwo,
-  runSegmentCounts,
-  runStatusWord,
-} from '~/src/routes/workflows/runs/run-rows.ts';
+import { runFacts, runSegmentCounts, runStatusWord } from '~/src/routes/workflows/runs/run-rows.ts';
 import {
   workflowRunOrigin,
   workflowRunRow,
@@ -77,12 +73,12 @@ describe('one instance as a row', () => {
       workflowId: 'sync',
       href: '/workflows/sync',
     });
-    const line = runLineTwo(row, {
+    const line = runFacts(row, {
       now: 1_760_000_010_000,
       zone: 'America/Chicago',
       agentLabel: (name) => name,
     });
-    expect(line.startsWith(TASK_COPY.list.kinds.trigger)).toBe(true);
+    expect(line[0]).toBe(TASK_COPY.list.kinds.trigger);
   });
 
   test('names the trigger’s plugin by its title in the who slot of a run whose workflow names no agent, never "An agent" (COR-2171)', () => {
@@ -90,16 +86,14 @@ describe('one instance as a row', () => {
       summary({ origin: { kind: 'trigger', plugin: 'linear', workflowId: 'sync' } }),
       { title: 'Sync', agentName: null, type: 'sync' },
     );
-    const line = runLineTwo(row, {
+    const line = runFacts(row, {
       now: 1_760_000_010_000,
       zone: 'America/Chicago',
       agentLabel: (name) => name,
       pluginTitle: (plugin) => (plugin === 'linear' ? 'Linear' : undefined),
       workflowPage: true,
     });
-    expect(line).toBe(
-      [TASK_COPY.list.kinds.trigger, 'Linear', '3 s'].join(TASK_COPY.list.separator),
-    );
+    expect(line).toEqual([TASK_COPY.list.kinds.trigger, 'Linear', '3\u00a0s']);
     expect(line).not.toContain(TASK_COPY.unknownAgent);
   });
 
@@ -114,8 +108,8 @@ describe('one instance as a row', () => {
       agentLabel: (n: string) => n,
       workflowPage: true,
     };
-    expect(runLineTwo(row, context)).toContain(', linear, ');
-    expect(runLineTwo(row, { ...context, pluginTitle: () => undefined })).toContain(', linear, ');
+    expect(runFacts(row, context)).toContain('linear');
+    expect(runFacts(row, { ...context, pluginTitle: () => undefined })).toContain('linear');
   });
 
   test('has no duration while it is still going', () => {
@@ -129,7 +123,7 @@ describe('one instance as a row', () => {
       file,
     );
     expect(
-      runLineTwo(failed, {
+      runFacts(failed, {
         now: 1_760_000_010_000,
         zone: 'America/Chicago',
         agentLabel: (name) => name,
@@ -142,12 +136,12 @@ describe('one instance as a row', () => {
     );
     expect(runStatusWord(waiting)).toBe('Waiting for a signal');
     expect(
-      runLineTwo(waiting, {
+      runFacts(waiting, {
         now: 1_760_000_010_000,
         zone: 'America/Chicago',
         agentLabel: (name) => name,
       }),
-    ).toContain('notes-approved');
+    ).toContain('waiting for signal notes-approved');
   });
 
   test('names a completed schedule cadence and the viewer’s step while waiting on a signal', () => {
@@ -171,7 +165,12 @@ describe('one instance as a row', () => {
       }),
       file,
     );
-    expect(runLineTwo(done, context)).toBe('Schedule, Assistant, every day at 8:00 AM, 3 s');
+    expect(runFacts(done, context)).toEqual([
+      'Schedule',
+      'Assistant',
+      'every day at 8:00 AM',
+      '3\u00a0s',
+    ]);
     const waiting = workflowRunRow(
       summary({
         status: 'suspended',
@@ -181,12 +180,13 @@ describe('one instance as a row', () => {
       }),
       file,
     );
-    expect(runLineTwo(waiting, context)).toBe(
-      'Workflow, You, waiting for the signal notes-approved, step 4 of 4',
-    );
-    expect(runLineTwo(waiting, { ...context, viewer: 'someone-else' })).toContain(
-      'Started by hand',
-    );
+    expect(runFacts(waiting, context)).toEqual([
+      'Workflow',
+      'You',
+      'waiting for the signal notes-approved',
+      'step\u00a04 of\u00a04',
+    ]);
+    expect(runFacts(waiting, { ...context, viewer: 'someone-else' })).toContain('Started by hand');
   });
 
   test('says on line two what started it, the agent and how long it took, kind first', () => {
@@ -194,14 +194,12 @@ describe('one instance as a row', () => {
       summary({ origin: { kind: 'schedule', scheduleId: 'nightly', fireId: 'fire-1' } }),
       CONTEXT,
     );
-    const line = runLineTwo(row, {
+    const line = runFacts(row, {
       now: 1_760_000_010_000,
       zone: 'America/Chicago',
       agentLabel: (name) => (name === 'writer' ? 'Assistant' : name),
     });
-    expect(line).toBe(
-      [TASK_COPY.list.kinds.schedule, 'Assistant', '3 s'].join(TASK_COPY.list.separator),
-    );
+    expect(line).toEqual([TASK_COPY.list.kinds.schedule, 'Assistant', '3\u00a0s']);
   });
 });
 

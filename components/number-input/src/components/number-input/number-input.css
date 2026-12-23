@@ -1,5 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/input/components/input/input.css';
 
 @layer cinder.components {
   /* ========================================
@@ -61,6 +60,8 @@
 
   .cinder-input-group:has(> .cinder-number-input__input) > .cinder-input-group__trailing {
     align-items: stretch;
+    flex-wrap: wrap;
+    min-inline-size: 0;
     max-inline-size: none;
     gap: 0;
     padding-inline: 0;

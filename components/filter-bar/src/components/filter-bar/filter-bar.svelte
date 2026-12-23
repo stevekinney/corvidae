@@ -65,6 +65,7 @@
     SelectFacet,
     ToggleFacet,
   } from './filter-bar.types.ts';
+  import './filter-bar.css';
 
   const generatedId = $props.id();
 
@@ -629,7 +630,11 @@
     onPressedChange={(next) => onFacetChange?.(facet.key, next ? 'true' : '')}
   >
     {#snippet leadingIcon()}
-      <span class="cinder-filter-bar__dot" data-cinder-tone={facet.tone ?? 'warning'}></span>
+      <span
+        class="cinder-filter-bar__dot"
+        data-cinder-tone={facet.tone ?? 'warning'}
+        aria-hidden="true"
+      ></span>
     {/snippet}
   </Chip>
 {/snippet}

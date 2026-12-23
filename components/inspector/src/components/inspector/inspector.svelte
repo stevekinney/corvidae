@@ -5,6 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { InspectorProps } from './inspector.types.ts';
+  import './inspector.css';
 
   let { header, children, class: className, ...rest }: InspectorProps = $props();
 

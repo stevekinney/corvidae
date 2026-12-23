@@ -16,6 +16,7 @@
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import type { ShareCardAction, ShareCardProps } from './share-card.types.ts';
   import { createShareCardField } from './share-card-field.ts';
+  import './share-card.css';
 
   let {
     value,

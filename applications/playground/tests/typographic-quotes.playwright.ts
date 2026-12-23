@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Visible prose on the documentation home and in the theme builder uses typographic quotes and
+ * Visible prose on the documentation home, in the guide and in the theme builder uses typographic quotes and
  * apostrophes. A straight apostrophe or quote reads as a typing mark, not a sentence's
  * punctuation (Loupe UI-030). Code, keyboard keys and form values keep their literal characters.
  */
@@ -26,11 +26,17 @@ const straightMarks = (page: Page) =>
     return found;
   });
 
-test('the documentation home writes its prose with typographic apostrophes', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  expect(await straightMarks(page)).toEqual([]);
-});
+for (const [name, path] of [
+  ['documentation home', '/'],
+  ['guide', '/guide'],
+  ['MCP server page', '/mcp-server'],
+] as const) {
+  test(`the ${name} writes its prose with typographic apostrophes`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await straightMarks(page)).toEqual([]);
+  });
+}
 
 test('the theme builder and a selected color write their prose with typographic apostrophes', async ({
   page,

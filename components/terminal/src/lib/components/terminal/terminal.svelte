@@ -41,6 +41,8 @@
     type TerminalRendererFailure,
     type TerminalState,
   } from './terminal.types.ts';
+  import '@xterm/xterm/css/xterm.css';
+  import './terminal.css';
 
   let {
     title,

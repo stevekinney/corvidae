@@ -282,10 +282,10 @@ describe('the list', () => {
       'memory-aisle',
       'memory-window',
     ]);
-    // Line two says what it is, who wrote it and when, joined by commas and with no status dot.
+    // Line two says what it is, who wrote it and when, each its own part and with no status dot.
     const line = (row: Element | undefined) => textOf(row?.querySelector('[data-memory-line]'));
-    expect(line(rows[0])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact}, From ${AGENT_NAME}, `));
-    expect(line(rows[1])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact}, From you, `));
+    expect(line(rows[0])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} From ${AGENT_NAME} `));
+    expect(line(rows[1])).toMatch(new RegExp(`^${MEMORY_COPY.kind.fact} From you `));
     expect(line(rows[0])).not.toContain(String.fromCodePoint(0xb7));
     // The engine's own terms are nowhere in the list.
     for (const engine of ['Semantic', 'Episodic', 'Procedural', 'Operator']) {
@@ -837,7 +837,7 @@ describe('one memory', () => {
     expect(textOf(detail.querySelector('h2'))).toBe(long.content);
     expect(rowOf(view, long.id).querySelector('.ib-memory__content')).not.toBeNull();
     const line = textOf(rowOf(view, long.id).querySelector('[data-memory-line]'));
-    expect(line).toMatch(new RegExp(`^${MEMORY_COPY.kind['how-to']}, From you, `));
+    expect(line).toMatch(new RegExp(`^${MEMORY_COPY.kind['how-to']} From you `));
   });
 
   test('keeps the open memory in the address, and opens the one the address names', async () => {
@@ -925,9 +925,18 @@ describe('one memory', () => {
     // The row says what was corrected, in the original's own words, and leads to it.
     const history = factOf(detail, MEMORY_COPY.detail.fields.history)!;
     expect(textOf(history)).toContain(MEMORY_COPY.detail.history.corrects(ORIGINAL.content));
-    await fireEvent.click(
-      within(history).getByRole('button', { name: MEMORY_COPY.detail.history.original }),
+    const original = within(history).getByRole('link', {
+      name: MEMORY_COPY.detail.history.original,
+    });
+    expect(new URL((original as HTMLAnchorElement).href).searchParams.get('selected')).toBe(
+      ORIGINAL.id,
     );
+    // A modified click is the browser's, so a new tab can hold the original beside this one.
+    original.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }),
+    );
+    expect(router.search.get('selected')).toBe(WINDOW.id);
+    await fireEvent.click(original);
 
     await waitFor(() =>
       expect(detail.querySelector('[data-memory-text]')?.textContent).toContain(ORIGINAL.content),
@@ -938,7 +947,7 @@ describe('one memory', () => {
     // It leads the list while it is open, and the link back reaches the correction.
     expect(rowOf(view, ORIGINAL.id).textContent).toContain(ORIGINAL.content);
     await fireEvent.click(
-      within(factOf(detail, MEMORY_COPY.detail.fields.history)!).getByRole('button', {
+      within(factOf(detail, MEMORY_COPY.detail.fields.history)!).getByRole('link', {
         name: MEMORY_COPY.detail.history.correction,
       }),
     );
@@ -1471,7 +1480,7 @@ describe('correcting a memory', () => {
     );
     await waitFor(() =>
       expect(
-        within(factOf(detail, MEMORY_COPY.detail.fields.history)!).queryByRole('button', {
+        within(factOf(detail, MEMORY_COPY.detail.fields.history)!).queryByRole('link', {
           name: MEMORY_COPY.detail.history.original,
         }),
       ).not.toBeNull(),
@@ -2932,9 +2941,9 @@ describe('the quarantined memories', () => {
     release.focus();
     await fireEvent.click(release);
     await waitFor(() => expect(release.getAttribute('aria-busy')).toBe('true'));
-    // Cinder's loading contract: aria-disabled, never the native attribute, so the focus stays on it.
+    // Cinder's loading contract: busy, never unavailable, so the focus stays on it.
     expect(release.hasAttribute('disabled')).toBe(false);
-    expect(release.getAttribute('aria-disabled')).toBe('true');
+    expect(release.hasAttribute('aria-disabled')).toBe(false);
     expect(document.activeElement === release).toBe(true);
     await fireEvent.click(release);
     finish();

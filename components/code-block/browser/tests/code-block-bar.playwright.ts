@@ -3,8 +3,7 @@
  * A CodeBlock is one quiet shape: its bar (the language and Copy) shares the code's fill, so no
  * line or step of colour divides them; the bar is 28 to 32px tall with the language at the inline
  * start and an icon-only Copy at the inline end; a block with neither draws no bar; and the block
- * is set apart from the prose by one hairline in the light theme or its fill in the dark, never
- * both. Both themes.
+ * is set apart from the prose by a complete structural frame in both themes.
  */
 
 import { loadManifest } from '@lostgradient/testing';
@@ -83,11 +82,10 @@ for (const theme of ['light', 'dark'] as const) {
     // The bar shares the block's fill, which is the code's fill: one shape, no divide.
     expect(full.root.background).toBe(full.code.background);
     expect(['rgba(0, 0, 0, 0)', full.code.background]).toContain(full.bar?.background);
-    // One quiet surface: the inset fill in both themes and no edge, so it is never a box inside a
-    // card (owner, 2026-11-16).
+    // A complete frame remains visible when the surrounding surface matches the inset.
     const transparentEdge =
       full.root.edge === 'none' || full.root.edge.startsWith('rgba(0, 0, 0, 0)');
-    expect(transparentEdge).toBe(true);
+    expect(transparentEdge).toBe(false);
     // The language at the inline start, Copy at the inline end, icon only.
     expect(full.copy?.text).toBe('');
     expect(full.copy!.right).toBeGreaterThan(full.language!.right);

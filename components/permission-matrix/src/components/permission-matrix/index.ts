@@ -1,4 +1,3 @@
-import './permission-matrix.css';
 import PermissionMatrix from './permission-matrix.svelte';
 
 export default PermissionMatrix;

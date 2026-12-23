@@ -49,7 +49,7 @@
   const body = $derived(instructions === null ? '' : skillBody(instructions.text));
   const hasBody = $derived(body.trim() !== '');
   const size = $derived(
-    instructions === null ? '' : formatBytes(instructions.size).replace('.0 ', ' '),
+    instructions === null ? '' : formatBytes(instructions.size).replace(/\.0(?=\s)/u, ''),
   );
 </script>
 

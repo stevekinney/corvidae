@@ -13,6 +13,7 @@
   import { getRadioGroupContext } from '../radio-group/radio-group-context.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './radio.css';
 
   let {
     id,

@@ -1,4 +1,3 @@
-import './key-facts.css';
 import KeyFacts from './key-facts.svelte';
 
 export default KeyFacts;

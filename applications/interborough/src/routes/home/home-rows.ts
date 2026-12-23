@@ -14,6 +14,7 @@ import {
   type FirstRunStepId,
 } from '~/src/application/first-run.ts';
 import { agentLabel } from '~/src/lib/agent-label.ts';
+import { approvalRisk, tierOfTool } from '~/src/lib/approval-risk.ts';
 import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
 import type { AgentSummary, ChatContext } from '~/src/lib/bureau-client.ts';
 import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
@@ -50,7 +51,9 @@ export interface NeedsYouRow {
   readonly kind: string;
   /** The agent that asked, said as a person says it, or `undefined` when none did. */
   readonly agent: string | undefined;
-  /** Whether the tool asking is one whose harm is hard to undo (the catalog's `dangerous` tier). */
+  /** Whether the call is high risk: its tool's tier, else the approval's own word. */
+  readonly dangerous: boolean;
+  /** Whether the approval itself says the call can't be undone; a dangerous tool alone does not. */
   readonly cantBeUndone: boolean;
   /** When it was asked, in epoch milliseconds. */
   readonly requestedAt: number;
@@ -83,6 +86,7 @@ export function needsYouRows(
           title: reviewTitle(review),
           kind: copy.kind.workflow,
           agent: undefined,
+          dangerous: false,
           cantBeUndone: false,
           requestedAt: review.requestedAt,
           action: copy.review,
@@ -91,15 +95,20 @@ export function needsYouRows(
       }
       const isQuestion = review.kind === 'human-wait';
       const toolName = review.kind === 'tool-approval' ? review.approval.toolName : undefined;
+      const action =
+        review.kind === 'tool-approval' && review.approval.action.type === 'approval'
+          ? review.approval.action
+          : undefined;
       return {
         key,
         title: reviewTitle(review),
         kind: isQuestion ? copy.kind.question : copy.kind.approval,
         agent:
           review.agentName === undefined ? undefined : agentLabel(review.agentName, context.agents),
-        cantBeUndone:
+        dangerous:
           toolName !== undefined &&
-          context.tools?.find((tool) => tool.name === toolName)?.tier === 'dangerous',
+          approvalRisk(tierOfTool(toolName, context.tools), action?.risk) === 'high',
+        cantBeUndone: action?.irreversible === true,
         requestedAt: review.requestedAt,
         action: isQuestion ? copy.answer : copy.review,
         href: reviewHref(key),
@@ -118,8 +127,8 @@ export interface AttentionRow {
   readonly key: string;
   /** The sentence that says what is wrong. */
   readonly title: string;
-  /** The line under it: a reading, or where it comes from. */
-  readonly detail: string | undefined;
+  /** The facts on the line under it: a reading, or where it comes from. */
+  readonly facts: readonly string[];
   /** The button: its words and the page it opens. */
   readonly action: { readonly label: string; readonly href: string };
 }
@@ -256,13 +265,13 @@ export function attentionRows(
             ? undefined
             : agentLabel(schedule.agentName, context.agents);
         const cadence = schedule === undefined ? undefined : viewerCadence(schedule, zone);
-        const detail = [copy.missedRuns.kind, agent, cadence]
-          .filter((part): part is string => part !== undefined)
-          .join(', ');
+        const facts = [copy.missedRuns.kind, agent, cadence].filter(
+          (part): part is string => part !== undefined,
+        );
         return {
           key,
           title: copy.missedRuns.title(name, item.count, dayOf(item.since, zone)),
-          detail,
+          facts,
           action: { label: copy.missedRuns.action, href: scheduleDetailPath(item.scheduleId) },
         };
       }
@@ -274,7 +283,7 @@ export function attentionRows(
         return {
           key,
           title: copy.hookFailed.title(item.hookName ?? copy.hookFailed.unnamed, item.gaveUp),
-          detail: reason,
+          facts: reason === undefined ? [] : [reason],
           action: { label: copy.hookFailed.action, href: hookPath(item.hookId) },
         };
       }
@@ -282,14 +291,14 @@ export function attentionRows(
         return {
           key,
           title: copy.pluginNotLoaded.title(item.plugin),
-          detail: item.problems.length === 0 ? undefined : item.problems.join(', '),
+          facts: item.problems.length === 0 ? [] : [item.problems.join(', ')],
           action: { label: copy.pluginNotLoaded.action, href: '/settings/plugins' },
         };
       case 'no-provider':
         return {
           key,
           title: copy.noProvider.title,
-          detail: copy.noProvider.detail,
+          facts: [copy.noProvider.detail],
           action: { label: copy.noProvider.action, href: '/settings/models' },
         };
     }
@@ -304,28 +313,28 @@ function alertRow(key: string, alert: Extract<AttentionItem, { kind: 'alert' }>)
       return {
         key,
         title: copy.storage.title,
-        detail: copy.storage.detail(formatBytes(alert.currentValue)),
+        facts: [copy.storage.detail(formatBytes(alert.currentValue))],
         action: { label: copy.storage.action, href: '/health/storage' },
       };
     case 'workflow.failure_rate':
       return {
         key,
         title: copy.failureRate.title,
-        detail: copy.failureRate.detail(`${(alert.currentValue * 100).toFixed(1)}%`),
+        facts: [copy.failureRate.detail(`${(alert.currentValue * 100).toFixed(1)}%`)],
         action: { label: copy.failureRate.action, href: '/health' },
       };
     case 'activity.p99_duration':
       return {
         key,
         title: copy.slowSteps.title,
-        detail: copy.slowSteps.detail(formatDuration(alert.currentValue)),
+        facts: [copy.slowSteps.detail(formatDuration(alert.currentValue))],
         action: { label: copy.slowSteps.action, href: '/health' },
       };
     default:
       return {
         key,
         title: copy.otherAlert.title(alert.metric),
-        detail: undefined,
+        facts: [],
         action: { label: copy.otherAlert.action, href: '/health' },
       };
   }
@@ -399,12 +408,10 @@ export interface RunningRow {
   /** What the run is: the schedule's name, the chat's title, or the agent that runs. */
   readonly title: string;
   /**
-   * Line two: the status word, then what started it, which agent runs, and when it started, joined
-   * by commas ("Running, Schedule, Assistant, started 10:44 AM").
+   * Line two after the status word: what started it, which agent runs, and when it started
+   * ("Schedule", "Assistant", "started 10:44 AM").
    */
-  readonly line: string;
-  /** Line two after the status word, which the row draws as a dot and its word before this. */
-  readonly detail: string;
+  readonly facts: readonly string[];
   /** The run's page, which "View run" opens. */
   readonly href: string;
 }
@@ -443,7 +450,7 @@ export function runningRows(tasks: readonly TaskView[], context: RunningContext)
         agent,
       ].find((candidate) => candidate !== undefined && candidate !== null && candidate !== '') ??
       copy.untitled;
-    const parts = [
+    const facts = [
       origin.kind === 'none' ? undefined : copy.startedBy[origin.kind],
       agent,
       copy.startedAt(rowTime(run.startedAt, context.now, zone)),
@@ -451,8 +458,7 @@ export function runningRows(tasks: readonly TaskView[], context: RunningContext)
     return {
       key: run.id,
       title,
-      line: `${copy.status}, ${parts.join(', ')}`,
-      detail: parts.join(', '),
+      facts,
       href: workflowDetailPath(run.id),
     };
   });

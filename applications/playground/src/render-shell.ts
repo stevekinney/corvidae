@@ -1,50 +1,19 @@
-/** Shared metadata, favicon, and pre-paint theme for playground documents. */
-import { readEnvironmentConfiguration } from './environment-configuration.ts';
-import { humanizeComponentName } from './shell-app/humanize.ts';
-
-const LINE_SEPARATOR = String.fromCharCode(0x2028);
-const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
-
-const SITE_NAME = 'Cinder';
-const SOCIAL_IMAGE_PATH = '/social.png';
-const SOCIAL_IMAGE_WIDTH = 1200;
-const SOCIAL_IMAGE_HEIGHT = 630;
-const SOCIAL_IMAGE_ALT = 'Cinder component library interface illustration';
+/** Shared favicon, pre-paint theme and code palette for playground documents. */
 
 /**
- * Favicon: the brick (🧱) emoji rendered inline as an SVG data URI. Inlining
- * (rather than pointing at fav.farm or any external/static-asset URL) keeps the
- * playground fully self-contained — no third-party request on every page and
- * iframe load, works offline and behind a strict CSP, and leaks no usage
- * metadata. The emoji is the glyph the icon shows; the SVG is just the carrier.
+ * Favicon: the i of the Cinder wordmark, with its cyan dot, on the brand's near-black. Drawn
+ * from plain shapes and inlined as an SVG data URI, so a page and every preview frame load it
+ * with no request and no font.
  */
 export const FAVICON_HREF =
   'data:image/svg+xml,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
-      '<text x="50" y="52" font-size="80" text-anchor="middle" dominant-baseline="central">🧱</text>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+      '<rect width="32" height="32" rx="7" fill="#070808"/>' +
+      '<rect x="13" y="13.5" width="6" height="12.5" fill="#fff"/>' +
+      '<circle cx="16" cy="8" r="3.75" fill="#58cef8"/>' +
       '</svg>',
   );
-
-/**
- * Escape a string value so it's safe to embed inside the body of a
- * `<script type="application/json">` tag. JSON.stringify alone is not enough
- * because the resulting string may contain literal `</script>` substrings (if
- * a value embedded a tag close) or U+2028/U+2029 (which are valid in JSON but
- * have terminated script bodies in some historical parsers). Replacing these
- * with `\uXXXX` escapes keeps the payload valid JSON AND safe inside a script
- * tag.
- *
- * Exported so the same escaping policy can be verified by unit tests.
- */
-function jsonForScriptTag(value: unknown): string {
-  return JSON.stringify(value)
-    .replaceAll('<', '\\u003c')
-    .replaceAll('>', '\\u003e')
-    .replaceAll('&', '\\u0026')
-    .replaceAll(LINE_SEPARATOR, '\\u2028')
-    .replaceAll(PARAGRAPH_SEPARATOR, '\\u2029');
-}
 
 /**
  * Inline script body that applies the persisted theme override to `:root`
@@ -113,9 +82,6 @@ export const PRE_PAINT_THEME_SCRIPT = `
  * CSS because the fences are injected as raw HTML (`{@html}`) from the
  * markdown pipeline: Svelte's style scoper never sees those elements, so a
  * scoped rule would not apply to them.
- *
- * Exported so `render-shell.test.ts` can cross-check the declared names
- * against the ones `CSS_VARIABLE_THEME` actually references.
  */
 export const DEPICT_THEME_VARIABLES = `      /* Palette for the \`depict\` Shiki theme — see DEPICT_THEME_VARIABLES. */
       :root {
@@ -151,140 +117,4 @@ export function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-export type DocumentationPageMetadata = {
-  canonicalPath: string;
-  title: string;
-  description: string;
-  componentName?: string;
-};
-
-/**
- * The one metadata source for visible document titles, canonical links, social
- * cards, and structured data. Keeping the canonical path here prevents static
- * export, the component route, and the landing route from inventing subtly
- * different URL shapes.
- */
-export function documentationPageMetadata(componentName: string | null): DocumentationPageMetadata {
-  if (componentName === null) {
-    return {
-      canonicalPath: '/',
-      title: 'Cinder — Svelte 5 component library',
-      description:
-        'Interactive component documentation for Cinder, an accessible and SSR-safe Svelte 5 component library.',
-    };
-  }
-
-  const humanName = humanizeComponentName(componentName);
-  return {
-    canonicalPath: `/page/${encodeURIComponent(componentName)}`,
-    title: `${humanName} — Cinder component documentation`,
-    description: `${humanName} component documentation for Cinder, including live examples and a complete props reference.`,
-    componentName: humanName,
-  };
-}
-
-function normalizedBaseUrl(
-  baseUrl = readEnvironmentConfiguration().playgroundBaseUrl ?? '',
-): string {
-  return baseUrl.replace(/\/+$/, '');
-}
-
-function absoluteDocumentationUrl(baseUrl: string, path: string): string {
-  return `${normalizedBaseUrl(baseUrl)}${path}`;
-}
-
-export function documentationMetadataTags(
-  metadata: DocumentationPageMetadata,
-  baseUrl = readEnvironmentConfiguration().playgroundBaseUrl ?? '',
-): string {
-  const normalized = normalizedBaseUrl(baseUrl);
-  const canonicalUrl = normalized
-    ? absoluteDocumentationUrl(normalized, metadata.canonicalPath)
-    : '';
-  const imageUrl = normalized ? absoluteDocumentationUrl(normalized, SOCIAL_IMAGE_PATH) : '';
-  const title = escapeHtml(metadata.title);
-  const description = escapeHtml(metadata.description);
-
-  return [
-    `<meta name="description" content="${description}" />`,
-    `<meta property="og:title" content="${title}" />`,
-    `<meta property="og:description" content="${description}" />`,
-    `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="${SITE_NAME}" />`,
-    canonicalUrl ? `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />` : '',
-    imageUrl ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />` : '',
-    imageUrl ? '<meta property="og:image:type" content="image/png" />' : '',
-    imageUrl ? `<meta property="og:image:width" content="${SOCIAL_IMAGE_WIDTH}" />` : '',
-    imageUrl ? `<meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />` : '',
-    imageUrl ? `<meta property="og:image:alt" content="${SOCIAL_IMAGE_ALT}" />` : '',
-    '<meta name="twitter:card" content="summary_large_image" />',
-    `<meta name="twitter:title" content="${title}" />`,
-    `<meta name="twitter:description" content="${description}" />`,
-    imageUrl ? `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />` : '',
-    imageUrl ? `<meta name="twitter:image:alt" content="${SOCIAL_IMAGE_ALT}" />` : '',
-    canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />` : '',
-  ]
-    .filter(Boolean)
-    .join('\n    ');
-}
-
-export function documentationJsonLd(
-  metadata: DocumentationPageMetadata,
-  baseUrl = readEnvironmentConfiguration().playgroundBaseUrl ?? '',
-): string {
-  const normalized = normalizedBaseUrl(baseUrl);
-  if (normalized === '') return '';
-
-  const canonicalUrl = absoluteDocumentationUrl(normalized, metadata.canonicalPath);
-  const imageUrl = absoluteDocumentationUrl(normalized, SOCIAL_IMAGE_PATH);
-  const graph =
-    metadata.componentName === undefined
-      ? [
-          {
-            '@type': 'WebSite',
-            '@id': `${canonicalUrl}#website`,
-            name: SITE_NAME,
-            url: canonicalUrl,
-            description: metadata.description,
-          },
-          {
-            '@type': 'SoftwareApplication',
-            name: SITE_NAME,
-            applicationCategory: 'DeveloperApplication',
-            operatingSystem: 'Web',
-            url: canonicalUrl,
-            description: metadata.description,
-            image: imageUrl,
-          },
-        ]
-      : [
-          {
-            '@type': 'TechArticle',
-            '@id': `${canonicalUrl}#documentation`,
-            headline: metadata.title,
-            description: metadata.description,
-            url: canonicalUrl,
-            mainEntityOfPage: canonicalUrl,
-            image: imageUrl,
-            about: { '@type': 'SoftwareApplication', name: metadata.componentName },
-          },
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              { '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${normalized}/` },
-              {
-                '@type': 'ListItem',
-                position: 2,
-                name: metadata.componentName,
-                item: canonicalUrl,
-              },
-            ],
-          },
-        ];
-  return `<script type="application/ld+json">${jsonForScriptTag({
-    '@context': 'https://schema.org',
-    '@graph': graph,
-  })}</script>`;
 }

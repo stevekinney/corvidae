@@ -2716,13 +2716,13 @@ describe('session summaries carry a title, a last-message preview and an owner (
     expect(summary).toMatchObject({ title: 'first question', lastMessagePreview: 'the answer' });
   });
 
-  it('cuts the title to 80 and the preview to 120 characters, never splitting a surrogate pair', async () => {
+  it('cuts the title to 80 and the preview to 120 characters, with an ellipsis, never splitting a surrogate pair', async () => {
     const store = createSessionStore(textValueStore(new MemoryStorage()));
     const face = '\u{1F600}';
     await store.save(
       sessionWith('long', [
         ['user', `${'a'.repeat(79)}${face}${'b'.repeat(20)}`],
-        ['assistant', `${'c'.repeat(119)}${face}${'d'.repeat(20)}`],
+        ['assistant', `${'c'.repeat(118)}${face}${'d'.repeat(20)}`],
       ]),
     );
 
@@ -2731,7 +2731,7 @@ describe('session summaries carry a title, a last-message preview and an owner (
     expect(Array.from(summary!.title!)).toHaveLength(80);
     expect(summary!.title).toBe(`${'a'.repeat(79)}${face}`);
     expect(Array.from(summary!.lastMessagePreview!)).toHaveLength(120);
-    expect(summary!.lastMessagePreview).toBe(`${'c'.repeat(119)}${face}`);
+    expect(summary!.lastMessagePreview).toBe(`${'c'.repeat(118)}${face}…`);
   });
 
   it('ignores hidden messages and rows with no text, so a tool turn never blanks the preview', async () => {

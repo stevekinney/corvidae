@@ -96,7 +96,7 @@ async function chooseEvent(page: Page, search: string, name: string): Promise<vo
 
 async function fillWebhook(page: Page, url: string, name: string): Promise<void> {
   await page.getByLabel(copy.webhook.urlLabel).fill(url);
-  await page.getByLabel(copy.check.nameLabel, { exact: true }).fill(name);
+  await page.getByLabel(`${copy.check.nameLabel} Optional`, { exact: true }).fill(name);
 }
 
 test('/hooks/:hook: makes a hook in the editor, sends a test event to a receiver, and shows the delivery', async ({
@@ -309,7 +309,7 @@ test('limits a hook to one agent with Only for: it fires for that agent, and its
   await expect(subject.locator(`option[value="${TEXT_ECHO_AGENT_NAME}"]`)).toBeAttached();
   await subject.selectOption(TEXT_ECHO_AGENT_NAME);
   await page.getByLabel(copy.webhook.urlLabel).fill(receiverUrl);
-  await page.getByLabel(copy.check.nameLabel, { exact: true }).fill(name);
+  await page.getByLabel(`${copy.check.nameLabel} Optional`, { exact: true }).fill(name);
   await page.getByRole('button', { name: copy.check.create }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByTestId('hook-header')).toContainText('for the agent');
@@ -369,7 +369,7 @@ test('lists a failing hook first, reads each hook as a sentence, and turns one o
   await expect(brokenRow.getByRole('link', { name: `${PREFIX} broken` })).toBeVisible();
   // Line one's status word says Gave up; line two adds how many tries it made, then the sentence.
   await expect(brokenRow).toContainText(
-    'After 1 try, when a goal fails or a goal is canceled, send a webhook to http://127.0.0.1:9/receive',
+    'After 1 try When a goal fails or a goal is canceled, send a webhook to 127.0.0.1:9',
   );
 
   const toggle = goodRow.getByRole('switch');
@@ -968,7 +968,7 @@ test.describe('the Hooks list on a coarse-pointer phone', () => {
 });
 
 // R10-01 and R10-02 on the narrowest phones, measured: the status word whole, the Plugin badge just
-// after the name it marks, and the time broken only between its day and its clock.
+// after the name it marks, and the time beside the status and not on the name's line.
 for (const width of [320, 375] as const) {
   test(`[default-hooks] at ${width} pixels each status word is whole and each Plugin badge sits just after its name`, async ({
     page,
@@ -1017,47 +1017,12 @@ for (const width of [320, 375] as const) {
         });
         expect(whole, `${id}: the status word is whole`).toBe(true);
       }
-      for (const part of await row.locator('.cinder-stacked-list-item__time-part').all()) {
-        const { lines } = await textLines(part);
-        expect(lines, `${id}: a day or a clock is never broken`).toBe(1);
-      }
-      // The time gives way before the name: its column is no wider than its widest line, the day
-      // or the clock, so the name keeps the rest of line one. A hook row on a phone no wider than
-      // 375px (`compactTimeBeforeTitle`) puts the time on a line of its own above the name instead,
-      // where nothing shares its line: the day and the clock then sit on one line, and the time is
-      // no wider than the two of them together.
-      const time = row.locator('.cinder-stacked-list-item__time-text');
-      if ((await time.count()) > 0) {
-        const measured = await time.evaluate((text) => {
-          const parts = [...text.querySelectorAll('.cinder-stacked-list-item__time-part')].map(
-            (part) => part.getBoundingClientRect(),
-          );
-          const widest = Math.max(...parts.map((box) => box.width));
-          const box = text.getBoundingClientRect();
-          const title = text
-            .closest('.cinder-stacked-list-item')
-            ?.querySelector('.cinder-stacked-list-item__title')
-            ?.getBoundingClientRect();
-          return {
-            above: title !== undefined && box.bottom <= title.top + 0.5,
-            spare: box.width - widest,
-            overhang: box.width - parts.reduce((sum, part) => sum + part.width, 0),
-            oneLine: parts.every((part) => Math.abs(part.top - (parts[0]?.top ?? 0)) < 1),
-          };
-        });
-        if (measured.above) {
-          expect(measured.oneLine, `${id}: a time above the name is one line`).toBe(true);
-          expect(
-            measured.overhang,
-            `${id}: the time is no wider than its day and clock`,
-          ).toBeLessThanOrEqual(8);
-        } else {
-          expect(
-            measured.spare,
-            `${id}: the time is no wider than its widest line`,
-          ).toBeLessThanOrEqual(1);
-        }
-      }
+      // A phone says the time beside the word it belongs to, so nothing shares the name's line but
+      // the badge and the switch.
+      await expect(
+        row.locator('.cinder-stacked-list-item__time'),
+        `${id}: no time on the name's line`,
+      ).toHaveCount(0);
       const badge = row.getByTestId('hook-plugin-badge');
       if ((await badge.count()) === 0) continue;
       const titleBox = row.locator('.cinder-stacked-list-item__title');
@@ -1140,7 +1105,7 @@ test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, k
     },
   });
   // Exact, because the "Name and save" step is a region whose label also contains the word.
-  const name = page.getByLabel(copy.check.nameLabel, { exact: true });
+  const name = page.getByLabel(`${copy.check.nameLabel} Optional`, { exact: true });
   await name.fill('A draft that must stay unsaved');
   const toggle = page.getByTestId('hook-header').getByRole('switch');
   await toggle.click();

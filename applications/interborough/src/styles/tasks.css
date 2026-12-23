@@ -67,11 +67,9 @@
   gap: var(--cinder-space-2);
 }
 
-/* The caption under the header's buttons reads from the buttons' leading edge, not as a ragged
-   right-aligned block. */
+/* Which version each of the header's buttons runs on: a line of its own under the status. */
 .ib-run__beside {
   display: block;
-  text-align: start;
 }
 
 /* Run again, and the link to Settings beneath it while no provider is connected to run it. */
@@ -297,8 +295,12 @@
   }
 }
 
-/* Why a failed run failed (COR-2533): the shared explanation, then the engine's stack behind its
- * disclosure, a Cinder gap apart. */
+/* The failure stands clear of the steps before it. */
+.ib-run-happened + .ib-run-failure {
+  margin-block-start: var(--cinder-space-3);
+}
+
+/* Why a failed run failed (COR-2533): the shared explanation, then what a model adds to it. */
 .ib-run-explanation {
   display: flex;
   flex-direction: column;
@@ -308,41 +310,6 @@
 
 .ib-run-explanation__fallback {
   margin: 0;
-}
-
-.ib-run-happened__failure-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--cinder-space-3);
-  margin: 0;
-  color: var(--cinder-status-danger-text);
-  font-weight: var(--cinder-font-semibold);
-}
-
-.ib-run-happened__failure-heading > svg {
-  flex: none;
-}
-
-/* The failing step's time after the start sits at the heading's end, where its row's would. */
-.ib-run-happened__failure-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.ib-run-happened__failure-heading > .ib-run-happened__offset {
-  flex: none;
-  color: inherit;
-  font-weight: var(--cinder-font-normal);
-}
-
-/* On a phone the engine's stack stays inside the card. */
-@media (width < 640px) {
-  /* The engine's stack is flat text on the card, not a box inside the card. */
-  .ib-run-explanation .ib-run-failure-explanation__stack {
-    padding-inline: 0;
-    background: transparent;
-  }
 }
 
 /* The Add a tag field is a flat TagInput on a phone, so only the note above it is spaced here. */
@@ -484,17 +451,20 @@
   gap: var(--cinder-space-2);
   min-width: 0;
   /* The words start where a payload inspector's label starts: its header pads 12px in. */
-  padding: var(--cinder-space-4) var(--cinder-space-3);
-  border: 1px solid var(--cinder-border-muted);
+  padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-4);
+  border: 1px solid var(--cinder-border);
   border-radius: var(--cinder-radius-lg);
   background: var(--cinder-surface);
 }
 
+/* As tall as an inspector's header, whose switch is a small control, so two headings side by side
+   share a line. */
 .ib-run__payload-title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--cinder-space-2);
+  min-block-size: 1.75rem;
 }
 
 .ib-run__message {

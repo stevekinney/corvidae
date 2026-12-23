@@ -9,6 +9,7 @@
   import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
   import { dayAndTime } from '~/src/lib/format/clock.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { CATALOG_STALE_TIME_MS } from '~/src/lib/workflow-catalog.ts';
   import { listWorkflowSavedVersions } from '~/src/lib/workflow-files.ts';
   import { savedChangeSummary } from './workflow-impact.ts';
@@ -65,15 +66,19 @@
             <CopyButton value={revision.hash} label={copy.copyVersion(revision.version)} />
           </p>
           <p class="weft-workflow-revisions__line" data-testid="workflow-revision-verdict">
-            {#if revision.compatibility === 'compatible'}
-              <StatusDot status="neutral" label={copy.compatible} />
-            {:else if revision.compatibility === 'breaking'}
-              <StatusDot status="warning" label={copy.incompatible} />
-            {:else}
-              <StatusDot status="neutral" label={copy.noComparison} />
-            {/if}{', '}<time datetime={revision.savedAt}
-              >{copy.saved(dayAndTime(Date.parse(revision.savedAt), Date.now()))}</time
-            >
+            {#snippet verdict()}
+              {#if revision.compatibility === 'compatible'}
+                <StatusDot status="neutral" label={copy.compatible} />
+              {:else if revision.compatibility === 'breaking'}
+                <StatusDot status="warning" label={copy.incompatible} />
+              {:else}
+                <StatusDot status="neutral" label={copy.noComparison} />
+              {/if}
+            {/snippet}
+            {#snippet saved()}<time datetime={revision.savedAt}
+                >{copy.saved(dayAndTime(Date.parse(revision.savedAt), Date.now()))}</time
+              >{/snippet}
+            <RowFacts first={verdict} facts={[]} last={saved} />
           </p>
           {#if summary !== undefined}
             <p class="weft-workflow-revisions__line">{summary}</p>
@@ -145,6 +150,10 @@
     margin: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .weft-workflow-revisions__version > span:first-child {
+    min-inline-size: 0;
   }
 
   /* Prose, not a flex row: a flex item drops the space that follows the comma after the verdict. */

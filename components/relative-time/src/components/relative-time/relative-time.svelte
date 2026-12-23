@@ -72,6 +72,7 @@
   } from '@lostgradient/foundation/utilities/format-date.ts';
 
   import type { RelativeTimeProps } from './relative-time.types.ts';
+  import './relative-time.css';
 
   const initialNow = Date.now();
   let {
@@ -131,6 +132,22 @@
       timeZoneName: 'short',
     });
   });
+  // What server HTML and the first client render draw: the calendar date, since neither knows the
+  // reader's clock or zone. Never `navigator.language` here, or the two would differ.
+  const serverText = $derived.by(() => {
+    if (!validTimestamp) return '';
+    try {
+      return formatDate(timestamp, resolvedLocale, {
+        dateStyle: 'long',
+        timeZone: timeZone ?? 'UTC',
+      });
+    } catch (error) {
+      // A zone or locale `Intl` rejects draws nothing rather than failing the page. Guessing
+      // another would show a wrong date.
+      if (error instanceof RangeError) return '';
+      throw error;
+    }
+  });
   $effect(() => {
     if (!tick || typeof window === 'undefined') return;
     const currentTimestamp = timestamp;
@@ -147,5 +164,5 @@
   datetime={validTimestamp ? new Date(timestamp).toISOString() : undefined}
   title={hasMounted ? tooltip : undefined}
   {...rest}
-  >{hasMounted ? label : ''}{#if children}{@render children()}{/if}</time
+  >{hasMounted ? label : serverText}{#if children}{@render children()}{/if}</time
 >

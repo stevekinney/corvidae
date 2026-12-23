@@ -28,10 +28,11 @@ describe('the top bar', () => {
     const css = await read('./foundation.css');
     const label = ruleOf(css, '.weft-shell-search-trigger__label');
     expect(label).toContain('overflow: hidden;');
-    expect(label).toContain('line-height: 1.25rem;');
+    expect(label).toContain('line-height: max(1.25rem, 1.4em);');
     // The 20px line alone made the field 34px beside 32px icon buttons and select; the margin hands
     // 4px back so it keeps a medium Button's height.
     expect(label).toContain('margin-block: -0.125rem;');
+    expect(ruleOf(css, '.weft-shell-sidebar__name')).toContain('line-height: max(1.25rem, 1.4em);');
     const breadcrumbs = await read(
       '../../../../components/breadcrumbs/src/components/breadcrumbs/breadcrumbs.css',
     );

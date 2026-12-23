@@ -19,6 +19,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Implementation from './json-schema-editor-impl.svelte';
   import type { JsonSchemaEditorProps } from './json-schema-editor.types.ts';
+  import './json-schema-editor.css';
 
   let { view = $bindable('form'), class: className, ...rest }: JsonSchemaEditorProps = $props();
 

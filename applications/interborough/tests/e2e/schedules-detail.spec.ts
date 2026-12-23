@@ -275,13 +275,12 @@ test('the schedule detail uses the content width at 1920 pixels and keeps its 12
       const outlet = section.closest('main');
       if (outlet === null) throw new Error('the schedule outlet is drawn');
       const outletStyle = getComputedStyle(outlet);
-      const outletBox = outlet.getBoundingClientRect();
       return {
         width: section.getBoundingClientRect().width,
         maxInlineSize: getComputedStyle(section).maxInlineSize,
         contentWidth: contentWidth * parseFloat(rootStyle.fontSize),
         available:
-          outletBox.width -
+          outlet.clientWidth -
           parseFloat(outletStyle.paddingInlineStart) -
           parseFloat(outletStyle.paddingInlineEnd),
       };
@@ -295,7 +294,33 @@ test('the schedule detail uses the content width at 1920 pixels and keeps its 12
   }
 });
 
-test('Inbox triage is paused and its workflow is paused too, with the link that resumes the workflow', async ({
+test('the runs keep half the page beside the details at 200% text', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await openSchedule(page, 'Daily summary');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const clipped = await page
+    .locator('.ib-schedule__main .cinder-stacked-list-item__band-toggle')
+    .evaluateAll((bands) => bands.map((band) => band.scrollWidth - band.clientWidth));
+  expect(clipped.length).toBeGreaterThan(0);
+  expect(Math.max(...clipped)).toBeLessThanOrEqual(1);
+});
+
+test('a detail label keeps its info button inside its column on a 320px phone', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 320, height: 812 });
+  await openSchedule(page, 'Inbox triage');
+  const label = page.locator('.ib-schedule-card__row dt').filter({ has: page.locator('button') });
+  await expect(label.first()).toBeVisible();
+  const overflow = await label.evaluateAll((terms) =>
+    terms.map((term) => term.scrollWidth - term.clientWidth),
+  );
+  expect(Math.max(...overflow)).toBeLessThanOrEqual(1);
+});
+
+test('Inbox triage is paused and its workflow is paused too,with the link that resumes the workflow', async ({
   page,
   checkA11y,
 }) => {
@@ -567,6 +592,15 @@ for (const width of WIDTHS) {
     for (let index = 0; index < 3; index += 1) {
       await expect(upcoming.nth(index).getByRole('button', { name: /^Skip / })).toBeVisible();
       await expect(upcoming.nth(index).locator('.cinder-timeline-item__marker')).toBeVisible();
+      // The circle is level with the date it marks.
+      const drop = await upcoming.nth(index).evaluate((row) => {
+        const middle = (selector: string) => {
+          const box = row.querySelector(selector)!.getBoundingClientRect();
+          return (box.top + box.bottom) / 2;
+        };
+        return middle('.cinder-timeline-item__marker') - middle('.cinder-timeline-item__time');
+      });
+      expect(Math.abs(drop)).toBeLessThanOrEqual(1.5);
     }
 
     // The Now marker splits upcoming from past, with the time the page reads.
@@ -856,7 +890,7 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
   await expect(failed).toHaveCount(1);
   await expect(failed).toContainText('Failed');
   await expect(failed).toContainText('Fri Oct 30, 11:00\u00a0AM');
-  await expect(failed).toContainText('Failed at step 2, GitHub didn’t answer');
+  await expect(failed).toContainText('Failed at step 2: GitHub didn’t answer');
   await expect(failed).toContainText('3 s');
   // The Release notes cadence follows the viewer's own clock, so nothing marks a change in it.
   await expect(list.locator('li[data-cinder-kind="separator"]')).toHaveCount(0);
@@ -900,6 +934,11 @@ for (const width of WIDTHS) {
       'font-family',
       /mono|Menlo|Courier/i,
     );
+    const identifierSize = await chip.getByTestId('schedule-file-path').evaluate((element) => ({
+      identifier: parseFloat(getComputedStyle(element).fontSize),
+      surrounding: parseFloat(getComputedStyle(element.parentElement!).fontSize),
+    }));
+    expect(identifierSize.identifier).toBe(identifierSize.surrounding);
     await expect(main.locator('.cinder-callout')).toHaveCount(0);
     // The only actions: Open file and Run now, both secondary.
     await expect(main.getByRole('link', { name: 'Open file' })).toBeVisible();
@@ -1095,7 +1134,7 @@ for (const width of WIDTHS) {
     const going = list.locator('li[data-cinder-kind="run"]').first();
     await expect(going).toContainText('Running');
     await expect(going).toContainText('Mon Nov 2, 10:45\u00a0AM');
-    await expect(going).toContainText('Started with Run now, Collecting merged changes');
+    await expect(going).toContainText('Started with Run now. Collecting merged changes');
     await expect(going).toContainText('38 s so far');
     await expect(list.locator('li[data-cinder-kind="run"]').last()).toContainText('Failed');
 

@@ -66,7 +66,9 @@ describe('selected vertical NavigationItem fill', () => {
     const tokensCss = await Bun.file(
       new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
     ).text();
-    expect(tokensCss).toContain('--cinder-selected-background: var(--cinder-accent-background);');
+    expect(tokensCss.replace(/\s+/g, ' ')).toContain(
+      '--cinder-selected-background: light-dark( color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 78%), var(--cinder-accent-background) );',
+    );
   });
 
   test('the hover rule for unselected rows is the 4% ink this test composites', () => {

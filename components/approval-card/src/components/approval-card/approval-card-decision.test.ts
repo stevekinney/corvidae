@@ -370,6 +370,30 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
     expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
   });
 
+  test.each(['decision', 'row', 'detail', 'card'] as const)(
+    'a dangerous operation nobody called irreversible takes two presses in the %s layout, and says only Dangerous',
+    async (layout) => {
+      const onResolve = mock((_resolution: unknown) => undefined);
+      const { container, getByRole } = render(ApprovalCard, {
+        props: decisionCard({
+          layout,
+          approveLabel: undefined,
+          tool: { name: 'issue-refund', risk: 'high', requiresSecondPress: true },
+          onResolve,
+        }),
+      });
+      expect(squash(container.querySelector('.cinder-approval-card__risk-word')?.textContent)).toBe(
+        'Dangerous',
+      );
+      expect(container.textContent).not.toContain('Can’t be undone');
+
+      await fireEvent.click(getByRole('button', { name: 'Approve' }));
+      expect(onResolve).not.toHaveBeenCalled();
+      await fireEvent.click(getByRole('button', { name: 'Press again to approve' }));
+      expect(onResolve).toHaveBeenCalledTimes(1);
+    },
+  );
+
   test('a resting irreversible "Approve" holds room for "Press again" only, at every width (A1, COR-2728)', async () => {
     const { container, getByRole } = render(ApprovalCard, {
       props: decisionCard({ approveLabel: undefined }),
@@ -964,7 +988,7 @@ describe('ApprovalCard decision layout stylesheet', () => {
       /@container \(inline-size < 32rem\) \{[^}]*\.cinder-approval-card__input-toggle \{\s*align-items:\s*center;/s,
     );
     expect(css).toMatch(
-      /\.cinder-approval-card__input-toggle,\s*\.cinder-approval-card__said-toggle\s*\{[\s\S]*?padding-block:\s*var\(--cinder-space-0-5\);/,
+      /\n  \.cinder-approval-card__said-toggle \{\s*padding-block:\s*var\(--cinder-space-0-5\);/,
     );
     // No negative margin pulls the status row up: the toggles are painted at text height.
     expect(css).not.toMatch(/__why ~ \.cinder-approval-card__decision-tools/);
@@ -1021,9 +1045,6 @@ describe('ApprovalCard decision layout stylesheet', () => {
       ' ',
     );
     // The card aggregates DescriptionList's styles, so its grid variant lays the pairs out.
-    expect(css).toContain(
-      "@import '@lostgradient/description-list/components/description-list/description-list.css';",
-    );
     const list = /\.cinder-approval-card__input-list \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(list).not.toMatch(/padding-inline|margin-inline-start|border|background/);
     expect(css).toContain(

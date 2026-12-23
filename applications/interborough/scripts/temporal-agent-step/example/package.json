@@ -3,15 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build worker.ts run.ts --packages external --target node --format esm --outdir dist"
+    "build": "bun build worker.ts run.ts approval-worker.ts run-approval.ts decide.ts --packages external --target node --format esm --outdir dist"
   },
   "dependencies": {
-    "@lostgradient/operative": "0.18.0",
+    "@lostgradient/operative": "0.19.0",
+    "@lostgradient/storage-postgres": "0.1.0",
+    "@temporalio/activity": "1.26.0",
     "@temporalio/client": "1.26.0",
     "@temporalio/worker": "1.26.0",
     "@temporalio/workflow": "1.26.0",
-    "armorer": "3.0.0",
-    "conversationalist": "2.2.0",
+    "armorer": "3.1.0",
+    "conversationalist": "2.3.1",
+    "sempiternal-web": "0.2.4",
     "zod": "4.6.7"
   }
 }

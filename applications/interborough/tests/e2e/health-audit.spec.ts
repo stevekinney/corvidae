@@ -416,7 +416,7 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(lists.nth(0)).toContainText('Issue refund');
     await expect(lists.nth(0).locator('code')).toHaveText('issue-refund');
     await expect(lists.nth(1)).toContainText('Risk');
-    await expect(lists.nth(1)).toContainText('Dangerous, Can’t be undone');
+    await expect(lists.nth(1).locator('dd')).toHaveText('Dangerous');
     const riskColor = await lists
       .nth(1)
       .locator('dd span')

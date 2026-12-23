@@ -4,22 +4,25 @@ import { buildProduction } from '@lostgradient/velveteen/build';
 import type { CompileCache } from '@lostgradient/velveteen/compiler';
 import { createApplication, type ServerHooks } from '@lostgradient/velveteen/server';
 
+import { BRAND_FONT_STYLE } from './brand/brand-font.ts';
 import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
-import { discoverSidebarComponents } from './discover.ts';
+import { groupComponentsByCategory } from './component-categories.ts';
+import { discoverDocumentedComponents, discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
-import { exampleFacadeOutputs, type DevelopmentFacades } from './example-facades.ts';
+import { type DevelopmentFacades, exampleFacadeOutputs } from './example-facades.ts';
 import { exampleLoaderPlugin, routeStylesPlugin } from './example-loader-plugin.ts';
 import { createExampleUpdates } from './example-updates.ts';
-import { renderLandingReadmeHtml } from './landing-readme.ts';
+import { landingLooks } from './landing-looks.ts';
 import { exampleMetadataOnlyEdit } from './live-examples.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
-import { documentHead, type DocumentServices } from './native-document-data.ts';
+import type { DocumentServices, ProseDocumentData } from './native-document-data.ts';
 import {
   EXAMPLE_UPDATE_DIRECTORY,
   PLAYGROUND_ROOT,
   PLAYGROUND_TEMP_ROOT,
   repositoryRelativePath,
 } from './playground-paths.ts';
+import { type ProseDocumentName, renderProseDocument } from './prose-document.ts';
 import { getDocumentGeneration } from './rebuild-generation.ts';
 import { DEPICT_THEME_VARIABLES, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { createDocumentRevision, isLiveReloadAdvertised } from './sse-broadcast.ts';
@@ -37,15 +40,27 @@ const template = `<!DOCTYPE html>
     @layer cinder.reset, cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
     ${DEPICT_THEME_VARIABLES}
   </style>
+  ${BRAND_FONT_STYLE}
   %sveltekit.head%
 </head>
 <body>%sveltekit.body%</body>
 </html>`;
 
+async function loadSidebar() {
+  const components = await discoverSidebarComponents();
+  return { components, categories: await groupComponentsByCategory(components) };
+}
+
 export function createNativeDocuments(
   services: Omit<
     DocumentServices,
-    'loadLanding' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+    | 'loadLanding'
+    | 'loadGuide'
+    | 'loadMcpServer'
+    | 'liveReload'
+    | 'liveRevision'
+    | 'exampleVersions'
+    | 'documentedComponents'
   >,
   prerendering = false,
 ) {
@@ -167,6 +182,14 @@ export function createNativeDocuments(
       sources: exampleSources,
       facades: facadeOutputs,
     });
+    const loadProse = async (name: ProseDocumentName): Promise<ProseDocumentData> => {
+      const [sidebar, prose] = await Promise.all([loadSidebar(), renderProseDocument(name)]);
+      return {
+        ...sidebar,
+        prose,
+        liveReload: !prerendering && isLiveReloadAdvertised(),
+      };
+    };
     const platform: DocumentServices = {
       ...services,
       liveReload: () => !prerendering && isLiveReloadAdvertised(),
@@ -187,18 +210,17 @@ export function createNativeDocuments(
               };
         }
       },
-      loadLanding: async (url) => {
-        const [components, readmeHtml] = await Promise.all([
-          discoverSidebarComponents(),
-          renderLandingReadmeHtml(),
-        ]);
+      loadLanding: async () => {
+        const [sidebar, looks] = await Promise.all([loadSidebar(), landingLooks()]);
         return {
-          components,
-          readmeHtml,
-          head: documentHead(null, readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin),
+          ...sidebar,
+          looks,
           liveReload: !prerendering && isLiveReloadAdvertised(),
         };
       },
+      loadGuide: () => loadProse('guide'),
+      loadMcpServer: () => loadProse('mcpServer'),
+      documentedComponents: discoverDocumentedComponents,
     };
     const hooks: ServerHooks = {
       handle({ event, resolve }) {
@@ -216,6 +238,7 @@ export function createNativeDocuments(
     const application = await createApplication({
       generation,
       template,
+      origin: readEnvironmentConfiguration().playgroundBaseUrl,
       transformPageHead: stripInlineSourcemaps,
       platform,
       hooks,

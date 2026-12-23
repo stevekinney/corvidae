@@ -25,6 +25,7 @@
     windowParts,
     windowUse,
   } from './context-window.ts';
+  import './chat-usage.css';
 
   let {
     report,

@@ -254,8 +254,8 @@ function formatDimension(value: DimensionOrDuration): string {
 
 /**
  * `<time>` values (durations) always require a unit in CSS, even at zero --
- * `transition-duration: 0` is invalid. `--cinder-duration-instant` and every
- * reduced-motion override stay `0ms`, never bare `0`.
+ * `transition-duration: 0` is invalid. Every reduced-motion override
+ * stays `0ms`, never bare `0`.
  */
 function formatDuration(value: DimensionOrDuration): string {
   return `${formatNumber(value.value)}${value.unit}`;

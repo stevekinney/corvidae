@@ -20,6 +20,7 @@
     matchesQuery,
     orderChosen,
   } from './tool-picker.utilities.ts';
+  import './tool-picker.css';
 
   let {
     open = $bindable(false),

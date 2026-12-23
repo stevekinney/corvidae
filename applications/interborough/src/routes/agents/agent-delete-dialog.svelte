@@ -39,8 +39,8 @@
   );
   const chats = createQuery(
     () => ({
-      queryKey: queryKeys.contexts.usage(),
-      queryFn: ({ signal }) => listAllContexts({ signal, origin: 'chat' }),
+      queryKey: queryKeys.contexts.counts(id),
+      queryFn: ({ signal }) => listAllContexts({ signal, agentName: id, archived: 'exclude' }),
       enabled: open,
       retry: false,
     }),

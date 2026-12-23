@@ -63,8 +63,8 @@ export async function fetchRunDetail(client: RunDetailClient, runId: string): Pr
 }
 
 /**
- * The second line of a run's row: how it started and where it is or where it stopped, joined by
- * commas ("Started with Run now, Collecting merged changes", "Failed at step 2, GitHub didn't
+ * The second line of a run's row: how it started and where it is or where it stopped, each a
+ * sentence ("Started with Run now. Collecting merged changes", "Failed at step 2: GitHub didn't
  * answer"). A run that went as the cadence says and finished well has nothing to add.
  */
 export function runDetailLine(
@@ -76,10 +76,13 @@ export function runDetailLine(
   if (detail.manual) parts.push(SCHEDULE_COPY.detail.runs.startedWith(SCHEDULE_COPY.detail.runNow));
   if (status === 'running' && detail.currentStep !== undefined) parts.push(detail.currentStep);
   if (status === 'failed') {
-    if (detail.failedStep !== undefined) {
-      parts.push(SCHEDULE_COPY.detail.runs.failedAtStep(detail.failedStep));
-    }
-    if (detail.message !== undefined) parts.push(detail.message);
+    const failure = [
+      ...(detail.failedStep === undefined
+        ? []
+        : [SCHEDULE_COPY.detail.runs.failedAtStep(detail.failedStep)]),
+      ...(detail.message === undefined ? [] : [detail.message]),
+    ];
+    if (failure.length > 0) parts.push(failure.join(': '));
   }
-  return parts.length === 0 ? undefined : parts.join(', ');
+  return parts.length === 0 ? undefined : parts.join('. ');
 }

@@ -31,11 +31,27 @@
   flex-grow: 1;
 }
 
-/* ListDetail scrolls each pane inside this height. Its divider separates the panes. */
+/* ListDetail scrolls each pane inside this height. Its divider separates the panes. The frame ends
+ * at the page's own end space: 14.75rem is the bar, the header, the tabs and that space. */
 .ib-capabilities__frame {
-  block-size: max(28rem, calc(100dvh - 18rem));
+  block-size: max(28rem, calc(100dvh - 14.75rem));
   min-inline-size: 0;
   overflow: hidden;
+}
+
+/* In the stacked layout the page scrolls the whole list. The frame owns no scrollport. */
+.ib-capabilities__frame:has(> [data-cinder-layout='stacked']) {
+  block-size: auto;
+  min-block-size: 28rem;
+  overflow: visible;
+}
+
+@media (max-height: 480px) {
+  .ib-capabilities__frame {
+    block-size: auto;
+    min-block-size: 28rem;
+    overflow: visible;
+  }
 }
 
 /* On a phone the list is the page: it starts at the tabs' rule with the filter on the page's own
@@ -76,46 +92,37 @@
   white-space: nowrap;
 }
 
-/* A row's first line: the name at the left, and Paused at the right while the tool cannot run. */
-.ib-capabilities__row-title {
+/* A row is two lines with the same shape: words at the left, one muted word at the right. */
+.ib-capabilities__row-title,
+.ib-capabilities__row-line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--cinder-space-3);
   min-width: 0;
 }
 
+/* At doubled text the word at the right takes the next line instead of being cut (WCAG 1.4.4). */
+.ib-capabilities__row-title {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
 .ib-capabilities__row-name {
+  flex: 1 1 8em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.ib-capabilities__row-risk {
+.ib-capabilities__row-risk,
+.ib-capabilities__row-source {
   flex: none;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-xs);
   font-weight: 400;
 }
 
-/* Under the name: a line about the tool that ends with an ellipsis, never wrapping, then the page's
- * one badge set. The chips share one line and one centre; on a pane too narrow for all three the
- * set wraps rather than pushing the row wider. */
-.ib-capabilities__row-line {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--cinder-space-1-5);
-  min-width: 0;
-}
-
-.ib-capabilities__row-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--cinder-space-1-5);
-  min-width: 0;
-}
-
+/* Under the name: a line about the tool that ends with an ellipsis, never wrapping. */
 .ib-capabilities__row-summary {
   min-width: 0;
   overflow: hidden;

@@ -12,6 +12,7 @@
   import ChatImplementation from './container/chat.svelte';
   import type { ChatAnnounceLevel, ChatProps } from './chat.types.ts';
   import { CURRENT_SCHEMA_VERSION } from './schema-version.ts';
+  import './chat.css';
 
   let {
     class: className,

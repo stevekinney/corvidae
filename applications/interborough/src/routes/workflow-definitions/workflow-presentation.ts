@@ -270,21 +270,13 @@ export function rowLine(
       if (last !== null) parts.push(last);
     } else if (!hasBureauRunReceipts(runs) && runs.lastRunAt !== null) {
       const at = Date.parse(runs.lastRunAt);
+      parts.push({
+        text: WORKFLOW_COPY.list.runsToday(runs.today),
+        testId: 'workflow-run-counts',
+      });
+      if (runs.running > 0) parts.push({ text: WORKFLOW_COPY.list.runningRuns(runs.running) });
       if (row.kind === 'code' && !Number.isNaN(at)) {
-        parts.push({
-          text: WORKFLOW_COPY.list.codeActivity(
-            runs.today,
-            runs.running,
-            formatRelativeTime(at, now),
-          ),
-          testId: 'workflow-run-counts',
-        });
-      } else {
-        parts.push({
-          text: WORKFLOW_COPY.list.runsToday(runs.today),
-          testId: 'workflow-run-counts',
-        });
-        if (runs.running > 0) parts.push({ text: WORKFLOW_COPY.list.runningRuns(runs.running) });
+        parts.push({ text: WORKFLOW_COPY.list.lastRan(formatRelativeTime(at, now)) });
       }
     }
   }

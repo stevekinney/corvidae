@@ -203,7 +203,7 @@
 <form
   id={AGENT_EDITOR_FORM_ID}
   class="weft-agent-form"
-  class:weft-agent-form--runtime={creating && runtimePicker !== undefined}
+  class:weft-agent-form--new={creating}
   aria-label={copy.formLabel}
   novalidate
   onsubmit={submit}
@@ -254,7 +254,10 @@
         </p>
       {/if}
     {:else if editor.identifierFollowsName}
-      <p class="weft-agent-form__identifier" data-testid="agent-identifier">
+      <p
+        class="weft-agent-form__identifier weft-agent-form__identifier--beside-name"
+        data-testid="agent-identifier"
+      >
         {#if editor.identifier !== ''}
           <code class="weft-agent-form__identifier-value">{editor.identifier}</code
           >{newCopy.setFromName}
@@ -263,8 +266,7 @@
           type="button"
           variant="ghost-accent"
           size="sm"
-          aria-label={newCopy.changeIdentifierLabel}
-          onclick={() => editor.changeIdentifier()}>{newCopy.changeIdentifier}</Button
+          onclick={() => editor.changeIdentifier()}>{newCopy.changeIdentifierLabel}</Button
         >
       </p>
     {:else}
@@ -306,7 +308,14 @@
   </FormSection>
 
   <!-- A new agent's model and default effort describe one choice and share the desktop row. -->
-  <FormSection heading={copy.sections.model} columns={creating ? 2 : 1}>
+  <FormSection
+    heading={!creating
+      ? copy.sections.model
+      : editor.codex
+        ? copy.sections.modelAndPermissions
+        : copy.sections.modelAndEffort}
+    columns={creating ? 2 : 1}
+  >
     {#if creating && editor.codex}
       <Select
         id="agent-model"
@@ -506,8 +515,21 @@
         >{copy.edit.guardrails.changeTail}
       </p>
     </FormSection>
+  {/if}
 
-    <!-- Demoted: the destructive action sits apart from Save (row 41x). -->
+  {#if !editor.codex}
+    <!-- A new agent has three headings and a group of tools (S31), so its switch goes without one. -->
+    <FormSection {...creating ? {} : { heading: copy.sections.availability }} columns={1}>
+      <div class="weft-agent-form__a2a">
+        <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
+        <p class="weft-agent-form__note">{copy.a2aDescription}</p>
+      </div>
+    </FormSection>
+  {/if}
+
+  {#if !creating}
+    <!-- Demoted: the destructive action sits apart from Save (row 41x), and last, so no ordinary
+    setting reads as part of it. -->
     <section class="weft-agent-form__danger" aria-labelledby="agent-delete-title">
       <div class="weft-agent-form__danger-text">
         <h2 id="agent-delete-title" class="weft-agent-form__danger-title">
@@ -541,12 +563,6 @@
         {/if}
       </p>
     {/snippet}
-    {#snippet start()}
-      {#if !editor.codex}<div class="weft-agent-form__a2a">
-          <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
-          <p class="weft-agent-form__note">{copy.a2aDescription}</p>
-        </div>{/if}
-    {/snippet}
     {#snippet end()}
       <Button type="button" variant="ghost" onclick={onCancel} label={copy.cancelAction} />
       <Button
@@ -577,8 +593,16 @@
     max-inline-size: 48rem;
   }
 
-  .weft-agent-form--runtime {
+  /* A new agent's fields and its Create button all show in a 1280 by 812 window, so its sections sit
+     close there. A taller window has the room to set them apart. */
+  .weft-agent-form--new {
     gap: var(--cinder-space-2);
+  }
+
+  @media (min-height: 56rem) {
+    .weft-agent-form--new {
+      gap: var(--cinder-space-6);
+    }
   }
 
   .weft-agent-form__wide {
@@ -595,11 +619,30 @@
   .weft-agent-form__identifier {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--cinder-space-2);
+    gap: 0 var(--cinder-space-3);
     align-items: baseline;
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+
+  /* The button can start a line, alone or wrapped, so its words always start where the fields do. */
+  .weft-agent-form__identifier > :global(button) {
+    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
+  }
+
+  /* Beside the Name field it drops past that field's label and centres on the box, so it reads as
+     what the name becomes rather than as a second label. The width is FormSection's own switch to
+     two columns; the drop is the label's line and the gap under it. */
+  @container cinder-form-section (min-width: 40rem) {
+    .weft-agent-form__identifier--beside-name {
+      align-self: start;
+      align-content: center;
+      min-block-size: var(--cinder-control-height-md);
+      margin-block-start: calc(
+        var(--cinder-text-xs) * var(--cinder-leading-snug) + var(--cinder-space-1-5)
+      );
+    }
   }
 
   .weft-agent-form__references {
@@ -646,6 +689,7 @@
 
   .weft-agent-form__danger-text {
     display: flex;
+    flex: 1 1 20rem;
     flex-direction: column;
     gap: var(--cinder-space-1);
     min-inline-size: 0;
@@ -660,7 +704,7 @@
   .weft-agent-form__identifier-value {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
-    color: var(--cinder-text-secondary);
+    color: var(--cinder-text-muted);
   }
 
   .weft-agent-form__a2a {
@@ -668,6 +712,13 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-1) var(--cinder-space-3);
     align-items: center;
+  }
+
+  @media (max-width: 40rem) {
+    .weft-agent-form__a2a {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   /* On a short screen the bar ends the form instead of covering its fields with the shell chrome. */

@@ -120,7 +120,7 @@ test.describe('/hooks: the hooks list states', () => {
       'Refund audit',
     ]);
     await expect(rows.nth(0)).toContainText(
-      'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+      'When a run fails, send a webhook to events.pagerduty.com',
     );
     // The hook that is off says Off once, on its switch, says no time, and keeps its switch off.
     const refund = rows.nth(4);
@@ -426,7 +426,7 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(rows.first().locator('[data-status-word="Gave up"]')).toBeVisible();
       // Line one's status word says Gave up; line two adds only how many tries it made.
       await expect(rows.first()).toContainText(
-        'After 5 tries, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+        'After 5 tries When a run fails, send a webhook to events.pagerduty.com',
       );
 
       // Gave up is said once, by the status word, and never again on line two.
@@ -470,7 +470,7 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(row.locator('[data-status-word="Retrying"]')).toBeVisible();
       // Line two leads with when the next try is, then the sentence; Retrying is not repeated.
       await expect(row).toContainText(
-        'Next try in 4 minutes, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+        'Next try in 4 minutes When a run fails, send a webhook to events.pagerduty.com',
       );
       const retryingText = await row.innerText();
       expect(retryingText.match(/Retrying/g)).toHaveLength(1);
@@ -513,9 +513,22 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
-          'When a review is approved, send a webhook to https://audit.example.com/refunds, only for Tool runner',
+          'When a review is approved, send a webhook to audit.example.com only for Tool runner',
         );
-        await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33\u00a0AM');
+        // The sentence starts beside the event it explains, never on the line below it.
+        const drop = await row.evaluate((element) => {
+          const event = element.querySelector('.ib-hooks__event');
+          const sentence = element.querySelector('.ib-row-facts__fact')?.getClientRects()[0];
+          if (event === null || sentence === undefined) throw new Error('The row lost its line.');
+          return sentence.top - event.getBoundingClientRect().bottom;
+        });
+        expect(drop).toBeLessThan(0);
+        // A phone says the time beside the status, not on the name's line.
+        await expect(
+          row.locator(
+            width < 640 ? '.cinder-status-dot__qualifier' : '.cinder-stacked-list-item__time',
+          ),
+        ).toContainText('10:33\u00a0AM');
         await captureForDesignReview(page, {
           route: '/agents/:agent/hooks',
           state: '38t delivered active hook',
@@ -555,12 +568,11 @@ test.describe('/hooks: the hooks list states', () => {
     }
   }
 
-  test('/hooks and /hooks/:hook show a redacted long webhook address, its tooltip, and the full value in the editor', async ({
+  test('/hooks and /hooks/:hook show a long webhook address by its host, whole in its tooltip, and the full value in the editor', async ({
     page,
   }) => {
     const token = 't'.repeat(300);
     const url = `https://events.example.com/v2/enqueue?token=${token}`;
-    const redactedUrl = 'https://events.example.com/v2/enqueue?token=…';
     const hook = listedHook({
       id: 'hook-long',
       name: 'Send a webhook to a very long address',
@@ -570,16 +582,17 @@ test.describe('/hooks: the hooks list states', () => {
     await answerList(page, [hook]);
     await answerHook(page, hook);
 
-    for (const width of [320, 375] as const) {
+    for (const width of [1280, 320, 375] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/hooks');
       const row = page.locator('main li[data-hook="hook-long"]');
       const lineTwo = row.locator('.ib-hooks__line');
 
       await expect(row).toBeVisible();
-      await expect(lineTwo).toContainText(redactedUrl);
+      await expect(lineTwo).toContainText('send a webhook to events.example.com');
+      await expect(lineTwo).not.toContainText('/v2/enqueue');
       await expect(lineTwo).not.toContainText(token);
-      // The whole redacted destination is on screen, on the page's own edge under the count.
+      // The whole line is on screen, on the page's own edge under the count.
       const fit = await row.evaluate((element) => {
         const line = element.querySelector('.ib-hooks__line')!;
         const heading = document.querySelector('main h1')!.getBoundingClientRect();
@@ -600,9 +613,12 @@ test.describe('/hooks: the hooks list states', () => {
         };
       });
       expect(fit.cut, `at ${width}px ${JSON.stringify(fit)}`).toBe(false);
-      expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
-      expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
-      // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).
+      // A wide row leads with its status column, so its title is not on the page's edge.
+      if (width < 640) {
+        expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
+        expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
+      }
+      // A linked row owns the native tooltip: its full title and the hook's whole address (COR-2227).
       await row.hover();
       expect(await row.getAttribute('title')).toContain(url);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

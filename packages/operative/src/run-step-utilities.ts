@@ -13,6 +13,7 @@ import { GenerateRetryEvent, RunGuardrailEvent } from './events';
 import { isProviderContractError, isToolCallParseError } from './providers/errors';
 import { addJitter } from './retry/jitter';
 import type { EventDispatcher } from './run-step';
+import { observedGenerate } from './semantic-model-observations';
 import type {
   GenerateContext,
   GenerateResponse,
@@ -215,8 +216,10 @@ export async function callGenerateWithRetry(
    */
   onFailedAttempt?: (error: unknown) => void,
 ): Promise<GenerateResponse> {
+  // COR-3232: each call made here, retries included, is its own revision 2 observation.
+  const call = observedGenerate(emitter, generate);
   if (!retry || retry.attempts <= 1) {
-    return generate(context);
+    return call(context);
   }
 
   let currentContext = context;
@@ -227,7 +230,7 @@ export async function callGenerateWithRetry(
     // while the request was in flight.
     const sentHistory = currentContext.conversation.current;
     try {
-      return await generate(currentContext);
+      return await call(currentContext);
     } catch (error) {
       lastError = error;
       onFailedAttempt?.(error);

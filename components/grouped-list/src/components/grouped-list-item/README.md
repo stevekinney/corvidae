@@ -26,6 +26,8 @@ Pass the `trailing` snippet unconditionally. When it renders no text or elements
 
 Pass `actions` for a row whose button is its point, such as Review on an approval waiting on you. Each action is a secondary small button, or a link drawn as one when it has `href`, at the end of the row and above the row's own link. The row measures its own width: narrower than 26rem, as on a phone, the actions leave the end of the row for a line of their own under the text, each at its own width from the text's leading edge, each a 44px target under a coarse pointer; they never fold into a menu. A disabled action stays focusable with `aria-disabled`, says its `disabledReason` as its description, and does nothing when chosen. `changes` marks one that changes something (`data-changes`), so an application that holds such controls while its server does not answer holds it too. A status goes at the start of the subtitle as a `StatusDot` with its word, never in a column of its own.
 
+Give an action a `key`, unique within its row, when the list of actions can change while the row is on screen. A keyed button keeps its element and focus while its key stays, even when it moves within its row, and is removed when its key goes, so a focused button never becomes another action: focus moves to the row. Without a key the button is tied to its position, so it keeps focus only while nothing before it comes or goes. That suits a button that changes its label in place (Pause, then Resume); give keys to any list that changes. One row may mix both. A key holds focus within its row only: moving a row in the document drops focus, whether or not its actions change, so a list that reorders its rows restores focus itself.
+
 ```svelte
 <script lang="ts">
   import { GroupedList, GroupedListItem } from '@lostgradient/cinder';
@@ -128,7 +130,6 @@ A recent-activity summary on an overview page is a `GroupedList` of these rows: 
 | `chevronColumn` | `boolean` | no | `false` | Keeps the chevron's column on a row that draws no chevron, as reserved space at the end of its content at every width, so the trailing values that share their title's first line end on one edge in a list that mixes linked and unlinked rows. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-grouped-list-item`. |
 | `href` | `string` | no | — | Makes the whole row a link to this address. |
-| `largeActions` | `boolean` | no | — | Place the actions under the text and draw each action at least 44px tall. |
 | `leadingKind` | `"icon"` \| `"avatar"` \| `"media"` \| `"control"` | no | `"icon"` | What the leading slot holds. |
 | `rel` | `string` | no | — | The link's relationship; `noopener noreferrer` is added for `_blank`. |
 | `selected` | `boolean` | no | `false` | Marks the row as the current one with a tint. |

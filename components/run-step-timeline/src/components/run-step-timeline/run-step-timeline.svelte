@@ -108,6 +108,7 @@
     statusDotStatus,
     statusLabel,
   } from './run-step-timeline.utilities.ts';
+  import './run-step-timeline.css';
 
   const MAX_NESTED_STEP_DEPTH = 3;
 

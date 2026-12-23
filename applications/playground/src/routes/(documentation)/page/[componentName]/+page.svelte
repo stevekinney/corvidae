@@ -48,8 +48,6 @@
 </script>
 
 <svelte:head>
-  <title>{data.head.title}</title>
-  {@html data.head.tags}
   {#if data.liveReload}
     <meta name="cinder-live-reload" content="/events" />
     {#if data.liveRevision !== undefined}<meta
@@ -73,6 +71,7 @@
       examples={data.examples}
       exampleOwner={data.exampleOwner}
       sidebarComponents={snapshot || preview ? [] : data.sidebarComponents}
+      sidebarCategories={snapshot || preview ? [] : data.sidebarCategories}
       overviewComponent={snapshot || preview ? undefined : data.overviewComponent}
       loadBareComponentModule={loaders?.component}
       {scenarioLoaders}

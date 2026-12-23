@@ -13,6 +13,7 @@
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { fitMiddleHead } from './text-middle.ts';
   import type { TextElement, TextProps, TextVariant } from './text.types.ts';
+  import './text.css';
 
   const DEFAULT_TAIL_LENGTH = 4;
 

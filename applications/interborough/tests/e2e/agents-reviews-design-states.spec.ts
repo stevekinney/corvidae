@@ -229,13 +229,27 @@ async function connectProvider(page: Page): Promise<{ readonly firstAnswer: Prom
   return { firstAnswer };
 }
 
+/**
+ * Stops intercepting once every request already being answered has its answer. `unrouteAll` alone
+ * does not: with no route left, Playwright stops intercepting as soon as the first of the answers
+ * in flight is done, and the others fail with "Route is already handled!". A route that matches
+ * nothing, added while `unrouteAll` waits, keeps interception on until they are all done.
+ */
+async function drainRoutes(page: Page): Promise<void> {
+  const matchesNothing = (): boolean => false;
+  const drained = page.unrouteAll({ behavior: 'wait' });
+  await page.route(matchesNothing, (route) => route.fallback());
+  await drained;
+  await page.unroute(matchesNothing);
+}
+
 /** Drain every intercepted request before Chromium aborts requests at the offline boundary. */
 async function goOfflineAfterRoutes(
   page: Page,
   context: BrowserContext,
   pageErrors: Parameters<typeof goOffline>[1],
 ): Promise<void> {
-  await page.unrouteAll({ behavior: 'wait' });
+  await drainRoutes(page);
   await goOffline(context, pageErrors);
 }
 
@@ -289,11 +303,80 @@ test('the offline boundary waits for a later provider answer', async ({
   } finally {
     releaseSecond();
     await context.setOffline(false);
-    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+    if (!page.isClosed()) await drainRoutes(page);
   }
 });
 
-/** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
+test('draining routes lets a slower answer finish after a quicker one', async ({ page }) => {
+  await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+  const gates = { quick: Promise.withResolvers<void>(), slow: Promise.withResolvers<void>() };
+  const started = { quick: Promise.withResolvers<void>(), slow: Promise.withResolvers<void>() };
+  for (const name of ['quick', 'slow'] as const) {
+    await page.route(
+      (url) => url.searchParams.get('drain') === name,
+      async (route) => {
+        started[name].resolve();
+        await gates[name].promise;
+        await route.fulfill({ body: name });
+      },
+    );
+  }
+  const answer = (name: string): Promise<string> =>
+    page.evaluate(async (drain) => {
+      const response = await fetch(`/host/providers?drain=${drain}`);
+      return response.text();
+    }, name);
+
+  try {
+    const answers = { quick: answer('quick'), slow: answer('slow') };
+    await Promise.all([started.quick.promise, started.slow.promise]);
+    const drained = drainRoutes(page);
+    gates.quick.resolve();
+    expect(await answers.quick).toBe('quick');
+    // A round trip to the browser: whatever the quick answer set off has reached it by now.
+    await page.evaluate(() => navigator.onLine);
+    gates.slow.resolve();
+    expect(await answers.slow).toBe('slow');
+    await drained;
+  } finally {
+    gates.quick.resolve();
+    gates.slow.resolve();
+  }
+});
+
+for (const { path, line } of [
+  { path: '/reviews', line: '.ib-review-row__from' },
+  { path: '/hooks', line: '.ib-hooks__line' },
+] as const) {
+  test(`${path} keeps each fact after the first in one piece where its line wraps`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await page.goto(`${E2E_SHOWCASE_URL}${path}`);
+    await expect(page.locator(line).first()).toBeVisible();
+    const read = await page.locator(line).evaluateAll((lines) => {
+      const linesOf = (element: Element): number => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+      };
+      return {
+        wrapped: lines.filter((element) => linesOf(element) > 1).length,
+        broken: lines.flatMap((element) =>
+          [...element.querySelectorAll('.ib-row-facts__fact:not(:first-child)')]
+            .filter((fact) => linesOf(fact) > 1)
+            .map((fact) => fact.textContent),
+        ),
+      };
+    });
+    expect(read.wrapped, 'a line wraps at this width, or the check sees nothing').toBeGreaterThan(
+      0,
+    );
+    expect(read.broken).toEqual([]);
+  });
+}
+
+/** The phone list must keep its readable facts inside their row. */
 async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
   return page.locator('[data-agent]').evaluateAll(
     (rows, expectedIds) =>
@@ -315,7 +398,6 @@ async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
           return {
             id: row.getAttribute('data-agent'),
             bounds: { left: bounds.left, right: bounds.right },
-            identifier: read('[data-testid="agent-identifier"]'),
             name: read('.ib-agent-name'),
             count: read('[data-testid="agent-chat-count"]'),
           };
@@ -358,6 +440,32 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
     };
   });
 }
+
+test('the Agents page scrolls whole groups and fits a short search result', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+  const groups = [page.getByTestId('agents-available'), page.getByTestId('agents-unavailable')];
+  for (const group of groups) {
+    await expect(group.locator('[data-agent]').last()).toBeVisible();
+    expect(
+      await group.evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeLessThanOrEqual(1);
+  }
+
+  await page.getByRole('searchbox', { name: AGENTS_COPY.searchLabel }).fill('Tool runner');
+  for (const group of groups) {
+    const row = group.locator('[data-agent]');
+    await expect(row).toHaveCount(1);
+    const remaining = await row.evaluate((element) => {
+      const card = element.closest('[data-testid^="agents-"]');
+      if (card === null) throw new Error('Missing the result group');
+      const bounds = element.getBoundingClientRect();
+      return (card.getBoundingClientRect().bottom - bounds.bottom) / bounds.height;
+    });
+    expect(remaining).toBeGreaterThanOrEqual(0);
+    expect(remaining).toBeLessThan(1);
+  }
+});
 
 test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
   page,
@@ -405,7 +513,7 @@ test('[agents-row-actions-witness] /agents shows the ready file-agent action slo
       source: SOURCE,
     });
   } finally {
-    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+    if (!page.isClosed()) await drainRoutes(page);
   }
 });
 
@@ -516,13 +624,13 @@ for (const width of [1280, 375] as const) {
       }
     } finally {
       await context.setOffline(false);
-      if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+      if (!page.isClosed()) await drainRoutes(page);
     }
   });
 }
 
 for (const width of [320, 375] as const) {
-  test(`[agents-phone-meta-witness] /agents keeps full IDs and readable facts at ${width}px online and offline`, async ({
+  test(`[agents-phone-meta-witness] /agents keeps readable facts inside their rows, and no IDs, at ${width}px online and offline`, async ({
     page,
     context,
     pageErrors,
@@ -536,9 +644,7 @@ for (const width of [320, 375] as const) {
       const rows = await agentPhoneInkBounds(page, ids);
       expect(rows).toHaveLength(ids.length);
       for (const row of rows) {
-        expect(row.identifier.text).toBe(row.id);
-        expect(row.identifier.scrollWidth).toBeLessThanOrEqual(row.identifier.clientWidth);
-        for (const fact of [row.identifier, row.name, row.count]) {
+        for (const fact of [row.name, row.count]) {
           expect(fact.text).not.toBe('');
           expect(fact.left).toBeGreaterThanOrEqual(row.bounds.left);
           expect(fact.right).toBeLessThanOrEqual(row.bounds.right);
@@ -547,6 +653,7 @@ for (const width of [320, 375] as const) {
     };
 
     await assertInkBounds();
+    await expect(page.locator('[data-agent]').getByTestId('agent-identifier')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents',
       state: `phone metadata fits at ${width}px`,
@@ -652,7 +759,7 @@ for (const width of [1280, 375] as const) {
         });
       } finally {
         pending.resolve();
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
       }
     });
   });
@@ -867,7 +974,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
           state: 'shared agent delete error',
           source: SOURCE,
         });
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
 
         await stabilizeAgentVersions(page, id);
         await page.goto(`/agents/${id}/settings`);
@@ -902,7 +1009,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
       } finally {
         release();
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
         await removeWorkflow(request, workflow);
         await removeAgent(request, id);
       }
@@ -1232,7 +1339,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         }
         await expect(page.locator('[data-review-row]')).toHaveCount(12);
       } finally {
-        await page.unrouteAll({ behavior: 'wait' });
+        await drainRoutes(page);
       }
     });
 
@@ -1263,7 +1370,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         source: SOURCE,
       });
       release();
-      await page.unrouteAll({ behavior: 'wait' });
+      await drainRoutes(page);
 
       const threadId = newThreadId('design-resolved-elsewhere');
       threads.push(threadId);
@@ -1317,7 +1424,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         state: 'resolved elsewhere, row left',
         source: SOURCE,
       });
-      await page.unrouteAll({ behavior: 'wait' });
+      await drainRoutes(page);
 
       await stabilizeReviewWitness(page, review.id);
       await page.goto('/reviews?tab=done');
@@ -1665,11 +1772,31 @@ test.describe('Agent shared FormActions', () => {
           instructions: 'Answer the question.',
         });
         await page.goto(`/agents/${id}/edit`);
-        const actions = page.getByRole('group', { name: 'Form actions' });
+        const form = page.getByRole('form', { name: editorCopy.formLabel });
+        const actions = form.getByRole('group', { name: 'Form actions' });
         await expect(actions).toBeVisible();
         await expectSavedSummaryOnOneLine(actions);
-        await expect(actions.getByRole('switch', { name: editorCopy.a2aLabel })).toBeVisible();
-        await expect(actions.getByText(editorCopy.a2aDescription, { exact: true })).toBeVisible();
+        const a2a = form.getByRole('switch', { name: editorCopy.a2aLabel });
+        const description = form.getByText(editorCopy.a2aDescription, { exact: true });
+        await expect(a2a).toBeVisible();
+        await expect(description).toBeVisible();
+        await expect(actions.getByRole('switch', { name: editorCopy.a2aLabel })).toHaveCount(0);
+        expect(
+          await description.evaluate((element) => {
+            const footer = element.closest('form')?.querySelector('.cinder-form-actions');
+            return (
+              footer != null &&
+              Boolean(element.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING)
+            );
+          }),
+        ).toBe(true);
+        const checked = await a2a.getAttribute('aria-checked');
+        await a2a.focus();
+        await expect(a2a).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(a2a).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+        await page.keyboard.press('Space');
+        await expect(a2a).toHaveAttribute('aria-checked', checked ?? 'false');
         await expect(actions.getByRole('button')).toHaveText([
           editorCopy.cancelAction,
           editorCopy.saveAction,

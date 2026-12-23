@@ -297,7 +297,6 @@
         "foundation",
         "inline-confirm",
         "json-editor",
-        "json-viewer",
         "link",
         "payload-inspector",
         "source-diff-viewer",
@@ -631,7 +630,7 @@
       "kind": "family",
       "layer": 5,
       "components": ["command-palette"],
-      "dependencies": ["button", "command-menu", "foundation", "kbd"],
+      "dependencies": ["button", "command-menu", "foundation", "kbd", "spinner"],
       "modules": [
         "src/test/fixtures/command-palette-attach-fixture.svelte",
         "src/test/fixtures/command-palette-fixture.svelte",
@@ -916,6 +915,7 @@
         "src/api-contract.ts",
         "src/browser-source-array-helpers.test.ts",
         "src/components.test.ts",
+        "src/convention-structural-ast-test-helpers.test.ts",
         "src/convention-structural-ast-test-helpers.ts",
         "src/convention-structural-test-helpers.ts",
         "src/convention-substantive.slow.test.ts",
@@ -936,7 +936,6 @@
         "src/styles/accent-pressed-fill-wiring.test.ts",
         "src/styles/accent-stripe.test.ts",
         "src/styles/all.css",
-        "src/styles/border-tier-container-roots.slow.test.ts",
         "src/styles/cascade-identity.test.ts",
         "src/styles/check-token-tab-size.test.ts",
         "src/styles/chip-entry.css",
@@ -987,6 +986,7 @@
         "src/test/fixtures/locale-provider-fixture.svelte",
         "src/test/fixtures/menu-bar-direction-fixture.svelte",
         "src/test/fixtures/panel-mount-fixture.svelte",
+        "src/test/fixtures/setting-row-theme-switch-fixture.svelte",
         "src/test/fixtures/slider-direction-fixture.svelte",
         "src/test/fixtures/slider-form-field-fixture.svelte",
         "src/test/fixtures/slider-header-value-fixture.svelte",
@@ -1308,6 +1308,7 @@
         "src/_internal/form-field-context.ts",
         "src/_internal/form-field-frame.svelte",
         "src/_internal/form-field-provider.svelte",
+        "src/_internal/form-value-input.svelte",
         "src/_internal/framed-surface-context.ts",
         "src/_internal/guidance-context.test.ts",
         "src/_internal/guidance-context.ts",
@@ -1377,6 +1378,9 @@
         "src/_internal/union-props.ts",
         "src/_internal/viewport-below.svelte.ts",
         "src/_internal/viewport-below.test.ts",
+        "src/_internal/zoned-time.test.ts",
+        "src/_internal/zoned-time.ts",
+        "src/ambient.d.ts",
         "src/components/_internal/.gitkeep",
         "src/components/_internal/chart-data-table.css",
         "src/components/_internal/checkbox-indicator-shell.svelte",
@@ -1401,7 +1405,6 @@
         "src/styles/cinder-source.test-support.ts",
         "src/styles/component-variables-contract.test.ts",
         "src/styles/components-css-order.json",
-        "src/styles/components/_control-item.css",
         "src/styles/components/_dismiss-button.css",
         "src/styles/components/_field-chevron.css",
         "src/styles/components/_field-label.css",
@@ -1438,7 +1441,7 @@
         "src/styles/rtl-lowering.test.ts",
         "src/styles/scroll-edge-fade.test.ts",
         "src/styles/sentence-case-labels.slow.test.ts",
-        "src/styles/source-style-imports.test.ts",
+        "src/styles/source-style-imports.slow.test.ts",
         "src/styles/status-edge-tokens.slow.test.ts",
         "src/styles/status-mix-space.slow.test.ts",
         "src/styles/status-mix-space.test-support.ts",
@@ -1446,7 +1449,6 @@
         "src/styles/status-surface-outline.test.ts",
         "src/styles/suggested-contrast.test.ts",
         "src/styles/text-on-surface-contrast.test.ts",
-        "src/styles/theme-arm-parity.test.ts",
         "src/styles/theme-island-paint.test.ts",
         "src/styles/tokens-light-ladder.test.ts",
         "src/styles/tokens.slow.test.ts",
@@ -1980,8 +1982,7 @@
         "json-viewer",
         "segmented-control",
         "source-diff-viewer",
-        "table",
-        "tooltip"
+        "table"
       ],
       "modules": []
     },
@@ -2003,7 +2004,7 @@
       "kind": "family",
       "layer": 5,
       "components": ["phone-input"],
-      "dependencies": ["form-field", "foundation", "input", "select"],
+      "dependencies": ["foundation", "input", "select"],
       "modules": ["src/test/fixtures/form-field-phone-input-fixture.svelte"]
     },
     "pin-input": {
@@ -2140,7 +2141,7 @@
       "dependencies": [
         "chip",
         "combobox",
-        "form-field",
+        "date-picker",
         "foundation",
         "input",
         "number-input",
@@ -2920,6 +2921,12 @@
       "because": "no one family can mount everything it needs"
     },
     {
+      "file": "src/test/fixtures/setting-row-theme-switch-fixture.svelte",
+      "from": "by-imports",
+      "to": "core",
+      "because": "no one family can mount everything it needs"
+    },
+    {
       "file": "src/test/fixtures/slider-direction-fixture.svelte",
       "from": "by-imports",
       "to": "core",
@@ -2975,6 +2982,8 @@
     "src/_internal/chart/chart-utilities.ts": ["statistic"],
     "src/_internal/code-highlighter-context.ts": ["core"],
     "src/_internal/full-text-tooltip.svelte": ["badge", "table", "text"],
+    "src/components/_internal/chart-tooltip.css": ["core"],
+    "src/components/_internal/media-controls.css": ["core"],
     "src/components/_internal/media-player-state.svelte.ts": ["video-thumbnail"],
     "src/components/_sortable-item.svelte": ["kanban-board"],
     "src/components/chart.types.ts": ["core", "statistic"],

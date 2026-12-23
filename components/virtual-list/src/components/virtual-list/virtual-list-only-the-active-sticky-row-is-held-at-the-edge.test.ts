@@ -158,8 +158,8 @@ describe('VirtualList — only the active sticky row is held at the edge', () =>
   });
 
   test('never lets the geometry it writes inline transition', async () => {
-    // Reduced motion forces a 0.01ms duration onto every element with the property
-    // list left at `all`, so a written inset otherwise lands a frame late (COR-1535).
+    // Reduced motion once forced a 0.01ms duration onto every element (0s since COR-3505)
+    // with the property list left at `all`, so a written inset landed a frame late (COR-1535).
     // Asserted on computed values in a real browser in
     // `components/core/browser/tests/virtual-list.playwright.ts`.
     const source = await Bun.file(new URL('./virtual-list.css', import.meta.url).pathname).text();

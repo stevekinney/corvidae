@@ -11,6 +11,12 @@ import { createFakeIssuer } from '@lostgradient/chatgpt-sign-in/testing';
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
 import { generateEncryptionKey } from '@lostgradient/cryptography';
 import {
+  chatgptEligibility,
+  createCredentialEligibilityStore,
+  type HostWorkload,
+} from '@lostgradient/host-eligibility';
+import { callBound } from '@lostgradient/host-eligibility/testing';
+import {
   isOpenAIPlanError,
   openaiProvider,
   openAIResponsesRows,
@@ -26,7 +32,6 @@ import { Conversation } from 'conversationalist';
 import { credentialSecretName } from '@lostgradient/model-connections/credential-store';
 import { signInBindingOf } from '@lostgradient/model-connections/sign-in-store';
 import { chatgptRunFailure } from '../lib/chatgpt-run-failure.ts';
-import { chatgptEligibility } from './chatgpt-eligibility.ts';
 import {
   CHATGPT_CONNECTION_ID,
   ChatgptOlderRecordError,
@@ -36,8 +41,6 @@ import { chatgptRoutes } from './chatgpt-routes.ts';
 import { createCodexHost } from './codex-host.ts';
 import * as codexProcess from './codex-process.ts';
 import { homeCredentialsOver, TEST_OWNER } from './home-credentials.test-support.ts';
-import { callBound } from './host-eligibility.test-support.ts';
-import { createCredentialEligibilityStore, type HostWorkload } from './host-eligibility.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
@@ -309,6 +312,9 @@ type HarnessOptions = {
   readonly removeSupersededRecords?: () => Promise<void>;
   /** Wraps the credential store, to make a write fail the way a test says. */
   readonly wrapStore?: (store: HomeSignInStore) => HomeSignInStore;
+  /** The connection gate's answer for a call, and its record of a sign-in (COR-3235). */
+  readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
+  readonly onSignedIn?: (attemptId: string) => Promise<void>;
 };
 
 async function createHarness(options: HarnessOptions = {}) {
@@ -376,6 +382,8 @@ async function createHarness(options: HarnessOptions = {}) {
         ? {}
         : { removeSupersededRecords: options.removeSupersededRecords }),
       ...(policy.workload === undefined ? {} : { workload: policy.workload }),
+      ...(options.mayUse === undefined ? {} : { mayUse: options.mayUse }),
+      ...(options.onSignedIn === undefined ? {} : { onSignedIn: options.onSignedIn }),
       eligibility: (binding) =>
         chatgptEligibility(
           {
@@ -2317,5 +2325,88 @@ describe('a request refused before it was sent (COR-3248 AC3)', () => {
     expect(chatgptRunFailure(((await waiting) as Error).message)).toBe('usage-limit');
     expect(h.client.calls).toHaveLength(1);
     expect(h.apiKeyRequests).toEqual([]);
+  });
+});
+
+describe('a call for a member (COR-3235)', () => {
+  test('a refusal at the send is a permission refusal: nothing sent, spent or republished', async () => {
+    const permit = { allowed: true };
+    let hold: Promise<void> | undefined;
+    let held = 0;
+    const h = await createHarness({
+      policy: {},
+      mayUse: async () => permit.allowed,
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === CHATGPT_ACCOUNT_KEY && hold !== undefined && held === 0) {
+            held += 1;
+            await hold;
+          }
+          return inner.read(key);
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    const generate = h.generate();
+    const release = Promise.withResolvers<void>();
+    hold = release.promise;
+
+    // The permit ends while the admitted call waits at the token read.
+    const inFlight = h.failure(generate(context()));
+    await waitUntil(() => held === 1, { message: 'the token read to start' });
+    permit.allowed = false;
+    release.resolve();
+    const error = await inFlight;
+
+    expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'permission' });
+    expect(h.client.calls).toEqual([]);
+    permit.allowed = true;
+    await generate(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a member refused from the start is told so, and nothing is sent', async () => {
+    const permit = { allowed: false };
+    const reads = { account: 0 };
+    const h = await createHarness({
+      policy: {},
+      mayUse: async () => permit.allowed,
+      wrapStore: (inner) => ({
+        ...inner,
+        read: async (key) => {
+          if (key === CHATGPT_ACCOUNT_KEY) reads.account += 1;
+          return inner.read(key);
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    await h.plan.idle();
+    const generate = h.generate();
+    const before = { account: reads.account, replaced: h.replaced.length };
+
+    const error = await h.failure(generate(context()));
+    await h.plan.idle();
+
+    expect(error).toMatchObject({ name: 'ChatgptEligibilityError', explanation: 'permission' });
+    expect(h.client.calls).toEqual([]);
+    expect({ account: reads.account, replaced: h.replaced.length }).toEqual(before);
+    expect(await h.signedIn()).toBe(true);
+    permit.allowed = true;
+    await h.generate()(context());
+    expect(h.client.calls).toHaveLength(1);
+  });
+
+  test('a sign-in the gate cannot record is revoked and leaves nobody signed in', async () => {
+    const h = await createHarness({
+      policy: {},
+      onSignedIn: async () => {
+        throw new Error('the record is unreadable');
+      },
+    });
+    await h.signInThroughBrowser();
+
+    expect(await h.signedIn()).toBe(false);
+    expect(h.issuer.revokedTokens).toHaveLength(1);
   });
 });

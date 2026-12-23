@@ -258,7 +258,7 @@ describe('the goal draft opened from a goal to start again', () => {
       key: 'contains-phrase@1',
       listed: false,
       // Read as the goal's own page reads it, with the settings it holds, and in no group.
-      label: 'Contains phrase "waiting for approval"',
+      label: 'Contains phrase “waiting for approval”',
       group: undefined,
     });
     expect(form.storedSettings).toEqual([{ term: 'phrase', definition: 'waiting for approval' }]);

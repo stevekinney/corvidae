@@ -389,7 +389,7 @@ describe('PageHeader hero (COR-2320)', () => {
 
   test('on accent and night the primary is a white fill with an indigo label', () => {
     const primary =
-      /\.cinder-button\.button-variant-primary:not\(:disabled, \[aria-disabled='true'\]\) \{([^}]*)\}/.exec(
+      /\.cinder-button\.button-variant-primary:not\(\s*:disabled,\s*\[aria-disabled='true'\],\s*\[data-cinder-loading\]\s*\) \{([^}]*)\}/.exec(
         stylesheet,
       )?.[1];
     expect(primary).toBeDefined();
@@ -418,7 +418,7 @@ describe('PageHeader hero (COR-2320)', () => {
 
   test('on accent and night the secondary and the segmented-control track are translucent', () => {
     expect(stylesheet).toMatch(
-      /\.cinder-button\.button-variant-secondary:not\(:disabled, \[aria-disabled='true'\]\) \{[^}]*background: oklch\(100% 0 0 \/ 0\.\d+\)/,
+      /\.cinder-button\.button-variant-secondary:not\(\s*:disabled,\s*\[aria-disabled='true'\],\s*\[data-cinder-loading\]\s*\) \{[^}]*background: oklch\(100% 0 0 \/ 0\.\d+\)/,
     );
     expect(stylesheet).toMatch(
       /\.cinder-segmented-control:not\(\[data-cinder-variant='tablist'\]\) \{[^}]*background: oklch\(100% 0 0 \/ 0\.\d+\)/,

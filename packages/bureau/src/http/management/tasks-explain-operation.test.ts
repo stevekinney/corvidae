@@ -135,7 +135,7 @@ describe('bureau.tasks.explain for a failed agent run', () => {
       verdicts: [],
     });
     const result = response.result as { summary: string; remediation: string };
-    expect(result.summary).toStartWith('The step "model" failed ');
+    expect(result.summary).toStartWith('The step “model” failed ');
     expect(result.summary).toEndWith(' while asking the model for a reply.');
     expect(result.remediation.length).toBeGreaterThan(0);
   });
@@ -152,7 +152,7 @@ describe('bureau.tasks.explain for a failed agent run', () => {
       step: { label: 'charge-card' },
     });
     expect((response.result as { summary: string }).summary).toStartWith(
-      'The step "charge-card" failed ',
+      'The step “charge-card” failed ',
     );
     expect((response.result as { summary: string }).summary).toEndWith(' while running a tool.');
   });
@@ -198,7 +198,7 @@ describe('bureau.tasks.explain for a failed agent run', () => {
         tries: null,
       });
       expect((response.result as { summary: string }).summary).toBe(
-        'The step "model" failed because the code it ran raised an error while asking the model for a reply.',
+        'The step “model” failed because the code it ran raised an error while asking the model for a reply.',
       );
     }
   });
@@ -370,7 +370,7 @@ describe('bureau.tasks.explain for a failed workflow run', () => {
       nextCommands: string[];
     };
     expect(result.step).not.toBeNull();
-    expect(result.summary).toContain(`"${result.step!.label}"`);
+    expect(result.summary).toContain(`“${result.step!.label}”`);
     // The agent step failed, a step a retry can run again (COR-2533).
     expect(result.nextCommands).toEqual([
       'interborough runs get --kind workflow failed-digest',

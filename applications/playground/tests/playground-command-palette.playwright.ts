@@ -101,7 +101,7 @@ async function beforeHomeHydration(page: Page, activate: () => Promise<void>): P
   });
   try {
     await page.goto('/', { waitUntil: 'commit' });
-    await page.locator('[data-component-page] .dx-hero h1').waitFor();
+    await page.locator('[data-component-page] h1').waitFor();
     await expect(trigger(page)).not.toHaveAttribute('data-component-search-listening', '');
     await activate();
   } finally {
@@ -115,6 +115,11 @@ function trigger(page: Page) {
 
 function palette(page: Page) {
   return page.getByRole('dialog', { name: TRIGGER_NAME });
+}
+
+/** The visible "no results" message; the palette also keeps a visually hidden status beside it. */
+function emptyMessage(page: Page) {
+  return palette(page).getByRole('status').filter({ hasText: 'No matching components.' });
 }
 
 function searchInput(page: Page) {
@@ -211,11 +216,14 @@ test.describe('1440px viewport', () => {
 
   test('the sidebar action keeps its icon whole under a long label', async ({ page }) => {
     await openDocumentation(page, '/page/action-row');
-    const width = await page.locator('nav.dx-nav .dx-nav__action').evaluate((action) => {
-      action.querySelector('.dx-nav__action-label')!.textContent =
-        'A much longer navigation label that runs past the sidebar width';
-      return action.querySelector('svg')!.getBoundingClientRect().width;
-    });
+    const width = await page
+      .locator('nav.dx-nav .dx-nav__action')
+      .first()
+      .evaluate((action) => {
+        action.querySelector('.dx-nav__action-label')!.textContent =
+          'A much longer navigation label that runs past the sidebar width';
+        return action.querySelector('svg')!.getBoundingClientRect().width;
+      });
     expect(width).toBeGreaterThanOrEqual(15.5);
   });
 
@@ -248,20 +256,18 @@ test.describe('1440px viewport', () => {
     expect(scrolled).toBe(0);
   });
 
-  test('the trigger sits below the brand and above the sidebar filter', async ({ page }) => {
+  test('the trigger sits below the brand and above the component list', async ({ page }) => {
     await openDocumentation(page, '/page/action-row');
 
     const navigation = page.getByRole('navigation', { name: 'Components' });
-    const brand = await navigation.getByRole('link', { name: 'CINDER' }).boundingBox();
+    const brand = await navigation.getByRole('link', { name: 'Cinder home' }).boundingBox();
     const button = await navigation.getByRole('button', { name: TRIGGER_NAME }).boundingBox();
-    const filter = await navigation
-      .getByRole('searchbox', { name: 'Filter components' })
-      .boundingBox();
-    if (brand === null || button === null || filter === null) {
-      throw new Error('The brand, trigger, or filter is not rendered.');
+    const list = await navigation.locator('.dx-nav__list').boundingBox();
+    if (brand === null || button === null || list === null) {
+      throw new Error('The brand, trigger, or component list is not rendered.');
     }
     expect(button.y).toBeGreaterThanOrEqual(brand.y + brand.height);
-    expect(filter.y).toBeGreaterThanOrEqual(button.y + button.height);
+    expect(list.y).toBeGreaterThanOrEqual(button.y + button.height);
     await expect(trigger(page)).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K');
   });
 
@@ -325,7 +331,7 @@ test.describe('1440px viewport', () => {
 
     await searchInput(page).fill('no such component');
     await expect(palette(page).getByRole('option')).toHaveCount(0);
-    await expect(palette(page).getByRole('status')).toContainText('No matching components.');
+    await expect(emptyMessage(page)).toContainText('No matching components.');
     await palette(page).getByRole('button', { name: 'Clear search' }).click();
     await expect(searchInput(page)).toHaveValue('');
     await expect(searchInput(page)).toBeFocused();
@@ -420,8 +426,6 @@ test.describe('1440px viewport', () => {
 
     const exampleInput = page.locator('[data-component-page] main input').first();
     await exampleInput.focus();
-    await page.keyboard.press('ControlOrMeta+k');
-    await page.getByRole('searchbox', { name: 'Filter components' }).focus();
     await page.keyboard.press('ControlOrMeta+k');
 
     await page.waitForLoadState('networkidle');
@@ -550,7 +554,7 @@ test.describe('390px viewport', () => {
     expect(panel.x + panel.width).toBeLessThanOrEqual(390);
     const input = searchInput(page);
     await input.fill('no such component');
-    const status = palette(page).getByRole('status');
+    const status = emptyMessage(page);
     await expect(status).toBeInViewport();
     const field = await input.boundingBox();
     const message = await status.boundingBox();
@@ -587,18 +591,15 @@ test('the sheet keeps its first result when it opens under a stationary mouse', 
   await expect(second).toHaveAttribute('aria-selected', 'true');
 });
 
-test('component search keeps one line and the landing page commands fit on phones', async ({
-  page,
-}) => {
-  await page.goto('/');
+test('component search keeps one line and the guide’s commands fit on phones', async ({ page }) => {
+  await page.goto('/guide');
   const button = trigger(page);
   await expect(button).toHaveAttribute('data-component-search-listening', '');
   await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
-  await expect(page.locator('label[for="sidebar-filter"]')).toBeVisible();
   for (const width of [320, 375, 390, 414, 720]) {
     await resizeAndSettle(page, { width, height: 844 });
     await expect(button).toBeInViewport({ ratio: 1 });
-    const lines = await button.evaluate((element) => {
+    const lines = await button.locator('.search-label').evaluate((element) => {
       const range = document.createRange();
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       const tops = new Set<number>();
@@ -612,7 +613,7 @@ test('component search keeps one line and the landing page commands fit on phone
     });
     expect(lines, `search label at ${width}px`).toBe(1);
     const brand = await page.locator('.dx-nav__brand').boundingBox();
-    const icon = await page.locator('.dx-nav__action svg').boundingBox();
+    const icon = await page.locator('.dx-nav__action svg').first().boundingBox();
     if (width <= 414) {
       expect(icon!.y).toBeGreaterThan(brand!.y + brand!.height);
       expect(

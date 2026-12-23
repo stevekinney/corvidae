@@ -81,6 +81,8 @@
  * ---------------------------------------- */
 
   .cinder-form-section__description {
+    /* The same reading measure a Section's description has. */
+    max-inline-size: 60ch;
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);

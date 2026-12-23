@@ -1,10 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/badge/components/badge/badge.css';
-@import '@lostgradient/code-block/components/code-block/code-block.css';
-@import '@lostgradient/collapsible/components/collapsible/collapsible.css';
-@import '@lostgradient/link/components/link/link.css';
-@import '@lostgradient/progress/components/progress/progress.css';
-@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
 
 @layer cinder.components {
   /* ========================================

@@ -28,6 +28,11 @@ export type EmptyStateAction = {
    * @default false
    */
   external?: boolean;
+  /**
+   * What screen readers hear after the label of an `external` action. Pass it to translate it.
+   * @default '(opens in a new tab)'
+   */
+  newTabLabel?: string;
   /** Called when the button is pressed. Not called while the button is inert. */
   onclick?: (event: MouseEvent) => void;
   /**

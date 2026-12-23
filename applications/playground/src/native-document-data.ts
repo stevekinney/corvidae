@@ -1,22 +1,37 @@
+import type { CodeBlockInfo } from '@lostgradient/markdown';
+
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
-import {
-  documentationJsonLd,
-  documentationMetadataTags,
-  documentationPageMetadata,
-} from './render-shell.ts';
 
-export function documentHead(componentName: string | null, origin: string) {
-  const metadata = documentationPageMetadata(componentName);
-  return {
-    title: metadata.title,
-    tags: documentationMetadataTags(metadata, origin) + documentationJsonLd(metadata, origin),
-  };
-}
+/** One group of the sidebar: a category's label and the components in it. */
+export type ComponentCategory = { label: string; components: string[] };
 
-export type LandingDocumentData = {
+/** One cell of the landing page's brand row: a look and the custom properties that give it. */
+export type LandingLook = { id: string; name: string; style: string };
+
+/** What the sidebar shows, on every documentation page. */
+type SidebarData = {
   components: string[];
-  readmeHtml: string;
-  head: ReturnType<typeof documentHead>;
+  categories: ComponentCategory[];
+};
+
+export type LandingDocumentData = SidebarData & {
+  looks: LandingLook[];
+  liveReload: boolean;
+};
+
+/** A page written in Markdown: its hero's title and lede, and its rendered prose. */
+export type ProseContent = {
+  /** The page's address, which marks its own link in the navigation as current. */
+  path: string;
+  title: string;
+  lede: string;
+  html: string;
+  /** Every fence's source, in the order its `<pre>` appears in `html`, for the copy buttons. */
+  codeBlocks: CodeBlockInfo[];
+};
+
+export type ProseDocumentData = SidebarData & {
+  prose: ProseContent;
   liveReload: boolean;
 };
 
@@ -31,8 +46,8 @@ export type ComponentDocumentData = {
    */
   exampleOwner?: string | undefined;
   sidebarComponents: string[];
+  sidebarCategories: ComponentCategory[];
   stylesheets: string[];
-  head: ReturnType<typeof documentHead>;
   liveReload: boolean;
   liveRevision?: number;
   snapshot: boolean;
@@ -49,6 +64,7 @@ type PlaygroundEndpoints = {
   exampleSource: Endpoint<[string, string]>;
   media: Endpoint<[string]>;
   socialImage: Endpoint;
+  brandFont: Endpoint;
   ready: Endpoint;
   events: Endpoint<[URL]>;
   stylesEntry: Endpoint;
@@ -67,5 +83,9 @@ export type DocumentServices = {
   endpoints: PlaygroundEndpoints;
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
-  loadLanding: (url: URL) => Promise<LandingDocumentData>;
+  loadLanding: () => Promise<LandingDocumentData>;
+  loadGuide: () => Promise<ProseDocumentData>;
+  loadMcpServer: () => Promise<ProseDocumentData>;
+  /** Every component with a page, for the sitemap. */
+  documentedComponents: () => Promise<string[]>;
 };

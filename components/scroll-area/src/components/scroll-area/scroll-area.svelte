@@ -43,6 +43,7 @@
   import { useDragScroll } from '@lostgradient/foundation/utilities/use-drag-scroll.svelte.ts';
   import { useFinePointer } from '@lostgradient/foundation/utilities/use-fine-pointer.svelte.ts';
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
+  import './scroll-area.css';
 
   let {
     direction = 'vertical',

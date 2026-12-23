@@ -422,21 +422,6 @@
     gap: var(--cinder-space-2);
   }
 
-  .cinder-grouped-list-item--large-actions > .cinder-grouped-list-item__content {
-    flex-wrap: wrap;
-  }
-
-  .cinder-grouped-list-item--large-actions .cinder-grouped-list-item__actions {
-    flex: 1 0 100%;
-    justify-content: flex-start;
-  }
-
-  .cinder-grouped-list-item--large-actions
-    .cinder-grouped-list-item__actions
-    > .cinder-button[data-cinder-hit-target] {
-    min-block-size: var(--cinder-touch-target-min);
-  }
-
   /* A row with actions measures its own width: on a phone, or in any pane that narrow, the actions
      are never folded into a menu. They take a line of their own under the text, each button at its
      own width, starting at the text's leading edge (COR-2329: a button the width of the row read
@@ -731,6 +716,12 @@
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
+  /* A row takes focus itself when the button that held it goes away. */
+  .cinder-grouped-list-item:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
   @media (hover: hover) {
     .cinder-grouped-list-item--linked:hover {
       background: var(--cinder-surface-hover);
@@ -764,7 +755,8 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-grouped-list-item__link:focus-visible::after {
+    .cinder-grouped-list-item__link:focus-visible::after,
+    .cinder-grouped-list-item:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
     }

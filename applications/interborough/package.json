@@ -28,6 +28,7 @@
     "@lostgradient/bureau": "workspace:*",
     "@lostgradient/bureau-sdk": "workspace:*",
     "@lostgradient/hoard": "workspace:*",
+    "@lostgradient/host-eligibility": "workspace:*",
     "@lostgradient/chat": "workspace:*",
     "@lostgradient/chatgpt-sign-in": "workspace:*",
     "@lostgradient/codex-app-server": "workspace:*",
@@ -109,6 +110,7 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "pngjs": "catalog:",
+    "sempiternal-web": "catalog:",
     "svelte-check": "catalog:",
     "typescript": "catalog:"
   }

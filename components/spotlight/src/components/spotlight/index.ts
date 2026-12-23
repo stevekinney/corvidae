@@ -1,4 +1,3 @@
-import './spotlight.css';
 import Spotlight from './spotlight.svelte';
 
 export default Spotlight;

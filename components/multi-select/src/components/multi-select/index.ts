@@ -1,4 +1,3 @@
-import './multi-select.css';
 import MultiSelect from './multi-select.svelte';
 
 export default MultiSelect;

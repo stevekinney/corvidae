@@ -549,6 +549,11 @@ test.describe('on a phone', () => {
     for (const tab of await tabs.locator('.cinder-navigation-item').all()) {
       expect(await heightOf(tab)).toBeGreaterThanOrEqual(44);
     }
+    // Tabs whose labels fit share the bar equally, so their icons are evenly spaced.
+    const widths = await tabs
+      .locator('.cinder-navigation-item')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     // The current tab has no fill and no top border: its icon and label take the accent colour.
     const current = tabs.getByRole('link', { name: 'Runs' });
     await expect(current).toHaveAttribute('aria-current', 'page');
@@ -908,7 +913,7 @@ test.describe('the top bar’s popovers on the sample world', () => {
     const missed = rows.nth(2);
     await expect(missed).toHaveAttribute('data-kind', 'missed');
     await expect(missed).toContainText('Daily summary missed its 3:00\u00a0AM run');
-    await expect(missed).toContainText('4 missed since Oct 30, Assistant');
+    await expect(missed).toContainText('4 missed since Oct 30 for Assistant');
     await expect(missed.locator('.weft-notification-panel__item-time')).toHaveText('7 h');
 
     // The storage rule that is firing is listed read and does not count.

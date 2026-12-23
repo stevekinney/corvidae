@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, and pairs the installation with one controller. It does not start a Worker or install a service. Only `pair` and `unpair` use the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, and connects a model account the provider permits on a person's own machine. It does not start a Worker or install a service. `pair` and `unpair` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -22,8 +22,14 @@ Run the file itself, as above, rather than through `bun <path>`: its first line 
 | `pair`           | Pairs with a controller, using a one-use code.                | Yes           |
 | `pairing status` | Reports the stored pairing without contacting the controller. | No record     |
 | `unpair`         | Removes the pairing and its local credentials.                | Yes           |
+| `connect`        | Connects a model account. Also reauthorizes or replaces one.  | Yes           |
+| `connections`    | Reports each provider's connection from local records.        | No            |
+| `models`         | Lists the models a connection offers.                         | May renew     |
+| `refresh`        | Renews the ChatGPT credential now.                            | Yes           |
+| `disconnect`     | Removes a connection and its credential.                      | Yes           |
+| `capability`     | Prints the capability summary, once the owner has opted in.   | With a flag   |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `pairing status` and `unpair`. Only `pair` and `unpair` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair` and `connect` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
 
 ## Pairing
 
@@ -67,16 +73,115 @@ At a terminal, echo stays off from the first prompt until the command ends, and 
 
 `pair` and `unpair` hold the instance guard, so they are refused while a Worker runs, and `status` reports them as running. That means `unpair` cannot stop the admissions of a running Worker: stop it first. No shipped command starts one yet.
 
+## Model connections
+
+Two providers can be connected, one account each. No pairing is needed.
+
+```sh
+corvidae-worker connect --provider chatgpt
+corvidae-worker connect --provider openai --key-stdin < key-file
+corvidae-worker models --provider chatgpt
+corvidae-worker disconnect --provider chatgpt
+```
+
+`connect --provider chatgpt` signs in with ChatGPT in a browser on this machine. It writes `sign-in-redirect.html` in the home, readable only by its owner, opens that file and prints its path. The sign-in address itself can name the account, so it is never printed or passed to another process. The file is removed when the sign-in ends, or by the next command that writes. `--timeout <seconds>` bounds the wait (default 120, at most 600). Signing in again, also after `disconnect`, is for the same ChatGPT account: this installation refuses another one.
+
+`connect --provider openai` takes an API key from a prompt without echo, from `--key-stdin` or from `--key-fd <n>`, never from an argument. It does not call the provider; `models` is what proves the key.
+
+`connections` reports each provider on its own, from what is stored here; it does not ask the provider. `models` is the only command that calls the provider, once, on the connection named. A failure is never answered by trying the other one.
+
+| State | Meaning | What to do |
+| --- | --- | --- |
+| `not_connected` | Nothing is connected. | `connect` |
+| `connected` | A credential is stored, and the provider has not refused it. |  |
+| `reauthorize_required` | It expired, was revoked or refused, or a command died half way. | `connect` or `disconnect`; `refresh` also renews a refused ChatGPT credential |
+| `unreadable` | Its record is damaged. | `disconnect` removes it, then `connect` |
+| `newer_version` | A newer version wrote it. Nothing here replaces or removes it. | Use that version |
+
+A damaged sealing key or connection state makes both providers `unreadable`. `disconnect` then removes the whole connection home, both providers with it, and says so. It renames `model-connections/` to `model-connections.removing/` in one step, deletes what is inside, reports, and only then removes the empty directory. That directory left behind means a removal whose report has not been delivered: every connection command finishes deleting it first, holding the instance guard, and the next `disconnect` exits 4 and says so. If the files cannot be deleted, the command exits 3 and names where they are; with `--json`, `disconnect` also prints its object with `"local": "failed"`.
+
+With `--json`, `connections`, `models` and `disconnect` print these:
+
+```json
+{ "version": 1, "connections": [{ "provider": "chatgpt", "state": "connected" }] }
+{ "version": 1, "provider": "openai", "billing": "api-key", "models": ["…"] }
+{ "version": 1, "provider": "chatgpt", "local": "removed", "remoteRevocation": "confirmed", "requestSent": true, "removedEveryConnection": false, "earlier": false, "unfinished": false }
+```
+
+In the `disconnect` object, `earlier` and `unfinished` are always present. `earlier` is about the provider named: it says the home held a note of a sign-in it can no longer revoke, which may still be active whatever happened to the current one, so end every session in the account's settings. A damaged credential record counts as such a sign-in. `false` does not clear a removal the home could not read: when `removedEveryConnection` or `unfinished` is true, end the sessions and revoke the keys in each account's settings whatever `earlier` says. `unfinished` says the object also reports an earlier removal of the stored connections that nothing had yet been told of. For an API key, `remoteRevocation` speaks for every key the home held, including one that a later `connect` replaced.
+
+`billing` is `plan` or `api-key`. `remoteRevocation` is `confirmed`, `unconfirmed`, or `not_applicable` for an API key, which only its provider can revoke. `requestSent` says whether a revocation request was sent at all. A failure prints no JSON, apart from a removal that could not be done: its exit code and `(reason: …)` say what happened.
+
+### What a sign-out can and cannot claim
+
+The home keeps one durable answer to "may a token issued to this home still be live and named by no record?". `remoteRevocation` is `confirmed` only when that answer is no, a revocation request was sent and none went unconfirmed. So `confirmed` always comes with `requestSent: true`; after a refused renewal, which leaves nothing to revoke, `disconnect` reports `unconfirmed` with `requestSent: false`.
+
+The answer is noted before a token request leaves, and before a stored token leaves the records without a confirmed revocation. An operation removes its own note when the issuer refuses its request, when it finishes with the answer saved, or when the issuer confirms the revocation of every token the note stood for: a saved renewal never removes a sign-in's note, or an earlier renewal's.
+
+`connect --provider chatgpt` asks the issuer to revoke the sign-in it replaces, and one it was issued and did not keep (another account, a sign-in without plan use, one that `--timeout` or a failed write ended). It waits for those answers before it exits, inside the ten seconds it allows for taking a sign-in back. So `connect` twice and then `disconnect` can report `confirmed`. Each of these still makes a later `disconnect` report `unconfirmed`:
+
+- a renewal or sign-in with no answer, with an answer that could not be saved (`refresh` and `models` then exit 6), or with its process killed part way
+- a replaced or refused sign-in whose revocation the issuer did not confirm
+- a registration record that could not be read
+
+Only a command that has seen that confirmation, or a `disconnect` that has reported it, after printing, removes such a note. An interrupted `disconnect` can be run again: it finishes the removal. If the provider had already confirmed the revocation and nothing else is noted, it exits 5 with nothing connected; if it had not, it reports `unconfirmed`. An interrupted `disconnect --provider openai` reports the removal again, because the connection stays recorded until a report is delivered.
+
+`disconnect` removes nothing, of either provider, while a record belongs to a newer version. Once the sealing key or the connection state is unreadable, only a record whose sealed envelope is newer can be recognized: a newer record inside a current envelope is removed with the rest.
+
+A report counts as delivered when writing it completes, so a closed pipe does not count: `disconnect` then exits 3 and prints the text report on standard error. It says the next `disconnect` reports something again only when something is kept: a ChatGPT note, an API key's connection, or the directory of an unreported removal. An API key still works until it is revoked at the provider. A closed standard error never changes the exit code. If the empty directory cannot be removed after the report, `disconnect` exits 3, names it, and reports the removal again until it is gone. A standard output that was closed outright, not piped, is replaced by the runtime with one that accepts everything, and counts as delivered.
+
+A sign-in whose last check finds `--timeout` passed does not succeed; one that passes that check has won, and the deadline no longer applies to it. What a timed-out sign-in was issued is revoked and cleared, and the message says what is left. Because one installation keeps one registration, a reauthorization that times out after the issuer answered also removes the earlier connection. Revoking what a `connect` replaced or did not keep has its requests cut off after ten seconds (the retries' waits can add about a second and a half), after which it is reported as unconfirmed.
+
+A provider answer of 403 refuses that request, not necessarily the credential (a region block answers a good key that way). `models` then exits 8, says so and marks nothing.
+
+### Where a model account is permitted
+
+Only on one person's own macOS or Linux machine. A machine with `/.dockerenv`, `/run/.containerenv`, a `container` variable or `KUBERNETES_SERVICE_HOST`, or where one of those files cannot be checked, is refused with exit 9 by everything but `disconnect`, which removes the credential and, since it sends nothing, reports revocation as unconfirmed. No flag overrides this. The limit: a remote virtual machine with none of these signs reads as a local machine, the same limit Interborough records for its own home.
+
+The ChatGPT plan follows the declaration Interborough uses (`@lostgradient/host-eligibility`): a user's own installation, for interactive and unattended work. An OpenAI API key is allowed the same way, which is narrower than the provider requires and can be widened later.
+
+### Capability summary
+
+Off until `capability --share`. `capability` then prints one JSON object with the providers, billing modes and workloads, and nothing that names an account. Nothing sends it anywhere.
+
+```json
+{
+  "version": 1,
+  "generation": "…",
+  "providers": [
+    {
+      "provider": "chatgpt",
+      "mode": "plan",
+      "billing": "plan",
+      "workloads": ["interactive", "unattended"]
+    }
+  ]
+}
+```
+
+A credential the provider refused is left out until it is renewed or replaced. `generation` names the credentials and policy the summary describes. After a renewal an earlier summary is stale and has to be produced again, while the opt-in stands. Connecting, disconnecting, a change of policy and `capability --withdraw` end the opt-in.
+
+### Connection files
+
+They are in `model-connections/` in the home, a Bungalow home of its own. The records are sealed with a key kept beside them in its `secrets/`, both readable only by the owner, and bound to this installation, so a copy of the directory gives another installation nothing. Sealing protects a record copied without the key, not against someone who can read the whole home.
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. For `status`, installed with the Worker stopped or running. |
-| 1 | No installation: `status`, `pair`, `pairing status` and `unpair`. |
+| 1 | No installation: any command that needs one. |
 | 2 | `status` found a stale instance guard: the process it names is gone. |
-| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, or a pairing the controller or operator did not complete. |
-| 4 | `unpair`, or `pairing status` after it: removed here, but the controller never confirmed revocation. |
+| 3 | Refused or failed: an unsafe or unreadable home, malformed or newer data, a guard another process holds, a pairing or sign-in that did not complete, or a `disconnect` whose report could not be written or whose emptied directory could not be removed. |
+| 4 | Removed here, but revocation was not confirmed: `unpair`, `pairing status` after it, or `disconnect`. |
+| 5 | `not_connected`: the provider has no connection here. |
+| 6 | `reauthorize_required`: the credential expired, was rejected or was half saved. |
+| 7 | `quota_exhausted`: the account used up its limit. |
+| 8 | `provider_unavailable`: the provider or issuer gave no usable answer, or answered 403. |
+| 9 | `ineligible`: this machine, account or plan is not permitted. |
 | 64 | Usage error: an unknown command or flag, a missing value, or several default installations to choose from. |
+
+Codes 5 to 9 print their reason as `(reason: …)` on standard error.
 
 ## Choosing a home
 
@@ -130,4 +235,4 @@ The command calls three `POST` paths under the origin, `/worker-pairing/v1/gener
 
 ## Adding a command
 
-`runCommandLine` takes `extensions`, the place for connection setup, foreground start and diagnostics. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.
+`runCommandLine` takes `extensions`, the place for foreground start and diagnostics. A command marked `mutate` holds the instance guard while it runs, and each receives the installation and the injected transport. The shipped binary registers none.

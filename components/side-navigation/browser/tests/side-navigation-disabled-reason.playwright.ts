@@ -32,6 +32,33 @@ type RowGeometry = {
   };
 };
 
+test('badged destinations retain their complete names at double text size', async ({ page }) => {
+  await page.goto(`${fixtureRoute('side-navigation')}&badges=1`, { waitUntil: 'load' });
+  await page.evaluate(() => {
+    const elements = Array.from(document.querySelectorAll<HTMLElement>('*'));
+    const sizes = elements.map((element) => parseFloat(getComputedStyle(element).fontSize));
+    elements.forEach((element, index) => {
+      element.style.fontSize = `${sizes[index]! * 2}px`;
+    });
+  });
+  const navigation = page.getByRole('navigation', { name: 'Plugin destinations' });
+  for (const name of ['Fixture overview', 'Fixture notes']) {
+    const link = navigation.getByRole('link', { name: `${name}, plugin` });
+    await expect(link).toBeVisible();
+    await expect(link.locator('.cinder-side-navigation-item__badge')).toHaveText('Plugin');
+    const fits = await link.locator('.cinder-side-navigation-item__label').evaluate((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const box = label.getBoundingClientRect();
+      return Array.from(range.getClientRects()).every(
+        (rect) =>
+          rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.bottom <= box.bottom + 1,
+      );
+    });
+    expect(fits).toBe(true);
+  }
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`${theme} theme`, () => {
     test.use(themeContextOptions(theme));

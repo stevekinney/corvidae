@@ -33,6 +33,7 @@
   import type { TimelineEntry } from '@lostgradient/timeline/components/timeline/timeline.types.ts';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import type { ToolCallRailCall, ToolCallRailProps } from './tool-call-rail.types.ts';
+  import './tool-call-rail.css';
 
   let {
     calls,

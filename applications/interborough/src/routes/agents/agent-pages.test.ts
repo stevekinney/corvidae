@@ -556,6 +556,9 @@ describe('the list of agents, and the agent editor', () => {
     await findByText(AGENT_EDITOR_COPY.invalidBadge);
     const row = container.querySelector('[data-agent="broken"]');
     expect(row?.getAttribute('data-state')).toBe('invalid');
+    expect(row?.querySelector('a.cinder-stacked-list-item__title-link')?.getAttribute('href')).toBe(
+      '/agents/broken/edit',
+    );
     expect(row?.textContent).toContain('unknown-model');
     // The row says what to do, not the raw error, and never a path: the agent's name links to its
     // editor, which names the file (owner, 2026-11-19, 2026-12-02).
@@ -755,9 +758,9 @@ describe('one agent’s page', () => {
     expect(container.textContent).not.toContain('Revision');
     expect(container.querySelector('h1')?.textContent?.trim()).toBe('Researcher');
     expect(
-      // The header counts every chat a person started; the Chats tab asks for this agent's.
+      // The counts read chats in no order; only the Chats tab's own page asks for one.
       served.calls.find(
-        (call) => call.method === 'bureau.contexts.list' && call.params['agentName'] !== undefined,
+        (call) => call.method === 'bureau.contexts.list' && call.params['sortBy'] !== undefined,
       )?.params,
     ).toMatchObject({ agentName: 'researcher', sortBy: 'updatedAt', sortOrder: 'desc' });
   });

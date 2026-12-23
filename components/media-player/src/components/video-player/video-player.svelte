@@ -16,6 +16,7 @@
   import { formatMediaTime } from '../_internal/media-time.ts';
   import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
   import type { VideoPlayerProps } from './video-player.types.ts';
+  import './video-player.css';
 
   const DEFAULT_PLAYBACK_RATES = [0.5, 1, 1.5, 2];
   const BACK_SECONDS = 5;

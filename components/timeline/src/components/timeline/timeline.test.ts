@@ -543,7 +543,7 @@ describe('Timeline round three', () => {
       /\[data-cinder-variant='list'\] \{[^}]*--_cinder-timeline-marker-size: 0\.75rem;/s,
     );
     expect(css).toMatch(
-      /\.cinder-timeline-item__event:has\(\.cinder-timeline-item__body\)\s*\.cinder-timeline-item__marker \{[^}]*align-self: start;/s,
+      /\.cinder-timeline-item__event:has\(\.cinder-timeline-item__body:not\(:empty\)\)\s*\.cinder-timeline-item__marker \{[^}]*align-self: start;/s,
     );
   });
 });

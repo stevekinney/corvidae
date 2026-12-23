@@ -14,7 +14,7 @@ describe('tooltip inverse chip tokens', () => {
     const declarations = [...tokens.matchAll(/--cinder-surface-inverse:\s*([^;]+);/g)].map(
       (match) => match[1]!.trim(),
     );
-    expect(declarations.length).toBe(3);
+    expect(declarations.length).toBe(1);
     for (const declaration of declarations) expect(declaration).toBe('var(--cinder-text-default)');
   });
 

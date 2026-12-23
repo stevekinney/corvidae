@@ -55,7 +55,7 @@ export function createSettingsTools(host: SettingsToolHost): Record<string, Tool
     metadata: {
       readOnly: true,
       title: 'Read settings',
-      shortDescription: "Read the deployment's runtime settings.",
+      shortDescription: 'Read the deployment’s runtime settings.',
     },
     execute: async (_input, context): Promise<SettingsSnapshot | SettingsForbidden> => {
       const runId = runIdOf(context);
@@ -89,7 +89,7 @@ export function createSettingsTools(host: SettingsToolHost): Record<string, Tool
     metadata: {
       mutates: true,
       title: 'Change settings',
-      shortDescription: "Change the deployment's runtime settings.",
+      shortDescription: 'Change the deployment’s runtime settings.',
     },
     execute: async (input, context): Promise<SettingsUpdateResult | SettingsForbidden> => {
       const runId = runIdOf(context);

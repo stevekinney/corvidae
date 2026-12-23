@@ -21,6 +21,16 @@ export type GroupedListItemLines = 1 | 2;
 export type GroupedListItemAction = {
   /** The visible text of the button. */
   label: string;
+  /**
+   * Identifies the button within its row, so a change to the list cannot turn a focused button
+   * into another action. It is a string unique within the row. A keyed button that stays keeps its
+   * element and focus, even when it moves within its row; one whose key goes away is removed, and
+   * its focus moves to the row. A list that reorders its rows restores focus itself. Without a key the button is tied to its position, so it keeps focus only while
+   * nothing before it comes or goes: leave the key out only for a button that changes its label in
+   * place, such as Pause then Resume, and key every button of a list that changes. One row may mix
+   * both.
+   */
+  key?: string;
   /** A secondary action by default. Use primary for the row’s main action. */
   variant?: 'primary' | 'secondary';
   /**
@@ -86,8 +96,6 @@ export type GroupedListItemProps = Omit<HTMLLiAttributes, 'class' | 'children' |
   actions?: GroupedListItemAction[];
   /** Keep related actions on one line in a narrow row, allowing their labels to wrap. */
   actionsTogether?: boolean;
-  /** Place the actions under the text and draw each action at least 44px tall. */
-  largeActions?: boolean;
   /** Draws a trailing chevron. Left unset, a row with `href` draws one. */
   chevron?: boolean;
   /**
