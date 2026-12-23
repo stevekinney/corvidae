@@ -3642,8 +3642,8 @@
   /* ===== Responsive ===== */
   @media (prefers-reduced-motion: reduce) {
     .dx * {
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important;
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
     }
     /* The hover lift is a position change, not a transition, so zeroing
        durations doesn't stop the instantaneous jump — suppress it outright. */
