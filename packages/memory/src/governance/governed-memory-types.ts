@@ -181,6 +181,8 @@ export interface RecallForModelOptions extends GovernedSearchOptions {
   readonly admit?: (record: {
     readonly runId?: string;
     readonly source: MemorySourceKind;
+    /** The record's stored extension metadata, as its writer gave it. */
+    readonly metadata?: Readonly<Record<string, unknown>>;
   }) => boolean | Promise<boolean>;
 }
 

@@ -1154,6 +1154,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       ...(workspace === undefined
         ? {}
         : {
+            contributorsOf: (runId: string) => runContributors.contributorsOf(runId),
             memoryAdmissionFor: (runId: string) =>
               createSharedMemoryAdmission((id) => runContributors.contributorsOf(id), runId),
           }),

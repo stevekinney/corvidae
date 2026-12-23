@@ -214,8 +214,13 @@ async function admittedByProvenance(
   candidate: RecallCandidate,
 ): Promise<boolean> {
   const { runId, source } = candidate.read.governance;
+  const { metadata } = candidate.record;
   return (
-    (await input.options.admit?.({ ...(runId === undefined ? {} : { runId }), source })) !== false
+    (await input.options.admit?.({
+      ...(runId === undefined ? {} : { runId }),
+      source,
+      metadata,
+    })) !== false
   );
 }
 

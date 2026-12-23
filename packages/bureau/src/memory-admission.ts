@@ -12,6 +12,23 @@ import type { RunContributors } from './run-contributors';
 /** What a recall asks of each memory. */
 export type MemoryAdmission = NonNullable<RecallForModelOptions['admit']>;
 
+/**
+ * The extension metadata key a conversation memory keeps the people of its run under, so that it
+ * is still judged on them once the run's own record has gone with its task. Only Bureau's own write
+ * gives it: neither the operator surface nor a model's memory tool takes metadata from its caller.
+ */
+export const SHAPED_BY_METADATA_KEY = 'shapedBy';
+
+/** The people a memory's writer kept with it, or `undefined` when it kept none. */
+function keptPeople(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): readonly string[] | undefined {
+  const kept = metadata?.[SHAPED_BY_METADATA_KEY];
+  return Array.isArray(kept) && kept.every((person) => typeof person === 'string')
+    ? (kept as string[])
+    : undefined;
+}
+
 /** For a run whose people cannot be read: only what a person wrote themselves. */
 export const admitOwnMemoryOnly: MemoryAdmission = (record) =>
   record.runId === undefined && record.source === 'operator';
@@ -43,6 +60,7 @@ export function createSharedMemoryAdmission(
     const current = await own;
     if (!current.known) return false;
     const stored = await contributorsOf(record.runId);
-    return stored.known && stored.people.every((person) => current.people.includes(person));
+    const people = stored.known ? stored.people : keptPeople(record.metadata);
+    return people?.every((person) => current.people.includes(person)) ?? false;
   };
 }

@@ -8,7 +8,8 @@ import type {
   MemoryWriteReceipt,
 } from '@lostgradient/memory';
 import { MEMORY_CAPABILITIES, createMemoryAuthority, requestPrincipal } from '@lostgradient/memory';
-import type { MemoryAdmission } from './memory-admission';
+import { SHAPED_BY_METADATA_KEY, type MemoryAdmission } from './memory-admission';
+import type { RunContributors } from './run-contributors';
 import type { PrepareStepHook, OnStepHook } from '@lostgradient/operative';
 import { MEMORY_EVIDENCE_METADATA_KEY } from '@lostgradient/operative';
 import type { ToolRequestContext } from 'armorer';
@@ -350,11 +351,14 @@ export function createMemoryPersistHook(
    * no reason and never the content.
    */
   onQuarantined?: (receipt: MemoryWriteReceipt) => void,
+  /** The run's people, kept with the memory: see {@link SHAPED_BY_METADATA_KEY}. */
+  contributorsOf?: (runId: string) => Promise<RunContributors>,
 ): OnStepHook {
   return async (context) => {
     if (!context.final || !context.content.trim()) {
       return;
     }
+    const shaped = runId === undefined ? undefined : await contributorsOf?.(runId);
 
     // Deterministic identity of THIS durable operation: same run + same step
     // index on a replay. Content-independent, so a divergent regenerate cannot
@@ -374,6 +378,7 @@ export function createMemoryPersistHook(
         step: context.step,
         replay: 'effectful' satisfies HookReplayPolicy,
         sessionId: target.sessionId,
+        ...(shaped?.known ? { [SHAPED_BY_METADATA_KEY]: [...shaped.people] } : {}),
       },
       ...(dedupeKey === undefined ? {} : { dedupeKey }),
       ...(runId === undefined ? {} : { runId }),

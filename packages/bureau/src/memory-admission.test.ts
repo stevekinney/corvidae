@@ -31,6 +31,19 @@ describe('what a run of a shared workspace recalls', () => {
     expect(await admit(stored('both'))).toBe(false);
   });
 
+  it('judges a memory whose run has no record on the people kept with it, and no other', async () => {
+    const admit = createSharedMemoryAdmission(
+      async (runId) => (runId === 'now' ? known('a') : { known: false }),
+      'now',
+    );
+    const kept = (shapedBy: unknown) => admit({ ...stored('gone'), metadata: { shapedBy } });
+
+    expect(await kept(['a'])).toBe(true);
+    expect(await kept(['a', 'b'])).toBe(false);
+    expect(await kept('a')).toBe(false);
+    expect(await kept(undefined)).toBe(false);
+  });
+
   it('includes what a person wrote themselves, and nothing else no run stored', async () => {
     const admit = createSharedMemoryAdmission(async () => known('a'), 'now');
 

@@ -64,6 +64,7 @@ import type {
 } from './bureau-types/options';
 import type { ModelPolicySource } from './code-agent-model-policy';
 import type { MemoryAdmission } from './memory-admission';
+import type { RunContributors } from './run-contributors';
 import type {
   CatalogRunRecoveryLoad,
   CatalogRunRecoveryRecord,
@@ -388,6 +389,8 @@ export type RuntimeCompositionDependencies = {
    * shared workspace. Without it a run recalls every memory its authority admits.
    */
   memoryAdmissionFor?: (runId: string) => MemoryAdmission;
+  /** Who shaped run `runId`, kept with the memory of its answer. Supplied with the above. */
+  contributorsOf?: (runId: string) => Promise<RunContributors>;
   /**
    * COR-1996 — the model policy now in force and the model catalog, read at every step of a
    * catalog agent's run so that a plugin code agent's generate is held to the policy as a file

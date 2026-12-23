@@ -422,6 +422,7 @@ export function createRunRuntimeSeam(core: CompositionCore, peers: RunRuntimePee
                 `[bureau] Governed memory quarantined the answer of run "${request.runId ?? request.sessionId}" ` +
                 `for agent "${memoryTarget.collection}", so it was not remembered.`,
             }),
+          dependencies.contributorsOf,
         ),
         {
           id: 'bureau:memory-persist',
