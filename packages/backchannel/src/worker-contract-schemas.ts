@@ -34,6 +34,52 @@ const SECRET_SCHEME = /^(?:bearer|basic|token)\s/i;
 const SECRET_JWT = /^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/;
 const SECRET_RUN = /[A-Za-z0-9+/_=-]{40,}/;
 
+/**
+ * A `Bearer`, `Basic` or `Token` scheme after other text. The lookahead leaves what follows
+ * unconsumed, so a scheme word there is still read.
+ */
+const EMBEDDED_SCHEME = /(?<![A-Za-z0-9])(?:bearer|basic|token)\s+(?=([A-Za-z0-9._~+/=-]+))/gi;
+/** The runs a token can sit in. Each is maximal, so reading them all stays linear. */
+const TOKEN_RUN = /[A-Za-z0-9_-]+/g;
+/** A path after other text, at the start of a word or after punctuation that opens a value. */
+const EMBEDDED_PATH =
+  /(?<=[\s=:,;|([{<"'`])(?:\/(?=[^\s/])|~(?:[A-Za-z_][\w.-]*)?\/|\.{1,2}\/|[A-Za-z]:\/)/;
+
+/**
+ * Looks for a credential prefix after a `-` or `_` or at the start of a run. Inside other text the
+ * prefix alone is ordinary (`keys/pk-import`, `eu-rk-1`), so what follows it must look like a key.
+ */
+function runHoldsToken(run: string): boolean {
+  const segments = run.split(/[-_]/);
+  // What follows the current segment, gathered from the end so one pass reads the run once.
+  let restLength = 0;
+  let restHasDigit = false;
+  let restHasLongSegment = false;
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index] ?? '';
+    const next = segments[index + 1] ?? '';
+    if (/^A[KS]IA[A-Z0-9]{16}/.test(segment)) return true;
+    if (segment.startsWith('eyJ') && segment.length >= 16) return true;
+    if (/^(?:sk|pk|rk)$/.test(segment) && restHasDigit && restHasLongSegment) return true;
+    if (/^gh[pousr]$/.test(segment) && next.length >= 16) return true;
+    if (segment === 'pat' && segments[index - 1] === 'github' && next.length >= 16) return true;
+    if (/^xox[abprs]$/.test(segment) && restHasDigit && restLength >= 10) return true;
+    if (segment === 'glpat' && restLength >= 16) return true;
+    restLength += segment.length + (index === segments.length - 1 ? 0 : 1);
+    restHasDigit ||= /\d/.test(segment);
+    restHasLongSegment ||= segment.length >= 12;
+  }
+  return false;
+}
+
+/** Reports whether a credential sits inside other text, where it starts at a boundary. */
+function holdsEmbeddedSecret(value: string): boolean {
+  for (const [, credential = ''] of value.matchAll(EMBEDDED_SCHEME))
+    if (credential.length >= 6 && /\d/.test(credential)) return true;
+  for (const [run] of value.matchAll(TOKEN_RUN)) if (runHoldsToken(run)) return true;
+  return false;
+}
+
 /** Reports whether a string has the shape of a credential, whatever field it sits in. */
 function looksSecretShaped(value: string): boolean {
   return (
@@ -41,7 +87,8 @@ function looksSecretShaped(value: string): boolean {
     SECRET_SCHEME.test(value) ||
     SECRET_JWT.test(value) ||
     SECRET_RUN.test(value) ||
-    value.includes('://')
+    value.includes('://') ||
+    holdsEmbeddedSecret(value)
   );
 }
 
@@ -52,7 +99,8 @@ function looksLikeLocalPath(value: string): boolean {
     value.startsWith('.') ||
     /^[A-Za-z]:[\\/]/.test(value) ||
     value.includes('\\') ||
-    value.includes('/..')
+    value.includes('/..') ||
+    EMBEDDED_PATH.test(value)
   );
 }
 

@@ -145,7 +145,25 @@ Each `parseWorker*` function returns `{ ok: true, value }` or `{ ok: false, issu
 - Input is copied from own enumerable data properties first. Inherited fields, accessors, symbols, class instances, array extras, deep or oversized input and non-finite numbers are refused as `unsafe_shape`.
 - Unknown keys, duplicates inside arrays, out-of-range numbers, over-long strings and over-long arrays are refused.
 - A parsed object cannot show a repeated key, because `JSON.parse` keeps the last one. To refuse a repeated key at any depth, parse the raw text with the `parseWorker*Text` entries (`parseWorkerRegistrationRequestText` and its siblings). They return `duplicate_key` or `malformed_json` and then apply the same validation. Text longer than 262,144 characters is `malformed_json`.
-- Strings that look like a credential (a known token prefix, a `Bearer` header, a JWT, a long opaque run or a URL) are refused as `secret_shaped`. Strings that look like a local path are refused as `local_path`. Activity names are names, never command lines: letters, digits, `_` and `-` in segments joined by single `.`, `:` or `/` (for example `payments:charge`), at most 128 characters.
+- Strings that look like a credential are refused as `secret_shaped`, and strings that look like a local path as `local_path`. [What is refused](#what-is-refused) lists the shapes. Activity names are names, never command lines: letters, digits, `_` and `-` in segments joined by single `.`, `:` or `/` (for example `payments:charge`), at most 128 characters.
+
+### What is refused
+
+A field that starts with one of these is refused:
+
+- a credential prefix: `sk`, `pk` or `rk` followed by `-` or `_`, `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `xox` and one of `abprs` and `-`, `glpat-`, `AKIA`, `ASIA` or `eyJ`;
+- `Bearer`, `Basic` or `Token` and a space, in any case;
+- `/`, `~`, `.` or a drive letter such as `C:\`, in free text.
+
+These are refused anywhere in a field: a URL (`://`), a run of 40 or more token characters, and in free text a backslash or `/..`. A field that is wholly three dot-separated runs of eight or more characters is read as a JWT.
+
+Inside other text, a shape is refused only where a token or a path starts:
+
+- A token starts at the start of the field or after any character that is not a letter or a digit, so `task-queue` holds no `sk-` key. A prefix alone is ordinary there (`keys/pk-import`), so what follows it must look like a key: an AWS key identifier is `AKIA` or `ASIA` and 16 capitals or digits; `eyJ` starts a run of 16 or more; `sk`, `pk` and `rk` are followed by a digit and by a part of 12 or more letters and digits; a GitHub or GitLab prefix is followed by 16 or more characters, and a Slack one by 10 or more with a digit.
+- `Bearer`, `Basic` or `Token` must be followed by at least six credential characters that include a digit, so `access token model` is accepted.
+- A path starts after a space or one of `=` `:` `,` `;` `|` `(` `[` `{` `<` or a quotation mark, and is `/` followed by a name, `~/`, `~name/`, `./`, `../` or a drive letter and `/`. So `task-queue/orders.v2` and `orders / payments` are accepted.
+
+This is a check of shape. It is not proof that a value holds no secret or names nothing on a machine: a short or unusual credential, a password in plain words and a JWT inside other text that does not start with `eyJ` all pass. A Worker must not put a secret or a local path in any field.
 
 ## Examples
 
