@@ -52,7 +52,8 @@ export function hidesCharacters(name: unknown): boolean {
 export function nameKey(name: unknown): string {
   if (typeof name !== 'string') return '';
   // Upper then lower is the closest the platform comes to case folding.
-  return name.replace(invisible, '').toUpperCase().toLowerCase().replace(/\s+/g, ' ').trim();
+  const visible = name.replace(invisible, '').normalize('NFKC');
+  return visible.toUpperCase().toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /** `entries` without the holes a host's list may have. */
