@@ -62,8 +62,8 @@
      under it (Cinder's DockedActionBar). */
   padding: var(--cinder-space-4) var(--weft-outlet-gutter) 0;
   scroll-padding-block-end: var(--cinder-toast-reserve-padding);
-  /* The outlet has no transition of its own. Under reduced motion Cinder's `foundation.css` gives
-     every element a 0.01ms transition on all properties, so the outlet kept Chat's zero padding
+  /* The outlet has no transition of its own. Cinder's reduced-motion rule once gave every element
+     a 0.01ms transition on all properties (it is 0s since COR-3505), so the outlet kept Chat's zero padding
      until the next frame, and the panes of a page opened from Chat could measure it: Reviews' list
      opened 363px wide instead of 380px (COR-3319). */
   transition-property: none;

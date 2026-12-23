@@ -248,9 +248,12 @@
   /* `flush`: a quiet button that starts a line under text draws no face at rest, so its words are
      what the eye lines up. It is pulled back by its own inline padding and its 1px transparent
      border, so the words start on the text edge (COR-2489). Only a quiet variant with a label is
-     marked, so a face is never pulled past the edge. */
+     marked, so a face is never pulled past the edge. The width cap grows by the same offset: a
+     negative margin narrows a shrink-to-fit container, and a cap of that narrower 100% would leave
+     no room for the label's last letters, which wrapped "Dismiss" over two lines (COR-3504). */
   .cinder-button[data-cinder-flush] {
     margin-inline-start: calc(-1 * (var(--_cinder-button-padding-x) + 1px));
+    max-inline-size: calc(100% + var(--_cinder-button-padding-x) + 1px);
   }
 
   /* ----------------------------------------
@@ -522,12 +525,16 @@
       text-decoration: none;
     }
 
-    .cinder-button:not(.button-variant-link):hover:not(:disabled):not([aria-disabled='true']) {
+    .cinder-button:not(.button-variant-link):hover:not(:disabled):not(
+        [aria-disabled='true'],
+        [data-cinder-loading]
+      ) {
       background: var(--_cinder-button-face-hover);
     }
 
     .cinder-button[data-cinder-icon-only].button-variant-ghost:hover:not(:disabled):not(
-        [aria-disabled='true']
+        [aria-disabled='true'],
+        [data-cinder-loading]
       ) {
       border-color: var(--cinder-border);
       color: var(--cinder-text-default);
@@ -542,11 +549,17 @@
   /* :active rules placed AFTER @media (hover: hover) so press feedback overrides
  * hover paint when both states are active on hover-capable devices. Unwrapped
  * so they fire on tap. */
-  .cinder-button:not(.button-variant-link):active:not(:disabled):not([aria-disabled='true']) {
+  .cinder-button:not(.button-variant-link):active:not(:disabled):not(
+      [aria-disabled='true'],
+      [data-cinder-loading]
+    ) {
     background: var(--_cinder-button-face-pressed);
   }
 
-  .cinder-button.button-variant-soft-danger:active:not(:disabled):not([aria-disabled='true']) {
+  .cinder-button.button-variant-soft-danger:active:not(:disabled):not(
+      [aria-disabled='true'],
+      [data-cinder-loading]
+    ) {
     color: var(--cinder-status-danger-contrast);
   }
 
@@ -556,7 +569,7 @@
    * ghost pair) all carry the same (0,2,0) specificity as `:focus-visible`, so
    * this has to sit AFTER them in source order to win the cascade. Keep it below
    * the `:active` block for the same reason. */
-  .cinder-button:focus-visible:not(:disabled):not([aria-disabled='true']) {
+  .cinder-button:focus-visible:not(:disabled):not([aria-disabled='true'], [data-cinder-loading]) {
     border-color: transparent;
   }
 
@@ -584,7 +597,7 @@
       .button-variant-primary,
       .button-variant-danger,
       .button-variant-link
-    ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
+    ):not(:disabled):not([aria-disabled='true'], [data-cinder-loading]):not([aria-pressed='true']) {
     background: var(--cinder-selected-background);
     color: var(--cinder-text-default);
     border-color: transparent;
@@ -594,7 +607,7 @@
   .cinder-button[aria-current='true']:is(
       .button-variant-soft-danger,
       .button-variant-ghost-danger
-    ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
+    ):not(:disabled):not([aria-disabled='true'], [data-cinder-loading]):not([aria-pressed='true']) {
     background: var(--cinder-status-danger-background);
     color: var(--cinder-status-danger-text);
   }
@@ -607,7 +620,9 @@
         .button-variant-ghost-accent,
         .button-variant-soft-danger,
         .button-variant-ghost-danger
-      ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
+      ):not(:disabled):not([aria-disabled='true'], [data-cinder-loading]):not(
+        [aria-pressed='true']
+      ) {
       border-color: ButtonBorder;
     }
   }
@@ -619,7 +634,7 @@
    * technology, while under forced colors the face is Highlight on HighlightText. */
   .cinder-button[aria-pressed='true']:not(.button-variant-primary):not(.button-variant-danger):not(
       :disabled
-    ):not([aria-disabled='true']) {
+    ):not([aria-disabled='true'], [data-cinder-loading]) {
     --_cinder-button-ring: var(--cinder-ring-color);
     background: var(--cinder-accent-solid);
     color: var(--cinder-accent-contrast);
@@ -629,14 +644,14 @@
   /* A filled face gets the page-coloured gap between fill and ring, as primary and danger do. */
   .cinder-button[aria-pressed='true']:not(.button-variant-primary):not(
       .button-variant-danger
-    ):focus-visible:not(:disabled):not([aria-disabled='true']) {
+    ):focus-visible:not(:disabled):not([aria-disabled='true'], [data-cinder-loading]) {
     box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   @media (hover: hover) {
     .cinder-button[aria-pressed='true']:not(.button-variant-primary):not(
         .button-variant-danger
-      ):hover:not(:disabled):not([aria-disabled='true']) {
+      ):hover:not(:disabled):not([aria-disabled='true'], [data-cinder-loading]) {
       background: var(--cinder-accent-solid-hover);
       color: var(--cinder-accent-contrast);
       border-color: transparent;
@@ -646,7 +661,7 @@
   @media (forced-colors: active) {
     .cinder-button[aria-pressed='true']:not(.button-variant-primary):not(
         .button-variant-danger
-      ):not(:disabled):not([aria-disabled='true']) {
+      ):not(:disabled):not([aria-disabled='true'], [data-cinder-loading]) {
       background: Highlight;
       color: HighlightText;
       border: 1px solid ButtonBorder;
@@ -654,7 +669,7 @@
 
     .cinder-button[aria-pressed='true']:not(.button-variant-primary):not(
         .button-variant-danger
-      ):focus-visible:not(:disabled):not([aria-disabled='true']) {
+      ):focus-visible:not(:disabled):not([aria-disabled='true'], [data-cinder-loading]) {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 3px;
     }

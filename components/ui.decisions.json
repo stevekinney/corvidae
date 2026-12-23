@@ -242,12 +242,12 @@
       "id": "container-root-no-structural-border",
       "decision": "A container root draws no structural-tier border (border, border-muted, border-strong) unless it is a panel, floating surface, status or small chip named in the allowlist; a new card-like container chooses a tone or a shadow.",
       "kind": "owner",
-      "source": "COR-2311; components/core/src/styles/border-tier-container-roots.slow.test.ts (guard with named exceptions)",
+      "source": "COR-2311; packages/component-tooling/src/styles/border-tier-container-roots.test.ts (guard with named exceptions)",
       "decidedBy": "owner",
       "decidedAt": "2026-11-10",
       "subject": "container root borders",
       "meta": {
-        "pinnedBy": "components/core/src/styles/border-tier-container-roots.slow.test.ts"
+        "pinnedBy": "packages/component-tooling/src/styles/border-tier-container-roots.test.ts"
       }
     },
     {

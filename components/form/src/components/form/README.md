@@ -16,7 +16,7 @@ Use native validation and form controls as usual. The component owns only submit
 <Form onSubmit={() => undefined}>
   {#snippet children({ submitting })}
     <Input id="form-name" name="name" label="Name" value="" disabled={submitting} />
-    <Button type="submit" disabled={submitting}>Save</Button>
+    <Button type="submit" loading={submitting}>Save</Button>
   {/snippet}
 </Form>
 ```
