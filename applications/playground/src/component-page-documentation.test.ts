@@ -353,9 +353,9 @@ describe('component-page single-scroll layout', () => {
     expect(screen.getByText('Triggering a fixture action.')).toBeTruthy();
     expect(screen.getByText('Selecting from a fixed set.')).toBeTruthy();
     // The avoidWhen alternative links to that component's page. The link text is
-    // the humanized id, Title Case via the shared acronym-aware humanizer
-    // ("Segmented Control"); the href keeps the kebab id.
-    const altLink = screen.getByRole('link', { name: /Segmented Control/ });
+    // the humanized id, sentence case via the shared acronym-aware humanizer
+    // ("Segmented control"); the href keeps the kebab id.
+    const altLink = screen.getByRole('link', { name: /Segmented control/ });
     expect(altLink.getAttribute('href')).toBe('/page/segmented-control');
 
     unmount();
@@ -372,7 +372,7 @@ describe('component-page single-scroll layout', () => {
     // The facts card is the only place the version and A11y pattern rows lived.
     expect(document.body.textContent).not.toContain('v0.2.0');
     expect(document.querySelector('.dx-import')).not.toBeNull();
-    expect(document.querySelector('.dx-eyebrow__index')?.textContent).toBe('Actions');
+    expect(document.querySelector('.dx-category')?.textContent).toBe('Actions');
     // The hero's only child grid track is gone with the card.
     expect(document.querySelector('.dx-hero__grid')).toBeNull();
 
@@ -655,7 +655,7 @@ describe('component-page single-scroll layout', () => {
 
     const note = document.querySelector('.dx-play__note');
     expect(note?.textContent).toContain('no adjustable props');
-    expect(screen.getByRole('group', { name: 'Stage width' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Stage width' })).toBeTruthy();
 
     unmount();
     await tick();
@@ -710,7 +710,7 @@ describe('component-page single-scroll layout', () => {
     // remains authoritative, so the panel does not present inert inputs.
     expect(play?.querySelector('.dx-play__controls')).toBeNull();
     // This fixture has neither a mountable preview nor any example to resize.
-    expect(screen.queryByRole('group', { name: 'Stage width' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Stage width' })).toBeNull();
 
     unmount();
     await tick();
@@ -905,16 +905,16 @@ describe('component-page stage controls and the shareable URL', () => {
   test('a width chosen after arriving on ?w= replaces it, so a reload restores the choice', async () => {
     const unmount = await mountPlaygroundAt('http://localhost/page/button?w=768&theme=dark');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Mobile' }));
     expect(toolbarSearch().width).toBe('375');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Full' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Full' }));
     expect(toolbarSearch().width).toBeNull();
 
     // Reloading the URL the controls left behind lands on the width the reader chose.
     expect(new URLSearchParams(window.location.search).get('theme')).toBe('dark');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Tablet' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Tablet' }));
     expect(toolbarSearch().width).toBe('768');
 
     unmount();
@@ -929,9 +929,9 @@ describe('component-page stage controls and the shareable URL', () => {
         ?.style.getPropertyValue('--dx-stage-w');
 
     expect(stageWidth()).toBe('768px');
-    await fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Mobile' }));
     expect(stageWidth()).toBe('375px');
-    await fireEvent.click(screen.getByRole('button', { name: 'Full' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Full' }));
     expect(stageWidth()).toBe('');
 
     unmount();

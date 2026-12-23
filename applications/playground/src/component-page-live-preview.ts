@@ -281,6 +281,12 @@ export type LivePreviewMountOptions = {
 /** Set on a preview container once its component mounted without throwing. */
 export const PREVIEW_READY_ATTRIBUTE = 'data-example-preview-ready';
 
+/**
+ * Marks a live preview that holds only inline-level content, such as a button. The stage centers
+ * it; anything block-level keeps the stage's full width, as it would fill a page's column.
+ */
+const PREVIEW_INLINE_ATTRIBUTE = 'data-example-preview-inline';
+
 export function createLivePreviewMount(
   options: LivePreviewMountOptions,
 ): (component: unknown, props: Record<string, unknown>) => (element: HTMLElement) => () => void {
@@ -304,6 +310,13 @@ export function createLivePreviewMount(
       // The same positive signal the featured-example mount sets, so a browser check can tell a
       // mounted live preview from an empty frame or a swallowed construction error.
       element.setAttribute(PREVIEW_READY_ATTRIBUTE, '');
+      element.toggleAttribute(
+        PREVIEW_INLINE_ATTRIBUTE,
+        element.childElementCount > 0 &&
+          [...element.children].every((child) =>
+            getComputedStyle(child).display.startsWith('inline'),
+          ),
+      );
     } catch (error) {
       console.error('[cinder playground] failed to mount live preview:', error);
       mountErrors[mountKey] = toMountErrorDetail(error);

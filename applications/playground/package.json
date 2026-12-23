@@ -18,6 +18,7 @@
     "typecheck": "tsc -b tsconfig.references.json && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "catalog:",
     "@lostgradient/backchannel": "workspace:*",
     "@lostgradient/backchannel-mcp": "workspace:*",
     "@lostgradient/chat": "workspace:*",

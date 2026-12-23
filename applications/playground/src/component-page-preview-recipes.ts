@@ -143,6 +143,12 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   'focus-trap': { prefersFeaturedExample: true },
   'click-away-listener': { prefersFeaturedExample: true },
   portal: { prefersFeaturedExample: true },
+  // A Tooltip draws nothing until something it wraps is hovered or focused.
+  tooltip: {
+    childrenHtml:
+      '<button type="button" class="cinder-button button-variant-secondary button-size-medium">Hover or focus me</button>',
+    snippetChildren: '<Button variant="secondary" label="Hover or focus me" />',
+  },
   // LocaleProvider renders a bare `{@render children?.()}` and ships no example. Give it content
   // to provide a locale to, so its Playground mounts something rather than an empty reserved frame.
   'locale-provider': {

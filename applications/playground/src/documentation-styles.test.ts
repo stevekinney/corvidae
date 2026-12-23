@@ -91,7 +91,10 @@ describe('landing stylesheet', () => {
 
     expect(stylesheet).toContain('.cinder-button');
     expect(stylesheet).toContain('--cinder-code-block');
-    expect(stylesheet).toContain('.cinder-color-picker');
+    // One of the controls the landing page shows; without its styles the card draws bare inputs.
+    expect(stylesheet).toContain('.cinder-segmented-control');
+    expect(stylesheet).toContain('.cinder-slider');
+    expect(stylesheet).toContain('.cinder-toggle');
     expect(stylesheet).toContain('.cinder-command-palette');
     expect(stylesheet).toContain('.cinder-command-item');
     // A bare `--cinder-table` substring check would false-positive on the

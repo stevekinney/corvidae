@@ -87,10 +87,10 @@ test('the Chat Playground can search, switch and restart a working example by ke
   const control = playground.locator('#chat-state');
   await expect(playground.locator('[data-example-preview-ready]')).toBeVisible();
   await expect(control).toContainText('Basic chat');
-  const widths = playground.getByRole('group', { name: 'Stage width' });
-  await widths.getByRole('button', { name: 'Mobile' }).click();
+  const widths = playground.getByRole('radiogroup', { name: 'Stage width' });
+  await widths.getByRole('radio', { name: 'Mobile' }).click();
   await expect(playground.locator('.dx-stage')).toHaveCSS('width', '375px');
-  await widths.getByRole('button', { name: 'Full' }).click();
+  await widths.getByRole('radio', { name: 'Full' }).click();
   await control.press('Enter');
   const search = page.locator('#chat-state-search');
   await search.fill('zzzzz');

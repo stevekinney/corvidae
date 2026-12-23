@@ -49,6 +49,12 @@
   let paletteModule: Promise<PaletteModule> | null = null;
   let opening = false;
 
+  /** The shortcut as this keyboard prints it. Only the browser knows, so it appears on mount. */
+  let shortcut = $state<string | string[] | undefined>(undefined);
+  $effect(() => {
+    shortcut = navigator.platform.startsWith('Mac') ? '⌘K' : ['Ctrl', 'K'];
+  });
+
   function loadPalette(): Promise<PaletteModule> {
     if (paletteModule !== null) return paletteModule;
     const request = loadPaletteModule().then((module) => {
@@ -144,6 +150,7 @@
     aria-label={COMPONENT_SEARCH_LABEL}
     aria-haspopup="dialog"
     aria-keyshortcuts="Meta+K Control+K"
+    {...shortcut === undefined ? {} : { shortcut }}
     {...{ [COMPONENT_SEARCH_TRIGGER_ATTRIBUTE]: '' }}
     onfocus={preloadPalette}
     onpointerenter={preloadPalette}
@@ -152,7 +159,7 @@
     {#snippet leadingIcon()}
       <Search size={15} strokeWidth={1.75} aria-hidden="true" />
     {/snippet}
-    <span>Search<span class="search-context">{' components'}</span></span>
+    <span class="search-label">Search<span class="search-context">{' components'}</span></span>
   </Button>
 </div>
 
@@ -163,18 +170,35 @@
 <style>
   .dx-nav__search {
     container-type: inline-size;
-    padding: 0 var(--cinder-space-4) var(--cinder-space-2);
+    padding: var(--cinder-space-2) 0.875rem;
   }
 
   /* At large text sizes retain the action and its full accessible name. */
   @container (width < 10.5rem) {
-    .search-context {
+    .search-context,
+    .dx-nav__search :global(.cinder-button__shortcut) {
+      display: none;
+    }
+  }
+
+  /* A phone has no keyboard to press it on. */
+  @media (hover: none) {
+    .dx-nav__search :global(.cinder-button__shortcut) {
       display: none;
     }
   }
 
   .dx-nav__search :global(.cinder-button) {
     width: 100%;
+    /* Capped so the phone bar keeps to two rows at enlarged text. */
+    min-height: min(2.25rem, 44px);
     justify-content: flex-start;
+    /* A search field's shape, not an action's pill. */
+    border-radius: var(--cinder-radius-lg);
+  }
+
+  .search-label {
+    flex: 1;
+    text-align: start;
   }
 </style>
