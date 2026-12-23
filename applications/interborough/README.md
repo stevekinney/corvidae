@@ -318,11 +318,14 @@ A run also cannot use the plan when Bureau does not know everyone who shaped it:
 - a goal a plugin created;
 - a run signalled through `contexts.signal`, or changed by someone nobody named;
 - a run that inherits from one whose record is still being written;
-- a run changed by a call the host relays straight to Weft. Those calls are the deployment operator's, and a workspace that authenticates its members has none.
+- an unsaved agent tried with `bureau.agents.try`, whose definition nobody is recorded as writing;
+- a model call that belongs to no run, such as a compaction's summarizer.
 
-The owner of a chat who may use the plan reads why in the chat's error. A scheduled or triggered run records only that it failed. Nobody else is told.
+A run that sends a chat's history is also judged on everyone who has written in that chat (`bureau.contributorsOfContext`), and a fork carries them with it. So once someone who may not use the plan has written in a chat, nobody's run in it can use the plan: start a new chat, or grant that person `use`. A chat that already had messages before its writers were recorded cannot use the plan in a shared workspace, and neither can a chat that a schedule run by hand wrote in. A one-person home is unaffected. What a subagent or an earlier workflow step produced is read like any tool result and is not counted. Steering a chat (model, effort, permission mode, pause) names nobody.
 
-What a run reads back is not counted: earlier messages of its chat, and what a subagent or an earlier workflow step produced. Steering a chat (model, effort, permission mode, pause) names nobody.
+The owner of a run who may use the plan reads why in its error. A scheduled or triggered run records only that it failed. To everyone else a run that names a plan model answers as it does when no plan is signed in.
+
+A member shares the plan with `interborough.connections.grants.create`. A new grant names, as `expectedRevision`, the `revision` that `grants.list` answered, so a request repeated after the grant was removed gives nothing back. A sign-in belongs to the plan as it stood when the sign-in started: one that finishes after someone else signed in or out is refused, and the holder signs in again.
 
 ### Changing providers without a restart
 
