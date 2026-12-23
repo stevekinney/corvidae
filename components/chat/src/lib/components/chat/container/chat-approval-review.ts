@@ -83,6 +83,13 @@ export function approvalRowVisible(
 export const APPROVAL_BOTTOM_CLEARANCE = 12;
 
 /**
+ * How far a small decision button's 44px hit area reaches below its 28px painted edge, in pixels:
+ * the least room the decision row can keep above the transcript's end without its buttons' hit
+ * area passing under the composer.
+ */
+export const APPROVAL_BUTTON_HIT_OVERHANG = 8;
+
+/**
  * The room kept under the decision row at the transcript's end, in pixels, while the transcript
  * can still scroll: the end edge's fade (24px, `--cinder-space-6`) and an 8px margin, so the row
  * is neither washed out by the fade nor on the edge of where the reminder shows.
@@ -254,9 +261,9 @@ const APPROVAL_QUESTION_SELECTOR = '.cinder-approval-card__row-question';
  * on the end fade's clearance can leave the question a few pixels under the top edge of the box,
  * where the header's fade washes it out: at 320 by 640 the first of two approvals rested with its
  * question 8.5px above the box (COR-3328). The question is the one line the person must read, and
- * the decision row needs only its normal clearance under it, so the shift is cut to bring the
- * question to the box's top where the row then still clears the box's end by
- * {@link APPROVAL_BOTTOM_CLEARANCE}; where it would not, the question and the row cannot both show
+ * the decision row needs only its buttons' whole hit area above the end, so the shift is cut to bring
+ * the question to the box's top where the row then still clears the box's end by
+ * {@link APPROVAL_BUTTON_HIT_OVERHANG}; where it would not, the question and the row cannot both show
  * and the shift stands. A card with no question, or no shift, is left as it was.
  *
  * A browser can round a scroll position to a whole pixel, either way. A shift that rested the
@@ -274,16 +281,16 @@ function keepFirstQuestionClear(
   const question = card.querySelector<HTMLElement>(APPROVAL_QUESTION_SELECTOR);
   if (question === null) return shift;
   // The shift that rests the question on the box's top, that shift cut to a whole scroll position,
-  // and the least the row can be shifted and still clear the box's end by the normal clearance.
+  // and the least the row can be shifted and still keep its buttons' hit area above the box's end.
   const questionShift = question.getBoundingClientRect().top - box.top;
   const { scrollTop } = transcript;
   const clearShift = Math.floor(scrollTop + questionShift) - scrollTop;
   if (clearShift >= shift) return shift;
   const rowFloorShift =
-    actionRow.getBoundingClientRect().bottom - (box.bottom - APPROVAL_BOTTOM_CLEARANCE);
+    actionRow.getBoundingClientRect().bottom - (box.bottom - APPROVAL_BUTTON_HIT_OVERHANG);
   // Where the question and the decision row cannot both be shown, cutting the shift would only drop
   // the row into the end fade with the question still hidden.
-  return rowFloorShift <= questionShift ? clearShift : shift;
+  return rowFloorShift <= clearShift ? clearShift : shift;
 }
 
 /**

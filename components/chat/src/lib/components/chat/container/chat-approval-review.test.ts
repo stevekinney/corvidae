@@ -500,6 +500,17 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
         expect(approvalPlacementShift(timeline, card)).toBe(0);
       }
     }
+    // The capture's reading once each row carries its risk line (COR-3427): the row ends 300.8px
+    // under the question's top, so 0.8px short of the normal 12px clearance. The question still
+    // rests clear, and the buttons' hit area, 8px past their painted edge, stays above the end.
+    timeline.scrollTop = 227;
+    stubBox(label, 50, 72);
+    stubBox(card, 80.5, 405.25);
+    stubBox(question, 92.5, 113.5);
+    stubBox(actionRow, 325.25, 393.25);
+    expect(approvalPlacementShift(timeline, card)).toBe(-21);
+    expect(393.25 + 21).toBeLessThanOrEqual(425 - 8);
+
     // A card whose question and decision row cannot both be shown: resting the question on the box's
     // top (150 - 113 = 37) would leave the row below the box. The row keeps its place on the end
     // fade's clearance (580 - 393 = 187) rather than dropping into the fade to 413, which hides the
