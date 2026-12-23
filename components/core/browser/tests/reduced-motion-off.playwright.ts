@@ -46,9 +46,8 @@ for (const [slug, selector] of Object.entries(COMPONENTS)) {
     await openFixture(page, slug, { snapshot: false });
     await expect(page.locator(selector).first()).toBeVisible();
     // The component moves when motion is allowed, so the assertions below are about something.
-    expect((await moving(page)).filter((line) => line.includes('cinder-')).length).toBeGreaterThan(
-      0,
-    );
+    const allowed = await moving(page);
+    expect(allowed.some((line) => line.includes('cinder-'))).toBe(true);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await moving(page)).toEqual([]);
@@ -66,8 +65,7 @@ for (const [slug, selector] of Object.entries(COMPONENTS)) {
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await force('off');
-    expect((await moving(page)).filter((line) => line.includes('cinder-')).length).toBeGreaterThan(
-      0,
-    );
+    const allowedAgain = await moving(page);
+    expect(allowedAgain.some((line) => line.includes('cinder-'))).toBe(true);
   });
 }

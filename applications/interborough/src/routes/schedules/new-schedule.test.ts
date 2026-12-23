@@ -941,7 +941,8 @@ describe('creating', () => {
 
     await waitFor(() => expect(footer()).toBe(COPY.footer.creating));
     expect(create().textContent).toContain(COPY.creating);
-    expect(create().getAttribute('aria-disabled')).toBe('true');
+    expect(create().getAttribute('aria-busy')).toBe('true');
+    expect(create().hasAttribute('aria-disabled')).toBe(false);
     expect(
       (document.querySelector('fieldset.ib-schedule-new__fields') as HTMLFieldSetElement).disabled,
     ).toBe(true);

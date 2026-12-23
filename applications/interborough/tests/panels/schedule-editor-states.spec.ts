@@ -472,7 +472,8 @@ test.describe('schedule-editor-states: a save', () => {
       await expect(app.locator('[data-cinder-button-status]')).toHaveText('Saving the changes…');
       await expect(status(app)).toHaveText('');
       await expect(save(app)).toHaveAttribute('aria-busy', 'true');
-      await expect(save(app)).toBeDisabled();
+      // Busy, not unavailable: the button ignores a press, and a save needs no reason beside it.
+      await expect(save(app)).toBeEnabled();
       await expect(app.getByRole('button', { name: 'Back to schedules' })).toBeDisabled();
       await expect(app.getByLabel('When it runs')).toBeDisabled();
     };
