@@ -53,12 +53,15 @@ function streamedAnswer(): string {
 /** A shared workspace on a local home: two administrators and one member. */
 export async function sharedWorkspace() {
   const requests: string[] = [];
+  /** What each request of the plan's model carried. */
+  const sent: string[] = [];
   const planEndpoint = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
-    fetch: (request) => {
+    fetch: async (request) => {
       const path = new URL(request.url).pathname;
       requests.push(path);
+      if (path.endsWith('/responses')) sent.push(await request.text());
       return path.endsWith('/models')
         ? Response.json({
             models: [{ slug: 'gpt-5', display_name: 'GPT-5', visibility: 'list' }],
@@ -104,6 +107,8 @@ export async function sharedWorkspace() {
   /** Runs before each lookup of an owner identity, for a change that lands during one request. */
   const lookups: { before: ((owner: string) => void) | undefined } = { before: undefined };
   const planAgent: { host?: Host } = {};
+  /** The run of each call the `either` agent was asked for, in order. */
+  const answeredRuns: string[] = [];
   const host = await startHost({
     environment: { INTERBOROUGH_HOME: home },
     port: 0,
@@ -122,6 +127,17 @@ export async function sharedWorkspace() {
           name: 'planner',
           generate: (context) =>
             planAgent.host!.generateFor({ provider: 'chatgpt', model: 'gpt-5' })(context),
+        }),
+        // Answers on a key everyone may use when the last words say so, and otherwise on the plan.
+        either: createAgent({
+          name: 'either',
+          generate: async (context) => {
+            answeredRuns.push(context.runId ?? '');
+            const last = context.conversation.getMessages().at(-1);
+            return JSON.stringify(last?.content ?? '').includes('SHARED-KEY')
+              ? { content: 'answered on the shared key', toolCalls: [] }
+              : planAgent.host!.generateFor({ provider: 'chatgpt', model: 'gpt-5' })(context);
+          },
         }),
       },
     },
@@ -211,5 +227,18 @@ export async function sharedWorkspace() {
     );
   };
   const responses = () => requests.filter((path) => path.endsWith('/responses')).length;
-  return { host, issuer, requests, responses, directory, call, operation, run, signIn, lookups };
+  return {
+    host,
+    issuer,
+    requests,
+    sent,
+    answeredRuns,
+    responses,
+    directory,
+    call,
+    operation,
+    run,
+    signIn,
+    lookups,
+  };
 }

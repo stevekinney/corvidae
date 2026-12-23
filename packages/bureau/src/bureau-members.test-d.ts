@@ -291,6 +291,7 @@ type TopLevelMembers =
   | 'ownerOf'
   | 'editorOf'
   | 'contributorsOf'
+  | 'contributorsOfContext'
   | 'markContributorsUnknown'
   | 'recovery'
   | 'maintain'

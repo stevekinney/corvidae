@@ -1120,6 +1120,18 @@ export function createRunCreation<D extends AgentDefinitions>(
       // and the editors of the definition it was resolved from. It is recorded before the session
       // names the run, so no storage is awaited between the run's promotion and its start.
       await recordRunContributors(runId, sessionId, agentName, sessionAgent, takenUp);
+      // COR-3235 — everyone on the run joins the chat before the save puts their words in it. A
+      // chat with no words yet is opened, and sealed once the save has given it its incarnation.
+      const chatHadWords = (session?.conversationHistory.ids.length ?? 0) > 0;
+      const chatIncarnation = async () =>
+        (await runtime.sessionStore?.load(sessionId))?.incarnation;
+      if (runtime.sessionStore !== undefined) {
+        const people = await core.runContributors.recordedContribution(runId);
+        await (chatHadWords
+          ? core.runContributors.chats.add(sessionId, people, session?.incarnation, chatIncarnation)
+          : core.runContributors.chats.open(sessionId, people, chatIncarnation));
+      }
+      let savedOntoNoWords = false;
       const sessionMetadata = () => ({
         lastRunId: runId,
         ordinaryRunId: ordinaryRunProvenance(taskOrigin, agentName, runId),
@@ -1197,6 +1209,11 @@ export function createRunCreation<D extends AgentDefinitions>(
         // COR-2437 — a continuation's own judgment, decided inside the same atomic update.
         (current) => {
           request.startGuard?.(current);
+          savedOntoNoWords = (current?.conversationHistory.ids.length ?? 0) === 0;
+          // COR-3235 — the people were recorded for the chat read above, not one made since.
+          if (session && current && current.incarnation !== session.incarnation) {
+            throw new BureauError('The session was replaced while the run started.', 'CONFLICT');
+          }
           if (request.reservation === undefined || current === undefined) return;
           const fence = current.metadata['reservedStartFence'];
           if (
@@ -1206,6 +1223,9 @@ export function createRunCreation<D extends AgentDefinitions>(
             throw new BureauError('Reserved session was superseded', 'CONFLICT');
         },
       );
+      if (!chatHadWords && savedOntoNoWords && savedAsRunning !== undefined) {
+        await core.runContributors.chats.seal(sessionId, savedAsRunning.incarnation);
+      }
       if (request.reservation !== undefined) await ledgerClaim?.assertCurrent();
       notifySessionSaved(request, runId, savedAsRunning);
 

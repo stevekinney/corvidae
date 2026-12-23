@@ -1442,6 +1442,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
       contributorsOf: async (runId) =>
         (await held.bureau?.contributorsOf(runId)) ?? { known: false },
+      contributorsOfContext: async (runId) =>
+        (await held.bureau?.contributorsOfContext(runId)) ?? { known: false },
       plan: () => chatgptPlan,
     });
     const chatgptPlan: ChatgptPlan = createChatgptPlan({

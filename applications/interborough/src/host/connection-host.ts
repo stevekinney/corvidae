@@ -50,6 +50,8 @@ export type HostConnectionsOptions = {
   readonly runOwner: (runId: string) => Promise<string | undefined>;
   /** Everyone who shaped a run, as Bureau recorded them. */
   readonly contributorsOf: Bureau['contributorsOf'];
+  /** Everyone who shaped the earlier messages of the chat a run sends. */
+  readonly contributorsOfContext: Bureau['contributorsOfContext'];
   /** The plan, which is built with {@link HostConnections.planOptions}. */
   readonly plan: () => ChatgptPlan;
 };
@@ -67,7 +69,8 @@ const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
 
 /** Binds the gate to an open home. */
 export function createHostConnections(options: HostConnectionsOptions) {
-  const { credentials, workspaceId, shared, directory, runOwner, contributorsOf, plan } = options;
+  const { credentials, workspaceId, shared, directory, runOwner, plan } = options;
+  const { contributorsOf, contributorsOfContext } = options;
   const planId = credentials.registry.idOf(PLAN_CONNECTION_SOURCE);
   const access = createConnectionAccess({
     store: credentials.sharingStore,
@@ -115,15 +118,15 @@ export function createHostConnections(options: HostConnectionsOptions) {
   };
 
   /**
-   * Run `runId`'s owner and everyone who shaped it, when they are all known, somebody is named and
-   * each may use the plan now; otherwise `undefined`.
+   * Run `runId`'s owner and everyone who shaped it or the chat it sends, when they are all known,
+   * somebody is named for the run and each may use the plan now; otherwise `undefined`.
    */
   async function allowedToShape(runId: string): Promise<readonly string[] | undefined> {
-    const shaped = await contributorsOf(runId);
-    if (!shaped.known || shaped.people.length === 0) return undefined;
-    const owner = await runOwner(runId);
-    if (owner === undefined) return undefined;
-    const everyone = [...new Set([owner, ...shaped.people])].toSorted();
+    const [shaped, chat] = await Promise.all([contributorsOf(runId), contributorsOfContext(runId)]);
+    if (!shaped.known || !chat.known || shaped.people.length === 0) return undefined;
+    // No membership resolves from '', so a run nobody owns is refused with everyone else's check.
+    const owner = (await runOwner(runId)) ?? '';
+    const everyone = [...new Set([owner, ...shaped.people, ...chat.people])].toSorted();
     return (await access.mayAllUse(planId, everyone)) ? everyone : undefined;
   }
 

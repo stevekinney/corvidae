@@ -262,6 +262,15 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
         ]).then((parts) => combineContributions(...parts)),
       );
     }
+    // COR-3235 — the new answer is in the chat's history; one no run can be named for is nobody's.
+    await core.runContributors.chats.add(
+      sessionId,
+      through === undefined
+        ? undefined
+        : await core.runContributors.recordedContribution(through.runId),
+      session.incarnation,
+      async () => (await sessions.load(sessionId))?.incarnation,
+    );
     // After the write above, so the model is never asked for a request aborted during it.
     if (wasAborted(signal)) {
       return released('aborted', 'The request was aborted before the model was asked.');

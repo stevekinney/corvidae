@@ -478,6 +478,8 @@ export type ScheduledSessionNotice = {
   readonly runId: string;
   readonly sessionId: string;
   readonly incarnation: string;
+  /** COR-3235 — set for the save that put the chat's first words in it. */
+  readonly made?: true | undefined;
 };
 /** The run options through which Bureau governs the media a run carries (COR-716). */
 export type MediaRunOptions = Pick<

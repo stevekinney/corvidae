@@ -165,6 +165,13 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     // so nothing added here stands between a check and the delivery.
     if (signalId === undefined) {
       await core.runContributors.join(runId, undefined);
+      // COR-3235 — and the chat the signal reaches is not fully known either.
+      await core.runContributors.chats.add(
+        sessionId,
+        undefined,
+        undefined,
+        async () => (await runtime.sessionStore?.load(sessionId))?.incarnation,
+      );
       if ((await requireSessionRunId(sessionId)) !== runId) {
         throw new BureauError(`Session ${sessionId} has no active run`, 'NOT_FOUND');
       }

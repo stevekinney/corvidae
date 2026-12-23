@@ -357,6 +357,14 @@ export function createSessionForks<D extends AgentDefinitions>(
       await core.forkLedger.complete(outcome.entry, failure);
       return answerOfFork(failure);
     }
+    // COR-3235 — the copy takes its source's people, read after the history was copied.
+    const made = await sessions.load(claim.contextId);
+    if (made !== undefined) {
+      await core.runContributors.chats.copy(
+        { chatId: sessionId, incarnation: session.incarnation },
+        { chatId: claim.contextId, incarnation: made.incarnation },
+      );
+    }
     const carried =
       claim.override === null
         ? null

@@ -162,8 +162,19 @@ export function createSessionInputGates<D extends AgentDefinitions>(
       timers: runtimeServices.timers,
       signal: backgroundShutdownController.signal,
       // COR-3422 — whoever sent the input joins the run's people before the run reads it.
-      recordSender: (caller) =>
-        core.runContributors.join(runId, core.runContributors.changeContribution(caller, runId)),
+      recordSender: async (caller) => {
+        await core.runContributors.join(
+          runId,
+          core.runContributors.changeContribution(caller, runId),
+        );
+        // COR-3235 — and the chat's, before the input can be in its history.
+        await core.runContributors.chats.add(
+          sessionId,
+          await core.runContributors.recordedContribution(runId),
+          incarnation,
+          async () => (await runtime.sessionStore?.load(sessionId))?.incarnation,
+        );
+      },
       onError: (error) =>
         diagnose({
           level: 'error',

@@ -626,6 +626,18 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
   contributorsOf(runId: string): Promise<RunContributors>;
 
   /**
+   * Everyone who shaped the earlier messages of the chat run `runId` sends (COR-3235): everyone
+   * recorded on every run that has written in it, kept when a run is removed or the history is
+   * compacted. A run Bureau knows to have no chat answers with nobody, which `contributorsOf` for the
+   * run itself must cover. For the host's own use; no transport carries it.
+   *
+   * It answers `{ known: false }` when it cannot be sure: a chat with words and no record, one
+   * imported or made before these records, a run it cannot place, or anything `contributorsOf` would
+   * not answer for one of its runs.
+   */
+  contributorsOfContext(runId: string): Promise<RunContributors>;
+
+  /**
    * Records that run `runId` was changed by someone who cannot be named, so it, and every run
    * started from it, reads as not fully known from now on (COR-3235). What a host calls before it
    * relays a change of a run straight to Weft. It rejects when the record could not be written, so

@@ -93,6 +93,7 @@ async function home() {
       if (shaped instanceof Error) throw shaped;
       return answer('contributors', shaped);
     },
+    contributorsOfContext: async () => ({ known: true, people: [] }),
     plan: () => ({}) as ChatgptPlan,
   });
   const { connection } = await registry.ensure(PLAN_CONNECTION_SOURCE);
