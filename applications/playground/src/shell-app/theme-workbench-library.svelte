@@ -87,12 +87,17 @@
     start = from;
   }
 
-  /** Commit a starting look as the new theme's first edit; a problem comes back as text. */
-  async function applyLook(lookId: string): Promise<string | null> {
+  /**
+   * Commit a starting look as the first edit of the theme made for it; a problem comes back as
+   * text. The menu stays usable while that theme is made, so by now another one may be open: the
+   * look is dropped then, never applied over it.
+   */
+  async function applyLook(lookId: string, id: string): Promise<string | null> {
     const look = startingLookById(lookId);
     const draft = controller.draft;
     if (look === undefined || draft === null) return null;
-    const { id } = draft.envelope;
+    const dropped = `${look.name} was not applied, because you moved on before it was ready.`;
+    if (draft.envelope.id !== id) return dropped;
     const { revision } = draft;
     const isCurrent = (): boolean =>
       controller.draft?.envelope.id === id && controller.draft.revision === revision;
@@ -107,12 +112,13 @@
       message: thrown instanceof Error ? thrown.message : String(thrown),
     }));
     // Another edit or theme switch while the colors were fitted wins; the look is dropped.
-    if (!isCurrent()) return null;
+    if (!isCurrent()) return dropped;
     if (!result.ok) return result.message;
     const outcome = await controller.commit({
       kind: 'edit',
       label: `Start from ${look.name}`,
       edit: { kind: 'replace', state: result.state },
+      isCurrent,
     });
     if (!outcome.ok) return outcome.message;
     controller.noteAction(`Started from ${look.name}.`);
@@ -126,7 +132,7 @@
       (entry) => entry.draft.envelope.name,
     );
     const created = await controller.createTheme(uniqueThemeName(look.name, names));
-    notice = created.ok ? ((await applyLook(look.id)) ?? '') : created.message;
+    notice = created.ok ? ((await applyLook(look.id, created.id)) ?? '') : created.message;
   }
 
   async function createFrom(): Promise<void> {
@@ -152,7 +158,7 @@
       return;
     }
     nameDialog = null;
-    if (start !== 'default') notice = (await applyLook(start)) ?? '';
+    if (start !== 'default') notice = (await applyLook(start, created.id)) ?? '';
   }
 
   async function submitName(): Promise<void> {

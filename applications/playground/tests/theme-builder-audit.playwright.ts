@@ -218,8 +218,10 @@ test('C3: the token list names what a value reads by its path, never by a CSS na
 async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boolean> {
   const value = page.locator(`[id="theme-builder-color-${path.replaceAll('.', '-')}-text"]`);
   const field = (await value.boundingBox())!;
+  // On a phone the Apply row is the sheet's footer, outside the editor.
   const actions = (await page
-    .locator('[data-testid="color-token-editor"] .actions')
+    .locator('[data-testid="color-token-editor"] .actions, .cinder-drawer__footer .actions')
+    .filter({ visible: true })
     .boundingBox())!;
   const height = page.viewportSize()!.height;
   return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
@@ -915,6 +917,23 @@ test('B12 on a phone: Find a token sits under the strip, and a pick opens the ed
   // The sheet opens on the chosen color's value, as it does from the token list.
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
   await expect.poll(() => valueFieldClear(page, 'accent.contrast')).toBe(true);
+});
+
+// Done after a pick read the finder's own element once it was gone, and the whole page was
+// replaced by "Something went wrong".
+test('B12: Done after a pick closes the finder and leaves the builder as it was', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 375, height: 812 });
+  await page.getByTestId('find-token').click();
+  const frame = await previewFrame(page);
+  await frame.getByRole('button', { name: 'Sign up' }).first().click();
+  const bar = page.getByTestId('pick-bar');
+  await expect(bar).toContainText('Button “Sign up” uses');
+  await bar.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId('theme-workbench')).toBeVisible();
+  await expect(page.getByTestId('find-token')).toHaveAttribute('aria-pressed', 'false');
 });
 
 // UX audit C10: a switch between light and dark lands at once. Left to Cinder's transitions,

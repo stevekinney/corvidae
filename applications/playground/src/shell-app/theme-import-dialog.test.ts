@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync, mount, unmount } from 'svelte';
@@ -12,7 +12,10 @@ import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 setupHappyDom();
 
 let mounted: ReturnType<typeof mount> | null = null;
+let restoreScroll: (() => void) | null = null;
 afterEach(() => {
+  restoreScroll?.();
+  restoreScroll = null;
   if (mounted !== null) void unmount(mounted);
   mounted = null;
   document.body.replaceChildren();
@@ -41,9 +44,13 @@ describe('pasting JSON', () => {
     expect(field.getAttribute('spellcheck')).toBe('false');
 
     const scrolled: (string | null)[] = [];
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this.getAttribute('data-testid'));
-    };
+    restoreScroll = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this.getAttribute('data-testid'));
+      },
+    );
     field.value = 'not json';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();

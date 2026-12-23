@@ -19,6 +19,9 @@
     max-width: none;
     max-height: none;
     z-index: var(--cinder-z-modal);
+    /* A browser's dialog clips what it holds, which cut off the surface a bottom sheet paints past
+     * the viewport's edge. The panel is its own clip and the body its own scroller. */
+    overflow: visible;
   }
 
   /* Safari on a phone scrolls the locked page behind when a finger drags anything here that does
@@ -192,11 +195,12 @@
     border-top: var(--cinder-border-width) solid var(--cinder-border);
     border-top-left-radius: var(--cinder-radius-lg);
     border-top-right-radius: var(--cinder-radius-lg);
-    /* The second shadow carries the surface on under Safari's toolbar, which shows what is painted
-     past the viewport's bottom edge: without it the dimmed page showed there. */
+    /* The second shadow carries the surface on under Safari's toolbar and down to the on-screen
+     keyboard, where Safari shows what is painted past the viewport's bottom edge: without it the
+     page showed there. */
     box-shadow:
       var(--cinder-shadow-lg),
-      0 6rem 0 0 var(--cinder-surface-raised);
+      0 8rem 0 0 var(--cinder-surface-raised);
   }
 
   /* The grabber: a 36 by 4 pill in a 12px band (design row 05d). Decorative until swipe-to-close

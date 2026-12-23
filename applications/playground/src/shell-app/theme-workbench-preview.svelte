@@ -196,7 +196,8 @@
       ? new Map(workbench.properties.map(({ name, value }) => [name, value]))
       : shippedSeed(workbench.context),
   );
-  let resolver = $state<HTMLElement>();
+  // Null, not undefined, once the finder's bar is gone: Svelte clears a bound element to null.
+  let resolver = $state<HTMLElement | null>(null);
   let derivedColors = $state.raw<ReadonlyMap<string, string>>(new Map());
   $effect(() => {
     const swatches = resolver;
@@ -205,7 +206,7 @@
       const row = catalogueRowByPath(path);
       return row?.type === 'color' ? [row.cssProperty] : [];
     });
-    if (swatches === undefined) return;
+    if (swatches === null) return;
     swatches.style.colorScheme = workbench.context.colorMode;
     const scratch = swatches.ownerDocument.createElement('div');
     swatches.replaceChildren(scratch);

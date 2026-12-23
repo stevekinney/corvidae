@@ -58,7 +58,7 @@
   :is(p, li, dd) > .cinder-shortcut-hint .cinder-kbd[data-cinder-size] {
     min-width: 1.125rem;
     min-block-size: 1.125rem;
-    margin-block: -0.1875rem;
+    margin-block: calc(var(--cinder-space-1-5) / -2);
     padding: 0 var(--cinder-space-1);
   }
 

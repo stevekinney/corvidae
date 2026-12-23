@@ -334,6 +334,44 @@ test.describe('clipboard', () => {
     await expect(dialog.getByTestId('export-status')).toContainText('downloaded instead');
   });
 
+  // The copy that corrects the name was skipped when the rename landed before the clipboard did.
+  test('a name typed just before Copy is in what is copied, however slow the clipboard', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const record = window as unknown as { copiedTexts: string[]; releaseClipboard: () => void };
+      record.copiedTexts = [];
+      const held = new Promise<void>((resolve) => (record.releaseClipboard = resolve));
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            record.copiedTexts.push(text);
+            return held;
+          },
+        },
+      });
+    });
+    await openReady(page);
+    const dialog = await openExport(page);
+    await dialog.getByLabel('Theme name').fill('Late Bloomer');
+    await dialog.getByRole('button', { name: /^Copy .*\.cinder-theme\.json$/ }).click();
+    await expect(
+      dialog.getByRole('button', { name: 'Copy late-bloomer.cinder-theme.json' }),
+    ).toBeEnabled();
+    await page.evaluate(() =>
+      (window as unknown as { releaseClipboard: () => void }).releaseClipboard(),
+    );
+    await expect
+      .poll(async () => {
+        const last = await page.evaluate(() =>
+          (window as unknown as { copiedTexts: string[] }).copiedTexts.at(-1),
+        );
+        return JSON.parse(last!).name;
+      })
+      .toBe('Late Bloomer');
+  });
+
   test('a working clipboard copies the exact text', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openReady(page);

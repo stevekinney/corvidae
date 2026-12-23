@@ -126,16 +126,19 @@
     untrack(() => void refresh());
   });
 
+  /** The text each Copy button was given when it was pressed. */
+  const pressedTexts = new Map<string, string>();
+
   /**
    * CopyButton has copied the text it was given, and says so where it was pressed: nothing to add.
-   * A name typed just before the press is still being applied then, so the file is copied again
-   * once it carries that name.
+   * A name typed just before the press is applied after it, so a file that has changed since the
+   * press is copied again. The clipboard may take longer than the rename, so the texts are
+   * compared rather than asking whether a rename is still running.
    */
   async function copied(kind: ExportArtifact['kind'], index: number): Promise<void> {
     status = '';
-    if (renaming === null) return;
     const file = await settled(kind, index);
-    if (file === undefined) return;
+    if (file === undefined || file.text === pressedTexts.get(`${kind} ${index}`)) return;
     const delivered = await copyOrDownload(file);
     if (delivered.method === 'downloaded') status = delivered.message;
   }
@@ -367,6 +370,8 @@ import './{artifact.files[0].filename}';</code
                       label={`Copy ${file.filename}`}
                       copiedLabel={`Copied ${file.filename}`}
                       disabled={!current && renaming === null}
+                      onclickcapture={() =>
+                        pressedTexts.set(`${artifact.kind} ${index}`, file.text)}
                       onCopiedChange={(done) => {
                         if (done) void copied(artifact.kind, index);
                       }}
