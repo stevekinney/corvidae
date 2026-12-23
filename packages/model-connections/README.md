@@ -32,6 +32,14 @@ if (parsed.ok) {
 }
 ```
 
+## Workspace usage
+
+Declare `"@lostgradient/model-connections": "workspace:*"` in the consuming workspace's dependencies; the workspace exports TypeScript source that the consumer compiles.
+
+The published package ships `.`, `./chatgpt-account`, `./credential-store` and `./sign-in-store` as compiled JavaScript with declarations, under the MIT license. It runs on Node 22.3 or later and on Bun, and declares no runtime or peer dependency: it carries the cryptography it uses and needs no provider SDK. Its declarations name the global `CryptoKey`, so a project that type-checks libraries needs the `dom` library or a version of `@types/node` that declares it; version 22 does not. The `./testing` and `./credential-store/testing` entries described below stay in the Corvidae workspace.
+
+Two packages are optional, and a host installs them itself. A third, `@lostgradient/chatgpt-sign-in`, which `./chatgpt-account` and `./sign-in-store` are built to work with, is not on npm yet; the other entries don't need it. The Bungalow adapters of `./credential-store` take a home opened by `@lostgradient/bungalow` 0.3.0. The outbound service that `./credential-store` composes with is `@lostgradient/credentials/outbound`, so install a release of `@lostgradient/credentials` that exports `./outbound`; 0.3.0 does not.
+
 ## Descriptor
 
 `version: 1` is required. Fields: `id`, `workspace`, `owner` (`user`, `organization` or `installation`) with its `ownerId`, `audience` (the deployment allowed to use it), `runtime` (`local`, `hosted` or `customer-managed`), `auth` (`api-key`, `plan`, `workload-identity` or `none`), `billing` (`api-key`, `plan`, `platform` or `none`), `purpose` (`model-inference` or `agent-harness`), an optional `reference`, and `revision`.
