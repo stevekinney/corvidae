@@ -1,10 +1,11 @@
 /// <reference lib="dom" />
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, test } from 'bun:test';
-import { tick } from 'svelte';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { flushSync, tick } from 'svelte';
 
 import {
+  hydrateServerHtml,
   prepareSvelteServerSource,
   renderSvelteOnServer,
   setupHappyDom,
@@ -425,6 +426,42 @@ function describeFitAndSize(render: typeof mountImage) {
 // (`data-cinder-loaded`, `data-cinder-errored`, `data-cinder-fallback`) that
 // only the client can set — otherwise SSR would assert a load state that
 // hasn't happened yet and hydration would mismatch.
+// COR-3458: hydrating server HTML, which is where a picture that already arrived could be hidden.
+// The attribute writes are recorded, so "never" covers the whole hydration.
+describe('Image hydrated', () => {
+  test.each([
+    ['complete', true, false],
+    ['not complete', false, true],
+  ])('an image that is %s on attach', async (_, complete, takesLoadingState) => {
+    const prototype = window.HTMLImageElement.prototype;
+    const descriptors = (['complete', 'naturalWidth'] as const).map(
+      (name) => [name, Object.getOwnPropertyDescriptor(prototype, name)] as const,
+    );
+    Object.defineProperty(prototype, 'complete', { configurable: true, get: () => complete });
+    Object.defineProperty(prototype, 'naturalWidth', {
+      configurable: true,
+      get: () => (complete ? 100 : 0),
+    });
+    const writes = spyOn(window.Element.prototype, 'setAttribute');
+    try {
+      const view = hydrateServerHtml(Image, imageServerHtml, { src: '/a.jpg', alt: 'A photo' });
+      flushSync();
+      const frame = view.container.querySelector('.cinder-image')!;
+      expect(frame.hasAttribute('data-cinder-loading')).toBe(takesLoadingState);
+      expect(writes.mock.calls.some(([name]) => name === 'data-cinder-loading')).toBe(
+        takesLoadingState,
+      );
+      await view.cleanup();
+    } finally {
+      writes.mockRestore();
+      for (const [name, descriptor] of descriptors) {
+        if (descriptor) Object.defineProperty(prototype, name, descriptor);
+        else Reflect.deleteProperty(prototype, name);
+      }
+    }
+  });
+});
+
 describe('Image SSR contract', () => {
   // COR-3476: with no sources, or an empty list, the server HTML is what it was before the prop.
   test('draws no picture, and the same HTML, without sources', () => {

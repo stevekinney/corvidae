@@ -255,10 +255,20 @@ describe('RelativeTime', () => {
     expect(timeElement(denverDateHtml).textContent).toBe('December 21, 2026');
   });
 
-  test('server-renders an invalid date as an empty time element', () => {
-    expect(invalidDateHtml.replaceAll(/<!--.*?-->/g, '')).toBe(
-      '<time class="cinder-relative-time"></time>',
+  // COR-3465: both strings were printed by the component as it was before the server date.
+  test('serves and hydrates an invalid date with the same HTML as before', async () => {
+    expect(invalidDateHtml).toBe(
+      '<!--[--><time class="cinder-relative-time"><!--[-1--><!--]--></time><!--]-->',
     );
+    const view = hydrateServerHtml(RelativeTime, invalidDateHtml, {
+      date: 'not-a-date',
+      tick: false,
+    });
+    flushSync();
+    expect(view.container.innerHTML).toBe(
+      '<!--[--><time class="cinder-relative-time">Invalid date<!--[-1--><!--]--></time><!--]-->',
+    );
+    await view.cleanup();
   });
 
   test.each([

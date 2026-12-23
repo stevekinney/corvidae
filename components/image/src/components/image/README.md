@@ -66,6 +66,7 @@ Server HTML shows the image with no script. When the script attaches and finds t
 | `fallback` | `(opaque)` | no | — | Rendered in place of the `<img>` when it fails to load. Not expressible in JSON Schema; see the component types for the signature. |
 | `onError` | `(opaque)` | no | — | Forwarded after internal state updates. Not expressible in JSON Schema; see the component types for the signature. |
 | `onLoad` | `(opaque)` | no | — | Forwarded after internal state updates. Not expressible in JSON Schema; see the component types for the signature. |
+| `sources` | `(opaque)` | no | — | Alternative formats or crops, drawn as `<source>` elements in a `<picture>` before the `<img>`. The browser takes the first it supports, and falls back to `src`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

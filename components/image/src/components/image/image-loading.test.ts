@@ -41,7 +41,7 @@ function stubImages(complete: boolean, naturalWidth: number): void {
 function recordAttributeWrites(): () => string[] {
   const spy = spyOn(window.Element.prototype, 'setAttribute');
   restores.push(() => spy.mockRestore());
-  return () => spy.mock.calls.map(([name]) => String(name));
+  return () => spy.mock.calls.map(([name]) => name);
 }
 
 function frame(container: Element): Element {
