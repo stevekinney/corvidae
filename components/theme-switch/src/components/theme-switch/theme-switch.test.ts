@@ -221,7 +221,7 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     const border = '--_cinder-theme-switch-track-border';
     // The sky swatches carry a toned dark arm so a Light selection does not glare on a dark page
     // (Loupe audit round three, 2026-12-16); the night track stays fixed. The edges are measured
-    // at 3:1 in `browser/tests/theme-switch-contrast.playwright.ts`.
+    // at 3:1 in `browser/tests/theme-switch-track.playwright.ts`.
     expect(painted('light', track)).toBe('light-dark(oklch(93% 0.04 235), oklch(70% 0.09 235))');
     expect(painted('light', border)).toBe('light-dark(oklch(62% 0.1 235), oklch(60% 0.1 235))');
     expect(painted('dark', track)).toBe('oklch(25% 0.05 265)');
@@ -229,7 +229,7 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     expect(declaration('system', track)).toBeUndefined();
     expect(themeSwitchCss).toContain('--_cinder-theme-switch-track: var(--cinder-surface-inset);');
     expect(themeSwitchCss).toContain(
-      'border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border-contrast));',
+      'border: 1px solid var(--_cinder-theme-switch-track-border, var(--cinder-border-control));',
     );
   });
 

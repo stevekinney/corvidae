@@ -24,6 +24,11 @@
       <p id="theme-error">Your theme wasn’t saved. Try again.</p>
     {/if}
   </div>
+{:else if fixture === 'stretched'}
+  <!-- A SettingRow stretches its control like this once the control stacks under the label. -->
+  <div style="display: flex; flex-direction: column; align-items: stretch;">
+    <ThemeSwitch bind:value label="Color theme" />
+  </div>
 {:else}
   <ThemeSwitch bind:value label="Color theme" />
 {/if}
