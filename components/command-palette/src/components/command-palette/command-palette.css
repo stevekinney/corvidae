@@ -184,6 +184,97 @@
   }
 
   /* ----------------------------------------
+ * Status beside the rows
+ *
+ * One flat row under the list, lined up with the rows' own text. It has no height until it has
+ * something to say, because its live regions are always in the page.
+ * ---------------------------------------- */
+
+  .cinder-command-palette__status[data-cinder-status] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--cinder-space-3);
+    padding: var(--cinder-space-2) var(--cinder-space-4) var(--cinder-space-3);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    flex-shrink: 0;
+  }
+
+  .cinder-command-palette__status-icon {
+    --_cinder-command-palette-status-icon-size: 1rem;
+    display: inline-flex;
+    flex-shrink: 0;
+    inline-size: var(--_cinder-command-palette-status-icon-size);
+    block-size: var(--_cinder-command-palette-status-icon-size);
+    /* Centred on the first line of text. */
+    margin-block-start: calc(
+      (
+          var(--cinder-text-sm) * var(--cinder-leading-normal) -
+            var(--_cinder-command-palette-status-icon-size)
+        ) /
+        2
+    );
+  }
+
+  .cinder-command-palette__status-icon svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .cinder-command-palette__status-text {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Centred on the first line of text, like the icon. The drawn height, because the control height
+     grows on a touch screen while the button does not. */
+  .cinder-command-palette__status-action {
+    /* At the end of its line, also when it wraps under the text. */
+    margin-inline-start: auto;
+    margin-block: calc(
+      (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-painted-height-sm)) / 2
+    );
+  }
+
+  /* The live region with nothing to say takes no room and no gap, but stays in the page. */
+  .cinder-command-palette__status-text:empty {
+    position: absolute;
+  }
+
+  .cinder-command-palette__status-title {
+    display: block;
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-command-palette__status-description {
+    display: block;
+    color: var(--cinder-text-muted);
+  }
+
+  /* Loading and "nothing else matched" are asides, so they stay as quiet as the empty message. */
+  .cinder-command-palette__status:is([data-cinder-status='loading'], [data-cinder-status='info'])
+    .cinder-command-palette__status-title {
+    font-weight: var(--cinder-font-normal);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-command-palette__status[data-cinder-status='success']
+    .cinder-command-palette__status-icon {
+    color: var(--cinder-status-success-text);
+  }
+
+  .cinder-command-palette__status[data-cinder-status='warning']
+    .cinder-command-palette__status-icon {
+    color: var(--cinder-status-warning-text);
+  }
+
+  .cinder-command-palette__status[data-cinder-status='error'] .cinder-command-palette__status-icon {
+    color: var(--cinder-status-danger-text);
+  }
+
+  /* ----------------------------------------
  * Consumer-rendered groups
  * ---------------------------------------- */
 
@@ -328,6 +419,18 @@
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-palette__empty {
     flex: 1;
     overflow-y: auto;
+  }
+
+  /* A status sits right under the rows it is about, not at the foot of the sheet's fixed height. */
+  .cinder-command-palette[data-cinder-sheet='docked']
+    .cinder-command-palette__listbox:has(~ .cinder-command-palette__status[data-cinder-status]) {
+    flex: 0 1 auto;
+  }
+
+  .cinder-command-palette[data-cinder-sheet='docked']
+    .cinder-command-palette__status[data-cinder-status] {
+    margin-block-end: auto;
+    padding-inline: var(--cinder-space-3);
   }
 
   .cinder-command-palette[data-cinder-sheet='docked'] .cinder-command-group__label {

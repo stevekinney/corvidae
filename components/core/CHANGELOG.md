@@ -1,5 +1,21 @@
 # Cinder changelog
 
+## Unreleased
+
+- `EventCalendar` accepts `layout="days"`: `dayCount` days from `startDate`, side by side, and a list in a narrow container. Timed, all-day and `marked` entries look different, an event can name its `kind`, and `toolbar`, `toolbarVisible`, `emptyDaysVisible`, `dayLabel` and `timeLabel` fit it to a page. The month and agenda look as before.
+- `EventCalendar` accepts `timeZone`, which every layout places and times events in, including across a clock change.
+- `ScheduleBuilder` can offer two more repeats, named in `repeatsOptions`: `calendar-interval` counts days or weeks from a start date, and `after-completion` counts them from the last completion. With one option it draws no Repeats field. `timeZoneVisible` hides the zone field. `afterCompletionUnits` and `afterCompletionText` set the units and the words of an after-completion repeat.
+- `ScheduleValue` gains `{ calendarInterval, timeZone }` and `{ afterCompletion, timeZone }`. A builder emits them only when it offers those repeats, but code that reads a `ScheduleValue` must narrow it further than "`every`, or else `cron`".
+- `describeSchedule` is exported, and returns the sentence a schedule reads back as.
+- `CommandPalette` accepts `status`, a loading, info, success, warning or error message beside its rows, with an optional action. `listLabel` names the list, `closeButtonVisible` closes it with an icon button at every width, and `onShiftEnter` handles Shift+Return apart from Return.
+- `DatePicker` centres the icon in its calendar button, and its field has the height and label gap of the other fields. Its focus ring wraps the whole field.
+- A named subpath import such as `import { Button } from '@lostgradient/cinder/button'` keeps its component's styles in a production build. Vite drops a stylesheet that only the subpath's entry imports, so each component file now imports its own.
+- The base stylesheet, Table's and Button's are much smaller. Themed tokens are declared once instead of three times, and a light section nested in a dark one, or the reverse, now resolves every token for its own theme.
+- The base stylesheet no longer carries the styles only Cinder's components use, such as input frames and option rows. Each component brings what it needs. `_control-item.css` is gone.
+- Breaking: these tokens, which nothing read, are gone: `--cinder-duration-instant`, `--cinder-duration-slow`, `--cinder-ease-accelerate`, `--cinder-gap-inline`, `--cinder-opacity-faint`, `--cinder-status-danger-muted`, `--cinder-status-danger-subtle`, `--cinder-status-info-muted`, `--cinder-status-info-solid-active`, `--cinder-status-info-solid-hover`, `--cinder-status-info-subtle`, `--cinder-status-success-muted`, `--cinder-status-success-solid-active`, `--cinder-status-success-solid-hover`, `--cinder-status-success-subtle`, `--cinder-status-warning-muted`, `--cinder-status-warning-solid-hover`, `--cinder-status-warning-subtle`, `--cinder-tracking-normal`.
+- Table writes the form it stacks into on `<table data-cinder-stack-form>` in server HTML, so a narrow table has its final layout before scripts run.
+- A pressed icon-only ghost `Button` shows its pressed fill while hovered, and an icon-only `ghost-danger` one hides its border under the focus ring, as every other variant does. Two compact icon-only buttons, one in a Tooltip and one not, no longer overlap their touch targets.
+
 ## 0.37.0
 
 - Every component compiles without warnings on Svelte 5.61.1 through 5.63.0, so an application that fails its build on compiler warnings can use Svelte 5.62 and later. The `{@const}` tags, `class:` directives and `use:` actions that Svelte 5.62 deprecated are gone from the package, and the usage examples show `{const}` declarations.

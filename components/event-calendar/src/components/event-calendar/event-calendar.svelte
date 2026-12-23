@@ -2,6 +2,7 @@
   export type {
     EventCalendarEvent,
     EventCalendarProps,
+    EventCalendarToolbar,
     EventCalendarTone,
   } from './event-calendar.types.ts';
 </script>
@@ -16,17 +17,23 @@
     clampDayToMonth,
     createCalendarDate,
     isSupportedCalendarDate,
-    localTodayIso,
     parseIsoDate,
     startOfMonth,
     startOfWeek,
     toIsoDate,
   } from '@lostgradient/foundation/_internal/calendar-date.ts';
+  import { isKnownTimeZone, todayIsoIn } from '@lostgradient/foundation/_internal/zoned-time.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
   import { ChevronLeft, ChevronRight } from '@lostgradient/foundation/components/icons/index.ts';
-  import { placeEvents, type EventCalendarDayEntry } from './event-calendar-days.ts';
+  import EventCalendarDayColumns from './event-calendar-day-columns.svelte';
+  import {
+    describeEventCount,
+    placeEvents,
+    type EventCalendarDayEntry,
+  } from './event-calendar-days.ts';
   import './event-calendar.css';
 
   type EventCalendarCell = {
@@ -50,6 +57,9 @@
     id,
     month = $bindable<string | undefined>(undefined),
     today,
+    timeZone,
+    startDate = $bindable<string | undefined>(undefined),
+    dayCount = 7,
     events,
     firstDayOfWeek = 0,
     locale = 'en-US',
@@ -60,11 +70,20 @@
     onEventSelect,
     onDaySelect,
     onMonthChange,
+    onStartDateChange,
+    emptyDaysVisible = true,
+    toolbarVisible = true,
+    toolbar,
+    dayLabel,
+    timeLabel,
     todayLabel = 'Today',
     previousMonthLabel = 'Previous month',
     nextMonthLabel = 'Next month',
+    previousDaysLabel = 'Previous days',
+    nextDaysLabel = 'Next days',
+    allDayLabel = 'All day',
     moreLabel = (count: number) => `+${count} more`,
-    emptyLabel = 'No events this month',
+    emptyLabel,
     class: className,
     ...rest
   }: EventCalendarProps = $props();
@@ -103,13 +122,20 @@
     return toIsoDate(date).slice(0, 7);
   }
 
-  let liveToday = $state(localTodayIso());
+  const zone = $derived.by(() => {
+    if (timeZone === undefined || isKnownTimeZone(timeZone)) return timeZone;
+    devWarn(`[cinder/EventCalendar] unknown timeZone "${timeZone}"; using the browser's zone.`);
+    return undefined;
+  });
+
+  let liveToday = $state(untrack(() => todayIsoIn(zone)));
 
   // Keeps today live across a midnight rollover while the tab stays open (interval) or sits
   // backgrounded overnight (visibilitychange). Never runs during SSR. A caller-supplied `today`
   // wins, so tests and previews stay deterministic.
   $effect(() => {
-    const refresh = () => (liveToday = localTodayIso());
+    const refresh = () => (liveToday = todayIsoIn(zone));
+    refresh();
     const timer = setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', refresh);
     return () => {
@@ -195,14 +221,19 @@
   const rangeEndIso = $derived(toIsoDate(addDays(gridStart, 41)));
 
   const eventsByDay = $derived.by(() => {
-    const format = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
-    return placeEvents(events, rangeStartIso, rangeEndIso, (instant) => format.format(instant));
+    const format = new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: zone,
+    });
+    return placeEvents(
+      events,
+      rangeStartIso,
+      rangeEndIso,
+      (instant) => format.format(instant),
+      zone,
+    );
   });
-
-  function describeCount(count: number): string {
-    if (count === 0) return 'no events';
-    return count === 1 ? '1 event' : `${count} events`;
-  }
 
   const cells = $derived.by(() => {
     const longFormat = new Intl.DateTimeFormat(locale, {
@@ -232,7 +263,7 @@
         day: date.getUTCDate(),
         inMonth: date.getUTCMonth() === visibleMonth.getUTCMonth(),
         entries,
-        ariaLabel: `${dayName}${iso === todayIso ? ', today' : ''}, ${describeCount(entries.length)}`,
+        ariaLabel: `${dayName}${iso === todayIso ? ', today' : ''}, ${describeEventCount(entries.length)}`,
       });
     }
     return next;
@@ -269,8 +300,9 @@
   // Announce the new month, never the first render. The count is read here so the effect also
   // re-runs when events change, but only a change of month speaks.
   $effect(() => {
+    if (layout === 'days') return;
     const key = visibleKey;
-    const text = `${monthLabel}, ${describeCount(monthEventCount)}`;
+    const text = `${monthLabel}, ${describeEventCount(monthEventCount)}`;
     if (key === lastAnnouncedMonth) return;
     lastAnnouncedMonth = key;
     announcement = text;
@@ -503,6 +535,36 @@
   data-layout={layout}
   class={classNames('cinder-event-calendar', className)}
 >
+  {#if layout === 'days'}
+    <EventCalendarDayColumns
+      {rootId}
+      bind:startDate
+      {dayCount}
+      {todayIso}
+      timeZone={zone}
+      {events}
+      {weekStart}
+      {locale}
+      headingLevel={titleLevel}
+      {toolbar}
+      {toolbarVisible}
+      {emptyDaysVisible}
+      {dayLabel}
+      {timeLabel}
+      {todayLabel}
+      {previousDaysLabel}
+      {nextDaysLabel}
+      {allDayLabel}
+      emptyLabel={emptyLabel ?? 'No events on these days'}
+      {onStartDateChange}
+      onEventSelect={selectEvent}
+    />
+  {:else}
+    {@render monthView()}
+  {/if}
+</div>
+
+{#snippet monthView()}
   <div class="cinder-event-calendar__toolbar">
     <svelte:element this={titleTag} id={titleId} class="cinder-event-calendar__heading">
       {monthLabel}
@@ -646,7 +708,7 @@
   {#if showAgenda}
     <div id={agendaId} class="cinder-event-calendar__agenda">
       {#if agendaDays.length === 0}
-        <p class="cinder-event-calendar__empty">{emptyLabel}</p>
+        <p class="cinder-event-calendar__empty">{emptyLabel ?? 'No events this month'}</p>
       {:else}
         <ol class="cinder-event-calendar__agenda-days" aria-labelledby={titleId}>
           {#each agendaDays as cell (cell.iso)}
@@ -673,4 +735,4 @@
       {/if}
     </div>
   {/if}
-</div>
+{/snippet}
