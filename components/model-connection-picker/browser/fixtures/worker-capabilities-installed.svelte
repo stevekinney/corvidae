@@ -43,7 +43,7 @@
       eligibility: { kind: 'eligible' },
       location: { kind: 'own-server' },
       lastSeenAt,
-      actions: [{ id: 'resume', label: 'Resume', disabledReason: 'Your plan is paused' }],
+      actions: [{ id: 'resume', label: 'Resume', disabledReason: 'Your plan is paused' }, drain],
     },
     {
       id: 'wrk-long-0f8e2d6c4b9a41b7a5e3c1d09f7b5a3c2e1d0f9a8b7c6d5e',

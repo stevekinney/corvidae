@@ -66,13 +66,16 @@ test('worker capabilities keep a button on its Worker across a reorder', async (
 
 test('worker capabilities keep focus on a button that changes places', async ({ page }) => {
   await open(page, 'worker-capabilities-installed');
-  const drain = page.getByRole('button', { name: 'Drain, Reports worker, wrk-91cc' });
-  await drain.focus();
-  await page.getByRole('button', { name: 'Reorder' }).dispatchEvent('click');
+  // A reversal leaves at most one row where it was, so one of these two is moved.
+  for (const id of ['wrk-7f3a', 'wrk-91cc']) {
+    const drain = page.getByRole('button', { name: `Drain, Reports worker, ${id}` });
+    await drain.focus();
+    await page.getByRole('button', { name: 'Reorder' }).dispatchEvent('click');
 
-  await expect(drain).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Confirm drain wrk-91cc' })).toBeVisible();
+    await expect(drain).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: `Confirm drain ${id}` })).toBeVisible();
+  }
 });
 
 test('worker capabilities move focus to the list when its row goes', async ({ page }) => {

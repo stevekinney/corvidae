@@ -62,6 +62,7 @@
   <WorkerList
     label="Workers"
     {workers}
+    selectedWorkerId="wrk-locked"
     onSelect={(workerId) => {
       events = [...events, `select ${workerId}`];
     }}

@@ -281,6 +281,8 @@ describe('worker capabilities', () => {
       // Its twin hides a zero-width space, so the plain one needs its identifier too.
       worker('plain', { name: 'Release' }),
       worker('hiding', { name: 'Re\u200blease' }),
+      worker('spaced', { name: 'Night  run' }),
+      worker('hard-spaced', { name: 'Night\u00a0run' }),
       worker('sharp', { name: 'Straße' }),
       worker('capitals', { name: 'STRASSE' }),
       worker('reports', { name: 'Reports' }),
@@ -294,6 +296,8 @@ describe('worker capabilities', () => {
       'narrow',
       'plain',
       'hiding',
+      'spaced',
+      'hard-spaced',
       'sharp',
       'capitals',
     ]) {
