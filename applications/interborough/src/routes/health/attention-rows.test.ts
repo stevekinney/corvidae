@@ -45,7 +45,7 @@ describe('the rows', () => {
   test('the storage row states what was measured and no threshold, with two actions', () => {
     const row = attentionRow(storage);
     expect(row.glyph).toBe('storage');
-    expect(row.title).toBe('Storage is over its warning level, 1.6 GB');
+    expect(row.title).toBe('Storage is over its warning level, 1.6\u00a0GB');
     expect(row.description).toMatch(/^Alert firing since \d{1,2}:\d{2}\u00a0(AM|PM)\.$/);
     expect(`${row.title} ${row.description}`).not.toMatch(/GB of|limit|capacity|threshold|1\.0 GB/);
     expect(row.actions.map((action) => action.label)).toEqual(['View storage', 'Change retention']);

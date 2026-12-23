@@ -15,6 +15,7 @@
   import { getTabsContext } from '../tabs/tabs-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
+  import './tab.css';
 
   let {
     value,

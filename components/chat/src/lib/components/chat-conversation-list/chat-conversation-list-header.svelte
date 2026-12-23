@@ -9,6 +9,7 @@
   import { SearchField, SectionHeading, Segment, SegmentedControl } from '@lostgradient/cinder';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ChatConversationListHeaderProps } from './chat-conversation-list-header.types.ts';
+  import './chat-conversation-list-header.css';
 
   let {
     title,

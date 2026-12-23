@@ -19,6 +19,10 @@
   } from '@lostgradient/foundation/utilities/roving-tabindex.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
+  import '../tab/tab.css';
+  import '../tab-list/tab-list.css';
+  import '../tab-panel/tab-panel.css';
+  import './tabs.css';
 
   const baseId = $props.id();
 

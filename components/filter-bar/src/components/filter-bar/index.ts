@@ -1,4 +1,3 @@
-import './filter-bar.css';
 import FilterBar from './filter-bar.svelte';
 
 export default FilterBar;

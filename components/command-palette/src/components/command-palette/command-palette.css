@@ -1,11 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-/* CommandItem styles live in their own sidecar. Pull them in here so that
- * importing `cinder/command-palette` brings in CommandItem styles. */
-@import '@lostgradient/command-menu/components/command-item/command-item.css';
-/* The Close button and a status's action. */
-@import '@lostgradient/button/components/button/button.css';
-/* The loading status. */
-@import '@lostgradient/spinner/components/spinner/spinner.css';
 
 @layer cinder.components {
   /* ========================================
@@ -319,10 +312,6 @@
     color: var(--cinder-text-muted);
   }
 
-  /* CommandItem styles have been extracted to command-item/command-item.css
-   * so both CommandPalette and CommandMenu can @import them without
-   * duplicating rules. The import is placed outside the @layer block above. */
-
   /* ----------------------------------------
  * Panel enter/exit transition
  * ----------------------------------------
@@ -461,7 +450,7 @@
   }
 
   /* Reduced motion: no slide, a cross-fade instead (design row 05d). foundation.css forces every
-   * CSS transition to 0.01ms under reduced motion, so the fade is played from script
+   * CSS transition to 0s under reduced motion, so the fade is played from script
    * (reduced-motion-fade.ts); CSS only keeps the panel where it is. */
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])

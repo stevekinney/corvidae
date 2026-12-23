@@ -1,4 +1,3 @@
-import './run-step-timeline.css';
 import RunStepTimeline from './run-step-timeline.svelte';
 
 export default RunStepTimeline;

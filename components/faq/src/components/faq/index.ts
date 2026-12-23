@@ -1,4 +1,3 @@
-import './faq.css';
 import Faq from './faq.svelte';
 
 export default Faq;

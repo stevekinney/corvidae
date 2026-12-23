@@ -1,4 +1,3 @@
-import './contact-methods.css';
 import ContactMethods from './contact-methods.svelte';
 
 export default ContactMethods;

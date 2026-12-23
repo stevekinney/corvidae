@@ -1,4 +1,3 @@
-import './badge-group.css';
 import BadgeGroup from './badge-group.svelte';
 
 export default BadgeGroup;

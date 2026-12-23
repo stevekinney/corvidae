@@ -236,27 +236,54 @@ describe('the rows', () => {
     expect(nextOf(inbox as HTMLElement)).toBe('No next run');
   });
 
-  test('say the kind first on line two, and a reason straight after it', async () => {
+  test('keep the cadence, what they run and the last run in columns, and a reason on a line of its own', async () => {
     const { container } = open();
-    const [daily, refund, release, inbox] = await listed(container);
+    const listing = await listed(container);
+    const columns = (row: HTMLElement): string[] =>
+      [...(row.querySelector('.ib-schedule-columns')?.children ?? [])].map((column) =>
+        [...(column.children.length > 1 ? column.children : [column])]
+          .map((part) => (part.textContent ?? '').replaceAll(/\s+/g, ' ').trim())
+          .join(' | '),
+      );
+    const reasons = (row: HTMLElement): string[] =>
+      [...row.querySelectorAll('.ib-schedule-reason')].map((reason) =>
+        (reason.textContent ?? '').trim(),
+      );
+    const [daily, refund, release, inbox] = listing;
 
-    expect(lineTwoOf(daily as HTMLElement)).toMatch(
-      /^Workflow, Chat with an agent, Assistant, Every day at .+, Last run [A-Z][a-z]{2} \d{1,2}$/,
+    expect(columns(daily!)).toEqual([
+      expect.stringMatching(/^Every day at /),
+      'Chat with an agent | Assistant',
+      expect.stringMatching(/^Last run [A-Z][a-z]{2} \d{1,2}$/),
+    ]);
+    expect(columns(refund!)).toEqual([
+      expect.stringMatching(/^Every Monday at /),
+      'Order refund | Tool runner',
+      'Never run',
+    ]);
+    expect(columns(release!)[1]).toBe('Release notes | From a workflow file');
+    expect(columns(inbox!)[1]).toBe('Triage inbox | Assistant');
+    // A schedule that will start has no reason line, so the row is two lines.
+    expect(reasons(daily!)).toEqual([]);
+    expect(reasons(refund!)[0]).toMatch(/^Order refund can’t load\.?$/);
+    // Every column a row cuts for room is whole in its tooltip.
+    for (const row of listing) {
+      const title = row.getAttribute('title') ?? '';
+      expect(title).toContain(
+        (row.querySelector('[data-testid="schedule-cadence"]')?.textContent ?? '?').trim(),
+      );
+    }
+  });
+
+  test('list a workflow that has the same name as its agent', async () => {
+    const world = sampleWorld();
+    const files = world.files.map((file) =>
+      file.id === 'triage-inbox' ? { ...file, title: 'Assistant' } : file,
     );
-    expect(lineTwoOf(refund as HTMLElement)).toMatch(
-      /^Workflow, Order refund can’t load, Tool runner, Every Monday at .+, Never run$/,
-    );
-    // The reason is plain words, with no slug in monospace and no red in the grey line.
-    expect((refund as HTMLElement).querySelector('code.ib-identifier')).toBeNull();
-    expect(
-      (refund as HTMLElement).querySelector('.ib-schedule-line__part[data-tone="danger"]'),
-    ).toBeNull();
-    expect(lineTwoOf(release as HTMLElement)).toMatch(
-      /^Workflow, Release notes, Every Friday at .+, From a workflow file, Last run /,
-    );
-    expect(lineTwoOf(inbox as HTMLElement)).toMatch(
-      /^Workflow, Triage inbox, Assistant, Every day at .+, Last run /,
-    );
+    const { container } = open('/schedules', { ...world, files });
+    const listing = await listed(container);
+    const runs = [...listing[3]!.querySelectorAll('.ib-schedule-columns__runs > span')];
+    expect(runs.map((part) => part.textContent)).toEqual(['Assistant', 'Assistant']);
   });
 
   test('are one link to the schedule, with no menu of actions', async () => {
@@ -301,13 +328,12 @@ describe('the rows', () => {
     const { container } = open('/schedules', world);
     await waitFor(() => {
       const row = rows(container).find((candidate) => titleOf(candidate) === 'Weekly refund audit');
-      expect(lineTwoOf(row as HTMLElement)).toContain('won’t run until a provider is connected');
+      expect(row?.querySelector('.ib-schedule-reason')?.textContent).toBe(
+        'Won’t run until a provider is connected',
+      );
     });
     const row = rows(container).find((candidate) => titleOf(candidate) === 'Weekly refund audit');
-    expect(lineTwoOf(row as HTMLElement)).toMatch(
-      /^Workflow, Order refund, won’t run until a provider is connected, Tool runner, /,
-    );
-    expect(lineTwoOf(row as HTMLElement)).not.toContain('can’t load');
+    expect(row?.textContent).not.toContain('can’t load');
   });
 });
 
@@ -332,9 +358,9 @@ describe('a schedule whose workflow was deleted', () => {
     });
     const row = rows(container).find((candidate) => titleOf(candidate) === 'Weekly cleanup');
     expect(row?.dataset['statusKey']).toBe('cannot-find');
-    expect(lineTwoOf(row as HTMLElement)).toMatch(
-      /^Workflow, weekly-cleanup was deleted, Tool runner, Every Sunday at .+, Last run /,
-    );
+    const reason = row?.querySelector<HTMLElement>('.ib-schedule-reason');
+    expect(reason?.textContent).toBe('weekly-cleanup was deleted');
+    expect(reason?.dataset['tone']).toBe('danger');
     expect(nextOf(row as HTMLElement)).toBe('No next run');
     // The schedule itself is paused, so it counts there: All 5, Active 4, Paused 1.
     const view = within(container);
@@ -353,7 +379,7 @@ describe('the filters', () => {
     expect(segment(view, 'All', 4)).not.toBeNull();
     expect(segment(view, 'Active', 3)).not.toBeNull();
     expect(segment(view, 'Paused', 1)).not.toBeNull();
-    expect(view.getByRole('button', { name: /Missed runs\s*1/ })).not.toBeNull();
+    expect(view.getByRole('button', { name: /Has missed runs\s*1/ })).not.toBeNull();
     // The chip is not a fourth segment: a schedule can be Active and have missed runs.
     expect(view.queryByRole('radio', { name: /Missed runs/ })).toBeNull();
   });
@@ -371,7 +397,7 @@ describe('the filters', () => {
     const { container } = open();
     await listed(container);
 
-    await fireEvent.click(within(container).getByRole('button', { name: /Missed runs\s*1/ }));
+    await fireEvent.click(within(container).getByRole('button', { name: /Has missed runs\s*1/ }));
     await waitFor(() => expect(rows(container).map(titleOf)).toEqual(['Daily summary']));
     expect(window.location.search).toBe('?missed=1');
   });
@@ -456,16 +482,25 @@ describe('on a phone', () => {
       'Weekly refund audit',
     ]);
     const [daily, inbox, release, refund] = rows(container);
+    expect(refund?.dataset['statusWord']).toBe('Needs attention');
+    expect(refund?.dataset['statusKey']).toBe('active');
+    expect(refund?.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
 
-    // Each fact is a line of its own: the workflow and agent open it, with no "Workflow" before
-    // them, and the next run is a line after them with no comma between.
+    // The cadence sits beside the status, and what matters next is on a line of its own under them.
+    const cadence = (row: HTMLElement | undefined): string =>
+      (row?.querySelector('.cinder-stacked-list-item__meta')?.textContent ?? '')
+        .replaceAll(/\s+/g, ' ')
+        .trim();
+    expect(cadence(daily)).toMatch(/^Every day at /);
+    expect(cadence(refund)).toMatch(/^Mondays at /);
+    // A workflow file words its own cadence, so its schedule says "Every Friday" (row 10x).
+    expect(cadence(release)).toMatch(/^Every Friday at /);
     const facts = (row: HTMLElement): string[] =>
       [...row.querySelectorAll('.ib-schedule-fact')].map((fact) =>
         (fact.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
       );
-    expect(facts(daily as HTMLElement)[0]).toBe('Chat with an agent');
-    expect(facts(daily as HTMLElement)[1]).toBe('Assistant');
-    expect(facts(daily as HTMLElement)[2]).toMatch(/^Next /);
+    // What it runs and as whom is on its page and in the tooltip, not another line of the list.
+    expect(facts(daily as HTMLElement).join(' ')).not.toContain('Chat with an agent');
     for (const row of rows(container)) {
       for (const fact of facts(row)) expect(fact).not.toMatch(/,$/);
     }
@@ -482,25 +517,18 @@ describe('on a phone', () => {
         ...(row?.querySelectorAll('[data-testid="schedule-line-three"] .ib-schedule-fact') ?? []),
       ].map((fact) => (fact.textContent ?? '').replaceAll(/\s+/g, ' ').trim());
     // The missed count is the status's qualifier alone, so no line repeats it.
-    expect(third(daily)).toHaveLength(2);
+    expect(third(daily)).toHaveLength(1);
     expect(third(daily)[0]).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM)$/);
-    expect(third(daily)[1]).toMatch(/^every day at /);
     expect((daily as HTMLElement).textContent).not.toContain('Missed 4 times');
-    expect(third(refund)[0]).toMatch(/^Next /);
-    expect(third(refund).slice(1, 3)).toEqual([
-      expect.stringMatching(/^Mondays at /),
+    // A schedule that will not start says why, and never a next run it will not keep.
+    expect(third(refund)).toEqual([
       'Order refund can’t load',
+      'Won’t run until a provider is connected',
     ]);
-    expect(third(refund)[3]).toBe('won’t run until a provider is connected');
-    // A workflow file words its own cadence, so its schedule says "every Friday" (row 10x).
     expect(third(release)).toEqual([
       expect.stringMatching(/^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/),
-      expect.stringMatching(/^every Friday at /),
       expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}/),
     ]);
-    expect(third(inbox)).toEqual([
-      expect.stringMatching(/^every day at /),
-      expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}$/),
-    ]);
+    expect(third(inbox)).toEqual([expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}$/)]);
   });
 });

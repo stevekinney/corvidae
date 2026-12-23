@@ -1,4 +1,3 @@
-import './job-listing.css';
 import JobListing from './job-listing.svelte';
 
 export default JobListing;

@@ -5,6 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { MasonryProps } from './masonry.types.ts';
+  import './masonry.css';
 
   let {
     columns,

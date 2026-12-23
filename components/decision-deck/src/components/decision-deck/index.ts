@@ -1,4 +1,3 @@
-import './decision-deck.css';
 import DecisionDeck from './decision-deck.svelte';
 
 export default DecisionDeck;

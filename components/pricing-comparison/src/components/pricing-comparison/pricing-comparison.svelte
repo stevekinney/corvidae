@@ -26,6 +26,7 @@
     PricingComparisonTier,
     PricingComparisonValue,
   } from './pricing-comparison.types.ts';
+  import './pricing-comparison.css';
 
   let {
     caption,

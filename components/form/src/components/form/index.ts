@@ -1,4 +1,3 @@
-import './form.css';
 import Form from './form.svelte';
 export default Form;
 export { focusFirstProblem } from './focus-first-problem.ts';

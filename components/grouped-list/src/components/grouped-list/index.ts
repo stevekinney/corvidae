@@ -1,4 +1,3 @@
-import './grouped-list.css';
 import GroupedList from './grouped-list.svelte';
 
 export default GroupedList;

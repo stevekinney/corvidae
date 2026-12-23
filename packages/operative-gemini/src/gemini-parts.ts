@@ -227,6 +227,8 @@ export function createGeminiPartMapper(options: {
 export function geminiViolationError(
   violation: GeminiMappingViolation,
   usage: ConstructorParameters<typeof ProviderContractError>[0]['usage'],
+  /** Whether the response had stated its terminal stop, so `usage` is its final count. */
+  stopSeen: boolean,
 ): ProviderContractError {
   return new ProviderContractError({
     provider: 'gemini',
@@ -234,5 +236,6 @@ export function geminiViolationError(
     blockType: violation.blockType,
     partIndex: violation.partIndex,
     usage,
+    stopSeen,
   });
 }

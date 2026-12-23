@@ -304,7 +304,8 @@
   .ib-api-operations__method {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-bold);
+    /* Not bold: the path names the row, and a bold first cell reads as its header. */
+    font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-muted);
   }
 

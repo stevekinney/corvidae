@@ -1,4 +1,3 @@
-import './terminal-output.css';
 import TerminalOutput from './terminal-output.svelte';
 export default TerminalOutput;
 export { parseTerminalOutput } from './terminal-output-parser.ts';

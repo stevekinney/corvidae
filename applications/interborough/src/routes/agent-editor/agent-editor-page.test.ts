@@ -501,7 +501,11 @@ describe('a new agent', () => {
     const { findByRole, getByRole, getByTestId, queryByRole } = view;
     const name = await findByRole('textbox', { name: /^Name/ });
 
-    // The identifier follows the name, shown once, with Change beside it (row 41e).
+    // Before the name suggests an ID, the visible action must identify its target on its own.
+    const change = getByRole('button', { name: AGENT_EDITOR_COPY.newAgent.changeIdentifierLabel });
+    expect(change.textContent?.trim()).toBe(AGENT_EDITOR_COPY.newAgent.changeIdentifierLabel);
+
+    // The identifier follows the name until the user edits it (row 41e).
     await type(name, 'Research Assistant');
     expect(getByTestId('agent-identifier').textContent).toContain(
       `research-assistant${AGENT_EDITOR_COPY.newAgent.setFromName}`,
@@ -1117,6 +1121,7 @@ describe('a file the Bureau cannot use', () => {
 
     const problem = await findByTestId('agent-problem');
     expect(problem.textContent).toContain('unknown-model');
+    expect(container.textContent).toContain(AGENT_EDITOR_COPY.invalid.unknownModel);
     expect(container.textContent).not.toContain('The model "gpt-9" is not in the catalog.');
     expect(container.textContent).not.toContain('not offered');
     expect(container.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('invalid');

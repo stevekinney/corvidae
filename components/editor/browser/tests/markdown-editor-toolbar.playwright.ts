@@ -6,6 +6,33 @@ import { measureCloseButton } from './link-popover-close-support.ts';
 
 const markdownEditorEntry = fixtureEntry('markdown-editor');
 
+for (const theme of THEMES) {
+  test(`MarkdownEditor uses the control perimeter in ${theme}`, async ({ componentPage }) => {
+    const page = await componentPage.open({
+      entry: markdownEditorEntry,
+      theme,
+      viewport: VIEWPORTS.find((viewport) => viewport.name === 'desktop')!,
+      fixtureName: 'assertion',
+    });
+    const editor = page.locator('#example-mount-empty .markdown-editor-wrapper');
+    await expect(editor).toBeVisible();
+    const colors = await editor.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.borderColor = 'var(--cinder-border-control)';
+      element.append(probe);
+      const result = {
+        actual: getComputedStyle(element).borderTopColor,
+        expected: getComputedStyle(probe).borderTopColor,
+        width: getComputedStyle(element).borderTopWidth,
+      };
+      probe.remove();
+      return result;
+    });
+    expect(colors.width).toBe('1px');
+    expect(colors.actual).toBe(colors.expected);
+  });
+}
+
 const testedViewports = VIEWPORTS.filter(
   (viewport) => viewport.name === 'desktop' || viewport.name === 'mobile',
 );

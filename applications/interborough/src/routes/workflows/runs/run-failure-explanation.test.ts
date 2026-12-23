@@ -1,7 +1,7 @@
 /**
  * COR-2533: a failed run's section on the Run page renders what `bureau.tasks.explain` answers, and
  * nothing the browser words itself: the server's sentence, the cause with its badge, the step, the
- * tries, the guardrails and the remediation, with the stack behind a disclosure.
+ * tries, the guardrails and the remediation.
  */
 import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -145,29 +145,6 @@ describe('a failed run’s explanation', () => {
     const region = container.querySelector('[data-run-explanation]');
     expect(region?.id).toBe('failure-explanation');
     expect(region?.getAttribute('aria-label')).toBe('Why this run failed');
-  });
-
-  test('AC1: puts the stack behind a disclosure, and leaves it out when there is none', async () => {
-    restore = bureau(explainAnswers()).restore;
-    const stack = 'Error: boom\n    at doThing (/Users/alice/project/file.ts:1:1)';
-    const withStack = show({ runId: 'run-1', errorStack: stack });
-    await withStack.findByText(FAILED_RUN_EXPLANATION.summary);
-    // Cinder's Collapsible toggles through a transition happy-dom cannot drive: the trigger is the
-    // disclosure, and the stack is never in the open text of the section.
-    const trigger = withStack.getByRole('button', { name: 'Show the error details' });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    await fireEvent.click(trigger);
-    expect(part(withStack.container, 'stack')?.textContent).toContain(
-      'doThing ([path]/file.ts:1:1)',
-    );
-    expect(part(withStack.container, 'stack')?.textContent).not.toContain('/Users/alice');
-    expect(part(withStack.container, 'summary')?.textContent).not.toContain('doThing');
-    expect(part(withStack.container, 'remediation')?.textContent).not.toContain('doThing');
-    withStack.unmount();
-
-    const without = show({ runId: 'run-1' });
-    await without.findByText(FAILED_RUN_EXPLANATION.summary);
-    expect(without.queryByRole('button', { name: 'Show the error details' })).toBeNull();
   });
 
   test('AC2: the cause names the server’s category, and no sentence is the browser’s', async () => {

@@ -78,7 +78,6 @@ describe('NumberInput basics', () => {
       Bun.file(new URL('./number-input.svelte', import.meta.url)).text(),
     ]);
 
-    expect(css).toContain("@import '@lostgradient/input/components/input/input.css';");
     expect(css).toMatch(
       /\.cinder-input-group:has\(> \.cinder-number-input__input\)\s*> \.cinder-input-group__trailing\s*\{[^}]*max-inline-size:\s*none;/,
     );

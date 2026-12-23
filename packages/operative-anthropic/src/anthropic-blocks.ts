@@ -87,6 +87,8 @@ export function anthropicPartFromBlock(
         blockType: block.type,
         partIndex: context.position,
         usage: context.usage,
+        // Only a whole response is mapped block by block, after its stop was checked.
+        stopSeen: true,
       });
   }
 }

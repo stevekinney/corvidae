@@ -32,6 +32,7 @@
     DEFAULT_DEBOUNCE_MS,
   } from '../../editor/component-runtime.ts';
 
+  import '@lostgradient/foundation/components/_floating-surface.css';
   import './prosemirror.css';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Textarea } from '@lostgradient/cinder';
@@ -987,7 +988,7 @@
      the focus ring itself. `:where()` keeps the specificity of a standalone editor's rules. */
   .markdown-editor-wrapper:where(:not(.cinder-_input-frame)) {
     /* Single outer border for the whole editor card */
-    border: 1px solid var(--cinder-border);
+    border: 1px solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-md);
     /* Card root carries the SINGLE background. Per the surface nesting rule
        (see tokens-base.css), every region inside (toolbar wrapper, editor

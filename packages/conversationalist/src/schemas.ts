@@ -442,6 +442,7 @@ export const tokenUsageSchema = z.object({
   cacheCreationTokens: z.number().int().min(0).optional(),
   cacheReadTokens: z.number().int().min(0).optional(),
   reportedCost: z.number().finite().min(0).optional(),
+  unstated: z.array(z.enum(['prompt', 'completion', 'total'])).optional(),
 }) satisfies z.ZodType<TokenUsage>;
 
 function rejectTwoMediaLists(

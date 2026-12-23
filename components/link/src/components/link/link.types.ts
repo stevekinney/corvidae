@@ -71,6 +71,12 @@ export type LinkProps = Omit<HTMLAnchorAttributes, 'class' | 'href' | 'target' |
    */
   external?: boolean;
   /**
+   * What screen readers hear after the words of an `external` link that opens a new tab. Pass it to
+   * translate it.
+   * @default '(opens in a new tab)'
+   */
+  newTabLabel?: string;
+  /**
    * When true, renders a `<span aria-disabled="true">` instead of `<a>`. The href is not
    * emitted and pointer-events are disabled. Use to show a link that is contextually
    * unavailable without removing it from the visual layout.

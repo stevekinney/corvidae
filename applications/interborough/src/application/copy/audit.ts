@@ -9,9 +9,9 @@ export const AUDIT_COPY = {
   periodLabel: 'Period',
   periods: {
     today: 'Today',
-    '7d': 'Last 7 days',
-    '30d': 'Last 30 days',
-    '90d': 'Last 90 days',
+    '7d': 'Last 7\u00a0days',
+    '30d': 'Last 30\u00a0days',
+    '90d': 'Last 90\u00a0days',
     all: 'All time',
   },
   actionLabel: 'Action',
@@ -69,7 +69,9 @@ export const AUDIT_COPY = {
   },
   /** What removing a provider's key does, which is the same whichever provider it was. */
   providerRemovedEffect: 'Agents that use a model can’t run until a provider is connected',
-  riskDangerous: 'Dangerous, Can’t be undone',
+  riskDangerous: 'Dangerous',
+  /** After "Dangerous" or "Changes things", only when the approval says the call can't be undone. */
+  cantBeUndone: 'Can’t be undone',
   riskChanges: 'Changes things',
   riskReadOnly: 'Only reads',
   changedWords: {
@@ -154,9 +156,9 @@ export const AUDIT_COPY = {
     },
     wasRecorded: {
       today: 'was recorded today.',
-      '7d': 'was recorded in the last 7 days.',
-      '30d': 'was recorded in the last 30 days.',
-      '90d': 'was recorded in the last 90 days.',
+      '7d': 'was recorded in the last 7\u00a0days.',
+      '30d': 'was recorded in the last 30\u00a0days.',
+      '90d': 'was recorded in the last 90\u00a0days.',
       all: 'has been recorded.',
     },
     /** What to try, by how far back the period already reaches. */

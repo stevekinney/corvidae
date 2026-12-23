@@ -154,7 +154,6 @@ Chat exposes `--cinder-chat-font-size` on its root as a scoped, inheritable base
 | `--cinder-leading-relaxed` | `1.625` | Relaxed line height for long-form reading. |
 | `--cinder-tracking-tight` | `-0.01em` | Tight letter-spacing, -0.01em. Expressed as a unitless number with an em recipe because DTCG dimension units are limited to px and rem. |
 | `--cinder-tracking-display` | `-0.02em` | Display letter-spacing, -0.02em, for page titles and display headings. Expressed as a unitless number with an em recipe because DTCG dimension units are limited to px and rem. |
-| `--cinder-tracking-normal` | `0` | Default letter spacing (no adjustment). |
 | `--cinder-tracking-wide` | `0.02em` | Wide letter-spacing, 0.02em. Expressed as a unitless number with an em recipe because DTCG dimension units are limited to px and rem. |
 | `--cinder-font-normal` | `400` | Normal font weight. |
 | `--cinder-font-medium` | `500` | Medium font weight. |
@@ -204,19 +203,16 @@ Durations and easing curves. `--cinder-duration-normal` is an alias for `--cinde
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-duration-instant` | `0ms` | Instant (no) transition duration. |
 | `--cinder-duration-fast` | `120ms` | Fast interaction duration before a reduced-motion modifier applies. |
 | `--cinder-duration-base` | `200ms` | Base transition duration. |
 | `--cinder-duration-normal` | `var(--cinder-duration-base)` | Alias of the base transition duration. |
 | `--cinder-duration-moderate` | `280ms` | Moderate transition duration. |
-| `--cinder-duration-slow` | `400ms` | Slow transition duration. |
 | `--cinder-duration-spin` | `750ms` | Repeating spin animation duration. |
 | `--cinder-duration-pulse` | `1.4s` | Repeating pulse animation duration, for the breathing opacity loop shared by status indicators and skeleton placeholders. Numerically equal to `motion.progress.ring.spin` today, but deliberately its own token: a pulse and a spinner are unrelated motions and either may be retuned without the other. |
 | `--cinder-duration-progress-bar-indeterminate` | `1.6s` | Repeating indeterminate progress-bar animation duration. |
 | `--cinder-duration-progress-ring-spin` | `1.4s` | Repeating progress-ring spin animation duration. |
 | `--cinder-ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | Standard easing curve. |
 | `--cinder-ease-decelerate` | `cubic-bezier(0, 0, 0, 1)` | Decelerate-in easing curve. |
-| `--cinder-ease-accelerate` | `cubic-bezier(0.3, 0, 1, 1)` | Accelerate-out easing curve. |
 | `--cinder-ease-spring` | `cubic-bezier(0.22, 1, 0.36, 1)` | A fast, settled ease-out with no overshoot. Previously cubic-bezier(0.34, 1.56, 0.64, 1) — a back-ease whose y1=1.56 overshot to 156% of travel, which on the sheet/drawer (100%-of-panel translate) flung the panel past the viewport edge before settling. This curve keeps the snappy decelerate-in feel with no overshoot. |
 | `--cinder-ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | Ease-in-out curve. |
 
@@ -355,7 +351,6 @@ Two neutral borders that wear another name do follow the ink, by aliasing a tier
 | --------------------------- | ------- | ------------------------------ |
 | `--cinder-opacity-disabled` | `0.55`  | Opacity for disabled elements. |
 | `--cinder-opacity-muted`    | `0.72`  | Opacity for muted elements.    |
-| `--cinder-opacity-faint`    | `0.4`   | Opacity for faint elements.    |
 
 <!-- END GENERATED TOKEN TABLE -->
 
@@ -398,7 +393,6 @@ These tokens name shared layout roles such as padding, gaps, radii, and the shel
 | `--cinder-pad-page` | `var(--cinder-space-6)` | Page side gutter: the inline padding a shell puts around a page of content. |
 | `--cinder-shell-header-height` | `52px` | Minimum height of a shell’s header row, shared by the top bar and the sidebar’s brand row. |
 | `--cinder-gap-stack` | `var(--cinder-space-3)` | Default vertical stack gap. |
-| `--cinder-gap-inline` | `var(--cinder-space-2)` | Default inline gap. |
 | `--cinder-radius-control` | `var(--cinder-radius-md)` | Default control corner radius alias. |
 | `--cinder-radius-surface` | `var(--cinder-radius-lg)` | Default surface corner radius alias. |
 
@@ -419,11 +413,6 @@ Single-value status tokens for solid fills like badges and dot indicators. For s
 | `--cinder-status-danger-contrast` | `light-dark(oklch(100% 0 0), oklch(12% 0.02 25))` | Label color for solid danger fills. Dark-mode danger is ~72% lightness; pure white fails WCAG AA on it, so the dark arm uses a near-black ink instead. |
 | `--cinder-status-danger-solid-hover` | `light-dark(oklch(49% 0.201 27), oklch(61% 0.19 27))` | Hover step for solid danger fills, explicitly authored and fitted to the in-gamut chroma maximum at this lightness. |
 | `--cinder-status-danger-solid-active` | `light-dark(oklch(42% 0.173 27), oklch(59% 0.18 27))` | Active/pressed step for solid danger fills. The dark arm sits at L 59%, the darkest step at which `status.danger.contrast` still clears 4.5:1 (4.53:1); 56% would read 3.99:1. |
-| `--cinder-status-info-solid-hover` | `light-dark(oklch(47% 0.105 238), oklch(70% 0.13 230))` | Hover step for solid info fills. |
-| `--cinder-status-info-solid-active` | `light-dark(oklch(40% 0.09 238), oklch(62% 0.12 230))` | Active/pressed step for solid info fills. |
-| `--cinder-status-success-solid-hover` | `light-dark(oklch(64% 0.174 148), oklch(70% 0.14 145))` | Hover step for solid success fills. |
-| `--cinder-status-success-solid-active` | `light-dark(oklch(68% 0.174 148), oklch(62% 0.14 145))` | Active/pressed step for solid success fills. |
-| `--cinder-status-warning-solid-hover` | `light-dark(oklch(71% 0.15 75), oklch(74% 0.156 75))` | Hover step for solid warning fills. |
 | `--cinder-status-warning-solid-active` | `light-dark(oklch(64% 0.135 75), oklch(66% 0.13 75))` | Active/pressed step for solid warning fills. |
 | `--cinder-status-warning-indicator` | `light-dark(var(--cinder-status-warning-solid-active), var(--cinder-status-warning-solid))` | Fill of a lone warning indicator: a status dot, a rail count dot, an attention dot, anything that is the only sign of the warning and carries no text. WCAG 1.4.11 holds it to 3:1 against every surface it sits on. `status.warning.solid` is a bright amber at about 1.9:1 on the light surfaces, which is right for a filled button or band but not for a dot, so the light arm is the darker `solid.active` step (3.0:1 or better on the canvas, the surface, raised and the inset). The dark arm is `status.warning.solid` itself, about 10:1 on the dark surfaces. |
 | `--cinder-status-success-contrast` | `light-dark(oklch(15% 0.03 148), oklch(15% 0.03 145))` | Label color for solid success fills. |
@@ -462,14 +451,6 @@ Foreground / background / border triples for soft tinted surfaces. Use these in 
 | `--cinder-accent-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklab, var(--cinder-accent-solid) 20%, oklch(from var(--cinder-surface) l 0 h)))` | Soft accent-tinted background: mixed 88% toward the current surface in light, and in dark 20% of the accent over the surface's grey, as the status backgrounds are, so the fill still reads as a pill on a raised surface. |
 | `--cinder-selected-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 78%), var(--cinder-accent-background))` | Fill of the one selected row in a list or a navigation column: the current page in a vertical NavigationItem (the sidebar and the settings sub-navigation) and the selected StackedListItem (the row open in the detail beside it). Its label stays the default text colour, because accent text is for actions and links. In light mode it is the accent mixed 22% into the surface, a real filled state a clear step from the white panel (owner, 2026-11-19: the soft 12% tint read as a thin outline on a faded page); in dark mode it is the soft accent background. |
 | `--cinder-accent-border` | `color-mix(in oklch, var(--cinder-accent-solid), transparent 60%)` | Soft accent-tinted border, the accent color mixed 60% toward transparent. |
-| `--cinder-status-info-muted` | `oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )` | Info color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-info-subtle` | `oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )` | Info color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-success-muted` | `oklch( from color-mix(in oklab, var(--cinder-status-success-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )` | Success color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-success-subtle` | `oklch( from color-mix(in oklab, var(--cinder-status-success-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )` | Success color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-warning-muted` | `oklch( from color-mix(in oklab, var(--cinder-status-warning-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )` | Warning color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-warning-subtle` | `oklch( from color-mix(in oklab, var(--cinder-status-warning-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )` | Warning color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-danger-muted` | `oklch( from color-mix(in oklab, var(--cinder-status-danger-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )` | Danger color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors. |
-| `--cinder-status-danger-subtle` | `oklch( from color-mix(in oklab, var(--cinder-status-danger-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )` | Danger color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors. |
 
 <!-- END GENERATED TOKEN TABLE -->
 
@@ -795,7 +776,7 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | Token | Default | Description |
 | --- | --- | --- |
 | `--cinder-code-block-background` | `var(--cinder-surface-inset)` | Code surface background: the recessed inset well in both themes (owner, 2026-11-16), so a code block inside a white card or panel reads as sunk into it rather than as a second white box. Shiki's github-light colors that fall under AA on the light inset are lifted to Cinder text roles in code-block.css; see check-token-contrast-code-block.test.ts. |
-| `--cinder-code-block-edge` | `transparent` | The block's edge against the page. Transparent in both themes: the inset field sets the block apart by its fill alone, so the block never carries two cues and never draws a box inside a card. A consumer can set it to draw a hairline. |
+| `--cinder-code-block-edge` | `var(--cinder-border)` | The block's edge: the structural hairline every panel draws, so the code field keeps a complete frame (1.5:1 or more on a card, Loupe UI-300) without outweighing the panel around it. A host with the same inset fill sets the stronger edge, as Chat and ApprovalCard do. |
 | `--cinder-code-block-font-size` | `var(--cinder-text-sm)` | Code text font size. |
 | `--cinder-code-block-height` | `auto` | Block height. Real value is CSS `auto` (intrinsic content height); DTCG's dimension type has no keyword form, so `$value` is a non-authoritative placeholder and `cssRecipe` governs emission. Flagged in the CIN-472 PR body as a type-system limitation, not a design decision. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer applying `$value` literally does not collapse the block to zero height. |
 | `--cinder-code-block-line-height` | `var(--cinder-leading-relaxed)` | Code text line height. |

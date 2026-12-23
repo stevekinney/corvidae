@@ -7,6 +7,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import type { AccordionItemProps } from './accordion-item.types.ts';
+  import './accordion-item.css';
 
   let {
     id,

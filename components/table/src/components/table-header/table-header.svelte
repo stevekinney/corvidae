@@ -12,6 +12,7 @@
     tryGetTableContext,
   } from '../table/table.context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import './table-header.css';
 
   let {
     class: className,

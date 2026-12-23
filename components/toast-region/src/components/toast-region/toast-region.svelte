@@ -30,6 +30,7 @@
     ToastRegionProps,
     ToastVariant,
   } from './toast-region.types.ts';
+  import './toast-region.css';
 
   let {
     maxStack = 3,

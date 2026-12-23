@@ -83,7 +83,7 @@ describe('the preset controls', () => {
     expect(region.textContent).toContain('1.25rem');
     expect(
       target.querySelector('[data-testid="proposal-spacing-dependents"]')?.textContent,
-    ).toContain('gap.inline');
+    ).toContain('stacked-sections.gap');
     expect(controller.history!.entries).toHaveLength(0);
     button('Cancel').click();
     await settle();

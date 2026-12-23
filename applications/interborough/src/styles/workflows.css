@@ -46,6 +46,18 @@
   color: var(--cinder-text-subtle);
 }
 
+/* With room to spare, a name such as "Chat with an agent" keeps to one line. */
+@container cinder-table (min-width: 56rem) {
+  .weft-workflows-table__run-name {
+    min-inline-size: 11rem;
+  }
+}
+
+/* The way to the workflow is one phrase, so it never breaks across two lines. */
+.weft-workflow-list__workflow-link {
+  white-space: nowrap;
+}
+
 /* The filters react to their own width, not the window's: the sidebar, the page gutter and the pane
  * decide how much room they have. */
 .weft-workflow-filters {
@@ -262,7 +274,7 @@
 
 .weft-workflows-table__id-line {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   align-self: stretch;
   gap: var(--cinder-space-1-5, 6px);
   min-width: 0;
@@ -336,8 +348,8 @@
   position: relative;
   white-space: nowrap;
   font-size: var(--cinder-text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--cinder-text-subtle);
-  font-family: var(--cinder-font-mono);
 }
 
 .weft-workflows-table__revision-cell {
@@ -368,11 +380,71 @@
   vertical-align: bottom;
 }
 
+/* Stacked (Cinder's `fit` form, below 26rem), a run is its name, its status and what started it, and
+ * a line for what went wrong. Its identifier, revision and tags are on the run's own page. */
+.weft-workflows-table__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--cinder-space-3);
+}
+
+.weft-workflows-table__link-id {
+  display: none;
+}
+
+.weft-workflows-table__status-origin,
+.weft-workflows-table__status-note {
+  display: none;
+  color: var(--cinder-text-subtle);
+  font-size: var(--cinder-text-xs);
+}
+
+/* It ends the status's own sentence ("Failed at the agent step"), so it reads as one. */
+.weft-workflows-table__status-step {
+  display: none;
+  color: var(--cinder-status-danger-text);
+  font-size: var(--cinder-text-sm);
+}
+
+@container cinder-table not (min-width: 26rem) {
+  /* The status words share one slot, so what started each run lines up down the list. */
+  .weft-workflows-table__status-words {
+    min-inline-size: 5.25rem;
+  }
+
+  .weft-workflows-table__link-id,
+  .weft-workflows-table__status-origin,
+  .weft-workflows-table__status-step {
+    display: inline;
+  }
+
+  .weft-workflows-table__status-note {
+    display: block;
+    flex: 1 0 100%;
+  }
+
+  /* The time ends on the row's edge, so its digits line up from the end. */
+  .weft-workflows-table__time {
+    text-align: end;
+  }
+
+  .weft-workflows-table__id-column:not(.weft-workflows-table__id-column--called),
+  .weft-workflows-table__id-line,
+  .weft-workflows-table__tags,
+  .weft-workflows-table__time--repeats,
+  .weft-workflows-table__revision-column {
+    display: none;
+  }
+}
+
 /* When the run was created, for assistive technology: the Updated column's title says it too. */
 .weft-workflows-table__created {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
+  /* It follows text that ends on the table's edge, so its own pixel must not reach past it. */
+  margin: -1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;

@@ -358,6 +358,24 @@ test.each([
   },
 );
 
+test('a request that loses its reservation id to another is told the id is in use, not capacity', async () => {
+  using file = database();
+  using storage = new Between(file.path);
+  const budget = budgetFor(storage);
+  let winner: unknown;
+  // The id's owner is read before the winner commits and the total after it, and the winner took all
+  // the capacity, so only a second read of the owner tells the two refusals apart.
+  storage.pause = {
+    suffix: ':balance',
+    commit: async () => (winner = await budget.reserve({ ...record, mediatorRequestId: 'winner' })),
+  };
+  expect(await throwingRejectionOf(budget.reserve(record))).toThrow(
+    'Mediated reservation identity is already in use.',
+  );
+  expect(winner).toMatchObject({ outcome: 'committed' });
+  expect(await allocated(storage)).toBe('5');
+});
+
 /** Commits another host's reservation before every read of the total. */
 class Busy extends BunSQLiteStorage {
   commit: (() => Promise<unknown>) | undefined;

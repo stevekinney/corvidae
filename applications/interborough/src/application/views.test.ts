@@ -56,6 +56,7 @@ describe('page width by kind of page', () => {
     expect(widthOf('/agents/:agent/edit')).toBe('full');
     // A run's setup is a form in the reading column, beside the wide run page of the same workflow.
     expect(widthOf('/workflows/:workflow/run')).toBe('reading');
+    expect(widthOf('/workflows/:workflow/runs')).toBe('content');
     expect(widthOf('/workflows/:workflow/runs/:run')).toBe('content');
   });
 

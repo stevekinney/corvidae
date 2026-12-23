@@ -1,4 +1,3 @@
-import './data-grid.css';
 import DataGrid from './data-grid.svelte';
 
 export default DataGrid;

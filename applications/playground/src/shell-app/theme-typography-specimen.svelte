@@ -33,7 +33,8 @@
     size: string;
     weight: string;
     leading: string;
-    tracking: string;
+    /** Absent where the text keeps its font's own spacing. */
+    tracking?: string;
   };
 
   const SAMPLES: readonly Sample[] = [
@@ -55,7 +56,6 @@
       size: 'font.size.2xl',
       weight: 'font.semibold',
       leading: 'leading.snug',
-      tracking: 'tracking.normal',
     },
     {
       id: 'body',
@@ -65,7 +65,6 @@
       size: 'font.size.base',
       weight: 'font.normal',
       leading: 'leading.normal',
-      tracking: 'tracking.normal',
     },
     {
       id: 'code',
@@ -75,9 +74,11 @@
       size: 'font.size.sm',
       weight: 'font.normal',
       leading: 'leading.normal',
-      tracking: 'tracking.normal',
     },
   ];
+
+  const trackingOf = (sample: Sample): string =>
+    sample.tracking === undefined ? 'normal' : css(sample.tracking);
 
   /** The complete ordered stack, read from the last-valid CSS value of the family token. */
   const familiesOf = (value: string): string[] =>
@@ -132,14 +133,14 @@
     <div class="sample" data-testid={`sample-${sample.id}`}>
       <p
         class="sample__text"
-        style={`font-family: ${css(sample.family)}; font-size: ${css(sample.size)}; font-weight: ${css(sample.weight)}; line-height: ${css(sample.leading)}; letter-spacing: ${css(sample.tracking)};`}
+        style={`font-family: ${css(sample.family)}; font-size: ${css(sample.size)}; font-weight: ${css(sample.weight)}; line-height: ${css(sample.leading)}; letter-spacing: ${trackingOf(sample)};`}
         aria-label={`${sample.label} specimen`}
       >
         {sample.text}
       </p>
       <p class="muted">
         {sample.label}: {sample.family === 'font.sans' ? 'base' : 'monospace'} family, size
-        {css(sample.size)}, weight {css(sample.weight)}, letter spacing {css(sample.tracking)}, line
+        {css(sample.size)}, weight {css(sample.weight)}, letter spacing {trackingOf(sample)}, line
         height {css(sample.leading)}.
       </p>
     </div>

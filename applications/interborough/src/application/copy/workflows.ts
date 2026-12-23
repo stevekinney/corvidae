@@ -103,7 +103,7 @@ export const WORKFLOW_COPY = {
     empty: {
       title: 'No workflows yet',
       description:
-        'A workflow is a set of steps that agents and tools run in order. Build one yourself, or, once a provider is connected, describe it and an agent drafts it.',
+        'A workflow is steps that agents and tools run in order. Build one, or describe it.',
       askAction: 'Ask an agent to write one',
       checkingProvider: 'Checking for a model provider.',
       /** Under the muted Ask an agent button, and its reason: the label is right above, so the line does not repeat it. */
@@ -590,16 +590,17 @@ export const WORKFLOW_COPY = {
   runPicker: {
     title: 'Start a run',
     description: 'Choose what to run. Next you’ll set its input and when it starts.',
-    /** The field's label. The required dot after it is Cinder's, never the word. */
+    /** The field's label. The asterisk after it is Cinder's, never the word. */
     fieldLabel: 'Workflow',
     fieldPlaceholder: 'Choose a workflow',
     /** Why a listed workflow cannot be picked: said beside its name, which stays in the list. */
     pausedReason: 'paused',
     invalidReason: 'can’t load',
-    /** Said under the field when Continue is pressed with nothing picked. */
+    /** Said under the field when Set up the run is pressed with nothing picked. */
     pickError: 'Pick a workflow to continue.',
     cancel: 'Cancel',
-    continue: 'Continue',
+    /** Leads to the run's input and start time, so it says that and never a bare Continue. */
+    continue: 'Set up the run',
     loadFailedTitle: 'The workflows could not be loaded',
     loadFailedDescription: 'Try again, or check that you may read workflows.',
     emptyTitle: 'No workflow can run yet',

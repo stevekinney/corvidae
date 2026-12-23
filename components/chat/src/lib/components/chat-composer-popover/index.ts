@@ -1,4 +1,3 @@
-import './chat-composer-popover.css';
 import ChatComposerPopover from './chat-composer-popover.svelte';
 
 export default ChatComposerPopover;

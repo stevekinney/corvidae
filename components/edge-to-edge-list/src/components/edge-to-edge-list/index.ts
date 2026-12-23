@@ -1,4 +1,3 @@
-import './edge-to-edge-list.css';
 import EdgeToEdgeList from './edge-to-edge-list.svelte';
 
 export default EdgeToEdgeList;

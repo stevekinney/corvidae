@@ -8,6 +8,7 @@
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ParameterFieldProps } from './parameter-field.types.ts';
+  import './parameter-field.css';
 
   let {
     id,

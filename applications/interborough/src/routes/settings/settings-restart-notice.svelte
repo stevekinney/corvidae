@@ -18,7 +18,7 @@
    * banner after the restart.
    */
   import { Banner, Button } from '@lostgradient/cinder';
-  import { RotateCw, TriangleAlert } from '@lucide/svelte';
+  import { ChevronRight, RotateCw, TriangleAlert } from '@lucide/svelte';
 
   import { RESTART_COPY } from '~/src/application/copy/restart.ts';
   import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
@@ -93,6 +93,51 @@
   const collapsedLayout = $derived(
     phoneViewport.current && flow.phase !== 'back' && flow.phase !== 'unconfirmed',
   );
+  let detailsOpen = $state(false);
+  $effect(() => {
+    if (labels.length === 0 || flow.phase === 'back' || flow.phase === 'unconfirmed') {
+      detailsOpen = false;
+    }
+  });
+
+  let notice: HTMLDivElement | undefined = $state();
+  let noticeHeight = $state(0);
+  $effect(() => {
+    const outlet = notice?.closest<HTMLElement>('.weft-shell-outlet');
+    if (outlet === undefined || outlet === null) return;
+    const scrollOutlet = outlet;
+    const previous = outlet.style.scrollPaddingBlockStart;
+    outlet.style.scrollPaddingBlockStart = `${collapsedLayout ? 0 : noticeHeight}px`;
+    let frame = 0;
+    function revealSetting(event: FocusEvent): void {
+      if (!(event.target instanceof HTMLElement)) return;
+      const target = event.target;
+      const setting = target.closest('.weft-setting');
+      if (setting === null || notice === undefined) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== target || notice === undefined) return;
+        const outletBox = scrollOutlet.getBoundingClientRect();
+        const noticeBottom = collapsedLayout
+          ? outletBox.top
+          : notice.getBoundingClientRect().bottom;
+        const targetBox = target.getBoundingClientRect();
+        const settingTop = setting.getBoundingClientRect().top;
+        const desired = Math.min(0, settingTop - noticeBottom);
+        const minimumScroll = Math.ceil(targetBox.bottom - outletBox.bottom);
+        const maximumScroll = Math.floor(targetBox.top - noticeBottom);
+        scrollOutlet.scrollBy({
+          top: Math.min(maximumScroll, Math.max(Math.floor(desired), minimumScroll)),
+        });
+      });
+    }
+    outlet.addEventListener('focusin', revealSetting);
+    return () => {
+      outlet.removeEventListener('focusin', revealSetting);
+      cancelAnimationFrame(frame);
+      outlet.style.scrollPaddingBlockStart = previous;
+    };
+  });
 </script>
 
 {#snippet message()}
@@ -125,6 +170,8 @@
 
 {#if flow.phase === 'back' || flow.phase === 'unconfirmed' || labels.length > 0}
   <div
+    bind:this={notice}
+    bind:clientHeight={noticeHeight}
     class="weft-settings-restart"
     data-compact={collapsedLayout ? '' : undefined}
     data-testid="settings-banner"
@@ -148,8 +195,14 @@
       </Banner>
     {:else if collapsedLayout}
       <div class="weft-settings-restart__disclosure" data-testid="settings-restart-summary">
-        <details>
-          <summary>{copy.title(labels.length)}</summary>
+        <details bind:open={detailsOpen}>
+          <summary>
+            <ChevronRight
+              class="weft-settings-restart__chevron"
+              aria-hidden="true"
+              size={14}
+            />{copy.title(labels.length)}
+          </summary>
           <p>{@render message()}</p>
         </details>
         <div class="weft-settings-restart__actions">{@render actions()}</div>
@@ -199,6 +252,7 @@
   /* The compact notice sits in a frame whose rows are space-2 apart on a phone; the space below it
      makes up the section gap the expanded notice has, so the next heading is never flush. */
   .weft-settings-restart[data-compact] {
+    position: static;
     margin-block: 0 var(--cinder-space-2);
   }
 
@@ -213,10 +267,24 @@
 
   .weft-settings-restart__disclosure summary {
     position: relative;
-    align-content: center;
+    display: flex;
+    gap: var(--cinder-space-1-5);
+    align-items: center;
+    list-style: none;
     min-block-size: var(--cinder-space-6);
     cursor: pointer;
     font-weight: var(--cinder-font-semibold);
+  }
+
+  .weft-settings-restart__disclosure summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .weft-settings-restart__disclosure
+    details[open]
+    > summary
+    > :global(.weft-settings-restart__chevron) {
+    transform: rotate(90deg);
   }
 
   @media (pointer: coarse) {

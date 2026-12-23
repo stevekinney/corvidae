@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { coordinatedBuild, formatBuildLogs } from './build-artifacts-shared.ts';
 import {
   CINDER_COMPONENT_SOURCE,
+  cinderStylesheetsOf,
   DOCUMENTATION_CINDER_COMPONENTS,
   LANDING_CINDER_COMPONENTS,
-  themeBuilderStylesheetComponents,
+  themeBuilderStylesheets,
 } from './component-sources.ts';
 import { generatedFilesPlugin, liveGeneratedFiles } from './manifest-cache.ts';
 
@@ -18,10 +19,10 @@ export const playgroundStylesheetNames = [
 ] as const;
 export type PlaygroundStylesheetName = (typeof playgroundStylesheetNames)[number];
 
-const componentsByStylesheet = {
-  documentation: () => DOCUMENTATION_CINDER_COMPONENTS,
-  landing: () => LANDING_CINDER_COMPONENTS,
-  'theme-builder': themeBuilderStylesheetComponents,
+const componentStylesheets = {
+  documentation: () => cinderStylesheetsOf(DOCUMENTATION_CINDER_COMPONENTS),
+  landing: () => cinderStylesheetsOf(LANDING_CINDER_COMPONENTS),
+  'theme-builder': themeBuilderStylesheets,
 };
 const stylesheetPromiseByName = new Map<PlaygroundStylesheetName, Promise<string>>();
 
@@ -32,15 +33,26 @@ export function resetPlaygroundStylesheetBuilds(name?: PlaygroundStylesheetName)
 }
 
 /**
- * The package that holds a Cinder component's directory: core, or the family workspace it moved
+ * The package that holds a Cinder stylesheet: core, or the family workspace its component moved
  * to, which core depends on, so its specifier resolves from core's directory too.
  */
-function componentPackageName(componentName: string): string {
-  const packageRoot = dirname(
-    dirname(dirname(CINDER_COMPONENT_SOURCE.componentDirectory(componentName))),
-  );
+function stylesheetPackageName(stylesheet: string): string {
+  const file = CINDER_COMPONENT_SOURCE.componentFile(stylesheet);
+  if (file === null) throw new Error(`[playground] ${stylesheet} is not a Cinder stylesheet`);
+  const packageRoot = file.slice(0, -`/src/components/${stylesheet}`.length);
   return (JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as { name: string })
     .name;
+}
+
+/** The foundation partials Cinder's `components.css` imports, in its order. */
+function sharedPartials(): string[] {
+  const css = readFileSync(
+    join(CINDER_COMPONENT_SOURCE.packageRoot, 'src/styles/components.css'),
+    'utf8',
+  );
+  return [...css.matchAll(/^@import '(@lostgradient\/foundation\/components\/_[^']+)';$/gmu)].map(
+    (match) => match[1]!,
+  );
 }
 
 /**
@@ -49,15 +61,18 @@ function componentPackageName(componentName: string): string {
  * (`@lostgradient/tokens/tokens.css`) resolve through Cinder's dependencies, the way a consumer of
  * the package resolves them.
  */
-function stylesheetEntry(components: readonly string[]): string {
-  const imports = components
-    .map(
-      (componentName) =>
-        `@import '${componentPackageName(componentName)}/components/${componentName}/${componentName}.css';`,
-    )
+function stylesheetEntry(stylesheets: readonly string[]): string {
+  // Every page links one of these stylesheets, so it holds the shared partials that components
+  // import for themselves in an application, and no page has to work out which ones it needs.
+  const partials = sharedPartials()
+    .map((specifier) => `@import '${specifier}';`)
+    .join('\n');
+  const imports = stylesheets
+    .map((path) => `@import '${stylesheetPackageName(path)}/components/${path}';`)
     .join('\n');
   return `@import '${CINDER_COMPONENT_SOURCE.packageName}/styles/index.css';
 @import '${CINDER_COMPONENT_SOURCE.packageName}/styles/json-highlight.css';
+${partials}
 ${imports}
 `;
 }
@@ -83,7 +98,7 @@ export function buildPlaygroundStylesheet(
         entrypoints: [entrypoint],
         ...(name === 'theme-preview'
           ? {}
-          : { files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]()) } }),
+          : { files: { [virtualEntrypoint]: stylesheetEntry(componentStylesheets[name]()) } }),
         plugins: [generatedFilesPlugin(stagedFiles ?? liveGeneratedFiles)],
         minify: true,
         // `target: 'browser'` makes Bun lower CSS for legacy browsers, and it expands every `:is()`

@@ -14,7 +14,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 A novel interaction model includes a new disclosure or keyboard pattern, entering or leaving the top layer, or making previously static content interactive.
 
-- Applies: No—the region adds no keyboard pattern and no top layer; it reuses the `aria-disabled`, still-focusable state that `Button` already has while it is loading.
+- Applies: No—the region adds no keyboard pattern and no top layer; it reuses the `aria-disabled`, still-focusable state that `Button` already has when a page turns it off.
 - Reviewer: Not applicable.
 - Review outcome: No novel interaction review required.
 

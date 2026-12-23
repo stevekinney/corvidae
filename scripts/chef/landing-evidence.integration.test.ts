@@ -1409,7 +1409,7 @@ test('keeps Memory and Reviews visual selections smaller than their behavioral p
   const memory = `${application}/src/routes/agents/agent-memory.svelte`;
   const behavioral = computeEvidencePlan([memory], context);
   const visual = computeVisualEvidencePlan([memory], context);
-  expect(behavioral.e2e_specs).toHaveLength(43);
+  expect(behavioral.e2e_specs).toHaveLength(44);
   expect(visual.comparisons).toEqual([
     // It captures the `/agents` list, which shares the Memory page's route directory.
     { specification: 'tests/e2e/00-showcase.spec.ts', reason: 'route-consumer' },

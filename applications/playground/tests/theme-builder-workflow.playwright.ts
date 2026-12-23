@@ -130,10 +130,10 @@ test('2. edits a radius, a spacing token and a motion token, and the preview fol
   await expect.poll(() => frameVar('--cinder-radius-md')).toBe('7px');
   await editDimension('space.2', '12', 'px');
   await expect.poll(() => frameVar('--cinder-space-2')).toBe('12px');
-  await select('Foundations', 'motion.slow');
-  await field('motion.slow').fill('333');
+  await select('Foundations', 'motion.moderate');
+  await field('motion.moderate').fill('333');
   await apply().click();
-  await expect.poll(() => frameVar('--cinder-duration-slow')).toBe('333ms');
+  await expect.poll(() => frameVar('--cinder-duration-moderate')).toBe('333ms');
 });
 
 test('3. rejects invalid input without losing the typed text, then recovers', async () => {
@@ -221,7 +221,7 @@ test('6. exports source, CSS and portable output that match the preview', async 
   expect((await copyCss.boundingBox())!.y).toBe(before);
   expect(css.text).toMatch(/--cinder-radius-md:\s*7px/);
   expect(css.text).toMatch(/--cinder-space-2:\s*14px/);
-  expect(css.text).toMatch(/--cinder-duration-slow:\s*333ms/);
+  expect(css.text).toMatch(/--cinder-duration-moderate:\s*333ms/);
 
   // The complete portable export is blocked with a reason; the subset says what it omits.
   await dialog.getByRole('button', { name: 'Other formats' }).click();
@@ -365,7 +365,7 @@ test('11. every light, dark and motion context previews the same draft', async (
     expect(await frameVar('--cinder-radius-md'), `${preview.colorMode}/${preview.motion}`).toBe(
       '7px',
     );
-    expect(await frameVar('--cinder-duration-slow')).not.toBe('');
+    expect(await frameVar('--cinder-duration-moderate')).not.toBe('');
   }
   await selectContext(page, { colorMode: 'light', motion: 'default' });
   await waitForPreviewApplied(page);

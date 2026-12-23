@@ -1,9 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 /* The rail's running marker and summary spinner are Spinner arcs, and its rows sit on Timeline's
  * `rows` variant, so the styles travel with it. */
-@import '@lostgradient/badge/components/badge/badge.css';
-@import '@lostgradient/spinner/components/spinner/spinner.css';
-@import '@lostgradient/timeline/components/timeline/timeline.css';
 @layer cinder.components {
   /* ========================================
  * TOOL CALL RAIL

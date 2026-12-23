@@ -28,6 +28,11 @@
   let notFound = $state(false);
   /** Set when the matched route's code could not be fetched. */
   let loadFailed = $state(false);
+  let outletClientWidth = $state(0);
+  let outletOffsetWidth = $state(0);
+  const outletScrollbar = $derived(
+    outletClientWidth > 0 ? Math.max(0, outletOffsetWidth - outletClientWidth) : 0,
+  );
   const queryClient = useQueryClient();
 
   $effect(() => {
@@ -107,6 +112,9 @@
 <main
   class="weft-shell-outlet"
   data-width={router.current.route ? pageWidth(router.current.route.kind) : 'reading'}
+  bind:clientWidth={outletClientWidth}
+  bind:offsetWidth={outletOffsetWidth}
+  style:--weft-outlet-scrollbar={`${outletScrollbar}px`}
 >
   <FaultBoundary>
     {#if notFound}

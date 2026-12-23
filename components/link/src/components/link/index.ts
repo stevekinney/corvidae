@@ -1,4 +1,3 @@
-import './link.css';
 import Link from './link.svelte';
 
 export default Link;

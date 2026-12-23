@@ -1,4 +1,3 @@
-import './source-diff-viewer.css';
 import SourceDiffViewer from './source-diff-viewer.svelte';
 
 export default SourceDiffViewer;

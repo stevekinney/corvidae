@@ -102,17 +102,13 @@ test.describe('generated token CSS drives visible styles', () => {
      *
      *   - the generated token itself flips to `0ms`, from the
      *     `@media (prefers-reduced-motion: reduce)` block in `tokens-base.css`;
-     *   - what the component actually paints collapses to effectively nothing.
-     *
-     * The painted value is compared numerically rather than against a literal:
-     * `foundation.css` wins the cascade here with `0.01ms !important`, which the
-     * browser reports as `1e-05s`. Asserting that exact string would pin a
-     * serialization detail; asserting "under a millisecond" pins the behaviour.
+     *   - what the component actually paints has no duration, from the
+     *     `0s !important` in `foundation.css` (COR-3505).
      */
     await expect
       .poll(async () => timeToSeconds(await rootToken(page, '--cinder-duration-fast')))
       .toBe(0);
-    await expect.poll(async () => longestTransitionSeconds(button)).toBeLessThan(0.001);
+    await expect.poll(async () => longestTransitionSeconds(button)).toBe(0);
   });
 
   test('a token override scoped to one component does not leak to another', async ({ page }) => {

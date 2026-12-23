@@ -16,16 +16,23 @@
    * `design/README.md`, which is that file's own paraphrase but is actually
    * the *Schedule* list's grid (`Weft UI.dc.html` line ~931); the
    * `.dc.html` markup is PROJECT-BRIEF's pixel-fidelity source of truth.
-   * `<colgroup>` + `table-layout:fixed` reproduces the same fixed/flexible
-   * column split for a real `<table>` (Type is the flexible column). The
+   * Cinder sizes status, revision and updated by their content while Type and
+   * Workflow ID share the remaining space. The
    * table fits its container at every width (Cinder's `fit`), and below its
    * stack width each row stacks as flat lines: the workflow's name leads (the
-   * row header, a link to the run), its status and age follow, and the run
-   * identifier and revision come after as labelled lines. The name is the row's
+   * row header, a link to the run) with its age at the end, then its status,
+   * with the step a failed run stopped at, and what started it, then, only when it is so, that it
+   * ran a version that is not the active one. The run identifier, the
+   * revision and the tags are on the run's own page (owner, 2026-12-23). On a page of one
+   * workflow's runs the name would repeat the heading, so the row leads with when it started,
+   * and a stacked one says there, in place of its age, that the version it ran is not the active
+   * one.
+   * The name is what a person calls the workflow, with its type in the title. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
    * text shown whole and broken only after its separators (a `<wbr>` after
-   * each), never cut in the middle. Tags are small chips under the name that
-   * show whole and wrap. Revision holds a shortened revision (the repeated
+   * each), never cut in the middle. The tags people gave a run are small chips
+   * under the name that show whole and wrap; the system's own are not listed, and
+   * the one that says what started the run is said in words. Revision holds a shortened revision (the repeated
    * `sha256:` prefix dropped) on one line, and its comparison badge ends with
    * an ellipsis beside its own tooltip. One Updated column carries the run's
    * age and, in its time's title and for assistive technology, when it was
@@ -49,7 +56,7 @@
    * on the page, via `createActiveRevisionComparisons` — so this component
    * still needs no query client and renders standalone.
    */
-  import { Badge, CopyButton, Table, Tooltip } from '@lostgradient/cinder';
+  import { Badge, CopyButton, formatDateTime, Table, Tooltip } from '@lostgradient/cinder';
   import type { WorkflowSummary } from '@lostgradient/weft';
 
   import { formatRelativeTime, truncateId, truncateRevision } from '~/src/lib/format/index.ts';
@@ -57,12 +64,16 @@
   import type { RevisionActiveComparison } from '~/src/lib/workflow-revision.ts';
   import type { WorkflowFileRun } from '~/src/lib/workflow-files.ts';
   import RevisionComparisonBadge from '../revision-comparison-badge.svelte';
-  import { STARTED_BY_LABELS } from '../runs/started-by.ts';
+  import { isSystemTag } from '../runs/run-tags.ts';
+  import { STARTED_BY_LABELS, startedByWords } from '../runs/started-by.ts';
   import { workflowRunStatusWord } from '~/src/lib/status.ts';
+  import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
   import StatusLabel from '~/src/lib/status-label.svelte';
 
   interface WorkflowTableProps {
     rows: readonly WorkflowSummary[];
+    /** Every row is a run of the one workflow the page names, so a row leads with when it started. */
+    oneType?: boolean;
     /**
      * Scaffold-only bulk selection (plan §9.2: "bulk-select checkboxes …
      * SCAFFOLD only — count + disabled actions"). The checkboxes themselves
@@ -72,8 +83,8 @@
      * server's dry-run/confirmation-token bulk flow is Phase 8, not this
      * track's. `undefined` hides the selection column entirely.
      */
-    selectedIds?: Set<string>;
-    onSelectionChange?: (next: Set<string>) => void;
+    selectedIds?: Set<string> | undefined;
+    onSelectionChange?: ((next: Set<string>) => void) | undefined;
     /** Ids that arrived live since the page was last fetched, for a brief highlight (plan §10.5: "new rows highlight briefly"). */
     recentlyChangedIds?: ReadonlySet<string>;
     /** How a row's persisted revision compares to its type's active revision (COR-15). Omitted: no comparison badge is shown. */
@@ -86,12 +97,19 @@
 
   let {
     rows,
+    oneType = false,
     selectedIds,
     onSelectionChange,
     recentlyChangedIds,
     revisionComparison,
     workflowOrigins,
   }: WorkflowTableProps = $props();
+
+  /** The tags a person gave the run. The schedule record Interborough runs tags its own schedule. */
+  function peopleTags(tags: readonly string[]): string[] {
+    const own = tags.includes('origin:system');
+    return tags.filter((tag) => !isSystemTag(tag) && !(own && tag.startsWith('schedule:')));
+  }
 
   /** A run identifier in the pieces a line may break between: each ends at a separator. */
   function identifierParts(identifier: string): string[] {
@@ -124,28 +142,25 @@
      would otherwise gain the checkbox column's width with no checkbox cell in it. -->
 {#key selectionEnabled}
   <Table caption="Workflows" selectable={selectionEnabled} fit class="weft-workflows-table">
-    <colgroup>
-      {#if selectionEnabled}<col style="width: 36px" />{/if}
-      <col style="width: 7rem" />
-      <col />
-      <col style="width: 10.25rem" />
-      <col style="width: 6.625rem" />
-      <col style="width: 6rem" />
-    </colgroup>
     <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
       <Table.Row>
-        <Table.HeaderCell label="Status">Status</Table.HeaderCell>
-        <Table.HeaderCell label="Type">Type</Table.HeaderCell>
+        <Table.HeaderCell label="Status" sizing="content">Status</Table.HeaderCell>
+        <Table.HeaderCell label={oneType ? 'Started' : 'Type'}
+          >{oneType ? 'Started' : 'Type'}</Table.HeaderCell
+        >
         <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
-        <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
-        <Table.HeaderCell label="Updated" align="right">Updated</Table.HeaderCell>
+        <Table.HeaderCell label="Revision" sizing="content">Revision</Table.HeaderCell>
+        <Table.HeaderCell label="Updated" align="right" sizing="content">Updated</Table.HeaderCell>
       </Table.Row>
     </Table.Header>
     <Table.Body>
       {#each rows as row (row.id)}
         {@const selected = selectedIds?.has(row.id) ?? false}
         {@const workflowOrigin = workflowOrigins?.get(row.id)}
-        {@const tags = (row.tags ?? []).filter((tag) => tag !== 'origin:agent-run')}
+        {@const tags = peopleTags(row.tags ?? [])}
+        {@const startedBy = startedByWords(row.tags ?? [])}
+        {@const comparison =
+          row.revision === undefined ? undefined : revisionComparison?.(row.type, row.revision)}
         <Table.Row
           {...recentlyChangedIds?.has(row.id) ? { class: 'weft-workflows-table__row--recent' } : {}}
           {...selectionEnabled
@@ -157,12 +172,33 @@
             : {}}
         >
           <Table.Cell stack="status">
-            <StatusLabel word={workflowRunStatusWord(row.status)} />
+            <span class="weft-workflows-table__status">
+              <span class="weft-workflows-table__status-words">
+                <StatusLabel word={workflowRunStatusWord(row.status)} />
+                {#if row.failedStep !== undefined}
+                  <span class="weft-workflows-table__status-step"
+                    >at the {row.failedStep.label} step</span
+                  >
+                {/if}
+              </span>
+              {#if workflowOrigin === undefined && startedBy !== undefined}
+                <!-- A stacked row's one line for its state and its cause; the ID cell says it on a wide one. -->
+                <span class="weft-workflows-table__status-origin">{startedBy}</span>
+              {/if}
+              {#if comparison === 'stale' && !oneType}
+                <span class="weft-workflows-table__status-note">Not the active version</span>
+              {/if}
+            </span>
           </Table.Cell>
           <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-name">
+            <!-- A stacked row hides its identifier, so its link says it: many runs share a name. -->
             <a
               class="weft-workflows-table__run-link"
-              href={router.href(workflowRunPath(row.type, row.id))}>{row.type}</a
+              title={row.type}
+              href={router.href(workflowRunPath(row.type, row.id))}
+              >{oneType ? formatDateTime(row.createdAt) : workflowTypeName(row.type)}<span
+                class="weft-workflows-table__link-id cinder-sr-only">, {row.id}</span
+              ></a
             >
             {#if tags.length > 0}
               <span class="weft-workflows-table__tags">
@@ -172,7 +208,10 @@
               </span>
             {/if}
           </Table.Cell>
-          <Table.Cell>
+          <Table.Cell
+            stack="plain"
+            class={`weft-workflows-table__id-column${workflowOrigin === undefined ? '' : ' weft-workflows-table__id-column--called'}`}
+          >
             <span class="weft-workflows-table__id-cell">
               <span class="weft-workflows-table__id-line">
                 <code class="weft-workflows-table__id"
@@ -189,10 +228,14 @@
                   </span>
                   <a href={router.href(workflowDetailPath(workflowOrigin.runId))}>Calling run</a>
                 </span>
+              {:else if startedBy !== undefined}
+                <span class="weft-workflows-table__origin weft-workflows-table__origin--wide"
+                  >{startedBy}</span
+                >
               {/if}
             </span>
           </Table.Cell>
-          <Table.Cell>
+          <Table.Cell stack="plain" class="weft-workflows-table__revision-column">
             {#if row.revision !== undefined}
               <span class="weft-workflows-table__revision-cell">
                 <Tooltip
@@ -203,11 +246,8 @@
                     >{truncateRevision(row.revision)}</code
                   >
                 </Tooltip>
-                {#if revisionComparison}
-                  <RevisionComparisonBadge
-                    quiet
-                    comparison={revisionComparison(row.type, row.revision)}
-                  />
+                {#if comparison !== undefined}
+                  <RevisionComparisonBadge quiet {comparison} />
                 {/if}
               </span>
             {:else}
@@ -215,8 +255,14 @@
             {/if}
           </Table.Cell>
           <Table.Cell align="right" stack="end">
+            {#if comparison === 'stale' && oneType}
+              <span class="weft-workflows-table__status-note">Not the active version</span>
+            {/if}
             <span
-              class="weft-workflows-table__time"
+              class={[
+                'weft-workflows-table__time',
+                oneType && 'weft-workflows-table__time--repeats',
+              ]}
               title={`Updated ${new Date(row.updatedAt).toISOString()}. Created ${new Date(row.createdAt).toISOString()}.`}
             >
               {formatRelativeTime(row.updatedAt)}

@@ -584,6 +584,22 @@ describe('DescriptionList grid variant', () => {
   });
 });
 
+describe('DescriptionList density', () => {
+  const items = [{ term: 'Cause', definition: 'Timeout' }];
+
+  test('is comfortable unless the page asks for compact rows', () => {
+    const plain = render(DescriptionList, { items, variant: 'two-column' });
+    expect(plain.container.querySelector('dl')?.getAttribute('data-cinder-density')).toBe(
+      'comfortable',
+    );
+    cleanup();
+    const compact = render(DescriptionList, { items, variant: 'two-column', density: 'compact' });
+    expect(compact.container.querySelector('dl')?.getAttribute('data-cinder-density')).toBe(
+      'compact',
+    );
+  });
+});
+
 describe('DescriptionList sideBySide', () => {
   const items = [{ term: 'Cause', definition: 'Timeout' }];
 

@@ -1,5 +1,4 @@
 import Statistic from '../statistic/statistic.svelte';
-import './statistic-group.css';
 import StatisticGroupRoot from './statistic-group.svelte';
 
 /**

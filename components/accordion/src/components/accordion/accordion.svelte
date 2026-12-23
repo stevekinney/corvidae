@@ -7,6 +7,8 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { setAccordionContext } from './accordion.context.ts';
   import type { AccordionProps } from './accordion.types.ts';
+  import '../accordion-item/accordion-item.css';
+  import './accordion.css';
 
   let {
     multiple = false,

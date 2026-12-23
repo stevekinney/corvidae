@@ -95,8 +95,11 @@
     const props: ApprovalCardProps = {
       tool: {
         name: part.toolName,
-        risk: part.action.risk,
+        risk: part.details?.risk ?? part.action.risk,
         ...(irreversible === undefined ? {} : { irreversible }),
+        ...(part.details?.requiresSecondPress === undefined
+          ? {}
+          : { requiresSecondPress: part.details.requiresSecondPress }),
       },
       operation: part.action.operation,
       policyVersion: part.action.policyVersion,

@@ -29,11 +29,13 @@ import { REPOSITORY_ROOT } from '../src/playground-paths.ts';
 import { getStaticDocuments } from '../src/playground-server.ts';
 import { COMPOUND_COMPONENT_FAMILIES } from '../src/shell-app/compound-families.generated.ts';
 import { THEME_BUILDER_PATH, THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
+import staticHostConfiguration from '../static-host.json';
 import { createExportReport, EXPORT_REPORT_PATH, writeExportReport } from './export-report.ts';
 import { assertInitialRoutePayloadBudgets, assetUrlsFromHtml } from './initial-route-payload.ts';
 import type { PublishedVersionLookup } from './mcp/latest-published-version.ts';
 import { writeKnowledgeAssets } from './mcp/write-knowledge-assets.ts';
 import { fingerprintStaticAssets } from './static-asset-fingerprints.ts';
+import { assetHeadersFile, parseStaticHostConfiguration } from './static-host-policy.ts';
 
 const PLAYGROUND_ROOT = join(import.meta.dirname, '..');
 const OUTPUT_DIRECTORY = join(PLAYGROUND_ROOT, 'build');
@@ -435,6 +437,12 @@ export async function runStaticExport(
     assertDocumentationMetadata('guide', guideHtml, baseUrl, '/guide');
     collect(guideHtml);
   }
+  const mcpServerHtml = await render('/mcp-server', context);
+  if (mcpServerHtml !== null) {
+    assertExactlyOneH1('MCP server page', mcpServerHtml);
+    assertDocumentationMetadata('MCP server page', mcpServerHtml, baseUrl, '/mcp-server');
+    collect(mcpServerHtml);
+  }
 
   // The theme builder: its workbench page is indexable, its preview frame is not. Both load
   // bundles no documentation route imports.
@@ -468,6 +476,7 @@ export async function runStaticExport(
   const canonicalRoutes = [
     '/',
     '/guide',
+    '/mcp-server',
     THEME_BUILDER_PATH,
     ...documentationRoutes.map((name) => `/page/${name}`),
   ];
@@ -546,7 +555,13 @@ export async function runStaticExport(
   context.rendered.add('/sitemap.xml');
   context.rendered.add('/robots.txt');
 
-  const { fingerprintedUrlBySourceUrl } = await fingerprintStaticAssets(outputDirectory);
+  const { fingerprintedUrlBySourceUrl, assetDirectory } =
+    await fingerprintStaticAssets(outputDirectory);
+  // Cloudflare reads this file and never serves it, so it is not a rendered URL.
+  await writeFile(
+    join(outputDirectory, '_headers'),
+    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration), assetDirectory),
+  );
   for (const [sourceUrl, fingerprintedUrl] of fingerprintedUrlBySourceUrl) {
     context.rendered.delete(sourceUrl);
     context.rendered.add(fingerprintedUrl);

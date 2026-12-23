@@ -1,4 +1,3 @@
-import './video-thumbnail.css';
 import VideoThumbnail from './video-thumbnail.svelte';
 
 export default VideoThumbnail;

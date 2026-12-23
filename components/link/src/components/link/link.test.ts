@@ -281,6 +281,22 @@ describe('Link color prop', () => {
 });
 
 describe('Link external prop', () => {
+  test('says in its accessible name that it opens a new tab, only when it does', () => {
+    const nameOf = (props: Record<string, unknown>): string =>
+      render(Link, {
+        props: { href: 'https://example.com', children: textSnippet('Guide'), ...props },
+      })
+        .container.querySelector('a')
+        ?.textContent?.trim() ?? '';
+    expect(nameOf({ external: true })).toBe('Guide (opens in a new tab)');
+    expect(nameOf({ external: true, variant: 'more' })).toBe('Guide (opens in a new tab)');
+    expect(nameOf({ external: true, newTabLabel: '(nouvel onglet)' })).toBe(
+      'Guide (nouvel onglet)',
+    );
+    expect(nameOf({ external: true, target: '_self' })).toBe('Guide');
+    expect(nameOf({})).toBe('Guide');
+  });
+
   test('adds target="_blank" when external=true and no target supplied', () => {
     const { container } = render(Link, {
       props: { href: 'https://example.com', external: true, children: textSnippet('External') },

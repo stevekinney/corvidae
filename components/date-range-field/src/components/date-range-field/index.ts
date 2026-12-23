@@ -1,4 +1,3 @@
-import './date-range-field.css';
 import DateRangeField from './date-range-field.svelte';
 
 export default DateRangeField;

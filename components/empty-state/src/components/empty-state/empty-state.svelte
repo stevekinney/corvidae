@@ -14,6 +14,7 @@
   import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import './empty-state.css';
 
   // One centred layout wherever the state sits (owner, 2026-11-19 and 2026-12-14): there is no
   // size, alignment, border or row prop to pick, so a page, a tab and a panel all draw the same state.
@@ -146,7 +147,9 @@
             aria-disabled={item.inertReason ? 'true' : undefined}
             aria-describedby={describedBy}
           >
-            {item.label}
+            {item.label}{#if item.external}<span class="cinder-sr-only"
+                >{` ${item.newTabLabel ?? '(opens in a new tab)'}`}</span
+              >{/if}
           </Button>
         {:else}
           <Button

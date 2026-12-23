@@ -1,4 +1,3 @@
-import './choice-grid-item.css';
 import ChoiceGridItem from './choice-grid-item.svelte';
 
 export default ChoiceGridItem;

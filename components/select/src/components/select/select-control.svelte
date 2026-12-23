@@ -16,6 +16,8 @@
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
   import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
   import type SelectListboxComponent from './select-listbox.svelte';
+  import '@lostgradient/foundation/components/_input-frame.css';
+  import '@lostgradient/foundation/components/_field-chevron.css';
 
   let {
     id,
@@ -33,7 +35,6 @@
     appearance,
     quietBorder = false,
     tone = 'default',
-    flush = false,
     SelectListbox,
     placeholder,
     valuePrefix,
@@ -289,7 +290,6 @@
   class={classNames('cinder-select-field', `select-variant-${variant}`, className)}
   data-cinder-tone={tone === 'default' ? undefined : tone}
   data-cinder-width={width}
-  data-cinder-flush={flush && variant === 'ghost' ? '' : undefined}
   data-cinder-loading={loading ? '' : undefined}
   labelClass="cinder-select-field__label"
   descriptionClass="cinder-select-field__description"

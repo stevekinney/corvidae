@@ -281,11 +281,16 @@
       Runs of {humanizeName(scopedType)}
     {/if}
   {/snippet}
+  <!-- On a phone the Live updates switch is inside the Filter sheet, so the sentence says where. -->
   {#snippet snapshot()}
     {liveController.enabled
       ? 'New runs appear here as they start.'
-      : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}
-      <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
+      : phoneViewport.current
+        ? 'Turn on Live updates in Filter to see new runs.'
+        : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}{' '}
+      <a class="weft-workflow-list__workflow-link" href={router.href(workflowTypePath(scopedType))}
+        >Open the workflow</a
+      >{/if}
   {/snippet}
   {#snippet headerActions()}
     {#if scopedType === undefined}
@@ -320,7 +325,14 @@
       {@render headerActions()}
     </div>
   {:else}
-    <PageHeader title={heading} {headingLevel} description={snapshot} actions={headerActions} />
+    <!-- On a phone one workflow's runs need no note: its breadcrumb is the link to the workflow, and
+         Filter holds Live updates (owner, 2026-12-23). -->
+    <PageHeader
+      title={heading}
+      {headingLevel}
+      {...phoneViewport.current && scopedType !== undefined ? {} : { description: snapshot }}
+      actions={headerActions}
+    />
   {/if}
 
   {#if listGate.disabled}
@@ -403,6 +415,7 @@
     {:else}
       <WorkflowTable
         {rows}
+        oneType={scopedType !== undefined}
         {workflowOrigins}
         {...phoneViewport.current
           ? {}

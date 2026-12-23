@@ -228,7 +228,7 @@ describe('ConfirmDialog busy', () => {
     const button = confirmButton(container);
     expect(button.textContent).toContain('Restoring…');
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
     expect(button.hasAttribute('disabled')).toBe(false);
     await fireEvent.click(button);
     expect(onConfirm).not.toHaveBeenCalled();

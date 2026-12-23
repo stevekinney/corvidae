@@ -69,7 +69,8 @@ export const TASK_COPY = {
         schedule === null ? 'a schedule came due' : `${schedule} came due`,
     },
     /** How far an instance of a workflow file got: the step it is at, or failed at, of its steps. */
-    stepOf: (at: number, total: number): string => `step ${String(at)} of ${String(total)}`,
+    stepOf: (at: number, total: number): string =>
+      `step\u00A0${String(at)} of\u00A0${String(total)}`,
     failedAtStep: (at: number, total: number): string =>
       `failed at step ${String(at)} of ${String(total)}`,
     /** What an instance parked at an `await-signal` step waits for, and how long it has. */
@@ -213,8 +214,7 @@ export const TASK_COPY = {
    */
   empty: {
     title: 'No runs yet',
-    description:
-      'A run is one piece of work an agent or workflow does. Chat with an agent, or start a workflow, and it shows up here.',
+    description: 'Chat with an agent or start a workflow, and its run shows up here.',
     chatAction: 'Chat with an agent',
     chatPath: '/chats/new',
   },

@@ -68,7 +68,7 @@ describe('an agent that can run', () => {
 });
 
 describe('an agent a disabled plugin holds back', () => {
-  test('keeps the identifier, says why in the host’s words, and offers neither an editor nor a model', () => {
+  test('keeps the identifier and its plugin, and offers neither an editor nor a model', () => {
     const row = unavailableRow(
       {
         id: 'demo:release-helper',
@@ -83,19 +83,10 @@ describe('an agent a disabled plugin holds back', () => {
       title: 'Release helper',
       state: 'unavailable',
       plugin: 'demo',
-      reason: 'Plugin Demo is disabled',
       editable: false,
       usesModel: false,
       builtIn: false,
     });
-  });
-
-  test('has no reason when the host gave none', () => {
-    const row = unavailableRow(
-      { id: 'demo:echo', name: 'echo', description: null, unavailable: null },
-      undefined,
-    );
-    expect(row.reason).toBeNull();
   });
 });
 

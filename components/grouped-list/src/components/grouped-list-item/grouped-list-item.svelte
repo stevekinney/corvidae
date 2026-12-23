@@ -15,6 +15,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListItemAction, GroupedListItemProps } from './grouped-list-item.types.ts';
+  import './grouped-list-item.css';
 
   let {
     title,
@@ -31,7 +32,6 @@
     action,
     actions,
     actionsTogether = false,
-    largeActions = false,
     chevron,
     chevronColumn = false,
     titleLines,
@@ -127,7 +127,6 @@
     selected && 'cinder-grouped-list-item--selected',
     timed && 'cinder-grouped-list-item--timed',
     hasActions && 'cinder-grouped-list-item--actions',
-    hasActions && largeActions && 'cinder-grouped-list-item--large-actions',
     showChevron && 'cinder-grouped-list-item--chevron',
     !showChevron && chevronColumn && 'cinder-grouped-list-item--chevron-column',
     arriving && 'cinder-grouped-list-item--arriving',

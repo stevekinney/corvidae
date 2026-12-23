@@ -1,4 +1,3 @@
-import './carousel.css';
 import Carousel from './carousel.svelte';
 
 export default Carousel;

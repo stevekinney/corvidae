@@ -142,7 +142,7 @@ describe('the New agent form', () => {
     bureau();
     const { findByRole } = mountEditor();
     const identityHeading = await findByRole('heading', { name: copy.sections.identity });
-    const modelHeading = await findByRole('heading', { name: copy.sections.model });
+    const modelHeading = await findByRole('heading', { name: copy.sections.modelAndEffort });
     const identity = identityHeading.closest('section');
     const model = modelHeading.closest('section');
 
@@ -248,7 +248,7 @@ describe('a save in flight (rows 43j, 14w)', () => {
       expect(getByTestId('agent-save-status').textContent?.trim()).toBe(newCopy.saving),
     );
     expect(save).toHaveAttribute('aria-busy', 'true');
-    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toHaveAttribute('aria-disabled');
     expect(getByRole('button', { name: copy.cancelAction })).not.toBeDisabled();
     await fireEvent.click(save);
     expect(calls.callsTo('bureau.agents.definitions.create')).toHaveLength(1);

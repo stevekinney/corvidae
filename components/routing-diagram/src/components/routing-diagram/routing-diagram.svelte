@@ -10,6 +10,7 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { RoutingDiagramNode, RoutingDiagramProps } from './routing-diagram.types.ts';
+  import './routing-diagram.css';
 
   let {
     paths,

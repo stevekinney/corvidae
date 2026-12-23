@@ -1,4 +1,3 @@
-import './sparkbar.css';
 import Sparkbar from './sparkbar.svelte';
 
 export default Sparkbar;

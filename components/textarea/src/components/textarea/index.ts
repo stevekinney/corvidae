@@ -1,5 +1,3 @@
-import '@lostgradient/form-field/components/form-field/form-field.css';
-import './textarea.css';
 import Textarea from './textarea.svelte';
 
 export default Textarea;

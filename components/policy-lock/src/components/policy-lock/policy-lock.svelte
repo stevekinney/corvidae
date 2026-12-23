@@ -8,6 +8,7 @@
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { PolicyLockProps } from './policy-lock.types.ts';
+  import './policy-lock.css';
   let {
     id,
     reason,

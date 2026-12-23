@@ -7,6 +7,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { DonutChartProps } from './donut-chart.types.ts';
+  import './donut-chart.css';
   let {
     label,
     data,

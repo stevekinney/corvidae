@@ -60,16 +60,6 @@ describe('SearchField rendering', () => {
     await fireEvent.pointerDown(root);
     expect(document.activeElement).not.toBe(input);
   });
-  test('sidecar imports the composed Input styles', () => {
-    const styles = readFileSync(
-      new URL(
-        '../../../../search-field/src/components/search-field/search-field.css',
-        import.meta.url,
-      ),
-      'utf8',
-    );
-    expect(styles).toContain("@import '@lostgradient/input/components/input/input.css';");
-  });
 
   test('type surface excludes inherited defaultValue', () => {
     const excludesInheritedDefaultValue: 'defaultValue' extends keyof SearchFieldProps

@@ -1173,6 +1173,33 @@ describe('AC3: no token leaves the host, and the entry stands alone', () => {
     expect(serialize(dropped)).not.toContain(PLAN_TOKEN);
   });
 
+  it('keeps which counts of a failed stream the endpoint did not state', async () => {
+    const world = createWorld();
+    world.serve(PLAN_BASE_URL, [
+      {
+        rawEvents: [
+          {
+            event: 'response.failed',
+            data: {
+              type: 'response.failed',
+              response: {
+                id: 'resp_failed',
+                status: 'failed',
+                error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'Out.' },
+                usage: { input_tokens: 5 },
+              },
+            },
+          },
+        ],
+      },
+    ]);
+    const host = createHost({ mode: 'plan', principal: 'user-1' });
+
+    const error = failed(await outcome(open(host, world).generate({ model: 'gpt-5' })(context())));
+
+    expect(error.detail.usage).toMatchObject({ prompt: 5, unstated: ['completion', 'total'] });
+  });
+
   it('keeps the token out of a success, and out of the metadata the provider returns', async () => {
     const world = createWorld();
     world.serve(PLAN_BASE_URL, [{ text: 'fine', usage: USAGE }]);

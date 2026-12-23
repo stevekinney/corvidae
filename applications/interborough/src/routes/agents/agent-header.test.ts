@@ -113,7 +113,9 @@ describe('the header every tab of an agent’s page shares', () => {
     const { findByTestId } = mount();
 
     const status = await findByTestId('agent-status');
-    await waitFor(() => expect(status.textContent).toContain('Waiting on you, 2 chats'));
+    await waitFor(() =>
+      expect(status.textContent).toContain('Waiting on you, 2 chats started by you'),
+    );
     expect(status.querySelector('[data-cinder-status="warning"]')).not.toBeNull();
     // A comma separates the parts: never a middle dot.
     expect(status.textContent).not.toContain(String.fromCodePoint(0xb7));
@@ -131,6 +133,15 @@ describe('the header every tab of an agent’s page shares', () => {
     expect(link.getAttribute('href')).toBe('/settings/models');
     await fireEvent.click(link);
     expect(router.pathname).toBe('/settings/models');
+  });
+
+  test('keeps the provider reason on the Settings tab, so the tabs under it do not move', async () => {
+    landAt('/agents/researcher/settings');
+    serve({}, [{ name: 'anthropic', hasKey: false, connected: false }]);
+    const { findByTestId } = mount();
+
+    const reason = await findByTestId('agent-provider-reason');
+    expect(reason.textContent).toContain(AGENT_PAGE_COPY.header.needsProvider);
   });
 
   test('says nothing of providers while the only one is keyless (COR-2414)', async () => {
@@ -357,7 +368,7 @@ describe('the page of an agent a disabled plugin ships', () => {
     const awaited301 = await findByTestId('agent-identifier');
     expect(awaited301.textContent).toBe('demo:release-helper');
     const status = await findByTestId('agent-status');
-    await waitFor(() => expect(status.textContent).toContain('Unavailable, 1 chat'));
+    await waitFor(() => expect(status.textContent).toContain('Unavailable, 1 chat started by you'));
     expect(status.querySelector('[data-cinder-status="neutral"]')).not.toBeNull();
 
     const duplicate = within(header).getByRole('button', {
