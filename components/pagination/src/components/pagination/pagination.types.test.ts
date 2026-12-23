@@ -1,5 +1,5 @@
-// Type tests (COR-3466): `typecheck` fails here when a combination below starts to type-check. Each
-// rejected case adds one key to a literal that compiles on its own.
+// Type tests (COR-3466): `typecheck` fails here when a combination below starts or stops
+// type-checking. Each rejected mix adds one key to a literal that compiles on its own.
 import { expect, test } from 'bun:test';
 
 import type { PaginationProps } from './pagination.types.ts';
@@ -19,7 +19,25 @@ const accepted: PaginationProps[] = [
   { ...previous, ...next, currentPage: 2, totalPages: 3 },
   { ...next, totalCount: 30, countLabel: (count) => `${count} runs` },
   { totalPages: 3, hasPreviousPage: true, hasNextPage: true, onPrevious: call, onNext: call },
+  // In button mode each prop is optional, so each stands alone.
+  {},
+  { totalPages: 3 },
+  { hasPreviousPage: true },
+  { hasNextPage: true },
+  { onPrevious: call },
+  { onNext: call },
 ];
+
+// @ts-expect-error totalPages is a number.
+const textTotal: PaginationProps = { totalPages: '3' };
+// @ts-expect-error hasPreviousPage is a boolean.
+const textHasPrevious: PaginationProps = { hasPreviousPage: 'yes' };
+// @ts-expect-error hasNextPage is a boolean.
+const textHasNext: PaginationProps = { hasNextPage: 'yes' };
+// @ts-expect-error onPrevious is a function.
+const textPreviousCall: PaginationProps = { onPrevious: 'yes' };
+// @ts-expect-error onNext is a function.
+const textNextCall: PaginationProps = { onNext: 'yes' };
 
 // @ts-expect-error page links take no onPrevious.
 const numberedPreviousCall: PaginationProps = { ...numbered, onPrevious: call };
@@ -61,8 +79,13 @@ const numberedAndNext: PaginationProps = { ...numbered, ...next };
 const numberedWithoutTotal: PaginationProps = { buildHref };
 
 test('Pagination modes are mutually exclusive', () => {
-  expect(accepted).toHaveLength(8);
+  expect(accepted).toHaveLength(14);
   expect([
+    textTotal,
+    textHasPrevious,
+    textHasNext,
+    textPreviousCall,
+    textNextCall,
     numberedPreviousCall,
     numberedNextCall,
     numberedHasPrevious,
@@ -80,5 +103,5 @@ test('Pagination modes are mutually exclusive', () => {
     numberedAndPrevious,
     numberedAndNext,
     numberedWithoutTotal,
-  ]).toHaveLength(17);
+  ]).toHaveLength(22);
 });
