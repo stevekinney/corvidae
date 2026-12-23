@@ -132,6 +132,16 @@
       timeZoneName: 'short',
     });
   });
+  // What server HTML and the first client render draw: the calendar date, since neither knows the
+  // reader's clock or zone. Never `navigator.language` here, or the two would differ.
+  const serverText = $derived(
+    validTimestamp
+      ? formatDate(timestamp, resolvedLocale, {
+          dateStyle: 'long',
+          timeZone: timeZone ?? 'UTC',
+        })
+      : '',
+  );
   $effect(() => {
     if (!tick || typeof window === 'undefined') return;
     const currentTimestamp = timestamp;
@@ -148,5 +158,5 @@
   datetime={validTimestamp ? new Date(timestamp).toISOString() : undefined}
   title={hasMounted ? tooltip : undefined}
   {...rest}
-  >{hasMounted ? label : ''}{#if children}{@render children()}{/if}</time
+  >{hasMounted ? label : serverText}{#if children}{@render children()}{/if}</time
 >

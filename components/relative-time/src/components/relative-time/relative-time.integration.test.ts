@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { renderSvelteOnServer, setupHappyDom } from '@lostgradient/testing';
+import { hydrateServerHtml, renderSvelteOnServer, setupHappyDom } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -15,16 +15,42 @@ const { default: RelativeTime } = await import('./relative-time.svelte');
 // the svelte package to resolve to the client build) applies before this import resolves.
 // A top-level static import of 'svelte' resolves to svelte/index-server.js in Bun's
 // non-browser environment, making `mount()` throw "not available on the server".
-const { createRawSnippet } = await import('svelte');
+const { createRawSnippet, flushSync } = await import('svelte');
 const relativeTimeSource = new URL('./relative-time.svelte', import.meta.url).pathname;
+const localeSource = new URL('./relative-time-locale.fixture.svelte', import.meta.url).pathname;
+const afternoon = '2026-12-22T15:00:00Z';
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
-const relativeTimeServerHtml = await renderSvelteOnServer(relativeTimeSource, {
-  date: Date.UTC(2026, 0, 1, 12),
-  locale: 'en',
-  tick: false,
-});
+const [
+  relativeTimeServerHtml,
+  plainDateHtml,
+  germanDateHtml,
+  germanContextHtml,
+  denverDateHtml,
+  invalidDateHtml,
+] = await Promise.all([
+  renderSvelteOnServer(relativeTimeSource, {
+    date: Date.UTC(2026, 0, 1, 12),
+    locale: 'en',
+    tick: false,
+  }),
+  renderSvelteOnServer(relativeTimeSource, { date: afternoon }),
+  renderSvelteOnServer(relativeTimeSource, { date: afternoon, locale: 'de-DE' }),
+  renderSvelteOnServer(localeSource, { date: afternoon, locale: 'de-DE' }),
+  renderSvelteOnServer(relativeTimeSource, {
+    date: '2026-12-22T02:00:00Z',
+    timeZone: 'America/Denver',
+  }),
+  renderSvelteOnServer(relativeTimeSource, { date: 'not-a-date' }),
+]);
 
 afterEach(cleanup);
+
+/** The `time` element in server HTML. */
+function timeElement(html: string): HTMLTimeElement {
+  const host = document.createElement('div');
+  host.innerHTML = html;
+  return host.querySelector('time')!;
+}
 
 /** Creates a Svelte 5 Snippet that renders text content. */
 function textSnippet(text: string) {
@@ -219,7 +245,47 @@ describe('RelativeTime', () => {
     expect(source).toContain('const initialNow = Date.now();');
     expect(source).toContain('let now = $state(initialNow);');
     expect(source).toContain('hasMounted = true;');
-    expect(source).toContain("{hasMounted ? label : ''}");
+    expect(source).toContain('{hasMounted ? label : serverText}');
+  });
+
+  test('server-renders the calendar date, in the locale and time zone it was given', () => {
+    expect(timeElement(plainDateHtml).textContent).toBe('December 22, 2026');
+    expect(timeElement(germanDateHtml).textContent).toBe('22. Dezember 2026');
+    expect(timeElement(germanContextHtml).textContent).toBe('22. Dezember 2026');
+    expect(timeElement(denverDateHtml).textContent).toBe('December 21, 2026');
+  });
+
+  test('server-renders an invalid date as an empty time element', () => {
+    expect(invalidDateHtml.replaceAll(/<!--.*?-->/g, '')).toBe(
+      '<time class="cinder-relative-time"></time>',
+    );
+  });
+
+  test.each([
+    [afternoon, () => plainDateHtml, '2 h ago'],
+    ['not-a-date', () => invalidDateHtml, 'Invalid date'],
+  ])('hydrates %s without a warning and then reads as before', async (date, html, label) => {
+    const realNow = Date.now;
+    Date.now = () => Date.UTC(2026, 11, 22, 17);
+    const errors = spyOn(console, 'error');
+    const warnings = spyOn(console, 'warn');
+    try {
+      const view = hydrateServerHtml(RelativeTime, html(), { date, tick: false });
+      expect(view.warnings).toEqual([]);
+      // Svelte patches differing text without a warning, so the first client render is read too.
+      expect(view.container.querySelector('time')?.textContent).toBe(
+        timeElement(html()).textContent,
+      );
+      flushSync();
+      expect(view.container.querySelector('time')?.textContent).toBe(label);
+      expect(warnings).not.toHaveBeenCalled();
+      expect(errors).not.toHaveBeenCalled();
+      await view.cleanup();
+    } finally {
+      errors.mockRestore();
+      warnings.mockRestore();
+      Date.now = realNow;
+    }
   });
 
   test('server-renders a stable semantic time before the relative label mounts', () => {

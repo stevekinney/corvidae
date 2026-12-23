@@ -263,6 +263,7 @@
     "tree-dnd.playwright.ts": "core",
     "tree-virtualized.playwright.ts": "tree",
     "unhydrated-image.playwright.ts": "core",
+    "unhydrated-relative-time.playwright.ts": "core",
     "video-player.playwright.ts": "media-player",
     "video-thumbnail.playwright.ts": "core",
     "virtual-list-sticky.playwright.ts": "virtual-list",
