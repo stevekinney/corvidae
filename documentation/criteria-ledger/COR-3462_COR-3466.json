@@ -1,0 +1,89 @@
+{
+  "issue": "COR-3462_COR-3466",
+  "branch": "steve/cinder-native-forms-and-links",
+  "checkedAt": "5ecc2a0cad896dc825dd8f36ecb3fabc1dbf329b",
+  "briefVersion": "ce907ebc4ecd",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3462 AC1",
+      "status": "met-on-branch",
+      "evidence": "newsletter-signup.test.ts, 'names the email field and renders the hidden fields'; package test exit 0"
+    },
+    {
+      "id": "COR-3462 AC2",
+      "status": "not-met",
+      "evidence": "needs CI: submit is not prevented in newsletter-signup.test.ts (exit 0); the native post in a browser, unhydrated and hydrated, is in unhydrated-own-forms.playwright.ts, not run"
+    },
+    {
+      "id": "COR-3462 AC3",
+      "status": "met-on-branch",
+      "evidence": "existing newsletter-signup tests unedited; package test exit 0"
+    },
+    {
+      "id": "COR-3462 AC4",
+      "status": "not-met",
+      "evidence": "needs CI: server render shows form, name and submit button, grouped-list.test.ts exit 0; operability unhydrated is in the browser spec, not run"
+    },
+    {
+      "id": "COR-3462 AC5",
+      "status": "met-on-branch",
+      "evidence": "both package tests assert method=post by default; package tests exit 0"
+    },
+    {
+      "id": "COR-3462 AC6",
+      "status": "not-met",
+      "evidence": "needs CI: unhydrated-own-forms.playwright.ts intercepts and reads back both posts; type-checked, not run"
+    },
+    {
+      "id": "COR-3462 AC7",
+      "status": "not-met",
+      "evidence": "needs CI: spec covers JavaScript off and on; not run, and its failure on main is reasoned, not observed"
+    },
+    {
+      "id": "COR-3466 AC1",
+      "status": "met-on-branch",
+      "evidence": "pagination-links.test.ts, links with the button mode ellipses; package test exit 0"
+    },
+    {
+      "id": "COR-3466 AC2",
+      "status": "met-on-branch",
+      "evidence": "pagination-links.test.ts, cursor links; package test exit 0"
+    },
+    {
+      "id": "COR-3466 AC3",
+      "status": "met-on-branch",
+      "evidence": "pagination-links.test.ts asserts rel=prev and rel=next; package test exit 0"
+    },
+    {
+      "id": "COR-3466 AC4",
+      "status": "met-on-branch",
+      "evidence": "pagination-links.test.ts, aria-current and unavailable steps; package test exit 0"
+    },
+    {
+      "id": "COR-3466 AC5",
+      "status": "not-met",
+      "evidence": "needs CI: no handler prevents a click (unit test, exit 0); navigation and the new tab are in unhydrated-pagination.playwright.ts, not run"
+    },
+    {
+      "id": "COR-3466 AC6",
+      "status": "met-on-branch",
+      "evidence": "pagination.types.test.ts, one rejected literal per combination; package typecheck passed at head"
+    },
+    {
+      "id": "COR-3466 AC7",
+      "status": "met-on-branch",
+      "evidence": "pagination.test.ts, callbacks and ellipsis tests unedited; package test exit 0"
+    },
+    {
+      "id": "COR-3466 AC8",
+      "status": "met-on-branch",
+      "evidence": "pagination README Usage opens with buildHref"
+    },
+    {
+      "id": "COR-3466 AC9",
+      "status": "not-met",
+      "evidence": "needs CI: spec covers JavaScript off and on; not run, and its failure on main is reasoned, not observed"
+    }
+  ]
+}
