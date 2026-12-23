@@ -1437,7 +1437,7 @@
         "src/styles/rtl-lowering.test.ts",
         "src/styles/scroll-edge-fade.test.ts",
         "src/styles/sentence-case-labels.slow.test.ts",
-        "src/styles/source-style-imports.test.ts",
+        "src/styles/source-style-imports.slow.test.ts",
         "src/styles/status-edge-tokens.slow.test.ts",
         "src/styles/status-mix-space.slow.test.ts",
         "src/styles/status-mix-space.test-support.ts",

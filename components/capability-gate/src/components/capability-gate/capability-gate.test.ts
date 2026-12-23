@@ -284,9 +284,9 @@ describe('CapabilityGate', () => {
     expect(root?.getAttribute('data-cinder-variant')).toBe('info');
   });
 
-  test("the entry point loads the spinner's stylesheet, so a loading gate draws its ring alone", async () => {
-    const entry = await Bun.file(new URL('./index.ts', import.meta.url)).text();
-    expect(entry).toContain("import '@lostgradient/spinner/components/spinner/spinner.css';");
+  test("the component loads the spinner's stylesheet, so a loading gate draws its ring alone", async () => {
+    const source = await Bun.file(new URL('./capability-gate.svelte', import.meta.url)).text();
+    expect(source).toContain("import '@lostgradient/spinner/components/spinner/spinner.css';");
   });
 
   test('status region has role=status and aria-live=polite', () => {

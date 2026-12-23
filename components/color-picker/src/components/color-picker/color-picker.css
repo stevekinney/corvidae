@@ -267,7 +267,9 @@
     gap: var(--cinder-space-1);
   }
 
-  .cinder-color-picker .cinder-color-picker__format {
+  /* `:where` keeps this resting face at one class, so CopyButton's hover, press and copied states
+     still show. */
+  :where(.cinder-color-picker) .cinder-color-picker__format {
     display: flex;
     /* The icon sits on the first line of a value that wraps, not on the middle of the block; the
        icon and the words pad themselves to centre a single line in the row's minimum height. */

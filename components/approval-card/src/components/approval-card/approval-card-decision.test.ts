@@ -964,7 +964,7 @@ describe('ApprovalCard decision layout stylesheet', () => {
       /@container \(inline-size < 32rem\) \{[^}]*\.cinder-approval-card__input-toggle \{\s*align-items:\s*center;/s,
     );
     expect(css).toMatch(
-      /\.cinder-approval-card__input-toggle,\s*\.cinder-approval-card__said-toggle\s*\{[\s\S]*?padding-block:\s*var\(--cinder-space-0-5\);/,
+      /\n  \.cinder-approval-card__said-toggle \{\s*padding-block:\s*var\(--cinder-space-0-5\);/,
     );
     // No negative margin pulls the status row up: the toggles are painted at text height.
     expect(css).not.toMatch(/__why ~ \.cinder-approval-card__decision-tools/);

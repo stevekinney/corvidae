@@ -18,6 +18,7 @@ const BORROWED: Readonly<Record<string, readonly string[]>> = {
   'command-menu': ['command-item'],
   'command-palette': ['command-item'],
   'context-menu': ['dropdown'],
+  dropdown: ['button'],
   feed: ['feed-boundary', 'feed-event'],
   'form-actions': ['button'],
   'grid-list': ['checkbox'],
@@ -89,7 +90,12 @@ describe('a component file that writes a shared partial class imports the partia
       for (const { name, usesClass } of COMPONENT_PARTIALS) {
         if (!usesClass.test(markup)) continue;
         used.add(name);
-        if (!source.includes(`import '@lostgradient/foundation/components/${name}.css';`)) {
+        // Foundation's own files name the partial by path, because a package can't import itself.
+        const specifiers = [
+          `@lostgradient/foundation/components/${name}`,
+          `../styles/components/${name}`,
+        ];
+        if (!specifiers.some((specifier) => source.includes(`import '${specifier}.css';`))) {
           missing.push(`${file}: ${name}`);
         }
       }
@@ -100,7 +106,9 @@ describe('a component file that writes a shared partial class imports the partia
 
   test('the base imports only the public partials', () => {
     const base = readFileSync(join(core, 'src/styles/index.css'), 'utf8');
-    const imported = [...base.matchAll(/foundation\/components\/([\w-]+)\.css'/g)].map((m) => m[1]);
+    const imported = [...base.matchAll(/foundation\/components\/([\w-]+)\.css'/g)].map(
+      (match) => match[1]!,
+    );
     expect(imported.toSorted()).toEqual([...PUBLIC_PARTIALS].toSorted());
   });
 });

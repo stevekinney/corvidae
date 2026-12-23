@@ -28,8 +28,9 @@
     contain: layout paint;
   }
 
-  .cinder-data-table[data-cinder-selectable] .cinder-table__cell--selection,
-  .cinder-data-table[data-cinder-selectable] .cinder-table__header-cell--selection {
+  /* `:where` keeps this below Table's own density padding, so a condensed row stays condensed. */
+  .cinder-data-table:where([data-cinder-selectable]) .cinder-table__cell--selection,
+  .cinder-data-table:where([data-cinder-selectable]) .cinder-table__header-cell--selection {
     width: 1px;
     padding-inline: var(--cinder-space-3);
     padding-block: var(--cinder-space-2);

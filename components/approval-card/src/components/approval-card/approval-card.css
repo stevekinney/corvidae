@@ -748,10 +748,9 @@
     cursor: pointer;
   }
 
-  /* Input, Why, Details and source-said disclosures share the compact Cinder trigger contract:
-   * a text-sized desktop face, one token of vertical breathing room, and the coarse-pointer
-   * target expansion below. */
-  .cinder-approval-card__input-toggle,
+  /* Input, Why and Details take their padding from DisclosureTrigger. The source-said toggle is a
+   * plain button, so it sets its own: a text-sized desktop face with one token of vertical room,
+   * and the coarse-pointer target expansion below. */
   .cinder-approval-card__said-toggle {
     padding-block: var(--cinder-space-0-5);
   }
@@ -1072,6 +1071,14 @@
       :disabled
     ):not([aria-disabled='true']) {
     background: var(--cinder-surface-raised-hover);
+  }
+
+  .cinder-approval-card
+    .cinder-approval-card__row-actions
+    .cinder-button.cinder-approval-card__note-toggle[data-cinder-note-compact]:active:not(
+      :disabled
+    ):not([aria-disabled='true']) {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-approval-card
@@ -1940,7 +1947,7 @@
       min-inline-size: 0;
     }
 
-    /* Compact intrinsic widths, never equal or full width; the 44px height is the target. */
+    /* Compact intrinsic widths, never equal or full width. */
     .cinder-approval-card__action-buttons
       .cinder-button:is(
         .button-size-extra-small,
@@ -1949,7 +1956,19 @@
         .button-size-large
       ) {
       flex: 0 1 auto;
-      min-height: var(--cinder-touch-target-min);
+    }
+
+    /* A coarse pointer keeps the Button's painted height: its own hit area is the 44px target. */
+    @media not (any-pointer: coarse) {
+      .cinder-approval-card__action-buttons
+        .cinder-button:is(
+          .button-size-extra-small,
+          .button-size-small,
+          .button-size-medium,
+          .button-size-large
+        ) {
+        min-height: var(--cinder-touch-target-min);
+      }
     }
 
     .cinder-approval-card__row-actions {

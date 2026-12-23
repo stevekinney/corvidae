@@ -107,6 +107,10 @@
       hasFillControls || serverControls === 'fill',
     );
   }
+  // In the browser an effect writes the form, because it runs after the cells have reported their
+  // controls. An attribute in the markup would replace the server's answer with "no controls" first.
+  let tableElement = $state.raw<HTMLTableElement>();
+  $effect(() => tableElement?.setAttribute('data-cinder-stack-form', stackForm()));
   function readServerControls(): 'fit' | 'fill' | undefined {
     if (fillRegistrations > 0) return 'fill';
     return controlRegistrations > 0 ? 'fit' : undefined;
@@ -496,7 +500,8 @@
     data-cinder-fit={fit || undefined}
     data-cinder-label-title={labelStackedTitle || undefined}
     data-cinder-stack-below={stackBelowAttribute}
-    data-cinder-stack-form={stackForm()}
+    {...typeof window === 'undefined' ? { 'data-cinder-stack-form': stackForm() } : {}}
+    bind:this={tableElement}
     style:--cinder-table-caption-height={normalizedCaption ? `${captionHeight}px` : undefined}
     {@attach measureContainer}
     {@attach labelCellsWhileStacked}

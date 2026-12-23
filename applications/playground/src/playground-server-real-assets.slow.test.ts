@@ -164,8 +164,15 @@ describe('/page/:name over the real core', () => {
     const response = await handleRequest(req('/page/checkbox-group'));
     const html = await response.text();
 
-    expect(html).toContain('href="/components/checkbox/checkbox.css"');
     expect(html).toContain('href="/components/checkbox-group/checkbox-group.css"');
+    // Table, which the shared documentation sheet covers, borrows Checkbox's styles, so that sheet
+    // holds them and the page doesn't link them again.
+    expect(html).not.toContain('href="/components/checkbox/checkbox.css"');
+    const shared = await handleRequest(req('/playground-styles/documentation.css'));
+    expect(await shared.text()).toContain('.cinder-checkbox');
+
+    const formField = await handleRequest(req('/page/form-field'));
+    expect(await formField.text()).toContain('href="/components/input/input.css"');
   });
 
   it('links the sidecar of a component the documentation chrome never renders', async () => {

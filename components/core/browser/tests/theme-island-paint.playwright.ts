@@ -70,16 +70,16 @@ test('a dark island in a light page paints its own canvas and text', async ({ pa
   expect(painted.optOut.background).toBe('rgba(0, 0, 0, 0)');
 });
 
-test('component aliases follow the innermost theme, however the page is themed', async ({
+test('semantic aliases follow the innermost theme, however the page is themed', async ({
   page,
 }) => {
   await page.goto(fixtureRoute('button'), { waitUntil: 'load' });
   const colors = await page.evaluate(() => {
-    /** The computed file-upload background inside nested `[data-theme]` elements, outermost first. */
+    /** The computed control background inside nested `[data-theme]` elements, outermost first. */
     const backgroundIn = (...themes: string[]) => {
       document.documentElement.dataset['theme'] = themes[0]!;
       const probe = document.createElement('div');
-      probe.style.backgroundColor = 'var(--cinder-file-upload-background)';
+      probe.style.backgroundColor = 'var(--cinder-control-background)';
       let parent: HTMLElement = document.body;
       for (const theme of themes.slice(1)) {
         const island = document.createElement('div');

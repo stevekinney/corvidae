@@ -168,6 +168,11 @@
     cursor: pointer;
   }
 
+  .cinder-radio-row__label.cinder-form-field__label[data-disabled] {
+    color: var(--cinder-text-disabled);
+    cursor: not-allowed;
+  }
+
   .cinder-radio-row__label[data-disabled] {
     color: var(--cinder-text-disabled);
     cursor: not-allowed;

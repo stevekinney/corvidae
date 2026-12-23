@@ -207,6 +207,31 @@ describe('Table server HTML', () => {
     },
   );
 
+  test('hydration never writes another form on the way to the one the server wrote', async () => {
+    const written: (string | null)[] = [];
+    const setAttribute = Element.prototype.setAttribute;
+    const removeAttribute = Element.prototype.removeAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      if (name === 'data-cinder-stack-form') written.push(value);
+      setAttribute.call(this, name, value);
+    };
+    Element.prototype.removeAttribute = function (name) {
+      if (name === 'data-cinder-stack-form') written.push(null);
+      removeAttribute.call(this, name);
+    };
+    try {
+      const hydrated = hydrateServerHtml(ServerFixture, controls, { shape: 'controls' });
+      flushSync();
+      const form = hydrated.container.querySelector('table')?.dataset['cinderStackForm'];
+      await hydrated.cleanup();
+      expect(form).toBe('control');
+      expect(new Set(written)).toEqual(new Set(['control']));
+    } finally {
+      Element.prototype.setAttribute = setAttribute;
+      Element.prototype.removeAttribute = removeAttribute;
+    }
+  });
+
   test('a sortable fit table carries its stacked sort control, before the table', () => {
     const root = parsed(sortableCard);
     const sortRow = root.querySelector('.cinder-table__stack-sort');

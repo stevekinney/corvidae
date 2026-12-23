@@ -4,7 +4,7 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parse, type Rule } from 'postcss';
 
-import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+import { importsComponent } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import type {
   ScheduleFire,
@@ -1283,19 +1283,21 @@ describe('ScheduleBuilder', () => {
       }
     });
 
-    test('aggregates the styles of the fields it composes before the component layer', async () => {
+    test('brings the styles of the fields it composes', async () => {
       const { readFileSync } = await import('node:fs');
-      const css = readFileSync(
-        new URL(
-          '../../../../schedule-builder/src/components/schedule-builder/schedule-builder.css',
-          import.meta.url,
-        ),
-        'utf8',
-      );
-      for (const imported of ['chip', 'combobox', 'form-field', 'input', 'select']) {
-        const at = componentStylesheetImportIndex(css, imported);
-        expect(at).toBeGreaterThan(css.indexOf('@layer cinder.tokens'));
-        expect(at).toBeLessThan(css.indexOf('@layer cinder.components'));
+      const source = ['schedule-builder', 'schedule-builder-fields', 'schedule-builder-time-input']
+        .map((name) =>
+          readFileSync(
+            new URL(
+              `../../../../schedule-builder/src/components/schedule-builder/${name}.svelte`,
+              import.meta.url,
+            ),
+            'utf8',
+          ),
+        )
+        .join('\n');
+      for (const component of ['chip', 'combobox', 'input', 'select']) {
+        expect(importsComponent(source, component), component).toBe(true);
       }
     });
   });

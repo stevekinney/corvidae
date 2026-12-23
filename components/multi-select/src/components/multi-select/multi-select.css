@@ -14,7 +14,7 @@
     gap: var(--cinder-space-1);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
-    line-height: 1;
+    line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
   }
 
@@ -353,9 +353,10 @@
   .cinder-multi-select__checkbox-box {
     width: 1.125rem;
     height: 1.125rem;
-    border: var(--cinder-border-width) solid var(--cinder-control-border);
+    /* As Checkbox: an unchecked box is only its edge, so it takes the 3:1 contrast tier. */
+    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
     border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface-raised);
+    background: var(--cinder-control-background);
     display: inline-flex;
     align-items: center;
     justify-content: center;
