@@ -889,7 +889,7 @@ for (const width of [1920, 1280, 768, 375] as const) {
         origin: detail.getByTestId('tool-source'),
         heading: detail.getByRole('heading', { name: copy.tool.inputs }),
         label: field.locator('.cinder-schema-view__label'),
-        fields: inputs.locator('.cinder-schema-view__fields'),
+        fields: inputs.locator('.cinder-schema-view__list'),
         source,
       });
       // 4: the three badges share one top and one height.
