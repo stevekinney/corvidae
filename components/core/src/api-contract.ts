@@ -545,6 +545,11 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // `more` (COR-2329): small regular text with a chevron, the way out of a section or empty row.
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('inline') },
       external: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      newTabLabel: {
+        optional: true,
+        type_kind: 'TSStringKeyword',
+        default: L('(opens in a new tab)'),
+      },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       touchTarget: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       target: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
