@@ -70,6 +70,17 @@ for (const { name, viewport, touch } of configurations) {
       );
       expect(overflow).toBe(true);
     });
+
+    test('a run’s chevron keeps its size beside a long duration', async ({ page }) => {
+      await page.goto(`${fixtureRoute('timeline')}&longTitle=1`, { waitUntil: 'load' });
+      const chevron = page.locator('.cinder-timeline-item__run svg');
+      await chevron.waitFor({ state: 'attached' });
+      // Longer than any row has room for, so the icon would be the part to give way.
+      await page
+        .locator('.cinder-timeline-item__duration')
+        .evaluate((duration) => (duration.textContent = '23 hours, 59 minutes, '.repeat(12)));
+      expect(await chevron.evaluate((icon) => icon.getBoundingClientRect().width)).toBe(16);
+    });
   });
 }
 

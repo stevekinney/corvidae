@@ -1916,12 +1916,12 @@ describe('FilterBar styles', () => {
     expect(coarse).toContain('var(--cinder-touch-target-min)');
   });
 
-  // WCAG 1.4.4: at 200% text the folded select keeps its value. It is never narrower than its
-  // content, and its prefix wraps away (and is clipped) before the value is truncated. The layout
+  // At 200% text, a folded select starts at its content width and stays within the row even
+  // when its translated prefix is longer. The prefix gives way before the value. The layout
   // itself is proven in components/filter-bar/browser/tests/filter-bar-fit.playwright.ts.
-  test('the folded select keeps its value: a content floor, and a prefix that drops first', () => {
+  test('the folded select keeps its value: a bounded content width and a prefix that drops first', () => {
     expect(filterBarCss).toMatch(
-      /data-cinder-layout='narrow'\]\s+\.cinder-filter-bar__row\s+> \.cinder-form-field\.cinder-filter-bar__segments-select \{[^}]*min-inline-size: min-content;/,
+      /data-cinder-layout='narrow'\]\s+\.cinder-filter-bar__row\s+> \.cinder-form-field\.cinder-filter-bar__segments-select \{[^}]*flex: 1 0 min-content;[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/,
     );
     expect(filterBarCss).toMatch(
       /\.cinder-select__text:has\(> \.cinder-select__prefix\) \{[^}]*flex-flow: row-reverse wrap;[^}]*max-block-size: 1lh;[^}]*overflow: hidden;/,

@@ -246,7 +246,7 @@ export function versionStanding(
 
 /** How long tries took, in words: tenths of a second under ten seconds ("3.4 s"), else whole units. */
 export function triesTookWords(milliseconds: number): string {
-  if (milliseconds < 10_000) return `${(Math.max(0, milliseconds) / 1000).toFixed(1)} s`;
+  if (milliseconds < 10_000) return `${(Math.max(0, milliseconds) / 1000).toFixed(1)}\u00a0s`;
   return durationWords(milliseconds);
 }
 

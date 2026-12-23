@@ -312,9 +312,11 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
         button.click();
       });
     const deck = page.getByRole('dialog', { name: 'Review tool approval' });
-    const irreversible = deck.getByText('Approval can’t be undone.', { exact: true });
+    // The sample refund's tool is dangerous, and nothing says its call can't be undone.
+    const dangerous = deck.getByText('Dangerous', { exact: true });
     await expect(deck).toContainText('Refund order 4471 for $42.00?');
-    await expect(irreversible).toBeInViewport({ ratio: 1 });
+    await expect(dangerous).toBeInViewport({ ratio: 1 });
+    await expect(deck).not.toContainText('can’t be undone');
     await expect(deck).toContainText('4200');
     await expect(deck.getByRole('button', { name: 'Back to approval controls' })).toBeVisible();
     await captureForDesignReview(page, {
@@ -344,7 +346,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
         });
       });
       await expect(reasonValue).toBeInViewport({ ratio: 1 });
-      await expect(irreversible).toBeInViewport({ ratio: 1 });
+      await expect(dangerous).toBeInViewport({ ratio: 1 });
       for (const name of ['Deny', 'Later', 'Approve']) {
         await expect(deck.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
       }
@@ -501,19 +503,20 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await expect(page.locator('[data-chat]')).toHaveCount(7);
   });
 
-  test('at 390 the waiting approval says it can’t be undone and names its action, and a first press arms it (COR-2723 P1, A1)', async ({
+  test('at 390 the waiting approval says it is dangerous and names its action, and a first press arms it (COR-2723 P1, A1)', async ({
     page,
   }) => {
     await open(page, 390, `/chats/${SAMPLE_WORLD_THREADS.refund}`, 844);
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval.getByRole('button', { name: 'Refund $42.00' })).toBeVisible();
-    await expect(approval).toContainText('Can’t be undone');
+    await expect(approval).toContainText('Dangerous');
+    await expect(approval).not.toContainText('Can’t be undone');
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'waiting approval at 390',
       source: SOURCE,
     });
-    // One press arms the irreversible action and decides nothing. Disarm before capture work: its
+    // One press arms the dangerous action and decides nothing. Disarm before capture work: its
     // three-second arm can expire while screenshots are written, so a later Escape would confirm
     // the action instead and consume the sample refund for the suite.
     await approval.getByRole('button', { name: 'Refund $42.00' }).click();
@@ -1043,7 +1046,7 @@ test.describe('Keyboard hints on a phone', () => {
     await connectProvider(page);
     await open(page, 375, `/chats/${SAMPLE_WORLD_THREADS.release}`);
     await expect(page.getByRole('radio', { name: /^Staging\b/ })).toBeVisible();
-    await expect(page.getByText('Press 1 to 2 to pick a choice.')).toBeVisible();
+    await expect(page.getByText('Press 1 or 2 to pick a choice.')).toBeVisible();
     await expect(page.locator('.weft-chat-question')).toHaveCSS('border-top-style', 'none');
   });
 

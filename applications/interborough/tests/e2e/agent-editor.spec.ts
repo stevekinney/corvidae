@@ -698,6 +698,32 @@ for (const width of WIDTHS) {
         state: '/agents/new 42m explicit model selection required',
         source: 'agent-editor.spec.ts',
       });
+      // The words in each box sit on its middle: the model's placeholder in its own field, and
+      // "Change ID" beside the Name field rather than up at its label.
+      const offCentre = await page.evaluate(() => {
+        const middle = (selector: string) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return box.top + box.height / 2;
+        };
+        const words = document.createRange();
+        words.selectNodeContents(
+          document.querySelector('#agent-model .cinder-combobox__trigger-value')!,
+        );
+        const line = words.getBoundingClientRect();
+        const change = '[data-testid="agent-identifier"] button';
+        const name = document.querySelector('#agent-name')!.getBoundingClientRect();
+        words.selectNodeContents(document.querySelector(change)!);
+        return {
+          placeholder: Math.abs(line.top + line.height / 2 - middle('#agent-model')),
+          // In one column the button is under the field instead, its words on the field's edge.
+          changeIdentifier:
+            document.querySelector(change)!.getBoundingClientRect().left >= name.right
+              ? Math.abs(middle(change) - middle('#agent-name'))
+              : Math.abs(words.getBoundingClientRect().left - name.left),
+        };
+      });
+      expect(offCentre.placeholder).toBeLessThanOrEqual(1);
+      expect(offCentre.changeIdentifier).toBeLessThanOrEqual(2);
       await model.click();
       await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       const abilities = page.getByTestId('agent-model-abilities');
@@ -721,6 +747,16 @@ for (const width of WIDTHS) {
       const effort = page.getByLabel(AGENT_EDITOR_COPY.effort.label);
       await page.goto('/agents/new');
       const model = newAgentModelField(page);
+      await expect(model).toBeVisible();
+      await expect(effort).toBeVisible();
+      const { picker, select } = await readBoxes(page, { picker: model, select: effort });
+      if (width >= 768) {
+        expect(select.x).toBeGreaterThanOrEqual(picker.x + picker.width);
+        expect(Math.abs(picker.y - select.y)).toBeLessThanOrEqual(1);
+      } else {
+        expect(Math.abs(picker.x - select.x)).toBeLessThanOrEqual(1);
+        expect(select.y).toBeGreaterThanOrEqual(picker.y + picker.height);
+      }
       await model.click();
       await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       await expect(effort.locator('option')).toHaveText([
@@ -1112,6 +1148,20 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByTestId('agent-try-failure')).toContainText(refused);
     expect(await chatRows(request, 'try')).toEqual(triedBefore);
+  });
+
+  test('/agents/new: the form keeps half the room beside Try it at 200% text', async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto('/agents/new');
+    await expect(drawer(page)).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const { form, panel } = await readBoxes(page, {
+      form: page.locator('.weft-agent-editor__form'),
+      panel: drawer(page),
+    });
+    expect(form.width).toBeGreaterThanOrEqual(panel.width);
   });
 
   test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {

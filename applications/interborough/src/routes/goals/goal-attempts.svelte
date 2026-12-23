@@ -7,7 +7,13 @@
    * A goal that has made none says so. Each row also has a Verdict button, which opens what the check
    * decided about that attempt (`goal-verdict-panel.svelte`).
    */
-  import { DataList, EmptyState, StackedListItem, StatusDot } from '@lostgradient/cinder';
+  import {
+    DataList,
+    EdgeToEdgeList,
+    EmptyState,
+    StackedListItem,
+    StatusDot,
+  } from '@lostgradient/cinder';
   import { Target } from '@lucide/svelte';
 
   import { GOALS_COPY } from '~/src/application/copy/goals.ts';
@@ -34,6 +40,12 @@
   const uid = $props.id();
   const headingId = `${uid}-attempts`;
   const count = $derived(GOALS_COPY.attempts(made, allowed));
+
+  /**
+   * The status column takes the room of a qualified word ("Running, checking the result") only while
+   * a row says one, so short words sit beside their attempt.
+   */
+  const statusTrack = $derived(rows.some((row) => row.word.includes(',')) ? '12rem' : undefined);
 
   function rowKey(row: AttemptRow): string {
     return row.id;
@@ -62,8 +74,13 @@
       {copy.attemptsHeading}
       <span class="ib-goal-attempts__count">{count}</span>
     </h2>
-    <div>
-      <DataList items={[...rows]} key={rowKey} statusTrack="12rem" aria-label={copy.attemptsLabel}>
+    <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
+      <DataList
+        items={[...rows]}
+        key={rowKey}
+        {...statusTrack === undefined ? {} : { statusTrack }}
+        aria-label={copy.attemptsLabel}
+      >
         {#snippet children(row: AttemptRow)}
           <StackedListItem
             href={router.href(workflowDetailPath(row.runId))}
@@ -95,7 +112,7 @@
           </StackedListItem>
         {/snippet}
       </DataList>
-    </div>
+    </EdgeToEdgeList>
   {/if}
 </section>
 

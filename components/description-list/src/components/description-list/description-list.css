@@ -122,6 +122,12 @@
     }
   }
 
+  /* `compact` reads a few short facts as neighbouring lines, not as rows of their own. */
+  .cinder-description-list[data-cinder-variant='two-column'][data-cinder-density='compact']
+    .cinder-description-list__row {
+    padding-block: var(--cinder-space-0-5);
+  }
+
   /* `sideBySide` keeps each term and its value on one line however narrow the list is: on a phone
    * the term column is as wide as the longest term, and a row that would stack keeps its two cells.
    * The list is its own container, which cannot restyle itself, so the phone form is the
@@ -435,9 +441,9 @@
    * the list instead of bursting out of it. */
   .cinder-description-list__identifier-group {
     display: inline-flex;
-    /* The copy button drops under the value when the two no longer fit one line, so a narrow list
-       (320px) or a long unbroken value never pushes the button past the row. */
-    flex-wrap: wrap;
+    /* The copy button stays beside its value. The value gives up the room and breaks onto another
+       line, so neither leaves a narrow row (320px), and the button never sits on a line of its own. */
+    flex-wrap: nowrap;
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -449,11 +455,14 @@
    * button's box is a real 24px square (the inline appearance drops the button's own floor, which
    * left a 16px box), and the coarse-pointer target grows from its pseudo-element. */
   .cinder-description-list__identifier-group .cinder-copy-button[data-cinder-icon-only] {
+    flex: none;
     min-inline-size: 1.5rem;
     min-block-size: 1.5rem;
     justify-content: center;
     font-size: var(--cinder-text-lg);
     margin-inline-start: var(--cinder-space-1-5);
+    /* The inline button's own end margin is negative, which put it 4px past the row. */
+    margin-inline-end: 0;
   }
 
   .cinder-description-list__identifier {

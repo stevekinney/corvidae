@@ -850,7 +850,7 @@ describe('a path chosen by a value', () => {
       },
     ]);
 
-  test('lays out root and nested steps as flat rows with matching Move and Remove controls', async () => {
+  test('lays out root and nested steps as flat rows with distinct Move and Remove controls', async () => {
     const { container } = await openBuilder(branching());
     const root = container.querySelector('[data-step-address="2"]');
     const nested = container.querySelector('[data-step-address="2-c1-1"]');
@@ -859,7 +859,7 @@ describe('a path chosen by a value', () => {
     const move = nested?.querySelector('button[data-cinder-move="down"]');
     const remove = nested?.querySelector('button[aria-label^="Remove"]');
     expect(move?.classList.contains('button-variant-secondary')).toBe(true);
-    expect(remove?.classList.contains('button-variant-secondary')).toBe(true);
+    expect(remove?.classList.contains('button-variant-ghost-danger')).toBe(true);
     // The first step keeps its Move up in place, disabled, so the arrows line up down the list.
     expect(
       nested?.querySelector<HTMLButtonElement>('button[data-cinder-move="up"]')?.disabled,

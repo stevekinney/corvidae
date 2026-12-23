@@ -80,7 +80,7 @@ function promptInjectionDetector(model: DecisionModel): PluginInputGuardrail {
   return {
     name: 'prompt-injection',
     description:
-      "Asks TypeSafe whether text attempts to override the agent's instructions. Opt-in; sends at most 8,000 characters per scan.",
+      'Asks TypeSafe whether text attempts to override the agent’s instructions. Opt-in; sends at most 8,000 characters per scan.',
     async detect(input) {
       const decision = await model.decide({
         kind: 'boolean',

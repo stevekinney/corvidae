@@ -19,14 +19,16 @@
   min-width: 0;
 }
 
+/* The page scrolls the stacked groups. A card filling the column would
+ * divide its height between the groups and clip their last rows. */
+.ib-agents__group {
+  flex: none;
+  block-size: auto;
+}
+
 .ib-agents__sorted {
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
-}
-
-/* A phone has no group header, so the held-back rows are a flat list of their own, edge to edge. */
-.ib-agents__plain {
-  overflow: hidden;
 }
 
 /* A phone's Available list is flat: a caption on the page's edge over rows that run edge to edge. */
@@ -45,6 +47,19 @@
   justify-content: space-between;
 }
 
+/* Why the group cannot run: the caption's own line under the title and its button. */
+.ib-agents__caption-note {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--cinder-text-muted);
+  font-size: var(--cinder-text-sm);
+}
+
+/* The two groups are told apart by more room than two rows have. */
+.ib-agents__held {
+  margin-block-start: var(--cinder-space-4);
+}
+
 .ib-agents__caption-title {
   margin: 0;
   font-size: var(--cinder-text-sm);
@@ -57,28 +72,14 @@
   gap: var(--cinder-space-1);
   align-items: center;
   justify-content: flex-end;
-  inline-size: calc(3 * var(--ib-agent-icon-size, 2rem) + 2 * var(--cinder-space-1));
+  inline-size: calc(3 * var(--cinder-control-height-sm) + 2 * var(--cinder-space-1));
 }
 
 /* Where Edit is not offered (the host's own agents) the slot keeps its place. */
 .ib-agent-row__no-edit {
   flex: none;
-  inline-size: var(--ib-agent-icon-size, 2rem);
-  block-size: var(--ib-agent-icon-size, 2rem);
-}
-
-/* What stands in the slot of an agent a disabled plugin holds back. */
-.ib-agent-row__held {
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-sm);
-}
-
-/* On a phone the reason and the Enable and restart link share a third line. */
-.ib-agent-row__held-line {
-  display: flex;
-  gap: var(--cinder-space-3);
-  align-items: center;
-  justify-content: space-between;
+  inline-size: var(--cinder-control-height-sm);
+  block-size: var(--cinder-control-height-sm);
 }
 
 /* Line two: the description on one line, then the chat count at the right. The parts are separate
@@ -154,9 +155,11 @@
   font-family: var(--cinder-font-mono);
 }
 
+/* The name says who the agent is, so its identifier is quieter than it, inside a bold title too. */
 .ib-agent-id {
   color: var(--cinder-text-muted);
   font-family: var(--cinder-font-mono);
+  font-weight: var(--cinder-font-normal);
   font-size: var(--cinder-text-sm);
 }
 
@@ -273,6 +276,7 @@
 }
 
 .ib-agent-note {
+  max-inline-size: 55ch;
   margin: 0;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
@@ -415,6 +419,7 @@
 
 .ib-agent-version__meta,
 .ib-agent-version__changed {
+  max-inline-size: 55ch;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
 }
@@ -529,11 +534,13 @@
   color: var(--cinder-status-success-text);
 }
 
-/* A group's header: a quiet button across the row, its name, then its count in muted words. */
+/* A group's header: a quiet button across the row, its name, then its count in muted words. It is at
+   least the 24px a pointer target needs, though its one line of text is shorter. */
 .ib-access-group__toggle {
   display: inline-flex;
   gap: var(--cinder-space-2);
   align-items: center;
+  min-block-size: var(--cinder-space-6);
   padding: 0;
   border: 0;
   background: none;
@@ -541,6 +548,11 @@
   font: inherit;
   font-weight: var(--cinder-font-medium);
   cursor: pointer;
+}
+
+/* The chevron says whether the group is open, so a long group name never squeezes it away. */
+.ib-access-group__toggle > svg {
+  flex: none;
 }
 
 .ib-access-group__count {

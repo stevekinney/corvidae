@@ -30,8 +30,7 @@ export const AGENT_EDITOR_COPY = {
     /** What follows the identifier while it follows the name (row 41e). */
     setFromName: ', set from the name',
     /** The link that turns the identifier into a field (rows 41e, 42x), and its accessible name. */
-    changeIdentifier: 'Change',
-    changeIdentifierLabel: 'Change the ID',
+    changeIdentifierLabel: 'Change ID',
     /** The hint under the identifier field once it can be changed (row 42x). */
     identifierHint:
       'Lowercase letters, numbers and hyphens. It appears in URLs and wherever you type the agent’s name.',
@@ -284,13 +283,19 @@ export const AGENT_EDITOR_COPY = {
   },
   /** The directory under the state directory that holds agent files, when the host does not say where. */
   fallbackDirectory: 'agents',
-  /** The titles of the form's four sections. */
+  /** The titles of the form's sections. */
   sections: {
     identity: 'Identity',
     model: 'Model',
+    /** Over a new agent's two choices, whose first field is itself labeled "Model". */
+    modelAndEffort: 'Model and effort',
+    /** The same section for a Codex agent: its model, its folder and what it asks before doing. */
+    modelAndPermissions: 'Model and permissions',
     instructions: 'Instructions',
     tools: 'Tools',
     limits: 'Guardrails and limits',
+    /** Whether other agents can reach this one. */
+    availability: 'Availability',
   },
   limits: {
     description:
@@ -340,7 +345,6 @@ export const AGENT_EDITOR_COPY = {
   /** The helper under Description (row 41f). */
   descriptionDescription: 'Shown in the agent list and when picking an agent.',
   modelLabel: 'Model',
-  modelDescription: 'The models this installation offers.',
   modelPlaceholder: 'Choose a model',
   /**
    * The model field's words (`agent-editor-model-field.svelte`): models grouped by provider, a
@@ -498,6 +502,8 @@ export const AGENT_EDITOR_COPY = {
   invalid: {
     title: 'This agent’s file is invalid',
     description: 'Interborough cannot run it until the file is fixed. Edit the file, then reload.',
+    unknownModel:
+      'The model in this file is not available. Check available models in Settings › Models, update the model field in this file, then reload.',
     action: 'Reload from disk',
     fileLabel: 'File',
   },
@@ -549,8 +555,6 @@ export const AGENTS_COPY = {
     disabled: 'Disabled',
     noActivity: 'No activity yet',
     yesterday: 'Yesterday',
-    /** In the action slot of an agent a disabled plugin holds back, when the host gives no reason. */
-    pluginDisabled: (plugin: string): string => `Plugin ${plugin} is disabled`,
     memoryOf: (agent: string): string => `Memory of ${agent}`,
     newChatWith: (agent: string): string => `New chat with ${agent}`,
     editAgent: (agent: string): string => `Edit ${agent}`,
@@ -573,8 +577,9 @@ export const AGENTS_COPY = {
   /** Every agent is held back by a disabled plugin (row 36o). */
   onlyUnavailable: {
     title: 'No agent can run yet',
+    // Two agents are named; more are counted, because a centered list of names is hard to read.
     description: (agents: readonly string[], plugins: readonly string[]): string =>
-      `${nameList(agents)} ${agents.length === 1 ? 'is' : 'are'} held back while ${nameList(plugins)} ${plugins.length === 1 ? 'is' : 'are'} disabled.`,
+      `${agents.length > 2 ? `${String(agents.length)} agents` : nameList(agents)} ${agents.length === 1 ? 'is' : 'are'} held back while ${nameList(plugins)} ${plugins.length === 1 ? 'is' : 'are'} disabled.`,
   },
   /** Only the host's own agents exist (row 12c): a compact line beneath them. */
   noneOfYours: {
@@ -689,7 +694,14 @@ export const AGENT_PAGE_COPY = {
     running: 'Running',
     unavailable: 'Unavailable',
     noChats: 'No chats yet',
-    /** The status word, then the chat count: "Waiting on you, 3 chats". */
+    /** The header counts only the chats the person started, as the agent list does, and says so. */
+    chatsStarted: (count: number): string =>
+      count === 0
+        ? 'No chats started by you'
+        : count === 1
+          ? '1 chat started by you'
+          : `${count} chats started by you`,
+    /** The status word, then the chat count: "Waiting on you, 3 chats started by you". */
     status: (state: string, chats: string): string => `${state}, ${chats}`,
     needsProvider: 'Can’t answer until a provider is connected,',
     connectProvider: 'Connect a provider',
@@ -992,6 +1004,8 @@ export const AGENT_PAGE_COPY = {
     /** The form's actions and what a save makes (row 38w). */
     save: 'Save changes',
     discard: 'Discard',
+    /** Why Save changes is off. */
+    unchanged: 'No changes to save.',
     saveNote: (next: number | null): string =>
       next === null ? 'Saving makes a new version.' : `Saving makes Version ${String(next)}.`,
     saved: (revision: number | null): string =>

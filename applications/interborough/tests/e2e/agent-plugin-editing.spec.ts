@@ -254,9 +254,6 @@ for (const width of WIDTHS) {
     const field = page.getByRole('textbox', { name: settings.instructionsLabel });
     await expect(field).toBeEnabled();
     await expect(page.getByTestId('agent-plugin-note')).toContainText('Demo ships this agent');
-    await expect(page.getByTestId('agent-settings-save-note')).toHaveText(
-      `Saving makes Version ${String(base + 1)}.`,
-    );
     await expect(page.getByRole('button', { name: settings.deleteAction })).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents/:agent/settings (a plugin’s code agent)',
@@ -266,6 +263,9 @@ for (const width of WIDTHS) {
     await checkA11y(`plugin agent settings at ${width}px`);
 
     await field.fill('Answer in one short line.');
+    await expect(page.getByTestId('agent-settings-save-note')).toHaveText(
+      `Saving makes Version ${String(base + 1)}.`,
+    );
     await page.getByRole('button', { name: settings.save }).click();
     const saved = page.locator(
       `[data-testid="agent-versions"] [data-revision="${String(base + 1)}"]`,

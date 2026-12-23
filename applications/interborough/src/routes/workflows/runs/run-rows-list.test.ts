@@ -101,7 +101,7 @@ describe('the steps of a workflow instance', () => {
       origin: { kind: 'parent', parentRunId: 'release-notes-run', href: '/runs/release-notes-run' },
     });
     expect(runLineTwo(rows[0] as RunRow, context)).toBe(
-      'Workflow, Assistant, GitHub didn’t answer (HTTP 503), 3 s',
+      'Workflow, Assistant, GitHub didn’t answer (HTTP 503), 3\u00a0s',
     );
   });
 });
@@ -170,7 +170,7 @@ describe('a goal’s attempts', () => {
     });
     expect(runStatusWord(row)).toBe('Check not met');
     expect(runSegmentOf(row.status)).toBe('done');
-    expect(runLineTwo(row, context)).toBe('Goal, Assistant, attempt 5 of 5, 6 s');
+    expect(runLineTwo(row, context)).toBe('Goal, Assistant, attempt 5 of 5, 6\u00a0s');
   });
 
   test('one that was canceled says when, and after how long, and never who canceled it', () => {
@@ -190,7 +190,7 @@ describe('a goal’s attempts', () => {
 
     expect(runStatusWord(row)).toBe('Canceled');
     expect(runLineTwo(row, context)).toBe(
-      'Goal, Tool runner, attempt 2 of 5, canceled at 10:08\u00a0AM after 1 min 12 s',
+      'Goal, Tool runner, attempt 2 of 5, canceled at 10:08\u00a0AM after 1\u00a0min 12\u00a0s',
     );
   });
 
@@ -223,7 +223,7 @@ describe('line two', () => {
     });
     expect(row.title).toBe('Refund order 4471');
     expect(runStatusWord(row)).toBe('Waiting on you');
-    expect(runLineTwo(row, context)).toBe('Chat, Tool runner, waiting 4 min');
+    expect(runLineTwo(row, context)).toBe('Chat, Tool runner, waiting 4\u00a0min');
   });
 
   test('says how long a finished run took', () => {
@@ -241,7 +241,7 @@ describe('line two', () => {
       goals: [],
       chats: [refundChat],
     });
-    expect(runLineTwo(row, context)).toBe('Chat, Tool runner, 3 min 12 s');
+    expect(runLineTwo(row, context)).toBe('Chat, Tool runner, 3\u00a0min 12\u00a0s');
   });
 
   test('ticks a running run’s duration with the clock, and the row stays the same run', () => {
@@ -259,9 +259,9 @@ describe('line two', () => {
       chats: [refundChat],
     });
     expect(runStatusWord(row)).toBe('Running');
-    expect(runLineTwo(row, context)).toBe('Chat, Assistant, running 1 min 12 s');
+    expect(runLineTwo(row, context)).toBe('Chat, Assistant, running 1\u00a0min 12\u00a0s');
     expect(runLineTwo(row, { ...context, now: NOW + 2_000 })).toBe(
-      'Chat, Assistant, running 1 min 14 s',
+      'Chat, Assistant, running 1\u00a0min 14\u00a0s',
     );
   });
 
@@ -282,12 +282,12 @@ describe('line two', () => {
       scheduleNames: new Map([['daily-summary', 'Daily summary']]),
     });
     expect(fire.title).toBe('Daily summary');
-    expect(runLineTwo(fire, context)).toBe('Schedule, Assistant, 14 s');
+    expect(runLineTwo(fire, context)).toBe('Schedule, Assistant, 14\u00a0s');
     // With the schedule read, its cadence follows the agent (row 53l).
     const cadences = new Map([['daily-summary', 'every day at 3:00 AM']]);
     expect(
       runLineTwo(fire, { ...context, scheduleCadence: (id: string) => cadences.get(id) }),
-    ).toBe('Schedule, Assistant, every day at 3:00 AM, 14 s');
+    ).toBe('Schedule, Assistant, every day at 3:00 AM, 14\u00a0s');
 
     const tick = onlyRow({
       tasks: [
@@ -303,7 +303,7 @@ describe('line two', () => {
       goals: [],
       chats: [],
     });
-    expect(runLineTwo(tick, context)).toBe('Internal, 1 s');
+    expect(runLineTwo(tick, context)).toBe('Internal, 1\u00a0s');
   });
 
   test('never joins its parts with a middle dot', () => {
@@ -318,18 +318,20 @@ describe('line two', () => {
 
 describe('the words of a duration', () => {
   test('are seconds, then minutes and seconds, then hours and minutes', () => {
-    expect(durationWords(8_000)).toBe('8 s');
-    expect(durationWords(120_000)).toBe('2 min');
-    expect(durationWords(192_000)).toBe('3 min 12 s');
-    expect(durationWords(3_840_000)).toBe('1 h 4 min');
-    expect(durationWords(-5)).toBe('0 s');
+    expect(durationWords(8_000)).toBe('8\u00a0s');
+    expect(durationWords(120_000)).toBe('2\u00a0min');
+    expect(durationWords(192_000)).toBe('3\u00a0min 12\u00a0s');
+    expect(durationWords(3_840_000)).toBe('1\u00a0h 4\u00a0min');
+    expect(durationWords(-5)).toBe('0\u00a0s');
   });
 
-  test('of a wait are seconds, then whole minutes, then whole hours', () => {
-    expect(waitedWords(12_000)).toBe('12 s');
-    expect(waitedWords(4 * 60_000)).toBe('4 min');
-    expect(waitedWords(3_570_000)).toBe('1 h');
-    expect(waitedWords(3_660_000)).toBe('1 h');
+  test('of a wait are seconds, rounded minutes, whole hours and days', () => {
+    expect(waitedWords(12_000)).toBe('12\u00a0s');
+    expect(waitedWords(4 * 60_000)).toBe('4\u00a0min');
+    expect(waitedWords(3_570_000)).toBe('1\u00a0h');
+    expect(waitedWords(3_660_000)).toBe('1\u00a0h');
+    expect(waitedWords(86_400_000)).toBe('1\u00a0day');
+    expect(waitedWords(1204 * 3_600_000)).toBe('50\u00a0days');
   });
 });
 
@@ -465,7 +467,7 @@ describe('a retrying run’s line two (COR-2535)', () => {
       chats: [refundChat],
     });
     expect(runLineTwo(row, context)).toBe(
-      'Chat, Tool runner, retrying charge-card, try 3, running 5 min',
+      'Chat, Tool runner, retrying charge-card, try 3, running 5\u00a0min',
     );
   });
 
@@ -551,7 +553,7 @@ describe('a failed instance’s line two', () => {
     });
     const line = runLineTwo(row, context);
     expect(line).toBe(
-      'Schedule, Release notes digest, failed at step 2 of 4, GitHub didn’t answer (HTTP 503), 3 s',
+      'Schedule, Release notes digest, failed at step 2 of 4, GitHub didn’t answer (HTTP 503), 3\u00a0s',
     );
     expect(line).not.toContain('{');
   });
@@ -639,7 +641,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
     expect(runStatusWord(row)).toBe('Done');
     // A tick recorded after a restart is the one Interborough started.
     expect(runLineTwo(row, context)).toBe(
-      'Internal, Interborough started, logged 4 missed runs, 1 s',
+      'Internal, Interborough started, logged 4 missed runs, 1\u00a0s',
     );
   });
 
@@ -664,7 +666,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
       goals: [],
       chats: [],
     });
-    expect(runLineTwo(row, context)).toBe('Internal, Daily summary came due, 1 s');
+    expect(runLineTwo(row, context)).toBe('Internal, Daily summary came due, 1\u00a0s');
   });
 
   test('an instance a schedule fired names the schedule and then its agent (row 53l, Triage inbox)', () => {
@@ -699,7 +701,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
       }),
     );
     expect(instance?.id).toBe('triage-run');
-    expect(runLineTwo(instance!, context)).toBe('Schedule, Inbox triage, Assistant, 41 s');
+    expect(runLineTwo(instance!, context)).toBe('Schedule, Inbox triage, Assistant, 41\u00a0s');
   });
 
   test('an instance is named by its workflow and its schedule, and reads "failed at step 2 of 4" (rows 09r, 52i, 52t)', () => {
@@ -733,7 +735,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
     });
     expect(runStatusWord(row)).toBe('Failed');
     expect(runLineTwo(row, context)).toBe(
-      'Schedule, Release notes digest, failed at step 2 of 4, GitHub didn’t answer (HTTP 503), 3 s',
+      'Schedule, Release notes digest, failed at step 2 of 4, GitHub didn’t answer (HTTP 503), 3\u00a0s',
     );
   });
 

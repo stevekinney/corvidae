@@ -119,7 +119,7 @@ for (const width of WIDTHS) {
       await expect(main.getByRole('radio', { name: /^Active\s*,\s*1$/ })).toBeVisible();
       const paused = main.getByRole('radio', { name: /^Paused\s*,\s*0$/ });
       await expect(paused).toBeChecked();
-      await expect(main.getByRole('button', { name: /Missed runs/ })).toContainText('0');
+      await expect(main.getByRole('button', { name: /Has missed runs/ })).toContainText('0');
       await expect(
         main.getByRole('button', { name: 'Agent: Tool runner', exact: true }),
       ).toBeVisible();
@@ -182,8 +182,8 @@ for (const width of WIDTHS) {
           main.getByRole('radio', { name: new RegExp(`^${label}\\s*,\\s*loading$`) }),
         ).toBeVisible();
       }
-      await expect(main.getByRole('button', { name: 'Missed runs' })).toBeVisible();
-      await expect(main.getByRole('button', { name: /^Missed runs\s*\d/ })).toHaveCount(0);
+      await expect(main.getByRole('button', { name: 'Has missed runs' })).toBeVisible();
+      await expect(main.getByRole('button', { name: /^Has missed runs\s*\d/ })).toHaveCount(0);
       await expect(main.getByRole('button', { name: /Agent/ })).toBeVisible();
       await expect(main.getByRole('button', { name: /Workflow/ })).toBeVisible();
     }

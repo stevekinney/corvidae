@@ -17,11 +17,12 @@
     client: HttpClient;
     principal: Principal;
     queryClient: QueryClient;
+    scopedType?: string;
   }
 
-  let { client, principal, queryClient }: Props = $props();
+  let { client, principal, queryClient, scopedType }: Props = $props();
 </script>
 
 <WorkflowRouteHarness {client} {principal} {queryClient}>
-  <WorkflowList />
+  <WorkflowList {scopedType} />
 </WorkflowRouteHarness>

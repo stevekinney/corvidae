@@ -141,6 +141,7 @@
   } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { approvalRisk } from '~/src/lib/approval-risk.ts';
   import { chatCodeHighlighter } from '~/src/lib/code-highlighter.ts';
   import { getPlugins } from '~/src/lib/host-plugins.ts';
   import { getProviders } from '~/src/lib/host-providers.ts';
@@ -231,7 +232,7 @@
     type ToolCallEntry,
   } from './tool-activity.ts';
   import {
-    approvalIrreversible,
+    approvalNeedsSecondPress,
     approvalNaming,
     approvalReason,
     describeToolCall,
@@ -2236,12 +2237,15 @@
     // it (a refund), its primary named, whether or not it can be undone; any other keeps plain
     // Approve and the input rows.
     const entry = entriesByCall.get(callId);
-    const irreversible = approvalIrreversible(disclosure?.irreversible, entry);
+    const irreversible = disclosure?.irreversible;
     const named = approvalNaming(entry);
     // The agent's own reason in its arguments is why it asks, when the Bureau recorded none.
     const why = disclosure?.why ?? (named.facts.length === 0 ? undefined : approvalReason(entry));
+    const risk = approvalRisk(entry?.tier, undefined);
     return {
+      ...(risk === undefined ? {} : { risk }),
       ...(irreversible === undefined ? {} : { irreversible }),
+      requiresSecondPress: approvalNeedsSecondPress(irreversible, entry),
       ...(why === undefined ? {} : { why }),
       // The action's own name on the primary, and the facts a person weighs it by (Tool, Target,
       // Amount).
@@ -3066,8 +3070,8 @@
       {entry}
       question={asked?.question ?? ''}
       source={agentShown}
-      irreversible={(asked?.action as ApprovalDisclosure | undefined)?.irreversible ??
-        entry.tier === 'dangerous'}
+      dangerous={approvalRisk(entry.tier, asked?.action?.risk) === 'high'}
+      irreversible={(asked?.action as ApprovalDisclosure | undefined)?.irreversible === true}
       {commit}
       {disabled}
     />

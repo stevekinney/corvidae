@@ -549,6 +549,11 @@ test.describe('on a phone', () => {
     for (const tab of await tabs.locator('.cinder-navigation-item').all()) {
       expect(await heightOf(tab)).toBeGreaterThanOrEqual(44);
     }
+    // Tabs whose labels fit share the bar equally, so their icons are evenly spaced.
+    const widths = await tabs
+      .locator('.cinder-navigation-item')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     // The current tab has no fill and no top border: its icon and label take the accent colour.
     const current = tabs.getByRole('link', { name: 'Runs' });
     await expect(current).toHaveAttribute('aria-current', 'page');

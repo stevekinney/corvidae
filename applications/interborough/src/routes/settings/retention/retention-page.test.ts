@@ -388,7 +388,7 @@ describe('Settings › Data and retention › Storage', () => {
     const row = await rowReady(view, 'storage-usage');
 
     await waitFor(() =>
-      expect(row.textContent).toContain('Storage is over its warning level, 1.6 GB'),
+      expect(row.textContent).toContain('Storage is over its warning level, 1.6\u00a0GB'),
     );
     expect(row.textContent).toContain('Space used');
     expect(row.textContent).toContain('Health lists this under Needs attention.');
@@ -412,7 +412,9 @@ describe('Settings › Data and retention › Storage', () => {
     const { view } = open({ sizeBytes: 1_717_986_918 });
     const row = await rowReady(view, 'storage-usage');
 
-    await waitFor(() => expect(within(row).getByTestId('storage-size').textContent).toBe('1.6 GB'));
+    await waitFor(() =>
+      expect(within(row).getByTestId('storage-size').textContent).toBe('1.6\u00a0GB'),
+    );
     expect(row.querySelector('[data-cinder-status]')).toBeNull();
     expect(row.textContent).not.toContain('Open Health');
   });

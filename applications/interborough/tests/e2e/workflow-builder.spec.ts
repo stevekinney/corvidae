@@ -15,6 +15,7 @@ import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { expect, test } from './fixtures.ts';
 import { jsonEditor, jsonEditorSource } from './json-editor-support.ts';
+import { readBoxes } from './read-boxes.ts';
 import { expectEngineMissesForFileRuns } from './task-support.ts';
 import {
   createWorkflowFile,
@@ -109,6 +110,19 @@ test.describe('a workflow built from cards', () => {
     await root.getByLabel(BUILDER.signalNameLabel).fill('e2e-built-go');
     // The empty agent step goes, and a signal wait takes its place.
     await addStep(root, BUILDER.add.signal);
+    const remove = root.getByRole('button', { name: BUILDER.remove(step(1)) });
+    const later = root.getByRole('button', { name: BUILDER.moveLater(step(1)) });
+    const { removeBox, laterBox } = await readBoxes(page, { removeBox: remove, laterBox: later });
+    expect(removeBox.x - (laterBox.x + laterBox.width)).toBeGreaterThanOrEqual(8);
+    const colors = await Promise.all(
+      [remove, later].map((button) =>
+        button.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.color, style.backgroundColor];
+        }),
+      ),
+    );
+    expect(colors[0]).not.toEqual(colors[1]);
     await root.getByRole('button', { name: BUILDER.remove(step(1)) }).click();
     await root.getByLabel(BUILDER.signalLabel(step(1))).fill('e2e-built-wait');
     await root.getByLabel(BUILDER.stepName(step(1))).fill('Wait for the go-ahead');

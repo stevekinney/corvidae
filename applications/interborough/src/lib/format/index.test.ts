@@ -49,11 +49,14 @@ describe('formatDuration', () => {
 
 describe('formatBytes', () => {
   test('formats bytes below 1024 verbatim', () => {
-    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(512)).toBe('512\u00a0B');
   });
 
   test('formats kilobytes with one decimal', () => {
-    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(1536)).toBe('1.5\u00a0KB');
+    expect(formatBytes(4 * 1024 ** 2)).toBe('4.0\u00a0MB');
+    expect(formatBytes(1.6 * 1024 ** 3)).toBe('1.6\u00a0GB');
+    expect(formatBytes(12 * 1024 ** 4)).toBe('12\u00a0TB');
   });
 });
 
