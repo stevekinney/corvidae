@@ -1,14 +1,14 @@
 {
   "issue": "COR-3422",
   "branch": "steve/cor-3422-run-contributors",
-  "checkedAt": "a725ce786fe35482dfcbe53dd4e527b60f98697a",
+  "checkedAt": "4721e15150f1e3d926da85ef563dda3d46de8f7c",
   "briefVersion": "2ef720909be9",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "needs-decision",
-      "evidence": "run-contributors-bureau.test.ts and run-contributors-changes.test.ts cover each Bureau start and change path; a relayed weft.workflows.signal and bureau.contexts.steer record nobody"
+      "status": "met-on-branch",
+      "evidence": "Bureau start and change paths covered in run-contributors-changes.test.ts and run-contributors-bureau.test.ts; per coordinator decisions, relayed Weft calls are a COR-3235 requirement and steering is a documented limit"
     },
     {
       "id": "AC2",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "recovery test reads the stored record as the newer version answers; a failed write now leaves the run not fully known and no longer refuses the definition"
+      "evidence": "recovery test reads the stored record as the newer version answers; a failed write leaves the run not fully known (change accepted by the coordinator)"
     },
     {
       "id": "AC4",
