@@ -783,6 +783,22 @@ describe('failed and canceled calls', () => {
     expect(callKey(events[1]!)).toBe(callKey(events[0]!));
   });
 
+  it.each([
+    { raised: 'an adapter raises before it sends', cause: undefined },
+    {
+      raised: 'an adapter raises from an error the provider answered with',
+      cause: { code: 'invalid_prompt', message: 'No.' },
+    },
+  ])('reports an error $raised as failed', async ({ cause }) => {
+    const { events } = await observe({
+      generate: async () => {
+        throw new ProviderError({ provider: 'openrouter', cause });
+      },
+    });
+    expect(outcomes(events)).toEqual(['started', 'failed']);
+    expect(events[1]!.observation.usage).toEqual(unknownUsage);
+  });
+
   it('keeps the counts of a response the provider finished', async () => {
     const { events } = await observe({
       generate: async () => {

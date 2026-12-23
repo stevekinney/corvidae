@@ -265,7 +265,10 @@ function isKnownFailure(error: unknown, canceled: boolean): boolean {
   const name = own(error, 'name');
   // A plan error is what the endpoint said, or no request at all: a lost connection is never one.
   if (name === 'OpenAIPlanError') return true;
-  return name === 'OpenAIConnectionError' && isKnownConnectionFailure(error);
+  if (name === 'OpenAIConnectionError') return isKnownConnectionFailure(error);
+  // An adapter wraps the error it caught, so a lost connection has an `Error` for its cause. With
+  // none, the adapter raised this itself or the provider answered with an error record.
+  return !(error.cause instanceof Error);
 }
 
 /**
