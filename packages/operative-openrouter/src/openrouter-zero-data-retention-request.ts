@@ -14,17 +14,22 @@ const SAFE_SUFFIXES = new Set(['free', 'nitro', 'floor', 'exacto', 'thinking', '
 /**
  * Routers outside the `openrouter/` namespace, from
  * https://openrouter.ai/docs/guides/routing/routers/overview, and the one alias the model list
- * prices as a router.
+ * prices as a router. Without the leading `~` of an alias.
  */
-const ROUTERS = new Set(['typesafe/jev-router', 'nvidia/switchyard', '~unbiased/pareto-latest']);
+const ROUTERS = new Set(['typesafe/jev-router', 'nvidia/switchyard', 'unbiased/pareto-latest']);
+
+// A plainly written `author/name`, an alias's `~` and any suffixes. Anything else, such as a preset
+// (`@`), percent-encoding or a look-alike character, could be read as something else upstream.
+const PLAIN_ID = /^~?([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?::[A-Za-z]+)*)$/;
 
 /**
- * Whether `model` may send the prompt beyond the zero-data-retention endpoints: a preset (`@`), a
- * router, a suffix not known to be safe, or an id with whitespace in it.
+ * Whether `model` may send the prompt beyond the zero-data-retention endpoints: an id that is not
+ * plainly written, a router, or a suffix not known to be safe.
  */
 export function refusesZeroDataRetentionModel(model: string): boolean {
-  if (/[@\s]/.test(model)) return true;
-  const [base = '', ...suffixes] = model.toLowerCase().split(':');
+  const plain = PLAIN_ID.exec(model)?.[1];
+  if (plain === undefined) return true;
+  const [base = '', ...suffixes] = plain.toLowerCase().split(':');
   return (
     base.startsWith('openrouter/') ||
     ROUTERS.has(base) ||

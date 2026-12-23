@@ -510,6 +510,24 @@ describe('a request that could reach past the zero-data-retention endpoints', ()
       'openai/gpt-5.2:anything',
       'openai/gpt-5.2:',
       ' openrouter/auto',
+      '~openrouter/auto',
+      '~typesafe/jev-router',
+      '~nvidia/switchyard',
+      'unbiased/pareto-latest',
+      // Not a plainly written `author/name`.
+      '',
+      'glm-5',
+      'z-ai/',
+      '/glm-5',
+      'z-ai/glm-5/extra',
+      '~~z-ai/glm-5',
+      'openrouter%2Fauto',
+      'openai/gpt-5.2%3Aonline',
+      'openai/gpt-5.2\uFF1Aonline',
+      '\uFF20preset/mine',
+      'open\u200Brouter/auto',
+      'openai/gpt-5.2\u200B',
+      'open\u212Aouter/auto',
     ]) {
       it(`is not sent for the model "${model}", ${mode}`, async () => {
         const error = await unsent(mode, { model }, context(), 'model');
