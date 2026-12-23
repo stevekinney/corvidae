@@ -60,7 +60,7 @@ function comparable(answer: unknown): string {
 let made = 0;
 
 /** The ways of asking that look an agent up. */
-const LOOKUPS = ['definition', 'models', 'schedule', 'goal', 'team', 'run', 'chat'];
+const LOOKUPS = ['definition', 'models', 'schedule', 'memory', 'goal', 'team', 'run', 'chat'];
 
 /** Every way `actor` asks for `agent`, or the `only` one, and what each answers. */
 async function asked(workspace: Workspace, actor: string, agent: string, only?: string) {
@@ -76,6 +76,14 @@ async function asked(workspace: Workspace, actor: string, agent: string, only?: 
     models: () => answer('bureau.agents.models', { agentName: agent }),
     schedule: () =>
       answer('bureau.schedules.create', { agentName: agent, spec: '1d', input: 'Go.' }),
+    memory: async () => {
+      const kept: any = await answer('bureau.memory.remember', {
+        agentId: agent,
+        content: 'Note.',
+      });
+      // The stored memory's own identifier differs between any two.
+      return kept.outcome ?? kept;
+    },
     goal: async () =>
       answer('bureau.goals.create', {
         agentName: agent,
