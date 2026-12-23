@@ -1,0 +1,134 @@
+/// <reference lib="dom" />
+/**
+ * COR-3470: CodeBlock's highlighted states, hydrated and as server HTML that is never hydrated.
+ * happy-dom performs no layout and paints no color, so the theme surface is measured here. Every
+ * state is kept as a full-page image in both themes, beside the sweep's captures so CI uploads it
+ * from a passing run too, and attached to the report.
+ */
+import { renderSvelteOnServer } from '@lostgradient/testing';
+import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
+import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { resolve } from 'node:path';
+
+// The server render is a child process that compiles Svelte for development unless NODE_ENV says
+// otherwise, and a mix of development and production output cannot render.
+process.env['NODE_ENV'] ??= 'test';
+
+const source = resolve(
+  import.meta.dirname,
+  '../../src/components/code-block/code-block-surface.fixture.svelte',
+);
+
+// Not `CINDER_VISUAL_CAPTURE_DIRECTORY`: the visual renderer points that elsewhere and refuses an
+// image its inventory does not list. These are for people to look at and are compared with nothing.
+const images =
+  'components/examples/browser/fixture-support/test-results/fixture-screenshots/code-block';
+
+const nightOwlBackground = 'rgb(1, 22, 39)';
+
+function collectConsoleErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+async function open(page: Page, theme: 'light' | 'dark', width: number): Promise<void> {
+  await page.addInitScript(
+    (chosen) => localStorage.setItem('browser-fixture-theme', chosen),
+    theme,
+  );
+  await resizeAndSettle(page, { width, height: 900 });
+  await page.goto(fixtureRoute('code-block', { fixtureName: 'surface' }), { waitUntil: 'load' });
+  await page.locator('.cinder-code-block pre.shiki').first().waitFor({ state: 'visible' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+}
+
+/** Replaces the open page with the fixture's server HTML, its styles and no script at all. */
+async function showUnhydrated(page: Page, body: string): Promise<void> {
+  const shell = await page.evaluate(() => ({
+    attributes: [...document.documentElement.attributes]
+      .map((attribute) => `${attribute.name}="${attribute.value.replaceAll('"', '&quot;')}"`)
+      .join(' '),
+    styles: [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+      .join('\n'),
+  }));
+  const url = new URL('/code-block-unhydrated', FIXTURE_ORIGIN).href;
+  await page.route(url, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html ${shell.attributes}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${shell.styles}</style></head><body><div id="app">${body}</div></body></html>`,
+    }),
+  );
+  await page.goto(url, { waitUntil: 'load' });
+}
+
+async function expectThemeSurface(page: Page): Promise<void> {
+  for (const testId of ['theme-highlighter', 'theme-highlighted-html', 'theme-scrolling']) {
+    const backgrounds = await page
+      .getByTestId(testId)
+      .evaluate((host) =>
+        ['.cinder-code-block', '.cinder-code-block__viewport', 'pre.shiki'].map(
+          (selector) => getComputedStyle(host.querySelector(selector)!).backgroundColor,
+        ),
+      );
+    expect(backgrounds, testId).toEqual([
+      nightOwlBackground,
+      nightOwlBackground,
+      nightOwlBackground,
+    ]);
+  }
+  const fallback = await page
+    .getByTestId('default-highlighted-html')
+    .locator('.cinder-code-block')
+    .evaluate((block) => getComputedStyle(block).backgroundColor);
+  expect(fallback).not.toBe(nightOwlBackground);
+}
+
+async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  // `rootDir` is the repository: the config's `testDir`.
+  const path = resolve(testInfo.config.rootDir, images, `${name}.png`);
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
+}
+
+let serverHtml: string;
+
+test.beforeAll(async () => {
+  serverHtml = await renderSvelteOnServer(source);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [320, 1280]) {
+    test(`code block surfaces hydrated in ${theme} at ${width}px`, async ({ page }, testInfo) => {
+      const errors = collectConsoleErrors(page);
+      await open(page, theme, width);
+
+      await expectThemeSurface(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+      await capture(page, testInfo, `surface-${theme}-${width}`);
+      expect(errors).toEqual([]);
+    });
+
+    test(`code block surfaces unhydrated in ${theme} at ${width}px`, async ({ page }, testInfo) => {
+      await open(page, theme, width);
+      await showUnhydrated(page, serverHtml);
+
+      await expect(page.locator('script')).toHaveCount(0);
+      await expect(page.locator('.cinder-code-block__line')).not.toHaveCount(0);
+      await expectThemeSurface(page);
+      await capture(page, testInfo, `unhydrated-${theme}-${width}`);
+    });
+  }
+}

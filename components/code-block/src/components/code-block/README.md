@@ -1,6 +1,6 @@
 # CodeBlock
 
-Renders preformatted source code with optional client-side syntax highlighting and copy controls. The first paint may be the escaped plain-code fallback; when highlighting resolves, the block keeps the same layout metrics.
+Renders preformatted source code with optional syntax highlighting and copy controls. A synchronous highlight is already in the server HTML. With an asynchronous highlighter the first paint is the escaped plain-code fallback, and when highlighting resolves, the block keeps the same layout metrics.
 
 CodeBlock imports no highlighter of its own, so a consumer bundle carries only the grammars it chooses. A block highlights with its `highlighter` prop, else with the highlighter an ancestor publishes through `setCodeHighlighterContext`, and renders plain code with neither. Build a highlighter with `shikiHighlighter` over the grammars your application renders, or use `fullShikiHighlighter` for every grammar Shiki ships.
 
@@ -19,6 +19,20 @@ const message = greet('world');`;
 <CodeBlock {code} />
 ```
 
+## Highlighting on the server
+
+A `highlighter` that returns a string runs during server rendering, so a page that is never hydrated still shows highlighted code, with its line numbers and notes. A highlighter that returns a promise, such as `shikiHighlighter`, cannot finish inside a render: the server HTML holds plain code and the browser highlights it after mount. The server still calls it once, to find that out.
+
+`highlightedHtml` takes HTML highlighted ahead of time, such as by Shiki at build time, and wins over `highlighter`. It is **trusted and not sanitized**: the string is inserted as it is, so pass only what your own highlighter produced.
+
+```svelte
+<CodeBlock {code} language="typescript" highlightedHtml={data.highlightedHtml} lineNumbers />
+```
+
+`surface="theme"` gives the whole block, label and copy button included, the highlighter's own background and text color, so a dark theme such as Night Owl stays dark on a light page. It reads the colors from the inline style of the highlighted `<pre>`; plain code keeps the default surface.
+
+The copy button is in the server HTML too, and does nothing until the page hydrates.
+
 ## Line numbers and notes
 
 `lineNumbers` numbers each line in a gutter on the left. The numbers are generated content: a selection copies the code without them, and they are kept out of the accessibility tree. A wrapped line (`wrap`) is numbered once, and the gutter is as wide as the last number.
@@ -34,7 +48,7 @@ const message = greet('world');`;
 />
 ```
 
-Plain code is split into lines by the block itself. Highlighted code is decorated after it renders, which needs a highlighter that wraps each line in an element with the class `line`, as Shiki does; a highlighter that returns a single `<code>` element cannot be numbered, so the block shows the plain, numbered rendering instead.
+Plain code is split into lines by the block itself. Highlighted code is marked in its HTML, on the server and in the browser alike, which needs a highlighter that wraps each line in an element with the class `line`, as Shiki does; a highlighter that returns a single `<code>` element cannot be numbered, so the block shows the plain, numbered rendering instead.
 
 ## Scrolling and wrapping
 

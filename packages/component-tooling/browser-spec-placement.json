@@ -49,6 +49,7 @@
     "code-block-breaks.playwright.ts": "code-block",
     "code-block-highlight-layout.playwright.ts": "core",
     "code-block-rail.playwright.ts": "code-block",
+    "code-block-server-highlighting.playwright.ts": "code-block",
     "collapsible-flat-bleed.playwright.ts": "collapsible",
     "color-picker-rails-and-formats.playwright.ts": "color-picker",
     "color-token-completeness.playwright.ts": "core",

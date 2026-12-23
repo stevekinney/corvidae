@@ -826,11 +826,14 @@ describe('CodeBlock — static structure', () => {
       new URL('../../../../code-block/src/components/code-block/code-block.css', import.meta.url),
     ).text();
     // A single-theme span is matched on its inline `color:`; a dual-theme span reassigns `--shiki-light`.
+    // The lifts belong to Cinder's own surface: `surface="theme"` keeps the theme's colors.
+    const scope =
+      '.cinder-code-block:where(:not(.cinder-code-block--surface-theme))\n    :where(pre.shiki)\n    ';
     expect(css).toContain(
-      ".cinder-code-block :where(pre.shiki) span[style*='color:#E36209' i] {\n    color: var(--cinder-status-warning-text) !important;",
+      `${scope}span[style*='color:#E36209' i] {\n    color: var(--cinder-status-warning-text) !important;`,
     );
     expect(css).toContain(
-      ".cinder-code-block :where(pre.shiki) span[style*='--shiki-light:#E36209' i] {\n    --shiki-light: var(--cinder-status-warning-text) !important;",
+      `${scope}span[style*='--shiki-light:#E36209' i] {\n    --shiki-light: var(--cinder-status-warning-text) !important;`,
     );
   });
 

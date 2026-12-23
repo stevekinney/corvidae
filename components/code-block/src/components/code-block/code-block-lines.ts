@@ -2,14 +2,13 @@
  * Line numbers and notes for highlighted code.
  *
  * A highlighter hands CodeBlock one HTML string, so the block cannot number its lines while it
- * renders them. After the string is in the document this module finds the line elements the
+ * renders them. `markCodeLines` rewrites the string itself: it finds the line elements the
  * highlighter drew (Shiki wraps each line in `<span class="line">`), marks them as CodeBlock lines
- * so one stylesheet numbers plain and highlighted code alike, and inserts each note after its line.
+ * so one stylesheet numbers plain and highlighted code alike, and writes each note after its line.
+ * It reads no DOM, so the server and the browser draw the same HTML with the same function.
  */
 import type { Attachment } from 'svelte/attachments';
 import type { CodeBlockAnnotation, CodeBlockAnnotationTone } from './code-block.types.ts';
-
-const svgNamespace = 'http://www.w3.org/2000/svg';
 
 /** The icon paths for each tone: a triangle for a problem, a circled letter for information. */
 const glyphs: Record<CodeBlockAnnotationTone, readonly string[]> = {
@@ -357,72 +356,160 @@ export function annotationToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__annotation--${tone}`;
 }
 
-function buildAnnotation(annotation: CodeBlockAnnotation): HTMLElement {
-  const tone = annotation.tone ?? 'danger';
+const escapedCharacters: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+const escapeText = (text: string): string =>
+  text.replaceAll(/[&<>"']/g, (character) => escapedCharacters[character] ?? character);
+
+/** The note's markup. A message is text, and a tone outside the three is drawn as `danger`. */
+function annotationMarkup(annotation: CodeBlockAnnotation): string {
+  const tone = toneOf(annotation);
+  const paths = glyphs[tone].map((data) => `<path d="${data}"></path>`).join('');
   // A `<small>` and not a `<span>`: the stylesheet that keeps Shiki's own span backgrounds and
   // colors off the code (and swaps token colors in dark mode) targets every span in the block.
-  const note = document.createElement('small');
-  note.className = `cinder-code-block__annotation ${annotationToneClass(tone)}`;
-  note.setAttribute('role', 'note');
-  const icon = document.createElementNS(svgNamespace, 'svg');
-  for (const [name, value] of Object.entries({
-    width: '14',
-    height: '14',
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '2',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  })) {
-    icon.setAttribute(name, value);
+  return (
+    `<small class="cinder-code-block__annotation ${annotationToneClass(tone)}" role="note">` +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+    `stroke-linejoin="round" aria-hidden="true">${paths}</svg>` +
+    `${escapeText(String(annotation.message))}</small>`
+  );
+}
+
+function toneOf(annotation: CodeBlockAnnotation): CodeBlockAnnotationTone {
+  const tone = annotation.tone ?? 'danger';
+  return Object.hasOwn(glyphs, tone) ? tone : 'danger';
+}
+
+/** A tag (with its quoted attribute values, which may hold `>`) or a comment. */
+const markupPattern = /<!--[\s\S]*?-->|<(\/?)([A-Za-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+
+const attributePattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+
+const voidElements = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'wbr']);
+
+/** One line element of highlighted HTML: its opening tag, and where its closing tag ends. */
+interface LineElement {
+  readonly start: number;
+  readonly openEnd: number;
+  end: number;
+}
+
+function hasClass(attributes: string, name: string): boolean {
+  for (const match of attributes.matchAll(attributePattern)) {
+    if (match[1]?.toLowerCase() !== 'class') continue;
+    return (match[2] ?? match[3] ?? match[4] ?? '').split(/\s+/).includes(name);
   }
-  for (const data of glyphs[tone]) {
-    const path = document.createElementNS(svgNamespace, 'path');
-    path.setAttribute('d', data);
-    icon.append(path);
+  return false;
+}
+
+/** The elements with the class `line` that are children of a `<code>` element, in order. */
+function findLines(html: string): LineElement[] {
+  const lines: LineElement[] = [];
+  const open: { name: string; line?: LineElement }[] = [];
+  for (const match of html.matchAll(markupPattern)) {
+    const [tag, slash, rawName, attributes = ''] = match;
+    if (rawName === undefined) continue;
+    const name = rawName.toLowerCase();
+    const end = match.index + tag.length;
+    if (slash === '/') {
+      const position = open.findLastIndex((element) => element.name === name);
+      if (position === -1) continue;
+      for (const element of open.splice(position)) if (element.line) element.line.end = end;
+      continue;
+    }
+    if (voidElements.has(name) || attributes.trimEnd().endsWith('/')) continue;
+    const line =
+      open.at(-1)?.name === 'code' && hasClass(attributes, 'line')
+        ? { start: match.index, openEnd: end, end: html.length }
+        : undefined;
+    if (line) lines.push(line);
+    open.push(line ? { name, line } : { name });
   }
-  note.append(icon, annotation.message);
-  return note;
+  return lines;
+}
+
+/** `tag` with `classes` added to its class attribute. */
+function addClasses(tag: string, classes: readonly string[]): string {
+  return tag.replace(
+    /(\sclass\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i,
+    (_match, lead: string, double?: string, single?: string, bare?: string) =>
+      `${lead}"${[double ?? single ?? bare ?? '', ...classes].join(' ')}"`,
+  );
 }
 
 /**
- * An attachment that prepares the lines of highlighted code and draws `annotations` under theirs.
+ * Highlighted `html` with its lines marked as CodeBlock lines and each of `annotations` written after
+ * its line, or `null` when the highlighter drew no line elements (one `<code>` element, say), which
+ * leaves nothing to number.
  *
- * `onLines` is told whether the highlighter drew line elements at all. A highlighter that does
- * not, such as one that returns a single `<code>` element, cannot be numbered, and the block
- * falls back to its plain rendering, which can.
+ * Shiki draws an empty line after a trailing newline. `code` says it has one, and that line stays
+ * unmarked, so highlighted code numbers the same lines plain code does.
  */
-export function decorateHighlightedLines(
+export function markCodeLines(
+  html: string,
+  code: string,
   annotations: readonly CodeBlockAnnotation[] | undefined,
-  onLines: (found: boolean) => void,
-): Attachment<HTMLElement> {
-  return (container) => {
-    const lines = [...container.querySelectorAll<HTMLElement>('pre code > .line, code > .line')];
-    onLines(lines.length > 0);
-    const marked: [HTMLElement, string][] = [];
-    const inserted: HTMLElement[] = [];
-    for (const line of lines) line.classList.add('cinder-code-block__line');
-    for (const annotation of annotations ?? []) {
-      const line = lines[Math.trunc(annotation.line) - 1];
-      if (!line) continue;
-      const toneClass = lineToneClass(annotation.tone ?? 'danger');
-      line.classList.add(toneClass);
-      marked.push([line, toneClass]);
-      // Notes for one line keep the order they were given in.
-      let anchor: Element = line;
-      while (anchor.nextElementSibling?.classList.contains('cinder-code-block__annotation')) {
-        anchor = anchor.nextElementSibling;
-      }
-      const note = buildAnnotation(annotation);
-      anchor.after(note);
-      inserted.push(note);
-    }
-    return () => {
-      for (const note of inserted) note.remove();
-      for (const [line, toneClass] of marked) line.classList.remove(toneClass);
-      for (const line of lines) line.classList.remove('cinder-code-block__line');
-    };
+): string | null {
+  const lines = findLines(html);
+  if (lines.length === 0) return null;
+  const last = lines.at(-1);
+  if (
+    code.endsWith('\n') &&
+    lines.length === code.split('\n').length &&
+    last !== undefined &&
+    /^<[^>]*><\/[^>]*>$/.test(html.slice(last.start, last.end))
+  ) {
+    lines.pop();
+  }
+
+  const notes = lines.map((): CodeBlockAnnotation[] => []);
+  for (const annotation of annotations ?? [])
+    notes[Math.trunc(annotation.line) - 1]?.push(annotation);
+
+  let marked = '';
+  let copied = 0;
+  for (const [index, line] of lines.entries()) {
+    const own = notes[index] ?? [];
+    const classes = new Set([
+      'cinder-code-block__line',
+      ...own.map((annotation) => lineToneClass(toneOf(annotation))),
+    ]);
+    marked += html.slice(copied, line.start);
+    marked += addClasses(html.slice(line.start, line.openEnd), [...classes]);
+    marked += html.slice(line.openEnd, line.end);
+    marked += own.map(annotationMarkup).join('');
+    copied = line.end;
+  }
+  return marked + html.slice(copied);
+}
+
+/**
+ * The background and text color a highlighter painted its `<pre>` with, as CSS values: Shiki writes
+ * one pair inline, or a light and a dark pair as custom properties. `null` when it painted neither.
+ */
+export function readThemeColors(html: string): { background: string; text: string } | null {
+  const attributes = /<pre\b((?:"[^"]*"|'[^']*'|[^'">])*)>/i.exec(html)?.[1] ?? '';
+  const style = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attributes);
+  const declarations = new Map(
+    (style?.[1] ?? style?.[2] ?? '').split(';').map((declaration) => {
+      const colon = declaration.indexOf(':');
+      return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()] as const;
+    }),
+  );
+  const pair = (light: string, dark: string): string | undefined => {
+    const first = declarations.get(light);
+    const second = declarations.get(dark);
+    return first && second ? `light-dark(${first}, ${second})` : undefined;
   };
+  const background =
+    pair('--shiki-light-bg', '--shiki-dark-bg') || declarations.get('background-color');
+  const text = pair('--shiki-light', '--shiki-dark') || declarations.get('color');
+  return background && text ? { background, text } : null;
 }
