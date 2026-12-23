@@ -32,7 +32,7 @@ function registrationWith(field: Field, value: string) {
   return request;
 }
 
-function codesOf(field: Field, value: string) {
+function codesOf(field: Field, value: string): string[] {
   const result = parseWorkerRegistrationRequest(registrationWith(field, value));
   return result.ok ? [] : result.issues.map((issue) => issue.code);
 }
