@@ -68,6 +68,17 @@
     );
   }
 
+  /** One update that reverses the rows and takes Drain off both Workers named alike. */
+  function reorderAndChange() {
+    workers = workers
+      .map((worker) =>
+        worker.name === 'Reports worker'
+          ? { ...worker, actions: [{ id: 'forget', label: 'Forget' }] }
+          : worker,
+      )
+      .toReversed();
+  }
+
   /** What a live update does: one Worker's actions change under the person looking at them. */
   function changeActions() {
     workers = workers.map((worker) =>
@@ -79,28 +90,6 @@
 </script>
 
 <Container maxWidth="narrow" padded={false}>
-  <Button variant="secondary" size="sm" onclick={() => (workers = workers.toReversed())}>
-    Reorder
-  </Button>
-  <Button variant="secondary" size="sm" onclick={changeActions}>Change actions</Button>
-  <Button
-    variant="secondary"
-    size="sm"
-    onclick={() => {
-      workers = workers.toReversed();
-      changeActions();
-    }}
-  >
-    Reorder and change
-  </Button>
-  <Button variant="secondary" size="sm" onclick={swapActions}>Swap actions</Button>
-  <Button
-    variant="secondary"
-    size="sm"
-    onclick={() => (workers = workers.filter((worker) => worker.id !== 'wrk-91cc'))}
-  >
-    Remove worker
-  </Button>
   <WorkerList
     label="Workers"
     {workers}
@@ -128,6 +117,20 @@
     </Button>
   {/if}
   <output class="events" data-testid="events">{events.join('; ')}</output>
+  <!-- The live updates the browser specs stage, below the list so a capture shows the Workers. -->
+  <Button variant="secondary" size="sm" onclick={() => (workers = workers.toReversed())}>
+    Reorder
+  </Button>
+  <Button variant="secondary" size="sm" onclick={changeActions}>Change actions</Button>
+  <Button variant="secondary" size="sm" onclick={reorderAndChange}>Reorder and change</Button>
+  <Button variant="secondary" size="sm" onclick={swapActions}>Swap actions</Button>
+  <Button
+    variant="secondary"
+    size="sm"
+    onclick={() => (workers = workers.filter((worker) => worker.id !== 'wrk-91cc'))}
+  >
+    Remove worker
+  </Button>
 </Container>
 
 <style>

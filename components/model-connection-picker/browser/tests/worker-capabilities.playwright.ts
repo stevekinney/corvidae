@@ -65,9 +65,9 @@ test('worker capabilities keep a button on its Worker across a reorder', async (
 });
 
 test('worker capabilities keep focus on a button that changes places', async ({ page }) => {
-  await open(page, 'worker-capabilities-installed');
   // A reversal leaves at most one row where it was, so one of these two is moved.
   for (const id of ['wrk-7f3a', 'wrk-91cc']) {
+    await open(page, 'worker-capabilities-installed');
     const drain = page.getByRole('button', { name: `Drain, Reports worker, ${id}` });
     await drain.focus();
     await page.getByRole('button', { name: 'Reorder', exact: true }).dispatchEvent('click');
@@ -102,9 +102,9 @@ test('worker capabilities show every identifier inside the list at 320px', async
 });
 
 test('worker capabilities keep focus when two buttons of a row swap places', async ({ page }) => {
-  await open(page, 'worker-capabilities-installed');
-  // Both are held in turn, because a swap moves only one of the two.
+  // Each is held from the same start, because a swap moves only one of the two.
   for (const name of ['Drain, Indexing worker, wrk-drain', 'Resume, Indexing worker, wrk-drain']) {
+    await open(page, 'worker-capabilities-installed');
     const button = page.getByRole('button', { name });
     await button.focus();
     await page.getByRole('button', { name: 'Swap actions' }).dispatchEvent('click');
@@ -116,13 +116,15 @@ test('worker capabilities keep focus when two buttons of a row swap places', asy
 test('worker capabilities keep focus in the row when it moves and loses the button', async ({
   page,
 }) => {
-  await open(page, 'worker-capabilities-installed');
-  await page.getByRole('button', { name: 'Drain, Reports worker, wrk-91cc' }).focus();
-  await page.getByRole('button', { name: 'Reorder and change' }).dispatchEvent('click');
+  for (const id of ['wrk-7f3a', 'wrk-91cc']) {
+    await open(page, 'worker-capabilities-installed');
+    await page.getByRole('button', { name: `Drain, Reports worker, ${id}` }).focus();
+    await page.getByRole('button', { name: 'Reorder and change' }).dispatchEvent('click');
 
-  await expect(page.locator('[data-worker="wrk-91cc"]')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('events')).toHaveText('');
+    await expect(page.locator(`[data-worker="${id}"]`)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('events')).toHaveText('');
+  }
 });
 
 test('worker capabilities never turn a focused button into another action', async ({ page }) => {
