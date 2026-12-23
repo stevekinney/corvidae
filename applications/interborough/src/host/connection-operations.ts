@@ -250,12 +250,19 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
       behavior: behavior.read,
       destructive: false,
       inputSchema: z.strictObject({ connectionId }),
-      outputSchema: z.strictObject({ grants: z.array(grantSummary) }),
+      outputSchema: z.strictObject({
+        grants: z.array(grantSummary),
+        revision: z
+          .int()
+          .nonnegative()
+          .describe('What a new grant names as `expectedRevision`: the record as read here.'),
+      }),
       invoke: ({ input, principal }) =>
         reading(principal, async (actor) => {
-          const grants = await host().access.listGrants(actor, input.connectionId);
+          const { grants, revision } = await host().access.listGrants(actor, input.connectionId);
           return {
             grants: grants.map((grant) => ({ ...grant, permissions: [...grant.permissions] })),
+            revision,
           };
         }),
     }),
@@ -270,7 +277,7 @@ export function connectionOperations(host: () => ConnectionOperationsHost) {
         grantee,
         permissions,
         expiresAt: z.int().nonnegative().nullable().default(null),
-        expectedRevision: z.int().positive().nullable().default(null),
+        expectedRevision: z.int().nonnegative().nullable().default(null),
       }),
       outputSchema: grantSummary,
       invoke: ({ input, principal }) =>

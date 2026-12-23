@@ -563,7 +563,8 @@ describe('use at dispatch', () => {
       await home.access.createGrant(
         home.directory.get('carol')!,
         home.plan,
-        { grantee: 'team:bob', permissions: ['use'], expiresAt: null, expectedRevision: null },
+        // As carol would name it, having read the record her sign-in left.
+        { grantee: 'team:bob', permissions: ['use'], expiresAt: null, expectedRevision: 2 },
         async () => true,
       );
       home.directory.delete('carol');
@@ -683,23 +684,34 @@ describe('use at dispatch', () => {
 
 describe('the record', () => {
   const alice = async (home: Awaited<ReturnType<typeof workspace>>) => home.directory.get('alice')!;
-  const make = (
+  const read = async (home: Awaited<ReturnType<typeof workspace>>) =>
+    home.access.listGrants(await alice(home), home.plan);
+  /** A share of Alice's, naming what she has just read unless the test says what she had. */
+  const make = async (
     home: Awaited<ReturnType<typeof workspace>>,
     grantee: string,
-    expectedRevision: number | null = null,
+    expectedRevision?: number,
     current: () => Promise<boolean> = async () => true,
   ) =>
     home.access.createGrant(
       home.directory.get('alice')!,
       home.plan,
-      { grantee: `team:${grantee}`, permissions: ['use'], expiresAt: null, expectedRevision },
+      {
+        grantee: `team:${grantee}`,
+        permissions: ['use'],
+        expiresAt: null,
+        expectedRevision: expectedRevision ?? (await read(home)).revision,
+      },
       current,
     );
 
-  test('two grants made at once are both kept', async () => {
+  test('of two grants made from one reading, the second is made after reading again', async () => {
     const home = await workspace();
-    await Promise.all([make(home, 'bob'), make(home, 'carol')]);
-    expect(await home.access.listGrants(await alice(home), home.plan)).toHaveLength(2);
+    const made = await Promise.allSettled([make(home, 'bob', 0), make(home, 'carol', 0)]);
+    expect(made.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    const { grants } = await read(home);
+    await make(home, grants[0]!.grantee === 'team:bob' ? 'carol' : 'bob');
+    expect((await read(home)).grants).toHaveLength(2);
   });
 
   test('writes the grant as it was asked for, whatever the caller does with its input', async () => {
@@ -754,7 +766,7 @@ describe('the record', () => {
       home.fault.write = step;
       await rejectionOf(make(home, 'bob'));
       await make(home, 'bob');
-      expect(await home.access.listGrants(await alice(home), home.plan)).toHaveLength(1);
+      expect((await read(home)).grants).toHaveLength(1);
 
       home.fault.write = step;
       await rejectionOf(
@@ -776,9 +788,9 @@ describe('the record', () => {
     const home = await workspace();
     await make(home, 'bob');
     await home.access.end(home.directory.get('alice'), home.plan);
-    expect(await rejectionOf(make(home, 'carol'))).toMatchObject({ code: 'unknown' });
+    expect(await rejectionOf(make(home, 'carol', 1))).toMatchObject({ code: 'unknown' });
     await home.access.claim(home.plan, 'team:alice');
-    expect(await home.access.listGrants(await alice(home), home.plan)).toEqual([]);
+    expect((await read(home)).grants).toEqual([]);
   });
 
   test('a grant names a current person other than the holder', async () => {
@@ -792,7 +804,7 @@ describe('the record', () => {
   test('a session that changes during a grant writes nothing', async () => {
     const home = await workspace();
     home.fault.writes = 0;
-    expect(await rejectionOf(make(home, 'bob', null, async () => false))).toMatchObject({
+    expect(await rejectionOf(make(home, 'bob', 0, async () => false))).toMatchObject({
       code: 'identity-changed',
     });
     expect(home.fault.writes).toBe(0);

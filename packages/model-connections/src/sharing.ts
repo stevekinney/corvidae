@@ -227,8 +227,20 @@ function withOwnership(
   ].toSorted((left, right) => (left.connectionId < right.connectionId ? -1 : 1));
 }
 
+/**
+ * The record's grants cut to `grants`. Taking any away moves the sequence on, so nothing read
+ * before the removal can name the record it left.
+ */
+const keeping = (sharing: ConnectionSharing, grants: ConnectionSharing['grants']) => ({
+  grants,
+  sequence: grants.length === sharing.grants.length ? sharing.sequence : sharing.sequence + 1,
+});
+
 const withoutGrantsOf = (sharing: ConnectionSharing, connectionId: string) =>
-  sharing.grants.filter((grant) => grant.connectionId !== connectionId);
+  keeping(
+    sharing,
+    sharing.grants.filter((grant) => grant.connectionId !== connectionId),
+  );
 
 /**
  * The record after `owner` signed the connection in. The same owner signing in again to a
@@ -245,7 +257,7 @@ export function claimConnection(
   return {
     ...sharing,
     owners: withOwnership(sharing, { connectionId, owner, ended: false }),
-    grants: kept ? sharing.grants : withoutGrantsOf(sharing, connectionId),
+    ...(kept ? {} : withoutGrantsOf(sharing, connectionId)),
   };
 }
 
@@ -262,7 +274,7 @@ export function endConnection(
       owner: ownershipOf(sharing, connectionId)?.owner ?? owner,
       ended: true,
     }),
-    grants: withoutGrantsOf(sharing, connectionId),
+    ...withoutGrantsOf(sharing, connectionId),
   };
 }
 
@@ -274,7 +286,10 @@ export type GrantRequest = {
   readonly grantee: string;
   readonly permissions: readonly ConnectionPermission[];
   readonly expiresAt: number | null;
-  /** The revision the grant has now, or `null` to create one. */
+  /**
+   * What the owner last read: the revision the grant has now, or, to create one, the record's
+   * `sequence`. `null` reads as `0`, a record that has never held a grant.
+   */
   readonly expectedRevision: number | null;
 };
 
@@ -291,7 +306,9 @@ export type PutGrantResult =
 /**
  * Creates or replaces the grantee's grant. Asking again for what the record already says succeeds
  * without a change, so a write whose answer was lost is safe to repeat. Otherwise
- * `expectedRevision` must name the grant held now, so a stale replacement cannot undo a revocation.
+ * `expectedRevision` must name the grant held now, so a stale replacement cannot undo a revocation,
+ * and a creation must name the record's `sequence`, which the grant it once made has moved past, so
+ * a creation repeated after a revocation gives nothing back.
  */
 export function putGrant(sharing: ConnectionSharing, request: GrantRequest): PutGrantResult {
   const { connectionId, workspace, owner, grantee, expiresAt, expectedRevision } = request;
@@ -309,7 +326,8 @@ export function putGrant(sharing: ConnectionSharing, request: GrantRequest): Put
     held.permissions.join() === permissions.join()
   )
     return { ok: true, sharing, grant: held, changed: false };
-  if ((held?.revision ?? null) !== expectedRevision) return { ok: false, reason: 'conflict' };
+  const read = held === undefined ? (expectedRevision ?? 0) : expectedRevision;
+  if (read !== (held?.revision ?? sharing.sequence)) return { ok: false, reason: 'conflict' };
   if (held === undefined && sharing.grants.length >= MAXIMUM_ENTRIES)
     return { ok: false, reason: 'limit' };
   const sequence = sharing.sequence + 1;
@@ -349,7 +367,9 @@ export function removeGrant(
   const grants = sharing.grants.filter(
     (grant) => grant.connectionId !== connectionId || grant.grantee !== grantee,
   );
-  return grants.length === sharing.grants.length ? sharing : { ...sharing, grants };
+  return grants.length === sharing.grants.length
+    ? sharing
+    : { ...sharing, ...keeping(sharing, grants) };
 }
 
 /** The grant that applies to `grantee` at `now`: same connection, workspace and current owner. */

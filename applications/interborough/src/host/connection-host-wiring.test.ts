@@ -77,11 +77,17 @@ describe('a workspace with members', () => {
     expect(responses()).toBe(3);
 
     // A disconnect ends the grants, and signing in again revives none.
-    await operation('admin', 'grants.create', { ...toBob, permissions: ['use'] });
+    const read = await operation('admin', 'grants.list', { connectionId });
+    const shared = await operation('admin', 'grants.create', {
+      ...toBob,
+      permissions: ['use'],
+      expectedRevision: (read.result as { revision: number }).revision,
+    });
+    expect(shared.fault, shared.text).toBeUndefined();
     expect(await call('admin', 'DELETE', '/host/chatgpt')).toMatchObject({ status: 200 });
     await signIn('admin');
     const remaining = await operation('admin', 'grants.list', { connectionId });
-    expect(remaining.result).toEqual({ grants: [] });
+    expect(remaining.result).toMatchObject({ grants: [] });
     await run('bob');
     expect(responses()).toBe(3);
 
@@ -89,6 +95,45 @@ describe('a workspace with members', () => {
     workspace.directory.delete('admin');
     const disconnected = await operation('other-admin', 'disconnect', { connectionId });
     expect(disconnected.result).toEqual({ disconnected: true });
+  });
+
+  test('a share asked again after its owner removed it gives nothing back', async () => {
+    const workspace = await sharedWorkspace();
+    const { operation, run, responses, signIn } = workspace;
+    await signIn('admin');
+    const listed = (await operation('admin', 'list')).result as {
+      connections: Array<{ id: string; kind: string }>;
+    };
+    const connectionId = listed.connections.find((entry) => entry.kind === 'plan')!.id;
+    const read = async () =>
+      (await operation('admin', 'grants.list', { connectionId })).result as {
+        grants: unknown[];
+        revision: number;
+      };
+    const share = {
+      connectionId,
+      grantee: 'team:bob',
+      permissions: ['use'],
+      expectedRevision: (await read()).revision,
+    };
+
+    expect((await operation('admin', 'grants.create', share)).fault).toBeUndefined();
+    await operation('admin', 'grants.revoke', { connectionId, grantee: 'team:bob' });
+    // The same request again, as after a lost answer.
+    const repeated = await operation('admin', 'grants.create', share);
+    expect(repeated.fault, repeated.text).toBe('Conflict');
+    expect((await read()).grants).toEqual([]);
+    await run('bob');
+    expect(responses()).toBe(0);
+
+    // A share made on purpose names what its owner read since.
+    const anew = await operation('admin', 'grants.create', {
+      ...share,
+      expectedRevision: (await read()).revision,
+    });
+    expect(anew.fault, anew.text).toBeUndefined();
+    await run('bob');
+    expect(responses()).toBe(1);
   });
 
   test('a shared key is removed under its remover’s identity, and never removed then refused', async () => {

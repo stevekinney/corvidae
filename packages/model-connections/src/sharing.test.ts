@@ -32,8 +32,12 @@ const request = (grantee: string, over: Partial<GrantRequest> = {}): GrantReques
   ...over,
 });
 
+/** Writes a grant as an owner who has just read the record. */
 function put(sharing: ConnectionSharing, wanted: GrantRequest): ConnectionSharing {
-  const result = putGrant(sharing, wanted);
+  const result = putGrant(sharing, {
+    ...wanted,
+    expectedRevision: wanted.expectedRevision ?? sharing.sequence,
+  });
   if (!result.ok) throw new Error(result.reason);
   return result.sharing;
 }
@@ -112,8 +116,15 @@ describe('grants', () => {
     expect(
       putGrant(revoked, request('bob', { permissions: ['use'], expectedRevision: 1 })),
     ).toEqual({ ok: false, reason: 'conflict' });
+    // Nor does the creation asked again, whether it named the empty record or nothing.
+    for (const expectedRevision of [null, 0]) {
+      expect(putGrant(revoked, request('bob', { expectedRevision }))).toEqual({
+        ok: false,
+        reason: 'conflict',
+      });
+    }
     // A grant made after the revocation does not repeat its revision.
-    expect(put(revoked, request('bob')).grants[0]?.revision).toBe(3);
+    expect(put(revoked, request('bob')).grants[0]?.revision).toBe(4);
     expect(removeGrant(revoked, CONNECTION, 'bob')).toBe(revoked);
   });
 
@@ -139,7 +150,14 @@ describe('grants', () => {
     expect(putGrant(ended, request('bob'))).toEqual({ ok: false, reason: 'ended' });
     const claimed = claimConnection(ended, CONNECTION, 'alice');
     expect(claimed.grants).toEqual([]);
-    expect(putGrant(claimed, request('bob'))).toMatchObject({ ok: true });
+    // A replacement named before the disconnect gives nothing back either.
+    expect(putGrant(claimed, request('bob', { expectedRevision: two().sequence }))).toEqual({
+      ok: false,
+      reason: 'conflict',
+    });
+    expect(putGrant(claimed, request('bob', { expectedRevision: claimed.sequence }))).toMatchObject(
+      { ok: true },
+    );
     // Ending a connection nobody recorded still leaves the mark.
     expect(endConnection(EMPTY_CONNECTION_SHARING, CONNECTION, 'alice').owners).toEqual([
       { connectionId: CONNECTION, owner: 'alice', ended: true },
@@ -164,7 +182,8 @@ describe('grants', () => {
   test('a full record takes no more', () => {
     let sharing: ConnectionSharing = EMPTY_CONNECTION_SHARING;
     for (let index = 0; index < 256; index += 1) sharing = put(sharing, request(`member-${index}`));
-    expect(putGrant(sharing, request('one-more'))).toEqual({ ok: false, reason: 'limit' });
+    const oneMore = request('one-more', { expectedRevision: sharing.sequence });
+    expect(putGrant(sharing, oneMore)).toEqual({ ok: false, reason: 'limit' });
     expect(parseConnectionSharing(sharing, WORKSPACE).ok).toBe(true);
   });
 });

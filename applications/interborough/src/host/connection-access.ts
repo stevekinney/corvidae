@@ -374,11 +374,11 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
     async listGrants(
       actor: WorkspaceMembership,
       connectionId: string,
-    ): Promise<readonly GrantSummary[]> {
+    ): Promise<{ readonly grants: readonly GrantSummary[]; readonly revision: number }> {
       person(actor);
       const { sharing } = await load();
       await allowed(sharing, actor, connectionId, 'grant.list');
-      return sharing.grants
+      const grants = sharing.grants
         .filter((grant) => grant.connectionId === connectionId && grant.owner === actor.owner)
         .map(({ grantee, permissions, expiresAt, revision }) => ({
           grantee,
@@ -386,6 +386,7 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
           expiresAt,
           revision,
         }));
+      return { grants, revision: sharing.sequence };
     },
     /**
      * Creates or replaces a grant. `current` answers whether the caller is still the person who
