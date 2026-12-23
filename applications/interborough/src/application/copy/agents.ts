@@ -339,7 +339,6 @@ export const AGENT_EDITOR_COPY = {
   /** The helper under Description (row 41f). */
   descriptionDescription: 'Shown in the agent list and when picking an agent.',
   modelLabel: 'Model',
-  modelDescription: 'The models this installation offers.',
   modelPlaceholder: 'Choose a model',
   /**
    * The model field's words (`agent-editor-model-field.svelte`): models grouped by provider, a

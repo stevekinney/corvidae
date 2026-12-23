@@ -969,7 +969,6 @@
       <Combobox
         id="agent-model"
         label={copy.modelLabel}
-        description={copy.modelDescription}
         options={[]}
         presentation="picker"
         loading

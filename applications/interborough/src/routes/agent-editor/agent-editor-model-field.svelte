@@ -135,7 +135,6 @@
   <Combobox
     id="agent-model"
     label={AGENT_EDITOR_COPY.modelLabel}
-    description={AGENT_EDITOR_COPY.modelDescription}
     placeholder={loadFailed ? newCopy.modelsFailed.placeholder : AGENT_EDITOR_COPY.modelPlaceholder}
     required
     presentation="picker"
