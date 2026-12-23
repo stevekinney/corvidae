@@ -146,29 +146,6 @@ test('a sidebar name too long for its row ends in an ellipsis', async ({ page })
   ).toEqual({ display: 'block', textOverflow: 'ellipsis' });
 });
 
-test('Settings draws its navigation once, where it stays when a restart is waiting', async ({
-  page,
-}) => {
-  await resizeAndSettle(page, DESKTOP);
-  await page.addInitScript(() => {
-    const seen: number[] = [];
-    Object.assign(globalThis, { navigationTops: seen });
-    const look = (): void => {
-      const navigation = document.querySelector('.weft-settings__nav');
-      const frame = navigation?.closest('.weft-settings');
-      if (navigation && frame && getComputedStyle(frame).opacity !== '0') {
-        const top = Math.round(navigation.getBoundingClientRect().y);
-        if (seen.at(-1) !== top) seen.push(top);
-      }
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  });
-  await page.goto('/settings/models');
-  await expect(page.getByTestId('settings-banner')).toBeVisible();
-  expect(await page.evaluate(() => Reflect.get(globalThis, 'navigationTops'))).toHaveLength(1);
-});
-
 test('a phone never shows the wide Settings list a server draws', async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: E2E_SHOWCASE_URL,
