@@ -75,7 +75,7 @@ const ready = true;`;
       lineNumbers
       {annotations}
       copyable
-      highlightedLines={[3]}
+      highlightedLines={[2, 3]}
     />
   </div>
 </div>
@@ -85,7 +85,7 @@ const ready = true;`;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-4);
-    max-inline-size: 36rem;
+    max-inline-size: var(--cinder-content-width-narrow);
     padding: var(--cinder-space-4);
   }
 

@@ -653,15 +653,46 @@
 
   /* ── `surface="theme"` ───────────────────────────────────────────────────
    * The block takes the highlighter's own background and text color (`code-block.svelte` reads them
-   * from the highlighted `<pre>`), in both Cinder themes. Everything drawn on that ground is remapped
-   * here from those two colors, so no Cinder text or tint picked for the page's own surface lands on
+   * from the highlighted `<pre>`), in both Cinder themes. Everything the block draws on that ground
+   * is colored from those two, so no Cinder text or tint picked for the page's own surface lands on
    * it: the label, line numbers and copy icon take a muted mix, and a marked line and its note take a
-   * faint wash of the tone's fill under the theme's text. The doubled class outranks a container's
-   * own code-block tokens. `check-token-contrast-code-block-theme.test.ts` computes these mixes. */
+   * faint wash of the tone's fill under the theme's text. Each element is named here, because a
+   * component's stylesheet redeclares no global token. The doubled class outranks a container's own
+   * code-block tokens. `check-token-contrast-code-block-theme.test.ts` computes these mixes. */
   .cinder-code-block.cinder-code-block--surface-theme {
     --_cinder-code-block-theme-muted: color-mix(
       in srgb,
       var(--_cinder-code-block-theme-text) 75%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-hover: color-mix(
+      in srgb,
+      var(--_cinder-code-block-theme-text) 10%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-pressed: color-mix(
+      in srgb,
+      var(--_cinder-code-block-theme-text) 16%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-highlight: color-mix(
+      in srgb,
+      var(--cinder-accent-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-danger: color-mix(
+      in srgb,
+      var(--cinder-status-danger-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-warning: color-mix(
+      in srgb,
+      var(--cinder-status-warning-solid) 20%,
+      var(--_cinder-code-block-theme-background)
+    );
+    --_cinder-code-block-theme-info: color-mix(
+      in srgb,
+      var(--cinder-status-info-solid) 20%,
       var(--_cinder-code-block-theme-background)
     );
     --cinder-code-block-background: var(--_cinder-code-block-theme-background);
@@ -670,50 +701,89 @@
       var(--_cinder-code-block-theme-text) 20%,
       var(--_cinder-code-block-theme-background)
     );
-    --cinder-text-default: var(--_cinder-code-block-theme-text);
-    --cinder-text-muted: var(--_cinder-code-block-theme-muted);
-    --cinder-surface-hover: color-mix(
-      in srgb,
-      var(--_cinder-code-block-theme-text) 10%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-surface-pressed: color-mix(
-      in srgb,
-      var(--_cinder-code-block-theme-text) 16%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-scrollbar-track: var(--_cinder-code-block-theme-background);
-    --cinder-scrollbar-thumb: color-mix(
-      in srgb,
-      var(--_cinder-code-block-theme-text) 35%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-scrollbar-thumb-hover: var(--_cinder-code-block-theme-muted);
-    --cinder-accent-background: color-mix(
-      in srgb,
-      var(--cinder-accent-solid) 20%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-status-danger-background: color-mix(
-      in srgb,
-      var(--cinder-status-danger-solid) 20%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-status-warning-background: color-mix(
-      in srgb,
-      var(--cinder-status-warning-solid) 20%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-status-info-background: color-mix(
-      in srgb,
-      var(--cinder-status-info-solid) 20%,
-      var(--_cinder-code-block-theme-background)
-    );
-    --cinder-status-danger-text: var(--_cinder-code-block-theme-text);
-    --cinder-status-warning-text: var(--_cinder-code-block-theme-text);
-    --cinder-status-info-text: var(--_cinder-code-block-theme-text);
-    /* The copy button's "copied" mark. */
-    --cinder-status-success-text: var(--_cinder-code-block-theme-text);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme :where(.cinder-code-block__pre, pre.shiki),
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__meta > span,
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__annotation {
+    color: var(--_cinder-code-block-theme-text);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__meta
+    > span:where(.cinder-code-block__language, .cinder-code-block__status) {
+    color: var(--_cinder-code-block-theme-muted);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__line::before {
+    color: var(--_cinder-code-block-theme-muted);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__line:where(
+      .cinder-code-block__line--danger,
+      .cinder-code-block__line--warning,
+      .cinder-code-block__line--info
+    )::before {
+    color: var(--_cinder-code-block-theme-text);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__meta .cinder-copy-button {
+    color: var(--_cinder-code-block-theme-muted);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__meta
+    .cinder-copy-button[data-cinder-copied] {
+    color: var(--_cinder-code-block-theme-text);
+  }
+
+  @media (hover: hover) {
+    .cinder-code-block.cinder-code-block--surface-theme
+      .cinder-code-block__meta
+      .cinder-copy-button:hover {
+      background: var(--_cinder-code-block-theme-hover);
+      color: var(--_cinder-code-block-theme-text);
+    }
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__meta
+    .cinder-copy-button:active:not(:disabled) {
+    background: var(--_cinder-code-block-theme-pressed);
+  }
+
+  /* The highlighter's line spans are cleared with `!important` above, so a tint needs it too. A
+   * toned line comes after a highlighted one, so it keeps its tone. */
+  .cinder-code-block.cinder-code-block--surface-theme .cinder-code-block__line--highlighted {
+    background: var(--_cinder-code-block-theme-highlight) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    :is(.cinder-code-block__line--danger, .cinder-code-block__annotation--danger) {
+    background: var(--_cinder-code-block-theme-danger) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    :is(.cinder-code-block__line--warning, .cinder-code-block__annotation--warning) {
+    background: var(--_cinder-code-block-theme-warning) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    :is(.cinder-code-block__line--info, .cinder-code-block__annotation--info) {
+    background: var(--_cinder-code-block-theme-info) !important;
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__viewport::-webkit-scrollbar-track,
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__viewport::-webkit-scrollbar-corner {
+    background: var(--_cinder-code-block-theme-background);
+  }
+
+  .cinder-code-block.cinder-code-block--surface-theme
+    .cinder-code-block__viewport::-webkit-scrollbar-thumb {
+    background: var(--_cinder-code-block-theme-muted);
   }
 
   /* Stable wrapper that anchors {@html highlighted} for Svelte 5 reconciliation —

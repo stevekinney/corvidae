@@ -125,6 +125,17 @@ async function expectFilenameAndHighlightedLines(page: Page): Promise<void> {
   expect(line.lineWidth).toBeGreaterThanOrEqual(line.scrollWidth - 1);
   expect(line.bar).toBe('3px');
   expect(line.background).not.toBe('rgba(0, 0, 0, 0)');
+
+  // A line that is both highlighted and toned keeps its tone's tint.
+  for (const testId of ['theme-highlighter', 'default-highlighted-html']) {
+    const [highlightedOnly, toned] = await page.getByTestId(testId).evaluate((host) => {
+      const marked = [...host.querySelectorAll('.cinder-code-block__line--highlighted')];
+      const plain = marked.find((row) => !/--(danger|warning|info)/.test(row.className));
+      const warned = host.querySelector('.cinder-code-block__line--warning')!;
+      return [plain, warned].map((row) => (row ? getComputedStyle(row).backgroundColor : ''));
+    });
+    expect(toned, testId).not.toBe(highlightedOnly);
+  }
 }
 
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {

@@ -66,14 +66,19 @@ const themeText = '--_cinder-code-block-theme-text';
 const muted = mix(text, share('--_cinder-code-block-theme-muted', themeText), background);
 
 describe('CodeBlock surface="theme" contrast over Night Owl', () => {
-  it('draws Cinder text roles from the two theme colors', () => {
-    for (const declaration of [
+  it('grounds the block on the theme and colors what it draws there from the two colors', () => {
+    expect(rule).toContain(
       '--cinder-code-block-background: var(--_cinder-code-block-theme-background);',
-      `--cinder-text-default: var(${themeText});`,
-      '--cinder-text-muted: var(--_cinder-code-block-theme-muted);',
-      `--cinder-status-success-text: var(${themeText});`,
+    );
+    for (const [element, color] of [
+      ['.cinder-code-block__annotation', themeText],
+      ['.cinder-code-block__line::before', '--_cinder-code-block-theme-muted'],
+      ['.cinder-copy-button', '--_cinder-code-block-theme-muted'],
     ]) {
-      expect(rule).toContain(declaration);
+      const painted = new RegExp(
+        `\\.cinder-code-block--surface-theme[^{}]*${element?.replaceAll('.', '\\.')}[^{}]*\\{\\s*color: var\\(${color}\\);`,
+      );
+      expect(css, element).toMatch(painted);
     }
   });
 
@@ -85,7 +90,7 @@ describe('CodeBlock surface="theme" contrast over Night Owl', () => {
 
   it('the copy icon clears 3 to 1 at rest, on hover and pressed', () => {
     expect(ratio(muted, background), 'at rest').toBeGreaterThanOrEqual(NON_TEXT);
-    for (const wash of ['--cinder-surface-hover', '--cinder-surface-pressed']) {
+    for (const wash of ['--_cinder-code-block-theme-hover', '--_cinder-code-block-theme-pressed']) {
       expect(
         ratio(text, mix(text, share(wash, themeText), background)),
         wash,
@@ -99,7 +104,7 @@ describe('CodeBlock surface="theme" contrast over Night Owl', () => {
       const fill = clampRgb(oklchToLinearSrgb(solid.l, solid.c, solid.h));
       const tint = mix(
         [encodeSrgb(fill[0]), encodeSrgb(fill[1]), encodeSrgb(fill[2])],
-        share('--cinder-accent-background', '--cinder-accent-solid'),
+        share('--_cinder-code-block-theme-highlight', '--cinder-accent-solid'),
         background,
       );
 
@@ -110,12 +115,11 @@ describe('CodeBlock surface="theme" contrast over Night Owl', () => {
   for (const tone of ['danger', 'warning', 'info']) {
     for (const scheme of ['light', 'dark'] as const) {
       it(`a ${tone} note, its line number and its code clear AA on the tint (${scheme})`, () => {
-        expect(rule).toContain(`--cinder-status-${tone}-text: var(${themeText});`);
         const solid = values.readOklchToken(`--cinder-status-${tone}-solid`)[scheme];
         const fill = clampRgb(oklchToLinearSrgb(solid.l, solid.c, solid.h));
         const tint = mix(
           [encodeSrgb(fill[0]), encodeSrgb(fill[1]), encodeSrgb(fill[2])],
-          share(`--cinder-status-${tone}-background`, `--cinder-status-${tone}-solid`),
+          share(`--_cinder-code-block-theme-${tone}`, `--cinder-status-${tone}-solid`),
           background,
         );
 

@@ -91,6 +91,22 @@ describe('markCodeLines over Shiki output', () => {
     }
   });
 
+  test('marks nothing in markup that leaves a line unclosed, and passes over stray tags', () => {
+    for (const broken of [
+      '<pre><code><span class="line">a',
+      '<pre><code><span class="line">a</code></pre>',
+      '<pre><code><span class="line"><span>a</code></pre>',
+    ]) {
+      expect(markCodeLines(broken, 'a', [])).toBeNull();
+    }
+    expect(
+      markCodeLines('<pre><code></em><!-- <span class="line"> --></code></pre>', 'a', []),
+    ).toBeNull();
+    expect(markCodeLines('<pre><code><span class="line">a</span></em></code>', 'a', [])).toContain(
+      'cinder-code-block__line',
+    );
+  });
+
   test('keeps a highlighter line class of its own and finds no lines in bare code', () => {
     const html = '<pre><code><span class="line added">a</span></code></pre>';
 

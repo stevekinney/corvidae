@@ -424,13 +424,15 @@ function findLines(html: string): LineElement[] {
     if (slash === '/') {
       const position = open.findLastIndex((element) => element.name === name);
       if (position === -1) continue;
-      for (const element of open.splice(position)) if (element.line) element.line.end = end;
+      // Only its own closing tag ends a line: one a parent's tag closes is left unended.
+      const closed = open.splice(position)[0];
+      if (closed?.line) closed.line.end = end;
       continue;
     }
     if (voidElements.has(name) || attributes.trimEnd().endsWith('/')) continue;
     const line =
       open.at(-1)?.name === 'code' && hasClass(attributes, 'line')
-        ? { start: match.index, openEnd: end, end: html.length }
+        ? { start: match.index, openEnd: end, end: -1 }
         : undefined;
     if (line) lines.push(line);
     open.push(line ? { name, line } : { name });
@@ -521,7 +523,8 @@ export function markCodeLines(
   highlightedLines?: ReadonlySet<number>,
 ): string | null {
   const lines = findLines(html);
-  if (lines.length === 0) return null;
+  // A line with no closing tag of its own is markup too broken to write notes into.
+  if (lines.length === 0 || lines.some((line) => line.end === -1)) return null;
   const last = lines.at(-1);
   if (
     code.endsWith('\n') &&
