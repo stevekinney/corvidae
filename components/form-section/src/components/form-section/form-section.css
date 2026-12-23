@@ -84,6 +84,8 @@
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
+    /* The section heading's measure, so a wide page never runs a sentence past 75 characters. */
+    max-inline-size: 60ch;
     margin: 0 0 var(--cinder-space-3);
   }
 

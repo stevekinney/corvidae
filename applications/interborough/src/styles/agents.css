@@ -422,6 +422,7 @@
 
 .ib-agent-version__meta,
 .ib-agent-version__changed {
+  max-inline-size: 60ch;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
 }

@@ -604,8 +604,8 @@
                 )}
           </p>
         {/if}
-        <!-- The Settings tab's own notice names the provider and carries the same action: said once there. -->
-        {#if needsProvider && activeTab !== 'settings'}
+        <!-- On every tab, Settings too (rows 38b, 38u), so the tabs below never move between them. -->
+        {#if needsProvider}
           <p class="ib-agent__reason" data-testid="agent-provider-reason">
             {copy.header.needsProvider}
             <a href={router.href(connectPath)}>{copy.header.connectProvider}</a>

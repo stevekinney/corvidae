@@ -135,6 +135,15 @@ describe('the header every tab of an agent’s page shares', () => {
     expect(router.pathname).toBe('/settings/models');
   });
 
+  test('keeps the provider reason on the Settings tab, so the tabs under it do not move', async () => {
+    landAt('/agents/researcher/settings');
+    serve({}, [{ name: 'anthropic', hasKey: false, connected: false }]);
+    const { findByTestId } = mount();
+
+    const reason = await findByTestId('agent-provider-reason');
+    expect(reason.textContent).toContain(AGENT_PAGE_COPY.header.needsProvider);
+  });
+
   test('says nothing of providers while the only one is keyless (COR-2414)', async () => {
     landAt('/agents/researcher');
     serve({}, [{ name: 'ollama', hasKey: false, connected: true }]);

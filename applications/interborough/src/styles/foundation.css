@@ -611,6 +611,8 @@
 
 /* A row is an unread mark, an icon tile, a sentence with its second line, and the time. Unread rows are tinted. */
 .weft-notification-panel__item {
+  /* The sentence's first line, which the unread dot, the tile and the time are centered on. */
+  --_weft-notification-line: max(20px, 1.4 * var(--cinder-text-base));
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -639,7 +641,7 @@
 .weft-notification-panel__item-mark {
   flex: none;
   inline-size: 8px;
-  padding-block-start: var(--cinder-space-1-5);
+  padding-block-start: calc((var(--_weft-notification-line) - 8px) / 2);
 }
 
 .weft-notification-panel__item-dot {
@@ -654,6 +656,7 @@
   flex: none;
   inline-size: 28px;
   block-size: 28px;
+  margin-block-start: calc((var(--_weft-notification-line) - 28px) / 2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -686,7 +689,7 @@
 .weft-notification-panel__item-title {
   display: block;
   font-size: var(--cinder-text-base);
-  line-height: max(20px, 1.4em);
+  line-height: var(--_weft-notification-line);
   font-weight: 600;
   overflow-wrap: anywhere;
 }

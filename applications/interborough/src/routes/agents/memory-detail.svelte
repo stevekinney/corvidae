@@ -460,6 +460,7 @@
   }
 
   .ib-memory-detail__link {
+    min-block-size: var(--cinder-space-6);
     padding: 0;
     border: 0;
     background: none;
