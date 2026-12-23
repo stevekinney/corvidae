@@ -56,9 +56,12 @@ async function createRace() {
       if (diagnostic.kind === 'dropped_token_unconfirmed') behavior.diagnostics += 1;
     },
     fetch: async (input, init) => {
-      const response = await harness.issuer.fetch(input, init);
+      const answer = harness.issuer.fetch(input, init);
+      // The issuer records a request as it takes it, so the last one is this call's.
+      const grantType = harness.issuer.requests.at(-1)?.form.get('grant_type');
+      const response = await answer;
       const held = holding;
-      if (held !== undefined && String(init?.body).includes('grant_type=refresh_token')) {
+      if (held !== undefined && grantType === 'refresh_token') {
         holding = undefined;
         held.reached();
         await held.released;
@@ -94,23 +97,50 @@ async function createRace() {
 
   const saved = () => harness.readRecord(clientId);
 
+  async function savedAccessToken() {
+    const { tokens } = await saved();
+    return tokens!.accessToken;
+  }
+
+  async function served() {
+    const { accessToken } = await signIn.getAccessToken(clientId);
+    return accessToken;
+  }
+
+  async function describedExpiry() {
+    const session = await signIn.getSession(clientId);
+    return session?.expiresAt;
+  }
+
   const sentFor = (token: string) =>
     harness.issuer.requestsTo('/oauth/revoke').filter((each) => each.form.get('token') === token)
       .length;
 
-  return { harness, clientId, behavior, hooks, signIn, startRenewal, signInAgain, saved, sentFor };
+  return {
+    harness,
+    clientId,
+    behavior,
+    hooks,
+    signIn,
+    startRenewal,
+    signInAgain,
+    saved,
+    savedAccessToken,
+    served,
+    describedExpiry,
+    sentFor,
+  };
 }
 
 type Race = Awaited<ReturnType<typeof createRace>>;
 
 /** Describes and serves the saved sign-in, with writes that fail and with writes that work. */
 async function expectOnlyTheSaved(race: Race, record: CredentialRecord) {
-  const { signIn, clientId, behavior } = race;
-  expect((await signIn.getSession(clientId))?.expiresAt).toBe(record.tokens?.expiresAt);
-  behavior.failWrites = true;
-  expect((await signIn.getAccessToken(clientId)).accessToken).toBe(record.tokens!.accessToken);
-  behavior.failWrites = false;
-  expect((await signIn.getAccessToken(clientId)).accessToken).toBe(record.tokens!.accessToken);
+  expect(await race.describedExpiry()).toBe(record.tokens!.expiresAt);
+  race.behavior.failWrites = true;
+  expect(await race.served()).toBe(record.tokens!.accessToken);
+  race.behavior.failWrites = false;
+  expect(await race.served()).toBe(record.tokens!.accessToken);
 }
 
 /** The renewed token, which nothing keeps, was sent for revocation or reported: one of the two. */
@@ -164,8 +194,8 @@ describe('a renewal whose write fails around a new sign-in', () => {
     await expectOnlyTheSaved(race, record);
     await expectSettledOnce(race, renewal.token);
     // Only a renewal that finished before anything new was saved may answer with its own token.
-    if (when !== 'before the save')
-      expect((await renewal.answer).accessToken).toBe(record.tokens!.accessToken);
+    const { accessToken } = await renewal.answer;
+    expect(accessToken === record.tokens!.accessToken).toBe(when !== 'before the save');
   });
 
   test.each(moments)('of an older sign-in, finishing %s', async (when) => {
@@ -173,18 +203,17 @@ describe('a renewal whose write fails around a new sign-in', () => {
     const renewal = await race.startRenewal();
     // Another client signs in while the renewal is out, so the next sign-in replaces that one.
     await race.signInAgain(race.harness.signIn);
-    const replaced = await race.saved();
+    const replaced = await race.savedAccessToken();
     let answered: string | undefined;
 
     await signInAround(race, when, async () => {
       await renewal.finish();
-      answered = (await renewal.answer).accessToken;
+      const answer = await renewal.answer;
+      answered = answer.accessToken;
     });
 
     const record = await race.saved();
-    expect(answered).toBe(
-      when === 'before the save' ? replaced.tokens!.accessToken : record.tokens!.accessToken,
-    );
+    expect(answered).toBe(when === 'before the save' ? replaced : record.tokens!.accessToken);
     await expectOnlyTheSaved(race, record);
     await expectSettledOnce(race, renewal.token);
   });
@@ -210,13 +239,10 @@ describe('a renewal whose write fails around a new sign-in', () => {
     await race.signInAgain(race.harness.signIn);
     const record = await race.saved();
 
-    const [session, token] = await Promise.all([
-      race.signIn.getSession(race.clientId),
-      race.signIn.getAccessToken(race.clientId),
-    ]);
+    const [expiresAt, accessToken] = await Promise.all([race.describedExpiry(), race.served()]);
 
-    expect(session?.expiresAt).toBe(record.tokens?.expiresAt);
-    expect(token.accessToken).toBe(record.tokens!.accessToken);
+    expect(expiresAt).toBe(record.tokens!.expiresAt);
+    expect(accessToken).toBe(record.tokens!.accessToken);
     await expectSettledOnce(race, renewal.token);
   });
 
@@ -232,6 +258,7 @@ describe('a renewal whose write fails around a new sign-in', () => {
         throw new Error('the answer was lost');
       };
       expect(await rejection(race.signInAgain())).toMatchObject({ code: 'store_failed' });
+      // The unread save reports its own tokens; only the renewal's are counted from here.
       race.behavior.diagnostics = 0;
       race.behavior.failWrites = true;
       await renewal.finish();
@@ -288,17 +315,17 @@ describe('a renewal whose write fails of the current sign-in', () => {
       race.hooks.read = async () => {
         race.harness.clock.time += 56 * minute;
         race.behavior.failWrites = true;
-        renewed = (await race.signIn.getAccessToken(race.clientId)).accessToken;
+        renewed = await race.served();
       };
       throw new Error('the answer was lost');
     };
     expect(await rejection(race.signInAgain())).toMatchObject({ code: 'store_failed' });
 
-    expect((await race.signIn.getAccessToken(race.clientId)).accessToken).toBe(renewed!);
+    expect(await race.served()).toBe(renewed!);
     expect(await race.signIn.settleRevocations()).toHaveLength(1);
     race.behavior.failWrites = false;
-    expect((await race.signIn.getAccessToken(race.clientId)).accessToken).toBe(renewed!);
-    expect((await race.saved()).tokens?.accessToken).toBe(renewed!);
+    expect(await race.served()).toBe(renewed!);
+    expect(await race.savedAccessToken()).toBe(renewed!);
   });
 
   test('of a sign-in another client saved after this one, it is served', async () => {
@@ -310,7 +337,7 @@ describe('a renewal whose write fails of the current sign-in', () => {
 
     const token = await race.signIn.getAccessToken(race.clientId);
 
-    expect(token.accessToken).not.toBe((await race.saved()).tokens!.accessToken);
-    expect((await race.signIn.getSession(race.clientId))?.expiresAt).toBe(token.expiresAt);
+    expect(token.accessToken).not.toBe(await race.savedAccessToken());
+    expect(await race.describedExpiry()).toBe(token.expiresAt);
   });
 });
