@@ -11,6 +11,7 @@ export function assertPayload(value: unknown): asserts value is PagePayload {
     !record(value) ||
     value.version !== 1 ||
     (value.prerendered !== undefined && value.prerendered !== true) ||
+    (value.origin !== undefined && typeof value.origin !== "string") ||
     typeof value.url !== "string" ||
     typeof value.basePath !== "string" ||
     !strings(value.stylesheets) ||
