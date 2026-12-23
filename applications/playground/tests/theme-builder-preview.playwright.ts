@@ -474,7 +474,10 @@ test.describe('responsive layout', () => {
 
       // The checks open in a drawer on every width.
       const checks = await openChecks(page);
-      await expect(page.getByRole('complementary', { name: 'Checks' })).toBeVisible();
+      // A side panel on a wide screen, a modal sheet on a phone.
+      await expect(
+        page.getByRole(size.width >= 768 ? 'complementary' : 'dialog', { name: 'Checks' }),
+      ).toBeVisible();
       await expect(checks).toBeVisible();
       expect(await hasNoHorizontalOverflow(page)).toBe(true);
       await closeChecks(page);

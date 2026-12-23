@@ -214,7 +214,7 @@ export function gamutSummary(info: GamutInfo): string {
   return 'Outside sRGB and Display P3';
 }
 
-const roundTo = (value: number, places: number): number => {
+export const roundTo = (value: number, places: number): number => {
   const factor = 10 ** places;
   return Math.round(value * factor) / factor;
 };
@@ -369,7 +369,8 @@ export function compositeOver(foreground: DtcgColor, background: DtcgColor): str
   const top = converter('rgb')(toCulori(foreground));
   const bottom = converter('rgb')(toCulori(background));
   const alpha = colorAlpha(foreground);
-  const mix = (a: number, b: number): number => a * alpha + b * (1 - alpha);
+  // Four decimals: this text is shown to a person, and it is a preview, not an authored value.
+  const mix = (a: number, b: number): number => roundTo(a * alpha + b * (1 - alpha), 4);
   return (
     formatCss({
       mode: 'rgb',

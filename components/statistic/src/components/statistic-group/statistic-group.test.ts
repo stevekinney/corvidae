@@ -554,6 +554,21 @@ describe('StatisticGroup', () => {
   });
 });
 
+describe('StatisticGroup in Safari', () => {
+  // Safari drops a subgrid's padding beside an empty track, so a card without a caption or change
+  // lost the room under its value.
+  test('a box in the last track keeps the padding under a card that has only a value', async () => {
+    const css = normalizeCss(
+      await readFile(new URL('./statistic-group.css', import.meta.url), 'utf8'),
+    );
+    const spacer = /\.cinder-statistic-group__grid > \.cinder-statistic::after \{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+    expect(spacer).toContain("content: '';");
+    expect(spacer).toContain('grid-row: 4;');
+  });
+});
+
 describe('StatisticGroup display size', () => {
   const rootOf = (container: Element) => container.querySelector('.cinder-statistic-group');
 

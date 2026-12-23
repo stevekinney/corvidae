@@ -21,9 +21,11 @@
   import {
     CATALOGUE_GROUPS,
     catalogueRowByPath,
+    catalogueRows,
     describeValue,
     filterRows,
     filterRowsBy,
+    NO_FILTERS,
     rowsForView,
     rowsInGroup,
     sectionsOf,
@@ -67,6 +69,26 @@
       workbench.filters.alias ||
       workbench.filters.recipe,
   );
+  /** Only the search narrows the list, so that is all there is to clear. */
+  const onlySearching = $derived(
+    !workbench.filters.changed && !workbench.filters.alias && !workbench.filters.recipe,
+  );
+
+  /*
+   * A filter that would empty the list is not offered. A pressed one stays usable, so it can
+   * always be turned off again. A search also lists other categories, so it counts them too.
+   */
+  const filterPool = $derived(
+    filterRows(
+      workbench.filter.trim() === '' || workbench.filters.color
+        ? rowsForView(workbench.groupId, workbench.filters)
+        : catalogueRows,
+      workbench.filter,
+    ),
+  );
+  const offers = (id: (typeof FILTERS)[number]['id']): boolean =>
+    workbench.filters[id] ||
+    filterRowsBy(filterPool, { ...NO_FILTERS, [id]: true }, changed).length > 0;
 
   /*
    * Until the evaluator answers, a row shows Cinder's own value, built into the page, so the
@@ -143,10 +165,17 @@
     const properties = shownRows
       .filter((row) => row.type === 'color')
       .map((row) => row.cssProperty);
+    const colorScheme = workbench.context.colorMode;
     // Batch the initial computed-style reads with the list's first layout. A newer
     // draft or filter cancels the old measurement before it can replace the swatches.
     const frame = requestAnimationFrame(() => {
-      derivedColors = resolveDerivedColors(host, values, properties);
+      // Each read gets an element that has never had a style: Safari kept answering for a
+      // restyled one with the colors it computed before the accent changed. Its color scheme is
+      // the preview's, so a `light-dark()` value reads in the mode on screen.
+      const scratch = host.ownerDocument.createElement('div');
+      host.style.colorScheme = colorScheme;
+      host.replaceChildren(scratch);
+      derivedColors = resolveDerivedColors(scratch, values, properties);
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -308,8 +337,9 @@
     <!-- A phone shows the list before any editor, so it says where to begin until the first
          change. Wider screens open the editor on the brand color with the same words, so a media
          query hides it there: the server does not know the width, and renders it for a phone, so
-         loading moves nothing. -->
-    {#if START.path !== null && !workbench.edited}
+         loading moves nothing. It stays until the theme has a brand color of its own, which the
+         stored draft says, so a reload does not bring it back. -->
+    {#if START.path !== null && !changed.has(START.path)}
       <div class="tokens__start" data-testid="start-brand-color">
         <p>
           Start with your brand color: it is on primary buttons, checked boxes and selected tabs.
@@ -349,6 +379,10 @@
       aria-labelledby="theme-builder-token-filter-label"
       placeholder="Name or CSS property"
       size="sm"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck={false}
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
     />
@@ -360,6 +394,7 @@
           mode="toggle"
           label={filter.label}
           pressed={workbench.filters[filter.id]}
+          disabled={!offers(filter.id)}
           onPressedChange={(pressed) =>
             workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
         />
@@ -408,8 +443,11 @@
         <EmptyState
           kind="filtered"
           title="No tokens match"
-          description="Try another name, or clear the search and filters."
+          description={onlySearching
+            ? 'Try another name, or clear the search.'
+            : 'Try another name, or clear the search and filters.'}
           onClearFilters={clearFilters}
+          {...onlySearching ? { clearFiltersLabel: 'Clear search' } : {}}
         />
       {:else}
         <EmptyState
@@ -493,8 +531,13 @@
 </section>
 
 <style>
+  /* Rendered, though never seen: an element taken out of rendering may keep stale styles. */
   .resolver {
-    display: none;
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
   .tokens {
     display: grid;
@@ -507,7 +550,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    padding: 12px;
+    padding: 12px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
   }
   .tokens__controls > :global(*) {
@@ -556,7 +599,7 @@
   }
   .tokens__none {
     margin: 0;
-    padding: 10px 12px 0;
+    padding: 10px var(--theme-edge, 12px) 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
@@ -566,7 +609,7 @@
     align-content: start;
     justify-items: center;
     gap: 8px;
-    padding: 16px 12px;
+    padding: 16px var(--theme-edge, 12px);
   }
   /*
    * The list positions its visually hidden text. Without a containing block of its own, each
@@ -585,9 +628,12 @@
     .tokens .tokens__list {
       overflow: visible;
     }
-    /* There the preview strip is the sticky element, so family headings scroll with the list. */
+    /* There the preview strip is pinned, so family headings stick under it. */
     .tokens .family h3 {
-      position: static;
+      inset-block-start: var(--theme-pinned-preview, 0px);
+    }
+    .tokens .row {
+      scroll-margin-block-start: calc(var(--theme-pinned-preview, 0px) + 2.5rem);
     }
   }
   .family h3 {
@@ -595,7 +641,7 @@
     inset-block-start: 0;
     z-index: 1;
     margin: 0;
-    padding: 10px 12px 4px;
+    padding: 10px var(--theme-edge, 12px) 4px;
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
@@ -622,7 +668,7 @@
     min-height: 2rem;
     /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
     scroll-margin-block-start: 2.5rem;
-    padding: 4px 12px;
+    padding: 4px var(--theme-edge, 12px);
     border: 0;
     border-radius: 0;
     background: transparent;

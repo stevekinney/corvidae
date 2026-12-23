@@ -23,7 +23,10 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import { authoredText, readDtcgColor } from './theme-color-model.ts';
+  import type { ThemeEnvelope } from './theme-draft-types.ts';
   import { trashedThemes } from './theme-library.ts';
+  import { literalValueOf } from './theme-token-edit.ts';
   import { uniqueThemeName } from './theme-names.ts';
   import {
     STARTING_LOOKS,
@@ -53,10 +56,19 @@
 
   const activeId = $derived(controller.library.activeId);
   const name = $derived(controller.draft?.envelope.name ?? workbench.themeName);
+  /** A theme's own brand and page colors, for the same swatch the ready-made ones carry. */
+  function swatchColor(envelope: ThemeEnvelope, path: string): string {
+    const color = readDtcgColor(
+      literalValueOf(envelope, { colorMode: 'light', motion: 'default' }, path),
+    );
+    return color === null ? 'transparent' : authoredText(color);
+  }
   const themes = $derived(
     controller.activeThemes.map((entry) => ({
       id: entry.draft.envelope.id,
       name: entry.draft.envelope.name,
+      color: swatchColor(entry.draft.envelope, 'accent.solid'),
+      page: swatchColor(entry.draft.envelope, 'surface.canvas'),
     })),
   );
   /** The ready-made themes not already among yours: one you opened is listed there instead. */
@@ -187,6 +199,12 @@
             checked={theme.id === activeId}
             onclick={() => void controller.switchTheme(theme.id)}
           >
+            <span
+              class="look-swatch"
+              style:--_look-color={theme.color}
+              style:--_look-page={theme.page}
+              aria-hidden="true"
+            ></span>
             {theme.name}
           </Dropdown.Item>
         {/each}
@@ -195,7 +213,7 @@
       {#if readyMade.length > 0}
         <Dropdown.Label>Ready-made themes</Dropdown.Label>
         {#each readyMade as look (look.id)}
-          <Dropdown.Item onclick={() => void openLook(look)} data-look={look.id}>
+          <Dropdown.Item inset onclick={() => void openLook(look)} data-look={look.id}>
             <span
               class="look-swatch"
               style:--_look-color={look.color}
@@ -207,20 +225,20 @@
         {/each}
         <Dropdown.Separator />
       {/if}
-      <Dropdown.Item onclick={() => openName('create')}>
+      <Dropdown.Item inset onclick={() => openName('create')}>
         <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
         New theme…
       </Dropdown.Item>
-      <Dropdown.Item onclick={() => openName('rename')}>
+      <Dropdown.Item inset onclick={() => openName('rename')}>
         <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
         Rename…
       </Dropdown.Item>
-      <Dropdown.Item onclick={() => openName('create', 'copy')}>
+      <Dropdown.Item inset onclick={() => openName('create', 'copy')}>
         <CopyPlus size={16} strokeWidth={1.75} aria-hidden="true" />
         Duplicate…
       </Dropdown.Item>
       <Dropdown.Separator />
-      <Dropdown.Item onclick={() => (resetting = { kind: 'color-mode', colorMode: mode })}>
+      <Dropdown.Item inset onclick={() => (resetting = { kind: 'color-mode', colorMode: mode })}>
         {#if mode === 'light'}
           <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
         {:else}
@@ -228,18 +246,20 @@
         {/if}
         Reset {mode} mode…
       </Dropdown.Item>
-      <Dropdown.Item onclick={() => (resetting = { kind: 'theme' })}>
+      <Dropdown.Item inset onclick={() => (resetting = { kind: 'theme' })}>
         <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />
         Reset theme…
       </Dropdown.Item>
       <Dropdown.Separator />
-      <Dropdown.Item onclick={() => (trashOpen = true)}>
-        <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />
-        Trash ({trash.length})
-      </Dropdown.Item>
-      <Dropdown.Item variant="danger" onclick={() => (deleting = activeId)}>
+      {#if trash.length > 0}
+        <Dropdown.Item inset onclick={() => (trashOpen = true)}>
+          <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />
+          Trash ({trash.length})
+        </Dropdown.Item>
+      {/if}
+      <Dropdown.Item inset variant="danger" onclick={() => (deleting = activeId)}>
         <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-        Move to Trash
+        Move to Trash…
       </Dropdown.Item>
     </Dropdown.Menu>
   </Dropdown>
@@ -266,6 +286,7 @@
       label="Theme name"
       description="Up to 80 characters, and different from your other themes."
       autofocus
+      autocomplete="off"
       value={nameText}
       {...nameError === undefined ? {} : { error: nameError }}
       onValueChange={(next) => {
@@ -314,7 +335,7 @@
 <ConfirmDialog
   open={deleting !== null}
   title={`Move “${nameOf(deleting)}” to Trash?`}
-  description={`“${nameOf(deleting)}” moves to Trash. You can restore it from Trash until you delete it permanently.`}
+  description="You can restore it from Trash until you delete it permanently."
   confirmLabel="Move to Trash"
   destructive
   onConfirm={() => void confirmDelete()}
@@ -328,10 +349,10 @@
     <ul class="trash" aria-label="Themes in Trash">
       {#each trash as entry (entry.draft.envelope.id)}
         <li>
-          <span>{entry.draft.envelope.name}</span>
+          <span class="trash__name">{entry.draft.envelope.name}</span>
           <Button
             label="Restore"
-            variant="secondary"
+            variant="primary"
             size="sm"
             aria-label={`Restore ${entry.draft.envelope.name}`}
             onclick={async () => {
@@ -341,7 +362,7 @@
           />
           <Button
             label="Delete permanently"
-            variant="danger"
+            variant="ghost-danger"
             size="sm"
             aria-label={`Delete ${entry.draft.envelope.name} permanently`}
             onclick={() => (permanent = entry.draft.envelope.id)}
@@ -421,11 +442,18 @@
     padding: 0;
     list-style: none;
   }
+  /* One row on a phone: the name gives way, the buttons keep their words. */
   .trash li {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--cinder-space-2);
+  }
+  .trash__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .trash span {
     flex: 1 1 8rem;

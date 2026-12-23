@@ -2,12 +2,12 @@
   /*
    * The checks drawer (COR-259, COR-487). The checks themselves run for the whole page from here,
    * whether the drawer is open or not, so the app bar's issue count is always current; the drawer
-   * only shows the report. It is not modal: choosing a finding selects its token and scene, and
+   * only shows the report. Past phone widths it is not modal: choosing a finding selects its token and scene, and
    * the editor and preview stay in view beside it, because the drawer opens on the left, over the
    * token list, not over the editor column on the right (UX audit C5). Mounted once the draft controller exists, so
    * the session is built on the worker evaluator the page installs, never the in-thread fallback.
    */
-  import { Drawer } from '@lostgradient/cinder';
+  import { Drawer, type DrawerDetent } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -35,6 +35,11 @@
     workbench.checksOpen = false;
     if (layout === 'mobile') workbench.openEditorSheet();
   }
+
+  let detent = $state<DrawerDetent>('large');
+  $effect(() => {
+    if (!workbench.checksOpen) detent = 'large';
+  });
 
   const evaluator = defaultThemeEvaluator();
   const session = new ThemeChecksSession(evaluator);
@@ -77,18 +82,33 @@
 </script>
 
 <div class="checks-region" style:--_theme-checks-top={`${barBottom}px`}>
-  <Drawer
-    bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
-    title="Checks"
-    placement="left"
-    size={layout === 'desktop' ? 'sm' : 'md'}
-    modal={false}
-    focusOnOpen
-    triggerRef={trigger()}
-    class="theme-checks-drawer"
-  >
-    <ThemeChecksPanel {workbench} {controller} {evaluator} {session} onshown={shown} />
-  </Drawer>
+  <!-- On a phone it is the same bottom sheet as the editors, at full height and modal, so the
+       page behind is locked and out of a screen reader's reach. -->
+  {#if layout === 'mobile'}
+    <Drawer
+      bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
+      bind:detent
+      detents={['medium', 'large']}
+      title="Checks"
+      placement="bottom"
+      triggerRef={trigger()}
+    >
+      <ThemeChecksPanel {workbench} {controller} {evaluator} {session} onshown={shown} />
+    </Drawer>
+  {:else}
+    <Drawer
+      bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
+      title="Checks"
+      placement="left"
+      size={layout === 'desktop' ? 'sm' : 'md'}
+      modal={false}
+      focusOnOpen
+      triggerRef={trigger()}
+      class="theme-checks-drawer"
+    >
+      <ThemeChecksPanel {workbench} {controller} {evaluator} {session} onshown={shown} />
+    </Drawer>
+  {/if}
 </div>
 
 <style>

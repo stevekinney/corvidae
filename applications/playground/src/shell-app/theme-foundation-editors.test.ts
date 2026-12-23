@@ -105,8 +105,8 @@ const families = () => target.querySelector<HTMLTextAreaElement>('textarea[id$="
 
 /** The Apply inside the revision-bound impact list, not the editor's own Apply. */
 const impactApply = () =>
-  [...target.querySelectorAll('[data-testid="impact-list"] button')].find(
-    (candidate) => candidate.textContent?.trim() === 'Apply',
+  [...target.querySelectorAll('[data-testid="impact-list"] button')].find((candidate) =>
+    /^Apply( to \d+ tokens?)?$/.test(candidate.textContent?.trim() ?? ''),
   ) as HTMLButtonElement | undefined;
 
 async function applyImpact(): Promise<void> {
@@ -456,24 +456,28 @@ group('the mounted editors', () => {
       const { controller } = await open('gap.stack');
       expect(target.querySelector('[data-testid="alias-note"]')).not.toBeNull();
       expect(target.querySelector('input[id$="-amount"]')).toBeNull();
-      await click('Replace with literal');
+      await click('Unlink');
       expect(entries(controller)).toBe(0);
       expect(target.querySelector('[data-testid="impact-list"]')).not.toBeNull();
       await applyImpact();
       expect(entries(controller)).toBe(1);
       expect(input('-amount').value).not.toBe('');
-      await click('Reset to Cinder’s value');
+      await click('Reset');
       expect(shared(controller)).toEqual({});
     },
   );
 
-  scenario('Apply waits for a change, and Discard draft puts the saved value back', async () => {
+  scenario('Apply waits for a change, and Reset puts the saved value back', async () => {
     const { controller } = await open('space.2');
     expect(button('Apply').disabled).toBe(true);
-    expect(button('Discard draft')).toBeUndefined();
+    expect(button('Reset').disabled).toBe(true);
     await typeInto(input('-amount'), '12');
     expect(button('Apply').disabled).toBe(false);
-    await click('Discard draft');
+    // An invalid number is explained by its field, and Apply waits for it to be put right.
+    await typeInto(input('-amount'), '-4');
+    expect(button('Apply').disabled).toBe(true);
+    expect(input('-amount').getAttribute('aria-invalid')).toBe('true');
+    await click('Reset');
     expect(input('-amount').value).toBe('0.5');
     expect(button('Apply').disabled).toBe(true);
     expect(controller.draft!.inputBuffer).toEqual({});
@@ -482,7 +486,7 @@ group('the mounted editors', () => {
 
   scenario('a stale detach proposal cannot be applied', async () => {
     const { controller } = await open('gap.stack');
-    await click('Replace with literal');
+    await click('Unlink');
     expect(impactApply()!.disabled).toBe(false);
     await controller.commit({
       kind: 'edit',

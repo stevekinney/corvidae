@@ -147,10 +147,12 @@ export function useHarness() {
       return { controller, workbench };
     },
     byLabel(label: string): HTMLButtonElement | undefined {
-      return [...element!.querySelectorAll('button')].find(
-        (candidate) =>
-          candidate.textContent?.trim() === label || candidate.getAttribute('aria-label') === label,
-      );
+      return [...element!.querySelectorAll('button')].find((candidate) => {
+        const text = candidate.textContent?.trim() ?? '';
+        // A review's Apply also counts what it writes.
+        if (label === 'Apply' && /^Apply to \d+ tokens?$/.test(text)) return true;
+        return text === label || candidate.getAttribute('aria-label') === label;
+      });
     },
     async click(label: string): Promise<void> {
       const button = harness.byLabel(label);

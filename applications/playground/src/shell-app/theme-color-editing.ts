@@ -9,7 +9,9 @@
  * conversion and changes only when the user chooses to edit through the picker.
  */
 
-import type { CatalogueRow } from './theme-builder-catalogue.ts';
+import { evaluateCssColor } from '@lostgradient/cinder/tokens/runtime';
+
+import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
 import {
   authoredOklch,
   convertTo,
@@ -18,6 +20,7 @@ import {
   oklchText,
   parseColorText,
   readDtcgColor,
+  roundTo,
   stepRounded,
   type DtcgColor,
 } from './theme-color-model.ts';
@@ -52,6 +55,27 @@ export function committedColor(
 ): DtcgColor | null {
   const overridden = scope === null ? undefined : overrideValue(envelope, scope, row.path);
   return readDtcgColor(overridden) ?? readDtcgColor(literalValueOf(envelope, context, row.path));
+}
+
+/**
+ * What a linked or calculated token comes to right now, from the draft's own CSS values. Its
+ * stored value is the one Cinder shipped, which no longer follows the colors it is drawn from.
+ */
+export function calculatedColor(
+  row: CatalogueRow,
+  values: ReadonlyMap<string, string>,
+  context: ThemePreviewContext,
+): DtcgColor | null {
+  const value = values.get(row.cssProperty);
+  if (value === undefined) return null;
+  const result = evaluateCssColor(value, Object.fromEntries(values), { theme: context.colorMode });
+  if (!result.ok) return null;
+  const { l, c, h, alpha } = result.color;
+  return {
+    colorSpace: 'oklch',
+    components: [roundTo(l, 4), roundTo(c, 4), h === undefined ? 'none' : roundTo(h, 2)],
+    ...(alpha < 1 ? { alpha: roundTo(alpha, 4) } : {}),
+  };
 }
 
 export type ModeColors = { light: DtcgColor | null; dark: DtcgColor | null };
@@ -198,13 +222,19 @@ export function effectiveBackground(
   row: CatalogueRow,
   envelope: ThemeEnvelope,
   context: ThemePreviewContext,
+  values: ReadonlyMap<string, string> = new Map(),
 ): EffectiveBackground | null {
   const paired = contrastPairsOf(envelope, row.path).find(
     (pair) => BACKGROUND_PATH.test(pair) && pair !== row.path,
   );
   const isBackground = BACKGROUND_PATH.test(row.path);
   const path = !isBackground && paired !== undefined ? paired : 'surface.base';
-  const color = readDtcgColor(literalValueOf(envelope, context, path));
+  const surface = catalogueRowByPath(path);
+  const calculated =
+    surface !== undefined && (surface.edit === 'recipe' || surface.aliases.length > 0)
+      ? calculatedColor(surface, values, context)
+      : null;
+  const color = calculated ?? readDtcgColor(literalValueOf(envelope, context, path));
   if (color === null) return null;
   return { path, color, derived: !isBackground && paired !== undefined ? 'paired' : 'page' };
 }

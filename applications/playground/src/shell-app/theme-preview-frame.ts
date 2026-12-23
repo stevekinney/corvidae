@@ -48,6 +48,18 @@ function revisionOf(data: unknown): number | null {
     : null;
 }
 
+/**
+ * How tall the page is down to the end of its stage, the padding under it matching the one above.
+ * The document's own height would never be less than the frame's.
+ */
+function stageHeight(view: Window): number | null {
+  const stage = view.document.querySelector('main.stage');
+  if (stage === null) return null;
+  const box = stage.getBoundingClientRect();
+  if (box.height <= 0) return null;
+  return Math.ceil(box.height + 2 * (box.top + view.scrollY));
+}
+
 export function startThemePreviewFrame(options: ThemePreviewFrameOptions): ThemePreviewFrame {
   const { window: frameWindow } = options;
   const applier = new ThemePreviewApplier(frameWindow.document);
@@ -155,6 +167,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     const shown = options.onScene(message.sceneId);
     const acknowledge = () => {
       if (disposed || lastRevision !== message.revision) return;
+      const contentHeight = stageHeight(frameWindow);
       post(
         createAppliedMessage({
           revision: message.revision,
@@ -162,6 +175,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
           sceneId: message.sceneId,
           propertyCount: applier.appliedNames().length,
           changedPlaces,
+          ...(contentHeight === null ? {} : { contentHeight }),
         }),
       );
     };

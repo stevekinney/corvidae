@@ -74,8 +74,8 @@ const POSITION: ProfileDefinition = {
 export const MEMBER_SPECS: Record<Exclude<CompositeType, 'strokeStyle'>, readonly MemberSpec[]> = {
   shadow: [
     { key: 'color', label: 'Color', kind: 'color' },
-    { key: 'offsetX', label: 'Offset X', kind: 'dimension', profile: PROFILES['offset'] },
-    { key: 'offsetY', label: 'Offset Y', kind: 'dimension', profile: PROFILES['offset'] },
+    { key: 'offsetX', label: 'X', kind: 'dimension', profile: PROFILES['offset'] },
+    { key: 'offsetY', label: 'Y', kind: 'dimension', profile: PROFILES['offset'] },
     { key: 'blur', label: 'Blur', kind: 'dimension', profile: PROFILES['blur'] },
     { key: 'spread', label: 'Spread', kind: 'dimension', profile: PROFILES['offset'] },
     { key: 'inset', label: 'Inset', kind: 'boolean', optional: true },
@@ -452,4 +452,25 @@ export function moved<T>(list: readonly T[], index: number, delta: -1 | 1): T[] 
   const next = [...list];
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
+}
+
+/**
+ * A built shadow value as a `box-shadow`, for the editor's preview, or `null` when a member is a
+ * reference or a shape this cannot draw.
+ */
+export function shadowCss(value: JsonValue): string | null {
+  const layers = (Array.isArray(value) ? value : [value]).map((layer) => {
+    if (!isRecord(layer)) return null;
+    const color = readDtcgColor(layer['color']);
+    const lengths = ['offsetX', 'offsetY', 'blur', 'spread'].map((key) => {
+      const length = layer[key];
+      return isRecord(length) && typeof length['value'] === 'number'
+        ? `${length['value']}${String(length['unit'])}`
+        : null;
+    });
+    if (color === null || lengths.includes(null)) return null;
+    const inset = layer['inset'] === true ? 'inset ' : '';
+    return `${inset}${lengths.join(' ')} ${authoredText(color)}`;
+  });
+  return layers.length === 0 || layers.includes(null) ? null : layers.join(', ');
 }

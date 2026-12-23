@@ -7,6 +7,7 @@
    * draft, history and preview as they were.
    */
   import { Button, Callout, FileUpload, Modal, Textarea } from '@lostgradient/cinder';
+  import { tick } from 'svelte';
 
   import { applyIcon, downloadIcon, reviewIcon } from './theme-action-icons.svelte';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -20,6 +21,7 @@
   let { controller, open, onClose }: Props = $props();
 
   let result = $state.raw<PreflightResult | null>(null);
+  let resultSection = $state<HTMLElement>();
   let pasted = $state('');
   let busy = $state(false);
   let announcement = $state('');
@@ -29,7 +31,7 @@
     'cinder-envelope': 'Theme source file',
     'dtcg-document': 'DTCG token document',
     'unsupported-profile': 'Unsupported profile',
-    invalid: 'Invalid input',
+    invalid: 'This can’t be imported',
   };
 
   function variantOf(preflight: PreflightResult): 'success' | 'info' | 'warning' | 'danger' {
@@ -50,7 +52,7 @@
   function show(next: PreflightResult): void {
     result = next;
     failure = '';
-    announcement = `${OUTCOME_LABELS[next.outcome]}. ${next.headline}. ${
+    announcement = `${OUTCOME_LABELS[next.outcome]}. ${next.headline.replace(/\.$/, '')}. ${
       canApply(next) ? 'You can apply it.' : 'Your draft is unchanged.'
     }`;
   }
@@ -117,6 +119,10 @@
       label="Or paste JSON"
       variant="code"
       rows={5}
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck={false}
       bind:value={pasted}
     />
     <div>
@@ -125,12 +131,18 @@
         leadingIcon={reviewIcon}
         variant="secondary"
         disabled={busy || pasted.trim() === ''}
-        onclick={() => void check(pasted, 'pasted.json')}
+        onclick={async () => {
+          await check(pasted, 'pasted.json');
+          // The result lands under the field, which on a phone is off the bottom of the dialog.
+          await tick();
+          resultSection?.scrollIntoView({ block: 'nearest' });
+        }}
       />
     </div>
 
     {#if result !== null}
       <section
+        bind:this={resultSection}
         class="import__result"
         aria-labelledby="theme-import-outcome"
         data-testid="import-result"
@@ -139,7 +151,7 @@
         <Callout variant={variantOf(result)} title={OUTCOME_LABELS[result.outcome]}>
           <span id="theme-import-outcome" data-testid="import-headline">{result.headline}</span>
         </Callout>
-        <p>{result.detail}</p>
+        {#if result.detail !== ''}<p>{result.detail}</p>{/if}
 
         {#if result.base !== null}
           <dl class="import__facts" data-testid="import-base">
@@ -192,7 +204,10 @@
             <h3>Findings</h3>
             <ul data-testid="import-findings">
               {#each result.findings as finding, index (index)}
-                <li><code>{finding.path}</code>: {finding.message}</li>
+                <li>
+                  {#if finding.path !== '$'}<code>{finding.path}</code>:
+                  {/if}{finding.message}
+                </li>
               {/each}
             </ul>
           </div>

@@ -75,10 +75,8 @@ function invalid(
 ): PreflightResult {
   return result(source, {
     outcome: 'invalid',
-    headline: 'Invalid input. Nothing was changed.',
-    detail:
-      detail ??
-      'The file was refused before it touched your draft. Your draft and its preview are exactly as they were. You can download the file unchanged.',
+    headline: 'Your theme is as it was. What is wrong is listed below.',
+    detail: detail ?? '',
     findings,
   });
 }
@@ -262,6 +260,15 @@ function hasTokens(value: JsonObject): boolean {
   return found;
 }
 
+function parses(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Decide one outcome for `text`. `current` is the open theme, used only to build the
  * overlay candidate; it is never modified.
@@ -279,6 +286,12 @@ export async function preflightImport(
   try {
     parsed = JSON.parse(text);
   } catch (error) {
+    // A phone keyboard curls the quotes a person types or pastes. Straighten them only when
+    // the text does not parse as it is, so curly quotes inside a value are never rewritten.
+    const straightened = text.replace(/[\u201C-\u201F]/g, '"');
+    if (straightened !== text && parses(straightened)) {
+      return preflightImport(straightened, filename, current);
+    }
     const json5 = recognizeJson5(text);
     if (json5 !== null) return unsupported(source, json5);
     return invalid(source, [

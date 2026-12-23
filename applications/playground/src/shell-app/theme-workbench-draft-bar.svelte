@@ -154,7 +154,7 @@
 <ConfirmDialog
   open={problemToDelete !== null}
   title="Delete this stored theme permanently?"
-  description="This theme was saved by a newer version of the theme builder. Deleting it removes it from this browser for good, including its embedded Cinder base, its draft and its undo history. Only the copy you downloaded will remain."
+  description="It was saved by a newer version of the theme builder. It leaves this browser for good, with its edits and undo history. Only the copy you downloaded remains."
   confirmLabel="Delete permanently"
   destructive
   onConfirm={() => {
@@ -183,7 +183,7 @@
     display: grid;
     gap: 8px;
     min-width: 0;
-    padding: 8px 16px;
+    padding: 8px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
   }
   .notices__actions {

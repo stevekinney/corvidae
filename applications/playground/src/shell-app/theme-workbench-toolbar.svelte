@@ -16,6 +16,7 @@
   import Upload from '@lucide/svelte/icons/upload';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import { historyPhrase } from './theme-builder-core.svelte.ts';
   import type { ExportReadiness } from './theme-check-types.ts';
   import ThemeInterchange from './theme-interchange.svelte';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
@@ -101,7 +102,9 @@
         size="sm"
         iconOnly
         aria-label="Undo"
-        title={controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+        title={controller?.undoLabel == null
+          ? 'Undo'
+          : `Undo ${historyPhrase(controller.undoLabel)}`}
         disabled={!controller?.canUndo}
         onclick={() => void controller?.undo()}
       >
@@ -112,7 +115,9 @@
         size="sm"
         iconOnly
         aria-label="Redo"
-        title={controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+        title={controller?.redoLabel == null
+          ? 'Redo'
+          : `Redo ${historyPhrase(controller.redoLabel)}`}
         disabled={!controller?.canRedo}
         onclick={() => void controller?.redo()}
       >
@@ -207,18 +212,22 @@
           <Dropdown.Menu>
             <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
               <Undo2 size={16} strokeWidth={1.75} aria-hidden="true" />
-              {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+              {controller?.undoLabel == null
+                ? 'Undo'
+                : `Undo ${historyPhrase(controller.undoLabel)}`}
             </Dropdown.Item>
             <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
               <Redo2 size={16} strokeWidth={1.75} aria-hidden="true" />
-              {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+              {controller?.redoLabel == null
+                ? 'Redo'
+                : `Redo ${historyPhrase(controller.redoLabel)}`}
             </Dropdown.Item>
             <Dropdown.Item
               disabled={(controller?.draft ?? null) === null}
               onclick={() => (importing = true)}
             >
               <Upload size={16} strokeWidth={1.75} aria-hidden="true" />
-              Import a theme
+              Import a theme…
             </Dropdown.Item>
             <Dropdown.Separator />
             <Dropdown.Item href="/" data-velveteen-reload>
@@ -247,7 +256,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     min-width: 0;
-    padding: 8px 16px;
+    padding: 8px var(--theme-edge, 12px);
     border-block-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
   }
@@ -400,6 +409,10 @@
   .app-bar__more {
     display: none;
   }
+  /* A menu row that is a link reads as the rows beside it. */
+  :global([role='menuitem'][data-velveteen-reload]) {
+    text-decoration: none;
+  }
   /* With room to spare the last action shows beside the save state rather than over it. */
   @media (min-width: 1200px) {
     .app-bar__status {
@@ -416,7 +429,6 @@
   }
   @media (min-width: 768px) and (max-width: 959.98px) {
     .app-bar {
-      padding-inline: 12px;
       gap: 8px;
     }
     /* Reserve the width of the save state before deciding to wrap the toolbar. */
@@ -436,7 +448,7 @@
     .app-bar {
       flex-wrap: wrap;
       gap: 0.75em 4px;
-      padding: 8px 12px;
+      padding: 8px var(--theme-edge, 12px);
     }
     /* The theme name keeps room for its words; enlarged text moves the actions to a second row
        rather than breaking the name inside a word. */
@@ -537,9 +549,6 @@
   }
   /* At double text size, keep More on the same row as Checks and Export. */
   @media (max-width: 359.98px) {
-    .app-bar {
-      padding-inline: 8px;
-    }
     /* Inside the button the count would push More down a row, so here it hangs off the corner. */
     .app-bar :global([data-testid='open-checks']) {
       position: relative;

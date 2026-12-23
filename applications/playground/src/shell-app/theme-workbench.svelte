@@ -16,7 +16,6 @@
    */
   import { Drawer } from '@lostgradient/cinder';
   import { onMount, untrack, type Snippet } from 'svelte';
-  import { innerHeight } from 'svelte/reactivity/window';
 
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -52,13 +51,18 @@
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
   let previewHeight = $state(0);
-  // An enlarged preview can cover a token even after the browser centers it for focus.
-  // Let the whole strip scroll away when it would cover the middle of the viewport.
+  // On a phone only the frame and the row under it stay pinned; the controls above scroll away.
+  // An enlarged preview can cover a token even after the browser centers it for focus, so
+  // nothing pins when those would take half the small viewport. The small viewport is the
+  // height with Safari's toolbar showing, so the answer does not change as the toolbar moves.
+  let smallViewport = $state(0);
+  const pinnedHeight = $derived(Math.max(0, previewHeight - workbench.previewBarHeight));
   const pinPreview = $derived(
-    innerHeight.current === undefined || previewHeight * 2 < innerHeight.current,
+    !workbench.previewExpanded &&
+      (workbench.picking || smallViewport === 0 || pinnedHeight * 2 < smallViewport),
   );
   const compact = $derived(layout === 'mobile');
-  const sheetHasNote = $derived(workbench.hasPreviewNote && !workbench.paletteOpen);
+  const sheetHasNote = $derived(workbench.hasSheetNote);
   const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
   onMount(() => {
@@ -94,12 +98,21 @@
     {controller?.announcement || announcement}
   </div>
 
+  <div class="small-viewport" aria-hidden="true" bind:clientHeight={smallViewport}></div>
+
   <ThemeWorkbenchToolbar {workbench} {controller} {layout} />
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
 
-  <main class="body" id="theme-builder-main" aria-labelledby="theme-builder-heading" tabindex="-1">
+  <main
+    class="body"
+    id="theme-builder-main"
+    aria-labelledby="theme-builder-heading"
+    tabindex="-1"
+    style:--theme-pinned-preview={compact && pinPreview ? `${pinnedHeight}px` : '0px'}
+    style:--theme-preview-bar={`${workbench.previewBarHeight}px`}
+  >
     <div class="column column--tokens">
       <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
     </div>
@@ -178,6 +191,14 @@
     color: var(--cinder-text-default);
     background: var(--cinder-surface-canvas);
   }
+  /* Safari tints the strip behind the status bar with the body's color. On a phone the toolbar
+     sits right under it, so it takes the toolbar's surface. Here and not in the route's layout,
+     which the preview frame shares. */
+  @media (max-width: 47.9375rem) {
+    :global(html body) {
+      background-color: var(--cinder-surface-raised);
+    }
+  }
   .workbench > :global(*) {
     min-width: 0;
   }
@@ -219,8 +240,26 @@
   @media (max-width: 767.98px) {
     .column--preview.pinned {
       position: sticky;
-      inset-block-start: 0;
+      inset-block-start: calc(-1 * var(--theme-preview-bar, 0px));
     }
+  }
+  /* The one start edge the app bar, the notices, the preview and the token list share. */
+  .workbench {
+    --theme-edge: 12px;
+  }
+  @media (max-width: 359.98px) {
+    .workbench {
+      --theme-edge: 8px;
+    }
+  }
+  /* As tall as the viewport with the browser's toolbars showing; only ever measured. */
+  .small-viewport {
+    position: fixed;
+    inset-block-start: 0;
+    inline-size: 0;
+    block-size: 100svh;
+    visibility: hidden;
+    pointer-events: none;
   }
   .skip-link {
     position: absolute;

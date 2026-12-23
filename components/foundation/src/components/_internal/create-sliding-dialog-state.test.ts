@@ -983,6 +983,83 @@ describe('focusDialogBodyUnlessAutofocused', () => {
     }
   });
 
+  // The ring shows which button Enter presses, and a finger has no Enter key.
+  test('rings the marked button for a mouse or keyboard, not for a finger', async () => {
+    const dialog = document.createElement('dialog');
+    const cancel = document.createElement('button');
+    cancel.setAttribute('data-cinder-initial-focus', '');
+    dialog.append(cancel);
+    document.body.append(dialog);
+    dialog.setAttribute('open', '');
+    const requests: (FocusOptions | undefined)[] = [];
+    cancel.focus = (options) => void requests.push(options);
+    const matchMedia = window.matchMedia;
+
+    try {
+      for (const coarse of [false, true]) {
+        window.matchMedia = (query) =>
+          Object.create(matchMedia.call(window, query), {
+            matches: { value: query === '(pointer: coarse)' && coarse },
+          });
+        focusDialogBodyUnlessAutofocused({
+          getOpen: () => true,
+          getDialogElement: () => dialog,
+          getBodyElement: () => undefined,
+          focusWasVisible: false,
+        });
+        await tick();
+        await tick();
+      }
+      expect(requests).toEqual([{ focusVisible: true }, { focusVisible: false }]);
+    } finally {
+      window.matchMedia = matchMedia;
+      dialog.remove();
+    }
+  });
+
+  // `showModal()` focuses the first button itself, and Safari then ignores a second focus on it.
+  test('drops the ring the browser drew on the marked button, unless a keyboard is in use', async () => {
+    const dialog = document.createElement('dialog');
+    const cancel = document.createElement('button');
+    cancel.setAttribute('data-cinder-initial-focus', '');
+    dialog.append(cancel);
+    document.body.append(dialog);
+    dialog.setAttribute('open', '');
+    const matchMedia = window.matchMedia;
+    window.matchMedia = (query) =>
+      Object.create(matchMedia.call(window, query), {
+        matches: { value: query === '(pointer: coarse)' },
+      });
+    const root = document.documentElement;
+    const events: string[] = [];
+    try {
+      for (const modality of ['pointer', 'keyboard']) {
+        root.setAttribute('data-cinder-input-modality', modality);
+        HTMLElement.prototype.focus.call(cancel);
+        cancel.addEventListener('blur', () => events.push(`${modality} blur`), { once: true });
+        const focus = cancel.focus;
+        cancel.focus = (options) => {
+          events.push(`${modality} ring ${options?.focusVisible}`);
+          HTMLElement.prototype.focus.call(cancel);
+        };
+        focusDialogBodyUnlessAutofocused({
+          getOpen: () => true,
+          getDialogElement: () => dialog,
+          getBodyElement: () => undefined,
+          focusWasVisible: false,
+        });
+        await tick();
+        await tick();
+        cancel.focus = focus;
+      }
+      expect(events).toEqual(['pointer blur', 'pointer ring false', 'keyboard ring true']);
+    } finally {
+      root.removeAttribute('data-cinder-input-modality');
+      window.matchMedia = matchMedia;
+      dialog.remove();
+    }
+  });
+
   // Safari never focuses a tapped button, so it drew a keyboard ring around the whole panel.
   test('rings the body only when the control that opened the dialog showed its own ring', async () => {
     const dialog = document.createElement('dialog');

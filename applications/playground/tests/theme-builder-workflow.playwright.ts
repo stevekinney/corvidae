@@ -141,7 +141,7 @@ test('3. rejects invalid input without losing the typed text, then recovers', as
   const before = await frameVar('--cinder-space-2');
   await field('space.2').fill('1.2.3');
   await expect(field('space.2')).toHaveAttribute('aria-invalid', 'true');
-  await apply().click();
+  await expect(apply()).toBeDisabled();
   await expect(field('space.2')).toHaveValue('1.2.3');
   await expect(page.getByTestId('stale-preview')).toBeVisible();
   expect(await frameVar('--cinder-space-2')).toBe(before);
@@ -177,11 +177,12 @@ test('5. edits a composite shadow member and rebinds an alias, each undoable', a
   await expect.poll(() => frameVar('--cinder-shadow-md')).toContain('9px');
 
   await select('Foundations', 'radius.surface');
+  await openAdvanced(page);
   const reference = page.getByTestId('reference-panel');
   await reference.getByRole('button', { name: 'Link to another token' }).click();
   await reference.locator('input[id$="-search"]').fill('radius.small');
   const aliasBefore = await frameVar('--cinder-radius-surface');
-  await reference.getByRole('button', { name: 'Alias radius.surface to radius.small' }).click();
+  await reference.getByRole('button', { name: 'Link to Radius small' }).click();
   const impact = page.getByTestId('impact-list');
   await expect(impact).toBeVisible();
   expect(await frameVar('--cinder-radius-surface')).toBe(aliasBefore);
@@ -213,11 +214,11 @@ test('6. exports source, CSS and portable output that match the preview', async 
   );
   // A longer status message never moves the button that was just pressed.
   const copyCss = dialog.getByRole('button', { name: `Copy ${css.filename}` });
+  const status = dialog.getByTestId('export-status');
+  await expect(status).toBeEmpty();
   const before = (await copyCss.boundingBox())!.y;
-  // Headless, the clipboard may refuse and the file downloads instead; either says "clipboard".
-  void page.waitForEvent('download').catch(() => null);
-  await copyCss.click();
-  await expect(dialog.getByTestId('export-status')).toContainText(/clipboard/);
+  await downloadText(dialog, /^Download CSS, .*\.css$/);
+  await expect(status).not.toBeEmpty();
   expect((await copyCss.boundingBox())!.y).toBe(before);
   expect(css.text).toMatch(/--cinder-radius-md:\s*7px/);
   expect(css.text).toMatch(/--cinder-space-2:\s*14px/);
@@ -225,7 +226,9 @@ test('6. exports source, CSS and portable output that match the preview', async 
 
   // The design token export names the tokens its files leave out.
   await dialog.getByRole('button', { name: 'Other formats' }).click();
-  await expect(dialog.getByTestId('export-portable')).toContainText('carousel.aspect-ratio');
+  const portableItem = dialog.getByTestId('export-portable');
+  await portableItem.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect(portableItem).toContainText('carousel.aspect-ratio');
   const portable = await downloadText(dialog, /^Download .*-light-default\.tokens\.json$/);
   const document = JSON.parse(portable.text) as Record<string, any>;
   expect(document['radius'].medium.$value).toEqual({ value: 7, unit: 'px' });
@@ -237,10 +240,10 @@ test('7. applies a palette that passes the checks, then fixes a failing color an
   await select('Colors', 'accent.solid');
   await page.getByRole('button', { name: 'Create palette' }).click();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  // Step 4 set the main color, which wrote every accent role; the palette replaces them only
-  // when they are included, all at once here.
-  await page.getByRole('button', { name: /^Replace all \d+$/ }).click();
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+  // Step 4 set the main color, which wrote every accent role; with a different seed and nothing
+  // else to change, the palette replaces them without being asked, and says so.
+  await expect(page.getByTestId('palette-panel')).toContainText('you set by hand will be replaced');
+  await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted', {
     timeout: 60_000,
   });
   await page.getByRole('button', { name: 'Apply palette' }).click();

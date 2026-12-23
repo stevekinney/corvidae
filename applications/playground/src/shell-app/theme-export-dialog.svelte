@@ -55,7 +55,7 @@
   function plainWords(kind: ExportArtifact['kind']): { lead: string; download: string } | null {
     if (kind === 'css')
       return {
-        lead: 'The stylesheet that applies your theme. Load it after Cinder’s own:',
+        lead: 'The stylesheet that applies your theme. Load it after Cinder’s own.',
         download: 'Download CSS',
       };
     if (kind === 'source')
@@ -485,6 +485,12 @@ import './{artifact.files[0].filename}';</code
     gap: 0;
   }
   /* Flat rows split by a hairline, not cards inside the dialog (no boxes in boxes). */
+  /* "Other formats" is one more row of the list: the same hairline, without the grid's gap. */
+  .export__list + :global([data-testid='export-other-formats']) {
+    margin-block-start: -12px;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    padding-block-start: var(--cinder-space-1);
+  }
   .export__item {
     display: grid;
     gap: 6px;

@@ -256,6 +256,23 @@ export type ProposalInput = {
   factor: number;
 };
 
+/**
+ * A step's number from its CSS property, `--cinder-space-1-5` being 1.5. A scale named by size
+ * words has none and keeps the catalogue's order.
+ */
+export function stepOf(row: { cssProperty: string }): number | undefined {
+  const match = /-(\d+)(?:-(\d+))?$/.exec(row.cssProperty);
+  if (match === null) return undefined;
+  return Number(match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`);
+}
+
+/** A review's rows in the order a person counts them: by step number, the rest as they came. */
+export function inStepOrder<Row extends { cssProperty: string }>(rows: readonly Row[]): Row[] {
+  return rows.toSorted(
+    (first, second) => (stepOf(first) ?? Infinity) - (stepOf(second) ?? Infinity) || 0,
+  );
+}
+
 /** The proposal for one scale, scope and multiplier. Pure: the same inputs give the same rows. */
 export function buildProposal(input: ProposalInput): Proposal {
   const { envelope, context, scope, scale, factor } = input;

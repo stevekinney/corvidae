@@ -18,6 +18,7 @@
     type FieldErrors,
     type FoundationFields,
   } from './theme-foundation-values.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
 
   type Scalar = Extract<FoundationFields, { amount: string }>;
 
@@ -28,6 +29,8 @@
     idBase: string;
     label: (part: string) => string;
     disabled: boolean;
+    /** Off where the number's own label names the pair, as in a shadow layer. */
+    unitLabelVisible?: boolean;
     onchange: (next: Scalar) => void;
     onslide: (amount: string) => void;
     ongesture: { begin: () => void; end: () => void };
@@ -40,6 +43,7 @@
     idBase,
     label,
     disabled,
+    unitLabelVisible = true,
     onchange,
     onslide,
     ongesture,
@@ -48,19 +52,13 @@
 
   const slider = $derived(sliderSpecFor(row));
   const numeric = $derived(parseNumberText(fields.amount));
-  const hint = $derived(profileHint(row.profile));
   const units = $derived.by(() => {
     if (fields.kind !== 'dimension' && fields.kind !== 'duration') return null;
     const known = UNITS[fields.kind];
     return known.includes(fields.unit) ? known : [...known, fields.unit];
   });
-  const description = $derived(
-    fields.kind === 'dimension'
-      ? `Changing the unit keeps the number. ${hint}`.trim()
-      : fields.kind === 'fontWeight'
-        ? `A number from 1 to 1000 or a DTCG name such as bold. ${hint}`.trim()
-        : hint,
-  );
+  // The range is said once: an error states it, so the hint steps aside while there is one.
+  const description = $derived(errors['amount'] === undefined ? profileHint(row.profile) : '');
 
   function keydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.isComposing) {
@@ -73,13 +71,17 @@
 <svelte:window onpointerup={ongesture.end} onpointercancel={ongesture.end} />
 
 <div class="scalar">
-  <div class="scalar__inputs" onkeydown={keydown} role="presentation">
+  <div
+    class="scalar__inputs"
+    class:scalar__inputs--unit={units !== null}
+    onkeydown={keydown}
+    role="presentation"
+  >
     <Input
       id={`${idBase}-amount`}
       label={label(fields.kind === 'fontWeight' ? 'weight' : 'value')}
       inputmode="decimal"
-      autocomplete="off"
-      spellcheck={false}
+      {...VERBATIM_FIELD}
       {disabled}
       {...description === '' ? {} : { description }}
       {...errors['amount'] === undefined ? {} : { error: errors['amount'] }}
@@ -90,6 +92,7 @@
       <Select
         id={`${idBase}-unit`}
         label={label('unit')}
+        labelVisible={unitLabelVisible}
         options={units.map((unit) => ({ value: unit, label: unit }))}
         value={fields.unit}
         {disabled}
@@ -127,10 +130,17 @@
     gap: 8px;
     min-width: 0;
   }
-  @media (min-width: 480px) {
-    .scalar__inputs {
-      grid-template-columns: minmax(0, 1fr) minmax(5rem, 7rem);
-      align-items: start;
-    }
+  /* A number and its unit are one value, so they share a row at every width. A hidden unit label
+     leaves the select at the number's height, under the number's label. */
+  .scalar__inputs--unit {
+    grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 6rem);
+    align-items: start;
+  }
+  /* On a touch screen Cinder draws a field taller than a select; beside each other they match. */
+  .scalar__inputs--unit :global(select.cinder-select) {
+    min-block-size: var(--cinder-control-height-md);
+  }
+  .scalar__inputs--unit > :global(:has(label.cinder-sr-only)) {
+    margin-block-start: calc(1lh + var(--cinder-space-1));
   }
 </style>

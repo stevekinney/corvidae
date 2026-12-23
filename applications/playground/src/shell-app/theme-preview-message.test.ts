@@ -296,6 +296,18 @@ describe('frame to parent validation', () => {
   const applied = (revision = 4, context = LIGHT) =>
     createAppliedMessage({ revision, context, sceneId: 'a', propertyCount: 2 });
 
+  it('carries the page’s height, and refuses one that is not a whole number of pixels', () => {
+    const measured = validateFrameMessage(
+      fromFrame({ ...applied(), contentHeight: 240 }),
+      frameOptions(),
+    );
+    expect(measured).toMatchObject({ status: 'accepted', message: { contentHeight: 240 } });
+    for (const contentHeight of [-1, 1.5, '240']) {
+      const bad = fromFrame({ ...applied(), contentHeight });
+      expect(validateFrameMessage(bad, frameOptions()).status).toBe('rejected');
+    }
+  });
+
   it('accepts ready, a matching applied message, and a matching rejection', () => {
     expect(validateFrameMessage(fromFrame(createReadyMessage()), frameOptions()).status).toBe(
       'accepted',

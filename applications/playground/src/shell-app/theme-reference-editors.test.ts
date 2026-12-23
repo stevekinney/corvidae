@@ -82,23 +82,23 @@ describe('alias candidates', () => {
   });
 });
 
-describe('rejections carry a path-addressed diagnostic', () => {
+describe('rejections say why', () => {
   test('a type mismatch names both types and the context', () => {
     const message = incompatibility(draft, rowOf('fx.b'), 'surface.base');
-    expect(message).toContain('fx.b');
+    expect(message).toStartWith('Cannot link:');
     expect(message).toContain('surface.base is color');
     expect(message).toContain('this token is dimension');
   });
 
   test('a missing target', () => {
     expect(incompatibility(draft, rowOf('fx.b'), 'fx.nowhere')).toBe(
-      'fx.b: fx.nowhere does not exist, so it cannot be an alias target.',
+      'Cannot link to fx.nowhere: it does not exist.',
     );
   });
 
   test('a cycle through a dependent, and self', () => {
     expect(incompatibility(draft, rowOf('fx.a'), 'fx.c')).toContain('would be a cycle');
-    expect(incompatibility(draft, rowOf('fx.a'), 'fx.a')).toContain('cannot alias itself');
+    expect(incompatibility(draft, rowOf('fx.a'), 'fx.a')).toContain('cannot link to itself');
   });
 
   test('a rejected proposal changes nothing and reports the same path', () => {
@@ -475,7 +475,11 @@ describe('rebinding an alias', () => {
     await typeInto('-search', 'fx.oth');
     expect(h.target.querySelectorAll('[data-testid="alias-candidates"] li')).toHaveLength(1);
     const revision = controller.draft!.revision;
-    await click('Alias fx.b to fx.other');
+    await click('Link to fx.other');
+    // The choice shows as chosen at once.
+    expect(
+      h.target.querySelector('[aria-label="Link to fx.other"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(h.target.querySelector('[data-testid="impact-list"]')).not.toBeNull();
     expect(h.target.querySelector('[data-testid="impact-summary"]')!.textContent).toContain(
       'tokens change',

@@ -18,6 +18,7 @@
     type FontProbe,
   } from './theme-font-availability.ts';
   import type { FieldErrors, FoundationFields } from './theme-foundation-values.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
   import { useWebFonts } from './theme-web-fonts-store.svelte.ts';
   import { isGoogleFamilyName } from './theme-web-fonts.ts';
 
@@ -110,8 +111,7 @@
       rows={2}
       label={label('font families')}
       description="In order of preference, separated by commas. The first one this device has is used; end with a generic name such as sans-serif."
-      autocomplete="off"
-      spellcheck={false}
+      {...VERBATIM_FIELD}
       {disabled}
       value={text}
       {...error === undefined ? {} : { error }}

@@ -80,7 +80,7 @@ test.describe('dimension tokens', () => {
       await expect(field(page, 'space.2')).toHaveValue(text);
       await expect(field(page, 'space.2')).toHaveAttribute('aria-invalid', 'true');
     }
-    await apply(page).click();
+    await expect(apply(page)).toBeDisabled();
     await expect(field(page, 'space.2')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByTestId('stale-preview')).toBeVisible();
     expect(await frameVar(page, '--cinder-space-2')).toBe(before);
@@ -210,7 +210,7 @@ test.describe('the Foundations category', () => {
     await field(page, 'motion.fast').fill('50');
     await apply(page).click();
     await expect(page.getByTestId('draft-value')).toHaveText('50ms');
-    await page.getByRole('button', { name: 'Reset motion', exact: true }).click();
+    await page.getByRole('button', { name: 'Reset all motion', exact: true }).click();
     await expect(page.getByTestId('draft-value')).toHaveText('120ms');
     await undo(page).click();
     await expect(page.getByTestId('draft-value')).toHaveText('50ms');
@@ -236,6 +236,8 @@ test.describe('scale presets', () => {
     await expect(proposal(page)).toContainText('Shared (all modes)');
     await expect(proposal(page).locator('tbody tr')).toHaveCount(19);
     await expect(proposal(page)).toContainText('0.1875rem');
+    // The count comes first; the names fold away under it.
+    await proposal(page).getByText('Which values follow').click();
     await expect(page.getByTestId('proposal-spacing-dependents')).toContainText(
       'stacked-sections.gap',
     );

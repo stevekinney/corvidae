@@ -60,7 +60,8 @@
   function focusHeading(): void {
     queueMicrotask(() => {
       headingNode?.focus({ preventScroll: true });
-      wrapper?.scrollIntoView({ block: 'start' });
+      // The finding the result answers stays in view above it.
+      (wrapper?.closest('li') ?? wrapper)?.scrollIntoView({ block: 'start' });
     });
   }
 
@@ -135,7 +136,7 @@
   data-open={shown !== null || failure !== null || undefined}
   aria-busy={busy}
 >
-  {#if shown === null && failure === null}
+  {#if shown === null && failure === null && subject.available !== false}
     <Button
       label={subject.buttonLabel}
       leadingIcon={fixIcon}
@@ -188,7 +189,7 @@
           <Button
             label={`Reset the ${failure.family.name} colors`}
             leadingIcon={resetIcon}
-            variant="primary"
+            variant="secondary"
             size="sm"
             disabled={busy}
             onclick={() => failure?.family !== undefined && void resetFamily(failure.family)}

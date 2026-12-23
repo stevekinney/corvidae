@@ -19,9 +19,11 @@
   import ThemeCodeText from './theme-code-text.svelte';
   import { editableState } from './theme-draft-types.ts';
   import { resetState } from './theme-draft.ts';
+  import { setReviewHost } from './theme-editor-actions.svelte';
   import ThemePalettePanel from './theme-palette-panel.svelte';
-  import ThemeReferencePanel from './theme-reference-panel.svelte';
+  import { anchoredFamily } from './theme-palette-proposal.ts';
   import ThemeScalePresets from './theme-scale-presets.svelte';
+  import { firstSentence } from './theme-token-edit.ts';
   import { editorForToken } from './theme-token-editors.ts';
   import ThemeTypographySpecimen from './theme-typography-specimen.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -34,6 +36,16 @@
     inSheet?: boolean;
   };
   let { workbench, editor, controller, inSheet = false }: Props = $props();
+
+  // A review opened anywhere in here pins its own Apply where the editor's Apply is.
+  setReviewHost({
+    get workbench() {
+      return workbench;
+    },
+    get inSheet() {
+      return inSheet;
+    },
+  });
 
   const row = $derived(catalogueRowByPath(workbench.selectedTokenPath));
   /** The token the builder opens on, the brand color: the first change most people make. */
@@ -145,7 +157,7 @@
            CSS property and type are for someone wiring the theme into code: they are in the
            editor's Advanced section, last, so the value editor starts higher (UX audit B4). -->
       {#if row.path !== STARTING_PATH && row.description !== ''}
-        <p class="muted"><ThemeCodeText text={row.description} /></p>
+        <p class="muted"><ThemeCodeText text={firstSentence(row.description)} /></p>
       {/if}
       <!-- The phone's half-height sheet has room for the value only without the path, which its
            Advanced section shows instead; the list row and the sheet's title name the token. -->
@@ -156,9 +168,8 @@
         <div>
           <Button
             label={`Change every ${family.label} step at once`}
-            variant="ghost"
+            variant="secondary"
             size="sm"
-            flush
             onclick={() => showPresets(family.scale!)}
           />
         </div>
@@ -197,19 +208,19 @@
           {#if family.label === 'typography'}
             <ThemeTypographySpecimen {controller} />
           {/if}
-          <div>
-            <Button
-              label={`Reset ${family.label}`}
-              variant="secondary"
-              size="sm"
-              onclick={() => void resetFamily()}
-            />
-          </div>
+          <!-- A family's main color has its own Reset for the whole family already. -->
+          {#if anchoredFamily(row.path) === undefined}
+            <div>
+              <Button
+                label={`Reset all ${family.label.replaceAll('-', ' ')}`}
+                variant="secondary"
+                size="sm"
+                onclick={() => void resetFamily()}
+              />
+            </div>
+          {/if}
         </div>
       {/if}
-      {#key row.path}
-        <ThemeReferencePanel {controller} {workbench} {row} />
-      {/key}
     {:else}
       <p class="muted">Value editors appear once the theme has loaded.</p>
     {/if}
@@ -236,6 +247,14 @@
   .editor__header {
     display: grid;
     gap: 8px;
+  }
+  /* A header that holds only hidden words takes no row, so the value starts under the title. */
+  .editor--sheet .editor__header:not(:has(> :not(.sr-only))) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .editor__title {
     margin-block-end: -8px;

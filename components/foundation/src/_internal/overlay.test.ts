@@ -105,7 +105,8 @@ describe('body scroll lock', () => {
   });
 
   // Safari on a phone scrolls a locked page to show the focused field above the keyboard.
-  test('puts the page back where the keyboard found it, and leaves other scrolling alone', () => {
+  // Moving it as the field blurs takes a tapped button out from under the finger.
+  test('puts the page back where the keyboard found it when the lock goes, not as the field blurs', () => {
     const field = document.createElement('input');
     document.body.append(field);
     window.scrollTo(0, 40);
@@ -114,14 +115,24 @@ describe('body scroll lock', () => {
       field.focus();
       window.scrollTo(0, 600);
       field.blur();
+      expect(window.scrollY).toBe(600);
+      release();
       expect(window.scrollY).toBe(40);
+    } finally {
+      release();
+      field.remove();
+      window.scrollTo(0, 0);
+    }
+  });
 
+  test('leaves the page alone when nothing was typed in', () => {
+    const release = lockBodyScroll();
+    try {
       window.scrollTo(0, 300);
       release();
       expect(window.scrollY).toBe(300);
     } finally {
       release();
-      field.remove();
       window.scrollTo(0, 0);
     }
   });

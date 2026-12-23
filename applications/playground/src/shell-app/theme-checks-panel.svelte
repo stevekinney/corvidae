@@ -428,8 +428,7 @@
           <p class="muted">From Cinder’s own guidelines. They never hold an export.</p>
           {#each suggestions as rule (rule.title)}
             <Collapsible
-              variant="disclosure"
-              chevron="start"
+              variant="flat"
               animated={false}
               bind:open={
                 () => openRules[rule.title] ?? false, (open) => (openRules[rule.title] = open)

@@ -260,11 +260,11 @@ describe('shadow layers', () => {
       expect(input(`layer-1-${member}-amount`)).not.toBeNull();
     }
     const blur = input('layer-0-blur-amount');
-    const label = target.querySelector(`label[for="${blur.id}"]`)!.textContent;
-    expect(label).toContain('Fx shadow');
-    expect(label).not.toContain('fx.shadow');
-    expect(label).toContain('layer 1');
-    expect(label).toContain('blur');
+    // The label is the part alone; the layer's group says which layer.
+    expect(target.querySelector(`label[for="${blur.id}"]`)!.textContent?.trim()).toBe('Blur');
+    expect(blur.closest('[data-testid="composite-layer"]')!.getAttribute('aria-label')).toBe(
+      'Shadow layer 1',
+    );
   });
 
   test('editing one member rewrites only that member and keeps references and flags', async () => {
@@ -305,7 +305,7 @@ describe('shadow layers', () => {
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toBe(
       '{fx.a}',
     );
-    await click('Replace Fx shadow shadow layer 2 offset x reference with a literal');
+    await click('Unlink Fx shadow shadow layer 2 X');
     expect(input('layer-1-offsetX-amount').value).toBe('4');
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toEqual({
@@ -319,7 +319,7 @@ describe('shadow layers', () => {
     const revision = controller.draft!.revision;
     await typeInto(input('layer-0-blur-amount'), 'abc');
     expect(input('layer-0-blur-amount').getAttribute('aria-invalid')).toBe('true');
-    await click('Apply');
+    expect(button('Apply').disabled).toBe(true);
     expect(input('layer-0-blur-amount').value).toBe('abc');
     expect(controller.draft!.revision).toBe(revision);
     expect(entries(controller)).toBe(1);
@@ -348,7 +348,7 @@ describe('shadow layers', () => {
     await typeInto(input('layer-0-blur-amount'), '9');
     await click('Apply');
     expect(controller.draftValues.get(row.cssProperty)).not.toBe(shipped);
-    await click('Reset to Cinder’s value');
+    await click('Reset');
     expect(controller.draftValues.get(row.cssProperty)).toBe(shipped);
     expect(controller.draft!.envelope.overrides.light).toEqual({});
     await controller.undo();
@@ -360,7 +360,7 @@ describe('the other composites', () => {
   test('border: width, color and style are all editable and style survives', async () => {
     const { controller } = await open('fx.border', 'border');
     await typeInto(input('width-amount'), '3');
-    await click('Replace Fx border color reference with a literal');
+    await click('Unlink Fx border Color');
     await typeInto(input('color-text'), 'oklch(0.5 0.2 270)');
     await choose(target.querySelector<HTMLSelectElement>('select[id$="style-named"]')!, 'dashed');
     await click('Apply');

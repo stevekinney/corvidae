@@ -4,6 +4,7 @@ import { captureFocus, lockBodyScroll, pushEscapeHandler } from '../../_internal
 import { playReducedMotionFade } from '../../_internal/reduced-motion-fade.ts';
 import { waitForTransitionCompletion } from '../../_internal/transition-completion.ts';
 import { restoreFocusTo } from '../../utilities/focus.ts';
+import { INPUT_MODALITY_ATTRIBUTE } from '../../utilities/input-modality.ts';
 
 // `onClosed` now fires from inside a `tick().then()` continuation (see
 // `#finishClosing` below), not synchronously from a DOM event listener. A
@@ -715,8 +716,17 @@ export function focusDialogBodyUnlessAutofocused(options: {
       const stillOnBrowserPick =
         marked && !autofocusTarget.matches(':disabled') && active === browserPick;
       if (!focusInsideDialog || stillOnBrowserPick) {
-        // Draw the ring `autofocus` drew: script focus after a pointer press shows none.
-        autofocusTarget.focus(marked ? { focusVisible: true } : undefined);
+        // Draw the ring `autofocus` drew: script focus after a pointer press shows none. A finger
+        // has no Enter key for the ring to explain; a keyboard beside a touch screen does.
+        const ringed =
+          !window.matchMedia('(pointer: coarse)').matches ||
+          document.documentElement.getAttribute(INPUT_MODALITY_ATTRIBUTE) === 'keyboard';
+        // `showModal()` may have focused it already, ring and all, and Safari ignores a second
+        // focus on what has it.
+        if (marked && !ringed && activeElementIn(dialogElement) === autofocusTarget) {
+          autofocusTarget.blur();
+        }
+        autofocusTarget.focus(marked ? { focusVisible: ringed } : undefined);
         // An unfocusable autofocus target (disabled, hidden) makes focus()
         // a no-op — fall through to the body fallback rather than stranding
         // focus on document.body outside the open dialog.

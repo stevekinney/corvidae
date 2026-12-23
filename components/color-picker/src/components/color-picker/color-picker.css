@@ -87,8 +87,8 @@
 
   .cinder-color-picker__gradient-handle {
     position: absolute;
-    width: 14px;
-    height: 14px;
+    width: var(--_cinder-color-picker-thumb-size, 14px);
+    height: var(--_cinder-color-picker-thumb-size, 14px);
     /* structural-pattern: the draggable thumb sits over the user's chosen color,
      * so its white ring + contrast outline are hue-agnostic devices. */
     border: 2px solid var(--_cinder-color-picker-thumb-border);
@@ -103,7 +103,7 @@
   .cinder-color-picker__hue,
   .cinder-color-picker__alpha {
     position: relative;
-    height: 12px;
+    height: var(--_cinder-color-picker-rail-height, 12px);
     border-radius: var(--cinder-radius-full);
     outline: none;
     touch-action: none;
@@ -121,12 +121,23 @@
     inset-inline: 0;
   }
 
-  /* A finger needs more than a mouse: under a coarse pointer the grab area grows to the touch
-     target minimum, still outside the layout and still centred on the rail. */
+  /* A finger needs more than a mouse: under a coarse pointer the rails and thumbs are thicker and
+     stand 16px apart, and each rail's 36px grab area ends halfway to the other's. Grab areas any
+     taller overlap, and then the lower rail takes a finger that is on the upper one. */
   @media (pointer: coarse) {
+    .cinder-color-picker {
+      --_cinder-color-picker-rail-height: 20px;
+      --_cinder-color-picker-thumb-size: 24px;
+    }
+
+    .cinder-color-picker__hue,
+    .cinder-color-picker__alpha {
+      margin-block: var(--cinder-space-1);
+    }
+
     .cinder-color-picker__hue::before,
     .cinder-color-picker__alpha::before {
-      inset-block: calc((100% - var(--cinder-touch-target-min)) / 2);
+      inset-block: calc(var(--cinder-space-2) * -1);
     }
   }
 
@@ -198,13 +209,12 @@
   .cinder-color-picker__alpha-thumb {
     position: absolute;
     top: 50%;
-    width: 14px;
-    height: 14px;
+    width: var(--_cinder-color-picker-thumb-size, 14px);
+    height: var(--_cinder-color-picker-thumb-size, 14px);
     /* structural-pattern: slider thumb sits over the hue rail / alpha
      * checkerboard, so its ring + outline follow the gradient handle. */
     border: 2px solid var(--_cinder-color-picker-thumb-border);
     border-radius: 50%;
-    background: transparent;
     transform: translate(-50%, -50%);
     box-shadow: var(--_cinder-color-picker-thumb-shadow);
     pointer-events: none;
@@ -265,6 +275,19 @@
     display: grid;
     min-width: 0;
     gap: var(--cinder-space-1);
+  }
+
+  /* The rows touch, and the swatch runs beside all three, so they read as one block rather than two
+     rows hanging in space under the first. After the base rules, which it overrides. */
+  @media (pointer: coarse) {
+    .cinder-color-picker__formats {
+      gap: 0;
+    }
+
+    .cinder-color-picker__preview {
+      align-self: stretch;
+      block-size: auto;
+    }
   }
 
   /* `:where` keeps this resting face at one class, so CopyButton's hover, press and copied states

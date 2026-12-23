@@ -44,7 +44,7 @@ export type ExportArtifact = {
   description: string;
   /** Particulars most people never need, folded under Details. Code between backticks, too. */
   detail?: string;
-  /** A short badge such as `Unvalidated`, or `null`. */
+  /** A short badge such as `Has errors`, or `null`. */
   caveat: string | null;
   files: ReportFile[];
   available: boolean;
@@ -198,7 +198,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       title: 'Source file',
       description:
         'Everything needed to bring this theme back exactly: Cinder’s own values, your changes, and the links between tokens. It is a Cinder format, not a standard DTCG document.',
-      caveat: validated ? null : 'Unvalidated',
+      caveat: validated ? null : 'Has errors',
       files: [envelopeDownload(snapshot.envelope)],
       available: true,
       blockedReason: null,

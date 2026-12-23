@@ -19,9 +19,12 @@ const { settle, start, click, typeInto } = h;
 // The state `start` seeds is evaluated here, outside any test's budget.
 await warmStates(PROBE_TOKENS);
 
-async function mountPanel(row: NonNullable<ReturnType<typeof catalogueRowByPath>>) {
+async function mountPanel(
+  row: NonNullable<ReturnType<typeof catalogueRowByPath>>,
+  props: { scopeChoice?: 'shared' } = {},
+) {
   const { controller, workbench } = await start();
-  h.mount(ThemeReferencePanel, { controller, workbench, row });
+  h.mount(ThemeReferencePanel, { controller, workbench, row, ...props });
   await settle();
   return { controller, workbench };
 }
@@ -35,7 +38,7 @@ describe('recipes', () => {
       (element) => element.textContent,
     );
     expect(inputs).toEqual(recipeRow().recipeInputs.slice());
-    await click('Edit recipe input surface.base');
+    await click('Edit input surface.base');
     expect(workbench.selectedTokenPath).toBe('surface.base');
     expect(workbench.originTokenPath).toBe('surface.hover');
   });
@@ -61,11 +64,9 @@ describe('recipes', () => {
   });
 
   test('all six contexts take the same override in one transaction', async () => {
-    const { controller } = await mountPanel(recipeRow());
-    const select = h.target.querySelector<HTMLSelectElement>('select[id$="-override-scope"]')!;
-    select.value = 'all';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    await settle();
+    // The editor's one scope choice is the override's too; there is no second menu.
+    const { controller } = await mountPanel(recipeRow(), { scopeChoice: 'shared' });
+    expect(h.target.querySelector('select')).toBeNull();
     await typeInto('-override', 'oklch(55% 0.2 270)');
     await click('Preview CSS override');
     await click('Apply');
@@ -80,14 +81,17 @@ describe('recipes', () => {
     'oklch(55% 0.2 270) !important',
     'expression(alert(1))',
     '',
-  ])('rejects %j with a path-addressed message and changes nothing', async (value) => {
+  ])('rejects %j on the field and changes nothing', async (value) => {
     const { controller } = await mountPanel(recipeRow());
     const revision = controller.draft!.revision;
     const values = controller.draftValues;
     await typeInto('-override', value);
     await click('Preview CSS override');
     expect(h.target.querySelector('[data-testid="impact-list"]')).toBeNull();
-    expect(h.target.textContent).toContain('surface.hover:');
+    const field = h.target.querySelector<HTMLInputElement>('input[id$="-override"]')!;
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    // The message never starts on the token's path.
+    expect(h.target.textContent).not.toContain('surface.hover:');
     expect(controller.draft!.revision).toBe(revision);
     expect(controller.draftValues).toBe(values);
     expect(controller.draft!.envelope.cssOverrides).toEqual({});

@@ -36,7 +36,11 @@
   const rule = $derived(ruleById(record.ruleId));
   const scene = $derived(record.scenes[0]);
   const format = (value: number | null): string =>
-    value === null ? 'not measured' : value.toFixed(3);
+    value === null
+      ? 'not measured'
+      : record.unit === 'lc'
+        ? `Lc ${value.toFixed(1)}`
+        : value.toFixed(3);
   /** One layer of the pair as CSS, from the exact sRGB color the check measured. */
   const layer = (role: StackEntry['role']): string | undefined => {
     const entry = record.stack.find((candidate) => candidate.role === role);
@@ -78,9 +82,16 @@
       </span>
     {/if}
     <div class="finding__words">
-      <p class="finding__message">{record.message}</p>
+      <!-- A contrast finding says where in its own sentence; other findings say it below. -->
+      <p class="finding__message">
+        {record.pairingId === null
+          ? record.message
+          : `${record.message.replace(/\.$/, '')} in ${contextLabel}.`}
+      </p>
       <p class="finding__title" id={titleId}>
-        <span class="finding__context">{contextLabel}</span>
+        <span class="finding__context" class:sr-only={record.pairingId !== null}
+          >{contextLabel}</span
+        >
         {#if titled}<span>{rule.title}</span>{/if}
       </p>
     </div>
@@ -236,6 +247,16 @@
   }
   .finding__context {
     font-weight: var(--cinder-font-medium);
+  }
+  /* Still names the finding's row, without saying the mode twice on screen. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .finding__message {
     overflow-wrap: anywhere;

@@ -80,7 +80,7 @@ describe('the source envelope', () => {
     const invalid = await takeExportSnapshot(broken, evaluator);
     const plan = planExports(invalid, true);
     expect(artifact(plan, 'source').available).toBe(true);
-    expect(artifact(plan, 'source').caveat).toBe('Unvalidated');
+    expect(artifact(plan, 'source').caveat).toBe('Has errors');
     expect(artifact(plan, 'css').available).toBe(false);
     expect(artifact(plan, 'tailwind').available).toBe(false);
     expect(artifact(plan, 'portable').available).toBe(false);
@@ -164,7 +164,7 @@ describe('gating', () => {
     const snap = await takeExportSnapshot(createDraft(other), evaluator);
     const plan = planExports(snap, true);
     expect(snap.baseIsCurrent).toBe(false);
-    expect(artifact(plan, 'source').caveat).toBe('Unvalidated');
+    expect(artifact(plan, 'source').caveat).toBe('Has errors');
     expect(artifact(plan, 'css').blockedReason).toContain('different Cinder base');
     expect(artifact(plan, 'tailwind').blockedReason).toBe(artifact(plan, 'css').blockedReason);
     expect(artifact(plan, 'report').files[0]!.text).toContain('"matchesThisBuild": false');

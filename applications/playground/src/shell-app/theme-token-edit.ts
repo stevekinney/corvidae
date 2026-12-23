@@ -100,6 +100,35 @@ export function scopeOptions(
   ];
 }
 
+/**
+ * The first sentence of a token's description. What follows it in the catalogue is maintainers'
+ * notes, which are not for the person editing a theme. A period ends a sentence only before a
+ * space or the end, and outside backticks and parentheses.
+ */
+export function firstSentence(description: string): string {
+  let depth = 0;
+  let code = false;
+  for (let index = 0; index < description.length; index += 1) {
+    const character = description[index];
+    if (character === '`') code = !code;
+    if (code) continue;
+    if (character === '(') depth += 1;
+    else if (character === ')') depth = Math.max(0, depth - 1);
+    else if (character === '.' && depth === 0 && /^(\s|$)/.test(description.slice(index + 1))) {
+      return description.slice(0, index + 1);
+    }
+  }
+  return description;
+}
+
+/** Spread on every field a value is typed into: a phone keyboard must not rewrite it. */
+export const VERBATIM_FIELD = {
+  autocomplete: 'off',
+  autocapitalize: 'off',
+  autocorrect: 'off',
+  spellcheck: false,
+} as const;
+
 // --- value text -------------------------------------------------------------------------
 
 const ALIAS_TEXT = /^\{[^{}"]+\}$/;
@@ -343,7 +372,9 @@ export function usageViolation(row: CatalogueRow, value: JsonValue): string | un
       : value;
   if (typeof part !== 'number' && typeof part !== 'string') return undefined;
   const problem = profileRangeViolation(row.profile, part);
-  return problem === undefined ? undefined : `${row.path} ${problem}.`;
+  return problem === undefined
+    ? undefined
+    : `This value ${problem.replace('>=', 'at least').replace('<=', 'at most').replace('>', 'more than')}.`;
 }
 
 const profileByProperty = new Map(
@@ -408,4 +439,17 @@ export function buildEdit(
     $value: parsed.value,
   };
   return { ok: true, edit: { kind: 'set-override', scope, path: sourcePath, node } };
+}
+
+/**
+ * A refused commit, in words. A sentence never starts with a token path, so when another token is
+ * the one at fault it is named after the reason.
+ */
+export function refusalMessage(
+  outcome: { message: string; path?: string | undefined },
+  own: string,
+): string {
+  return outcome.path === undefined || outcome.path === own
+    ? outcome.message
+    : `${outcome.message} (${outcome.path})`;
 }

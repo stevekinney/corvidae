@@ -116,14 +116,15 @@ test('the picker, the text field and the channel fields edit one authored value'
   // Fields to text: a channel edit rewrites the text field in the same authored space.
   await field(page, 'l-input').fill('0.45');
   await expect(field(page, 'text')).toHaveValue(new RegExp(`^oklch\\(0\\.45 `));
-  await field(page, 'text').fill('oklch(0.4 0.18 250)');
+  // Within sRGB: the palette moves a stronger color, and this test is about keeping the typed one.
+  await field(page, 'text').fill('oklch(0.4 0.1 250)');
   await expect(field(page, 'l-input')).toHaveValue('0.4');
-  await expect(field(page, 'c-input')).toHaveValue('0.18');
+  await expect(field(page, 'c-input')).toHaveValue('0.1');
   await expect(field(page, 'h-input')).toHaveValue('250');
 
   await apply(page).click();
-  await expect(authored(page)).toHaveText('oklch(0.4 0.18 250)');
   await expect(undo(page)).toBeEnabled();
+  await expect(authored(page)).toHaveText('oklch(0.4 0.1 250)');
   await waitForPreviewApplied(page);
   // The editor rounds the value it shows; the preview is given the exact CSS behind it.
   const value = page.getByTestId('draft-value');
@@ -164,7 +165,7 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test('a typed color keeps its note whole and uncovered in the editor sheet, and Apply in view', async ({
+  test('a typed color adds no note to the editor sheet, and keeps the field and Apply in view', async ({
     page,
   }) => {
     await page.goto('/theme-builder?filter=color');
@@ -173,19 +174,9 @@ test.describe('on a phone', () => {
     await page.locator(`[data-token-path="accent.solid"]`).click();
     await expect(page.getByTestId('color-token-editor')).toBeVisible();
     await field(page, 'text').fill('oklch(0.62 0.2 30)');
-    const note = page.getByTestId('live-preview');
-    await expect(note).toBeVisible();
-    // Under the strip, the note once went under the sheet, cut off mid-sentence; while the sheet
-    // is open it sits in the sheet, under Apply, whole and with nothing over it.
-    await expect(page.locator('.cinder-drawer').getByTestId('live-preview')).toBeVisible();
-    await expect(note).toBeInViewport({ ratio: 1 });
-    expect(
-      await note.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return hit !== null && element.contains(hit);
-      }),
-    ).toBe(true);
+    await expect(apply(page)).toBeEnabled();
+    // A note above Apply appeared mid-drag and pushed the picker away: the sheet has none.
+    await expect(page.locator('.cinder-drawer').getByTestId('live-preview')).toHaveCount(0);
     await expect(apply(page)).toBeInViewport();
     // The field being typed in is in full view, not half under the pinned Apply row.
     await expect
@@ -269,7 +260,8 @@ test.describe('on a phone', () => {
     // scrolled clear of the pinned row when focus moves down the sheet to it. The sheet starts
     // scrolled to the top each time, so focusing a control lower down has to scroll to it.
     const covered = await editor.evaluate((root) => {
-      const pinned = root.querySelector('.actions');
+      // In the sheet the Apply row is the sheet's own footer, under its scrolling body.
+      const pinned = root.closest('.cinder-drawer')?.querySelector('.cinder-drawer__footer');
       const sheet = root.closest('.cinder-drawer__body');
       if (!pinned || !sheet) return ['no pinned row or sheet'];
       const controls = [
@@ -302,7 +294,7 @@ test("a family's main color sets light and dark mode, and the colors drawn from 
   await expect(page.getByTestId('compare-dark')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
   await expect(page.getByTestId('compare-light')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
   await expect(page.getByTestId('color-editor-notice')).toContainText(
-    'To keep text on it readable',
+    'text on it stays readable, your color became',
   );
   await waitForPreviewApplied(page);
   // One step: a single Undo takes the whole family back.
@@ -381,7 +373,7 @@ test('an alias stays linked until it is detached, and undo restores the link', a
   await expect(page.getByTestId('alias-note')).toContainText('text.default');
   await expect(page.locator('[id="theme-builder-color-status-neutral-text-text"]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Detach alias' }).click();
+  await page.getByRole('button', { name: 'Unlink', exact: true }).click();
   // Detaching proposes first: every change is listed, and nothing is committed until Apply.
   const impact = page.getByTestId('impact-list');
   await expect(impact).toBeVisible();
@@ -412,7 +404,9 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   ).toHaveText(/^oklch\(/);
   // The sky blue is too light for white labels in light mode: the fit moves the anchor's
   // lightness, keeps its hue, and the role says so. Dark mode keeps the seed.
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await expect(page.getByTestId('palette-fit')).toContainText(
+    'Some colors were adjusted so text stays readable.',
+  );
   const lightAnchor = page.getByTestId('palette-roles-light').getByTestId('palette-role').first();
   await expect(lightAnchor.getByTestId('palette-proposed')).toHaveText(
     /^oklch\(0\.5\d* [\d.]+ 237\.322\)$/,
@@ -452,7 +446,7 @@ test('applying a palette says so in the app bar, and its Undo takes it back', as
   const shipped = (await authored(page).textContent())!;
   await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted');
   await page.getByRole('button', { name: 'Apply palette' }).click();
   await expect(page.getByTestId('history-notice')).toHaveText(
     'Applied the Accent palette. Undo brings it back.',
@@ -472,7 +466,7 @@ test('a locked role and an existing override are never silently replaced', async
 
   await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByText('Existing overrides')).toBeVisible();
+  await expect(page.getByText(/you set by hand (is|are) left alone/)).toBeVisible();
   await page.getByRole('button', { name: 'Apply palette' }).click();
   // The light accent.solid override was not included, so it keeps its value.
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');

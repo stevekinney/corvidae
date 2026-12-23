@@ -135,7 +135,7 @@ test('A7 at 900px: a long message keeps the bar one row and Undo where it was', 
   await chooseCategory(page, 'Colors');
   await page.getByRole('button', { name: 'Create palette' }).click();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+  await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted', {
     timeout: 60_000,
   });
   await page.getByRole('button', { name: 'Apply palette' }).click();
@@ -432,7 +432,7 @@ for (const viewport of [
     await expect(panel.locator('[id="palette-family"]')).toHaveValue('success');
     await expect(panel.locator('[id="palette-seed"]')).toHaveValue(/^(#|oklch\()/);
     await expect(panel.getByTestId('palette-picker')).toBeVisible();
-    await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+    await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted', {
       timeout: 60_000,
     });
     const apply = panel.getByRole('button', { name: 'Apply palette' });
@@ -865,7 +865,7 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   const picked = bar.getByRole('list', { name: 'Tokens it uses' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(bar).toContainText('Click part of the preview');
+  await expect(bar).toContainText('Choose part of the preview');
 
   const frame = await previewFrame(page);
   const address = frame.url();
@@ -881,7 +881,7 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   await expect(picked.getByRole('button', { name: 'button.height.md', exact: true })).toHaveCount(
     0,
   );
-  await picked.getByRole('button', { name: /^Show all \d+$/ }).click();
+  await bar.getByRole('button', { name: /^Show all \d+$/ }).click();
   await picked.getByRole('button', { name: 'button.height.md', exact: true }).click();
   await expect(page.getByTestId('selected-token-path')).toHaveText('button.height.md');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -906,6 +906,8 @@ test('B12 on a phone: Find a token sits under the strip, and a pick opens the ed
   const frame = await previewFrame(page);
   await frame.getByRole('button', { name: 'Sign up' }).first().click();
   const bar = page.getByTestId('pick-bar');
+  // It hangs over the token list, which once showed through its words.
+  await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await bar.getByRole('button', { name: 'accent.contrast', exact: true }).click();
   await expect(
     page.getByTestId('selected-token-path').filter({ visible: true }).first(),

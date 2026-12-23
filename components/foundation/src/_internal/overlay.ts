@@ -170,32 +170,27 @@ const TYPED_FIELD = 'input, textarea, [contenteditable]:not([contenteditable="fa
 /**
  * Safari on a phone scrolls the page under a dialog to bring a focused field above the keyboard,
  * locked or not, and leaves it there when the dialog closes. Nobody can scroll a locked page, so
- * any move while a field has focus is the browser's: put the page back when the field lets go.
+ * once a field has had focus any move is the browser's: put the page back when the lock goes.
+ *
+ * Never sooner. A tap on a button while a field has focus blurs the field between the finger
+ * landing and the click, and moving the page then took the button out from under the finger: the
+ * keyboard closed, nothing else happened, and the button wanted a second tap.
  */
 function holdPageWhileTyping(): () => void {
   const isTyped = (target: EventTarget | null): boolean =>
     target instanceof Element && target.matches(TYPED_FIELD);
   // A field focused as the overlay opened had focus before this lock began listening.
   let held = isTyped(document.activeElement) ? { x: window.scrollX, y: window.scrollY } : null;
-  const letGo = (): void => {
-    if (held === null) return;
-    const { x, y } = held;
-    held = null;
-    if (window.scrollX === x && window.scrollY === y) return;
-    window.scrollTo({ left: x, top: y, behavior: 'instant' });
-  };
   const onFocusIn = (event: FocusEvent): void => {
     if (isTyped(event.target)) held ??= { x: window.scrollX, y: window.scrollY };
   };
-  const onFocusOut = (event: FocusEvent): void => {
-    if (!isTyped(event.relatedTarget)) letGo();
-  };
   document.addEventListener('focusin', onFocusIn);
-  document.addEventListener('focusout', onFocusOut);
   return () => {
     document.removeEventListener('focusin', onFocusIn);
-    document.removeEventListener('focusout', onFocusOut);
-    letGo();
+    if (held === null) return;
+    const { x, y } = held;
+    if (window.scrollX === x && window.scrollY === y) return;
+    window.scrollTo({ left: x, top: y, behavior: 'instant' });
   };
 }
 

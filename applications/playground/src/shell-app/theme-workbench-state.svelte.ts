@@ -62,10 +62,15 @@ export class ThemeWorkbenchState {
    * edit, so only revisions after it are reported as changes.
    */
   openedRevision = $state<number | null>(null);
-  /** Whether the theme has changed since the builder opened; a value only previewed has not. */
-  edited = $state(false);
-  /** The revision that last ended a preview by putting the saved theme back, which is no change. */
+  /**
+   * The last revision that is no edit to a token (a preview put back, another theme, a
+   * whole-theme reset or undo), so the frame outlines nothing for it.
+   */
   restoredRevision: number | null = null;
+  /** The height of the preview's controls, which scroll away on a phone before the strip pins. */
+  previewBarHeight = $state(0);
+  /** How tall the frame's page is, so an expanded preview is no taller than what it shows. */
+  previewContentHeight = $state<number | null>(null);
   /** The latest revision requested of the preview; it only ever grows. */
   revision = $state(0);
   /** The committed variable map the preview renders. */
@@ -234,11 +239,6 @@ export class ThemeWorkbenchState {
     this.exportReadiness = summary.readiness;
   }
 
-  /** Bring the preview forward: on a phone the strip grows to full height. */
-  showPreview(): void {
-    this.previewExpanded = true;
-  }
-
   /** What the latest edit changed in the view, once the frame has drawn that very revision. */
   get shownChangeReport(): { revision: number; places: number } | null {
     const report = this.changeReport;
@@ -251,17 +251,11 @@ export class ThemeWorkbenchState {
       : null;
   }
 
-  /**
-   * Whether the preview has a note: a proposal or a value previewed, a value not applied yet, or
-   * what a change did.
-   */
-  get hasPreviewNote(): boolean {
-    return (
-      this.proposalPreview ||
-      this.livePreview ||
-      this.previewIsLastValid ||
-      this.shownChangeReport !== null
-    );
+  /** The phone's sheet leaves out the notes about a value not applied yet: Apply says that. */
+  get hasSheetNote(): boolean {
+    if (this.paletteOpen) return false;
+    if (this.proposalPreview) return true;
+    return !this.livePreview && !this.previewIsLastValid && this.shownChangeReport !== null;
   }
 
   /**
@@ -296,8 +290,13 @@ export class ThemeWorkbenchState {
     this.preview = { phase: 'loading', appliedRevision: null, error: null };
   }
 
-  noteApplied(revision: number, changedPlaces: number | null = null): void {
+  noteApplied(
+    revision: number,
+    changedPlaces: number | null = null,
+    contentHeight: number | null = null,
+  ): void {
     this.preview = { phase: 'ready', appliedRevision: revision, error: null };
+    this.previewContentHeight = contentHeight;
     // A measured edit replaces the last report; an unmeasured revision (a new view, a light and
     // dark switch) clears it, since the count it gave was for another view.
     this.changeReport = changedPlaces === null ? null : { revision, places: changedPlaces };

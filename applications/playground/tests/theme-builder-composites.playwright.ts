@@ -79,7 +79,7 @@ test.describe('shadow composite', () => {
     const blur = editor.locator('input[id$="layer-0-blur-amount"]');
     await blur.fill('abc');
     await expect(blur).toHaveAttribute('aria-invalid', 'true');
-    await apply(page).click();
+    await expect(apply(page)).toBeDisabled();
     await expect(blur).toHaveValue('abc');
     expect(await frameVar(page, '--cinder-shadow-sm')).toBe(before);
   });
@@ -90,12 +90,13 @@ test.describe('alias rebinding', () => {
     page,
   }) => {
     await select(page, 'Foundations', 'radius.surface');
+    await openAdvanced(page);
     const panel = page.getByTestId('reference-panel');
     await expect(panel.getByTestId('reference-alias')).toBeVisible();
     await panel.getByRole('button', { name: 'Link to another token' }).click();
     await panel.locator('input[id$="-search"]').fill('radius.small');
     const before = await frameVar(page, '--cinder-radius-surface');
-    await panel.getByRole('button', { name: 'Alias radius.surface to radius.small' }).click();
+    await panel.getByRole('button', { name: 'Link to Radius small' }).click();
     const impact = page.getByTestId('impact-list');
     await expect(impact).toBeVisible();
     await expect(impact.locator('tbody th code').first()).toHaveText('radius.surface');
@@ -109,11 +110,9 @@ test.describe('alias rebinding', () => {
     await expect.poll(() => frameVar(page, '--cinder-radius-surface')).toBe(before);
   });
 
-  test('Replace with literal previews first and can be cancelled without a change', async ({
-    page,
-  }) => {
+  test('Unlink previews first and can be cancelled without a change', async ({ page }) => {
     await select(page, 'Foundations', 'radius.surface');
-    await page.getByRole('button', { name: 'Replace with literal', exact: true }).click();
+    await page.getByRole('button', { name: 'Unlink', exact: true }).click();
     await expect(page.getByTestId('impact-list')).toBeVisible();
     await page.getByTestId('impact-list').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByTestId('impact-list')).toBeHidden();
@@ -122,17 +121,18 @@ test.describe('alias rebinding', () => {
 });
 
 test.describe('recipe override', () => {
-  test('rejects url(…) and ; with a path-addressed message, then accepts a typed color', async ({
-    page,
-  }) => {
+  test('rejects url(…) and ; on the field, then accepts a typed color', async ({ page }) => {
     await select(page, 'Colors', 'surface.hover');
+    await openAdvanced(page);
     const panel = page.getByTestId('reference-panel');
     const field = panel.locator('input[id$="-override"]');
     for (const bad of ['url(https://example.com/x.png)', 'red; background: blue']) {
       await field.fill(bad);
       await panel.getByRole('button', { name: 'Preview CSS override' }).click();
       await expect(field).toHaveAttribute('aria-invalid', 'true');
-      await expect(panel).toContainText('surface.hover:');
+      // The field says why, and the message does not start on the token's path.
+      await expect(field).toHaveAccessibleDescription(/not allowed/);
+      await expect(panel).not.toContainText('surface.hover:');
       await expect(page.getByTestId('impact-list')).toBeHidden();
     }
     await expect(undo(page)).toBeDisabled();

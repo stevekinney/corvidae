@@ -30,21 +30,19 @@
       : `Previewing the proposal in ${workbench.context.colorMode} mode. Apply saves these changes to your theme.`}
   </p>
 {:else if workbench.livePreview}
-  <p class="preview__stale" data-testid="live-preview" role="status">
-    {short
-      ? 'Previewing your value'
-      : place === 'sheet'
-        ? 'Not saved yet. Press Enter or Apply to keep your value.'
-        : 'Previewing your value. Press Enter or Apply to keep it.'}
-  </p>
+  <!-- The sheet says nothing about a value not applied yet: an enabled Apply already does, and a
+       line that appears mid-drag moves the control under the finger. -->
+  {#if place !== 'sheet'}
+    <p class="preview__stale" data-testid="live-preview" role="status">
+      {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
+    </p>
+  {/if}
 {:else if workbench.previewIsLastValid}
-  <p class="preview__stale" data-testid="stale-preview" role="status">
-    {short
-      ? 'Not applied yet'
-      : place === 'sheet'
-        ? 'Not applied yet. Press Enter or Apply to use your value.'
-        : 'Not applied yet. Press Enter or Apply to see your value here.'}
-  </p>
+  {#if place !== 'sheet'}
+    <p class="preview__stale" data-testid="stale-preview" role="status">
+      {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
+    </p>
+  {/if}
 {:else if report !== null}
   <p class="preview__stale" data-testid="change-report" data-places={report.places} role="status">
     {#if report.places > 0}

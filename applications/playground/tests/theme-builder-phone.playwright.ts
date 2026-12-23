@@ -71,6 +71,37 @@ test('a color opens on its picker, and one touch there is ready to apply', async
 });
 
 // The page never said it was being tapped, so Safari ringed the whole body of the second sheet.
+// The opacity slider's touch area lay over the hue slider, so a finger on hue changed the opacity.
+test('a finger anywhere on the hue slider changes the hue, never the opacity', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  await page.getByRole('button', { name: 'Edit the brand color' }).tap();
+  const picker = page
+    .getByRole('dialog', { name: 'Accent solid' })
+    .getByTestId('color-picker-region');
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  const alpha = picker.getByRole('slider', { name: 'Alpha' });
+  await expect(alpha).toHaveAttribute('aria-valuenow', '100');
+  const box = (await hue.boundingBox())!;
+  for (const [share, y] of [
+    [0.25, box.y + 1],
+    [0.75, box.y + box.height - 1],
+  ] as const) {
+    const before = await hue.getAttribute('aria-valuenow');
+    await page.touchscreen.tap(box.x + box.width * share, y);
+    await expect(hue).not.toHaveAttribute('aria-valuenow', before!);
+    await expect(alpha).toHaveAttribute('aria-valuenow', '100');
+  }
+});
+
+test('on its side the phone shows the picker as the sheet opens', async ({ page }) => {
+  await openBuilder(page, { width: 750, height: 340 });
+  await page.getByRole('button', { name: 'Edit the brand color' }).tap();
+  const editor = page.getByRole('dialog', { name: 'Accent solid', exact: true });
+  const field = (await editor.getByRole('textbox', { name: 'Color value' }).boundingBox())!;
+  const apply = (await editor.getByRole('button', { name: 'Apply', exact: true }).boundingBox())!;
+  expect(apply.y - (field.y + field.height)).toBeGreaterThan(80);
+});
+
 test('a sheet opened by a tap draws no focus ring round its body', async ({ page }) => {
   await openBuilder(page, PHONE);
   await createPalette(page).tap();
@@ -113,6 +144,21 @@ test('the palette opens with its color, its swatches, the picker and Apply all i
   await expect(panel.getByRole('button', { name: 'Apply palette' })).toBeInViewport({ ratio: 1 });
 });
 
+test('applying a palette from down the list leaves the preview pinned in view', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  await createPalette(page).evaluate((button) => button.scrollIntoView({ block: 'center' }));
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await createPalette(page).evaluate((button) => (button as HTMLButtonElement).click());
+  const panel = sheet(page);
+  await panel.getByRole('textbox', { name: 'Seed color' }).fill('#e0447c');
+  await panel.getByRole('button', { name: 'Apply palette' }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByTestId('toggle-preview-size')).toHaveText('Full preview');
+  await expect(page.getByTestId('theme-preview-frame')).toBeInViewport({ ratio: 0.9 });
+});
+
 test('one tap on Apply counts even while the palette is still being fitted', async ({ page }) => {
   await openBuilder(page, PHONE);
   await createPalette(page).tap();
@@ -120,7 +166,8 @@ test('one tap on Apply counts even while the palette is still being fitted', asy
   await panel.getByRole('textbox', { name: 'Seed color' }).fill('#e0447c');
   // Fitting starts as the color changes and takes a moment; this tap lands inside it.
   await panel.getByRole('button', { name: 'Apply palette' }).evaluate((button) => {
-    if (button.closest('[data-testid="palette-panel"]')?.textContent?.includes('Fitted to')) {
+    const panel = button.closest('[data-testid="palette-panel"]');
+    if (panel?.querySelector('[data-testid="palette-fit"][data-state="fitted"]')) {
       throw new Error('The palette was already fitted, so this would prove nothing.');
     }
     (button as HTMLButtonElement).click();

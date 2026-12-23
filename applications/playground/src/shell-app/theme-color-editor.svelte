@@ -19,6 +19,7 @@
   import {
     aliasTargets,
     colorFromPicker,
+    calculatedColor,
     committedColor,
     pickerBinding,
   } from './theme-color-editing.ts';
@@ -42,10 +43,13 @@
     editorMode,
     overrideScopeFor,
     overrideValue,
+    refusalMessage,
     scopeOptions,
     sourcePathOf,
+    VERBATIM_FIELD,
     type EditScope,
   } from './theme-token-edit.ts';
+  import ThemeReferencePanel from './theme-reference-panel.svelte';
   import type { TokenEditorProps } from './theme-token-editors.ts';
   import { PaletteFitCancelled } from './theme-palette-contrast.ts';
   import { fittedPaletteState, paletteDraftState } from './theme-palette-from-color.ts';
@@ -82,6 +86,12 @@
     envelope === null ? null : committedColor(row, envelope, context, scope),
   );
   const shown = $derived(working ?? committed);
+  /** A linked or calculated token is shown as it comes out now, not as it was stored. */
+  const painted = $derived(
+    mode === 'alias' || mode === 'recipe'
+      ? (calculatedColor(row, controller.draftValues, context) ?? shown)
+      : shown,
+  );
   const dirty = $derived(working !== null && !sameColor(working, committed));
   const key = $derived(
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
@@ -209,7 +219,7 @@
       controller.setInputBuffer(key, { text: next, error: null });
     } else {
       textError = parsed.message;
-      controller.setInputBuffer(key, { text: next, error: `${row.path}: ${parsed.message}` });
+      controller.setInputBuffer(key, { text: next, error: parsed.message });
     }
   }
 
@@ -292,11 +302,7 @@
           },
     );
     if (fitted === null || !isCurrent()) return;
-    if (!fitted.ok) {
-      controller.setInputBuffer(key, { text, error: `${row.path}: ${fitted.message}` });
-      controller.announcement = `${row.path}: ${fitted.message}`;
-      return;
-    }
+    if (!fitted.ok) return refused(fitted.message);
     const outcome = await controller.commit({
       kind: 'edit',
       label: `Set the ${family} color`,
@@ -307,17 +313,15 @@
     if (sequence !== drawingSequence) return;
     if (!outcome.ok) {
       if (!isCurrent()) return;
-      const message = `${outcome.path ?? row.path}: ${outcome.message}`;
-      controller.setInputBuffer(key, { text, error: message });
-      controller.announcement = message;
-      return;
+      return refused(refusalMessage(outcome, row.path));
     }
-    // The fit keeps text on the color readable. When that meant moving the color itself, say
-    // where it went, rather than leave a value the person did not type to be discovered.
+    // The palette stays within sRGB and the fit keeps text on the color readable. When either
+    // moved the color itself, say where it went, rather than leave a value the person did not
+    // type to be discovered.
     notice =
       fitted.moved.length === 0
         ? null
-        : `To keep text on it readable, your color became ${fitted.moved
+        : `So every screen can show it and text on it stays readable, your color became ${fitted.moved
             .map((moved) => `${displayText(moved.color)} in ${moved.colorMode} mode`)
             .join(' and ')}.`;
   }
@@ -326,22 +330,19 @@
     if (envelope === null || working === null || textError !== null) return;
     if (wholePalette) return applyPalette(working);
     const built = buildEdit(row, envelope, context, scope, JSON.stringify(colorToJson(working)));
-    if (!built.ok) {
-      controller.setInputBuffer(key, { text, error: `${row.path}: ${built.message}` });
-      controller.announcement = `${row.path}: ${built.message}`;
-      return;
-    }
+    if (!built.ok) return refused(built.message);
     const outcome = await controller.commit({
       kind: 'edit',
       label: `Edit ${row.name}`,
       edit: built.edit,
       inputKey: key,
     });
-    if (!outcome.ok) {
-      const message = `${outcome.path ?? row.path}: ${outcome.message}`;
-      controller.setInputBuffer(key, { text, error: message });
-      controller.announcement = message;
-    }
+    if (!outcome.ok) refused(refusalMessage(outcome, row.path));
+  }
+
+  function refused(message: string): void {
+    controller.setInputBuffer(key, { text, error: message });
+    controller.announcement = `${row.name}: ${message}`;
   }
 
   /**
@@ -426,21 +427,14 @@
       {@render scopeSelect()}
       <p class="note" data-testid={mode === 'alias' ? 'alias-note' : 'recipe-note'}>
         {#if mode === 'alias'}
-          This token is linked to {aliasOf.length > 0 ? aliasOf.join(', ') : 'another token'} and shows
-          its resolved color. It stays linked until you detach it; detaching shows every change first.
+          This token is linked to {aliasOf.length > 0 ? aliasOf.join(', ') : 'another token'}.
+          Unlink it to edit it here; you see every change first.
         {:else}
-          A trusted CSS recipe derives this color{row.recipeInputs.length > 0
-            ? ` from ${row.recipeInputs.join(', ')}`
-            : ''}. It stays derived until you replace it with a literal color.
+          A CSS formula calculates this color. Unlink it to edit it here, or change the formula
+          under Advanced.
         {/if}
       </p>
-      <ThemeDetachControl
-        {controller}
-        {workbench}
-        {row}
-        {scope}
-        label={mode === 'alias' ? 'Detach alias' : 'Replace recipe with literal color'}
-      />
+      <ThemeDetachControl {controller} {workbench} {row} {scope} />
     {:else}
       <!-- The value leads, then where it applies, then the picker (UX audit B4): at 1280 by 800
            and in the phone's half-height sheet the field is in view when the editor opens. The
@@ -452,6 +446,7 @@
           label="Color value"
           data-editor-field
           {...compact ? {} : { description: 'Any CSS color, such as #3366ff.' }}
+          {...VERBATIM_FIELD}
           value={text}
           {...error === undefined ? {} : { error }}
           onValueChange={editText}
@@ -547,6 +542,7 @@
          (UX audit B4): its color space and channels, and what it is and reaches. -->
     <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
       {#snippet extra()}
+        <ThemeReferencePanel {controller} {workbench} {row} {scopeChoice} />
         <div class="editing" data-testid="color-advanced">
           <!-- The phone's sheet is half height (owner decision, 2026-12-15): the value field, the
                picker and Apply fit, and the comparison waits here with the rest. -->
@@ -564,7 +560,9 @@
               {row}
               {envelope}
               {context}
-              color={shown}
+              color={painted ?? shown}
+              values={controller.draftValues}
+              {linked}
               bind:dependentsOpen={workbench.colorDependentsOpen}
               onFollow={(path) => workbench.followToken(path, row.path)}
             />
@@ -575,25 +573,6 @@
 
     <!-- Apply comes last, after Advanced, so it stays pinned while the picker or a channel in
          Advanced is in view: placed before it, the row scrolled away from a phone's picker. -->
-    <!-- Discarding what was typed and going back to Cinder's value were one "Reset field"
-         (UX audit A3): each is now its own action, and the reset names its reach. -->
-    {#if applyDisabled}
-      <!-- With nothing typed yet the phone's short sheet has no room to say the obvious; it is
-           still read out with the button. -->
-      <p
-        class="note"
-        class:note--unseen={compact && !linked && textError === null && drawingText !== text}
-        id={`${idBase}-apply-reason`}
-      >
-        {drawingText === text
-          ? 'Wait for the palette to finish drawing.'
-          : linked
-            ? 'Detach this color to edit it.'
-            : textError !== null
-              ? 'Enter a valid color to enable Apply.'
-              : 'Change the color to enable Apply.'}
-      </p>
-    {/if}
     <ThemeEditorActions {workbench} inSheet={compact}>
       <div class="actions" class:actions--pinned={!compact} bind:offsetHeight={actionsHeight}>
         <Button
@@ -601,30 +580,20 @@
           leadingIcon={applyIcon}
           variant="primary"
           disabled={applyDisabled}
-          aria-describedby={applyDisabled ? `${idBase}-apply-reason` : undefined}
           onclick={(event) => {
             const button = event.currentTarget;
             void apply().then(() => keepFocusAfterApply(button, event));
           }}
         />
-        <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
-           value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
-        {#if drafted}
-          <Button
-            label="Discard draft"
-            leadingIcon={discardIcon}
-            variant="secondary"
-            onclick={discardDraft}
-          />
-        {:else}
-          <Button
-            label={wholePalette ? `Reset the ${family} color` : 'Reset to Cinder’s value'}
-            leadingIcon={resetIcon}
-            variant="ghost"
-            disabled={!overridden || drawing}
-            onclick={() => void resetField()}
-          />
-        {/if}
+        <!-- One reset. Where something is typed over a changed value, dropping the typing and
+           going back to Cinder's value differ, so the button says which it does (UX audit A3). -->
+        <Button
+          label={drafted && overridden ? 'Back to saved value' : 'Reset'}
+          leadingIcon={drafted && overridden ? discardIcon : resetIcon}
+          variant="secondary"
+          disabled={!drafted && (!overridden || drawing)}
+          onclick={() => (drafted ? discardDraft() : void resetField())}
+        />
       </div>
     </ThemeEditorActions>
   </div>
@@ -687,13 +656,6 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
-  }
-  .note--unseen {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   /* A narrowed column or larger text can wrap the actions. Measure the whole row so
      a focused control clears it both in the inspector and in the phone sheet. */

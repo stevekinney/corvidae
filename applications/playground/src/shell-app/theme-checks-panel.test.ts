@@ -272,11 +272,11 @@ group('when no fix is safe', () => {
     buttonNamed('Review a fix', finding)!.click();
     await until(() => target.querySelector('[data-testid="remediation-blocked"]') !== null);
     expect(target.querySelector('[data-testid="remediation-reason"]')?.textContent).toContain(
-      'no single color on the search grid passes all of them',
+      'One color has to work in all of these places',
     );
     const restore = target.querySelector<HTMLElement>('[data-testid="remediation-proposal"]')!;
     expect(restore.dataset['action']).toBe('restore-overrides');
-    expect(restore.textContent).toContain('Restore affected overrides');
+    expect(restore.textContent).toContain('Go back to Cinder’s values');
     buttonNamed('Apply fix', restore)!.click();
     await until(() => controller.history!.entries.at(-1)?.kind === 'remediation');
     expect(controller.draft!.envelope.overrides.light).toEqual({});

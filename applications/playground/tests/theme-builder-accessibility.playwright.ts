@@ -200,7 +200,7 @@ test.describe('axe on every builder surface and state', () => {
     await expect(page.getByRole('dialog', { name: 'Trash' })).toBeVisible();
     await clean(page, 'trash dialog');
     await page.getByRole('button', { name: 'Delete Ocean permanently' }).click();
-    await expect(page.getByRole('dialog').last()).toContainText('embedded Cinder base');
+    await expect(page.getByRole('dialog').last()).toContainText('undo history');
     await clean(page, 'permanent delete confirmation');
   });
 
@@ -230,7 +230,7 @@ test.describe('axe on every builder surface and state', () => {
     await page.getByTestId('presets-spacing').getByRole('button', { name: 'Cancel' }).click();
 
     await select(page, 'Foundations', 'radius.surface');
-    await page.getByRole('button', { name: 'Replace with literal', exact: true }).click();
+    await page.getByRole('button', { name: 'Unlink', exact: true }).click();
     await expect(page.getByTestId('impact-list')).toBeVisible();
     await clean(page, 'alias impact list');
   });

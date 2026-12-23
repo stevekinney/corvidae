@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { discoverAll, discoverExamples } from '../src/discover.ts';
 import { DRAWS_NOTHING } from '../src/shell-app/theme-preview-draws-nothing.ts';
 import {
+  closeChecks,
   openBuilder,
   openChecks,
   previewFrame,
@@ -134,7 +135,8 @@ test.describe('a first visit', () => {
     await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
     await expect(page.getByTestId('start-here')).toBeVisible();
     await expect(apply(page)).toBeDisabled();
-    await expect(apply(page)).toHaveAccessibleDescription('Change the color to enable Apply.');
+    // A disabled Apply needs no sentence about why before anything has changed.
+    await expect(apply(page)).toHaveAccessibleDescription('');
     // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
     await expect(page.getByTestId('start-brand-color')).toBeHidden();
     // The developer facts fold away in the editor's one Advanced section, last, until asked for
@@ -378,29 +380,44 @@ test.describe('a first visit', () => {
   });
 });
 
-for (const size of [DESKTOP, PHONE]) {
-  test(`${size.width}px: the Checks drawer opens below the app bar, so Export stays in reach`, async ({
-    page,
-  }) => {
-    await openBuilder(page, size);
-    await openChecks(page);
-    const bar = (await page.locator('header.app-bar').boundingBox())!;
-    const drawer = (await page
-      .getByRole('complementary', { name: 'Checks' })
-      .locator('.cinder-drawer__panel')
-      .boundingBox())!;
-    expect(drawer.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-    const exportButton = page.getByTestId('open-export');
-    await expect(exportButton).toBeVisible();
-    // Nothing covers it: the topmost element at its centre is the button itself.
-    const covered = await exportButton.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return top === null || !element.contains(top);
-    });
-    expect(covered).toBe(false);
-  });
-}
+/** Whether something else is on top of the element's centre. */
+const isCovered = (element: Element): boolean => {
+  const box = element.getBoundingClientRect();
+  const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return top === null || !element.contains(top);
+};
+
+test(`${DESKTOP.width}px: the Checks drawer opens below the app bar, so Export stays in reach`, async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await openChecks(page);
+  const bar = (await page.locator('header.app-bar').boundingBox())!;
+  const drawer = (await page
+    .getByRole('complementary', { name: 'Checks' })
+    .locator('.cinder-drawer__panel')
+    .boundingBox())!;
+  expect(drawer.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  const exportButton = page.getByTestId('open-export');
+  await expect(exportButton).toBeVisible();
+  // Nothing covers it: the topmost element at its centre is the button itself.
+  expect(await exportButton.evaluate(isCovered)).toBe(false);
+});
+
+test(`${PHONE.width}px: Checks is a modal sheet with one close button, and closing it returns Export`, async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  await openChecks(page);
+  const sheet = page.getByRole('dialog', { name: 'Checks' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /close/i })).toHaveCount(1);
+  const exportButton = page.getByTestId('open-export');
+  expect(await exportButton.evaluate(isCovered)).toBe(true);
+  await closeChecks(page);
+  await expect(exportButton).toBeVisible();
+  expect(await exportButton.evaluate(isCovered)).toBe(false);
+});
 
 test('375px: the token list says where to start, and opens the editor on the brand color', async ({
   page,

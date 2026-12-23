@@ -70,7 +70,7 @@
 <div class="stroke" role="group" aria-label={subject}>
   <Select
     id={`${idBase}-form`}
-    label={`${subject} form`}
+    label="Form"
     options={[
       { value: 'named', label: 'Named style' },
       { value: 'dashed', label: 'Dash array and line cap' },
@@ -83,7 +83,7 @@
   {#if stroke.named !== null}
     <Select
       id={`${idBase}-named`}
-      label={`${subject} style`}
+      label="Style"
       options={[
         ...((STROKE_KEYWORDS as readonly string[]).includes(stroke.named)
           ? []
@@ -101,12 +101,12 @@
         {@const name = `${subject} dash ${index + 1}`}
         <li class="stroke__dash">
           <ThemeCompositeMember
-            spec={DASH_SPEC}
+            spec={{ ...DASH_SPEC, label: `Dash ${index + 1}` }}
             member={dash}
             at={`${at}.dashArray.${index}`}
             {errors}
             idBase={`${idBase}-dash-${index}`}
-            subject={name}
+            {subject}
             {disabled}
             onchange={(next) =>
               setDash(stroke.dash.map((entry, at2) => (at2 === index ? next : entry)))}
@@ -148,7 +148,7 @@
     />
     <Select
       id={`${idBase}-cap`}
-      label={`${subject} line cap`}
+      label="Line cap"
       options={[
         ...((LINE_CAPS as readonly string[]).includes(stroke.lineCap)
           ? []

@@ -115,6 +115,13 @@ function shownBox(element: Element): DOMRect | null {
     : new view.DOMRect(left, top, right - left, bottom - top);
 }
 
+function hasAncestorIn(element: Element, set: ReadonlyMap<Element, unknown>): boolean {
+  for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
+    if (set.has(ancestor)) return true;
+  }
+  return false;
+}
+
 function measured(root: Element): Element[] {
   return [root, ...root.querySelectorAll('*')].filter(
     (element) => !element.closest(`[${MARKS_ATTRIBUTE}]`) && element.getClientRects().length > 0,
@@ -253,14 +260,14 @@ export class ChangeMarks {
     this.clear();
     const view = this.#document.defaultView;
     if (view === null) return [];
-    const visible: Element[] = [];
-    const boxes: DOMRect[] = [];
+    const shown = new Map<Element, DOMRect>();
     for (const element of elements) {
       const box = shownBox(element);
-      if (box === null) continue;
-      visible.push(element);
-      if (boxes.length < MAXIMUM_MARKS) boxes.push(box);
+      if (box !== null) shown.set(element, box);
     }
+    // A changed part inside another changed part is one place: the outer outline covers it.
+    const visible = [...shown.keys()].filter((element) => !hasAncestorIn(element, shown));
+    const boxes = visible.slice(0, MAXIMUM_MARKS).map((element) => shown.get(element)!);
     if (visible.length === 0) return visible;
     const layer = this.#document.createElement('div');
     layer.setAttribute(MARKS_ATTRIBUTE, '');

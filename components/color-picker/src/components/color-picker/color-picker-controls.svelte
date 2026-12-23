@@ -112,7 +112,7 @@
 >
   <div
     class="cinder-color-picker__gradient-handle"
-    style="left: {handlePosition.x}%; top: {handlePosition.y}%;"
+    style="left: {handlePosition.x}%; top: {handlePosition.y}%; background: hsl({hue}, {saturation}%, {lightnessValue}%);"
     aria-hidden="true"
   ></div>
 </div>
@@ -137,7 +137,7 @@
 >
   <div
     class="cinder-color-picker__hue-thumb"
-    style="left: {Math.min(100, (hue / 359) * 100)}%;"
+    style="left: {Math.min(100, (hue / 359) * 100)}%; background: {hueColor};"
     aria-hidden="true"
   ></div>
 </div>
@@ -164,7 +164,8 @@
   >
     <div
       class="cinder-color-picker__alpha-thumb"
-      style="left: {alphaValue * 100}%;"
+      style="left: {alphaValue *
+        100}%; background: linear-gradient({previewColor}, {previewColor}) var(--cinder-checker-base);"
       aria-hidden="true"
     ></div>
   </div>

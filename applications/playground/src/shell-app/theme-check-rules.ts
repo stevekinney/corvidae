@@ -328,3 +328,8 @@ export function ruleById(id: string): CheckRule {
   if (rule === undefined) throw new Error(`Unknown check rule: ${id}`);
   return rule;
 }
+
+/** A pairing's description as the start of a sentence. */
+export function sentenceStart(description: string): string {
+  return description.charAt(0).toUpperCase() + description.slice(1);
+}

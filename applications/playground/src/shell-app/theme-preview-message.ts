@@ -101,6 +101,8 @@ export type ThemePreviewAppliedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_T
    * an edit to the view it already showed, in the same context. `null` otherwise.
    */
   changedPlaces: number | null;
+  /** How tall the frame's page is, in CSS pixels; absent when the frame could not measure it. */
+  contentHeight?: number;
 };
 
 export type ThemePreviewRejectedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYPES.rejected> & {
@@ -482,8 +484,14 @@ export function validateFrameMessage(
   ) {
     return reject('context-mismatch', 'applied context differs from the requested context');
   }
-  const { sceneId, propertyCount } = data;
+  const { sceneId, propertyCount, contentHeight } = data;
   const changedPlaces = data['changedPlaces'] ?? null;
+  if (
+    contentHeight !== undefined &&
+    (typeof contentHeight !== 'number' || !Number.isSafeInteger(contentHeight) || contentHeight < 0)
+  ) {
+    return reject('malformed-message', 'content height must be a non-negative integer');
+  }
   if (
     revision === null ||
     typeof sceneId !== 'string' ||
@@ -499,7 +507,16 @@ export function validateFrameMessage(
   }
   return {
     status: 'accepted',
-    message: { ...base, type, revision, context, sceneId, propertyCount, changedPlaces },
+    message: {
+      ...base,
+      type,
+      revision,
+      context,
+      sceneId,
+      propertyCount,
+      changedPlaces,
+      ...(contentHeight === undefined ? {} : { contentHeight }),
+    },
   };
 }
 
@@ -571,6 +588,7 @@ export function createAppliedMessage(input: {
   sceneId: string;
   propertyCount: number;
   changedPlaces?: number | null;
+  contentHeight?: number;
 }): ThemePreviewAppliedMessage {
   return {
     protocol: THEME_PREVIEW_PROTOCOL,

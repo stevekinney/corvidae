@@ -22,7 +22,14 @@
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import { colorsByMode } from './theme-color-editing.ts';
-  import { displayText, readableCss } from './theme-color-model.ts';
+  import {
+    authoredText,
+    displayText,
+    parseColorText,
+    readableCss,
+    sameColor,
+  } from './theme-color-model.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
   import ThemeEditorActions from './theme-editor-actions.svelte';
   import ThemePaletteRoles from './theme-palette-roles.svelte';
   import {
@@ -62,11 +69,8 @@
   let gamut = $state<OutputGamut>('srgb');
   let selectedModes = $state<ReadonlySet<PaletteColorMode>>(new Set(PALETTE_COLOR_MODES));
   let included = $state<ReadonlySet<string>>(new Set());
-  /**
-   * Replace every role you set before, including the ones the contrast fit adds after the
-   * proposal is drawn. A mode rather than a set, so the fit (which reads the set) never loops.
-   */
-  let replaceAll = $state(false);
+  /** What the person chose about replacing what they set; `null` until they choose. */
+  let replaceChoice = $state<boolean | null>(null);
   let previewing = false;
 
   /** The keys of the roles in a proposal that already carry an override. */
@@ -106,6 +110,29 @@
   );
   const generated = $derived(result?.ok ? result.proposal : null);
 
+  /** A seed that is not the family's main color as it stands: the person asked for a new one. */
+  const seedDiffers = $derived.by(() => {
+    if (!seedChosen || envelope === null) return false;
+    const anchor = familyMembers(family).find((member) => member.anchor);
+    const typed = parseColorText(seed);
+    if (anchor === undefined || !typed.ok) return false;
+    return !sameColor(typed.color, colorsByMode(envelope, anchor.path).light);
+  });
+  /** Every color this palette would change is one already set by hand. */
+  const onlyOverridden = $derived.by(() => {
+    if (generated === null) return false;
+    const changing = PALETTE_COLOR_MODES.filter((mode) => selectedModes.has(mode))
+      .flatMap((mode) => generated.modes[mode])
+      .filter((role) => role.skipped === null && authoredText(role.proposed) !== role.originalText);
+    return changing.length > 0 && changing.every((role) => role.override !== null);
+  });
+  /**
+   * Replace every role you set before, including the ones the contrast fit adds after the
+   * proposal is drawn. A mode rather than a set, so the fit (which reads the set) never loops.
+   * It is the default where a new color would otherwise change nothing.
+   */
+  const replaceAll = $derived(replaceChoice ?? (onlyOverridden && seedDiffers));
+
   // The generated proposal knows nothing about contrast; the fit moves what it must so the
   // checks pass in both modes. It takes up to a few seconds, so it waits for typing to settle,
   // and a newer proposal cancels it. Nothing previews or applies until it is done.
@@ -143,7 +170,7 @@
       } catch (error) {
         if (error instanceof PaletteFitCancelled || !isCurrent()) return;
         applyWhenFitted = false;
-        message = `The palette could not be fitted to the contrast checks: ${error instanceof Error ? error.message : String(error)}`;
+        message = `The text in this palette could not be checked: ${error instanceof Error ? error.message : String(error)}`;
       }
       fitting = false;
       if (applyWhenFitted && (!inSheet || workbench.editorSheetOpen)) void apply();
@@ -160,6 +187,17 @@
   const allIncluded = $derived(
     replaceAll || overriddenKeys.every((key) => effectiveIncluded.has(key)),
   );
+  const leftAlone = $derived(overriddenKeys.filter((key) => !effectiveIncluded.has(key)).length);
+  const countWords = (count: number): string => `${count} ${count === 1 ? 'color' : 'colors'}`;
+  /** Where nothing would change, the way forward sits directly above Apply. */
+  const overridesBesideApply = $derived(chosen.length === 0 && !allIncluded);
+  /**
+   * Opened over a palette already applied, and nothing picked yet. There is nothing to warn about
+   * until the person chooses a color, and the warning would cover the picker they need for that.
+   */
+  const awaitingColor = $derived(onlyOverridden && !seedDiffers && replaceChoice === null);
+  /** Said only once the fit has run, and only where the palette changes something. */
+  const adjusted = $derived(chosen.some((role) => role.contrastNote !== null));
   const familyLabel = $derived(
     PALETTE_FAMILY_OPTIONS.find((option) => option.id === family)?.label,
   );
@@ -239,14 +277,14 @@
       return;
     }
     const summary = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode.`;
-    controller.announcement = `${summary} It is fitted to the contrast checks; the full checks run again now.`;
+    controller.announcement = `${summary} The contrast checks run again now.`;
     // The panel closes, so the app bar says what happened, in the cell it keeps for that; the
     // bar's Undo takes it back (UX audit B3: no toast for an edit).
     if (outcome.changed)
       controller.noteAction(`Applied the ${familyLabel} palette. Undo brings it back.`);
     onClose();
-    // Land on the family's main color with the preview in front, not on whatever was selected.
-    // On a phone that means closing the sheet the palette was in, which would cover the preview.
+    // Land on the family's main color, not on whatever was selected. On a phone the sheet the
+    // palette was in closes, and the pinned strip above the list shows the new colors.
     const members = familyMembers(appliedFamily);
     const anchor = members.find((member) => member.anchor) ?? members[0];
     if (anchor !== undefined) {
@@ -254,7 +292,6 @@
       if (inSheet) workbench.selectedTokenPath = anchor.path;
       else workbench.selectToken(anchor.path);
     }
-    workbench.showPreview();
   }
 
   function cancel(): void {
@@ -281,6 +318,32 @@
   />
 {/snippet}
 
+<!-- Setting the main color writes every role of its family, so a second palette would find
+     nothing it may replace and Apply would stay off with no way forward. Replacing them all is
+     one click; each role can still be kept under Review each color. -->
+{#snippet overrides()}
+  <Callout
+    variant="warning"
+    title={allIncluded
+      ? `${countWords(overrideCount)} you set by hand will be replaced`
+      : `${countWords(leftAlone)} you set by hand ${leftAlone === 1 ? 'is' : 'are'} left alone`}
+    {...allIncluded ? {} : { action: replaceThem }}
+  >
+    {allIncluded
+      ? 'Untick one under Review each color to keep it.'
+      : 'Replace them, or choose which under Review each color.'}
+  </Callout>
+{/snippet}
+
+{#snippet replaceThem()}
+  <Button
+    label="Replace them"
+    variant="secondary"
+    size="sm"
+    onclick={() => (replaceChoice = true)}
+  />
+{/snippet}
+
 <section
   class="palette"
   aria-labelledby="palette-heading"
@@ -304,6 +367,7 @@
         description={inSheet
           ? 'Any color, such as #3366ff. The palette is made from it.'
           : 'Any color, for example #3366ff or oklch(0.6 0.2 260).'}
+        {...VERBATIM_FIELD}
         value={seed}
         {...seedError === undefined ? {} : { error: seedError }}
         onValueChange={chooseSeed}
@@ -360,36 +424,22 @@
       {/each}
     </div>
 
-    {#if overrideCount > 0}
-      <!-- Setting the main color writes every role of its family, so a second palette would find
-           nothing it may replace and Apply would stay off with no way forward. Replacing them all
-           is one deliberate click; each role can still be kept under Review each color. -->
-      <Callout variant="warning" title="Existing overrides">
-        {#if allIncluded}
-          Every color you set before is included and will be replaced. Untick one under Review each
-          color to keep it.
-        {:else}
-          Some colors already carry a value you set. They are replaced only when you include them.
-        {/if}
-        {#if !allIncluded}
-          <div class="callout-action">
-            <Button
-              label={`Replace all ${overrideCount}`}
-              variant="secondary"
-              size="sm"
-              onclick={() => (replaceAll = true)}
-            />
-          </div>
-        {/if}
-      </Callout>
+    {#if overrideCount > 0 && !overridesBesideApply}
+      {@render overrides()}
     {/if}
 
-    <p class="note" role="status" data-testid="palette-fit">
+    <p
+      class="note"
+      role="status"
+      data-testid="palette-fit"
+      data-state={!fitting && fitted !== null ? 'fitted' : undefined}
+    >
       {#if fitting}
-        Fitting the palette to the contrast checks in light and dark mode…
-      {:else if fitted !== null}
-        Fitted to the contrast checks: where a color could not pass as generated, its lightness
-        moved. Review each color says which.
+        Checking that text stays readable…
+      {:else if fitted !== null && chosen.length > 0}
+        {adjusted
+          ? 'Some colors were adjusted so text stays readable.'
+          : 'Checked for readable text.'}
       {/if}
     </p>
   {/if}
@@ -401,20 +451,27 @@
   <!-- Apply comes straight after the choices and stays pinned in view; the per-color list is
        long, so it folds away below rather than pushing Apply several screens down (UX audit B6). -->
   <ThemeEditorActions {workbench} {inSheet}>
-    <div class:footer={!inSheet}>
+    <div class="apply" class:footer={!inSheet}>
+      {#if overridesBesideApply && overrideCount > 0 && !awaitingColor}
+        {@render overrides()}
+      {/if}
       <div class="actions">
         <Button
           label="Apply palette"
           variant="primary"
           disabled={chosen.length === 0 || (fitted === null && !fitting)}
           loading={applying || applyWhenFitted}
-          loadingStatus="Fitting the palette to the contrast checks"
+          loadingStatus="Checking that text stays readable"
           onclick={() => void apply()}
         />
         <Button label="Cancel" variant="secondary" onclick={cancel} />
         <p class="count" aria-live="polite" data-testid="palette-count">
-          {chosen.length}
-          {chosen.length === 1 ? 'color' : 'colors'} will change.
+          {#if awaitingColor && chosen.length === 0}
+            Pick a new color.
+          {:else}
+            {chosen.length}
+            {chosen.length === 1 ? 'color' : 'colors'} will change.
+          {/if}
         </p>
       </div>
     </div>
@@ -450,7 +507,7 @@
               onLock={(path, on) => void controller.setLocked(path, on)}
               onInclude={(key, on) => {
                 included = toggle(effectiveIncluded, key, on);
-                replaceAll = false;
+                replaceChoice = false;
               }}
             />
           </section>
@@ -533,6 +590,10 @@
   .modes {
     gap: 16px;
   }
+  .apply {
+    display: grid;
+    gap: 12px;
+  }
   /* Pinned like the editor's Apply row, over the surface the editor sits on. */
   .footer {
     position: sticky;
@@ -578,8 +639,5 @@
   /* The picker fills the sheet, in line with the field above it. */
   .picker > :global(.cinder-color-picker) {
     inline-size: 100%;
-  }
-  .callout-action {
-    margin-block-start: 8px;
   }
 </style>
