@@ -59,7 +59,7 @@
   {#snippet children(lastRunText, lastRun)}
     <!-- Two reasons side by side each end in a full stop, so they never read as one sentence. -->
     {#snippet reasons(stop: string)}
-      {#each row.reasons as reason (reason.text)}
+      {#each row.reasons as reason, index (index)}
         <span class="ib-schedule-fact ib-schedule-reason" data-tone={reason.tone}
           >{reason.text}{stop}</span
         >
@@ -123,7 +123,7 @@
               >{row.cadence}</span
             >
             <span class="ib-schedule-columns__cell ib-schedule-columns__runs">
-              {#each row.runs as part (part)}<span>{part}</span>{/each}
+              {#each row.runs as part, index (index)}<span>{part}</span>{/each}
             </span>
             <span class="ib-schedule-columns__last">{@render lastRun()}</span>
           </span>

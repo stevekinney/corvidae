@@ -275,6 +275,17 @@ describe('the rows', () => {
     }
   });
 
+  test('list a workflow that has the same name as its agent', async () => {
+    const world = sampleWorld();
+    const files = world.files.map((file) =>
+      file.id === 'triage-inbox' ? { ...file, title: 'Assistant' } : file,
+    );
+    const { container } = open('/schedules', { ...world, files });
+    const listing = await listed(container);
+    const runs = [...listing[3]!.querySelectorAll('.ib-schedule-columns__runs > span')];
+    expect(runs.map((part) => part.textContent)).toEqual(['Assistant', 'Assistant']);
+  });
+
   test('are one link to the schedule, with no menu of actions', async () => {
     const { container, getAllByRole } = open();
     await listed(container);
