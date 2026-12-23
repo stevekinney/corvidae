@@ -92,10 +92,11 @@
   white-space: nowrap;
 }
 
-/* A row's first line: the name at the left, and Paused at the right while the tool cannot run. */
-.ib-capabilities__row-title {
+/* A row is two lines with the same shape: words at the left, one muted word at the right. */
+.ib-capabilities__row-title,
+.ib-capabilities__row-line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--cinder-space-3);
   min-width: 0;
@@ -106,32 +107,15 @@
   overflow-wrap: anywhere;
 }
 
-.ib-capabilities__row-risk {
+.ib-capabilities__row-risk,
+.ib-capabilities__row-source {
   flex: none;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-xs);
   font-weight: 400;
 }
 
-/* Under the name: a line about the tool that ends with an ellipsis, never wrapping, then the page's
- * one badge set. The chips share one line and one centre; on a pane too narrow for all three the
- * set wraps rather than pushing the row wider. */
-.ib-capabilities__row-line {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--cinder-space-1-5);
-  min-width: 0;
-}
-
-.ib-capabilities__row-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--cinder-space-1-5);
-  min-width: 0;
-}
-
+/* Under the name: a line about the tool that ends with an ellipsis, never wrapping. */
 .ib-capabilities__row-summary {
   min-width: 0;
   overflow: hidden;

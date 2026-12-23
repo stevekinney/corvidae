@@ -12,13 +12,14 @@
    * its row is not a link). At the right a fixed slot holds three icon
    * buttons, Memory, New chat and Edit, so the time column lines up whether or not an agent has an
    * editor. An agent a disabled plugin holds back has no buttons and no slot: its group says why
-   * once, so the row does not repeat it (a phone has no group header, so its row says it).
+   * once, so the row does not repeat it.
    * New chat stays focusable but inert, with its reason, for an agent that answers with a model
    * while no provider holds a key.
    *
-   * On a phone the buttons are not drawn (the agent's page holds Memory, New chat and Edit), and
-   * the status moves to line two ahead of the count and the identifier. A held-back agent adds a
-   * third line: why, and Enable and restart as an accent link at the right.
+   * On a phone a row is its name and when it was last used, then its status and its chat count. The
+   * buttons, the identifier and "Built in" are on the agent's page. An agent never used says so
+   * once, as its count, and a held-back agent's line is what it does: the group's header says why
+   * the group is held back and has the one Enable and restart (owner, 2026-12-23).
    */
   import { Button, StackedListItem, StatusDot, Tooltip } from '@lostgradient/cinder';
   import { Brain, MessageSquarePlus, Pencil } from '@lucide/svelte';
@@ -31,7 +32,7 @@
 
   interface Props {
     row: AgentRow;
-    /** The viewport is a phone: no buttons, the status on line two and a third line for a held-back agent. */
+    /** The viewport is a phone: no buttons, the status on line two and no identifier. */
     phone: boolean;
     /** The time at the right of line one, or `undefined` while the chats are not counted or for a held-back agent with none. */
     activity: string | undefined;
@@ -39,14 +40,12 @@
     countsKnown: boolean;
     /** Whether the agent answers with a model and no provider holds a key, so New chat cannot work yet. */
     chatBlocked: boolean;
-    /** The plugin's title as a person reads it, for the words of a held-back agent. */
-    pluginTitle: string;
-    /** Opens the question that enables the plugin and restarts. */
-    onEnable: () => void;
   }
 
-  let { row, phone, activity, countsKnown, chatBlocked, pluginTitle, onEnable }: Props = $props();
+  let { row, phone, activity, countsKnown, chatBlocked }: Props = $props();
 
+  /** A phone says "No chats yet" once, on line two, and never "No activity yet" beside it too. */
+  const time = $derived(phone && row.usage?.lastChatAt == null ? undefined : activity);
   const status = $derived(countsKnown || row.state === 'unavailable' ? rowStatus(row) : undefined);
   const count = $derived(
     row.state === 'unavailable' && row.usage === undefined
@@ -55,7 +54,6 @@
         ? chatCountText(row.usage)
         : undefined,
   );
-  const held = $derived(row.reason ?? AGENTS_COPY.row.pluginDisabled(pluginTitle));
   const reasonId = $derived(`${row.id}-new-chat-reason`);
 </script>
 
@@ -79,19 +77,19 @@
 {/snippet}
 
 {#snippet timeText()}
-  <span data-testid="agent-last-chat">{activity}</span>
+  <span data-testid="agent-last-chat">{time}</span>
 {/snippet}
 
 {#snippet lineTwo()}
   <span class="ib-agent-row__line-two">
-    {#if phone}
+    {#if phone && row.state !== 'unavailable'}
       {#if count !== undefined}
         <span data-testid="agent-chat-count">{count}</span>
       {/if}
-      {#if row.codex}<span>Codex</span>{:else if row.builtIn}<span data-testid="agent-built-in"
-          >{AGENTS_COPY.row.builtIn}</span
-        >{/if}
-      <code class="ib-agent-id" data-testid="agent-identifier">{row.id}</code>
+    {:else if phone}
+      <span class="ib-agent-row__description" data-testid="agent-description"
+        >{row.description ?? ''}</span
+      >
     {:else}
       <span class="ib-agent-row__description" data-testid="agent-description"
         >{row.description ?? ''}</span
@@ -178,32 +176,16 @@
   {/if}
 {/snippet}
 
-{#snippet heldLine()}
-  <span class="ib-agent-row__held-line">
-    <span class="ib-agent-row__held" data-testid="agent-held">{held}</span>
-    <Button
-      variant="ghost-accent"
-      size="sm"
-      onclick={onEnable}
-      mutating
-      data-changes
-      data-testid="agent-enable-row"
-      label={AGENTS_COPY.enable.action}
-    />
-  </span>
-{/snippet}
-
 <!-- A held-back agent has no page to open yet: its address is not an agent the Bureau lists, so the
-     row is not a link, and the only way on is Enable and restart. -->
+     row is not a link, and the only way on is its group's Enable and restart. -->
 {#if row.state === 'unavailable'}
   <StackedListItem
     tooltip={row.title}
     wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
-    {...status === undefined ? {} : { status: statusWord }}
-    {...activity === undefined ? {} : { time: timeText }}
-    {...phone ? { detail: heldLine } : {}}
+    {...status === undefined || phone ? {} : { status: statusWord }}
+    {...time === undefined ? {} : { time: timeText }}
   >
     {#snippet title()}{@render titleLine()}{/snippet}
     {#snippet meta()}{@render lineTwo()}{/snippet}
@@ -216,7 +198,7 @@
     data-agent={row.id}
     data-state={row.state}
     {...status === undefined ? {} : { status: statusWord }}
-    {...activity === undefined ? {} : { time: timeText }}
+    {...time === undefined ? {} : { time: timeText }}
     {...phone ? {} : { trailing: actionSlot }}
   >
     {#snippet title()}{@render titleLine()}{/snippet}

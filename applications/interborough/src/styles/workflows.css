@@ -46,6 +46,11 @@
   color: var(--cinder-text-subtle);
 }
 
+/* The way to the workflow is one phrase, so it never breaks across two lines. */
+.weft-workflow-list__workflow-link {
+  white-space: nowrap;
+}
+
 /* The filters react to their own width, not the window's: the sidebar, the page gutter and the pane
  * decide how much room they have. */
 .weft-workflow-filters {
@@ -368,8 +373,8 @@
   vertical-align: bottom;
 }
 
-/* Stacked (Cinder's `fit` form, below 26rem), a run is its name, status, identifier and origin. The
- * copy button follows the identifier, and the revision shows only when it is not the active one. */
+/* Stacked (Cinder's `fit` form, below 26rem), a run is its name, its status and what started it, and
+ * a line for what went wrong. Its identifier, revision and tags are on the run's own page. */
 .weft-workflows-table__status {
   display: inline-flex;
   flex-wrap: wrap;
@@ -377,27 +382,31 @@
   column-gap: var(--cinder-space-3);
 }
 
-.weft-workflows-table__status-origin {
+.weft-workflows-table__status-origin,
+.weft-workflows-table__status-note {
   display: none;
   color: var(--cinder-text-subtle);
   font-size: var(--cinder-text-xs);
 }
 
-@container cinder-table not (min-width: 26rem) {
-  .weft-workflows-table__id {
-    flex: 0 1 auto;
-  }
+.weft-workflows-table__status-note[data-tone='danger'] {
+  color: var(--cinder-status-danger-text);
+}
 
+@container cinder-table not (min-width: 26rem) {
   .weft-workflows-table__status-origin {
     display: inline;
   }
 
-  .weft-workflows-table__origin--wide {
-    display: none;
+  .weft-workflows-table__status-note {
+    display: block;
+    flex: 1 0 100%;
   }
 
-  .weft-workflows-table__revision-column:not(.weft-workflows-table__revision-column--differs),
-  .weft-workflows-table__revision-column .weft-workflows-table__revision-tooltip {
+  .weft-workflows-table__id-column:not(.weft-workflows-table__id-column--called),
+  .weft-workflows-table__id-line,
+  .weft-workflows-table__tags,
+  .weft-workflows-table__revision-column {
     display: none;
   }
 }

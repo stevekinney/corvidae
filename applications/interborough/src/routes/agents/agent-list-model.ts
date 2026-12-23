@@ -38,8 +38,6 @@ export type AgentRow = {
   readonly usesModel: boolean;
   /** The plugin that ships the agent, by name, or `null` for the host's and the owner's own. */
   readonly plugin: string | null;
-  /** Why an unavailable agent cannot run, in the host's words, or `null`. */
-  readonly reason: string | null;
   /** The chats had with it, or `undefined` when the Bureau has not counted any. */
   readonly usage: AgentChatUsage | undefined;
 };
@@ -68,7 +66,6 @@ export function availableRow(
     editable: agent.kind === 'file',
     usesModel: agent.media !== null,
     plugin,
-    reason: null,
     usage,
   };
 }
@@ -87,7 +84,6 @@ export function unavailableRow(
     editable: false,
     usesModel: false,
     plugin: pluginOfAgent(listing.id),
-    reason: listing.unavailable?.message ?? null,
     usage,
   };
 }
@@ -107,7 +103,6 @@ export function disabledRow(
     editable: listing.source === 'file',
     usesModel: false,
     plugin,
-    reason: null,
     usage,
   };
 }

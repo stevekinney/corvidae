@@ -159,8 +159,6 @@
         agentLabel(name, undefined),
     })),
   );
-  const titleOfPlugin = (name: string | null): string =>
-    heldPlugins.find((plugin) => plugin.name === name)?.title ?? agentLabel(name ?? '', undefined);
 
   type Segment = 'all' | 'available';
   let segment = $state<Segment>('all');
@@ -246,6 +244,19 @@
       : activityText(row.usage?.lastChatAt ?? null, now);
 </script>
 
+{#snippet enableButton()}
+  <Button
+    variant="secondary"
+    size="sm"
+    onclick={() => (enabling = true)}
+    mutating
+    data-changes
+    data-testid="agents-enable"
+  >
+    {enableLabel}
+  </Button>
+{/snippet}
+
 {#snippet agentRow(row: AgentRow)}
   <AgentListRow
     {row}
@@ -253,8 +264,6 @@
     activity={activityOf(row)}
     countsKnown={chats.isSuccess}
     chatBlocked={noProvider && row.usesModel}
-    pluginTitle={titleOfPlugin(row.plugin)}
-    onEnable={() => (enabling = true)}
   />
 {/snippet}
 
@@ -461,24 +470,35 @@
         {/if}
 
         {#if shownHeld.length > 0}
-          <!-- A phone has no group header: each held-back row says why and carries its own Enable and restart. -->
+          <!-- A phone's group is flat, as the Available one is: a caption that says why, with the one
+               Enable and restart, over rows that run edge to edge. -->
           {#if phone}
-            <EdgeToEdgeList
-              gutter="var(--weft-outlet-gutter)"
-              class="ib-agents__plain"
-              data-testid="agents-unavailable"
-            >
-              <DataList
-                items={shownHeld}
-                key={(row) => row.id}
-                statusColumn
-                aria-label={AGENTS_COPY.groups.unavailableLabel}
-              >
-                {#snippet children(row)}
-                  {@render agentRow(row)}
-                {/snippet}
-              </DataList>
-            </EdgeToEdgeList>
+            <section class="ib-agents__flat ib-agents__held" data-testid="agents-unavailable">
+              <div class="ib-agents__caption">
+                <h2 class="ib-agents__caption-title">
+                  {AGENTS_COPY.groups.unavailableCount(shownHeld.length)}
+                </h2>
+                {@render enableButton()}
+                <p class="ib-agents__caption-note">
+                  {AGENTS_COPY.groups.held(
+                    heldPlugins.map((plugin) => plugin.title),
+                    heldRows.length,
+                  )}
+                </p>
+              </div>
+              <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
+                <DataList
+                  items={shownHeld}
+                  key={(row) => row.id}
+                  statusColumn
+                  aria-label={AGENTS_COPY.groups.unavailableLabel}
+                >
+                  {#snippet children(row)}
+                    {@render agentRow(row)}
+                  {/snippet}
+                </DataList>
+              </EdgeToEdgeList>
+            </section>
           {:else}
             <Card
               class="ib-agents__group"
@@ -494,16 +514,7 @@
               data-testid="agents-unavailable"
             >
               {#snippet actions()}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onclick={() => (enabling = true)}
-                  mutating
-                  data-changes
-                  data-testid="agents-enable"
-                >
-                  {enableLabel}
-                </Button>
+                {@render enableButton()}
               {/snippet}
               <DataList
                 items={shownHeld}

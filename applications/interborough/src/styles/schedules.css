@@ -5,11 +5,42 @@
 }
 
 /* A part of a row's second line in a tone: "can't load" is red, a schedule that won't start amber. */
-.ib-schedule-line__part[data-tone='danger'] {
+/* Line two is three columns that line up down the list: when it runs, what it runs, and the last
+   run at the right under the next one. A column that runs out of room is cut with an ellipsis. */
+.ib-schedule-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) auto;
+  column-gap: var(--cinder-space-4);
+}
+
+.ib-schedule-columns__cell {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib-schedule-columns__runs > :not(:first-child) {
+  margin-inline-start: var(--cinder-space-3);
+}
+
+.ib-schedule-columns__last {
+  white-space: nowrap;
+}
+
+/* Why it will not start: one line of its own in a tone, and each reason a line on a phone. */
+.ib-schedule-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cinder-space-4);
+}
+
+.ib-schedule-reason[data-tone='danger'],
+[data-testid='schedule-last-fire'][data-outcome='failed'] {
   color: var(--cinder-status-danger-text);
 }
 
-.ib-schedule-line__part[data-tone='warning'] {
+.ib-schedule-reason[data-tone='warning'] {
   color: var(--cinder-status-warning-text);
 }
 

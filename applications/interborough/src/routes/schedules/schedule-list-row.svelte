@@ -1,19 +1,19 @@
 <script lang="ts">
   /**
    * One schedule as a row of the Schedules list, Cinder's status-first two-line row: the status dot
-   * and word, the bold title and the next run on line one, and line two kind first. The whole row is
-   * the link to the schedule, so there is no menu of actions here: pausing, editing and deleting
-   * are on the schedule's own page. On a phone the status moves to the start of line two with
-   * the cadence beside it, and under them is a short line for what matters next: why the schedule
-   * will not run or, when nothing stops it, its next run; then how the last run ended. What it runs
-   * and as whom is on the schedule's page and in the row's tooltip, so a phone's list stays a list
-   * and not a page of facts (owner, 2026-12-23).
+   * and word, the bold title and the next run on line one. Line two is three columns that line up
+   * down the list, the cadence, what it runs, and the last run, and a line under it says why the
+   * schedule will not start. The whole row is the link to the schedule, so there is no menu of
+   * actions here: pausing, editing and deleting are on the schedule's own page. On a phone the
+   * status moves to the start of line two with the cadence beside it, and under them is a short line
+   * for what matters next: why the schedule will not run or, when nothing stops it, its next run;
+   * then how the last run ended. What it runs and as whom is on the schedule's page and in the row's
+   * tooltip, so a phone's list stays a list and not a page of facts (owner, 2026-12-23).
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
   import { router, scheduleDetailPath } from '~/src/lib/router.svelte.ts';
   import ScheduleLastFire from './schedule-last-fire.svelte';
-  import ScheduleLine from './schedule-line.svelte';
   import type { ScheduleRow } from './schedule-row-model.ts';
 
   interface Props {
@@ -29,29 +29,21 @@
   const next = $derived(row.nextPhone);
   // A schedule that missed runs says so instead, and one that never ran has nothing to say.
   const showLastRan = $derived(row.statusKey !== 'missed' && row.lastFireAt !== undefined);
-  // The fixed part of line two. Its desktop last-run tail is supplied by the last-run read.
-  const lineTwoText = $derived(
-    (phone ? row.phoneLineTwo : row.lineTwo)
-      .map((segment) => segment.map((part) => part.text).join(''))
-      .join(', '),
-  );
   // An active schedule that will not start names its blocking state at every width.
   const blocked = $derived(row.statusKey === 'active' && row.blockers.length > 0);
   const shownWord = $derived(blocked ? 'Needs attention' : row.statusWord);
-  const phoneReasonsText = $derived(
-    row.phoneLineThree.map((segment) => segment.map((part) => part.text).join('')).join(', '),
-  );
-  /** A phone's whole line two, for the tooltip: the line wraps, but the title says it all too. */
-  function phoneWhole(lastRunText: string): string {
+  /** Everything the row says, for its tooltip: a column that runs out of room is cut. */
+  function wholeRow(lastRunText: string): string {
     return [
-      lineTwoText,
-      next?.text ?? '',
-      phoneReasonsText,
-      showLastRan ? lastRunText : '',
-      row.phoneCadence,
+      statusText,
+      ...row.reasons.map((reason) => reason.text),
+      phone ? (next?.text ?? '') : '',
+      phone ? row.phoneCadence : row.cadence,
+      row.runs.join(', '),
+      phone && !showLastRan ? '' : lastRunText,
     ]
       .filter((clause) => clause !== '')
-      .join(', ');
+      .join('. ');
   }
   const statusText = $derived(
     row.statusKey === 'missed' ? `${shownWord} ${row.missedCount}` : shownWord,
@@ -65,13 +57,19 @@
   {phone}
 >
   {#snippet children(lastRunText, lastRun)}
+    {#snippet reasons()}
+      {#each row.reasons as reason (reason.text)}
+        <span class="ib-schedule-fact ib-schedule-reason" data-tone={reason.tone}
+          >{reason.text}</span
+        >
+      {/each}
+    {/snippet}
+
     <!-- A phone says each fact on a line of its own, so no line ends in a stranded comma. -->
     {#snippet phoneFacts()}
       <span class="ib-schedule-facts" data-testid="schedule-line-three">
-        {#each row.phoneLineThree as segment, index (index)}
-          <span class="ib-schedule-fact"><ScheduleLine segments={[segment]} /></span>
-        {/each}
-        {#if next !== undefined && row.phoneLineThree.length === 0}
+        {@render reasons()}
+        {#if next !== undefined && row.reasons.length === 0}
           <span
             class="ib-schedule-fact ib-schedule-next"
             data-tone={next.tone}
@@ -80,6 +78,10 @@
         {/if}
         {#if showLastRan}<span class="ib-schedule-fact">{@render lastRun()}</span>{/if}
       </span>
+    {/snippet}
+
+    {#snippet reasonLine()}
+      <span class="ib-schedule-reasons" data-testid="schedule-reasons">{@render reasons()}</span>
     {/snippet}
 
     <!-- Line one's right edge is the desktop's: a phone says the next run on its third line. -->
@@ -92,11 +94,11 @@
     <StackedListItem
       href={router.href(scheduleDetailPath(row.id))}
       tooltip={row.title}
-      metaTooltip={phone
-        ? `${statusText} ${phoneWhole(lastRunText)}`
-        : `${lineTwoText}, ${lastRunText}`}
-      {...phone || row.allBlockers.length > 0 ? { wrapMeta: true } : {}}
-      {...phone ? { detail: phoneFacts } : { time: nextTime }}
+      metaTooltip={wholeRow(lastRunText)}
+      {...phone ? { wrapMeta: true } : {}}
+      {...phone
+        ? { detail: phoneFacts }
+        : { time: nextTime, ...(row.reasons.length > 0 ? { detail: reasonLine } : {}) }}
       data-schedule={row.id}
       data-kind={row.kind.kind}
       data-status={row.status}
@@ -113,7 +115,15 @@
         {#if phone}
           {row.phoneCadence}
         {:else}
-          <ScheduleLine segments={row.lineTwo} tail={lastRun} />
+          <span class="ib-schedule-columns">
+            <span class="ib-schedule-columns__cell" data-testid="schedule-cadence"
+              >{row.cadence}</span
+            >
+            <span class="ib-schedule-columns__cell ib-schedule-columns__runs">
+              {#each row.runs as part (part)}<span>{part}</span>{/each}
+            </span>
+            <span class="ib-schedule-columns__last">{@render lastRun()}</span>
+          </span>
         {/if}
       {/snippet}
     </StackedListItem>

@@ -22,7 +22,7 @@ export const SCHEDULE_COPY = {
   /** The segments of the filter bar, which partition the list. */
   segments: { all: 'All', active: 'Active', paused: 'Paused' },
   /** The chip beside the segments that narrows to schedules that missed runs, which are also Active. */
-  missedRunsFilter: 'Missed runs',
+  missedRunsFilter: 'Has missed runs',
   workflowLabel: 'Workflow',
   /** The accessible name of the list of schedules. */
   rowsLabel: 'Schedules',

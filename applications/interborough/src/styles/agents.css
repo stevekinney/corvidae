@@ -31,11 +31,6 @@
   font-size: var(--cinder-text-sm);
 }
 
-/* A phone has no group header, so the held-back rows are a flat list of their own, edge to edge. */
-.ib-agents__plain {
-  overflow: hidden;
-}
-
 /* A phone's Available list is flat: a caption on the page's edge over rows that run edge to edge. */
 .ib-agents__flat {
   display: flex;
@@ -50,6 +45,19 @@
   gap: var(--cinder-space-1) var(--cinder-space-3);
   align-items: baseline;
   justify-content: space-between;
+}
+
+/* Why the group cannot run: the caption's own line under the title and its button. */
+.ib-agents__caption-note {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--cinder-text-muted);
+  font-size: var(--cinder-text-sm);
+}
+
+/* The two groups are told apart by more room than two rows have. */
+.ib-agents__held {
+  margin-block-start: var(--cinder-space-4);
 }
 
 .ib-agents__caption-title {
@@ -72,20 +80,6 @@
   flex: none;
   inline-size: var(--cinder-control-height-sm);
   block-size: var(--cinder-control-height-sm);
-}
-
-/* What stands in the slot of an agent a disabled plugin holds back. */
-.ib-agent-row__held {
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-sm);
-}
-
-/* On a phone the reason and the Enable and restart link share a third line. */
-.ib-agent-row__held-line {
-  display: flex;
-  gap: var(--cinder-space-3);
-  align-items: center;
-  justify-content: space-between;
 }
 
 /* Line two: the description on one line, then the chat count at the right. The parts are separate

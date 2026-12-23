@@ -555,8 +555,6 @@ export const AGENTS_COPY = {
     disabled: 'Disabled',
     noActivity: 'No activity yet',
     yesterday: 'Yesterday',
-    /** In the action slot of an agent a disabled plugin holds back, when the host gives no reason. */
-    pluginDisabled: (plugin: string): string => `Plugin ${plugin} is disabled`,
     memoryOf: (agent: string): string => `Memory of ${agent}`,
     newChatWith: (agent: string): string => `New chat with ${agent}`,
     editAgent: (agent: string): string => `Edit ${agent}`,

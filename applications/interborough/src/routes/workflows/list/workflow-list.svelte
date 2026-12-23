@@ -286,9 +286,11 @@
     {liveController.enabled
       ? 'New runs appear here as they start.'
       : phoneViewport.current
-        ? 'This list does not refresh on its own. Turn on Live updates in Filter to see new runs as they start.'
+        ? 'Turn on Live updates in Filter to see new runs.'
         : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}{' '}
-      <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
+      <a class="weft-workflow-list__workflow-link" href={router.href(workflowTypePath(scopedType))}
+        >Open the workflow</a
+      >{/if}
   {/snippet}
   {#snippet headerActions()}
     {#if scopedType === undefined}
@@ -406,6 +408,7 @@
     {:else}
       <WorkflowTable
         {rows}
+        oneType={scopedType !== undefined}
         {workflowOrigins}
         {...phoneViewport.current
           ? {}

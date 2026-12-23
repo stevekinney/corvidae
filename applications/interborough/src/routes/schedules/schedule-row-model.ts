@@ -1,11 +1,9 @@
 /**
  * What a row of the Schedules list says, worked out from what the engine and the Bureau say of a
- * schedule, with no DOM in it. A row is a status word, a title, the next run, and a line that is
- * kind first: `Workflow, Chat with an agent, Assistant, Every day at 3:00 AM (9:00 AM UTC),
- * Last run Oct 29`. A reason the schedule will not start comes straight after the kind and the
- * cadence comes after it, so when the line is too long for its row the cadence is what is cut,
- * never the reason. On a phone the status moves to line two beside the cadence, and the lines under
- * them say the reason, or the next run when nothing stops it, then what happened last.
+ * schedule, with no DOM in it. A row is a status word, a title, the next run, and under the title
+ * facts that each keep their own place: the cadence, what the schedule runs and as whom, and how
+ * the last run ended. A reason it will not start is a line of its own under them, in a tone, so it
+ * is never one clause of a grey sentence (owner, 2026-12-23).
  *
  * Three things keep a schedule from starting, and the row says the first that applies: its
  * workflow's file cannot load, its workflow was deleted, or no model provider is connected and an
@@ -37,17 +35,12 @@ import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import { cadenceText } from './schedule-cadence-text.ts';
 import { scheduleName } from './schedule-presentation.ts';
 
-/** A run of words in one style: plain, an identifier in monospace, or a reason in a tone. */
-export type RowPart = {
+/** Why a schedule will not start, in words and in a tone. */
+export type RowReason = {
   readonly text: string;
-  /** `danger` is a workflow that cannot load; `warning` is a schedule that will not start. */
-  readonly tone?: 'danger' | 'warning';
-  /** An identifier (a workflow's file name), set small and monospaced. */
-  readonly monospace?: boolean;
+  /** `danger` is a workflow that is gone; `warning` is a schedule something else holds back. */
+  readonly tone: 'danger' | 'warning';
 };
-
-/** One thing a line says, which the line joins to the next with a comma. */
-export type RowSegment = readonly RowPart[];
 
 /** The reason a schedule will not start. */
 export type RowBlocker =
@@ -99,16 +92,13 @@ export type ScheduleRow = {
   readonly next: { readonly text: string; readonly tone?: 'warning' };
   /** The next run on a phone, where a schedule with none says nothing of one. */
   readonly nextPhone: { readonly text: string; readonly tone?: 'warning' } | undefined;
-  /**
-   * Line two before its tail: the kind, the workflow (with the reason it will not start), the
-   * agents or where the schedule is defined, and the cadence. The last run follows it.
-   */
-  readonly lineTwo: readonly RowSegment[];
-  /** Line two on a phone: the kind, the workflow and the agents, after the status. */
-  readonly phoneLineTwo: readonly RowSegment[];
-  /** The phone's third line before the last run: the reasons and what happened. */
-  readonly phoneLineThree: readonly RowSegment[];
-  /** The cadence, the last thing the phone's third line says. */
+  /** What it runs and as whom: the workflow, then its agents or where the schedule is defined. */
+  readonly runs: readonly string[];
+  /** Why it will not start, in the order the schedule's own page says them. */
+  readonly reasons: readonly RowReason[];
+  /** When it runs, with the other time zone when there is one. */
+  readonly cadence: string;
+  /** When it runs, in the few words a phone's line holds. */
   readonly phoneCadence: string;
   /** When it last fired, in milliseconds. */
   readonly lastFireAt: number | undefined;
@@ -203,13 +193,6 @@ function missedOf(
     : { count: 0, since: undefined };
 }
 
-/** What a schedule whose agent needs a model says while no provider is connected. */
-const PROVIDER_REASON: RowSegment = [{ text: 'won’t run until a provider is connected' }];
-/** The same reason as a phone says it, on a line of its own. */
-const PHONE_PROVIDER_REASON: RowSegment = [
-  { text: 'Won’t run until a provider is connected', tone: 'warning' },
-];
-
 function nextText(
   schedule: ScheduleSummary,
   status: 'active' | 'paused' | 'cancelled',
@@ -232,7 +215,7 @@ function nextText(
       : formatDateTime(at, { dayWords: false, now });
   if (blocked) {
     const due = today ? `today, ${formatTimeOfDay(at)}` : when;
-    // The status and line two already say it will not start, so the time says only when it is due.
+    // The status and the reasons already say it will not start, so the time says only when it is due.
     return { text: `Due ${due}` };
   }
   return { text: `Next ${when}` };
@@ -305,41 +288,26 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     file?.trigger != null &&
     'input' in file.trigger &&
     file.trigger['input'] != null;
-  const definedInFile: RowSegment = [{ text: 'From a workflow file' }];
-  const whoRuns: RowSegment[] =
-    !fixedInput && agentNames.length > 0 ? [[{ text: agentNames.join(', ') }]] : [];
-
-  const workflowSegment: RowSegment = cannotLoad
-    ? [{ text: `${workflowLabel} can’t load` }]
-    : deleted
-      ? [{ text: type, monospace: true }, { text: ' was deleted' }]
-      : [{ text: workflowLabel }];
-  const lineTwo: RowSegment[] = [
-    [{ text: 'Workflow' }],
-    workflowSegment,
-    ...(phoneBlockers.some((blocker) => blocker.kind === 'provider') ? [PROVIDER_REASON] : []),
-    ...whoRuns,
-    [{ text: cadence.full }],
-    ...(fixedInput ? [definedInFile] : []),
+  const runs = [
+    workflowLabel,
+    ...(fixedInput
+      ? ['From a workflow file']
+      : agentNames.length > 0
+        ? [agentNames.join(', ')]
+        : []),
   ];
 
-  const phoneWorkflow: RowSegment = [{ text: workflowLabel }];
-  // A phone's line is narrow, so it opens with the workflow's name: the word "Workflow" before it
-  // says nothing.
-  const phoneLineTwo: RowSegment[] = [phoneWorkflow, ...(fixedInput ? [definedInFile] : whoRuns)];
-
-  const reasonSegments: RowSegment[] = phoneBlockers.map((blocker) => {
+  // The count of missed runs is the status's qualifier, so the lines never say it again.
+  const reasons = phoneBlockers.map((blocker): RowReason => {
     switch (blocker.kind) {
       case 'cannot-load':
-        return [{ text: `${blocker.label} can’t load`, tone: 'danger' }];
+        return { text: `${blocker.label} can’t load`, tone: 'warning' };
       case 'deleted':
-        return [{ text: `${blocker.workflowType} was deleted`, tone: 'danger' }];
+        return { text: `${blocker.workflowType} was deleted`, tone: 'danger' };
       case 'provider':
-        return PHONE_PROVIDER_REASON;
+        return { text: 'Won’t run until a provider is connected', tone: 'warning' };
     }
   });
-  // The count of missed runs is the status's qualifier, so the lines never say it again.
-  const phoneLineThree: RowSegment[] = [...reasonSegments];
 
   const blocked = blockers.length > 0;
   const next = nextText(schedule, status, blocked, context.now);
@@ -363,9 +331,9 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
       next.text === 'No next run'
         ? undefined
         : nextText(schedule, status, false, context.now, true),
-    lineTwo,
-    phoneLineTwo,
-    phoneLineThree,
+    runs,
+    reasons,
+    cadence: cadence.full,
     // A schedule that says "From a workflow file" says its cadence the way the file does.
     phoneCadence: fixedInput ? cadence.file : cadence.phone,
     lastFireAt: schedule.lastFireAt,
