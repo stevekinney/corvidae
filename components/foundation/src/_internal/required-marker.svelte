@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '../styles/components/_field-label.css';
   // Takes no props: the marker is fixed markup. The script block gives svelte2tsx a module to declare.
 </script>
 

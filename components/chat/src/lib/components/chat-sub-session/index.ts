@@ -1,4 +1,3 @@
-import './chat-sub-session.css';
 import ChatSubSession from './chat-sub-session.svelte';
 
 export default ChatSubSession;

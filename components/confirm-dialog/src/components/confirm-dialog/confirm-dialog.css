@@ -1,9 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/button/components/button/button.css';
-@import '@lostgradient/callout/components/callout/callout.css';
-@import '@lostgradient/input/components/input/input.css';
-@import '@lostgradient/modal/components/modal/modal.css';
-@import '@lostgradient/skeleton/components/skeleton/skeleton.css';
 
 @layer cinder.components {
   /* As a sheet the dialog has the grabber, the confirmation and Cancel; the corner close button is

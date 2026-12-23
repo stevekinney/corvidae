@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { ContainerProps } from './container.types.ts';
+  import './container.css';
 
   let {
     maxWidth,

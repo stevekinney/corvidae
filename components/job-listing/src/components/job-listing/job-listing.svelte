@@ -17,6 +17,7 @@
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
 
   import type { JobListingItem, JobListingProps } from './job-listing.types.ts';
+  import './job-listing.css';
 
   let {
     items,

@@ -13,6 +13,7 @@
     ChatConversationHeaderHeadingLevel,
     ChatConversationHeaderProps,
   } from './chat-conversation-header.types.ts';
+  import './chat-conversation-header.css';
 
   let {
     conversation,

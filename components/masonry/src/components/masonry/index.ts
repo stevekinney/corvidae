@@ -1,4 +1,3 @@
-import './masonry.css';
 import Masonry from './masonry.svelte';
 
 export default Masonry;

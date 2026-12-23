@@ -1,4 +1,3 @@
-import './pricing-comparison.css';
 import PricingComparison from './pricing-comparison.svelte';
 
 export default PricingComparison;

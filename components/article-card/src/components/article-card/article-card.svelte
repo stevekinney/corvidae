@@ -18,6 +18,7 @@
   import Link from '@lostgradient/link/components/link/link.svelte';
 
   import type { ArticleCardProps } from './article-card.types.ts';
+  import './article-card.css';
 
   let {
     title,

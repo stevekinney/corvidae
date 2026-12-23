@@ -13,6 +13,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { WaveformProps } from './waveform.types.ts';
+  import './waveform.css';
 
   let {
     label,

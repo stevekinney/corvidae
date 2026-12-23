@@ -929,17 +929,10 @@ describe('filled controls paint a gap before the ring (COR-1498)', () => {
     `0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width)) ${colour}`;
   const cases: Array<{ name: string; source: string; selector: string; expected: string }> = [
     {
-      name: 'Button primary',
+      name: 'Button primary and danger',
       source: css('../components/button/button.css'),
       selector:
-        ".cinder-button.button-variant-primary:focus-visible:not(:disabled):not( [aria-disabled='true']:not([data-cinder-loading]) )",
-      expected: FILLED_BOX_SHADOW,
-    },
-    {
-      name: 'Button danger',
-      source: css('../components/button/button.css'),
-      selector:
-        ".cinder-button.button-variant-danger:focus-visible:not(:disabled):not( [aria-disabled='true']:not([data-cinder-loading]) )",
+        ".cinder-button:is(.button-variant-primary, .button-variant-danger):focus-visible:not( :disabled ):not([aria-disabled='true']:not([data-cinder-loading]))",
       expected: FILLED_BOX_SHADOW,
     },
     {

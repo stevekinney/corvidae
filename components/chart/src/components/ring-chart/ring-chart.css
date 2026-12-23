@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/table/components/table/table.css';
-@import '../_internal/chart-data-table.css';
 @layer cinder.components {
   .cinder-ring-chart {
     container-type: inline-size;

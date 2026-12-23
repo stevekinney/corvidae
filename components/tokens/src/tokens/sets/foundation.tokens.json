@@ -309,7 +309,7 @@
   },
   "radius": {
     "$type": "dimension",
-    "$description": "6 / 8 / 12px corner radii. A previous pass stepped the whole scale down to 4/6/8 on the theory that rounding compounds when controls nest \u2014 it does, but the fix for a bubbly nested corner is the concentric nesting rule, not shrinking every radius: at 4/6/8, large panels (code blocks, cards, dialogs) read as hard-cornered plates, since a radius proportionate on a 28px button is nearly invisible on a 600px panel. An inner element inset by N inside a rounded container is concentric only at `outer - N`; express the inner radius as `calc(var(--cinder-radius-<outer>) - <inset>)` so it tracks the outer token instead of drifting.",
+    "$description": "6 / 8 / 12px corner radii. A previous pass stepped the whole scale down to 4/6/8 on the theory that rounding compounds when controls nest — it does, but the fix for a bubbly nested corner is the concentric nesting rule, not shrinking every radius: at 4/6/8, large panels (code blocks, cards, dialogs) read as hard-cornered plates, since a radius proportionate on a 28px button is nearly invisible on a 600px panel. An inner element inset by N inside a rounded container is concentric only at `outer - N`; express the inner radius as `calc(var(--cinder-radius-<outer>) - <inset>)` so it tracks the outer token instead of drifting.",
     "small": {
       "$value": {
         "value": 0.375,
@@ -1036,22 +1036,6 @@
     }
   },
   "tracking": {
-    "normal": {
-      "$type": "dimension",
-      "$value": {
-        "value": 0,
-        "unit": "rem"
-      },
-      "$description": "Default letter spacing (no adjustment).",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-tracking-normal",
-          "public": true,
-          "category": "typography",
-          "cssRecipe": null
-        }
-      }
-    },
     "tight": {
       "$type": "number",
       "$value": -0.01,
@@ -1210,7 +1194,7 @@
       "prose": {
         "$type": "number",
         "$value": 65,
-        "$description": "Prose column width, 65ch \u2014 caps line length at a readable measure. Expressed as a unitless number with a ch recipe because DTCG dimension units are limited to px and rem.",
+        "$description": "Prose column width, 65ch — caps line length at a readable measure. Expressed as a unitless number with a ch recipe because DTCG dimension units are limited to px and rem.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-content-width-prose",
@@ -1248,18 +1232,6 @@
         }
       }
     },
-    "accelerate": {
-      "$value": [0.3, 0, 1, 1],
-      "$description": "Accelerate-out easing curve.",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-ease-accelerate",
-          "public": true,
-          "category": "motion",
-          "cssRecipe": null
-        }
-      }
-    },
     "in-out": {
       "$value": [0.4, 0, 0.2, 1],
       "$description": "Ease-in-out curve.",
@@ -1274,7 +1246,7 @@
     },
     "spring": {
       "$value": [0.22, 1, 0.36, 1],
-      "$description": "A fast, settled ease-out with no overshoot. Previously cubic-bezier(0.34, 1.56, 0.64, 1) \u2014 a back-ease whose y1=1.56 overshot to 156% of travel, which on the sheet/drawer (100%-of-panel translate) flung the panel past the viewport edge before settling. This curve keeps the snappy decelerate-in feel with no overshoot.",
+      "$description": "A fast, settled ease-out with no overshoot. Previously cubic-bezier(0.34, 1.56, 0.64, 1) — a back-ease whose y1=1.56 overshot to 156% of travel, which on the sheet/drawer (100%-of-panel translate) flung the panel past the viewport edge before settling. This curve keeps the snappy decelerate-in feel with no overshoot.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-ease-spring",
@@ -1288,21 +1260,6 @@
   "motion": {
     "$type": "duration",
     "$description": "Transition and repeating-animation durations. Every token in this group is re-declared verbatim (to 0ms) by the `motion=reduced` and `motion=forced-reduced-motion` modifier documents.",
-    "instant": {
-      "$value": {
-        "value": 0,
-        "unit": "ms"
-      },
-      "$description": "Instant (no) transition duration.",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-duration-instant",
-          "public": true,
-          "category": "motion",
-          "cssRecipe": null
-        }
-      }
-    },
     "fast": {
       "$value": {
         "value": 120,
@@ -1339,21 +1296,6 @@
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-duration-moderate",
-          "public": true,
-          "category": "motion",
-          "cssRecipe": null
-        }
-      }
-    },
-    "slow": {
-      "$value": {
-        "value": 400,
-        "unit": "ms"
-      },
-      "$description": "Slow transition duration.",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-duration-slow",
           "public": true,
           "category": "motion",
           "cssRecipe": null
@@ -1464,18 +1406,6 @@
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-opacity-muted",
-          "public": true,
-          "category": "opacity",
-          "cssRecipe": null
-        }
-      }
-    },
-    "faint": {
-      "$value": 0.4,
-      "$description": "Opacity for faint elements.",
-      "$extensions": {
-        "com.lostgradient.cinder": {
-          "cssProperty": "--cinder-opacity-faint",
           "public": true,
           "category": "opacity",
           "cssRecipe": null

@@ -16,6 +16,7 @@
   import Accordion from '@lostgradient/accordion/components/accordion/accordion.svelte';
 
   import type { FaqItem, FaqProps } from './faq.types.ts';
+  import './faq.css';
 
   let {
     items,

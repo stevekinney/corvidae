@@ -65,6 +65,7 @@
     SelectFacet,
     ToggleFacet,
   } from './filter-bar.types.ts';
+  import './filter-bar.css';
 
   const generatedId = $props.id();
 

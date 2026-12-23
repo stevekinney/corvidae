@@ -257,11 +257,8 @@
  * at 28px. A coarse pointer reaches it through CopyButton's own 44px pseudo-element. The icon
  * stays centered via inline-flex.
  *
- * Specificity bump (`.cinder-code-block .cinder-code-block__meta .cinder-copy-button`)
- * is required because copy-button.css imports AFTER code-block.css in components.css;
- * with equal specificity the later import would win and the bordered default would
- * leak through. Scoped so the standalone CopyButton keeps its bordered default
- * everywhere else in the app. */
+ * Scoped to the bar, so the standalone CopyButton keeps its bordered default everywhere else in
+ * the app. The resting fill here outranks CopyButton's own pressed one, so the bar restates it. */
   .cinder-code-block .cinder-code-block__meta .cinder-copy-button {
     display: inline-flex;
     align-items: center;
@@ -302,6 +299,10 @@
       color: var(--cinder-text-default);
       border-color: transparent;
     }
+  }
+
+  .cinder-code-block .cinder-code-block__meta .cinder-copy-button:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
   }
 
   /* A block that scrolls says so: the scrollbar is always painted, in the shared scrollbar tokens,

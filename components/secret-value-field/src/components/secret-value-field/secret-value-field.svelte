@@ -14,6 +14,7 @@
   import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import './secret-value-field.css';
 
   let {
     value,

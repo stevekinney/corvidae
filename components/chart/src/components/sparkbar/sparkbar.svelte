@@ -13,6 +13,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { SparkbarProps } from './sparkbar.types.ts';
+  import './sparkbar.css';
 
   let {
     value,

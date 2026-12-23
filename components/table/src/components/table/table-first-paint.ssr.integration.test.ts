@@ -10,6 +10,7 @@ import {
   prepareSvelteServerSource,
   renderSvelteOnServer,
   setupHappyDom,
+  stubPrototypeMethod,
 } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
@@ -80,6 +81,7 @@ describe('Table server HTML', () => {
       const root = parsed(html);
       return {
         fit: root.querySelector('table')?.hasAttribute('data-cinder-fit') ?? false,
+        form: root.querySelector('table')?.getAttribute('data-cinder-stack-form'),
         controls: Array.from(root.querySelectorAll('tbody [data-cinder-controls]'), (cell) =>
           cell.getAttribute('data-cinder-controls'),
         ),
@@ -89,21 +91,33 @@ describe('Table server HTML', () => {
       };
     };
     // Flat rows: `fit`, and a switch that keeps its size does not change that.
-    expect(shapeOf(fit)).toEqual({ fit: true, controls: [], container: 'wrapped' });
+    expect(shapeOf(fit)).toEqual({ fit: true, form: 'card', controls: [], container: 'wrapped' });
     expect(shapeOf(fitSwitch)).toEqual({
       fit: true,
+      form: 'card',
       controls: ['fit', 'fit', 'fit'],
       container: 'wrapped',
     });
     // The control layout: `fit` with a control that fills its cell, or any control without `fit`.
-    expect(shapeOf(fitSelect)).toEqual({ fit: true, controls: ['', '', ''], container: 'wrapped' });
+    expect(shapeOf(fitSelect)).toEqual({
+      fit: true,
+      form: 'control',
+      controls: ['', '', ''],
+      container: 'wrapped',
+    });
     expect(shapeOf(controls)).toEqual({
       fit: false,
+      form: 'control',
       controls: ['fit', 'fit', 'fit'],
       container: 'wrapped',
     });
     // Neither: it never stacks.
-    expect(shapeOf(plain)).toEqual({ fit: false, controls: [], container: 'wrapped' });
+    expect(shapeOf(plain)).toEqual({
+      fit: false,
+      form: 'none',
+      controls: [],
+      container: 'wrapped',
+    });
   });
 
   test('marks the card title and empty cells where script marks them after hydration', () => {
@@ -173,6 +187,56 @@ describe('Table server HTML', () => {
       expect(root.querySelector('tbody td')?.getAttribute('data-cinder-stack-label')).toBe('State');
     } finally {
       await hydrated.cleanup();
+    }
+  });
+
+  test.each([
+    ['fit', fit, 'card'],
+    ['fit-select', fitSelect, 'control'],
+    ['controls', controls, 'control'],
+  ] as const)(
+    'hydration keeps the form the server wrote on a %s table',
+    async (shape, html, form) => {
+      const hydrated = hydrateServerHtml(ServerFixture, html, { shape });
+      flushSync();
+      try {
+        expect(hydrated.warnings).toEqual([]);
+        expect(hydrated.container.querySelector('table')?.dataset['cinderStackForm']).toBe(form);
+      } finally {
+        await hydrated.cleanup();
+      }
+    },
+  );
+
+  test('hydration never writes another form on the way to the one the server wrote', async () => {
+    const written: (string | null)[] = [];
+    const { setAttribute, removeAttribute } = Element.prototype;
+    const restoreSetAttribute = stubPrototypeMethod(
+      Element.prototype,
+      'setAttribute',
+      function (this: Element, name: string, value: string) {
+        if (name === 'data-cinder-stack-form') written.push(value);
+        setAttribute.call(this, name, value);
+      },
+    );
+    const restoreRemoveAttribute = stubPrototypeMethod(
+      Element.prototype,
+      'removeAttribute',
+      function (this: Element, name: string) {
+        if (name === 'data-cinder-stack-form') written.push(null);
+        removeAttribute.call(this, name);
+      },
+    );
+    try {
+      const hydrated = hydrateServerHtml(ServerFixture, controls, { shape: 'controls' });
+      flushSync();
+      const form = hydrated.container.querySelector('table')?.dataset['cinderStackForm'];
+      await hydrated.cleanup();
+      expect(form).toBe('control');
+      expect(new Set(written)).toEqual(new Set(['control']));
+    } finally {
+      restoreSetAttribute();
+      restoreRemoveAttribute();
     }
   });
 

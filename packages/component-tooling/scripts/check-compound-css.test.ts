@@ -1,133 +1,114 @@
-/**
- * Regression tests for compound-component CSS dependency contracts.
- *
- * A compound component is self-sufficient when importing its CSS style subpath
- * (`@lostgradient/cinder/<name>/styles`) styles all public leaf components it renders.
- * Previously some parent namespaces were missing @import statements for their
- * leaf component styles, so consumers had to import both parent and leaf
- * separately — breaking the contract.
- *
- * Each test reads the parent CSS file as text and asserts the required @import
- * is present, confirming the import chain is wired without needing to run the
- * full build. This is the mechanical guard requested by task e4f2e104.
- */
-
+import { Glob } from 'bun';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
-import { cinderComponentFile } from './lib/component-families.ts';
-
-/** A component stylesheet, in core or the family workspace that holds it (COR-2087). */
-function readCss(componentPath: string): string {
-  return readFileSync(cinderComponentFile(componentPath), 'utf-8');
-}
+import { cssImportOrder, familyPackages } from './css-import-order.ts';
+import { discoverCinderComponentDirectories } from './lib/component-families.ts';
 
 /**
- * An `@import` of component `name`'s stylesheet: relative from a sibling in the same workspace
- * (`../tab/tab.css`), or by package from another (`@lostgradient/tabs/components/tab/tab.css`).
+ * A component that renders another component gets its styles with it, because each `.svelte` file
+ * imports its own stylesheet. A component that only borrows another's classes, or whose parts the
+ * application renders, has to import those stylesheets itself. Nothing in the module graph would
+ * notice if one of these went missing, so they are listed here.
  */
-function importOf(name: string): RegExp {
-  return new RegExp(
-    String.raw`@import\s+['"](?:\.\.\/|@lostgradient\/[\w-]+\/components\/)${name}\/${name}\.css['"]`,
+const BORROWED: Readonly<Record<string, readonly string[]>> = {
+  accordion: ['accordion-item'],
+  'choice-grid': ['choice-grid-item'],
+  'command-menu': ['command-item'],
+  'command-palette': ['command-item'],
+  'context-menu': ['dropdown'],
+  dropdown: ['button'],
+  feed: ['feed-boundary', 'feed-event'],
+  'form-actions': ['button'],
+  'grid-list': ['checkbox'],
+  input: ['form-field'],
+  'menu-bar': ['dropdown'],
+  'phone-input': ['form-field'],
+  'schema-form': ['textarea'],
+  'segmented-control': ['form-field', 'radio-indicator'],
+  select: ['form-field', 'native-select'],
+  'setting-row': ['button', 'form-field'],
+  'shortcut-field': ['form-field'],
+  'side-navigation': ['navigation-item', 'side-navigation-group', 'side-navigation-item'],
+  skeleton: ['stacked-list-item', 'status-dot'],
+  'statistic-group': ['statistic'],
+  table: ['table-body', 'table-cell', 'table-header', 'table-header-cell', 'table-row'],
+  tabs: ['tab', 'tab-list', 'tab-panel'],
+  textarea: ['form-field'],
+};
+
+const core = join(import.meta.dir, '../../../components/core');
+const packages = familyPackages(core);
+const directories = new Map(
+  discoverCinderComponentDirectories().map(({ name, directory }) => [name, directory]),
+);
+
+/** The stylesheets a component loads, by name, in the order they are evaluated. */
+function stylesheetsOf(name: string): string[] {
+  const directory = directories.get(name);
+  if (directory === undefined) throw new Error(`No component is named ${name}.`);
+  return cssImportOrder(join(directory, `${name}.svelte`), packages).map((file) =>
+    basename(file, '.css'),
   );
 }
 
-describe('Compound component CSS dependency contracts', () => {
-  describe('CommandMenu — imports CommandItem styles', () => {
-    const commandMenuCss = readCss('command-menu/command-menu.css');
+describe('a component loads the styles it borrows, and its own after them', () => {
+  test.each(Object.entries(BORROWED))('%s', (name, borrowed) => {
+    const loaded = stylesheetsOf(name);
+    expect(loaded).toEqual(expect.arrayContaining([...borrowed]));
+    expect(loaded.at(-1)).toBe(name);
+  });
+});
 
-    test('command-menu.css @imports command-item.css', () => {
-      expect(commandMenuCss).toMatch(importOf('command-item'));
-    });
+/** The shared partials in the base every application loads: their classes are for its own markup. */
+const PUBLIC_PARTIALS = new Set(['_group-label', '_scroll-edge-fade', '_translucent-surface']);
+
+const foundationPartials = join(core, '../foundation/src/styles/components');
+const withoutComments = (source: string): string =>
+  source.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+
+/** Each component-only partial, and a pattern that matches any class it styles. */
+const COMPONENT_PARTIALS = [...new Glob('_*.css').scanSync(foundationPartials)]
+  .map((file) => basename(file, '.css'))
+  .filter((name) => !PUBLIC_PARTIALS.has(name))
+  .map((name) => {
+    const css = withoutComments(readFileSync(join(foundationPartials, `${name}.css`), 'utf8'));
+    const classes = new Set([...css.matchAll(/\.(cinder-[\w-]+)/g)].map((match) => match[1]));
+    return { name, usesClass: new RegExp(`(?<![\\w.-])(?:${[...classes].join('|')})(?![\\w-])`) };
   });
 
-  describe('CommandPalette — imports CommandItem styles', () => {
-    const commandPaletteCss = readCss('command-palette/command-palette.css');
-
-    test('command-palette.css @imports command-item.css', () => {
-      expect(commandPaletteCss).toMatch(importOf('command-item'));
-    });
-
-    test('CommandItem rules are NOT duplicated inline in command-palette.css', () => {
-      // The rules were extracted to command-item.css. If someone later moves them
-      // back AND forgets to remove the @import, both tests catch the duplication.
-      // This assertion confirms the extraction is in effect.
-      expect(commandPaletteCss).not.toMatch(/\.cinder-command-item\s*\{[^@]/);
-    });
+describe('a component file that writes a shared partial class imports the partial', () => {
+  test('every component-only partial is used, and by no file that leaves it out', () => {
+    const used = new Set<string>();
+    const missing: string[] = [];
+    const repository = join(core, '../..');
+    for (const file of new Glob('components/*/src/**/*.svelte').scanSync(repository)) {
+      if (/\/(?:examples|fixtures|test)\/|components\/examples\//.test(file)) continue;
+      const source = readFileSync(join(repository, file), 'utf8');
+      const markup = withoutComments(source).replace(/<style[\s\S]*?<\/style>/g, '');
+      for (const { name, usesClass } of COMPONENT_PARTIALS) {
+        if (!usesClass.test(markup)) continue;
+        used.add(name);
+        // Foundation's own files name the partial by path, because a package can't import itself.
+        const specifiers = [
+          `@lostgradient/foundation/components/${name}`,
+          `../styles/components/${name}`,
+        ];
+        if (!specifiers.some((specifier) => source.includes(`import '${specifier}.css';`))) {
+          missing.push(`${file}: ${name}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+    expect([...used].toSorted()).toEqual(COMPONENT_PARTIALS.map(({ name }) => name).toSorted());
   });
 
-  describe('CommandItem — has its own CSS sidecar', () => {
-    const commandItemCss = readCss('command-item/command-item.css');
-
-    test('command-item.css exists and contains .cinder-command-item rules', () => {
-      expect(commandItemCss).toMatch(/\.cinder-command-item\s*\{/);
-    });
-
-    test('command-item.css carries the correct layer prelude', () => {
-      expect(commandItemCss).toMatch(
-        /@layer cinder\.tokens, cinder\.foundation, cinder\.components, cinder\.utilities;/,
-      );
-    });
-  });
-
-  describe('ContextMenu — imports Dropdown styles', () => {
-    const contextMenuCss = readCss('context-menu/context-menu.css');
-
-    test('context-menu.css @imports dropdown.css', () => {
-      // ContextMenu renders DropdownItem, DropdownMenu, DropdownGroup, DropdownLabel,
-      // and DropdownSeparator. Their styles live in dropdown/dropdown.css.
-      expect(contextMenuCss).toMatch(importOf('dropdown'));
-    });
-  });
-
-  describe('MenuBar — imports Dropdown styles', () => {
-    const menuBarCss = readCss('menu-bar/menu-bar.css');
-
-    test('menu-bar.css @imports dropdown.css', () => {
-      // MenuBar renders DropdownItem as its overflow-menu items.
-      expect(menuBarCss).toMatch(importOf('dropdown'));
-    });
-  });
-
-  describe('SideNavigation — imports NavigationItem styles', () => {
-    const sideNavigationCss = readCss('side-navigation/side-navigation.css');
-
-    test('side-navigation.css @imports navigation-item.css', () => {
-      // SideNavigationItem delegates rendering to NavigationItem.
-      expect(sideNavigationCss).toMatch(importOf('navigation-item'));
-    });
-
-    test('side-navigation.css still @imports side-navigation-group.css', () => {
-      // Pre-existing import that must not be removed.
-      expect(sideNavigationCss).toMatch(importOf('side-navigation-group'));
-    });
-  });
-
-  describe('Already self-sufficient: Tabs', () => {
-    const tabsCss = readCss('tabs/tabs.css');
-
-    test('tabs.css @imports tab.css', () => {
-      expect(tabsCss).toMatch(importOf('tab'));
-    });
-
-    test('tabs.css @imports tab-list.css', () => {
-      expect(tabsCss).toMatch(importOf('tab-list'));
-    });
-
-    test('tabs.css @imports tab-panel.css', () => {
-      expect(tabsCss).toMatch(importOf('tab-panel'));
-    });
-  });
-
-  describe('Already self-sufficient: Table', () => {
-    const tableCss = readCss('table/table.css');
-
-    test('table.css @imports table-row.css', () => {
-      expect(tableCss).toMatch(importOf('table-row'));
-    });
-
-    test('table.css @imports table-header.css', () => {
-      expect(tableCss).toMatch(importOf('table-header'));
-    });
+  test('the base imports only the public partials', () => {
+    const base = readFileSync(join(core, 'src/styles/index.css'), 'utf8');
+    const imported = [...base.matchAll(/foundation\/components\/([\w-]+)\.css'/g)].map(
+      (match) => match[1]!,
+    );
+    expect(imported.toSorted()).toEqual([...PUBLIC_PARTIALS].toSorted());
   });
 });

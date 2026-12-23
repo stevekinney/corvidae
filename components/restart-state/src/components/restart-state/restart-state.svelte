@@ -15,6 +15,7 @@
   import Modal from '@lostgradient/modal/components/modal/modal.svelte';
   import Steps from '@lostgradient/steps/components/steps/steps.svelte';
   import type { RestartStateProps } from './restart-state.types.ts';
+  import './restart-state.css';
 
   /** What the restarting thing is called when the page does not say: a component of a design
    * system has no product of its own to name. */

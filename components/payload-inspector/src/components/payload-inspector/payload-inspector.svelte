@@ -42,6 +42,7 @@
   } from './payload-inspector-secrets.ts';
   import PayloadFields from './_payload-fields.svelte';
   import PayloadScalar from './_payload-scalar.svelte';
+  import './payload-inspector.css';
 
   let {
     value,

@@ -1,4 +1,3 @@
-import './chat-navigation-rail.css';
 import ChatNavigationRail from './chat-navigation-rail.svelte';
 
 export default ChatNavigationRail;

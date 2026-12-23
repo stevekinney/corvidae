@@ -1,4 +1,3 @@
-import './section.css';
 import Section from './section.svelte';
 
 export default Section;
