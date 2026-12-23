@@ -49,6 +49,11 @@
 </StackedListItem>
 
 <style>
+  /* Wide rows lay the outcome out as if this wrapper were not there. */
+  .ib-checks-row__status {
+    display: contents;
+  }
+
   /* On a phone the outcome leads line two. The words share one slot, so what follows them starts on
    * one edge down the list. It holds the longest, "Couldn’t check". */
   @media (max-width: 639.98px) {

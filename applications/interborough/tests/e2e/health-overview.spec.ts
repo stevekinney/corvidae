@@ -104,6 +104,12 @@ test.describe('the sample world', () => {
       state: 'storage details expanded',
       source: SOURCE,
     });
+    // Focus lands on the location's Copy button, whose tooltip is the top layer once it shows, so
+    // Escape closes that first and the panel next.
+    const copyTooltip = page.getByRole('tooltip', { name: 'Copy location' });
+    await expect(copyTooltip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(copyTooltip).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(details).toBeFocused();
     const advanced = page.getByTestId('advanced-diagnostics');
