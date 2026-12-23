@@ -8,6 +8,7 @@
   import Link from '@lostgradient/link/components/link/link.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import type { GroupedListProps } from './grouped-list.types.ts';
+  import './grouped-list.css';
 
   let {
     header,

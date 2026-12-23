@@ -10,6 +10,7 @@
     StatusDotProps,
     StatusDotStatus,
   } from './status-dot.types.ts';
+  import './status-dot.css';
 
   const connectionStatusMap: Record<StatusDotConnectionState, StatusDotStatus> = {
     connected: 'online',

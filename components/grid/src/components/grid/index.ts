@@ -1,5 +1,4 @@
 import GridItem from '../grid-item/grid-item.svelte';
-import './grid.css';
 import GridRoot from './grid.svelte';
 
 /**

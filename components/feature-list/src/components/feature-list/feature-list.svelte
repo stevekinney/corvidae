@@ -17,6 +17,7 @@
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
 
   import type { FeatureListItem, FeatureListProps } from './feature-list.types.ts';
+  import './feature-list.css';
 
   let {
     items,

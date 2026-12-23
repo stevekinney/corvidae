@@ -15,6 +15,9 @@
   import Table from '@lostgradient/table/components/table/table.svelte';
   import VisuallyHidden from '@lostgradient/visually-hidden/components/visually-hidden/visually-hidden.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';
+  import '@lostgradient/status-dot/components/status-dot/status-dot.css';
+  import './skeleton.css';
 
   let {
     width,

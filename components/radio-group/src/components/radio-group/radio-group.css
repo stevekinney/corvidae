@@ -1,5 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import './radio-indicator.css';
 @layer cinder.components {
   /* ========================================
  * RADIO GROUP
@@ -167,6 +166,11 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     cursor: pointer;
+  }
+
+  .cinder-radio-row__label.cinder-form-field__label[data-disabled] {
+    color: var(--cinder-text-disabled);
+    cursor: not-allowed;
   }
 
   .cinder-radio-row__label[data-disabled] {

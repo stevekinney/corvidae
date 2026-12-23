@@ -24,6 +24,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { MegaMenuProps } from './mega-menu.types.ts';
   import MegaMenuContent from './mega-menu-content.svelte';
+  import './mega-menu.css';
 
   let {
     id: providedId,

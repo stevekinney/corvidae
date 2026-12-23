@@ -5,6 +5,7 @@
 <script lang="ts">
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { MapMarkerProps } from './map-marker.types.ts';
+  import './map-marker.css';
 
   let { state = 'idle', label, icon, name, class: className, ...rest }: MapMarkerProps = $props();
 

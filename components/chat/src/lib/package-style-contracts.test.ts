@@ -25,7 +25,9 @@ describe('Chat package style contracts', () => {
         ),
       );
       // Core's component directory, or the family workspace's that holds it now.
-      const dependencyEntry = await Bun.file(cinderComponentFile(`${stylesheet}/index.ts`)).text();
+      const dependencyEntry = await Bun.file(
+        cinderComponentFile(`${stylesheet}/${stylesheet}.svelte`),
+      ).text();
       expect(dependencyEntry).toContain(`import './${stylesheet}.css'`);
     });
   }

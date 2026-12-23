@@ -1,8 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 
-@import '@lostgradient/grid/components/grid/grid.css';
-@import '../choice-grid-item/choice-grid-item.css';
-
 @layer cinder.components {
   /* ========================================
    * CHOICE GRID — parent container

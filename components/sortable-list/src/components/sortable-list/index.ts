@@ -1,4 +1,3 @@
-import './sortable-list.css';
 import SortableList from './sortable-list.svelte';
 
 export { default as SortableListEditorRow } from './sortable-list-editor-row.svelte';

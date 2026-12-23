@@ -16,6 +16,7 @@
     fromMilliseconds,
     toMilliseconds,
   } from './duration-units.ts';
+  import './duration-field.css';
 
   let {
     id,

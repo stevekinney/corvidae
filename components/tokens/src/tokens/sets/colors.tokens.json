@@ -65,38 +65,6 @@
             }
           }
         }
-      },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.4452, 0.05, 151.329]
-        },
-        "$description": "Success color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-success-subtle",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-success-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.744, 0.05, 148]
-        },
-        "$description": "Success color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-success-muted",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-success-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
-          }
-        }
       }
     },
     "warning": {
@@ -157,38 +125,6 @@
               "family": "warning",
               "role": "border"
             }
-          }
-        }
-      },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.5668, 0.05, 75.641]
-        },
-        "$description": "Warning color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-warning-subtle",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-warning-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.8656, 0.05, 75]
-        },
-        "$description": "Warning color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-warning-muted",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-warning-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
           }
         }
       }
@@ -301,38 +237,6 @@
             }
           }
         }
-      },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.426, 0.05, 25.392]
-        },
-        "$description": "Danger color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-danger-subtle",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-danger-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.7248, 0.05, 27]
-        },
-        "$description": "Danger color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-danger-muted",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-danger-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
-          }
-        }
       }
     },
     "info": {
@@ -393,38 +297,6 @@
               "family": "info",
               "role": "border"
             }
-          }
-        }
-      },
-      "subtle": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.4132, 0.05, 238.535]
-        },
-        "$description": "Info color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-info-subtle",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )"
-          }
-        }
-      },
-      "muted": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.712, 0.05, 238]
-        },
-        "$description": "Info color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-status-info-muted",
-            "public": true,
-            "category": "color",
-            "cssRecipe": "oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )"
           }
         }
       }

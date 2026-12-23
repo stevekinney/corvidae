@@ -124,23 +124,20 @@ function recipeEntry(cssRecipe: string, type: CorpusEntry['type'] = 'color'): Co
 }
 
 describe('CIN-494: a theme-exclusive override still resets in the opposite theme block', () => {
-  test('a dark-only override still leaves the light block a declaration to reset with', async () => {
+  test('a dark-only override the :root recipe already covers is declared once, for every scope', async () => {
     const { resolver, documentsByPath } = themeExclusiveOverrideFixture('dark');
     const css = await buildTokensBaseCss(resolver, documentsByPath);
 
-    // The dark block pins its own override, as it always did.
-    expect(themeBlock(css, 'dark')).toContain('--test-surface: var(--test-inset);');
-
-    // Pre-fix, the light block declared nothing for `--test-surface`, so a light
-    // island nested inside a dark ancestor inherited the dark computed value.
-    // Post-fix it re-emits the `light-dark()` recipe, which self-resets under the
-    // block's own `color-scheme: light`.
-    expect(themeBlock(css, 'light')).toContain(
-      '--test-surface: light-dark(var(--test-raised), var(--test-inset));',
+    // `:root`'s dark arm is the dark override, so one `light-dark()` declaration serves all three
+    // scopes. Pre-fix, the light scope declared nothing for `--test-surface`, so a light island
+    // nested inside a dark ancestor inherited the dark value; it is reset by the shared block.
+    expect(css.match(/--test-surface:/g)).toHaveLength(1);
+    expect(css).toMatch(
+      /:root,\n\[data-theme='dark'\],\n\[data-theme='light'\] \{\s*--test-surface: light-dark\(var\(--test-raised\), var\(--test-inset\)\);/,
     );
   });
 
-  test('the reset is symmetric -- a light-only override reaches the dark block too', async () => {
+  test('an override :root does not cover keeps a declaration in both theme blocks', async () => {
     const { resolver, documentsByPath } = themeExclusiveOverrideFixture('light');
     const css = await buildTokensBaseCss(resolver, documentsByPath);
 

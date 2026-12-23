@@ -1,6 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '@lostgradient/button/components/button/button.css';
-@import '@lostgradient/modal/components/modal/modal.css';
 
 @layer cinder.components {
   /* The cap belongs to the centred dialog element itself, so its auto margins centre it. Capping

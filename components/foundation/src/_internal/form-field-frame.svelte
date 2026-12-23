@@ -14,6 +14,8 @@
   import type { FormFieldContext } from './form-field-context.ts';
   import FormFieldProvider from './form-field-provider.svelte';
   import { classNames } from '../utilities/class-names.ts';
+  import '../styles/components/_field-label.css';
+  import '../styles/components/_form-field-error.css';
 
   let {
     id,

@@ -19,6 +19,7 @@
   import Link from '@lostgradient/link/components/link/link.svelte';
 
   import type { ArticleHeaderProps } from './article-header.types.ts';
+  import './article-header.css';
 
   let {
     title,

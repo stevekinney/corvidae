@@ -14,6 +14,7 @@
   import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { partitionRequiredFields, readSchemaFields } from './schema-view-fields.ts';
+  import './schema-view.css';
 
   let {
     schema,

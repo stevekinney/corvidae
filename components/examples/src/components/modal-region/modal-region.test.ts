@@ -17,14 +17,6 @@ type ModalApi = import('@lostgradient/foundation/_internal/modal-context.ts').Mo
 afterEach(cleanup);
 
 describe('ModalRegion', () => {
-  test('standalone entrypoint imports Button styles for confirmations', () => {
-    const source = readFileSync(
-      new URL('../../../../modal-region/src/components/modal-region/index.ts', import.meta.url),
-      'utf8',
-    );
-    expect(source).toContain("import '@lostgradient/button/components/button/button.css';");
-  });
-
   test('renders its context-scoped application children without adding wrapper markup', () => {
     const children = createRawSnippet(() => ({
       render: () => '<button data-testid="application">Open modal</button>',

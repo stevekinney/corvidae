@@ -1,4 +1,3 @@
-import './model-connection-picker.css';
 import ModelConnectionPicker from './model-connection-picker.svelte';
 
 export * from './model-connection-picker.types.ts';

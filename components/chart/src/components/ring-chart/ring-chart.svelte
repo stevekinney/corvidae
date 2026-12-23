@@ -22,6 +22,7 @@
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { RingChartGap, RingChartProps, RingChartThickness } from './ring-chart.types.ts';
+  import './ring-chart.css';
 
   /** Stroke widths in the 200-unit viewBox. */
   const THICKNESS_UNITS: Record<RingChartThickness, number> = { thin: 8, regular: 14, thick: 20 };

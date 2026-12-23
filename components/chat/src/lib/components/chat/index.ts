@@ -9,7 +9,6 @@
 // Top-level Chat wrapper — the public component consumers import as
 // `@lostgradient/chat`. It composes the inner implementation in container/ with a
 // custom class-merge layer.
-import './chat.css';
 import Chat from './chat.svelte';
 import { CURRENT_SCHEMA_VERSION } from './schema-version.ts';
 

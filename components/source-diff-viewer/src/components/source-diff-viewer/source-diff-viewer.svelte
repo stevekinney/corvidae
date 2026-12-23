@@ -44,6 +44,7 @@
     SourceDiffViewerProps,
     SourceDiffViewerRef,
   } from './source-diff-viewer.types.ts';
+  import './source-diff-viewer.css';
 
   let {
     patch,

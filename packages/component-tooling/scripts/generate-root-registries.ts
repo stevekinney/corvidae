@@ -18,8 +18,7 @@
  *   {@link barrelDirectories}); `scripts/css-import-order.ts` prints the order a root importer
  *   evaluates the stylesheets in.
  * - `src/styles/components.css`: the region between the `<generated:component-imports>` markers
- *   imports every stylesheet directly inside a component directory that no other component
- *   stylesheet imports, in the order `src/styles/components-css-order.json` records (see
+ *   imports every stylesheet directly inside a component directory, in the order `src/styles/components-css-order.json` records (see
  *   {@link componentsCssOrderPath}).
  *
  * A component directory a family workspace holds (`components/<family>/src/components/<name>`, see
@@ -74,24 +73,14 @@ export const ROOT_EXPORT_WITHHELD: Readonly<Record<string, readonly string[]>> =
  * beside it, one entry per import. A component stylesheet is named by its path from
  * `src/styles` as it was in core (`../components/<directory>/<file>.css`), wherever its family
  * keeps it now; any other entry (`@lostgradient/foundation/components/json-highlight.css`) is
- * imported as written. The order predates the family split, and the CSS fingerprint
+ * imported as written. A component's stylesheet follows those of the components it is built from,
+ * which is the order an application that imports the root loads them in. The CSS fingerprint
  * (`bun scripts/css-fingerprint.ts`) changes when it does, so generation fails for a stylesheet
  * the list lacks (its author places it) and for a listed component stylesheet that is gone.
  */
 function componentsCssOrderPath(packageRoot: string): string {
   return join(packageRoot, 'src', 'styles', 'components-css-order.json');
 }
-
-/**
- * Component stylesheets the aggregate reaches only through another component's stylesheet
- * (`choice-grid.css` imports `choice-grid-item.css`; `command-menu.css` and
- * `command-palette.css` import `command-item.css`), so their rules land where that import sits.
- * `_internal/` stylesheets are always reached that way and never listed.
- */
-export const CSS_REACHED_THROUGH_IMPORTS: readonly string[] = [
-  '../components/choice-grid-item/choice-grid-item.css',
-  '../components/command-item/command-item.css',
-];
 
 /** A component barrel's contribution to the root: runtime and type names, keyed by root name. */
 type Claim = { directory: string; sourceName: string; rootName: string; type: boolean };
@@ -348,15 +337,13 @@ function renderIndexRegion(
 }
 
 /**
- * Every stylesheet directly inside a component directory that no other component stylesheet
- * imports, by its path from core's `src/styles` as it was in core (`../components/<dir>/<file>`),
- * with the specifier core imports it by.
+ * Every stylesheet directly inside a component directory, by its path from core's `src/styles` as
+ * it was in core (`../components/<dir>/<file>`), with the specifier core imports it by.
  */
 export function componentStylesheets(
   packageRoot: string,
   families: readonly string[] = defaultFamilyRoots(packageRoot),
 ): Map<string, string> {
-  const skipped = new Set(CSS_REACHED_THROUGH_IMPORTS);
   const stylesheets = new Map<string, string>();
   // Component directories by their one owner, and private ones (`_radio`) in every package that
   // keeps one, since several may: a stylesheet path two packages hold throws.
@@ -368,11 +355,10 @@ export function componentStylesheets(
     }
   }
   for (const [directory, owner] of owners) {
-    if (directory === 'icons' || directory === '_internal') continue;
+    if (directory === 'icons') continue;
     for (const name of readdirSync(join(owner.componentsRoot, directory))) {
       if (!name.endsWith('.css')) continue;
       const path = `../components/${directory}/${name}`;
-      if (skipped.has(path)) continue;
       if (stylesheets.has(path)) {
         throw new Error(`${path} is in more than one package: ${owner.packageName ?? 'core'}.`);
       }

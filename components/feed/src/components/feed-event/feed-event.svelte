@@ -7,6 +7,7 @@
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { FeedEventProps } from './feed-event.types.ts';
+  import './feed-event.css';
 
   const TONE_WORDS = {
     neutral: '',

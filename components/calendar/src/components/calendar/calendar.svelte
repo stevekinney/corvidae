@@ -20,6 +20,7 @@
     startOfWeek,
     toIsoDate,
   } from '@lostgradient/foundation/_internal/calendar-date.ts';
+  import './calendar.css';
 
   type CalendarRangeValue = {
     start: string | undefined;

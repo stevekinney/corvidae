@@ -6,6 +6,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Kbd from '@lostgradient/kbd/components/kbd/kbd.svelte';
   import type { ShortcutHintProps } from './shortcut-hint.types.ts';
+  import './shortcut-hint.css';
 
   let {
     keys,

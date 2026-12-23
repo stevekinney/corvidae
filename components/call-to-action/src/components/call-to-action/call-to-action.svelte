@@ -11,6 +11,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   import type { CallToActionProps } from './call-to-action.types.ts';
+  import './call-to-action.css';
 
   let {
     title,

@@ -68,10 +68,10 @@ function coarseComfortableBlock(): string {
   return blockAt(coarse, coarse.indexOf('{', start));
 }
 
-/** The `[data-theme='dark']` override block of tokens-base.css. */
-function darkThemeBlock(): string {
-  const start = tokens.indexOf("\n[data-theme='dark'] {");
-  expect(start, "tokens-base.css has a [data-theme='dark'] block").toBeGreaterThan(-1);
+/** The block of tokens-base.css that `:root` and every `[data-theme]` scope share. */
+function themedBlock(): string {
+  const start = tokens.indexOf("\n:root,\n[data-theme='dark'],\n[data-theme='light'] {");
+  expect(start, 'tokens-base.css has a shared themed block').toBeGreaterThan(-1);
   return blockAt(tokens, tokens.indexOf('{', start));
 }
 
@@ -184,7 +184,7 @@ describe('COR-2310 and COR-2308: comfortable switches the light ladder only', ()
 
   for (const property of LADDER) {
     test(`${property} keeps the shipped dark value in every density`, () => {
-      expect(arms(comfortableBlock(), property).dark).toBe(declaration(darkThemeBlock(), property));
+      expect(arms(comfortableBlock(), property).dark).toBe(arms(themedBlock(), property).dark);
     });
   }
 

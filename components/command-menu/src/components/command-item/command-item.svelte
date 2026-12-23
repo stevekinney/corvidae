@@ -14,6 +14,8 @@
     getCommandListContext,
     hasCommandListContext,
   } from '@lostgradient/foundation/components/_internal/command-list-context.ts';
+  import '@lostgradient/foundation/components/_row-item.css';
+  import './command-item.css';
 
   if (!hasCommandListContext()) {
     throw new Error('CommandItem must be used within a CommandPalette or CommandMenu.');

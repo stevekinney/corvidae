@@ -1,4 +1,3 @@
-import './routing-diagram.css';
 import RoutingDiagram from './routing-diagram.svelte';
 
 export default RoutingDiagram;

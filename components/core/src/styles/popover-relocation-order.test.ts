@@ -7,11 +7,8 @@ import { parse, type Rule } from 'postcss';
 import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 /**
- * The popover's base rules used to load from an aggregator imported between `feed/feed.css` and
- * `file-upload/file-upload.css`. They now live in `popover/popover-surface.css`, imported from
- * `components.css` at that same position and from nowhere else. Keeping the position keeps the
- * cascade order against every competing rule, and the single import keeps the rules from being
- * served again by the sidecars that import `popover/popover.css`.
+ * The popover's base rules live in `popover/popover-surface.css`, imported from `components.css`
+ * and from nowhere else, directly before the `popover/popover.css` rules that refine them.
  */
 const componentsStylesheet = resolve(import.meta.dir, 'components.css');
 const surface = cinderSource('components', 'popover', 'popover-surface.css');
@@ -31,10 +28,9 @@ describe('popover surface stylesheet', () => {
   const entries = importsOf(componentsStylesheet);
   const at = entries.indexOf('popover/popover-surface.css');
 
-  test('sits where the experimental aggregator sat: after feed.css, before file-upload.css', () => {
+  test('loads directly before the popover rules that refine it', () => {
     expect(at).toBeGreaterThan(0);
-    expect(entries[at - 1]).toBe('feed/feed.css');
-    expect(entries[at + 1]).toBe('file-upload/file-upload.css');
+    expect(entries[at + 1]).toBe('popover/popover.css');
   });
 
   test('the popover surface is a single cinder.components block', () => {

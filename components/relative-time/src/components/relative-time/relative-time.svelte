@@ -72,6 +72,7 @@
   } from '@lostgradient/foundation/utilities/format-date.ts';
 
   import type { RelativeTimeProps } from './relative-time.types.ts';
+  import './relative-time.css';
 
   const initialNow = Date.now();
   let {

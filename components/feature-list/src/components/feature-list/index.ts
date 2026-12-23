@@ -1,4 +1,3 @@
-import './feature-list.css';
 import FeatureList from './feature-list.svelte';
 
 export default FeatureList;

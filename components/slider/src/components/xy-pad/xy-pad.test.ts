@@ -173,11 +173,6 @@ for (const extent of [0, 18]) {
   });
 }
 
-test('the stylesheet subpath includes the composed slider styles', async () => {
-  const css = await Bun.file(new URL('./xy-pad.css', import.meta.url)).text();
-  expect(css).toContain("@import '../slider/slider.css';");
-});
-
 test('grabbing a fractional marker position preserves its value until movement', async () => {
   const initial = { x: 0.123, y: 150 };
   const { surface, onValueChange, onValueCommit, onValueCancel } = mount(initial);

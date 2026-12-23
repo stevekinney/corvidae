@@ -21,6 +21,9 @@
     setDropdownSetOpen,
   } from './dropdown.context.ts';
   import type { DropdownProps } from './dropdown.types.ts';
+  // A DropdownTrigger with a variant or size wears Button's classes without rendering a Button.
+  import '@lostgradient/button/components/button/button.css';
+  import './dropdown.css';
 
   const generatedId = $props.id();
 

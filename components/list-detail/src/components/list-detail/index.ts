@@ -1,4 +1,3 @@
-import './list-detail.css';
 import ListDetail from './list-detail.svelte';
 
 export default ListDetail;

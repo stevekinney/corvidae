@@ -14,6 +14,7 @@
   import ChatConversationListStacked from './chat-conversation-list-stacked.svelte';
   import type { ChatConversationListProps } from './chat-conversation-list.types.ts';
   import { conversationSummaryTimestamp } from './conversation-summary.ts';
+  import './chat-conversation-list.css';
 
   let {
     conversations,

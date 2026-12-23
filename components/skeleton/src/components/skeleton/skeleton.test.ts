@@ -735,12 +735,6 @@ describe('Skeleton list variant', () => {
   });
 
   test('the phone form is the row own, from its StackedListItem classes, not a copy of it here', () => {
-    expect(skeletonCss).toContain(
-      "@import '@lostgradient/data-list/components/stacked-list-item/stacked-list-item.css';",
-    );
-    expect(skeletonCss).toContain(
-      "@import '@lostgradient/status-dot/components/status-dot/status-dot.css';",
-    );
     // No container query, grid or column of the placeholder's own is left to drift from the row's.
     expect(skeletonCss).not.toMatch(/@container cinder-skeleton \(/);
     expect(skeletonCss).not.toMatch(/\.cinder-skeleton-row\s*\{[^}]*grid-template/);
@@ -820,7 +814,8 @@ describe('Skeleton grouped variant', () => {
       new URL('../../../../button/src/components/button/button.css', import.meta.url),
       'utf8',
     );
-    expect(button).toContain('min-height: var(--_cinder-painted-height-sm);');
+    expect(button).toContain('min-height: var(--_cinder-button-painted-height);');
+    expect(button).toContain('--_cinder-button-painted-height: var(--_cinder-painted-height-sm);');
     // The row measures its own width at GroupedListItem's threshold, never the viewport's.
     expect(css).toMatch(
       /@container cinder-skeleton-grouped-row \(width < 26rem\) \{ \.cinder-skeleton-grouped-row--action > \.cinder-skeleton-grouped-content \{ flex-wrap: wrap; \}/,

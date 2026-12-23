@@ -74,11 +74,6 @@ describe('StatisticGroup', () => {
     expect(source).not.toContain("import Statistic from '../statistic/index.ts';");
   });
 
-  test('aggregates Statistic styles in the parent CSS sidecar', async () => {
-    const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
-    expect(css).toContain("@import '../statistic/statistic.css';");
-  });
-
   test('the attention dot follows the label words so every label shares one left edge', async () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
     const block =

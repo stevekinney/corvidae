@@ -90,6 +90,7 @@
   import { preloadMarkdownPipeline } from './markdown-pipeline.ts';
   import MarkdownTableScroller from './markdown-table-scroller.svelte';
   import type { MarkdownProps } from './markdown.types.ts';
+  import './markdown.css';
 
   let {
     content,

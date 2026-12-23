@@ -14,6 +14,7 @@
     resolveShortcutKey,
   } from '@lostgradient/foundation/utilities/shortcut-keys.ts';
   import type { KeyboardShortcutsProps } from './keyboard-shortcuts.types.ts';
+  import './keyboard-shortcuts.css';
 
   let {
     groups,

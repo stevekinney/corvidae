@@ -4,7 +4,6 @@ import DropdownLabel from '@lostgradient/dropdown/components/dropdown-label/drop
 import DropdownMenu from '@lostgradient/dropdown/components/dropdown-menu/dropdown-menu.svelte';
 import DropdownSeparator from '@lostgradient/dropdown/components/dropdown-separator/dropdown-separator.svelte';
 import ContextMenuTrigger from '../context-menu-trigger/context-menu-trigger.svelte';
-import './context-menu.css';
 import ContextMenuRoot from './context-menu.svelte';
 
 const ContextMenu = Object.assign(ContextMenuRoot, {

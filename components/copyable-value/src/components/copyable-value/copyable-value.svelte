@@ -7,6 +7,7 @@
   import CopyButton from '@lostgradient/copy-button/components/copy-button/copy-button.svelte';
   import { splitValue } from './copyable-value-parts.ts';
   import type { CopyableValueProps } from './copyable-value.types.ts';
+  import './copyable-value.css';
 
   let {
     value,
