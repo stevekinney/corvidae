@@ -307,6 +307,23 @@ chmod 600 ~/.interborough/secrets/anthropic-api-key
 
 The host gives the Bureau a `models.catalog` factory, which builds the rows from the providers the plugins contributed once their setup has run, so no boot step plans against a provider without a key, and `bureau.models.replace(rows)` is the only way the rows change afterwards. `host.generateFor({ provider, model })` is the generate for an agent assigned a catalog model: it resolves through Bureau's `resolveProviderGenerate` with the contributed provider definitions and the provider's key, and refuses a model the catalog does not hold or one that is turned off.
 
+### Sharing the ChatGPT plan in a workspace with members
+
+In a workspace with members (`workspaceAuthentication`), the ChatGPT plan is one person's: whoever signed in holds it, and may grant another member `view` or `use`. A run spends it only when its owner and everyone who shaped it may use it then. Bureau names who shaped a run (`bureau.contributorsOf`): whoever started it, and the last editors of the schedule, hook, workflow and agent definitions it uses. Each must be a member who is not a service, and the holder or a holder of a live `use` grant. This is judged again after the call's last wait, so a grant revoked or a member removed in between is seen. A home with one person is not gated.
+
+A run also cannot use the plan when Bureau does not know everyone who shaped it:
+
+- a schedule run by hand;
+- a definition with no editor on record, such as an agent file changed on disk, or a schedule changed by anything other than Bureau's own operations;
+- a goal a plugin created;
+- a run signalled through `contexts.signal`, or changed by someone nobody named;
+- a run that inherits from one whose record is still being written;
+- a run changed by a call the host relays straight to Weft. Those calls are the deployment operator's, and a workspace that authenticates its members has none.
+
+The owner of a chat who may use the plan reads why in the chat's error. A scheduled or triggered run records only that it failed. Nobody else is told.
+
+What a run reads back is not counted: earlier messages of its chat, and what a subagent or an earlier workflow step produced. Steering a chat (model, effort, permission mode, pause) names nobody.
+
 ### Changing providers without a restart
 
 A local host writes the configuration and a provider's key itself, and applies them at once. Editing the files by hand and asking the host to read them again works the same way.
