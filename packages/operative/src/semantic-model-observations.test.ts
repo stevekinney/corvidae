@@ -10,6 +10,7 @@ import {
   type SemanticEventV2,
 } from '@lostgradient/backchannel/semantic-events-v2';
 import { createManualRuntimeServices, HookRegistry } from '@lostgradient/lifecycle';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
@@ -306,7 +307,7 @@ describe('the revision 2 wire format', () => {
     const failed = observer.commit(async () => {
       throw new Error('canary-store-error');
     });
-    await expect(failed).rejects.toThrow('canary-store-error');
+    expect(await throwingRejectionOf(failed)).toThrow('canary-store-error');
     expect(unconfirmed).toEqual([1, 1]);
     expect(phases()).toEqual(['provisional', 'provisional']);
   });
