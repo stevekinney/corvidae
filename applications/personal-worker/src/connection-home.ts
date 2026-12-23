@@ -3,7 +3,7 @@
  * whose records are sealed and bound to this installation. A writer holds that home's lock, under
  * the instance guard its command already holds.
  */
-import { lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, renameSync, rmdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { openLocalBungalow, type Bungalow } from '@lostgradient/bungalow';
@@ -88,9 +88,61 @@ export function holdsNewerEnvelope(installation: Installation): boolean {
   });
 }
 
-/** Removes the whole connection home, for one that can no longer be read. */
-export function removeConnectionHome(installation: Installation): void {
-  rmSync(join(installation.home, directoryName), { recursive: true, force: true });
+/** Called around each filesystem change of a removal, as around each record write. */
+export type RemovalSteps = {
+  readonly beforeWrite?: (() => void) | undefined;
+  readonly afterWrite?: (() => void) | undefined;
+};
+
+/** Where a removal that was started stands until its report has been delivered. */
+export function removalDirectory(installation: Installation): string {
+  return join(installation.home, `${directoryName}.removing`);
+}
+
+/**
+ * Whether a removal was started and its report may not have been seen. The directory stands for a
+ * token that may still be live, which the records that went with it can no longer say.
+ */
+export function holdsUnfinishedRemoval(installation: Installation): boolean {
+  return exists(removalDirectory(installation));
+}
+
+function step(steps: RemovalSteps, change: () => void): void {
+  steps.beforeWrite?.();
+  change();
+  steps.afterWrite?.();
+}
+
+/** One filesystem call at a time, and never through a link. */
+function empty(directory: string, steps: RemovalSteps): void {
+  for (const name of readdirSync(directory)) {
+    const path = join(directory, name);
+    if (lstatSync(path).isDirectory()) {
+      empty(path, steps);
+      step(steps, () => rmdirSync(path));
+    } else step(steps, () => unlinkSync(path));
+  }
+}
+
+/** Deletes what a started removal still holds, and keeps the directory that says it was started. */
+export function finishRemoval(installation: Installation, steps: RemovalSteps = {}): void {
+  if (holdsUnfinishedRemoval(installation)) empty(removalDirectory(installation), steps);
+}
+
+/** Once the report of a removal has been delivered. */
+export function forgetRemoval(installation: Installation, steps: RemovalSteps = {}): void {
+  step(steps, () => rmdirSync(removalDirectory(installation)));
+}
+
+/**
+ * Removes the whole connection home, for one that can no longer be read. It leaves it under another
+ * name in one step, so no command ever finds it half there, and is then deleted.
+ */
+export function removeConnectionHome(installation: Installation, steps: RemovalSteps = {}): void {
+  step(steps, () =>
+    renameSync(join(installation.home, directoryName), removalDirectory(installation)),
+  );
+  finishRemoval(installation, steps);
 }
 
 /** What replaces a record that had to be removed unread: the package reads it as no account. */

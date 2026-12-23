@@ -50,6 +50,6 @@ process.exitCode = await runCommandLine(argumentList, {
       if (writes === Number(dieAfter)) process.kill(process.pid, 'SIGKILL');
     },
   },
-  writeOutput: (text) => process.stdout.write(text),
+  writeOutput: (text) => void process.stdout.write(text),
   writeError: (text) => process.stderr.write(text),
 });

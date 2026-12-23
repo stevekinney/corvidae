@@ -17,6 +17,9 @@ import { inspectPath } from './host-profile.ts';
 
 bypassProxyForLoopback();
 
+// A reader that has gone is told to whoever waits for the write; it is not a crash.
+process.stdout.on('error', () => undefined);
+
 // `exitCode` rather than `exit`, so piped output is not cut off.
 process.exitCode = await runCommandLine(Bun.argv.slice(2), {
   environment: readHomeEnvironment(),
@@ -48,6 +51,12 @@ process.exitCode = await runCommandLine(Bun.argv.slice(2), {
       inspect: inspectPath,
     },
   },
-  writeOutput: (text) => process.stdout.write(text),
+  writeOutput: (text) => {
+    const written = new Promise<void>((resolve, reject) => {
+      process.stdout.write(text, (error) => (error ? reject(error) : resolve()));
+    });
+    written.catch(() => undefined);
+    return written;
+  },
   writeError: (text) => process.stderr.write(text),
 });

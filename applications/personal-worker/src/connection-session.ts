@@ -92,7 +92,7 @@ async function beforeCredentialWrite(
   client: string,
   next: unknown,
   exchanges: IssuerExchanges | undefined,
-): Promise<void> {
+): Promise<{ drops: boolean }> {
   const cause = exchanges?.awaiting(client);
   const stored = await home.signInStore.read(client);
   const held = stored === undefined ? undefined : tokenHeldBy(stored.value);
@@ -106,7 +106,7 @@ async function beforeCredentialWrite(
   const state = home.state();
   const noted = drops && !state.unsettled.includes('dropped');
   const bound = cause === 'sign-in' && state.connections.some((e) => e.provider === 'chatgpt');
-  if (!noted && !bound) return;
+  if (!noted && !bound) return { drops };
   await home.save({
     ...state,
     unsettled: noted ? [...state.unsettled, 'dropped'] : state.unsettled,
@@ -118,6 +118,8 @@ async function beforeCredentialWrite(
         }
       : {}),
   });
+  if (bound) exchanges?.drop();
+  return { drops };
 }
 
 /**
@@ -141,8 +143,9 @@ function journaledStore(
         await home.save({ ...state, clients: [...state.clients, key] });
       if (!removing) requirePermitted(ports, 'chatgpt');
       const issued = exchanges?.awaiting(key) !== undefined;
-      if (!Object.hasOwn(SIGN_IN_FIXED_SLOTS, key))
-        await beforeCredentialWrite(home, key, value, exchanges);
+      const change = Object.hasOwn(SIGN_IN_FIXED_SLOTS, key)
+        ? undefined
+        : await beforeCredentialWrite(home, key, value, exchanges);
       let written;
       try {
         written = await signInStore.write(key, value, expectedRevision);
@@ -155,6 +158,7 @@ function journaledStore(
           throw again;
         }
       }
+      if (written.ok && change?.drops === true) exchanges?.drop();
       if (written.ok) await exchanges?.saved(key, written.revision);
       return written;
     },

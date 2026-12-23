@@ -14,8 +14,12 @@ import type { ParsedArguments } from './arguments.ts';
 import { removeRedirectPage, writeRedirectPage } from './browser.ts';
 import {
   connectionSources,
+  finishRemoval,
+  forgetRemoval,
   holdsNewerEnvelope,
+  holdsUnfinishedRemoval,
   openConnectionHome,
+  removalDirectory,
   removeConnectionHome,
   removedRecord,
   UnreadableConnections,
@@ -52,7 +56,7 @@ import {
   type HeldState,
 } from './connection-session.ts';
 import { InputFailure, type CredentialInput, type StartDeadline } from './credential-input.ts';
-import { CommandFailure, exitCodes } from './failure.ts';
+import { CommandFailure, errorCode, exitCodes } from './failure.ts';
 import type { Installation } from './installation.ts';
 import { createIssuerExchanges, type IssuerExchanges } from './issuer-exchanges.ts';
 import {
@@ -80,7 +84,8 @@ export type ConnectionCommandContext = {
   readonly ports: ConnectionPorts;
   readonly input: CredentialInput;
   readonly startDeadline: StartDeadline;
-  readonly writeOutput: (text: string) => void;
+  /** Resolves once the text is written; a report waits for that before anything is forgotten. */
+  readonly writeOutput: (text: string) => unknown;
 };
 
 /**
@@ -110,10 +115,18 @@ export type CapabilitySummary = {
   }[];
 };
 
-/** Whether the command writes, so holds the instance guard. A renewal is a write. */
-export function changesConnections(parsed: ParsedArguments): boolean {
+/** Whether the command writes. A renewal is a write. */
+function changesConnections(parsed: ParsedArguments): boolean {
   if (parsed.command === 'connections') return false;
   return parsed.command !== 'capability' || parsed.share || parsed.withdraw;
+}
+
+/**
+ * Whether the command takes the instance guard: it writes, or it finds a removal to finish, which
+ * deletes.
+ */
+export function needsGuard(parsed: ParsedArguments, installation: Installation): boolean {
+  return changesConnections(parsed) || holdsUnfinishedRemoval(installation);
 }
 
 function usage(message: string): CommandFailure {
@@ -225,6 +238,9 @@ function damagedRecords(records: ChatgptRecords): string[] {
   ];
 }
 
+/** A failure that may say nothing changed, if this command neither dropped nor was issued anything. */
+class MayBeUnchanged extends CommandFailure {}
+
 function signInFailure(
   context: ConnectionCommandContext,
   reason: AccountRefusalReason,
@@ -235,68 +251,48 @@ function signInFailure(
     return new ConnectionRefusal('chatgpt', 'ineligible');
   if (reason === 'issuer_unavailable')
     return new ConnectionRefusal('chatgpt', 'provider_unavailable');
-  if (reason === 'authorization_denied')
-    return new CommandFailure('The sign-in was denied. Nothing changed.');
+  if (reason === 'authorization_denied') return new MayBeUnchanged('The sign-in was denied.');
   if (reason === 'cancelled')
     return new CommandFailure(`The sign-in was cancelled within ${seconds} seconds.`);
   if (reason === 'issuer_invalid')
-    return new CommandFailure(
-      'The sign-in answer was not accepted; an account other than the one signed in before is refused. Nothing changed here.',
+    return new MayBeUnchanged(
+      'The sign-in answer was not accepted; an account other than the one signed in before is refused.',
     );
   return new CommandFailure(`The sign-in failed (${reason}).`);
 }
 
-type Attempted = {
-  readonly home: ConnectionHome;
-  readonly ports: ConnectionPorts;
-  readonly exchanges: IssuerExchanges;
-  /** What the connection was before this sign-in. */
-  readonly before: HeldState;
+/** What a connect command has done, for whatever it says when it then fails. */
+type Attempt = {
+  /** The connections whose entry or stored credential this command dropped. */
+  readonly dropped: Set<ProviderName>;
+  /** The sign-in's own account of the tokens it was issued, once it has one. */
+  tokens?: () => Promise<{ remains: boolean; held: boolean; revoked: boolean }>;
 };
 
-/** What a sign-in that ran out of time left, read from the records and the issuer's answers. */
-async function timedOut(
-  attempted: Attempted,
-  arrived: boolean,
-  seconds: number,
-): Promise<CommandFailure> {
-  const { home, ports, exchanges, before } = attempted;
-  const saved = exchanges.record;
-  const stored = saved === undefined ? undefined : await home.signInStore.read(saved.client);
-  // Saving it unbound the connection, so what could not be cleared is not in use.
-  const remains = saved !== undefined && stored?.revision === saved.revision;
-  const held = exchanges.issued && !exchanges.revoked;
-  const removed =
-    before === 'connected' && (await heldState(home, ports, 'chatgpt')) !== 'connected';
-  const left = [
-    remains ? ' A credential remains here: run disconnect.' : '',
-    held ? providerMayHold : '',
-    removed ? ' The earlier connection was removed: run connect again.' : '',
+/** The failure as it is thrown, completed with what this command dropped and was issued. */
+async function withAftermath(attempt: Attempt, error: unknown): Promise<unknown> {
+  const tokens = await attempt.tokens?.();
+  const said = [
+    attempt.dropped.has('chatgpt') ? ' The earlier connection was removed: run connect again.' : '',
+    attempt.dropped.has('openai') ? ' The earlier API key was replaced: run connect again.' : '',
+    tokens?.remains === true ? ' A credential remains here: run disconnect.' : '',
+    tokens?.held === true && !tokens.remains ? providerMayHold : '',
+    tokens?.revoked === true ? ' What it was issued is revoked.' : '',
   ].join('');
-  return new CommandFailure(
-    `${arrived ? 'The sign-in did not finish' : 'No sign-in arrived'} within ${seconds} seconds.${left || ' Nothing changed.'}`,
-  );
+  const unchanged = error instanceof MayBeUnchanged ? ' Nothing changed.' : '';
+  const tail = said || unchanged;
+  if (tail === '') return error;
+  if (error instanceof ConnectionRefusal)
+    return new ConnectionRefusal(error.provider, error.reason, `${error.detail}${said}`);
+  if (error instanceof CommandFailure)
+    return new CommandFailure(`${error.message}${tail}`, error.exitCode);
+  return new CommandFailure(`unexpected failure (${errorCode(error) ?? 'no error code'}).${tail}`);
 }
 
-/** Refuses a sign-in that does not permit plan use, saying what became of it. */
-async function refuseWithoutPlan(
-  attempted: Attempted,
-  account: ReturnType<typeof chatgptAccount>,
-): Promise<never> {
-  const { before } = attempted;
-  const result = await account.signOut();
-  const unconfirmed = result.revocation === 'not_confirmed';
-  throw new ConnectionRefusal(
-    'chatgpt',
-    'ineligible',
-    [
-      before === 'connected' ? ' The earlier connection was removed.' : '',
-      result.clearedLocally ? '' : ' A credential remains here: run disconnect.',
-      unconfirmed
-        ? ' The provider did not confirm revocation; end the session in the account’s settings.'
-        : '',
-    ].join(''),
-  );
+/** Refuses a sign-in that does not permit plan use, after taking it back. */
+async function refuseWithoutPlan(account: ReturnType<typeof chatgptAccount>): Promise<never> {
+  await account.signOut();
+  throw new ConnectionRefusal('chatgpt', 'ineligible');
 }
 
 /** Runs one browser sign-in and returns the account it signed in. */
@@ -304,9 +300,9 @@ async function signIn(
   context: ConnectionCommandContext,
   home: ConnectionHome,
   seconds: number,
+  attempt: Attempt,
 ): Promise<string> {
   const { ports, installation, writeOutput } = context;
-  const before = await heldState(home, ports, 'chatgpt');
   let deadline: ReturnType<StartDeadline> | undefined;
   let cleanup: ReturnType<StartDeadline> | undefined;
   /** Set once it is decided whether the deadline or the sign-in came first. */
@@ -315,12 +311,25 @@ async function signIn(
   const passed = () => deadline?.signal.aborted === true;
   // A request still running at the deadline ends there. What takes a sign-in back, after the
   // deadline or once the sign-in is decided, gets a limit of its own.
-  const exchanges = createIssuerExchanges(home, () => {
-    if (!decided && !passed()) return deadline?.signal;
-    cleanup ??= context.startDeadline(cleanupSeconds * 1000);
-    return cleanup.signal;
-  });
-  const attempted: Attempted = { home, ports, exchanges, before };
+  const exchanges = createIssuerExchanges(
+    home,
+    () => {
+      if (!decided && !passed()) return deadline?.signal;
+      cleanup ??= context.startDeadline(cleanupSeconds * 1000);
+      return cleanup.signal;
+    },
+    () => attempt.dropped.add('chatgpt'),
+  );
+  attempt.tokens = async () => {
+    const saved = exchanges.record;
+    const stored = saved === undefined ? undefined : await home.signInStore.read(saved.client);
+    return {
+      // Saving it unbound the connection, so what could not be cleared is not in use.
+      remains: saved !== undefined && stored?.revision === saved.revision,
+      held: exchanges.issued && !exchanges.revoked,
+      revoked: exchanges.issued && exchanges.revoked,
+    };
+  };
   const account = chatgptAccount(home, ports, {
     exchanges,
     refused: () => !decided && passed(),
@@ -354,11 +363,11 @@ async function signIn(
       if (outcome.status === 'refused') {
         // A sign-in's own lost answer is told below, with what the provider may hold.
         if (exchanges.unnoted) throw homeFailure(exchanges, 'chatgpt')!;
-        if (passed()) throw await timedOut(attempted, arrived, seconds);
-        const failure = signInFailure(context, outcome.reason, seconds);
-        if (exchanges.issued && !exchanges.revoked)
-          throw new CommandFailure(`${failure.message}${providerMayHold}`, failure.exitCode);
-        throw failure;
+        if (passed())
+          throw new MayBeUnchanged(
+            `${arrived ? 'The sign-in did not finish' : 'No sign-in arrived'} within ${seconds} seconds.`,
+          );
+        throw signInFailure(context, outcome.reason, seconds);
       }
     } finally {
       deadline.signal.removeEventListener('abort', expire);
@@ -367,7 +376,7 @@ async function signIn(
       removeRedirectPage(installation.home);
     }
     const view = await account.active();
-    if (view.state === 'plan-not-granted') await refuseWithoutPlan(attempted, account);
+    if (view.state === 'plan-not-granted') await refuseWithoutPlan(account);
     if (view.state !== 'signed-in' || view.accountId === undefined)
       throw signInFailure(context, view.reason ?? 'sign_in_failed', seconds);
     for (const record of damagedRecords(await chatgptRecords(home, ports)))
@@ -433,14 +442,19 @@ async function connect(context: ConnectionCommandContext): Promise<number> {
   const apiKey = provider === 'openai' ? await readApiKey(context, source, seconds) : undefined;
   requirePermitted(ports, provider);
   const home = await openForWrite(context);
+  const attempt: Attempt = { dropped: new Set() };
   try {
     await requireReplaceable(home, ports, provider);
     if (apiKey === undefined) {
-      await bind(context, home, provider, await signIn(context, home, seconds));
+      await bind(context, home, provider, await signIn(context, home, seconds, attempt));
     } else {
+      const earlier = await home.readApiKey().catch(() => null);
       await home.writeApiKey(apiKey, () => requirePermitted(ports, provider));
+      if (earlier !== null && earlier !== apiKey) attempt.dropped.add(provider);
       await bind(context, home, provider, accountDigest(apiKey));
     }
+  } catch (error) {
+    throw await withAftermath(attempt, error);
   } finally {
     home.close();
   }
@@ -703,6 +717,7 @@ async function holdsAnything(
 
 /** What `disconnect` did. */
 type Removal = {
+  readonly local: 'removed' | 'failed';
   readonly remoteRevocation: 'confirmed' | 'unconfirmed' | 'not_applicable';
   /** Whether a revocation request left this process. */
   readonly requestSent: boolean;
@@ -714,6 +729,8 @@ type Removed = {
   readonly removal: Removal;
   /** Whether what keeps it unconfirmed is a sign-in this home can no longer revoke. */
   readonly earlier?: boolean;
+  /** Whether it also reports an earlier removal of everything that nothing had yet been told of. */
+  readonly unfinished?: boolean;
 };
 
 /** Nothing is removed while any record, of either provider, belongs to a newer version. */
@@ -723,9 +740,14 @@ async function requireNothingNewer(home: ConnectionHome, ports: ConnectionPorts)
     throw new NewerRecord('credential record');
 }
 
-async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Promise<Removed> {
+/** `unfinished` is a removal not yet reported, which is something to report on its own. */
+async function removeChatgpt(
+  home: ConnectionHome,
+  ports: ConnectionPorts,
+  unfinished: boolean,
+): Promise<Removed> {
   const damaged = damagedRecords(await chatgptRecords(home, ports));
-  if (damaged.length === 0 && !(await holdsAnything(home, ports, 'chatgpt')))
+  if (!unfinished && damaged.length === 0 && !(await holdsAnything(home, ports, 'chatgpt')))
     throw new ConnectionRefusal('chatgpt', 'not_connected');
   await unbind(home, 'chatgpt');
   // The pointer goes with any damaged record: it must not go on naming one that was removed.
@@ -736,6 +758,7 @@ async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Prom
   return {
     earlier: !refused && home.state().unsettled.length > 0,
     removal: {
+      local: 'removed',
       remoteRevocation: confirmed ? 'confirmed' : 'unconfirmed',
       requestSent: exchanges.revocationSent,
       removedEveryConnection: false,
@@ -743,14 +766,19 @@ async function removeChatgpt(home: ConnectionHome, ports: ConnectionPorts): Prom
   };
 }
 
-async function removeApiKey(home: ConnectionHome, ports: ConnectionPorts): Promise<Removed> {
+async function removeApiKey(
+  home: ConnectionHome,
+  ports: ConnectionPorts,
+  unfinished: boolean,
+): Promise<Removed> {
   const damaged = (await home.apiKeyCondition()) === 'damaged';
-  if (!damaged && !(await holdsAnything(home, ports, 'openai')))
+  if (!unfinished && !damaged && !(await holdsAnything(home, ports, 'openai')))
     throw new ConnectionRefusal('openai', 'not_connected');
   await unbind(home, 'openai');
   await home.writeApiKey(null);
   return {
     removal: {
+      local: 'removed',
       remoteRevocation: damaged ? 'unconfirmed' : 'not_applicable',
       requestSent: false,
       removedEveryConnection: false,
@@ -758,50 +786,92 @@ async function removeApiKey(home: ConnectionHome, ports: ConnectionPorts): Promi
   };
 }
 
+/** A removal that was started and could not be completed. It says where what is left stands. */
+class UnremovedConnections extends CommandFailure {
+  constructor(installation: Installation, error: unknown) {
+    const where = holdsUnfinishedRemoval(installation)
+      ? `Files remain in ${removalDirectory(installation)}`
+      : 'Nothing was removed';
+    super(
+      `The stored connections could not be removed (${errorCode(error) ?? 'no error code'}). ${where}. Make the home writable and run disconnect again.`,
+    );
+    this.name = 'UnremovedConnections';
+  }
+}
+
+/** Runs a step of removing the connection home, and says so when it cannot be done. */
+function removing(installation: Installation, change: () => void): void {
+  try {
+    change();
+  } catch (error) {
+    throw new UnremovedConnections(installation, error);
+  }
+}
+
+const everyConnection: Removed = {
+  removal: {
+    local: 'removed',
+    remoteRevocation: 'unconfirmed',
+    requestSent: false,
+    removedEveryConnection: true,
+  },
+};
+
+/** Resolves once the report has been written. Nothing it says is forgotten before then. */
+type Report = (removed: Removed) => Promise<void>;
+
 /**
- * Removes a provider and reports it. What could not be revoked is forgotten only after it has been
- * reported, so an interruption before then reports it again.
+ * Removes a provider and reports it. What could not be revoked is forgotten only after the report
+ * has been written, so an interruption or a closed pipe has it reported again.
  */
 async function removeProvider(
   context: ConnectionCommandContext,
   provider: ProviderName,
-  report: (removed: Removed) => void,
+  report: Report,
 ): Promise<Removed> {
+  const { installation, ports } = context;
+  const unfinished = holdsUnfinishedRemoval(installation);
+  /** Everything is gone: say so, and only then drop what stood for it. */
+  const reportEverything = async () => {
+    await report(everyConnection);
+    forgetRemoval(installation, ports);
+    return everyConnection;
+  };
   let home: ConnectionHome;
   try {
     home = await openExisting(context, provider);
   } catch (error) {
+    const nothingHere = error instanceof ConnectionRefusal && error.reason === 'not_connected';
+    if (nothingHere && unfinished) return reportEverything();
     if (!(error instanceof UnreadableConnections)) throw error;
-    if (holdsNewerEnvelope(context.installation)) throw new NewerRecord('credential record');
-    const removed: Removed = {
-      removal: {
-        remoteRevocation: 'unconfirmed',
-        requestSent: false,
-        removedEveryConnection: true,
-      },
-    };
-    // Reported first: what was noted goes with the home.
-    report(removed);
-    removeConnectionHome(context.installation);
-    return removed;
+    if (holdsNewerEnvelope(installation)) throw new NewerRecord('credential record');
+    removing(installation, () => removeConnectionHome(installation, ports));
+    return reportEverything();
   }
   try {
-    if (holdsNewerEnvelope(context.installation)) throw new NewerRecord('credential record');
-    await requireNothingNewer(home, context.ports);
+    if (holdsNewerEnvelope(installation)) throw new NewerRecord('credential record');
+    await requireNothingNewer(home, ports);
     const remove = provider === 'openai' ? removeApiKey : removeChatgpt;
-    const removed = await remove(home, context.ports);
+    const found = await remove(home, ports, unfinished);
     await home.registry.remove(connectionSources[provider]);
-    report(removed);
+    // What an unfinished removal took was never confirmed, whatever this one confirms.
+    const removed: Removed = unfinished
+      ? { unfinished, removal: { ...found.removal, remoteRevocation: 'unconfirmed' } }
+      : found;
+    await report(removed);
     // It is reported: a failure to forget it only has a later disconnect report it again.
     if (provider === 'chatgpt')
       await home.save({ ...home.state(), unsettled: [] }).catch(() => undefined);
+    if (unfinished) forgetRemoval(installation, ports);
     return removed;
   } finally {
     home.close();
   }
 }
 
-function removalText(provider: ProviderName, { removal, earlier }: Removed): string {
+function removalText(provider: ProviderName, { removal, earlier, unfinished }: Removed): string {
+  if (unfinished === true)
+    return `${provider}: removed here. An earlier removal of the stored connections was not reported until now; end the sessions and revoke the keys in each account’s settings.`;
   if (removal.removedEveryConnection)
     return 'The stored connections could not be read, so both were removed here. No request was sent to any provider; end the sessions and revoke the keys in each account’s settings.';
   if (removal.remoteRevocation === 'not_applicable')
@@ -821,16 +891,37 @@ function removalText(provider: ProviderName, { removal, earlier }: Removed): str
 async function disconnect(context: ConnectionCommandContext): Promise<number> {
   const { parsed, writeOutput } = context;
   const provider = providerOf(parsed);
-  const { removal } = await removeProvider(context, provider, (removed) => {
-    writeOutput(
-      parsed.json
-        ? `${JSON.stringify({ version: 1, provider, local: 'removed', ...removed.removal })}\n`
-        : `${removalText(provider, removed)}\n`,
-    );
-  });
-  return removal.remoteRevocation === 'unconfirmed'
-    ? exitCodes.revocationUnconfirmed
-    : exitCodes.ok;
+  const json = (removal: Removal) => `${JSON.stringify({ version: 1, provider, ...removal })}\n`;
+  const report: Report = async (removed) => {
+    try {
+      await writeOutput(
+        parsed.json ? json(removed.removal) : `${removalText(provider, removed)}\n`,
+      );
+    } catch (error) {
+      throw new CommandFailure(
+        `The connection was removed, but the report could not be written (${errorCode(error) ?? 'no error code'}). What was not confirmed is kept, and the next disconnect reports it.`,
+      );
+    }
+  };
+  try {
+    // A removal that was interrupted is finished before anything else is done.
+    removing(context.installation, () => finishRemoval(context.installation, context.ports));
+    const { removal } = await removeProvider(context, provider, report);
+    return removal.remoteRevocation === 'unconfirmed'
+      ? exitCodes.revocationUnconfirmed
+      : exitCodes.ok;
+  } catch (error) {
+    if (parsed.json && error instanceof UnremovedConnections)
+      await writeOutput(
+        json({
+          local: 'failed',
+          remoteRevocation: 'unconfirmed',
+          requestSent: false,
+          removedEveryConnection: false,
+        }),
+      );
+    throw error;
+  }
 }
 
 /** What the opt-in was given under: a changed declaration withdraws it. */
@@ -930,5 +1021,8 @@ export async function runConnectionCommand(
 ): Promise<number> {
   // A sign-in that died left its page; the guard this command holds says nobody is using it.
   if (changesConnections(context.parsed)) removeRedirectPage(context.installation.home);
+  // Every other command finishes it too. `disconnect` does it itself, to report a failure.
+  if (command !== 'disconnect')
+    removing(context.installation, () => finishRemoval(context.installation, context.ports));
   return commands[command](context);
 }

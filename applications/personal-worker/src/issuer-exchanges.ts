@@ -29,6 +29,8 @@ export type IssuerExchanges = {
   saved(client: string, revision: string): Promise<void>;
   /** Called when a sign-in is over, however it ended. */
   finish(): Promise<void>;
+  /** Called once a stored credential, or the connection it made, is gone. */
+  drop(): void;
   /** Records that an issued credential could not be saved. */
   lose(): void;
   /** An answer was not saved, so the stored credential is not the newest one issued. */
@@ -60,6 +62,7 @@ async function note(home: ConnectionHome, cause: Unsettled, present: boolean): P
 export function createIssuerExchanges(
   home: ConnectionHome,
   signal: () => AbortSignal | undefined = () => undefined,
+  onDrop: () => void = () => undefined,
 ): IssuerExchanges {
   const pending = new Map<string, Request>();
   const dead = new Set<string>();
@@ -128,6 +131,7 @@ export function createIssuerExchanges(
     async finish() {
       if (signInNoted) await note(home, 'sign-in', false).catch(() => undefined);
     },
+    drop: onDrop,
     lose: () => {
       seen.lost = true;
     },

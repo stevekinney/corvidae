@@ -29,7 +29,7 @@ export class ConnectionRefusal extends CommandFailure {
     readonly provider: ProviderName | undefined,
     readonly reason: ConnectionReason,
     /** What else the person needs to know. */
-    detail = '',
+    readonly detail: string = '',
   ) {
     const [exitCode, message] = reasons[reason];
     super(`${provider ?? 'connections'}: ${message}${detail} (reason: ${reason})`, exitCode);

@@ -3,6 +3,7 @@
  * process is killed after each of its durable writes, and the next command finishes or removes what
  * it left. The issuer and the provider are fakes in this process.
  */
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
@@ -16,7 +17,13 @@ import {
   quotaExhausted,
   secretsOf,
 } from './connection.test-support.ts';
-import { freshDirectory, removeFreshDirectories, snapshot } from './worker.test-support.ts';
+import {
+  freshDirectory,
+  invoke,
+  personalMachine,
+  removeFreshDirectories,
+  snapshot,
+} from './worker.test-support.ts';
 
 const entry = join(import.meta.dir, 'connect-entry.test-support.ts');
 const main = join(import.meta.dir, 'main.ts');
@@ -370,6 +377,83 @@ const killedAtTheAnswer = await scenario(async () => {
 
 test('a process killed as the issuer answers leaves no sign-out claiming a revocation', () =>
   rethrow(killedAtTheAnswer));
+
+/**
+ * The shipped command disconnecting into a pipe whose reader has gone. The home is arranged so that
+ * it has nothing to send: the shipped command cannot be pointed at the fake issuer.
+ */
+async function disconnectIntoClosedPipe(arrange: 'a mark' | 'an unreadable home') {
+  const world = await createProviderWorld();
+  const root = freshDirectory('connect-closed');
+  const home = join(root, 'home');
+  const connections = {
+    fetch: world.fetch,
+    openPage: world.openPage,
+    probes: personalMachine,
+    wait: () => Promise.resolve(),
+  };
+  const run = (argumentList: readonly string[], writeOutput?: () => unknown) =>
+    invoke([...argumentList, '--home', home], {
+      connections,
+      ...(writeOutput === undefined ? {} : { writeOutput }),
+    });
+  await run(['init']);
+  await run(connectChatgpt);
+  if (arrange === 'a mark') {
+    await run(connectChatgpt);
+    await run(disconnect('chatgpt'), () => Promise.reject(new Error('closed')));
+  } else writeFileSync(join(home, 'model-connections', 'secrets', 'worker-connection-key'), '');
+
+  const child = spawnWithHangGuard(
+    [
+      '/bin/bash',
+      '-c',
+      '"$@" | exec sleep 0; exit "${PIPESTATUS[0]}"',
+      'closed',
+      main,
+      ...disconnect('chatgpt'),
+      '--home',
+      home,
+    ],
+    {
+      cwd: root,
+      env: {
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: freshDirectory('connect-user'),
+        // Nothing here has anything to send; a request would fail rather than leave the machine.
+        HTTPS_PROXY: 'http://127.0.0.1:9',
+      },
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
+  const [code, output, errors] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  // A write that reached the pipe before its reader went would fail here, not pass unnoticed.
+  expect(output).toBe('');
+  expect(errors).toBe(
+    'corvidae-worker: The connection was removed, but the report could not be written (EPIPE). What was not confirmed is kept, and the next disconnect reports it.\n',
+  );
+  expect(code).toBe(3);
+  const again = await run(disconnect('chatgpt'));
+  expect(again.code).toBe(4);
+}
+
+const closedPipeAfterAMark = await scenario(() => disconnectIntoClosedPipe('a mark'));
+
+test('a sign-out whose report goes to a closed pipe is reported again', () =>
+  rethrow(closedPipeAfterAMark));
+
+const closedPipeAfterARemoval = await scenario(() =>
+  disconnectIntoClosedPipe('an unreadable home'),
+);
+
+test('a removal whose report goes to a closed pipe is reported again', () =>
+  rethrow(closedPipeAfterARemoval));
 
 const shippedRefusal = await scenario(async () => {
   const root = freshDirectory('connect-shipped');

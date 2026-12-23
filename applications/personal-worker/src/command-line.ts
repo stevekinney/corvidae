@@ -48,7 +48,11 @@ export type CommandLineDependencies = {
   readonly currentDirectory: string;
   readonly userHomeDirectory: () => string;
   readonly transport: WorkerTransport;
-  readonly writeOutput: (text: string) => void;
+  /**
+   * May return a promise that resolves once the text is written and rejects when it cannot be, as
+   * when the reader of a pipe has gone. A rejection nothing waits for must do no harm.
+   */
+  readonly writeOutput: (text: string) => unknown;
   readonly writeError: (text: string) => void;
   /** Where the one-use code and the confirmation come from. */
   readonly input: CredentialInput;
@@ -135,9 +139,10 @@ Flags:
 A code or an API key is never taken as an argument. Without a --...-stdin or --...-fd flag it is
 asked for at the terminal, without echo.
 
-Exit codes: 0 ok, 1 not installed, 2 stale instance guard, 3 refused or failed, 4 removed locally
-but revocation not confirmed, 5 not connected, 6 connect again, 7 quota used up, 8 provider
-unavailable, 9 not permitted here, 64 usage error.
+Exit codes: 0 ok, 1 not installed, 2 stale instance guard, 3 refused or failed (also a disconnect
+whose report could not be written), 4 removed locally but revocation not confirmed, 5 not
+connected, 6 connect again, 7 quota used up, 8 provider unavailable, 9 not permitted here,
+64 usage error.
 `;
 }
 
@@ -223,8 +228,8 @@ async function runConnection(
 ): Promise<number> {
   const { home, installation } = installedAt(selection);
   // Loaded only when needed, so `help` and `version` load none of it.
-  const { changesConnections, runConnectionCommand } = await import('./connection-commands.ts');
-  const guard = changesConnections(parsed)
+  const { needsGuard, runConnectionCommand } = await import('./connection-commands.ts');
+  const guard = needsGuard(parsed, installation)
     ? await acquireGuard(join(home, instanceGuardFileName), dependencies.guard)
     : undefined;
   try {
