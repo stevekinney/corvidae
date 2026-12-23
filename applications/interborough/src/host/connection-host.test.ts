@@ -79,6 +79,7 @@ async function host(shared = true) {
         members.find((member) => member.owner === owner) ?? null,
     }),
     runOwner: async () => undefined,
+    contributorsOf: async () => ({ known: false }),
     plan: () => plan as unknown as ChatgptPlan,
   });
   const routes = connections.routes({

@@ -13,6 +13,7 @@
 import type { Principal } from '@lostgradient/backchannel';
 import {
   ANONYMOUS_LOCAL_OWNER,
+  type Bureau,
   type WorkspaceMembership,
   type WorkspaceMembershipOptions,
 } from '@lostgradient/bureau';
@@ -47,9 +48,15 @@ export type HostConnectionsOptions = {
   readonly directory: () => WorkspaceMembershipOptions;
   /** The owner of the host's own record of a run. */
   readonly runOwner: (runId: string) => Promise<string | undefined>;
+  /** Everyone who shaped a run, as Bureau recorded them. */
+  readonly contributorsOf: Bureau['contributorsOf'];
   /** The plan, which is built with {@link HostConnections.planOptions}. */
   readonly plan: () => ChatgptPlan;
 };
+
+/** What the run of someone who may use the plan says when the run itself may not. */
+export const PLAN_NOT_FOR_THIS_RUN =
+  'The ChatGPT plan can’t be used for this run, because of how it was started or changed. Start it as a new chat of your own, or choose another model.';
 
 /** A plan that reads as signed out: what a runtime that cannot say whose work it is gets. */
 const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
@@ -60,7 +67,7 @@ const NO_PLAN: Pick<ChatgptPlan, 'status' | 'accessToken'> = {
 
 /** Binds the gate to an open home. */
 export function createHostConnections(options: HostConnectionsOptions) {
-  const { credentials, workspaceId, shared, directory, runOwner, plan } = options;
+  const { credentials, workspaceId, shared, directory, runOwner, contributorsOf, plan } = options;
   const planId = credentials.registry.idOf(PLAN_CONNECTION_SOURCE);
   const access = createConnectionAccess({
     store: credentials.sharingStore,
@@ -79,7 +86,7 @@ export function createHostConnections(options: HostConnectionsOptions) {
     return next;
   };
 
-  const planOptions: Pick<ChatgptPlanOptions, 'onSignedIn' | 'mayUse'> = {
+  const planOptions: Pick<ChatgptPlanOptions, 'onSignedIn' | 'mayUse' | 'refusalMessage'> = {
     onSignedIn: (attemptId, saved) =>
       inTurn(async () => {
         // A disconnect took its turn first and removed what this sign-in saved.
@@ -88,11 +95,37 @@ export function createHostConnections(options: HostConnectionsOptions) {
       }),
     ...(shared
       ? {
-          mayUse: async (runId: string | undefined) =>
-            access.mayUse(planId, runId === undefined ? undefined : await runOwner(runId)),
+          mayUse: async (runId: string | undefined) => {
+            if (runId === undefined) return false;
+            // Judged twice, the same both times: the reads are several, so whatever changed while
+            // the first was made is seen by the second, and both held at one moment between them.
+            const first = await allowedToShape(runId);
+            if (first === undefined) return false;
+            const second = await allowedToShape(runId);
+            return second !== undefined && second.join('\n') === first.join('\n');
+          },
+          refusalMessage: async (runId: string | undefined) => {
+            const owner = runId === undefined ? undefined : await runOwner(runId);
+            // Only one who may use the plan is told why their run may not: to anyone else it is
+            // not theirs to know of.
+            return (await access.mayUse(planId, owner)) ? PLAN_NOT_FOR_THIS_RUN : undefined;
+          },
         }
       : {}),
   };
+
+  /**
+   * Run `runId`'s owner and everyone who shaped it, when they are all known, somebody is named and
+   * each may use the plan now; otherwise `undefined`.
+   */
+  async function allowedToShape(runId: string): Promise<readonly string[] | undefined> {
+    const shaped = await contributorsOf(runId);
+    if (!shaped.known || shaped.people.length === 0) return undefined;
+    const owner = await runOwner(runId);
+    if (owner === undefined) return undefined;
+    const everyone = [...new Set([owner, ...shaped.people])].toSorted();
+    return (await access.mayAllUse(planId, everyone)) ? everyone : undefined;
+  }
 
   let served: ConnectionOperationsHost | undefined;
 

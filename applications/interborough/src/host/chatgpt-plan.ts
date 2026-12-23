@@ -268,6 +268,8 @@ export type ChatgptPlanOptions = {
    * judgement. Absent where the home has one person, who may.
    */
   readonly mayUse?: (runId: string | undefined) => Promise<boolean>;
+  /** What a refused run says of why, or `undefined` to say no more than any refusal does. */
+  readonly refusalMessage?: (runId: string | undefined) => Promise<string | undefined>;
   /**
    * Records whose sign-in this attempt was, before the account is used. A rejection revokes and
    * clears the sign-in, as a selection that could not be recorded does. `saved` reads whether the
@@ -966,9 +968,9 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
    * signing in again, unless what spent it is the plan's usage limit. The other causes this home's
    * policy can name are read before a call is built (`mayConnect`), so they end in a retry.
    */
-  function eligibilityError(explanation: SafeExplanation): ChatgptEligibilityError {
+  function eligibilityError(explanation: SafeExplanation, why?: string): ChatgptEligibilityError {
     const spent = CHATGPT_RUN_FAILURE[issue === 'usage-limit' ? 'usage-limit' : 'sign-in-again'];
-    const message = explanation === 'selection' ? spent : CHATGPT_RETRY_MESSAGE;
+    const message = why ?? (explanation === 'selection' ? spent : CHATGPT_RETRY_MESSAGE);
     return new ChatgptEligibilityError(explanation, message);
   }
 
@@ -1031,7 +1033,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       if (!(error instanceof OpenAIConnectionError)) throw error;
       // The member may not use the plan: the account is not read again and no catalog change is
       // queued, as the failures below would.
-      if (bound.notPermitted()) throw eligibilityError('permission');
+      if (bound.notPermitted()) {
+        const why = await options.refusalMessage?.(context.runId).catch(() => undefined);
+        throw eligibilityError('permission', why);
+      }
       // The person's own cancellation is theirs, not the plan's: nothing was recorded.
       if (error.reason === 'cancelled') {
         context.signal?.throwIfAborted();

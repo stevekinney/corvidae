@@ -1,0 +1,163 @@
+/**
+ * COR-3235: runs other people shaped, through the real host. Bureau records who shaped each run, and
+ * the plan is spent only when every one of them may use it.
+ */
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { createToolbox } from 'armorer';
+import { describe, expect, test } from 'bun:test';
+import { Conversation } from 'conversationalist';
+
+import { PLAN_NOT_FOR_THIS_RUN } from './connection-host.ts';
+import { sharedWorkspace } from './connection-workspace.test-support.ts';
+
+type Workspace = Awaited<ReturnType<typeof sharedWorkspace>>;
+
+async function bureau(workspace: Workspace, actor: string, method: string, params: object) {
+  const reply = await workspace.call(actor, 'POST', '/bureau/jsonrpc', {
+    jsonrpc: '2.0',
+    id: 1,
+    method,
+    params,
+  });
+  const body = JSON.parse(reply.text) as { result?: Record<string, unknown>; error?: unknown };
+  expect(body.error, reply.text).toBeUndefined();
+  return body.result!;
+}
+
+/** The holder's schedule, which fires only when it is told to or edited to. */
+async function holderSchedule(workspace: Workspace): Promise<string> {
+  const made = await bureau(workspace, 'admin', 'bureau.schedules.create', {
+    agentName: 'planner',
+    spec: '12h',
+    input: 'the holder’s words',
+  });
+  return made['id'] as string;
+}
+
+/** Edits the schedule to fire at once, and answers the run the clock starts for it. */
+async function fireAs(workspace: Workspace, actor: string, scheduleId: string): Promise<string> {
+  await bureau(workspace, actor, 'bureau.schedules.update', {
+    scheduleId,
+    spec: '1s',
+    input: 'someone’s words',
+  });
+  let run: string | undefined;
+  await waitUntil(async () => {
+    const listed = await workspace.host.bureau.schedules.list();
+    run = listed?.items.find((item) => item.id === scheduleId)?.currentWorkflowId ?? run;
+    return run !== undefined;
+  });
+  // Paused, so that one run is all there is to count.
+  await bureau(workspace, 'admin', 'bureau.schedules.pause', { scheduleId });
+  return run!;
+}
+
+/** One call of the plan's model for run `runId`, as its agent makes it. */
+async function planCall(workspace: Workspace, runId: string): Promise<unknown> {
+  const conversation = new Conversation();
+  conversation.appendUserMessage('plan');
+  const generate = workspace.host.generateFor({ provider: 'chatgpt', model: 'gpt-5' });
+  return generate({ conversation, step: 0, toolbox: createToolbox([]), runId });
+}
+
+/** What the run ended with, once it has. */
+async function outcome(workspace: Workspace, runId: string): Promise<string> {
+  let ended = '';
+  await waitUntil(async () => {
+    const task = await workspace.host.bureau.tasks.get(runId);
+    ended = JSON.stringify(task ?? {});
+    return /"(completed|failed)"/u.test(ended);
+  });
+  return ended;
+}
+
+describe('a run someone else shaped', () => {
+  test('does not get the plan after another administrator edits the schedule', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const scheduleId = await holderSchedule(workspace);
+
+    const runId = await fireAs(workspace, 'other-admin', scheduleId);
+    const ended = await outcome(workspace, runId);
+
+    expect(await workspace.host.bureau.contributorsOf(runId)).toEqual({
+      known: true,
+      people: ['team:other-admin'],
+    });
+    expect(workspace.responses(), ended).toBe(0);
+    // What a call of the plan for that run throws, which is the run's failure.
+    const refused = await rejectionOf(planCall(workspace, runId));
+    expect(refused).toMatchObject({ message: PLAN_NOT_FOR_THIS_RUN });
+    expect(workspace.responses()).toBe(0);
+  });
+
+  test('gets it when the editor may use the plan', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const answered = await workspace.operation('admin', 'list');
+    const listed = answered.result as { connections: { id: string; kind: string }[] };
+    await workspace.operation('admin', 'grants.create', {
+      connectionId: listed.connections.find((connection) => connection.kind === 'plan')!.id,
+      grantee: 'team:other-admin',
+      permissions: ['use'],
+    });
+    const scheduleId = await holderSchedule(workspace);
+
+    const runId = await fireAs(workspace, 'other-admin', scheduleId);
+    const ended = await outcome(workspace, runId);
+
+    expect(workspace.responses(), ended).toBe(1);
+  });
+
+  test('gets it from the holder’s own schedule, and not once it is run by hand', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const scheduleId = await holderSchedule(workspace);
+    const fired = await fireAs(workspace, 'admin', scheduleId);
+    await outcome(workspace, fired);
+    expect(workspace.responses()).toBe(1);
+
+    const ran = await bureau(workspace, 'admin', 'bureau.schedules.runnow', { scheduleId });
+    const ended = await outcome(workspace, ran['taskId'] as string);
+
+    expect(workspace.responses(), ended).toBe(1);
+    const refused = await rejectionOf(planCall(workspace, ran['taskId'] as string));
+    expect(refused).toMatchObject({ message: PLAN_NOT_FOR_THIS_RUN });
+  });
+
+  test('tells its owner in the chat, and what to do', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    // Only the record is stood in for: no request of the owner's own leaves a chat not known.
+    workspace.host.bureau.contributorsOf = async () => ({ known: false });
+
+    const answer = await workspace.run('admin');
+
+    expect(workspace.responses(), answer).toBe(0);
+    expect(answer).toContain('RUN_ERROR');
+    expect(answer).toContain(PLAN_NOT_FOR_THIS_RUN);
+  });
+
+  // The engine relay is the deployment operator's, and a workspace that authenticates has none.
+  test('cannot be changed by a member through a call relayed to Weft', async () => {
+    const workspace = await sharedWorkspace();
+    await workspace.signIn('admin');
+    const runId = await fireAs(workspace, 'admin', await holderSchedule(workspace));
+    await outcome(workspace, runId);
+
+    const paths = [`/v1/workflows/${runId}/signal/anything`, '/jsonrpc'];
+    for (const actor of ['admin', 'other-admin', 'bob'])
+      for (const path of paths) {
+        const reply = await workspace.call(actor, 'POST', path, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'weft.workflows.signal',
+          params: { workflowId: runId, name: 'anything' },
+        });
+        expect(reply.status, `${actor} ${path}`).toBe(403);
+      }
+
+    expect(await workspace.host.bureau.contributorsOf(runId)).toMatchObject({ known: true });
+  });
+});

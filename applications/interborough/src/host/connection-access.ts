@@ -208,6 +208,34 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
   }
 
   /**
+   * Whether each of `owners` names a member who is a person, not a service, and may use the
+   * connection now: its holder, or one holding a live grant. The record is read again after the
+   * memberships, and the holder whose membership was read must still hold it.
+   */
+  async function everyMayUse(connectionId: string, owners: readonly string[]): Promise<boolean> {
+    const before = await load();
+    const holder = ownershipOf(before.sharing, connectionId)?.owner;
+    if (holder === undefined) return false;
+    const [owner, ...actors] = await Promise.all([holder, ...owners].map(member));
+    if (owner === undefined) return false;
+    const { sharing } = await load();
+    const held = ownershipOf(sharing, connectionId);
+    if (held === undefined || held.ended || held.owner !== holder) return false;
+    const standing = { ownership: 'personal', owner: held.owner } as const;
+    return actors.every(
+      (actor) =>
+        actor !== undefined &&
+        actor.actorKind !== 'service' &&
+        decideConnection(
+          'use',
+          { owner: actor.owner, administrator: false },
+          standing,
+          grantOf(sharing, standing, connectionId, actor.owner),
+        ) === 'allowed',
+    );
+  }
+
+  /**
    * Whether the plan was disconnected and `actor` is not who disconnected it: there is nothing of
    * it to tell them, as before anyone signed in.
    */
@@ -466,24 +494,17 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      */
     async mayUse(connectionId: string, runOwner: string | undefined): Promise<boolean> {
       if (runOwner === undefined) return false;
-      const before = await load();
-      const holder = ownershipOf(before.sharing, connectionId)?.owner;
-      if (holder === undefined) return false;
-      const [actor, owner] = await Promise.all([member(runOwner), member(holder)]);
-      if (actor === undefined || actor.actorKind === 'service' || owner === undefined) return false;
-      const { sharing } = await load();
-      const held = ownershipOf(sharing, connectionId);
-      // Only the holder whose membership was just read may still hold it.
-      if (held === undefined || held.ended || held.owner !== holder) return false;
-      const standing = { ownership: 'personal', owner: held.owner } as const;
-      return (
-        decideConnection(
-          'use',
-          { owner: actor.owner, administrator: false },
-          standing,
-          grantOf(sharing, standing, connectionId, actor.owner),
-        ) === 'allowed'
-      );
+      return everyMayUse(connectionId, [runOwner]);
+    },
+
+    /**
+     * Whether every one of `people` may use a personal connection now, each as a person: what a run
+     * they all shaped needs before it spends it. Nobody at all is never permission. One read of the
+     * record judges them together, so no grant is taken from before another was revoked.
+     */
+    async mayAllUse(connectionId: string, people: readonly string[]): Promise<boolean> {
+      if (people.length === 0) return false;
+      return everyMayUse(connectionId, people);
     },
   };
 }
