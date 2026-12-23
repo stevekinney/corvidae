@@ -207,13 +207,23 @@ test.describe('Settings › Models, provider connected', () => {
     await open(page, E2E_BASE_URL);
     await expect(page.locator('table')).toBeVisible();
 
-    // The read that follows a connect fails; a focus read stands in for it here.
-    await page.route('**/host/providers', (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({ status: 503, json: { error: 'failed', message: '' } })
-        : route.continue(),
-    );
-    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    // The read that follows a connect fails; a focus read stands in for it here. A focus that lands
+    // while the page's own read is still in flight joins that read and starts none, so focus again
+    // until one has been refused.
+    let refused = 0;
+    await page.route('**/host/providers', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      refused += 1;
+      await route.fulfill({ status: 503, json: { error: 'failed', message: '' } });
+    });
+    await expect
+      .poll(async () => {
+        if (refused === 0) {
+          await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+        }
+        return refused;
+      })
+      .toBeGreaterThan(0);
 
     const failed = page.getByTestId('models-catalog-failed');
     await expect(failed).toContainText(MODELS_COPY.models.loadFailed.title);
