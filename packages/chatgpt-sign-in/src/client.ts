@@ -118,7 +118,10 @@ interface Snapshot {
 
 /** A renewal whose save failed. */
 interface HeldRenewal extends Snapshot {
-  /** How many sign-in saves this client had begun when it read what the renewal was made from. */
+  /**
+   * How many of the account's sign-in saves this client had begun when it read what the renewal
+   * was made from. None began during that read.
+   */
   seen: number;
 }
 
@@ -261,10 +264,12 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   const signOutRuns = new Map<string, Promise<SignOutResult>>();
   /** A renewed record whose save failed: the issuer retired the token it replaced. */
   const unsaved = new Map<string, HeldRenewal>();
-  /** Sign-in saves this client has begun. Each takes the next number. */
-  let savesBegun = 0;
+  /** For each client, the sign-in saves begun. Each takes the next number. */
+  const begunSaves = new Map<string, number>();
   /** For each client, the number of the latest begun save known to have landed. */
   const landedSaves = new Map<string, number>();
+  /** For each client, the `idToken` of each sign-in a save known to have landed replaced. */
+  const replacedSignIns = new Map<string, Set<string>>();
   /** The revocations running now, so a token two operations drop at once is sent once. */
   const revoking = new Map<string, Promise<RevocationOutcome>>();
   const droppingNow = new Set<Promise<void>>();
@@ -588,8 +593,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     if (response.earliestRefreshAt !== undefined)
       record.earliestRefreshAt = response.earliestRefreshAt;
     // Numbered before the write: a renewal read from here on may be of a sign-in saved over this one.
-    savesBegun += 1;
-    const save = savesBegun;
+    const save = savesBegunFor(clientId) + 1;
+    begunSaves.set(clientId, save);
     let written;
     try {
       written = await store.write(clientId, record, existing?.revision);
@@ -606,7 +611,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       );
     const shared = issued.before?.has(tokens.refreshToken);
     dropReplaced(clientId, tokens.refreshToken, existing, shared);
-    await letGo(clientId, save);
+    await letGo(clientId, save, existing?.record?.idToken);
     try {
       await updateHost((current) => {
         if (current.unclaimedClientId !== clientId) return undefined;
@@ -631,12 +636,17 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     return read.record.idToken !== renewal.record.idToken;
   }
 
+  function savesBegunFor(clientId: string): number {
+    return begunSaves.get(clientId) ?? 0;
+  }
+
   /**
-   * Whether a save begun after `renewal` was read has landed, so it replaced what was renewed. A
-   * renewal of a sign-in saved since that save began, its own included, is not one of those.
+   * Whether a save known to have landed replaced what `renewal` renews: one begun after it was
+   * read, or one that had its sign-in's record in front of it, which may have begun earlier.
    */
   function hasSeenReplacement(clientId: string, renewal: HeldRenewal): boolean {
-    return (landedSaves.get(clientId) ?? 0) > renewal.seen;
+    if ((landedSaves.get(clientId) ?? 0) > renewal.seen) return true;
+    return replacedSignIns.get(clientId)?.has(renewal.record.idToken) === true;
   }
 
   /** Stops serving a held renewal and settles its token. Only the first caller does either. */
@@ -704,9 +714,11 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         snapshot = await settleUnsaved(clientId, held);
         held = unsaved.get(clientId);
       }
+      let overtaken = false;
       if (snapshot === undefined) {
-        seen = savesBegun;
+        seen = savesBegunFor(clientId);
         snapshot = await readSnapshot(clientId);
+        overtaken = savesBegunFor(clientId) !== seen;
       }
       if (snapshot === undefined)
         throw new ChatgptSignInError(
@@ -716,6 +728,13 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       const { record } = snapshot;
       if (record.tokens === null) throw signInAgain();
       if (record.tokens.expiresAt - renewalWindow > now()) return tokenOf(record);
+      // A save that began during the read may be what it returned, and `seen` predates that save,
+      // so the record is read again rather than renewed. Each read spends a round: saves that keep
+      // landing end in the conflict below, with nothing sent.
+      if (overtaken) {
+        snapshot = undefined;
+        continue;
+      }
       const sent = record.tokens.refreshToken;
       const answer = await postTokenRequest(send, {
         grant_type: 'refresh_token',
@@ -950,8 +969,10 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
    * go at once, so nothing serves it, and then settled as one that lost its write. A renewal read
    * after the save began, such as one of the sign-in just saved, stays.
    */
-  async function letGo(clientId: string, save: number): Promise<void> {
+  async function letGo(clientId: string, save: number, over: string | undefined): Promise<void> {
     landedSaves.set(clientId, Math.max(save, landedSaves.get(clientId) ?? 0));
+    if (over !== undefined)
+      replacedSignIns.set(clientId, new Set(replacedSignIns.get(clientId)).add(over));
     const held = unsaved.get(clientId);
     if (held !== undefined && hasSeenReplacement(clientId, held)) await discard(clientId, held);
   }
@@ -977,7 +998,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     const shared = before?.has(refreshToken);
     if (current?.idToken === record.idToken) {
       dropReplaced(clientId, refreshToken, existing, shared);
-      return letGo(clientId, save);
+      return letGo(clientId, save, existing?.record?.idToken);
     }
     dropIssued(clientId, refreshToken, before, current);
     // Another sign-in's record: this one may have been saved first, and replaced what was there.
