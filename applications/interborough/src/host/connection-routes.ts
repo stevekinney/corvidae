@@ -15,6 +15,7 @@ import {
   ConnectionRefusedError,
   type ConnectionAccess,
   type ConnectionRefusal,
+  type PlanHolder,
 } from './connection-access.ts';
 import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 
@@ -38,17 +39,23 @@ export const refusal = (code: ConnectionRefusal) =>
 
 /**
  * The plan's sign-ins, each remembered by who started it, so the one that completes belongs to that
- * member. Held in memory, as the pending sign-in itself is.
+ * member, and by who held the plan then, so a late one takes it from nobody. Held in memory, as the
+ * pending sign-in itself is.
  */
-export function createPlanSignIns(start: ChatgptPlan['startSignIn']) {
-  const starters = new Map<string, string>();
+export function createPlanSignIns(
+  start: ChatgptPlan['startSignIn'],
+  holder: () => Promise<PlanHolder | undefined>,
+) {
+  const starters = new Map<string, { owner: string; atStart: PlanHolder | undefined }>();
   return {
     async start(owner: string) {
+      // Read before the start, which waits for an exchange already under way.
+      const atStart = await holder();
       const begun = await start();
-      starters.set(begun.attemptId, owner);
+      starters.set(begun.attemptId, { owner, atStart });
       return begun;
     },
-    ownerOf: (attemptId: string): string | undefined => starters.get(attemptId),
+    of: (attemptId: string) => starters.get(attemptId),
   };
 }
 

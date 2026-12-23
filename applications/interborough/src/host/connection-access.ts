@@ -110,6 +110,12 @@ export type ConnectionAccessOptions = {
 /** The gate. */
 export type ConnectionAccess = ReturnType<typeof createConnectionAccess>;
 
+/** A connection's owner record as one moment had it; both absent when it never had one. */
+export type PlanHolder = {
+  readonly owner: string | undefined;
+  readonly ended: boolean | undefined;
+};
+
 /** Whether `actor` administers the workspace. */
 export const administers = (actor: WorkspaceMembership) =>
   actor.capabilities.includes('workspace:manage');
@@ -457,11 +463,25 @@ export function createConnectionAccess(options: ConnectionAccessOptions) {
      * Records whose sign-in completed, before the account is used. A one-person home has nobody to
      * tell apart, so it starts no record: one is only kept up to date where it already exists.
      */
-    async claim(connectionId: string, owner: string): Promise<void> {
-      await update(async (sharing, recorded) => ({
-        next: shared || recorded ? claimConnection(sharing, connectionId, owner) : sharing,
-        value: undefined,
-      }));
+    async claim(connectionId: string, owner: string, atStart?: PlanHolder): Promise<void> {
+      await update(async (sharing, recorded) => {
+        const held = ownershipOf(sharing, connectionId);
+        // In a workspace with members, a sign-in belongs to the plan as it stood when it started:
+        // one that someone else signed in, or signed out, since is refused.
+        if (shared && atStart !== undefined && held !== undefined && held.owner !== owner) {
+          if (held.owner !== atStart.owner || held.ended !== atStart.ended)
+            throw new ConnectionRefusedError('conflict');
+        }
+        return {
+          next: shared || recorded ? claimConnection(sharing, connectionId, owner) : sharing,
+          value: undefined,
+        };
+      });
+    },
+    /** Who holds the connection now, or held it: what a sign-in is judged against when it ends. */
+    async holderOf(connectionId: string): Promise<PlanHolder> {
+      const held = ownershipOf((await load()).sharing, connectionId);
+      return { owner: held?.owner, ended: held?.ended };
     },
     /**
      * Ends every grant of the signed-in plan, before its credential is removed. In a workspace with

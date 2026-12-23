@@ -80,7 +80,11 @@ export function createHostConnections(options: HostConnectionsOptions) {
     connections: () => credentials.registry.list(),
     member: async (owner) => (await directory().resolveOwnerMembership?.(owner)) ?? null,
   });
-  const signIns = createPlanSignIns(() => plan().startSignIn());
+  const signIns = createPlanSignIns(
+    () => plan().startSignIn(),
+    // A home with one person has nobody to take it from, and a record it cannot read stops nothing.
+    async () => (shared ? access.holderOf(planId) : undefined),
+  );
 
   let line: Promise<unknown> = Promise.resolve();
   const inTurn = <Value>(work: () => Promise<Value>): Promise<Value> => {
@@ -97,7 +101,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
       inTurn(async () => {
         // A disconnect took its turn first and removed what this sign-in saved.
         if (!(await saved())) throw new ConnectionRefusedError('ended');
-        await access.claim(planId, signIns.ownerOf(attemptId) ?? ANONYMOUS_LOCAL_OWNER);
+        const begun = signIns.of(attemptId);
+        await access.claim(planId, begun?.owner ?? ANONYMOUS_LOCAL_OWNER, begun?.atStart);
       }),
     ...(shared
       ? {
@@ -260,7 +265,8 @@ export function createHostConnections(options: HostConnectionsOptions) {
               if (!status.available) return status;
               // The caller's own sign-in under way, and nothing of anyone else's.
               const own =
-                status.attempt !== undefined && signIns.ownerOf(status.attempt.id) === actor.owner;
+                status.attempt !== undefined &&
+                signIns.of(status.attempt.id)?.owner === actor.owner;
               return {
                 available: true,
                 pending: own && status.pending,

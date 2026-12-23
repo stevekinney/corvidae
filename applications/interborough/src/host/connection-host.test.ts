@@ -34,6 +34,7 @@ const person = (actorId: string, capabilities: WorkspaceMembership['capabilities
 
 const members = [
   person('admin', ['workspace:use', 'workspace:manage']),
+  person('other-admin', ['workspace:use', 'workspace:manage']),
   person('bob', ['workspace:use']),
 ];
 
@@ -52,6 +53,11 @@ async function host(shared = true) {
   });
   const effects = { signOuts: 0, accountReads: 0 };
   const signingOut: { hold: (() => Promise<void>) | undefined } = { hold: undefined };
+  /** Holds the next sign-in's start, as the account does while another exchange is under way. */
+  const signingIn: { hold: (() => Promise<void>) | undefined; started: number } = {
+    hold: undefined,
+    started: 0,
+  };
   const plan = {
     status: () => {
       effects.accountReads += 1;
@@ -59,7 +65,11 @@ async function host(shared = true) {
     },
     attemptStatus: () =>
       Promise.resolve({ available: true, pending: false, signedIn: false, models: [] }),
-    startSignIn: () => Promise.reject(new Error('unused')),
+    startSignIn: async () => {
+      const attemptId = `attempt-${(signingIn.started += 1)}`;
+      await signingIn.hold?.();
+      return { attemptId, authorizationUrl: 'https://auth.example.test/authorize' };
+    },
     signInPage: () => null,
     cancelSignIn: () => Promise.resolve(),
   } satisfies Partial<ChatgptPlan>;
@@ -127,7 +137,31 @@ async function host(shared = true) {
     );
     return response.json() as Promise<{ signedIn: boolean }>;
   };
-  return { connections, store, sharingKey, record, effects, signingOut, remove, read };
+  const signIn = async (actor: string) => {
+    const response = await routes['/host/chatgpt/sign-in']!['POST']!(
+      new Request('http://127.0.0.1/host/chatgpt/sign-in', {
+        method: 'POST',
+        headers: { 'x-actor': actor },
+      }),
+    );
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { attemptId: string }).attemptId;
+  };
+  const complete = (attemptId: string) =>
+    connections.planOptions.onSignedIn!(attemptId, async () => true);
+  return {
+    connections,
+    store,
+    sharingKey,
+    record,
+    effects,
+    signingOut,
+    signingIn,
+    signIn,
+    complete,
+    remove,
+    read,
+  };
 }
 
 const caller = (actorId: string) =>
@@ -164,6 +198,66 @@ describe('the plan’s status', () => {
     await home.connections.planOptions.onSignedIn!('attempt-1', async () => true);
     expect(await home.read('admin')).toMatchObject({ signedIn: false });
     expect(home.effects.accountReads).toBe(0);
+  });
+});
+
+describe('a sign-in that finishes late', () => {
+  /** Another administrator's sign-in, asked for while nobody held the plan and begun after. */
+  async function started(home: Awaited<ReturnType<typeof host>>, meanwhile: () => Promise<void>) {
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    home.signingIn.hold = async () => {
+      home.signingIn.hold = undefined;
+      reached.resolve();
+      await release.promise;
+    };
+    const starting = home.signIn('other-admin');
+    await reached.promise;
+    await meanwhile();
+    release.resolve();
+    return starting;
+  }
+
+  test('is refused once someone else holds the plan, and changes nothing', async () => {
+    const home = await host();
+    const holder = await home.signIn('admin');
+    const late = await started(home, () => home.complete(holder));
+    const before = await home.record();
+    expect(before).toMatchObject({ owners: [{ owner: 'team:admin', ended: false }] });
+
+    expect(await rejectionOf(home.complete(late))).toMatchObject({ code: 'conflict' });
+    expect(await home.record()).toEqual(before);
+  });
+
+  test('is refused when the plan was held and disconnected since it started', async () => {
+    const home = await host();
+    const holder = await home.signIn('admin');
+    const late = await started(home, async () => {
+      await home.complete(holder);
+      expect(await home.remove('admin')).toBe(200);
+    });
+    const before = await home.record();
+
+    expect(await rejectionOf(home.complete(late))).toMatchObject({ code: 'conflict' });
+    expect(await home.record()).toEqual(before);
+  });
+
+  test('is refused when the holder signed back in since it started', async () => {
+    const home = await host();
+    await home.complete(await home.signIn('admin'));
+    expect(await home.remove('admin')).toBe(200);
+    const late = await started(home, async () => home.complete(await home.signIn('admin')));
+    const before = await home.record();
+
+    expect(await rejectionOf(home.complete(late))).toMatchObject({ code: 'conflict' });
+    expect(await home.record()).toEqual(before);
+  });
+
+  test('is accepted when nobody has held the plan since it started', async () => {
+    const home = await host();
+    const late = await started(home, async () => undefined);
+    await home.complete(late);
+    expect(await home.record()).toMatchObject({ owners: [{ owner: 'team:other-admin' }] });
   });
 });
 
