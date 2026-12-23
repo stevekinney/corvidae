@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3485",
+  "branch": "steve/cor-3520-provider-fixes",
+  "checkedAt": "d6feb34968de1f198f8248110d9947d4ad0de262",
+  "briefVersion": "16710de43517",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-contract-embedded-shapes.test.ts, refused rows; failed on the old source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "worker-contract-embedded-shapes.test.ts, ordinary rows; fail when a boundary or look-like-a-key rule is removed"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "existing Worker contract, conformance, pairing and eligibility tests pass unedited"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/backchannel/documentation/worker-contracts.md, What is refused"
+    }
+  ]
+}

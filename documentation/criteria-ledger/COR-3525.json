@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3525",
+  "branch": "steve/cor-3520-provider-fixes",
+  "checkedAt": "d6feb34968de1f198f8248110d9947d4ad0de262",
+  "briefVersion": "43008c80423b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "renewal-across-sign-in.test.ts; ten tests failed on the old source and all twelve replacement tests fail with every guard removed"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "renewal-across-sign-in.test.ts asserts the renewed token is sent once or reported once"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "renewal-across-sign-in.test.ts current sign-in tests, and the existing renewal tests"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "the heldBefore check became the renewal.seen comparison; removing it fails 19 tests"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "README bullet on when getSession can describe an earlier sign-in, including a failed read-back"
+    }
+  ]
+}
