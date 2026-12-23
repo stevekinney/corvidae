@@ -43,8 +43,8 @@ async function perform(storage: Storage, scope: Recorded['scope'], step: Recorde
 
 async function rows(storage: Storage) {
   const store = textValueStore(storage, { disposeUnderlyingStorage: false });
-  const keys = (await store.list('operative:mediated-budget:v1:')).toSorted();
-  return Promise.all(keys.map(async (key) => [key, (await store.get(key))!]));
+  const keys = await store.list('operative:mediated-budget:v1:');
+  return Promise.all(keys.toSorted().map(async (key) => [key, (await store.get(key))!]));
 }
 
 async function seed(storage: Storage, stored: RecordedStep['rows']) {

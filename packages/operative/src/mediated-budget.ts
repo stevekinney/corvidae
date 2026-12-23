@@ -130,10 +130,10 @@ const attempts = 12;
 const digest = sha256HexSync;
 const sharedUnit = { kind: 'tokens' } as const;
 
-/** A saved reservation and the receipt that says where it stands. */
+/** A saved reservation's request and the receipt that says where it stands. */
 type Standing = {
-  request: MediatedReservationRequest;
-  receipt: MediatedReservationReceipt;
+  saved: MediatedReservationRequest;
+  latest: MediatedReservationReceipt;
 };
 
 function sharedCommand(
@@ -145,19 +145,19 @@ function sharedCommand(
     transitionId: digest(command.transitionId),
   };
   if (!('action' in command)) {
-    const { amount, override } = command;
+    const audit = command.override;
     return {
       ...identity,
       action: 'reserve',
-      amount,
+      amount: command.amount,
       unit: sharedUnit,
-      ...(override === undefined
+      ...(audit === undefined
         ? {}
         : {
             override: {
-              actor: digest(override.actor),
-              reason: digest(override.reason),
-              evidenceRef: digest(override.evidenceRef),
+              actor: digest(audit.actor),
+              reason: digest(audit.reason),
+              evidenceRef: digest(audit.evidenceRef),
             },
           }),
     };
@@ -183,16 +183,16 @@ function sharedCommand(
   };
 }
 
-function sharedReservation({ request, receipt }: Standing): AccountingReservation {
+function sharedReservation({ saved, latest }: Standing): AccountingReservation {
   return {
     version: 1,
-    reservationId: digest(request.reservationId),
-    requestId: digest(request.mediatorRequestId),
+    reservationId: digest(saved.reservationId),
+    requestId: digest(saved.mediatorRequestId),
     unit: sharedUnit,
-    amount: request.amount,
-    state: receipt.state,
-    revision: receipt.revision,
-    debit: receipt.debit ?? '0',
+    amount: saved.amount,
+    state: latest.state,
+    revision: latest.revision,
+    debit: latest.debit ?? '0',
   };
 }
 
@@ -411,7 +411,7 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         }
         return prior.receipt;
       }
-      const standing = { request: saved.request, receipt: saved.receipts.at(-1)!.receipt };
+      const standing = { saved: saved.request, latest: saved.receipts.at(-1)!.receipt };
       let verdict = judge(command, standing, scope.limit, allocated, 'claimed-by-request');
       if (verdict === 'unverified-evidence' && command.action !== 'mark-uncertain') {
         if (

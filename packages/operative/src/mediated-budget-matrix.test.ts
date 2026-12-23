@@ -53,13 +53,17 @@ function ledger(
 
 async function rows(storage: Storage) {
   const store = textValueStore(storage, { disposeUnderlyingStorage: false });
-  const keys = (await store.list('operative:mediated-budget:v1:')).toSorted();
-  return Promise.all(keys.map(async (key) => [key, (await store.get(key))!] as const));
+  const keys = await store.list('operative:mediated-budget:v1:');
+  return Promise.all(keys.toSorted().map(async (key) => [key, (await store.get(key))!] as const));
 }
 
-async function allocated(storage: Storage): Promise<string | undefined> {
-  const balance = (await rows(storage)).find(([key]) => key.endsWith(':balance'));
-  return balance && (JSON.parse(balance[1]) as { allocated: string }).allocated;
+async function storedBalance(storage: Storage): Promise<string> {
+  const stored = await rows(storage);
+  return stored.find(([key]) => key.endsWith(':balance'))![1];
+}
+
+async function allocated(storage: Storage): Promise<string> {
+  return (JSON.parse(await storedBalance(storage)) as { allocated: string }).allocated;
 }
 
 const override = { actor: 'approver', reason: 'launch', evidenceRef: 'approval' };
@@ -332,9 +336,7 @@ test.each([largest, past, '1' + '0'.repeat(60)])(
     using storage = new BunSQLiteStorage(file.path);
     const { budget } = ledger(storage, {}, { limit });
     expect(await budget.reserve(request('a', largest))).toMatchObject({ outcome: 'committed' });
-    expect((await rows(storage)).find(([key]) => key.endsWith(':balance'))![1]).toContain(
-      `"limit":"${limit}"`,
-    );
+    expect(await storedBalance(storage)).toContain(`"limit":"${limit}"`);
   },
 );
 
