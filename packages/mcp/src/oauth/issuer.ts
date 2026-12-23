@@ -504,14 +504,19 @@ function createHostedOAuth(configuration: Options) {
     ]
       .map(([name, value]) => `<input type="hidden" name="${name}" value="${escape(value!)}">`)
       .join('');
+    // Anyone can register a client under any name. The host is the part they cannot borrow.
+    const callback = new URL(redirect);
+    const destination = `${loopbackHosts.includes(callback.hostname) ? 'an app on this computer at ' : ''}<strong>${escape(callback.host)}</strong>`;
     return new Response(
-      `<!doctype html><html><body><h1>Authorize ${escape(client.name)}</h1><p>${escape(identity.subject)} ${escape(identity.tenant)}</p><p>${escape(options.resource)}</p><ul>${scopes.map((scope) => `<li>${escape(Object.hasOwn(options.scopeDescriptions, scope) ? options.scopeDescriptions[scope]! : scope)}</li>`).join('')}</ul><form method="post">${fields}<button name="decision" value="approve">Approve</button><button name="decision" value="deny">Deny</button></form></body></html>`,
+      `<!doctype html><html><body><h1>Authorize ${escape(client.name)}</h1><p>Approving sends access to ${destination}.</p><p>${escape(identity.subject)} ${escape(identity.tenant)}</p><p>${escape(options.resource)}</p><ul>${scopes.map((scope) => `<li>${escape(Object.hasOwn(options.scopeDescriptions, scope) ? options.scopeDescriptions[scope]! : scope)}</li>`).join('')}</ul><form method="post">${fields}<button name="decision" value="approve">Approve</button><button name="decision" value="deny">Deny</button></form></body></html>`,
       {
         headers: {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
           // Chromium applies form-action to the redirect after the form submission.
-          'content-security-policy': `default-src 'none'; form-action 'self' ${new URL(redirect).origin}; base-uri 'none'`,
+          // `default-src` does not cover framing, so `frame-ancestors` is named on its own.
+          'content-security-policy': `default-src 'none'; form-action 'self' ${callback.origin}; base-uri 'none'; frame-ancestors 'none'`,
+          'x-frame-options': 'DENY',
           'x-content-type-options': 'nosniff',
         },
       },
