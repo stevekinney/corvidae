@@ -20,6 +20,8 @@ export interface IdTokenOverrides {
 export interface FakeIssuerOptions {
   now: () => number;
   scope?: string;
+  /** What revoking a refresh token ends: its whole grant (the default), or that token alone. */
+  revocationEnds?: 'grant' | 'token';
 }
 
 type TokenHandler = (form: URLSearchParams) => Response | Promise<Response | undefined> | undefined;
@@ -129,10 +131,17 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
     return token;
   }
 
-  /** Revoking any token of a grant ends the whole grant: the strictest policy RFC 7009 allows. */
+  /**
+   * By default revoking any token of a grant ends the whole grant: the strictest policy RFC 7009
+   * allows. An issuer may instead end only the token named.
+   */
   function endGrant(token: string): void {
     const grant = grants.get(token);
     if (grant === undefined) return;
+    if (options.revocationEnds === 'token') {
+      validRefreshTokens.delete(token);
+      return;
+    }
     for (const [each, of] of grants) if (of === grant) validRefreshTokens.delete(each);
   }
 
@@ -236,6 +245,8 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
     revokedTokens,
     retiredSends,
     issuedTokens,
+    /** The code exchange a refresh token descends from. */
+    grantOf: (refreshToken: string) => grants.get(refreshToken),
     /** The refresh tokens the issuer would still answer a renewal for. */
     liveRefreshTokens: () => [...validRefreshTokens],
     retire: (refreshToken: string) => {

@@ -68,7 +68,14 @@ export interface HostRecord {
 }
 
 /** What the package tells the host about a situation it recovered from by itself. */
-export interface Diagnostic {
+/** A refresh token a sign-in did not keep, or replaced, that was not confirmed revoked. */
+export interface DroppedTokenDiagnostic {
+  kind: 'dropped_token_unconfirmed';
+}
+
+export type Diagnostic = HostRecordDiagnostic | DroppedTokenDiagnostic;
+
+export interface HostRecordDiagnostic {
   kind: 'host_record_replaced';
   /** Why the stored host record could not be read. */
   reason: 'record_malformed' | 'record_version_unsupported';

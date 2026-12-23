@@ -151,6 +151,8 @@ export interface ChatgptAccountOptions<Catalog = never> {
   wait?: (milliseconds: number) => Promise<void>;
   renewalWindowMilliseconds?: number;
   attemptLifetimeMilliseconds?: number;
+  /** The sign-in package's hook for sanitized diagnostics. A throw is ignored. */
+  onDiagnostic?: ChatgptSignInOptions['onDiagnostic'];
   /** The store key of the account pointer. Defaults to `chatgpt-account`. */
   pointerKey?: string;
   /** Reads the host's authority. Called fresh; its answer is never kept. */
@@ -294,6 +296,7 @@ export function createChatgptAccount<Catalog = never>(
     ...(options.attemptLifetimeMilliseconds === undefined
       ? {}
       : { attemptLifetimeMilliseconds: options.attemptLifetimeMilliseconds }),
+    ...(options.onDiagnostic === undefined ? {} : { onDiagnostic: options.onDiagnostic }),
   });
 
   let attempt: Attempt | undefined;
