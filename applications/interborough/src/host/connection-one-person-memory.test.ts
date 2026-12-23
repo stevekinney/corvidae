@@ -66,15 +66,29 @@ describe('a home one person uses', () => {
       stored.push(/"runId":"(run-[^"]+)"/u.exec(answered)![1]!);
     }
     // A record a run stored before these never had, and one that went with its expired task,
-    // read the same: there is none.
+    // read the same: there is none. A memory stored before them names nobody who shaped it either,
+    // which is what a key of another name of the same length leaves.
     const database = new Database(join(home, 'database.sqlite'));
     const tables = database.query("select name from sqlite_master where type='table'").all() as {
       name: string;
     }[];
     let deleted = 0;
+    let unnamed = 0;
     for (const { name } of tables) {
       const columns = database.query(`pragma table_info("${name}")`).all() as { name: string }[];
       if (!columns.some((column) => column.name === 'key')) continue;
+      const rows = database.query(`select key, value from "${name}"`).all() as {
+        key: string;
+        value: Uint8Array;
+      }[];
+      for (const { key, value } of rows) {
+        const bytes = Buffer.from(value);
+        let at = bytes.indexOf('shapedBy');
+        if (at === -1) continue;
+        for (; at !== -1; at = bytes.indexOf('shapedBy')) bytes.write('shapedXx', at);
+        database.query(`update "${name}" set value = ? where key = ?`).run(bytes, key);
+        unnamed += 1;
+      }
       for (const taskId of stored)
         deleted += database
           .query(`delete from "${name}" where key like ?`)
@@ -82,6 +96,7 @@ describe('a home one person uses', () => {
     }
     database.close();
     expect(deleted).toBeGreaterThan(0);
+    expect(unnamed).toBeGreaterThanOrEqual(stored.length);
     for (const taskId of stored)
       expect(await host.bureau.contributorsOf(taskId)).toEqual({ known: false });
 
