@@ -535,6 +535,22 @@
         "./worker-contracts": {
           "types": "./dist/worker-contracts.d.ts",
           "default": "./dist/worker-contracts.js"
+        },
+        "./accounting": {
+          "types": "./dist/accounting.d.ts",
+          "default": "./dist/accounting.js"
+        },
+        "./accounting-testing": {
+          "types": "./dist/accounting-testing.d.ts",
+          "default": "./dist/accounting-testing.js"
+        },
+        "./semantic-events-v2": {
+          "types": "./dist/semantic-events-v2.d.ts",
+          "default": "./dist/semantic-events-v2.js"
+        },
+        "./worker-testing": {
+          "types": "./dist/worker-testing.d.ts",
+          "default": "./dist/worker-testing.js"
         }
       }
     },

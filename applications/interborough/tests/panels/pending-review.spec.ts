@@ -16,6 +16,7 @@ import {
 import { buildPanelPage } from '~/src/host/panel-build.ts';
 import { MCP_APP_UI_META } from '~/src/host/panel-mounts.ts';
 import { startSignedInRefundFixture } from '~/src/host/server-integration/signed-in-refund.test-support.ts';
+import { captureClock } from '../e2e/capture-clock.ts';
 import { deleteChats, newThreadId, runToEnd } from '../e2e/chat-support.ts';
 import { captureForDesignReview, nextFrame } from '../e2e/design-review-capture.ts';
 import { E2E_BASE_URL } from '../e2e/e2e-constants.ts';
@@ -366,6 +367,10 @@ test.describe('the pending-review MCP App', () => {
     page,
     request,
   }) => {
+    // The panel compares the approval's expiry with the browser's time, so in a capture the browser
+    // reads the time the end-to-end host is held at.
+    const clock = captureClock();
+    if (clock !== undefined) await page.clock.setFixedTime(clock.now);
     const threadId = newThreadId('pending-panel-real-approval');
     try {
       await runToEnd(

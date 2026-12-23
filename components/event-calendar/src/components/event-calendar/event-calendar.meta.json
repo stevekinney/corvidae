@@ -2,11 +2,12 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
   "status": "alpha",
-  "purpose": "Month view with events in its day cells, an overflow popover per day, keyboard navigation, and an agenda list in a narrow container.",
-  "tags": ["calendar", "events", "schedule", "month"],
+  "purpose": "Events in the day cells of a month, or stacked in a run of days such as a week or three days, in a chosen time zone. Both become a list in a narrow container.",
+  "tags": ["calendar", "events", "schedule", "month", "week"],
   "useWhen": [
     "Showing dated events, including ones that span several days, laid out on the days of a month.",
-    "Letting people move between months and open an event or a day from the grid."
+    "Letting people move between months and open an event or a day from the grid.",
+    "Showing a week, or a few days, side by side with appointments, day items and deadlines told apart."
   ],
   "avoidWhen": [
     {
@@ -48,5 +49,5 @@
       }
     ]
   },
-  "exampleOrder": ["month", "controlled", "agenda"]
+  "exampleOrder": ["month", "controlled", "agenda", "days", "three-days"]
 }

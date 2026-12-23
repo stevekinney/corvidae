@@ -4,6 +4,8 @@ import { createCodexDelegationTool } from '@lostgradient/operative-codex';
 
 import type { Host } from '~/src/host/host.ts';
 
+import type { HeldDisplayClock } from './capture-host-clock.ts';
+
 export const CODEX_DELEGATION_AGENT = 'e2e:codex-delegator';
 export const CODEX_REVIEW_COMMAND = 'bun test';
 
@@ -23,8 +25,20 @@ const FINISHED: CodexTurnResult = {
   },
 };
 
-export function codexDelegationAgent(bureau: () => Host['bureau'], workspace: string) {
+/** How long the child reads as having run in a capture, whose clock stands still (COR-3319). */
+export const CAPTURE_CHILD_MILLISECONDS = 2_600;
+
+/**
+ * `displayClock` is the host's in a capture: the child's start is recorded on it, and the child moves
+ * it on once, just before it finishes, so its step and its card show the same duration every time.
+ */
+export function codexDelegationAgent(
+  bureau: () => Host['bureau'],
+  workspace: string,
+  displayClock?: HeldDisplayClock,
+) {
   const delegate = createCodexDelegationTool({
+    now: displayClock?.now,
     name: TOOL,
     childName: 'Codex',
     directories: { workspace },
@@ -117,6 +131,7 @@ export function codexDelegationAgent(bureau: () => Host['bureau'], workspace: st
           ),
           closing.promise,
         ]);
+        displayClock?.moveAfter(0, CAPTURE_CHILD_MILLISECONDS);
       }
 
       return {

@@ -163,8 +163,9 @@ export async function executeTools(
   let materializedToolCalls: ToolCall[] = [];
   let results: ToolExecutionResult[] = [];
   const resultRowScope = { runId: deps.runId, step };
-  // When each call ran, on the run's clock: its result row records it (`tool-timing.ts`).
-  const timing = new ToolTimingRecorder(() => deps.runtime.clock.nowISO());
+  // When each call ran, on the run's clock: its result row records it (`tool-timing.ts`), and only
+  // a page reads it, so it is on the display clock when the run has one.
+  const timing = new ToolTimingRecorder(() => (deps.displayClock ?? deps.runtime.clock).nowISO());
   /**
    * Admits a step's result rows, appends them, then claims the managed assets they now point at,
    * so none expires under its row. Every committed row passes through admission here, whatever a

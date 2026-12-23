@@ -2,10 +2,34 @@ import { hasDefinitionResolver, OPERATIVE_RESOLVE_RUN_OPTIONS } from '@lostgradi
 import { getToolboxApprovalOptions } from 'armorer';
 import { expect, spyOn, test } from 'bun:test';
 
+import { captureDisplayClock } from './e2e/capture-host-clock.ts';
 import {
   createRegenerationProofAgent,
   EXPIRING_APPROVAL_AGENT,
 } from './e2e/regeneration-proof-agent.ts';
+
+test('in a capture the first approval lapses on the held clock after 20 real seconds, and the retry does not', async () => {
+  let real = 0;
+  const displayClock = captureDisplayClock(true, () => real);
+  const agent = createRegenerationProofAgent(displayClock)[EXPIRING_APPROVAL_AGENT];
+  if (!hasDefinitionResolver(agent)) throw new Error('expected a fixture agent definition');
+  const { generate, toolbox } = await agent[OPERATIVE_RESOLVE_RUN_OPTIONS]('Approve the proof.');
+  const { approvalNow, approvalBindingTtlMs } = getToolboxApprovalOptions(toolbox);
+  const ask = async (userTurns: number) => {
+    const messages = Array.from({ length: userTurns }, () => ({ role: 'user' }));
+    await generate({ conversation: { getMessages: () => messages } } as never);
+    return approvalNow!() + approvalBindingTtlMs!;
+  };
+  // The host judges both by the same clock (`HostOptions.displayClock`).
+  const first = await ask(1);
+  real += 19_999;
+  expect(displayClock!.now()).toBeLessThan(first);
+  real += 1;
+  expect(displayClock!.now()).toBeGreaterThanOrEqual(first);
+  const retry = await ask(2);
+  real += 3_600_000;
+  expect(displayClock!.now()).toBeLessThan(retry);
+});
 
 test('the fresh retry approval remains resumable after the original binding lifetime', async () => {
   let currentTime = Date.parse('2026-11-21T13:15:00Z');

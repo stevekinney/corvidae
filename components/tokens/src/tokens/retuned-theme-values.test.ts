@@ -321,6 +321,9 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     expectColor('light', ['--cinder-theme-switch-sky-track', [0.93, 0.04, 235]]);
     expectColor('dark', ['--cinder-theme-switch-sky-track', [0.7, 0.09, 235]]);
     expectColor('dark', ['--cinder-theme-switch-sky-border', [0.6, 0.1, 235]]);
+    // COR-3453: the track's edge clears 3:1 against the page it sits on, in both themes.
+    expectColor('light', ['--cinder-theme-switch-sky-border', [0.62, 0.1, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-night-border', [0.58, 0.05, 265]]);
     expectColor('dark', ['--cinder-theme-switch-sky-thumb', [0.92, 0.01, 245]]);
     expectColor('light', ['--cinder-chart-ramp-low', [0.92, 0.045, 265]]);
   });

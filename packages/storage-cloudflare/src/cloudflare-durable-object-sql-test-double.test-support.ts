@@ -67,7 +67,7 @@ export function createCloudflareSqlTestDouble(): CloudflareSqlTestDouble {
 
   return {
     database,
-    exec<T = Record<string, SqlStorageValue>>(
+    exec<T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>>(
       query: string,
       ...bindings: SqlStorageValue[]
     ): SqlStorageCursor<T> {

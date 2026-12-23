@@ -13,7 +13,7 @@
  * @module external-runner
  */
 
-import type { RuntimeServices } from '@lostgradient/lifecycle';
+import type { RuntimeClock, RuntimeServices } from '@lostgradient/lifecycle';
 import { CompletableEventTarget, createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { ToolExecutionResult } from 'armorer';
 import type { ToolCall } from 'armorer/protocol';
@@ -39,6 +39,7 @@ import type {
 } from './child-approvals';
 import { createClosedAcknowledgement } from './closed-acknowledgement';
 import type { ActiveRun } from './create-run';
+import { runConversationEnvironment } from './display-clock';
 import type { CheckpointStore } from './durable/checkpoint-store';
 import type { SessionInputDelivery, SessionInputGate, SessionInputPayload } from './durable/types';
 import {
@@ -189,6 +190,8 @@ export interface ExternalActiveRunOptions {
   readonly signal?: AbortSignal | undefined;
   /** Runtime services used by the run. */
   readonly runtime?: RuntimeServices | undefined;
+  /** Clock the run's messages are stamped on; `runtime.clock` when omitted (COR-3319). */
+  readonly displayClock?: RuntimeClock | undefined;
   /** Clock used to detect stalls. */
   readonly clock?: StallWatchdogClock | undefined;
   /** Identifier generator used by the run. */
@@ -234,7 +237,10 @@ export function createExternalActiveRun(
       : AbortSignal.any([options.signal, abortController.signal]);
   const conversation = isConversation(options.conversation)
     ? options.conversation
-    : new ConversationClass(structuredClone(options.conversation), { runtime });
+    : new ConversationClass(
+        structuredClone(options.conversation),
+        runConversationEnvironment({ runtime, displayClock: options.displayClock }),
+      );
   const runId = options.runId ?? options.identifiers?.next() ?? runtime.identifiers.next('run');
   const liveness = createActiveRunLiveness({
     id: runId,

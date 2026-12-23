@@ -1933,7 +1933,7 @@ Example `segmented-control/layout-modifiers`:
 
 The bar at the end of a form: a summary of what the primary button will do on the left, and the secondary Cancel then the primary on the right, under a top divider. The primary names how many tools join and follows the number of checked tools.
 
-Classes: `cinder-button`, `cinder-checkbox`, `cinder-checkbox-field`, `cinder-checkbox-field__control`, `cinder-checkbox-field__indicator`, `cinder-checkbox-row`, `cinder-form`, `cinder-form-actions`, `cinder-form-actions__end`, `cinder-form-actions__row`, `cinder-form-actions__summary`, `cinder-form-field`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-sr-only`.
+Classes: `cinder-button`, `cinder-checkbox`, `cinder-checkbox-field`, `cinder-checkbox-field__control`, `cinder-checkbox-field__indicator`, `cinder-checkbox-row`, `cinder-checkbox-row__hit-area`, `cinder-form`, `cinder-form-actions`, `cinder-form-actions__end`, `cinder-form-actions__row`, `cinder-form-actions__summary`, `cinder-form-field`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-sr-only`.
 
 Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-secondary`.
 
@@ -1948,6 +1948,7 @@ Example `form-actions/basic`:
       >List issues
     </label>
     <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-row__hit-area" aria-hidden="true"></span>
       <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
         ><input id="connect-issues" type="checkbox" checked="" class="cinder-checkbox" />
         <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
@@ -1960,6 +1961,7 @@ Example `form-actions/basic`:
       >Create pull request
     </label>
     <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-row__hit-area" aria-hidden="true"></span>
       <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
         ><input id="connect-pulls" type="checkbox" checked="" class="cinder-checkbox" />
         <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
@@ -1972,6 +1974,7 @@ Example `form-actions/basic`:
       >Delete branch
     </label>
     <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-row__hit-area" aria-hidden="true"></span>
       <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
         ><input id="connect-branches" type="checkbox" class="cinder-checkbox" />
         <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
@@ -2261,7 +2264,7 @@ Example `form-actions/sticky`:
 
 A failed save draws a danger alert above the buttons. The choices stay as ticked, and Save keeps its label as the retry beside Reset to default.
 
-Classes: `cinder-_status-surface`, `cinder-_status-surface-border`, `cinder-alert`, `cinder-alert__content`, `cinder-alert__icon`, `cinder-button`, `cinder-checkbox`, `cinder-checkbox-field`, `cinder-checkbox-field__control`, `cinder-checkbox-field__indicator`, `cinder-checkbox-row`, `cinder-form`, `cinder-form-actions`, `cinder-form-actions__changes`, `cinder-form-actions__end`, `cinder-form-actions__error`, `cinder-form-actions__row`, `cinder-form-actions__summary`, `cinder-form-field`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-sr-only`, `lucide`, `lucide-alert-octagon`, `lucide-icon`, `lucide-octagon-alert`.
+Classes: `cinder-_status-surface`, `cinder-_status-surface-border`, `cinder-alert`, `cinder-alert__content`, `cinder-alert__icon`, `cinder-button`, `cinder-checkbox`, `cinder-checkbox-field`, `cinder-checkbox-field__control`, `cinder-checkbox-field__indicator`, `cinder-checkbox-row`, `cinder-checkbox-row__hit-area`, `cinder-form`, `cinder-form-actions`, `cinder-form-actions__changes`, `cinder-form-actions__end`, `cinder-form-actions__error`, `cinder-form-actions__row`, `cinder-form-actions__summary`, `cinder-form-field`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-sr-only`, `lucide`, `lucide-alert-octagon`, `lucide-icon`, `lucide-octagon-alert`.
 
 Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-secondary`.
 
@@ -2276,6 +2279,7 @@ Example `form-actions/save-failed`:
       >Claude Opus 5.5
     </label>
     <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-row__hit-area" aria-hidden="true"></span>
       <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
         ><input id="failed-opus" type="checkbox" checked="" class="cinder-checkbox" />
         <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
@@ -2288,6 +2292,7 @@ Example `form-actions/save-failed`:
       >Claude Sonnet 5.5
     </label>
     <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-row__hit-area" aria-hidden="true"></span>
       <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
         ><input id="failed-sonnet" type="checkbox" checked="" class="cinder-checkbox" />
         <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
@@ -2300,6 +2305,7 @@ Example `form-actions/save-failed`:
       >Claude Haiku 5
     </label>
     <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-row__hit-area" aria-hidden="true"></span>
       <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
         ><input id="failed-haiku" type="checkbox" class="cinder-checkbox" />
         <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span

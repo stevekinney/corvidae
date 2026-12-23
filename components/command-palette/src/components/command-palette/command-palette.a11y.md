@@ -15,7 +15,7 @@ Reference: [WAI-ARIA APG Combobox Pattern](https://www.w3.org/WAI/ARIA/apg/patte
 | --- | --- | --- |
 | `<dialog>` | `dialog` (implicit) | `aria-label` from the `label` prop |
 | `<input>` | `combobox` (explicit) | Visually-hidden `<label>` element (text from `label` prop) |
-| `<ul>` | `listbox` (explicit) | No `aria-label`; the combobox owns the listbox via `aria-controls`, and virtual focus is communicated via `aria-activedescendant` |
+| `<ul>` | `listbox` (explicit) | `aria-label` from the `listLabel` prop, and unnamed without it; the combobox owns the listbox via `aria-controls`, and virtual focus is communicated via `aria-activedescendant` |
 | `<li>` | `option` (explicit) | Text content of the `children` snippet |
 
 ## Virtual Focus Model
@@ -41,6 +41,7 @@ Invariants asserted in tests:
 | `Home` | Move active item to first non-disabled. `preventDefault` (prevents caret jump). |
 | `End` | Move active item to last non-disabled. `preventDefault`. |
 | `Enter` | Invoke the active item's `onSelect`. `preventDefault` (prevents form submission). |
+| `Shift+Enter` | Call `onShiftEnter` with the query, and leave the active item alone. Same as `Enter` when the prop is not set. Ignored while text is being composed. |
 | `Escape` | Native `<dialog>` `cancel` event, prevented and routed through `SlidingDialogState.handleNativeCancel()` → `requestClose()`. Per OVERLAY-POLICY.md's "Escape priority" section, native `<dialog>` ESC does not go through the shared JS escape stack — the palette still registers a no-op stack entry (via `SlidingDialogState`) purely so lower overlays' own stack handlers arbitrate correctly. |
 | `Tab` / `Shift+Tab` | Native `<dialog>` focus trap (browser-level). Focus cycles through interactive elements in the panel and footer. |
 | Typing | Updates `query` (bindable). Items snippet re-renders with the new query. |
@@ -64,6 +65,10 @@ Per the APG pattern, `aria-expanded` reflects listbox visibility. In a command p
 ## Empty State
 
 The empty state renders inside a `role="status"` region so screen readers announce "No results" without stealing focus. It is gated behind a one-microtask delay (`registrationsReady`) to prevent a false "No results" flash during initial open or when a query change causes a full key-swap of items.
+
+## Status
+
+`status` is announced by one of two live regions outside the listbox: `role="alert"` for an `error`, and `role="status"` for every other kind. Both are in the page the whole time the palette is open, so the first message is announced, and passing an equal status again changes no text, so nothing is announced twice. The glyph or spinner is `aria-hidden`; the words carry the meaning. The action button sits beside the live regions, not inside them, and activating it moves focus to the search field first, because the status it belongs to usually goes away.
 
 ## Reduced Motion
 
