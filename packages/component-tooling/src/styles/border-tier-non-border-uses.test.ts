@@ -442,8 +442,17 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
   // The grabber bar on a docked sheet: a 4px pill, so the tier's alpha shows over its area.
   'components/dropdown/src/components/dropdown/dropdown.css': [
+    // The pill is drawn in an opaque band as a bar and two rounded ends, over the raised surface.
     {
-      declaration: 'background: var(--cinder-border-contrast);',
+      declaration:
+        'radial-gradient(circle at center, var(--cinder-border-contrast) 0.125rem, transparent 0.14rem)',
+      category: 'area',
+      audit: 'dropdown sheet grabber',
+      occurrences: 2,
+    },
+    {
+      declaration:
+        'linear-gradient(var(--cinder-border-contrast) 0 0) center / 2rem 0.25rem no-repeat,',
       category: 'area',
       audit: 'dropdown sheet grabber',
     },
