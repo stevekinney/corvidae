@@ -20,12 +20,14 @@
    * Workflow ID share the remaining space. The
    * table fits its container at every width (Cinder's `fit`), and below its
    * stack width each row stacks as flat lines: the workflow's name leads (the
-   * row header, a link to the run), its status and age follow, and the run
-   * identifier and revision come after as labelled lines. The name is the row's
+   * row header, a link to the run) with its age at the end, then its status,
+   * its run identifier and what started it, none of them labelled. A revision
+   * shows there only when it differs from the active one. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
    * text shown whole and broken only after its separators (a `<wbr>` after
-   * each), never cut in the middle. Tags are small chips under the name that
-   * show whole and wrap. Revision holds a shortened revision (the repeated
+   * each), never cut in the middle. The tags people gave a run are small chips
+   * under the name that show whole and wrap; the system's own are not listed, and
+   * the one that says what started the run is said in words. Revision holds a shortened revision (the repeated
    * `sha256:` prefix dropped) on one line, and its comparison badge ends with
    * an ellipsis beside its own tooltip. One Updated column carries the run's
    * age and, in its time's title and for assistive technology, when it was
@@ -57,7 +59,8 @@
   import type { RevisionActiveComparison } from '~/src/lib/workflow-revision.ts';
   import type { WorkflowFileRun } from '~/src/lib/workflow-files.ts';
   import RevisionComparisonBadge from '../revision-comparison-badge.svelte';
-  import { STARTED_BY_LABELS } from '../runs/started-by.ts';
+  import { isSystemTag } from '../runs/run-tags.ts';
+  import { STARTED_BY_LABELS, startedByWords } from '../runs/started-by.ts';
   import { workflowRunStatusWord } from '~/src/lib/status.ts';
   import StatusLabel from '~/src/lib/status-label.svelte';
 
@@ -92,14 +95,6 @@
     revisionComparison,
     workflowOrigins,
   }: WorkflowTableProps = $props();
-
-  /**
-   * Whether a tag is worth a chip. The steering tag is only a hash the Bureau finds a run by, and
-   * the Workflow ID column already says when an agent's run started this one.
-   */
-  function isListedTag(tag: string): boolean {
-    return tag !== 'origin:agent-run' && !tag.startsWith('bureau-steering-run:');
-  }
 
   /** A run identifier in the pieces a line may break between: each ends at a separator. */
   function identifierParts(identifier: string): string[] {
@@ -145,7 +140,10 @@
       {#each rows as row (row.id)}
         {@const selected = selectedIds?.has(row.id) ?? false}
         {@const workflowOrigin = workflowOrigins?.get(row.id)}
-        {@const tags = (row.tags ?? []).filter(isListedTag)}
+        {@const tags = (row.tags ?? []).filter((tag) => !isSystemTag(tag))}
+        {@const startedBy = startedByWords(row.tags ?? [])}
+        {@const comparison =
+          row.revision === undefined ? undefined : revisionComparison?.(row.type, row.revision)}
         <Table.Row
           {...recentlyChangedIds?.has(row.id) ? { class: 'weft-workflows-table__row--recent' } : {}}
           {...selectionEnabled
@@ -172,7 +170,7 @@
               </span>
             {/if}
           </Table.Cell>
-          <Table.Cell>
+          <Table.Cell stack="plain">
             <span class="weft-workflows-table__id-cell">
               <span class="weft-workflows-table__id-line">
                 <code class="weft-workflows-table__id"
@@ -189,10 +187,15 @@
                   </span>
                   <a href={router.href(workflowDetailPath(workflowOrigin.runId))}>Calling run</a>
                 </span>
+              {:else if startedBy !== undefined}
+                <span class="weft-workflows-table__origin">{startedBy}</span>
               {/if}
             </span>
           </Table.Cell>
-          <Table.Cell>
+          <Table.Cell
+            stack="plain"
+            class={`weft-workflows-table__revision-column${comparison === 'stale' ? ' weft-workflows-table__revision-column--differs' : ''}`}
+          >
             {#if row.revision !== undefined}
               <span class="weft-workflows-table__revision-cell">
                 <Tooltip
@@ -203,11 +206,8 @@
                     >{truncateRevision(row.revision)}</code
                   >
                 </Tooltip>
-                {#if revisionComparison}
-                  <RevisionComparisonBadge
-                    quiet
-                    comparison={revisionComparison(row.type, row.revision)}
-                  />
+                {#if comparison !== undefined}
+                  <RevisionComparisonBadge quiet {comparison} />
                 {/if}
               </span>
             {:else}

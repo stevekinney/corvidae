@@ -262,7 +262,7 @@
 
 .weft-workflows-table__id-line {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   align-self: stretch;
   gap: var(--cinder-space-1-5, 6px);
   min-width: 0;
@@ -336,8 +336,8 @@
   position: relative;
   white-space: nowrap;
   font-size: var(--cinder-text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--cinder-text-subtle);
-  font-family: var(--cinder-font-mono);
 }
 
 .weft-workflows-table__revision-cell {
@@ -366,6 +366,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: bottom;
+}
+
+/* Stacked (Cinder's `fit` form, below 26rem), a run is its name, status, identifier and origin. The
+ * copy button follows the identifier, and the revision shows only when it is not the active one. */
+@container cinder-table not (min-width: 26rem) {
+  .weft-workflows-table__id {
+    flex: 0 1 auto;
+  }
+
+  .weft-workflows-table__revision-column:not(.weft-workflows-table__revision-column--differs),
+  .weft-workflows-table__revision-column .weft-workflows-table__revision-tooltip {
+    display: none;
+  }
 }
 
 /* When the run was created, for assistive technology: the Updated column's title says it too. */

@@ -32,7 +32,8 @@ test('list-row active-revision badges fit across widths and themes', async ({ pa
       // The Revision column repeats on every row, so it is quiet: a revision that is the active one
       // draws nothing, and one that differs draws the short word "Differs", whole, in its cell.
       const revisionCell = row.locator('.weft-workflows-table__revision-cell');
-      await expect(revisionCell).toBeVisible();
+      // A phone leaves out a revision that is the active one: the run's own page has it.
+      if (viewport.width > 375) await expect(revisionCell).toBeVisible();
       await expect(row.getByText('Active', { exact: true })).toHaveCount(0);
       const differs = revisionCell.getByText('Differs', { exact: true });
       if ((await differs.count()) > 0) {

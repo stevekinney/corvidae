@@ -86,6 +86,7 @@
 <style>
   /* As wide as "Succeeded", so names and bars start on one line down the list. */
   .ib-step-row__status {
+    display: inline-flex;
     min-inline-size: 5.25rem;
   }
 

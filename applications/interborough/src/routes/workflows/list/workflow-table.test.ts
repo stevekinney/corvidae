@@ -119,15 +119,28 @@ describe('WorkflowTable', () => {
     expect(getByText(longTag).textContent).toBe(longTag);
   });
 
-  test('leaves out the hash the Bureau finds a run by', () => {
-    const { queryByText, getByText } = render(WorkflowTable, {
+  test('says what started a run in words, and lists none of the system’s tags', () => {
+    const { container, getByText } = render(WorkflowTable, {
       props: {
-        rows: [summary({ tags: [`bureau-steering-run:${'4'.repeat(40)}`, 'origin:chat'] })],
+        rows: [
+          summary({
+            id: 'by-chat',
+            tags: [`bureau-steering-run:${'4'.repeat(40)}`, 'origin:chat', 'prod'],
+          }),
+          summary({ id: 'by-schedule', tags: ['origin:system'] }),
+          summary({ id: 'by-parent', tags: ['origin:parent', 'origin-parent:run-1'] }),
+          summary({ id: 'unknown', tags: ['origin:elsewhere'] }),
+        ],
       },
     });
 
-    expect(getByText('origin:chat')).not.toBeNull();
-    expect(queryByText(/bureau-steering-run/)).toBeNull();
+    expect(getByText('Started by a chat')).not.toBeNull();
+    expect(getByText('Started by Interborough')).not.toBeNull();
+    expect(getByText('Started by a workflow')).not.toBeNull();
+    const chips = [...container.querySelectorAll('.weft-workflows-table__tag')];
+    expect(chips.map((chip) => chip.textContent)).toEqual(['prod']);
+    expect(container.textContent).not.toContain('origin');
+    expect(container.textContent).not.toContain('bureau-steering-run');
   });
 
   test('the tags are the Type cell’s second line, and no column of their own', () => {

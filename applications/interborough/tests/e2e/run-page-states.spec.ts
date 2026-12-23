@@ -713,17 +713,15 @@ for (const width of WIDTHS) {
         page.getByTestId('run-step-failure').locator('[data-explanation="summary"]'),
       ).toContainText('GitHub returned HTTP 503');
       await expect(page.getByTestId('run-step-failure')).toContainText('What to do next');
-      // The words on which version each button runs on are the header's caption, under the
-      // buttons, and the title keeps its line (54z).
+      // The words on which version each button runs on start on the title's edge, under it.
       const beside = page.locator('[data-run-beside]');
       await expect(beside).toBeVisible();
-      const { title, caption, retry } = await readBoxes(page, {
+      const { title, caption } = await readBoxes(page, {
         title: page.getByRole('heading', { level: 1 }),
         caption: beside,
-        retry: page.getByRole('button', { name: 'Retry from this step' }),
       });
-      expect(caption.y).toBeGreaterThanOrEqual(retry.y + retry.height - 1);
-      expect(caption.y).toBeGreaterThan(title.y);
+      expect(Math.abs(caption.x - title.x)).toBeLessThanOrEqual(1);
+      expect(caption.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
       await expect(page.locator('.weft-overview-tab__failure')).toHaveCount(1);
       await expect(page.locator('[data-version-state="older"]')).toBeVisible();
       await captureForDesignReview(page, {
