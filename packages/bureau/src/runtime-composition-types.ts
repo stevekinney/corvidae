@@ -388,7 +388,7 @@ export type RuntimeCompositionDependencies = {
    * COR-3235 — which recalled memories run `runId` may be shown. `createBureau` supplies it for a
    * shared workspace. Without it a run recalls every memory its authority admits.
    */
-  memoryAdmissionFor?: (runId: string) => MemoryAdmission;
+  memoryAdmissionFor?: (runId: string | undefined) => MemoryAdmission;
   /** Who shaped run `runId`, kept with the memory of its answer. Supplied with the above. */
   contributorsOf?: (runId: string) => Promise<RunContributors>;
   /**

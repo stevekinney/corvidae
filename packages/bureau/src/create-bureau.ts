@@ -1155,7 +1155,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         ? {}
         : {
             contributorsOf: (runId: string) => runContributors.contributorsOf(runId),
-            memoryAdmissionFor: (runId: string) =>
+            memoryAdmissionFor: (runId: string | undefined) =>
               createSharedMemoryAdmission((id) => runContributors.contributorsOf(id), runId),
           }),
       // COR-1996: read at every step, so a policy change applies to a code agent's next step.

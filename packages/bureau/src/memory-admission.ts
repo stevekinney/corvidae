@@ -52,11 +52,13 @@ export function admitWhileShared(
  */
 export function createSharedMemoryAdmission(
   contributorsOf: (runId: string) => Promise<RunContributors>,
-  runId: string,
+  /** `undefined` for a run with no identifier, which has nobody on record. */
+  runId: string | undefined,
 ): MemoryAdmission {
   let own: Promise<RunContributors> | undefined;
   return async (record) => {
     if (record.runId === undefined) return admitOwnMemoryOnly(record);
+    if (runId === undefined) return false;
     own ??= contributorsOf(runId);
     const current = await own;
     if (!current.known) return false;

@@ -31,6 +31,13 @@ describe('what a run of a shared workspace recalls', () => {
     expect(await admit(stored('both'))).toBe(false);
   });
 
+  it('admits only a person’s own for a run with no identifier', async () => {
+    const admit = createSharedMemoryAdmission(async () => known(), undefined);
+
+    expect(await admit(stored('theirs'))).toBe(false);
+    expect(await admit({ source: 'operator' })).toBe(true);
+  });
+
   it('judges a memory whose run has no record on the people kept with it, and no other', async () => {
     const admit = createSharedMemoryAdmission(
       async (runId) => (runId === 'now' ? known('a') : { known: false }),
