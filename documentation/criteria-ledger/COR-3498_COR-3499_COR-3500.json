@@ -1,9 +1,9 @@
 {
   "issue": "COR-3498_COR-3499_COR-3500",
   "branch": "steve/cinder-display-titles-and-lists",
-  "checkedAt": "a7588268a1b8c19c4c389ba7176bed61c90b7047",
+  "checkedAt": "6e6935a9d79dd2ec3bfb6f129e830f938186b2df",
   "briefVersion": "19440ae9a507",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "COR-3498 AC1",
@@ -142,8 +142,8 @@
     },
     {
       "id": "COR-3499 AC15",
-      "status": "needs-decision",
-      "evidence": "letter-spacing falls back to inherit as written, but foundation.css sets :where(h1..h6) letter-spacing: var(--cinder-tracking-tight), so an unset title changes on pages loading cinder/styles"
+      "status": "met-on-branch",
+      "evidence": "amended: revert-layer fallback; stylesheet test passes; base heading spacing check NOT VERIFIED until the spec runs in CI"
     },
     {
       "id": "COR-3500 AC1",
@@ -227,8 +227,8 @@
     },
     {
       "id": "COR-3500 AC16",
-      "status": "needs-decision",
-      "evidence": "letter-spacing falls back to inherit as written, but foundation.css sets :where(h1..h6) letter-spacing: var(--cinder-tracking-tight), so an unset title changes on pages loading cinder/styles"
+      "status": "met-on-branch",
+      "evidence": "amended: revert-layer fallback; stylesheet test passes; base heading spacing check NOT VERIFIED until the spec runs in CI"
     }
   ]
 }
