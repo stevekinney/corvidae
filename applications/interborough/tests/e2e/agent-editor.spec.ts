@@ -1131,16 +1131,11 @@ test.describe('Try it', () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
-    const form = page.locator('.weft-agent-editor__form');
-    await expect
-      .poll(async () => {
-        const [formBox, panelBox] = await Promise.all([
-          form.boundingBox(),
-          drawer(page).boundingBox(),
-        ]);
-        return (formBox?.width ?? 0) - (panelBox?.width ?? Infinity);
-      })
-      .toBeGreaterThanOrEqual(0);
+    const { form, panel } = await readBoxes(page, {
+      form: page.locator('.weft-agent-editor__form'),
+      panel: drawer(page),
+    });
+    expect(form.width).toBeGreaterThanOrEqual(panel.width);
   });
 
   test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
