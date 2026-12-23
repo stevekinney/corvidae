@@ -38,25 +38,31 @@ export const DOCUMENTATION_CINDER_COMPONENTS = [
   'command-item',
   'command-palette',
   'copy-button',
+  'form-field',
+  'input',
   'kbd',
+  'segmented-control',
+  'select',
   'status-dot',
   'table',
   'toggle',
   'tooltip',
 ] as const;
 
+/** The landing page's and the guide's: the same sidebar, the landing's specimens, code samples. */
 export const LANDING_CINDER_COMPONENTS = [
+  'alert',
   'button',
   'code-block',
-  'color-picker',
-  'color-swatch-picker',
   'command-item',
   'command-palette',
   'copy-button',
   'form-field',
-  'input',
   'kbd',
-  'popover',
+  'segmented-control',
+  'select',
+  'slider',
+  'toggle',
   'tooltip',
 ] as const;
 

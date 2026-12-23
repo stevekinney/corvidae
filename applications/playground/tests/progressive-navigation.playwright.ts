@@ -171,10 +171,36 @@ test.describe('in-page navigation', () => {
     await sidebarLink(page, 'alert').click();
     await hydratedHeading(page, 'Alert');
     await expect(page.locator('#app[data-playground-controls-hydrated]')).toHaveCount(1);
-    // The sidebar filter is live Svelte on the new page.
-    await page.locator('#sidebar-filter').fill('toggle');
-    await expect(sidebarLink(page, 'toggle')).toBeVisible();
-    await expect(sidebarLink(page, 'button')).toHaveCount(0);
+    // Component search is live Svelte on the new page.
+    await page.getByRole('button', { name: 'Search components', exact: true }).click();
+    const search = page.getByRole('dialog', { name: 'Search components' });
+    await search.getByRole('combobox').fill('toggle');
+    await expect(search.getByRole('option', { name: 'Toggle', exact: true })).toBeVisible();
+  });
+
+  test('the sidebar opens on the current page however far down the list it is', async ({
+    page,
+  }) => {
+    await page.goto('/page/tooltip');
+    await hydratedHeading(page, 'Tooltip');
+    await expect(sidebarLink(page, 'tooltip')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.dx-nav__search')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('tabbing back up the sidebar keeps the focused link clear of the pinned search', async ({
+    page,
+  }) => {
+    await page.goto('/page/tooltip');
+    await hydratedHeading(page, 'Tooltip');
+    await sidebarLink(page, 'tooltip').focus();
+    for (let step = 0; step < 25; step += 1) {
+      await page.keyboard.press('Shift+Tab');
+      const overlap = await page.evaluate(() => {
+        const search = document.querySelector('.dx-nav__search')!.getBoundingClientRect();
+        return search.bottom - document.activeElement!.getBoundingClientRect().top;
+      });
+      expect(overlap).toBeLessThanOrEqual(0);
+    }
   });
 
   test('stylesheets for the new page are present and the old page is removed', async ({ page }) => {

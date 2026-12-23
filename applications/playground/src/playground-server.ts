@@ -15,14 +15,15 @@ import {
   resolveFixtureFilePath,
   resolveFixtureHostPath,
 } from '@lostgradient/testing';
+import { groupComponentsByCategory } from './component-categories.ts';
 import {
   isJsonValue,
   validateComponentDocumentationPayload,
 } from './component-documentation-reference.ts';
 import type { ComponentDocumentationPayload, JsonValue } from './component-documentation-types.ts';
 import {
-  ComponentDocumentationError,
   buildComponentDocumentation,
+  ComponentDocumentationError,
   loadPackageManifestForDocumentation,
 } from './component-documentation.ts';
 import { componentMatrix } from './component-matrix-axes.ts';
@@ -95,7 +96,12 @@ import {
   tokenTypeInputs,
 } from './prepared-component-facts.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
-import { FAVICON_HREF, PRE_PAINT_THEME_SCRIPT, escapeHtml } from './render-shell.ts';
+import {
+  documentationPageMetadata,
+  escapeHtml,
+  FAVICON_HREF,
+  PRE_PAINT_THEME_SCRIPT,
+} from './render-shell.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
 import {
   isSnapshotMode,
@@ -645,6 +651,7 @@ async function loadNativeComponent(
       isDocumentation ? discoverSidebarComponents() : [],
     ]);
   if (isDocumentation && documentation === null) return null;
+  const sidebarCategories = await groupComponentsByCategory(sidebarComponents);
 
   return {
     componentName,
@@ -652,9 +659,10 @@ async function loadNativeComponent(
     examples,
     ...(exampleOwner === componentName ? {} : { exampleOwner }),
     sidebarComponents,
+    sidebarCategories,
     stylesheets: componentStylesheetUrls,
     head: documentHead(
-      componentName,
+      documentationPageMetadata(componentName),
       readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin,
     ),
     liveReload: isLiveReloadAdvertised(),
@@ -990,6 +998,15 @@ async function handleSocialImageRoute(): Promise<Response> {
   });
 }
 
+/** The brand typeface's Latin file, served from its package so no binary is copied here. */
+function handleBrandFontRoute(): Response {
+  const file = import.meta
+    .resolve('@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2');
+  return new Response(Bun.file(new URL(file)), {
+    headers: { 'Content-Type': 'font/woff2', 'Cache-Control': IMMUTABLE_CACHE_CONTROL },
+  });
+}
+
 async function handleExampleMediaRoute(fileName: string): Promise<Response> {
   const file = Bun.file(join(PLAYGROUND_ROOT, 'src', 'assets', 'media', fileName));
   if (!(await file.exists())) return notFound(`media file "${fileName}" not found`);
@@ -1019,6 +1036,7 @@ const documentServices = {
     media: (file) =>
       MEDIA_ROUTE_PATTERN.test(`/media/${file}`) ? handleExampleMediaRoute(file) : notFound(),
     socialImage: handleSocialImageRoute,
+    brandFont: handleBrandFontRoute,
     ready: () =>
       new Response(startupReady ? 'ready' : 'warming', {
         status: startupReady ? 200 : 503,
@@ -1040,7 +1058,7 @@ const documentServices = {
   },
 } satisfies Omit<
   DocumentServices,
-  'loadLanding' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+  'loadLanding' | 'loadGuide' | 'liveReload' | 'liveRevision' | 'exampleVersions'
 >;
 const nativeDocuments = createNativeDocuments(documentServices);
 const staticDocuments = createNativeDocuments(documentServices, true);

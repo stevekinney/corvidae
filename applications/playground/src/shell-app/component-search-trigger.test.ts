@@ -129,7 +129,12 @@ describe('component-search trigger', () => {
     await settle();
 
     const button = triggerButton();
-    expect(button.textContent?.trim()).toBe('Search components');
+    expect(button.getAttribute('aria-label')).toBe('Search components');
+    expect(button.querySelector('.search-label')?.textContent).toBe('Search components');
+    // The keys are drawn for the eye only; `aria-keyshortcuts` says them.
+    expect(button.querySelector('.cinder-button__shortcut')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-keyshortcuts')).toBe('Meta+K Control+K');
     expect(button.hasAttribute('data-component-search-listening')).toBe(true);

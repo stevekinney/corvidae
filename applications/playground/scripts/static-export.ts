@@ -18,6 +18,7 @@ import {
   sep,
 } from 'node:path';
 
+import { BRAND_FONT_PATH } from '../src/brand/brand-font.ts';
 import {
   discoverComponents,
   discoverExamples,
@@ -428,6 +429,12 @@ export async function runStaticExport(
     assertDocumentationMetadata('landing page', rootHtml, baseUrl, '/');
     collect(rootHtml);
   }
+  const guideHtml = await render('/guide', context);
+  if (guideHtml !== null) {
+    assertExactlyOneH1('guide', guideHtml);
+    assertDocumentationMetadata('guide', guideHtml, baseUrl, '/guide');
+    collect(guideHtml);
+  }
 
   // The theme builder: its workbench page is indexable, its preview frame is not. Both load
   // bundles no documentation route imports.
@@ -460,6 +467,7 @@ export async function runStaticExport(
   // The preview frame is deliberately absent: it is noindex and never a sitemap entry.
   const canonicalRoutes = [
     '/',
+    '/guide',
     THEME_BUILDER_PATH,
     ...documentationRoutes.map((name) => `/page/${name}`),
   ];
@@ -518,6 +526,8 @@ export async function runStaticExport(
   // asset crawler cannot discover it. Materialize it explicitly and fail the
   // build if a shared social card ever disappears.
   await render('/social.png', context);
+  // Only an inline `@font-face` names the brand font, which the crawler does not read either.
+  await render(BRAND_FONT_PATH, context);
   // The media players' examples name these from script, which the crawler cannot see either.
   for (const mediaPath of ['/media/briefing.mp3', '/media/intro.mp4', '/media/intro.jpg']) {
     await render(mediaPath, context);
