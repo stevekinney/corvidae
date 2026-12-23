@@ -1,0 +1,38 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`keeps the version 1 bytes of a direct run 1`] = `
+[
+  "{"kind":"event","event":{"version":1,"eventId":"qlxxgc50wm2k-semantic-stream-1:1","streamId":"qlxxgc50wm2k-semantic-stream-1","observationId":"model:1","sequence":1,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"qlxxgc50wm2k-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"unknown","outcome":"started"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"qlxxgc50wm2k-semantic-stream-1:2","streamId":"qlxxgc50wm2k-semantic-stream-1","observationId":"model:1","sequence":2,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"qlxxgc50wm2k-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"known-model","outcome":"succeeded","inputTokens":10,"outputTokens":2}}}",
+  "{"kind":"cost","streamId":"qlxxgc50wm2k-semantic-stream-1","run":{"scope":"fixture","id":"qlxxgc50wm2k-run-1"},"step":0,"observedAt":"2020-01-01T00:00:00.000Z","observedTotalUsd":0.04}",
+]
+`;
+
+exports[`keeps the version 1 bytes of a tool run 1`] = `
+[
+  "{"kind":"event","event":{"version":1,"eventId":"mlnjd323f5kx-semantic-stream-1:1","streamId":"mlnjd323f5kx-semantic-stream-1","observationId":"model:1","sequence":1,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"mlnjd323f5kx-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"unknown","outcome":"started"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"mlnjd323f5kx-semantic-stream-1:2","streamId":"mlnjd323f5kx-semantic-stream-1","observationId":"model:1","sequence":2,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"mlnjd323f5kx-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"unknown","outcome":"succeeded"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"mlnjd323f5kx-semantic-stream-1:3","streamId":"mlnjd323f5kx-semantic-stream-1","observationId":"e6292e318dd46594f0f0df9b0ca503c80351e783594c347f7e9e6b05cffe0cd2","sequence":3,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"mlnjd323f5kx-run-1"}},"kind":"tool","observation":{"name":"lookup","outcome":"started"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"mlnjd323f5kx-semantic-stream-1:4","streamId":"mlnjd323f5kx-semantic-stream-1","observationId":"e6292e318dd46594f0f0df9b0ca503c80351e783594c347f7e9e6b05cffe0cd2","sequence":4,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"mlnjd323f5kx-run-1"}},"kind":"tool","observation":{"name":"lookup","outcome":"succeeded"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"mlnjd323f5kx-semantic-stream-1:5","streamId":"mlnjd323f5kx-semantic-stream-1","observationId":"model:2","sequence":5,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"mlnjd323f5kx-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"unknown","outcome":"started"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"mlnjd323f5kx-semantic-stream-1:6","streamId":"mlnjd323f5kx-semantic-stream-1","observationId":"model:2","sequence":6,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"mlnjd323f5kx-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"known-model","outcome":"succeeded","inputTokens":10,"outputTokens":2}}}",
+  "{"kind":"cost","streamId":"mlnjd323f5kx-semantic-stream-1","run":{"scope":"fixture","id":"mlnjd323f5kx-run-1"},"step":1,"observedAt":"2020-01-01T00:00:00.000Z","observedTotalUsd":0.04}",
+]
+`;
+
+exports[`keeps the version 1 bytes of an artifact 1`] = `
+[
+  "{"kind":"event","event":{"version":1,"eventId":"z59vdvvcm31h-semantic-stream-1:1","streamId":"z59vdvvcm31h-semantic-stream-1","observationId":"model:1","sequence":1,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"z59vdvvcm31h-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"unknown","outcome":"started"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"z59vdvvcm31h-semantic-stream-1:2","streamId":"z59vdvvcm31h-semantic-stream-1","observationId":"model:1","sequence":2,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"z59vdvvcm31h-run-1"}},"kind":"model","observation":{"provider":"unknown","model":"known-model","outcome":"succeeded","inputTokens":10,"outputTokens":2}}}",
+  "{"kind":"cost","streamId":"z59vdvvcm31h-semantic-stream-1","run":{"scope":"fixture","id":"z59vdvvcm31h-run-1"},"step":0,"observedAt":"2020-01-01T00:00:00.000Z","observedTotalUsd":0.04}",
+  "{"kind":"event","event":{"version":1,"eventId":"z59vdvvcm31h-semantic-stream-1:3","streamId":"z59vdvvcm31h-semantic-stream-1","observationId":"artifact:0:1","sequence":3,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"run":{"kind":"agent-run","scope":"fixture","id":"z59vdvvcm31h-run-1"}},"kind":"artifact","observation":{"artifactId":"asset-1"}}}",
+]
+`;
+
+exports[`keeps the version 1 bytes of a durable run 1`] = `
+[
+  "{"kind":"event","event":{"version":1,"eventId":"1s2ipzcfuh7q8-semantic-stream-1:1","streamId":"1s2ipzcfuh7q8-semantic-stream-1","observationId":"model:1","sequence":1,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"session":{"kind":"session","scope":"fixture","id":"session-1"},"run":{"kind":"agent-run","scope":"fixture","id":"durable-run"}},"kind":"model","observation":{"provider":"unknown","model":"unknown","outcome":"started"}}}",
+  "{"kind":"event","event":{"version":1,"eventId":"1s2ipzcfuh7q8-semantic-stream-1:2","streamId":"1s2ipzcfuh7q8-semantic-stream-1","observationId":"model:1","sequence":2,"observedAt":"2020-01-01T00:00:00.000Z","phase":"provisional","identity":{"session":{"kind":"session","scope":"fixture","id":"session-1"},"run":{"kind":"agent-run","scope":"fixture","id":"durable-run"}},"kind":"model","observation":{"provider":"unknown","model":"known-model","outcome":"succeeded","inputTokens":10,"outputTokens":2}}}",
+  "{"kind":"cost","streamId":"1s2ipzcfuh7q8-semantic-stream-1","run":{"scope":"fixture","id":"durable-run"},"step":0,"observedAt":"2020-01-01T00:00:00.000Z","observedTotalUsd":0.04}",
+]
+`;
