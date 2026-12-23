@@ -577,12 +577,14 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     if (identity.email !== undefined) record.email = identity.email;
     if (response.earliestRefreshAt !== undefined)
       record.earliestRefreshAt = response.earliestRefreshAt;
+    // Noted before the save: a renewal held only later may be of a sign-in saved over this one.
+    const heldBefore = unsaved.get(clientId);
     let written;
     try {
       written = await store.write(clientId, record, existing?.revision);
     } catch (error) {
       delete issued.refreshToken;
-      await settleUnclearSave(record, tokens.refreshToken, existing, issued.before);
+      await settleUnclearSave(record, tokens.refreshToken, existing, issued.before, heldBefore);
       throw error;
     }
     if (!written.ok)
@@ -593,6 +595,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       );
     const shared = issued.before?.has(tokens.refreshToken);
     dropReplaced(clientId, tokens.refreshToken, existing, shared);
+    await letGo(clientId, heldBefore);
     try {
       await updateHost((current) => {
         if (current.unclaimedClientId !== clientId) return undefined;
@@ -856,8 +859,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
 
   /**
    * After the record `existing` was replaced: the tokens of its sign-in, which include a renewal of
-   * it held unsaved. A held renewal of any other sign-in is left for the next call to save or settle.
-   * They are sent only when `shared` is `false`. `true` says the issuer
+   * it held unsaved. A held renewal of any other sign-in is not this function's. They are sent only
+   * when `shared` is `false`. `true` says the issuer
    * handed back a token the saved sign-in already held, so they may belong to the one now saved;
    * `undefined` says the read before the exchange failed.
    */
@@ -884,12 +887,24 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     }
   }
 
+  /**
+   * After a save known to have landed: a renewal that was held before it, and is still held, is let
+   * go at once, so nothing serves it, and then settled as one that lost its write. It cannot be of
+   * the sign-in just saved, which did not exist when it was noted.
+   */
+  async function letGo(clientId: string, heldBefore: Snapshot | undefined): Promise<void> {
+    if (heldBefore === undefined || unsaved.get(clientId) !== heldBefore) return;
+    unsaved.delete(clientId);
+    await dropSuperseded(clientId, heldBefore.record);
+  }
+
   /** A sign-in's save that threw may have been made anyway, so the record is read back. */
   async function settleUnclearSave(
     record: CredentialRecord,
     refreshToken: string,
     existing: Stored | undefined,
     before: HeldBefore,
+    heldBefore: Snapshot | undefined,
   ): Promise<void> {
     const { clientId } = record;
     const read = await lookUp(clientId);
@@ -902,8 +917,10 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     }
     const current = read.record;
     const shared = before?.has(refreshToken);
-    if (current?.idToken === record.idToken)
-      return dropReplaced(clientId, refreshToken, existing, shared);
+    if (current?.idToken === record.idToken) {
+      dropReplaced(clientId, refreshToken, existing, shared);
+      return letGo(clientId, heldBefore);
+    }
     dropIssued(clientId, refreshToken, before, current);
     // Another sign-in's record: this one may have been saved first, and replaced what was there.
     if (existing !== undefined && existing.record?.idToken !== current?.idToken) {

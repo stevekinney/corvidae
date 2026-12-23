@@ -1301,11 +1301,11 @@ describe('a renewal of an earlier sign-in than the one a save replaces', () => {
       (harness, clientId) => signInAgain(harness, anotherProcess(harness), clientId),
     ],
     ['the record cleared', (harness, clientId) => anotherProcess(harness).signOut(clientId)],
-  ])('is settled by the next call, with %s', async (_name, meanwhile) => {
+  ])('is settled when the sign-in saves, and once, with %s', async (_name, meanwhile) => {
     const { harness, clientId, earlier } = await heldFromAnEarlierSignIn();
     await signInAgain(harness, harness.signIn, clientId);
     await settle(harness.signIn);
-    expect(sent(harness)).not.toContain(earlier);
+    expect(sent(harness)).toContain(earlier);
     await meanwhile(harness, clientId);
     await harness.signIn.getAccessToken(clientId).catch(() => undefined);
     await settle(harness.signIn);
@@ -1313,16 +1313,77 @@ describe('a renewal of an earlier sign-in than the one a save replaces', () => {
     expect(harness.issuer.liveRefreshTokens()).not.toContain(earlier);
   });
 
-  test('is left, over a record that cannot be read, until the next call', async () => {
+  /** Holds a renewal, then leaves the record to an earlier or unreadable sign-in's successor. */
+  async function heldThenReplaced(over: 'another sign-in' | 'an unreadable record') {
     const { harness, clientId } = await signedIn();
     const held = await holdRenewal(harness, harness.signIn, clientId);
-    await spoil(harness, clientId);
-    await signInAgain(harness, harness.signIn, clientId);
-    await settle(harness.signIn);
-    expect(sent(harness)).toEqual([]);
-    await harness.signIn.getAccessToken(clientId);
-    await settle(harness.signIn);
-    expect(sent(harness)).toEqual([held]);
+    if (over === 'another sign-in') await signInAgain(harness, anotherProcess(harness), clientId);
+    else await spoil(harness, clientId);
+    harness.clock.time += minute;
+    return { harness, clientId, held };
+  }
+
+  describe.each(['another sign-in', 'an unreadable record'] as const)('held over %s', (over) => {
+    test.each<[string, boolean]>([
+      ['commits', false],
+      ['lands and throws', true],
+    ])('is never served once a save that %s has landed', async (_name, lands) => {
+      const { harness, clientId, held } = await heldThenReplaced(over);
+      const { store } = harness.flaky;
+      if (lands)
+        harness.flaky.store.write = async (key, value, expectedRevision) => {
+          const written = await harness.flaky.inner.write(key, value, expectedRevision);
+          if (key.startsWith('issued-client-')) throw new Error('saved, then lost');
+          return written;
+        };
+      await signInAgain(harness, harness.signIn, clientId).catch(() => undefined);
+      harness.flaky.store.write = store.write;
+      await settle(harness.signIn);
+      const record = await harness.readRecord(clientId);
+      // The next call cannot write: nothing held is there to be answered from.
+      harness.flaky.behavior.failWrites = true;
+      const session = await harness.signIn.getSession(clientId);
+      expect(session?.expiresAt).toBe(record.tokens?.expiresAt);
+      const answered = await harness.signIn.getAccessToken(clientId);
+      expect(answered.accessToken).toBe(record.tokens?.accessToken ?? '');
+      await settle(harness.signIn);
+      expect(sent(harness).filter((token) => token === held)).toHaveLength(1);
+    });
+
+    test('is reported once, and not sent, when the record cannot be read back for it', async () => {
+      const { harness, clientId } = await signedIn();
+      const diagnostics: unknown[] = [];
+      let unreadable = false;
+      const { store } = harness.flaky;
+      let saving = false;
+      const signIn = createChatgptSignIn({
+        store: {
+          ...store,
+          read: (key) =>
+            unreadable && key.startsWith('issued-client-')
+              ? Promise.reject(new Error('the store is unavailable'))
+              : store.read(key),
+          async write(key, value, expectedRevision) {
+            const written = await store.write(key, value, expectedRevision);
+            if (saving && key.startsWith('issued-client-')) unreadable = true;
+            return written;
+          },
+        },
+        fetch: harness.issuer.fetch,
+        applicationName: 'Test Application',
+        now: () => harness.clock.time,
+        onDiagnostic: (event) => diagnostics.push(event),
+      });
+      const held = await holdRenewal(harness, signIn, clientId);
+      if (over === 'another sign-in') await signInAgain(harness, anotherProcess(harness), clientId);
+      else await spoil(harness, clientId);
+      saving = true;
+      await signInAgain(harness, signIn, clientId);
+      await settle(signIn);
+      expect(sent(harness)).not.toContain(held);
+      // Over a record that cannot be read, what it held is reported besides.
+      expect(diagnostics).toHaveLength(over === 'another sign-in' ? 1 : 2);
+    });
   });
 
   test('is settled by the next call, with no record', async () => {
