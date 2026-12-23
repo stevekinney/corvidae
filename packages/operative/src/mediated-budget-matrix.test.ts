@@ -4,6 +4,8 @@ import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
 import { expect, test } from 'bun:test';
 
+import recorded from './__fixtures__/mediated-budget-rows-v1.json';
+
 import {
   createMediatedBudget,
   type MediatedBudgetScope,
@@ -298,4 +300,108 @@ test('a transition that loses its write is decided again from what it reads', as
   );
   expect(calls.receipt).toBe(1);
   expect(await allocated(storage)).toBe('1');
+});
+
+// The bounds of the shared rules, at their boundaries.
+
+const largest = '9'.repeat(38);
+const past = '1' + '0'.repeat(38);
+const limitError = 'limited to 38 digits';
+
+test('identifiers past the shared rules bound keep working', async () => {
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  const { budget } = ledger(storage);
+  const long = 'x'.repeat(1025);
+  await budget.reserve(
+    request(long, '5', { override: { actor: long, reason: long, evidenceRef: long } }),
+  );
+  const release = {
+    ...change(long, 'release', 1, { transitionId: long }),
+    noChargeReceiptRef: long,
+  } as MediatedReservationTransition;
+  const receipt = await budget.reconcile(release);
+  expect(receipt).toMatchObject({ state: 'released', released: '5', transitionId: long });
+  expect(await budget.reconcile(release)).toEqual(receipt);
+});
+
+test.each([largest, past, '1' + '0'.repeat(60)])(
+  'a limit of %s still admits and refuses against the stored scope',
+  async (limit) => {
+    using file = database();
+    using storage = new BunSQLiteStorage(file.path);
+    const { budget } = ledger(storage, {}, { limit });
+    expect(await budget.reserve(request('a', largest))).toMatchObject({ outcome: 'committed' });
+    expect((await rows(storage)).find(([key]) => key.endsWith(':balance'))![1]).toContain(
+      `"limit":"${limit}"`,
+    );
+  },
+);
+
+test.each([38, 39])('a currency scale of %i keeps working', async (scale) => {
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  const { budget } = ledger(storage, {}, { unit: { kind: 'currency', code: 'USD', scale } });
+  await budget.reserve(request('a'));
+  expect(await budget.reconcile(change('a', 'settle', 1))).toMatchObject({ state: 'settled' });
+});
+
+test('a reservation whose amount or total passes 38 digits is refused without a write', async () => {
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  const { budget, calls } = ledger(storage, {}, { limit: '1' + '0'.repeat(45) });
+  for (const proposed of [request('a', past), request('a', past, { override })]) {
+    expect(await unwritten(storage, () => throwingRejectionOf(budget.reserve(proposed)))).toThrow(
+      limitError,
+    );
+  }
+  expect(calls.override).toBe(0);
+  await budget.reserve(request('a', largest));
+  for (const proposed of [request('b', '1'), request('b', '1', { override })]) {
+    expect(await unwritten(storage, () => throwingRejectionOf(budget.reserve(proposed)))).toThrow(
+      limitError,
+    );
+  }
+  expect(calls.override).toBe(1);
+});
+
+test('a charge whose amount or total passes 38 digits is refused without a write', async () => {
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  const { budget, calls } = ledger(storage, {}, { limit: largest });
+  await budget.reserve(request('a', '1'));
+  await budget.reserve(request('b', '1'));
+  const oversized = change('a', 'settle', 1, { debit: past });
+  expect(await unwritten(storage, () => throwingRejectionOf(budget.reconcile(oversized)))).toThrow(
+    limitError,
+  );
+  expect(calls.receipt).toBe(0);
+  const overflowing = change('a', 'settle', 1, { debit: largest });
+  expect(
+    await unwritten(storage, () => throwingRejectionOf(budget.reconcile(overflowing))),
+  ).toThrow(limitError);
+  expect(await allocated(storage)).toBe('2');
+});
+
+test('a stored amount past 38 digits replays, and no transition changes it', async () => {
+  const stored = recorded.find((entry) => entry.name === 'stored-amount-past-38-digits')!;
+  using file = database();
+  using storage = new BunSQLiteStorage(file.path);
+  const store = textValueStore(storage, { disposeUnderlyingStorage: false });
+  for (const [key, value] of stored.steps.at(-1)!.rows) await store.set(key!, value!);
+  const { budget, calls } = ledger(storage, {}, stored.scope as MediatedBudgetScope);
+  const [reserved, marked] = stored.steps;
+  expect(await budget.reserve(reserved!.input as MediatedReservationRequest)).toMatchObject({
+    outcome: 'replayed',
+  });
+  expect(
+    JSON.stringify(await budget.reconcile(marked!.input as MediatedReservationTransition)),
+  ).toBe(marked!.result);
+  for (const action of ['settle', 'release'] as const) {
+    const command = change('a', action, 2);
+    expect(await unwritten(storage, () => throwingRejectionOf(budget.reconcile(command)))).toThrow(
+      limitError,
+    );
+  }
+  expect(calls).toEqual({ override: 0, receipt: 0 });
 });

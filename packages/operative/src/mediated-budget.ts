@@ -1,3 +1,12 @@
+import {
+  applyReservationTransition,
+  MAXIMUM_ACCOUNTING_AMOUNT,
+  type AccountingCommand,
+  type AccountingEvidence,
+  type AccountingRefusalReason,
+  type AccountingReservation,
+} from '@lostgradient/backchannel/accounting';
+import { sha256HexSync } from '@lostgradient/cryptography';
 import { encodeStorageKeyComponent, textValueStore, type Storage } from '@lostgradient/storage';
 import { z } from 'zod';
 
@@ -109,6 +118,129 @@ type ReserveResult =
 
 const attempts = 12;
 
+/*
+ * The shared accounting rules of `@lostgradient/backchannel/accounting` judge every state and amount
+ * here. The budget's own storage, identity, replay and host evidence checks stay in this file, so
+ * the rules are never given a prior receipt, and see only what they can judge:
+ *
+ * - They bound an identifier's length and only compare it, so each is replaced by its digest.
+ * - Operative compares units with the stored scope itself, and a stored currency scale may pass the
+ *   rules' own bound, so every amount is presented in one placeholder unit.
+ */
+const digest = sha256HexSync;
+const sharedUnit = { kind: 'tokens' } as const;
+
+/** A saved reservation and the receipt that says where it stands. */
+type Standing = {
+  request: MediatedReservationRequest;
+  receipt: MediatedReservationReceipt;
+};
+
+function sharedCommand(
+  command: MediatedReservationRequest | MediatedReservationTransition,
+): AccountingCommand {
+  const identity = {
+    reservationId: digest(command.reservationId),
+    requestId: digest(command.mediatorRequestId),
+    transitionId: digest(command.transitionId),
+  };
+  if (!('action' in command)) {
+    const { amount, override } = command;
+    return {
+      ...identity,
+      action: 'reserve',
+      amount,
+      unit: sharedUnit,
+      ...(override === undefined
+        ? {}
+        : {
+            override: {
+              actor: digest(override.actor),
+              reason: digest(override.reason),
+              evidenceRef: digest(override.evidenceRef),
+            },
+          }),
+    };
+  }
+  // The rules stop one revision short of the last safe integer. No stored revision is near either,
+  // so the largest expected revision stays what it is today: one that does not match.
+  const expectedRevision = Math.min(command.expectedRevision, Number.MAX_SAFE_INTEGER - 1);
+  if (command.action === 'mark-uncertain') {
+    const reconciliationRef = digest(command.reconciliationRef);
+    return { ...identity, action: command.action, expectedRevision, reconciliationRef };
+  }
+  if (command.action === 'release') {
+    const noChargeReceiptRef = digest(command.noChargeReceiptRef);
+    return { ...identity, action: command.action, expectedRevision, noChargeReceiptRef };
+  }
+  return {
+    ...identity,
+    action: command.action,
+    expectedRevision,
+    debit: command.debit,
+    unit: sharedUnit,
+    authorityReceiptRef: digest(command.authorityReceiptRef),
+  };
+}
+
+function sharedReservation({ request, receipt }: Standing): AccountingReservation {
+  return {
+    version: 1,
+    reservationId: digest(request.reservationId),
+    requestId: digest(request.mediatorRequestId),
+    unit: sharedUnit,
+    amount: request.amount,
+    state: receipt.state,
+    revision: receipt.revision,
+    debit: receipt.debit ?? '0',
+  };
+}
+
+/**
+ * Judge one command under the `terminal-release` policy. Operative stores one total, what is held
+ * plus what was charged. No rule under that policy tells the two apart beyond their sum and the
+ * hold being inside it, so the total is passed as held and the two returned totals are added again.
+ */
+function judge(
+  command: MediatedReservationRequest | MediatedReservationTransition,
+  standing: Standing | null,
+  limit: string,
+  allocated: string,
+  evidence: AccountingEvidence,
+) {
+  const result = applyReservationTransition(
+    {
+      policy: 'terminal-release',
+      // No total passes the rules' largest amount, so a greater limit admits the same requests.
+      limit: limit.length > MAXIMUM_ACCOUNTING_AMOUNT.length ? MAXIMUM_ACCOUNTING_AMOUNT : limit,
+      unit: sharedUnit,
+      balance: { held: allocated, debited: '0' },
+      reservation: standing === null ? null : sharedReservation(standing),
+      priorReceipt: null,
+      command: sharedCommand(command),
+    },
+    evidence,
+  );
+  if (result.outcome === 'applied') {
+    const { held, debited } = result.balance;
+    return { decision: result.decision, allocated: (BigInt(held) + BigInt(debited)).toString() };
+  }
+  // Without a prior receipt nothing is reported as replayed, so anything else is a refusal.
+  return result.outcome === 'refused' ? result.reason : 'inconsistent-state';
+}
+
+function refusal(reason: AccountingRefusalReason): Error {
+  if (reason === 'stale-revision' || reason === 'invalid-state') {
+    return new Error(
+      'Mediated transition conflicts with the current reservation revision or state.',
+    );
+  }
+  if (reason === 'size-limit-exceeded') {
+    return new Error('Mediated budget amounts and totals are limited to 38 digits.');
+  }
+  return new Error(`Mediated budget accounting refused the command: ${reason}.`);
+}
+
 /** Create a budget whose reservations, balance changes and receipts commit atomically. */
 export function createMediatedBudget(options: MediatedBudgetOptions) {
   const capabilities = options.storage.capabilities();
@@ -134,12 +266,12 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
   const requestKey = (id: string) => prefix + ':request:' + encodeStorageKeyComponent(id);
 
   function readBalance(raw: string | null) {
-    if (raw === null) return 0n;
+    if (raw === null) return '0';
     const stored = balance.parse(JSON.parse(raw));
     if (JSON.stringify(stored.scope) !== JSON.stringify(scope)) {
       throw new Error('Mediated budget scope, unit or limit conflicts with the stored budget.');
     }
-    return BigInt(stored.allocated);
+    return stored.allocated;
   }
 
   function makeReceipt(
@@ -188,18 +320,17 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
       if (owner === command.mediatorRequestId) continue;
       if (owner !== null) throw new Error('Mediated reservation identity is already in use.');
       if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
-      if (
-        command.override !== undefined &&
-        !(await authorizeOverride?.(request.parse(command), budgetScope.parse(scope)))
-      ) {
-        return { outcome: 'refused', reason: 'override' };
+      let verdict = judge(command, null, scope.limit, allocated, 'claimed-by-request');
+      if (verdict === 'override-not-authorized') {
+        if (!(await authorizeOverride?.(request.parse(command), budgetScope.parse(scope)))) {
+          return { outcome: 'refused', reason: 'override' };
+        }
+        verdict = judge(command, null, scope.limit, allocated, 'verified-by-authority');
       }
-      const after = allocated + BigInt(command.amount);
-      if (after > BigInt(scope.limit) && command.override === undefined) {
-        return { outcome: 'refused', reason: 'capacity' };
-      }
+      if (verdict === 'capacity') return { outcome: 'refused', reason: 'capacity' };
+      if (typeof verdict === 'string') throw refusal(verdict);
       if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
-      const committed = makeReceipt(command, 1, 'reserved');
+      const committed = makeReceipt(command, verdict.decision.revision, verdict.decision.state);
       if (command.override !== undefined) committed.override = command.override;
       const row = {
         version: 1,
@@ -220,7 +351,7 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
             {
               type: 'set',
               key: balanceKey,
-              value: JSON.stringify({ version: 1, scope, allocated: after.toString() }),
+              value: JSON.stringify({ version: 1, scope, allocated: verdict.allocated }),
             },
           ],
         )
@@ -280,24 +411,9 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         }
         return prior.receipt;
       }
-      const latest = saved.receipts.at(-1)!.receipt;
-      if (
-        latest.revision !== command.expectedRevision ||
-        latest.state === 'settled' ||
-        latest.state === 'released' ||
-        (latest.state === 'uncertain' && command.action === 'mark-uncertain')
-      ) {
-        throw new Error(
-          'Mediated transition conflicts with the current reservation revision or state.',
-        );
-      }
-      const revision = latest.revision + 1;
-      const held = BigInt(saved.request.amount);
-      let after = allocated;
-      let committed: MediatedReservationReceipt;
-      if (command.action === 'mark-uncertain') {
-        committed = makeReceipt(command, revision, 'uncertain');
-      } else {
+      const standing = { request: saved.request, receipt: saved.receipts.at(-1)!.receipt };
+      let verdict = judge(command, standing, scope.limit, allocated, 'claimed-by-request');
+      if (verdict === 'unverified-evidence' && command.action !== 'mark-uncertain') {
         if (
           !(await verifyReceipt(
             structuredClone(command),
@@ -307,14 +423,12 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
         ) {
           throw new Error('Mediated transition has no authorized receipt for this reservation.');
         }
-        const debit = command.action === 'settle' ? BigInt(command.debit) : 0n;
-        after = allocated - held + debit;
-        committed = {
-          ...makeReceipt(command, revision, command.action === 'settle' ? 'settled' : 'released'),
-          debit: debit.toString(),
-          released: (debit >= held ? 0n : held - debit).toString(),
-        };
+        verdict = judge(command, standing, scope.limit, allocated, 'verified-by-authority');
       }
+      if (typeof verdict === 'string') throw refusal(verdict);
+      const { state, revision, debit, released } = verdict.decision;
+      const committed = makeReceipt(command, revision, state);
+      if (command.action !== 'mark-uncertain') Object.assign(committed, { debit, released });
       saved.receipts.push({ command, receipt: committed });
       if (
         await store.conditionalBatch(
@@ -327,7 +441,7 @@ export function createMediatedBudget(options: MediatedBudgetOptions) {
             {
               type: 'set',
               key: balanceKey,
-              value: JSON.stringify({ version: 1, scope, allocated: after.toString() }),
+              value: JSON.stringify({ version: 1, scope, allocated: verdict.allocated }),
             },
           ],
         )
