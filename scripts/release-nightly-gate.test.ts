@@ -52,7 +52,10 @@ describe('release workflows wait on a green nightly', () => {
       expect(steps[at - 1]?.run).toBe(gate);
       expect(steps[at - 2]).toMatchObject({
         name: 'Recheck visual nightly release evidence',
-        run: 'bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"',
+        run:
+          workflow === 'cinder-npm-release.yml'
+            ? 'bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"'
+            : 'bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"',
       });
       expect(job?.permissions?.['actions']).toBe('read');
       expect(Object.keys(parsed.jobs)).not.toContain('nightly-gate');
@@ -60,14 +63,15 @@ describe('release workflows wait on a green nightly', () => {
   }
 });
 
-test('the required release job runs the same source check against the triggering SHA', () => {
+test('the required release job checks the selected source and defaults to the triggering SHA', () => {
   const gate = Bun.YAML.parse(
     readFileSync(join(root, '.github/workflows/visual-nightly-release.yml'), 'utf8'),
   ) as { on: Record<string, unknown>; jobs: { verify: Job } };
   expect(Object.keys(gate.on)).toEqual(['workflow_call']);
-  expect(gate.jobs.verify.steps.at(-1)?.run).toBe(
-    'bun scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"',
-  );
+  expect(gate.jobs.verify.steps.at(-1)).toMatchObject({
+    env: { RELEASE_SOURCE: '${{ inputs.source-sha || github.sha }}' },
+    run: 'bun scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"',
+  });
 });
 
 /** Every file the script loads, following relative imports from `entry`. */
