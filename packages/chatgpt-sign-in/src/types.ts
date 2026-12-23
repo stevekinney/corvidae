@@ -68,11 +68,14 @@ export interface HostRecord {
 }
 
 /** What the package tells the host about a situation it recovered from by itself. */
-export interface Diagnostic {
-  kind: 'host_record_replaced';
-  /** Why the stored host record could not be read. */
-  reason: 'record_malformed' | 'record_version_unsupported';
-}
+export type Diagnostic =
+  | {
+      kind: 'host_record_replaced';
+      /** Why the stored host record could not be read. */
+      reason: 'record_malformed' | 'record_version_unsupported';
+    }
+  /** A refresh token a sign-in did not keep, or replaced, that was not confirmed revoked. */
+  | { kind: 'dropped_token_unconfirmed' };
 
 export type PlanUse = 'granted' | 'not_granted';
 
@@ -111,6 +114,15 @@ export interface BeginSignInResult {
 }
 
 export type RevocationOutcome = 'confirmed' | 'already_invalid' | 'not_confirmed';
+
+/**
+ * A revocation started for a refresh token that a sign-in or a renewal received, or replaced, and
+ * that no record was left holding. It names no token.
+ */
+export interface DroppedTokenRevocation {
+  clientId: string;
+  outcome: RevocationOutcome;
+}
 
 export interface SignOutResult {
   /**

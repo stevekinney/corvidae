@@ -178,6 +178,7 @@ describe('Anthropic provider coverage', () => {
       prompt: 7,
       completion: 0,
       total: 7,
+      unstated: ['completion', 'total'],
     });
     expect(anthropicResponseWithNullCacheTokens.usage).not.toHaveProperty('cacheCreationTokens');
     expect(anthropicResponseWithNullCacheTokens.usage).not.toHaveProperty('cacheReadTokens');
@@ -293,6 +294,7 @@ describe('Anthropic provider coverage', () => {
       prompt: 9,
       completion: 0,
       total: 9,
+      unstated: ['completion', 'total'],
     });
     expect(anthropicStreamingResponseWithNullCacheTokens.usage).not.toHaveProperty(
       'cacheCreationTokens',

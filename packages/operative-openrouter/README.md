@@ -21,7 +21,7 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 
 - Every request carries `provider: { data_collection: "deny" }`. The plugin configuration's `dataCollection: 'allow'` is the only way to send `"allow"`. Set `providerRoute: { name, requireParameters: true }` to send the named upstream in `order`, set `allow_fallbacks: false`, and require the selected endpoint to support all request parameters.
 - An effort, steered or configured, goes as `reasoning: { effort }` with the same tier name, and only when the row for the model lists native effort. `reasoning_effort` is never sent, and `effectiveEffort` reports the tier sent or `none`.
-- No `stream_options` is sent: OpenRouter always reports usage. `prompt` excludes cached tokens, `cacheReadTokens` comes from `cached_tokens`, `cacheCreationTokens` from `cache_write_tokens`, and `reportedCost` from `usage.cost`. An absent field stays absent.
+- No `stream_options` is sent: OpenRouter always reports usage. `prompt` excludes cached and cache-written tokens, `cacheReadTokens` comes from `cached_tokens`, `cacheCreationTokens` from `cache_write_tokens`, and `reportedCost` from `usage.cost`. An absent field stays absent.
 - Whole and streamed responses expose `metadata.providerResponse` with OpenRouter's `id`, serving `model`, and serving `provider`; each value is `null` when OpenRouter omits it.
 - Every error is a `ProviderError` for `openrouter`. OpenRouter's own message is kept, so a refusal such as "No endpoints found matching your data policy" reaches the caller. A 429 is retryable; a 400, 401, 402 or 404 is not.
 - No attribution header is sent, and the provider never falls back to `OPENAI_API_KEY`: without a key it fails as a 401 before any request.
@@ -29,6 +29,6 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 
 ## Rows
 
-A row exists for each model that outputs text, with its context window, maximum output, per-million-token prices (including cache read and write when listed), and whether it takes tools, structured output and native effort. Rows advertise text, image and document input only, which is what the Chat Completions request mapping can send. No row declares native decision kinds, so the plugin identity digest does not change with the fetched list. Router models priced `-1` have no row.
+A row exists for each model that outputs text, with its context window, maximum output, per-million-token prices (cache read when listed; cache write as listed, or the prompt price when it is not, on the assumption that OpenRouter then bills writes as input), and whether it takes tools, structured output and native effort. Rows advertise text, image and document input only, which is what the Chat Completions request mapping can send. No row declares native decision kinds, so the plugin identity digest does not change with the fetched list. Router models priced `-1` have no row.
 
 `src/openrouter-seed.ts` holds the raw `/models` records of the seed models. To refresh one, copy its record unedited from a fresh `GET /api/v1/models` response; a test checks each record against the recorded response under `src/test/`.

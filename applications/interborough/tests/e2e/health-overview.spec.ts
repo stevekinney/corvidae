@@ -104,6 +104,12 @@ test.describe('the sample world', () => {
       state: 'storage details expanded',
       source: SOURCE,
     });
+    // Focus lands on the location's Copy button, whose tooltip is the top layer once it shows, so
+    // Escape closes that first and the panel next.
+    const copyTooltip = page.getByRole('tooltip', { name: 'Copy location' });
+    await expect(copyTooltip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(copyTooltip).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(details).toBeFocused();
     const advanced = page.getByTestId('advanced-diagnostics');
@@ -432,6 +438,13 @@ test.describe('the sample world', () => {
           .first()
           .locator('a.weft-workflows-table__run-link');
         await expect(runLink).toBeVisible();
+
+        if (width === 375) {
+          // Many runs share a name, and a phone's row draws no identifier, so each link says its own.
+          const links = await table.getByRole('row').getByRole('link').all();
+          const names = await Promise.all(links.map((link) => link.innerText()));
+          expect(new Set(names).size).toBe(names.length);
+        }
 
         const scroller = main.locator('.cinder-table-scroll');
         expect(

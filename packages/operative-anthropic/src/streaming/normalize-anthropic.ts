@@ -5,6 +5,7 @@ import {
   findBlock,
   ProviderContractError,
   ProviderError,
+  unstatedCounts,
   type NormalizerState,
   type PartDelta,
   type StreamBlock,
@@ -21,6 +22,16 @@ const ANTHROPIC_ERROR_STATUS: ReadonlyMap<string, number> = new Map([
   ['api_error', 500],
   ['timeout_error', 504],
 ]);
+
+/** The usage the stream has reported so far, naming the counts it has not. */
+function usageSoFar(prompt: number | undefined, completion: number | undefined) {
+  return {
+    prompt: prompt ?? 0,
+    completion: completion ?? 0,
+    total: (prompt ?? 0) + (completion ?? 0),
+    ...unstatedCounts(prompt, completion),
+  };
+}
 
 /**
  * Normalizes an Anthropic Messages API streaming response into a
@@ -88,16 +99,10 @@ export async function* normalizeAnthropicStream(
       case 'message_start': {
         if (event.message?.usage) {
           state.hasUsageData = true;
-          state.promptTokens = event.message.usage.input_tokens ?? 0;
-          state.completionTokens = event.message.usage.output_tokens ?? 0;
-          yield {
-            type: 'stream:usage',
-            usage: {
-              prompt: state.promptTokens,
-              completion: state.completionTokens,
-              total: state.promptTokens + state.completionTokens,
-            },
-          };
+          const { input_tokens, output_tokens } = event.message.usage;
+          state.promptTokens = input_tokens;
+          state.completionTokens = output_tokens;
+          yield { type: 'stream:usage', usage: usageSoFar(input_tokens, output_tokens) };
         }
         break;
       }
@@ -310,11 +315,7 @@ export async function* normalizeAnthropicStream(
           state.completionTokens = event.usage.output_tokens;
           yield {
             type: 'stream:usage',
-            usage: {
-              prompt: state.promptTokens ?? 0,
-              completion: state.completionTokens,
-              total: (state.promptTokens ?? 0) + state.completionTokens,
-            },
+            usage: usageSoFar(state.promptTokens, state.completionTokens),
           };
         }
         break;
@@ -323,8 +324,6 @@ export async function* normalizeAnthropicStream(
       case 'error': {
         // A provider failure ends the stream at its error: nothing follows it, not even
         // `stream:complete`, and it is not a truncation either.
-        const prompt = state.promptTokens ?? 0;
-        const completion = state.completionTokens ?? 0;
         yield {
           type: 'stream:error',
           error: new ProviderError({
@@ -333,7 +332,7 @@ export async function* normalizeAnthropicStream(
             message: `[provider:anthropic] ${event.error?.type ?? 'error'}: ${event.error?.message ?? 'The stream reported an error'}`,
             statusCode: ANTHROPIC_ERROR_STATUS.get(event.error?.type ?? ''),
             usage: state.hasUsageData
-              ? { prompt, completion, total: prompt + completion }
+              ? usageSoFar(state.promptTokens, state.completionTokens)
               : undefined,
           }),
         };
