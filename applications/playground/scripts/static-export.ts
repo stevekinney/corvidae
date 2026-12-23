@@ -537,13 +537,14 @@ export async function runStaticExport(
     throw new Error('[static-export] the sitemap must not list the theme preview frame');
   }
   await render('/robots.txt', context);
+
+  const { fingerprintedUrlBySourceUrl, assetDirectory } =
+    await fingerprintStaticAssets(outputDirectory);
   // Cloudflare reads this file and never serves it, so it is not a rendered URL.
   await writeFile(
     join(outputDirectory, '_headers'),
-    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration)),
+    assetHeadersFile(parseStaticHostConfiguration(staticHostConfiguration), assetDirectory),
   );
-
-  const { fingerprintedUrlBySourceUrl } = await fingerprintStaticAssets(outputDirectory);
   for (const [sourceUrl, fingerprintedUrl] of fingerprintedUrlBySourceUrl) {
     context.rendered.delete(sourceUrl);
     context.rendered.add(fingerprintedUrl);
