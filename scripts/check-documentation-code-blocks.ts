@@ -149,6 +149,14 @@ function publishedSource(packageRoot: string, target: ExportTarget): string | fa
   const declarationRoot = ['./dist/', './.types/src/'].find((root) => types.startsWith(root));
   if (!declarationRoot) return false;
   const tail = types.slice(declarationRoot.length, -'.d.ts'.length);
+  // The mirror embeds sibling workspaces under dist/embedded/<workspace>/src/.
+  const embedded = /^embedded\/([a-z0-9-]+)\/src\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)$/.exec(
+    tail,
+  );
+  if (embedded) {
+    const source = join(packageRoot, '..', embedded[1]!, 'src', `${embedded[2]}.ts`);
+    return existsSync(source) ? source : false;
+  }
   const source = [
     `src/${tail}.ts`,
     `src/${tail}/index.ts`,
