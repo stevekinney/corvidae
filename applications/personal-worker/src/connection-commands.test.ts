@@ -1888,6 +1888,17 @@ describe('what --json says beside the removal', () => {
     expect(await worker.code(removeChatgpt)).toBe(5);
   });
 
+  test('names both an unreported removal and an earlier sign-in', async () => {
+    const worker = await unreadableHome();
+    await worker.run(removeChatgpt, { writeOutput: unwritable });
+    await worker.run(connectChatgpt);
+    await worker.run(connectChatgpt);
+
+    const report = await removeChatgptReport(worker);
+
+    expect(report).toMatchObject({ earlier: true, unfinished: true });
+  });
+
   test('keeps the reason for a failed removal when the object cannot be written', async () => {
     const worker = await unreadableHome();
 
@@ -1950,6 +1961,18 @@ describe('a report that cannot be written', () => {
       removeOpenai,
       (worker) => worker.run(connectOpenai),
       'openai: removed here. The key still works until it is revoked at the provider.',
+      5,
+    ],
+    [
+      'a key that could not be read',
+      removeOpenai,
+      async (worker) => {
+        await worker.run(connectOpenai);
+        await alterRecords(worker.home, async (opened) => {
+          await opened.writeApiKey('');
+        });
+      },
+      'openai: removed here. The stored key could not be read; revoke it at the provider.',
       5,
     ],
     [

@@ -871,7 +871,7 @@ async function removeProvider(
     await home.registry.remove(connectionSources[provider]);
     // What an unfinished removal took was never confirmed, whatever this one confirms.
     const removed: Removed = unfinished
-      ? { unfinished, removal: { ...found.removal, remoteRevocation: 'unconfirmed' } }
+      ? { ...found, unfinished, removal: { ...found.removal, remoteRevocation: 'unconfirmed' } }
       : found;
     const marked = provider === 'chatgpt' && home.state().unsettled.length > 0;
     await report(
