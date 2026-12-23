@@ -16,6 +16,7 @@ import {
 
 const TITLE = 'A long display title about extraordinarily uncharacteristic things';
 const DESCRIPTION = 'A description long enough to fill its widest line. '.repeat(6).trim();
+const LONG_WORD = `See https://example.com/${'verylongpath'.repeat(12)}`;
 const DISPLAY_SIZE = 'clamp(2.125rem, calc(-0.244rem + 9.714cqi), 8.5rem)';
 
 const COMPONENTS = [
@@ -36,7 +37,7 @@ const COMPONENTS = [
 ] as const;
 
 type Component = (typeof COMPONENTS)[number];
-type Variant = 'unset' | 'sized' | 'styled' | 'larger-text' | 'larger-text-wide';
+type Variant = 'unset' | 'sized' | 'styled' | 'larger-text' | 'larger-text-wide' | 'long-word';
 
 const rendered = new Map<string, ServerRenderedPage>();
 
@@ -55,6 +56,8 @@ function styleFor(component: Component, variant: Variant): string {
   }
   if (variant === 'larger-text') return 'font-size: 20px;';
   if (variant === 'larger-text-wide') return `font-size: 20px; ${prefix}-max-inline-size: 100%;`;
+  // The foundation styles let a paragraph break a long word; only the component's sheet loads here.
+  if (variant === 'long-word') return 'font-size: 20px; overflow-wrap: break-word;';
   return '';
 }
 
@@ -62,7 +65,7 @@ async function renderVariant(component: Component, variant: Variant): Promise<vo
   const source = new URL(`../../../${component.directory}.svelte`, import.meta.url).pathname;
   const page = await renderServerPage(source, {
     title: TITLE,
-    description: DESCRIPTION,
+    description: variant === 'long-word' ? LONG_WORD : DESCRIPTION,
     style: styleFor(component, variant),
   });
   // The server render returns the body only, so the component's stylesheet joins the served head.
@@ -79,8 +82,8 @@ async function renderVariant(component: Component, variant: Variant): Promise<vo
 test.beforeAll(async () => {
   await Promise.all(
     COMPONENTS.flatMap((component) =>
-      (['unset', 'sized', 'styled', 'larger-text', 'larger-text-wide'] as const).map((variant) =>
-        renderVariant(component, variant),
+      (['unset', 'sized', 'styled', 'larger-text', 'larger-text-wide', 'long-word'] as const).map(
+        (variant) => renderVariant(component, variant),
       ),
     ),
   );
@@ -186,4 +189,13 @@ test('ArticleHeader: the description fills the reading width until the title blo
   const widened = await widths('larger-text-wide');
   expect(widened.group).toBeGreaterThan(unset.group + 100);
   expect(widened.description).toBeCloseTo(unset.description, 0);
+});
+
+test('ArticleHeader: a long word in the description stays inside a header narrower than the reading width', async ({
+  page,
+}) => {
+  await open(page, COMPONENTS[1], 'long-word', 560);
+  const description = await page.locator('.cinder-article-header__description').boundingBox();
+  expect(description!.x).toBeGreaterThanOrEqual(0);
+  expect(description!.x + description!.width).toBeLessThanOrEqual(560);
 });

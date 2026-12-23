@@ -116,7 +116,7 @@
 
   .cinder-article-header__description {
     margin: 0;
-    max-inline-size: var(--_cinder-article-header-reading-width);
+    max-inline-size: min(100%, var(--_cinder-article-header-reading-width));
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-lg);
     line-height: var(--cinder-leading-relaxed);
