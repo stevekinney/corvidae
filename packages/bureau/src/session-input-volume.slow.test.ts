@@ -159,6 +159,7 @@ describe('decisions behind more retained records than one listing reaches (COR-1
         nowMs: () => START,
       }),
       isOwnerLive: () => Promise.resolve(true),
+      recordSender: () => Promise.resolve(),
       now: () => START,
     });
     try {
@@ -198,6 +199,7 @@ describe('decisions behind more retained records than one listing reaches (COR-1
         nowMs: () => START,
       }),
       isOwnerLive: () => Promise.resolve(true),
+      recordSender: () => Promise.resolve(),
       now: () => START,
     });
     try {

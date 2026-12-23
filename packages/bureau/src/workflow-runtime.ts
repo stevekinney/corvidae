@@ -61,6 +61,7 @@ import type { VersionedCatalogEntry } from './versioned-catalog';
 import { z } from 'zod';
 
 import { auditTrailWorkflowOwnerId } from './audit-trail';
+import type { Contribution, RunContributorStore } from './run-contributors';
 import { startOfRun } from './workflow-run-start';
 import {
   taskOriginTag,
@@ -158,6 +159,7 @@ import {
   type DefinitionEditorStore,
   DEPLOYMENT_EDITOR,
   editorOfActor,
+  readStoredEditor,
   type StoredDefinitionEditor,
   UNKNOWN_EDITOR,
 } from './definition-editor';
@@ -764,6 +766,16 @@ export interface BureauWorkflows {
       readonly signalId?: string | undefined;
       readonly owner?: string | undefined;
       readonly maySignalRun?: ((runId: string) => Promise<boolean>) | undefined;
+      /**
+       * COR-3422 — the run whose tool sends this, as {@link start} takes it: what it starts carries
+       * it, and its people join every instance the signal reaches.
+       */
+      readonly origin?: TaskOrigin | undefined;
+      /**
+       * COR-3422 — who sends it, for the record of who shaped each instance alone: it changes no
+       * instance's owner. A sender nobody can name leaves what it reaches not fully known.
+       */
+      readonly sender?: string | undefined;
     },
   ) => Promise<WorkflowSignalResult>;
 }
@@ -851,6 +863,20 @@ export interface WorkflowScheduleBlocker {
 export interface WorkflowRuntime {
   readonly workflows: BureauWorkflows;
   /**
+   * COR-3422 — completes what instance `runId` records of who shaped it, from the revision it is
+   * pinned to. Settles before a step of the instance starts a run. Never rejects.
+   */
+  readonly recordContributors: (runId: string) => Promise<void>;
+  /**
+   * COR-3422 — {@link BureauWorkflows.start} for a hook's `start-workflow` action: the instance
+   * records the hook's editor, as the delivery stored it, and nobody as its starter.
+   */
+  readonly startFromHook: (
+    id: string,
+    options: WorkflowStartOptions,
+    storedEditor: unknown,
+  ) => Promise<WorkflowStartResult>;
+  /**
    * Register everything and reconcile the schedules. Call once, before the engine recovers.
    * Resolves what it registered beyond the files' own documents: the older revisions that still
    * have an instance in flight.
@@ -921,6 +947,25 @@ export interface WorkflowRuntimeOptions {
   readonly workspace?: WorkspaceRuntimeAuthority | undefined;
   /** Where the last editor of each file is kept (COR-3421). Omit for one that lasts this process. */
   readonly definitionEditors?: DefinitionEditorStore | undefined;
+  /**
+   * COR-3422 — where each instance records who shaped it: who started it, the editors of the
+   * revision it is pinned to, and the people of the run that started it. Absent, instances read as
+   * not fully known.
+   */
+  readonly contributors?:
+    | Pick<
+        RunContributorStore,
+        | 'beginPending'
+        | 'complete'
+        | 'forget'
+        | 'join'
+        | 'changeContribution'
+        | 'editorContribution'
+        | 'starterContribution'
+      >
+    | undefined;
+  /** `BureauOptions.generateWorkflowId`: a host's identifiers for the instances it starts. */
+  readonly generateWorkflowId?: (() => string) | undefined;
   /** Whether a write leaves the editor the file had: a rename cutover rewriting a reference. */
   readonly keepsEditor?: ((context: WorkflowWriteContext) => boolean) | undefined;
   /** Resolve a trusted audit actor to its stable directory owner for explicit resume. */
@@ -1489,9 +1534,16 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         ...(await triggerAuthority(undefined)),
       };
       assertSendable('trigger payload', trigger);
-      const handle = await engine.start(weftNameOf(id), trigger, {
-        tags: [taskOriginTag(origin), ...(keyTag === undefined ? [] : [keyTag])],
-      });
+      // A trigger's event names no person of Bureau's.
+      const handle = await startRecorded(
+        weftNameOf(id),
+        trigger,
+        { tags: [taskOriginTag(origin), ...(keyTag === undefined ? [] : [keyTag])] },
+        startedBy(undefined),
+        // Judged by the applied file above, under the lock every apply takes, so it still holds.
+        // The catalog may already show a queued change, which is not this fire's to obey.
+        () => {},
+      );
       return { outcome: 'started', runId: handle.id };
     });
   }
@@ -2246,6 +2298,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     };
     const id = bureauNameOf(workflowType);
     if (!registeredTypes.has(id)) return;
+    track(recordContributors(workflowId), 'workflow-run-contributors');
     const stamp = (async () => {
       const state = await engine.get(workflowId);
       if (state === null || state === undefined) return;
@@ -2802,6 +2855,159 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     return (await workflowEditors.read(id, digest, workflowVersion)) ?? UNKNOWN_EDITOR;
   }
 
+  /**
+   * COR-3422 — the editors of the revision of workflow `id` registered as `workflowVersion`, or
+   * `undefined` when they are not all known. A file's own schedule is written in the file, so its
+   * editors are among them.
+   */
+  async function editorsOfRevision(
+    id: string,
+    workflowVersion: string,
+  ): Promise<readonly DefinitionEditor[] | undefined> {
+    if (codeWorkflows.has(id) || isNamespacedIdentifier(id)) return [DEPLOYMENT_EDITOR];
+    const current = catalog.find(id);
+    return workflowEditors.readRegistered(
+      id,
+      workflowVersion,
+      current?.version === workflowVersion ? contentDigestOf(id) : undefined,
+    );
+  }
+
+  async function recordContributors(runId: string, ancestors = 0): Promise<void> {
+    const contributors = options.contributors;
+    if (contributors === undefined || ancestors > 64) return;
+    try {
+      const state = await engine.get(runId);
+      // Only a workflow of Bureau's: another run's record is written where it starts.
+      if (state === null || !(await isWorkflowType(state.type))) return;
+      const id = bureauNameOf(state.type);
+      const { origin, scheduleId, scheduleManual } = await startOfRun(engine, state);
+      const parentRunId = origin?.kind === 'agent-run' ? origin.runId : state.parentWorkflowId;
+      if (parentRunId !== undefined) await recordContributors(parentRunId, ancestors + 1);
+      await contributors.complete(
+        runId,
+        async () => {
+          // A person who ran a schedule by hand is not recorded, nor is the editor of a schedule
+          // that is not the file's own.
+          if (
+            scheduleId !== null &&
+            (scheduleManual === true || parseWorkflowScheduleId(scheduleId)?.identifier !== id)
+          ) {
+            return undefined;
+          }
+          return contributors.editorContribution(
+            await editorsOfRevision(id, state.versionTuple.workflowVersion),
+            runId,
+          );
+        },
+        // A run Bureau started has its pending record already; these have no start of Bureau's.
+        {
+          instance: state.createdAt,
+          createIfAbsent: scheduleId !== null || state.parentWorkflowId !== undefined,
+          parentRunId,
+        },
+      );
+    } catch (error) {
+      options.diagnose(`Could not record who shaped workflow instance "${runId}".`, error);
+    }
+  }
+
+  /**
+   * COR-3422 — starts an instance under an id chosen here, with `starter` recorded under it first,
+   * so it is never without its starter's record once it can act.
+   */
+  async function startRecorded(
+    type: string,
+    trigger: unknown,
+    startOptions: Parameters<typeof engine.start>[2],
+    starter: () => Promise<Contribution>,
+    // Recording is awaited after the caller's own check, so it is made again right before the
+    // engine is told to start: it throws what the caller's check would.
+    stillStartable: () => void,
+  ): ReturnType<typeof engine.start> {
+    const contributors = options.contributors;
+    if (contributors === undefined) return engine.start(type, trigger, startOptions);
+    const key = startOptions?.idempotencyKey;
+    if (key !== undefined) {
+      return startUnderKey(type, trigger, startOptions, key, starter, stillStartable);
+    }
+    // Once for each start: a host's generator may answer an identifier another instance holds.
+    const runId =
+      options.generateWorkflowId?.() ?? options.runtime.identifiers.next('workflow-run');
+    const held = await lookUp(() => engine.get(runId));
+    // That instance's record is its own, and the engine refuses this start.
+    if (held !== null && held !== undefined) {
+      stillStartable();
+      return engine.start(type, trigger, { ...startOptions, id: runId });
+    }
+    // With the engine unread, a record under this id may be anyone's: not fully known.
+    const made = await contributors.beginPending(
+      runId,
+      held === undefined ? undefined : await starter(),
+    );
+    let handle: Awaited<ReturnType<typeof engine.start>>;
+    try {
+      stillStartable();
+      handle = await engine.start(type, trigger, { ...startOptions, id: runId });
+    } catch (error) {
+      if (made) await contributors.forget(runId);
+      throw error;
+    }
+    await recordContributors(runId);
+    return handle;
+  }
+
+  /**
+   * COR-3422 — a read of the engine made only for the record, which never stops a start: one that
+   * fails answers `undefined`, and the instance then reads as not fully known.
+   */
+  async function lookUp<Value>(read: () => Promise<Value>): Promise<Value | undefined> {
+    try {
+      return await read();
+    } catch (error) {
+      options.diagnose(
+        'Could not read the engine to record who shaped a workflow instance.',
+        error,
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * COR-3422 — {@link startRecorded} for a start under an idempotency key, which the engine gives
+   * its own id: `starter` is recorded once the engine answers, and only on an instance this start
+   * may have created. One an earlier start created keeps the record it has, or has none. Nothing
+   * waits for that record: a step or child of the instance launched before it is stored is not
+   * known.
+   */
+  async function startUnderKey(
+    type: string,
+    trigger: unknown,
+    startOptions: Parameters<typeof engine.start>[2],
+    key: string,
+    starter: () => Promise<Contribution>,
+    stillStartable: () => void,
+  ): ReturnType<typeof engine.start> {
+    const people = await starter();
+    const earlier = await lookUp(() => engine.getByIdempotencyKey(key));
+    stillStartable();
+    const handle = await engine.start(type, trigger, startOptions);
+    // Not known to have made it: nothing is recorded, and it reads as not fully known.
+    if (earlier !== null) return handle;
+    const state = await lookUp(() => engine.get(handle.id));
+    if (state !== null && state !== undefined) {
+      await options.contributors?.beginPending(handle.id, people, state.createdAt);
+    }
+    await recordContributors(handle.id);
+    return handle;
+  }
+
+  /** The people the start of a run by `principal` names, for {@link startRecorded}. */
+  const startedBy = (principal: string | undefined) => async (): Promise<Contribution> =>
+    options.contributors === undefined
+      ? undefined
+      : options.contributors.starterContribution(principal, '');
+
   async function writeAttributed(
     type: WorkflowAuditType,
     context: WorkflowWriteContext | undefined,
@@ -2908,6 +3114,26 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     }
   }
 
+  /** COR-3422 — adds who signals instance `id` to it. Never rejects. */
+  async function recordSender(id: string, sender: string | undefined): Promise<void> {
+    const contributors = options.contributors;
+    if (contributors === undefined) return;
+    // Its own record may still be being made.
+    await recordContributors(id);
+    await contributors.join(id, contributors.changeContribution(sender, id));
+  }
+
+  /** How many waits on signal `name` instance `id` has begun, or `undefined` when unread. */
+  async function waitsBegun(id: string, name: string): Promise<number | undefined> {
+    const events = await lookUp(() => engine.getEvents(id));
+    if (events === undefined) return undefined;
+    const begun = events.filter(
+      (event) => event.type === 'file-workflow:signal-waiting' && event.data['signal'] === name,
+    ).length;
+    // It is asked about an instance that waits, whose first wait may not be among its events yet.
+    return Math.max(1, begun);
+  }
+
   /**
    * Deliver `payload` to every running instance of a workflow file that waits at `name`, and return
    * the instances it reached. The state is read again right before each delivery, so an instance
@@ -2920,6 +3146,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     name: string,
     payload: unknown,
     signalId: string | undefined,
+    sender: string | undefined,
     maySignalRun?: (runId: string) => Promise<boolean>,
   ): Promise<string[]> {
     const delivered: string[] = [];
@@ -2932,6 +3159,17 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         for (const id of await runningInstances(type)) {
           if (maySignalRun !== undefined && !(await maySignalRun(id))) continue;
           if (!(await waitsAt(id))) continue;
+          // COR-3422: the sender is on the instance's record before the payload reaches it. The
+          // write takes a while, so an instance that moved on to another wait is left alone, and a
+          // sender recorded for a signal it never got is the safe side. A count that could not be
+          // read says nothing, so it never holds back a signal.
+          if (options.contributors !== undefined) {
+            const before = await waitsBegun(id, name);
+            await recordSender(id, sender);
+            const after = await waitsBegun(id, name);
+            if (before !== undefined && after !== undefined && after !== before) continue;
+            if (maySignalRun !== undefined && !(await maySignalRun(id))) continue;
+          }
           // Read again, right before the delivery: the listing and the first read can be stale.
           if (!(await waitsAt(id))) continue;
           await engine.signal(id, name, payload, signalId === undefined ? undefined : { signalId });
@@ -2991,6 +3229,12 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       }),
     );
   }
+
+  /** COR-3422 — the starts a hook made, keyed by their own options. */
+  const hookStarts = new WeakMap<
+    WorkflowStartOptions,
+    { readonly editor: StoredDefinitionEditor | undefined }
+  >();
 
   const workflows: BureauWorkflows = {
     owner,
@@ -3620,19 +3864,33 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       const signalId = signalOptions?.signalId;
       const signalOwner = signalOptions?.owner;
       const maySignalRun = signalOptions?.maySignalRun;
+      // COR-3422 — who sends it, and what it starts names, from one copy made before the first
+      // await: the caller owns the origin and may reuse it.
+      const givenOrigin = structuredClone(signalOptions?.origin);
+      const fromRun = givenOrigin?.kind === 'agent-run' ? givenOrigin : undefined;
+      const sender =
+        fromRun === undefined
+          ? (signalOptions?.sender ?? signalOwner)
+          : `agent-run:${fromRun.runId}`;
       validateSignal(name, payload, signalId);
       const payloadSnapshot: unknown = structuredClone(payload ?? null);
       await triggerAuthority(signalOwner);
-      const delivered = await deliverSignal(name, payloadSnapshot, signalId, async (runId) => {
-        if (maySignalRun !== undefined && !(await maySignalRun(runId))) return false;
-        if (options.workspace === undefined) return true;
-        const run = await engine.get(runId);
-        const binding = workflowScheduleBinding(run?.input);
-        return (
-          (await validateRunWorkspaceAuthority(options.workspace, binding.workspaceAuthority)) !==
-          undefined
-        );
-      });
+      const delivered = await deliverSignal(
+        name,
+        payloadSnapshot,
+        signalId,
+        sender,
+        async (runId) => {
+          if (maySignalRun !== undefined && !(await maySignalRun(runId))) return false;
+          if (options.workspace === undefined) return true;
+          const run = await engine.get(runId);
+          const binding = workflowScheduleBinding(run?.input);
+          return (
+            (await validateRunWorkspaceAuthority(options.workspace, binding.workspaceAuthority)) !==
+            undefined
+          );
+        },
+      );
       if (applyPending) queueApply();
       await settled();
       if (applyFailure !== undefined) {
@@ -3644,9 +3902,10 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
         );
       }
       const origin: TaskOrigin | undefined =
-        signalOwner === undefined
+        givenOrigin ??
+        (signalOwner === undefined
           ? undefined
-          : { kind: 'person', principal: signalOwner, surface: 'api' };
+          : { kind: 'person', principal: signalOwner, surface: 'api' });
       const trigger = {
         ...(await triggerAuthority(signalOwner)),
         kind: 'signal',
@@ -3673,19 +3932,31 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
           rejected.push({ id: file.id, issues });
           continue;
         }
-        const handle = await engine.start(
-          weftNameOf(file.id),
-          trigger,
-          origin === undefined ? undefined : { tags: [taskOriginTag(origin)] },
-        );
-        startedIds.push(handle.id);
+        try {
+          const handle = await startRecorded(
+            weftNameOf(file.id),
+            trigger,
+            origin === undefined ? undefined : { tags: [taskOriginTag(origin)] },
+            // A calling run's people come through the instance's origin, and no starter.
+            startedBy(fromRun === undefined ? sender : undefined),
+            () => workflows.assertStartable(file.id),
+          );
+          startedIds.push(handle.id);
+        } catch (error) {
+          // Paused or removed while its start was being recorded: skipped, as it is above.
+          if (catalog.find(file.id)?.paused !== false) continue;
+          throw error;
+        }
       }
       return { started: startedIds, delivered, rejected };
     },
 
     async start(id, startOptions) {
+      // COR-3422 — a hook's start, whose instance records the hook's editor and no starter.
+      const hook = hookStarts.get(startOptions);
       // The caller owns `startOptions` and its input: snapshot them before the first await.
       const { owner: starter, surface, idempotencyKey } = startOptions;
+      const givenOrigin = structuredClone(startOptions.origin);
       const extraTags = [...(startOptions.tags ?? [])];
       const requested = startOptions.input ?? null;
       if (!z.json().safeParse(requested).success) {
@@ -3712,17 +3983,30 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
             ? []
             : inputSchemaIssues(file!.inputSchema, input);
       if (issues.length > 0) throw new WorkflowInputInvalidError(id, issues);
-      const origin: TaskOrigin = startOptions.origin ?? {
+      const origin: TaskOrigin = givenOrigin ?? {
         kind: 'person',
         principal: starter,
         surface: surface ?? 'api',
       };
       const trigger = { kind: 'manual', input, origin, ...(await triggerAuthority(starter)) };
       assertSendable('input', trigger);
-      const handle = await engine.start(weftNameOf(id), trigger, {
-        tags: [taskOriginTag(origin), ...extraTags],
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-      });
+      // An agent run's start takes that run's people, from the instance's origin, and no starter.
+      const handle = await startRecorded(
+        weftNameOf(id),
+        trigger,
+        {
+          tags: [taskOriginTag(origin), ...extraTags],
+          ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        },
+        hook === undefined
+          ? startedBy(origin.kind === 'agent-run' ? undefined : starter)
+          : async () =>
+              options.contributors?.editorContribution(
+                hook.editor === undefined ? undefined : [hook.editor],
+                '',
+              ),
+        () => workflows.assertStartable(id),
+      );
       if (options.audit !== undefined && origin.kind === 'agent-run') {
         try {
           await options.audit({
@@ -3812,6 +4096,14 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
   return {
     workflows,
     start,
+    recordContributors: (runId) => recordContributors(runId),
+    startFromHook(id, startOptions, storedEditor) {
+      // A copy, so the entry is this start's alone.
+      const own = { ...startOptions };
+      // Read before the first await: the delivery record is the caller's.
+      hookStarts.set(own, { editor: readStoredEditor(storedEditor) });
+      return workflows.start(id, own);
+    },
 
     isWorkflowType,
     isRegisteredType: (type) =>

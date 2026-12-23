@@ -9,6 +9,11 @@ import { z } from 'zod';
 import { catalog } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { importCinderComponentsByPath } from './cinder-component-imports.ts';
+import {
+  isInternalPackage,
+  openReleaseRange,
+  publishedInternalDependency,
+} from './release-ranges.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -65,9 +70,10 @@ const library = z
   ])
   .parse(values.package);
 const version = versionSchema.parse(values.version);
+// The published version each of our packages was built against; `dependencyVersion` turns it into
+// the range the release names.
 const publicWorkspaceVersions = new Map<string, string>();
-// Storage identity is shared across published packages, so its dependents take the published
-// version exactly and never inline it.
+// Storage identity is shared across published packages, so its dependents never inline it.
 if (
   library === 'credentials' ||
   library === 'mcp' ||
@@ -81,14 +87,12 @@ if (
   );
 }
 // Bungalow hands Hoard's object operations and presigners to its callers, so one copy of Hoard's
-// types is shared: Bungalow takes the published Hoard exactly and never inlines it.
+// types is shared: Bungalow depends on the published Hoard and never inlines it.
 if (library === 'bungalow') {
   publicWorkspaceVersions.set('@lostgradient/hoard', versionSchema.parse(values['hoard-version']));
 }
-// Backchannel, its bindings and its MCP mount form one chain: each takes the published version of
-// the package beneath it exactly, and never inlines it.
-// MCP's optional Storage Postgres peer is exact too: a different Storage Postgres release may pin
-// another Storage, which would install a second copy.
+// Backchannel, its bindings and its MCP mount form one chain, and none inlines the package beneath
+// it.
 if (library === 'mcp') {
   publicWorkspaceVersions.set(
     '@lostgradient/storage-postgres',
@@ -101,8 +105,8 @@ if (library === 'backchannel' || library === 'api-key-settings') {
     versionSchema.parse(values['credentials-version']),
   );
 }
-// The settings packages take the published Backchannel and its Svelte bindings exactly, and name
-// the published Cinder release as the floor of their optional Cinder peer range.
+// The settings packages depend on the published Backchannel and its Svelte bindings, and name
+// Cinder as an optional peer.
 if (library === 'api-key-settings' || library === 'connected-apps') {
   publicWorkspaceVersions.set(
     '@lostgradient/backchannel',
@@ -114,7 +118,7 @@ if (library === 'api-key-settings' || library === 'connected-apps') {
   );
   publicWorkspaceVersions.set(
     '@lostgradient/cinder',
-    '^' + versionSchema.parse(values['cinder-version']),
+    versionSchema.parse(values['cinder-version']),
   );
 }
 if (library === 'backchannel-svelte' || library === 'backchannel-mcp' || library === 'bureau-sdk') {
@@ -312,7 +316,11 @@ function rewriteModules(code: string, source: string): string {
     const resolved = specifier.startsWith('.')
       ? Bun.resolveSync(specifier, dirname(source))
       : privateEntries.get(specifier);
-    if (resolved !== undefined) {
+    if (library === 'backchannel' && resolved?.endsWith('.json')) {
+      // A fixture ships as itself, at its workspace path, from the copy list below.
+      const path = relative(dirname(releasePath(source)), relative(workspace, resolved));
+      target = path.startsWith('../') ? path : './' + path;
+    } else if (resolved !== undefined) {
       pending.add(resolved);
       // A Svelte component ships as itself; every other module ships as JavaScript.
       const path =
@@ -342,13 +350,29 @@ function rewriteModules(code: string, source: string): string {
 
 function dependencyVersion(name: string): string {
   const publishedVersion = publicWorkspaceVersions.get(name);
-  if (publishedVersion !== undefined) return publishedVersion;
+  if (publishedVersion !== undefined) return internalDependency(name, publishedVersion).range;
   const declared = declaredDependencies.get(name);
   const resolved = declared === 'catalog:' ? catalogVersions.get(name) : declared;
   if (!resolved || resolved.startsWith('workspace:')) {
     throw new Error(`No public dependency version for ${name}`);
   }
-  return resolved;
+  // A package of ours released from another repository is pinned exactly in the catalog.
+  return isInternalPackage(name) && /^\d/.test(resolved) ? openReleaseRange(resolved) : resolved;
+}
+
+function internalDependency(name: string, builtVersion: string) {
+  return publishedInternalDependency({
+    packageName,
+    version,
+    dependency: name,
+    dependencyVersion: builtVersion,
+  });
+}
+
+/** Whether a release names this package as an exact peer of its lockstep family. */
+function isLockstepPeer(name: string): boolean {
+  const publishedVersion = publicWorkspaceVersions.get(name);
+  return publishedVersion !== undefined && internalDependency(name, publishedVersion).peer;
 }
 
 /**
@@ -503,6 +527,7 @@ if (library === 'velveteen') {
       '@opentelemetry/api',
       optionalPeer,
       ...Object.keys(manifestPeers),
+      ...[...externalDependencies].filter(isLockstepPeer),
     ]);
     const optionalPeerNames = new Set([optionalPeer, ...manifestOptionalPeers]);
     const dependencies = Object.fromEntries(
@@ -601,6 +626,8 @@ if (library === 'velveteen') {
         'semantic-event-outcomes-v1.json',
         'semantic-events-v2.json',
         'worker-pairing-v1.json',
+        'budget-transition-vectors-v1.json',
+        'accounting-extension-vectors-v1.json',
       ]) {
         await copyFile(join(workspace, fixtures, name), join(stage, fixtures, name));
       }

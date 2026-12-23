@@ -2,11 +2,16 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 
 import type { Runner } from './chef/process-runner.ts';
-import { prepareReleaseCheck, verifyReleaseCheck } from './chef/release-check.ts';
+import {
+  prepareReleaseCheck,
+  selectReleaseSource,
+  verifyReleaseCheck,
+} from './chef/release-check.ts';
 
 const job = z.object({
   if: z.string().optional(),
   needs: z.union([z.string(), z.array(z.string())]).optional(),
+  env: z.record(z.string(), z.string()).optional(),
   outputs: z.record(z.string(), z.string()).optional(),
   permissions: z.record(z.string(), z.string()).optional(),
   steps: z.array(
@@ -25,6 +30,7 @@ const job = z.object({
 const { jobs } = z
   .object({
     jobs: z.object({
+      source: job,
       'release-check': z.object({
         if: z.string(),
         uses: z.string(),
@@ -58,7 +64,7 @@ test('publishes the original artifact only after isolated consumer tests pass', 
     expect(testPackage.steps.some((step) => step.run?.includes(script))).toBe(true);
   }
 
-  expect(testPackage.needs).toBe('package');
+  expect(testPackage.needs).toEqual(['source', 'package']);
   expect(testPackage.permissions?.['id-token']).toBeUndefined();
   expect(jobs.publish.needs).toEqual(expect.arrayContaining(['package', 'test-package']));
 
@@ -176,7 +182,7 @@ const releaseWorkflow = Bun.YAML.parse(
 ) as { on: Record<string, unknown>; jobs: Record<string, unknown> };
 const serial = job.parse(releaseWorkflow.jobs['release-check']);
 
-test('one protected dispatch pins the serial check and every package checkout to its SHA', () => {
+test('the protected workflow checks the selected source with trusted dispatch scripts', () => {
   const check = jobs['release-check'];
   expect(check.if).toBe(
     "${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}",
@@ -184,7 +190,10 @@ test('one protected dispatch pins the serial check and every package checkout to
   expect(jobs.publish.if).toBe(check.if);
   expect(jobs.publish.needs).toContain('release-check');
   expect(check.uses).toBe('./.github/workflows/release-check.yml');
-  expect(check.with).toEqual({ 'reuse-existing': true });
+  expect(check.with).toEqual({
+    'reuse-existing': true,
+    'source-sha': '${{ needs.source.outputs.sha }}',
+  });
   expect(check.permissions['id-token']).toBeUndefined();
   expect(Object.keys(releaseWorkflow.on)).toContain('workflow_dispatch');
   expect(releaseWorkflow.on['workflow_call']).toMatchObject({
@@ -196,14 +205,7 @@ test('one protected dispatch pins the serial check and every package checkout to
   const run = serial.steps.find((step) => step.id === 'check');
   expect(run?.['continue-on-error']).toBeUndefined();
   expect(run?.run).toContain('bun run release:check\n');
-  for (const consumer of [
-    resolve,
-    serial,
-    jobs.package,
-    jobs['test-package'],
-    jobs.publish,
-    jobs.verify,
-  ]) {
+  for (const consumer of [resolve, serial, jobs.publish]) {
     const checkout = consumer.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
     expect(checkout?.with?.['ref']).toBe('${{ github.sha }}');
   }
@@ -214,7 +216,7 @@ test('the publish job requires release evidence for its own commit before npm ca
   const publish = steps.findIndex((step) => step.run?.includes('npm publish '));
   expect(publish).toBeGreaterThan(2);
   expect(steps[publish - 3]?.run).toBe(
-    'bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"',
+    'bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"',
   );
   expect(steps[publish - 3]?.if).toBeUndefined();
   expect(steps[publish - 3]?.env?.['INLINE_RELEASE_SHA']).toBe(
@@ -229,6 +231,7 @@ const success = {
   id: 24,
   path: '.github/workflows/release-check.yml',
   head_sha: source,
+  head_branch: 'main',
   event: 'workflow_dispatch',
   status: 'completed',
   conclusion: 'success',
@@ -239,7 +242,7 @@ function github(runs: unknown[], current: unknown = success): Runner {
     const path = command[2];
     const listing =
       path ===
-      `repos/owner/project/actions/workflows/release-check.yml/runs?head_sha=${source}&event=workflow_dispatch&per_page=1`;
+      `repos/owner/project/actions/workflows/release-check.yml/runs?branch=main&head_sha=${source}&event=workflow_dispatch&per_page=1`;
     if (!listing && path !== 'repos/owner/project/actions/runs/24')
       throw new Error('Unexpected request');
     return {
@@ -324,6 +327,7 @@ test('a newer failed attempt or an unreadable listing cannot be hidden by inline
 
 test.each([
   { head_sha: 'b'.repeat(40) },
+  { head_branch: 'feature' },
   { path: '.github/workflows/main.yml' },
   { event: 'push' },
   { status: 'queued', conclusion: null },
@@ -339,4 +343,66 @@ test.each([
   expect(() => verifyReleaseCheck('owner/project', source, github([success], invalid))).toThrow(
     'Release check',
   );
+});
+
+const head = 'c'.repeat(40);
+const previous = 'b'.repeat(40);
+function history(runs: (typeof success)[]): Runner {
+  return (command) => {
+    if (command[0] === 'git') {
+      expect(command).toEqual(['git', 'rev-list', '--first-parent', head]);
+      return { code: 0, stdout: [head, previous, source].join('\n'), stderr: '' };
+    }
+    if (command[2]?.includes('branch=main&event=workflow_dispatch&per_page=100&page=1')) {
+      return {
+        code: 0,
+        stdout: JSON.stringify({ total_count: runs.length, workflow_runs: runs }),
+        stderr: '',
+      };
+    }
+    const path = command[2] ?? '';
+    const latest = runs.find((run) => path.includes('head_sha=' + run.head_sha));
+    if (latest) return { code: 0, stdout: JSON.stringify({ workflow_runs: [latest] }), stderr: '' };
+    const current = runs.find((run) => path.endsWith('/runs/' + run.id));
+    if (!current) throw new Error('Unexpected request');
+    return { code: 0, stdout: JSON.stringify(current), stderr: '' };
+  };
+}
+
+test('chooses the newest checked first-parent commit and ignores invalidated successes', () => {
+  const runner = history([
+    { ...success, id: 29, head_sha: head, status: 'in_progress', conclusion: '' },
+    { ...success, id: 28, head_sha: previous, conclusion: 'failure' },
+    { ...success, id: 27, head_sha: previous },
+    { ...success, id: 26, head_sha: 'd'.repeat(40) },
+    success,
+  ]);
+  expect(selectReleaseSource('owner/project', head, '', runner)).toBe(source);
+  expect(selectReleaseSource('owner/project', head, source, runner)).toBe(source);
+  expect(() => selectReleaseSource('owner/project', head, 'd'.repeat(40), runner)).toThrow('main');
+  expect(() => selectReleaseSource('owner/project', head, previous, runner)).toThrow('failure');
+  expect(() => selectReleaseSource('owner/project', head, '', history([]))).toThrow('green');
+});
+
+test('a later dispatch on an older commit cannot displace a newer green commit', () => {
+  const runner = history([success, { ...success, id: 20, head_sha: previous }]);
+  expect(selectReleaseSource('owner/project', head, '', runner)).toBe(previous);
+});
+
+test('the same selected revision supplies packing, consumer testing and registry verification', () => {
+  const selected = '${{ needs.source.outputs.sha }}';
+  expect(jobs.source.outputs?.['sha']).toBe('${{ steps.select.outputs.sha }}');
+  expect(jobs.source.permissions).toEqual({ contents: 'read', actions: 'read' });
+  for (const stage of [jobs.package, jobs['test-package'], jobs.verify]) {
+    expect(stage.needs).toContain('source');
+    expect(
+      stage.steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.['ref'],
+    ).toBe(selected);
+  }
+  expect(jobs.publish.needs).toContain('source');
+  expect(jobs.publish.env?.['RELEASE_SOURCE']).toBe(selected);
+  expect(jobs.package.env?.['RELEASE_SOURCE']).toBe(selected);
+  expect(
+    jobs.publish.steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.['ref'],
+  ).toBe('${{ github.sha }}');
 });

@@ -1772,6 +1772,8 @@ export const workflowsSignalOperation = defineOperation<
     try {
       const result = await workflows.signal(input.name, input.payload ?? null, {
         signalId: input.signalId,
+        // COR-3422: recorded on what the signal reaches, and no instance's owner.
+        sender: principal.method === 'unauthenticated' ? undefined : ownerOfPrincipal(principal),
         ...(principal.method === 'unauthenticated' || principal.workspace === undefined
           ? {}
           : {

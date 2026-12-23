@@ -28,6 +28,7 @@ on:
           - storage-cloudflare
           - credentials
           - cryptography
+          - model-connections
           - workerd-testing
           - agent-fixtures
           - backchannel
@@ -46,7 +47,7 @@ on:
         description: Published Markdown dependency version for Cinder, Editor, and Chat.
         type: string
       cinder-version:
-        description: Published Cinder version for Editor and Chat, and the floor of the caret range API Key Settings and Connected Apps name as their Cinder peer.
+        description: Published Cinder version Editor, Chat, API Key Settings and Connected Apps are built against, and the oldest their Cinder peer range accepts.
         type: string
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.
@@ -64,13 +65,13 @@ on:
         description: Published Storage dependency version for Storage Postgres, Storage D1, Storage Cloudflare, Credentials, and MCP (and for a Backchannel MCP dry run).
         type: string
       storage-postgres-version:
-        description: Published Storage Postgres version that MCP names as its exact optional peer (and for a Backchannel MCP dry run).
+        description: Published Storage Postgres version that MCP names as the floor of its optional peer (and for a Backchannel MCP dry run).
         type: string
       credentials-version:
         description: Published Credentials dependency version for Backchannel and API Key Settings (and for a Backchannel Svelte or Backchannel MCP dry run).
         type: string
       backchannel-version:
-        description: Published Backchannel dependency version for Backchannel Svelte, Backchannel MCP, Bureau SDK, API Key Settings, and Connected Apps.
+        description: Published Backchannel dependency version for Backchannel Svelte and Backchannel MCP (equal to their version), Bureau SDK, API Key Settings, and Connected Apps.
         type: string
       backchannel-svelte-version:
         description: Published Backchannel Svelte dependency version for API Key Settings and Connected Apps.
@@ -82,10 +83,13 @@ on:
         description: Published Hoard dependency version for Bungalow (a dry run packs this version of Hoard).
         type: string
       operative-version:
-        description: Published Operative version for Operative provider packages.
+        description: Published Operative version for Operative provider packages, equal to their version.
         type: string
       operative-openai-version:
-        description: Published Operative OpenAI version for Operative OpenRouter.
+        description: Published Operative OpenAI version for Operative OpenRouter, equal to its version.
+        type: string
+      source-sha:
+        description: Full green main SHA or "dispatch" to validate the current tip. Publication defaults to the last green main commit. Dry runs default to the dispatched ref.
         type: string
       publish:
         description: Publish the tested tarball from protected main.
@@ -104,7 +108,45 @@ env:
   VERSION: ${{ inputs.version }}
 
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.select.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ inputs.publish || inputs.source-sha != '' }}
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: ${{ inputs.publish || inputs.source-sha != '' }}
+        with:
+          bun-version-file: package.json
+      - name: Pin the package source
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.source-sha }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          source="$GITHUB_SHA"
+          if [[ "$PUBLISH" == true || -n "$REQUESTED" ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$GITHUB_REF_PROTECTED" = true
+            if [[ "$REQUESTED" != dispatch ]]; then
+              source="$(bun scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA" --select "$REQUESTED")"
+            fi
+          fi
+          echo "sha=$source" >> "$GITHUB_OUTPUT"
+          echo "Package source $source. Workflow revision $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+
   package:
+    needs: source
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -112,6 +154,7 @@ jobs:
       tarball: ${{ steps.inputs.outputs.tarball }}
       artifact-id: ${{ steps.archive.outputs.artifact-id }}
     env:
+      RELEASE_SOURCE: ${{ needs.source.outputs.sha }}
       MARKDOWN_VERSION: ${{ inputs.markdown-version }}
       CINDER_VERSION: ${{ inputs.cinder-version }}
       CONVERSATIONALIST_VERSION: ${{ inputs.conversationalist-version }}
@@ -134,7 +177,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -232,7 +275,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -258,7 +301,7 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
@@ -284,7 +327,7 @@ jobs:
         run: |
           output="$RUNNER_TEMP/cinder-npm-package"
           bun scripts/package-release-manifest.ts "$output" "$NPM_NAME" "$VERSION" "$TARBALL" \
-            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_REPOSITORY" "$RELEASE_SOURCE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             "$(node --version)" "$(npm --version)"
           scan="$(mktemp -d "$RUNNER_TEMP/npm-release-scan.XXXXXX")"
           trap 'rm -rf "$scan"' EXIT
@@ -309,13 +352,13 @@ jobs:
 
   test-package:
     # Installed dependencies run on a separate runner from artifact creation and publication.
-    needs: package
+    needs: [source, package]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -351,7 +394,7 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/verify-agent-fixtures.ts "$tarball" "$ARMORER_VERSION"
               ;;
-            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
@@ -398,8 +441,8 @@ jobs:
             *) bun scripts/verify-cinder-release.ts "$PACKAGE" "$tarball" ;;
           esac
 
-  # The local workflow shares this dispatch's immutable SHA, including for npm provenance.
   release-check:
+    needs: source
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: read
@@ -407,9 +450,13 @@ jobs:
     uses: ./.github/workflows/release-check.yml
     with:
       reuse-existing: true
+      source-sha: ${{ needs.source.outputs.sha }}
     secrets: inherit
 
   visual-nightly-release-evidence:
+    needs: source
+    with:
+      source-sha: ${{ needs.source.outputs.sha }}
     name: Visual nightly release evidence
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
@@ -419,9 +466,11 @@ jobs:
 
   publish:
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
-    needs: [package, test-package, release-check, visual-nightly-release-evidence]
+    needs: [source, package, test-package, release-check, visual-nightly-release-evidence]
     runs-on: ubuntu-latest
     environment: cinder-npm-publish
+    env:
+      RELEASE_SOURCE: ${{ needs.source.outputs.sha }}
     timeout-minutes: 15
     permissions:
       id-token: write
@@ -456,11 +505,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INLINE_RELEASE_SHA: ${{ needs.release-check.outputs.checked-sha }}
-        run: bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+        run: bun nightly-gate/scripts/chef/release-check.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"
       - name: Recheck visual nightly release evidence
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+        run: bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$RELEASE_SOURCE"
       - name: Refuse to publish while the newest nightly is red
         env:
           GH_TOKEN: ${{ github.token }}
@@ -475,7 +524,7 @@ jobs:
           actual_integrity="sha512-$(openssl dgst -sha512 -binary "$TARBALL" | openssl base64 -A)"
           test "$local_integrity" = "$actual_integrity"
           if [[ "$PACKAGE" == cinder || "$PACKAGE" == armorer ]]; then
-            jq -e --arg repository "$GITHUB_REPOSITORY" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            jq -e --arg repository "$GITHUB_REPOSITORY" --arg commit "$RELEASE_SOURCE" --arg run "$GITHUB_RUN_ID" \
               --arg name "$NPM_NAME" --arg version "$VERSION" --arg filename "$TARBALL" --arg integrity "$actual_integrity" \
               '.source.repository == $repository and .source.commit == $commit and .source.run == $run
                and .package.name == $name and .package.version == $version
@@ -488,7 +537,7 @@ jobs:
           npm publish "$TARBALL" --ignore-scripts --provenance --access public --tag "$tag"
 
   verify:
-    needs: [package, publish]
+    needs: [source, package, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -496,7 +545,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
           sparse-checkout: |
             /scripts/registry-smoke-specifier.ts
