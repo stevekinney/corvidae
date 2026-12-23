@@ -294,7 +294,20 @@ test('the schedule detail uses the content width at 1920 pixels and keeps its 12
   }
 });
 
-test('Inbox triage is paused and its workflow is paused too, with the link that resumes the workflow', async ({
+test('the runs keep half the page beside the details at 200% text', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await openSchedule(page, 'Daily summary');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const clipped = await page
+    .locator('.ib-schedule__main .cinder-stacked-list-item__band-toggle')
+    .evaluateAll((bands) => bands.map((band) => band.scrollWidth - band.clientWidth));
+  expect(clipped.length).toBeGreaterThan(0);
+  expect(Math.max(...clipped)).toBeLessThanOrEqual(1);
+});
+
+test('Inbox triage is paused and its workflow is paused too,with the link that resumes the workflow', async ({
   page,
   checkA11y,
 }) => {

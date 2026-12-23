@@ -152,9 +152,10 @@
   min-width: 0;
 }
 
+/* The details never take more than half: 22rem doubles with the reader's text and left the runs 40px. */
 @media (min-width: 64rem) {
   .ib-schedule__layout {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) min(22rem, 50%);
     align-items: start;
   }
 }
