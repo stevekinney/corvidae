@@ -22,6 +22,7 @@ import {
 } from '@lostgradient/cinder';
 import { getNextCronOccurrence } from '@lostgradient/weft/client';
 
+import { storableInterval } from '../storable-schedule.ts';
 import { zoneLabel } from './clock.ts';
 
 const MINUTE_MS = 60_000;
@@ -53,8 +54,7 @@ function nextCronFires(
 }
 
 function nextIntervalFires(
-  every: number,
-  unit: ScheduleIntervalUnit,
+  { count: every, unit }: { readonly count: number; readonly unit: ScheduleIntervalUnit },
   count: number,
   from: Date,
 ): readonly Date[] {
@@ -129,7 +129,7 @@ export function computeNextFires(
   const dates =
     'cron' in value
       ? nextCronFires(value.cron, value.timeZone, count, from)
-      : nextIntervalFires(value.every.count, value.every.unit, count, from);
+      : nextIntervalFires(storableInterval(value), count, from);
 
   const timeZone = 'cron' in value ? (options.previewTimeZone ?? value.timeZone) : value.timeZone;
   const formatter = fireLabelFormatter(timeZone, options.zone === true && 'cron' in value);

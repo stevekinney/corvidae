@@ -15,6 +15,7 @@ import { Conversation, isConversation } from 'conversationalist';
 import { createAdmissionTracker } from './admission-tracker';
 import { snapshotPayload } from './agent-input';
 import { createClosedAcknowledgement } from './closed-acknowledgement';
+import { runConversationEnvironment } from './display-clock';
 import type { DurableActiveRunContext } from './durable/active-run-adapter';
 import { createDurableActiveRun } from './durable/active-run-create';
 import { wireChildWaitLiveness } from './durable/active-run-event-surface';
@@ -287,7 +288,10 @@ export function createActiveRun(
       // forwards into the Conversation's own environment seam, so its id and
       // timestamps are minted through the same runtime the rest of the run
       // reads from.
-      new Conversation(structuredClone(options.conversation), { runtime });
+      new Conversation(
+        structuredClone(options.conversation),
+        runConversationEnvironment({ runtime, displayClock: options.displayClock }),
+      );
 
   // AB-88's Amendment 1, rebound by AB-252 (per AB-214's coordinator-ruling
   // promise) onto `RuntimeServices.identifiers`: mint a process-local id for

@@ -31,6 +31,7 @@
   "dependencies": {
     "@lostgradient/chip": "workspace:*",
     "@lostgradient/combobox": "workspace:*",
+    "@lostgradient/date-picker": "workspace:*",
     "@lostgradient/form-field": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lostgradient/input": "workspace:*",
@@ -42,6 +43,8 @@
     "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@testing-library/svelte": "catalog:",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",

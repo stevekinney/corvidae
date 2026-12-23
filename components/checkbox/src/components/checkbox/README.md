@@ -18,7 +18,7 @@ Three callbacks can observe a toggle, and they fire in this order with different
 
 ### Hit area
 
-The box is drawn 18px, but the row around it is the hit area: at least 24px square, and at least 44px square under a coarse pointer (`any-pointer: coarse`), the targets of WCAG 2.5.8 and 2.5.5. The padding that makes it is taken back with negative margins, so the row takes exactly the box in layout and a list of checkboxes keeps its rhythm. A press on the padding is forwarded to the input, and the input stays the one keyboard and assistive-technology target.
+The box is drawn 18px, but the row around it is the hit area: at least 24px square, and at least 44px square under a coarse pointer (`any-pointer: coarse`), the targets of WCAG 2.5.8 and 2.5.5. With a mouse, negative margins take the extra padding back, so the row takes exactly the box in layout and a list of checkboxes keeps its rhythm. Under a coarse pointer, a labelled checkbox keeps the full 44px height in layout, so a tap near its edge never reaches the control above or below. A checkbox with no label of its own stays compact, so whatever holds it must leave room for the target. `CheckboxGroup` does this for its items. A press on the padding is forwarded to the input, and the input stays the one keyboard and assistive-technology target.
 
 ### Alignment with the label
 

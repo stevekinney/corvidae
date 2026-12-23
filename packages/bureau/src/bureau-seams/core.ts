@@ -50,10 +50,12 @@ import type { ChildTopology } from '../child-topology';
 import type {
   CompletableEventTarget,
   HookRegistry,
+  RuntimeClock,
   RuntimeServices,
   RuntimeTimeoutHandle,
 } from '@lostgradient/lifecycle';
 import type { CreatedHooks } from '../hooks/create-hooks';
+import type { SavedAsks } from '../display-clock';
 import type { DurableEventHistory, DurableEventProducer } from '../durable-event-history';
 import type { FileAgentRuntime } from '../agent-file-runtime';
 import type { FireReviewFollower } from '../fire-review-follower';
@@ -279,6 +281,12 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly ownsStore: boolean;
   /** The clock, timers and identifiers every seam uses. */
   readonly runtimeServices: RuntimeServices;
+  /** The display clock the host gave, when it gave one (`BureauOptions.displayClock`). */
+  readonly displayClock: RuntimeClock | undefined;
+  /** The clock of the times a person reads: `displayClock`, else `runtimeServices.clock`. */
+  readonly shownClock: RuntimeClock;
+  /** When the approvals restored from a saved chat were asked, on the runtime's clock. */
+  readonly savedAsks: SavedAsks;
   /** When construction started, on `runtimeServices.clock`. */
   readonly constructedAtMilliseconds: number;
   /** The run store. */

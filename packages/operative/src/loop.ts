@@ -2,6 +2,7 @@ import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { AnyToolbox } from 'armorer';
 import { Conversation, isConversation } from 'conversationalist';
 
+import { runConversationEnvironment } from './display-clock';
 import { MaximumStepsExceededError } from './errors';
 import { RunErrorEvent } from './events';
 import { type GeneratedMediaAdmission, retainSeededInput } from './generated-media';
@@ -81,6 +82,7 @@ export function buildStepDeps(options: RunOptions): StepDeps {
     // built its own `RunOptions` without going through `createActiveRun` —
     // never a second resolution on the in-memory run path.
     runtime: options.runtime ?? createDefaultRuntimeServices(),
+    displayClock: options.displayClock,
     agentName: options.agentName,
     costEstimation: options.costEstimation,
     costBudget: options.costBudget,
@@ -178,9 +180,7 @@ async function executeLoopBody(
       // `options.runtime` exactly once (see `buildStepDeps`'s identical
       // fallback above) — this only re-derives a default for an
       // out-of-scope caller that built its own `RunOptions` directly.
-      new Conversation(options.conversation, {
-        runtime: options.runtime ?? createDefaultRuntimeServices(),
-      });
+      new Conversation(options.conversation, runConversationEnvironment(options));
 
   const deps = { ...buildStepDeps(options), hookTracker, onStepToolbox, admissionTracker };
   // AB-199 cross-run dedupe: a brand-new run seeds its dedupe cursor from

@@ -20,12 +20,14 @@
   import type {
     ScheduleBuilderProps,
     SchedulePolicyOption,
+    ScheduleCalendarUnit,
     ScheduleFire,
     ScheduleIntervalUnit,
     ScheduleRepeats,
     ScheduleValue,
   } from './schedule-builder.types.ts';
   import {
+    afterCompletionUnitsFor,
     availableTimeZones,
     browserTimeZone,
     cronFieldsValid,
@@ -36,6 +38,7 @@
     joinCron,
     orderTimeZones,
     splitCron,
+    startDateIsValid,
     timeZoneOptionLabel,
     valueFromDraft,
     type ScheduleDraft,
@@ -52,6 +55,10 @@
     computeNextFires,
     previewCount = 5,
     timeZones,
+    timeZoneVisible = true,
+    repeatsOptions,
+    afterCompletionUnits,
+    afterCompletionText,
     label = 'Schedule',
     variant = 'default',
     overlap,
@@ -90,10 +97,25 @@
     if ('every' in a && 'every' in b) {
       return a.every.count === b.every.count && a.every.unit === b.every.unit;
     }
+    if ('calendarInterval' in a && 'calendarInterval' in b) {
+      return (
+        a.calendarInterval.count === b.calendarInterval.count &&
+        a.calendarInterval.unit === b.calendarInterval.unit &&
+        a.calendarInterval.startDate === b.calendarInterval.startDate
+      );
+    }
+    if ('afterCompletion' in a && 'afterCompletion' in b) {
+      return (
+        a.afterCompletion.count === b.afterCompletion.count &&
+        a.afterCompletion.unit === b.afterCompletion.unit
+      );
+    }
     return false;
   }
 
-  const initialValue = untrack(() => value) ?? defaultScheduleValue();
+  const initialValue = untrack(
+    () => value ?? defaultScheduleValue(browserTimeZone(), repeatsOptions, afterCompletionUnits),
+  );
 
   const initialDraft = draftFromValue(initialValue);
   const initialCronFields = splitCron(initialDraft.cron);
@@ -126,7 +148,16 @@
   }
 
   const currentValue = $derived(valueFromDraft(draft, timeZone));
-  const currentValueIsValid = $derived(draft.repeats !== 'cron' || cronFieldsValid(cronFields));
+  const currentValueIsValid = $derived.by(() => {
+    if (draft.repeats === 'cron') return cronFieldsValid(cronFields);
+    if (draft.repeats === 'calendar-interval') return startDateIsValid(draft);
+    return true;
+  });
+  const invalidPreviewText = $derived(
+    draft.repeats === 'calendar-interval'
+      ? 'No preview until the start date is valid.'
+      : 'No preview until the cron expression is valid.',
+  );
 
   type PreviewResult =
     | { status: 'hidden' }
@@ -139,7 +170,8 @@
   );
 
   const previewResult = $derived.by((): PreviewResult => {
-    if (!computeNextFires) return { status: 'hidden' };
+    // Nothing is due after a completion that hasn't happened, so there are no runs to list.
+    if (!computeNextFires || draft.repeats === 'after-completion') return { status: 'hidden' };
     if (!currentValueIsValid) return { status: 'invalid' };
     try {
       return { status: 'ok', fires: computeNextFires(currentValue, resolvedPreviewCount) };
@@ -166,7 +198,13 @@
 
     // Undefined explicitly resets; defined equal values are controlled echoes.
     if (incoming !== undefined && scheduleValuesEqual(incoming, lastKnownValue)) return;
-    const next = incoming ?? defaultScheduleValue(browserTimeZone());
+    const next =
+      incoming ??
+      defaultScheduleValue(
+        browserTimeZone(),
+        untrack(() => repeatsOptions),
+        untrack(() => afterCompletionUnits),
+      );
     seedFrom(next);
     lastKnownValue = next;
   });
@@ -190,8 +228,13 @@
     // Custom days starts from the days the previous choice ran on, and Custom cron from the
     // expression it lowered to, so neither choice starts from nothing.
     const days = fixedDays[previous.repeats] ?? previous.days;
-    const cron = previous.repeats === 'interval' ? previous.cron : cronForDraft(previous);
-    draft = { ...previous, repeats: nextRepeats, days: [...days], cron };
+    const cron = cronForDraft(previous);
+    const units = afterCompletionUnitsFor(afterCompletionUnits);
+    const calendarUnit =
+      nextRepeats === 'after-completion' && !units.includes(previous.calendarUnit)
+        ? units[0]!
+        : previous.calendarUnit;
+    draft = { ...previous, repeats: nextRepeats, days: [...days], cron, calendarUnit };
     if (nextRepeats === 'cron') cronFields = splitCron(cron);
     emitChange();
   }
@@ -231,6 +274,22 @@
   function handleIntervalUnitChange(event: Event): void {
     const unit = (event.currentTarget as HTMLSelectElement).value as ScheduleIntervalUnit;
     draft = { ...draft, intervalUnit: unit };
+    emitChange();
+  }
+
+  function handleCalendarCountChange(next: number | null): void {
+    draft = { ...draft, calendarCount: toPositiveInteger(next) };
+    emitChange();
+  }
+
+  function handleCalendarUnitChange(event: Event): void {
+    const unit = (event.currentTarget as HTMLSelectElement).value as ScheduleCalendarUnit;
+    draft = { ...draft, calendarUnit: unit };
+    emitChange();
+  }
+
+  function handleStartDateChange(next: string | undefined): void {
+    draft = { ...draft, startDate: next ?? '' };
     emitChange();
   }
 
@@ -300,7 +359,7 @@
 
 {#snippet nextRuns()}
   {#if previewResult.status === 'invalid'}
-    <p class="cinder-schedule-builder__empty">No preview until the cron expression is valid.</p>
+    <p class="cinder-schedule-builder__empty">{invalidPreviewText}</p>
   {:else if previewResult.status !== 'hidden'}
     <div class="cinder-schedule-builder__preview">
       <span class="cinder-schedule-builder__section-label" id={`${baseId}-preview-label`}>
@@ -339,6 +398,13 @@
     {draft}
     {timeZone}
     {timeZoneOptions}
+    {timeZoneVisible}
+    requestedRepeats={repeatsOptions}
+    {afterCompletionUnits}
+    {afterCompletionText}
+    onCalendarCountChange={handleCalendarCountChange}
+    onCalendarUnitChange={handleCalendarUnitChange}
+    onStartDateChange={handleStartDateChange}
     onRepeatsChange={handleRepeatsChange}
     onTimeChange={handleTimeChange}
     onToggleDay={toggleDay}
@@ -363,7 +429,7 @@
         {@render nextRuns()}
       {:else}
         <p class="cinder-schedule-builder__empty" aria-live="polite">
-          No preview until the cron expression is valid.
+          {invalidPreviewText}
         </p>
       {/if}
     </div>

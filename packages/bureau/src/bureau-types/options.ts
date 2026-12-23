@@ -5,7 +5,7 @@ import type { AgentContributions } from '../agent-contributions';
 import type { AgentWithBureauTools } from '../agents-with-bureau-tools';
 import type { AnswerEncryptionKeys } from '../secret-answers';
 import type { VersionedCatalog } from '../versioned-catalog';
-import type { RuntimeServices } from '@lostgradient/lifecycle';
+import type { RuntimeClock, RuntimeServices } from '@lostgradient/lifecycle';
 import type { GovernedMemory, MemoryCapability } from '@lostgradient/memory';
 import type {
   CacheOptions,
@@ -1122,6 +1122,37 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * `lifecycle`, which `@lostgradient/operative` re-exports it from).
    */
   runtime?: RuntimeServices;
+  /**
+   * The clock of the times a person reads in a chat: when a message was written and a chat last
+   * changed or was archived, when a tool call ran, when an approval was asked, decided and expires,
+   * and the time of each stream event. Omitted, each reads the clock it always read, and nothing
+   * else changes. It is for a host that makes screenshots, which holds it still so two boots show
+   * the same times; no setting or environment variable reaches it (COR-3319).
+   *
+   * Not every message takes it: the rows appended when a person answers an agent's question or a run
+   * wakes, a child run's settled result and a goal's follow-up turns are stamped on
+   * {@link BureauOptions.runtime}, and a scheduled fire's opening messages on the process's own clock.
+   *
+   * A decision reads the same clock that stamped the time it compares. A chat's retention and an
+   * approval's expiry compare times stamped here, so they read this clock. Leases, claims, timers,
+   * backoffs, deadlines and the engine compare times stamped on {@link BureauOptions.runtime}, so
+   * they read that one.
+   *
+   * A host that passes a display clock must also pass its `now` as the `approvalNow` of every
+   * toolbox it builds with an `approvalSecret`. A toolbox without one signs an approval's expiry in
+   * real time, and this Bureau would judge that expiry on the display clock. The toolboxes the
+   * Bureau builds itself, for agent files and overridden agents, are given it.
+   *
+   * Every audit and event entry is stamped on the runtime's clock, and so is when the review in one
+   * was asked and decided, as in the resolved review kept beside it. An entry that holds an approval
+   * (`step.completed`, `run.completed`, `review.tool-approval.*`) holds it as its toolbox signed it,
+   * so the `issuedAt` and `expiresAt` of its binding are on this clock. A pending review is put on
+   * this clock only as `bureau.reviews` hands it out, and the end of a chat's run only as
+   * `bureau.tasks.list` answers for that chat, so neither changes the review's or the run's own
+   * record. A review's webhook is built from what `bureau.reviews` hands out, so the `requestedAt`
+   * it sends is on this clock too.
+   */
+  displayClock?: RuntimeClock;
   /**
    * Where a durable run gets its id when its start names none, and where every schedule run gets its
    * id: a workflow file's manual, trigger and signal starts, and the runs a schedule starts. Omit it

@@ -139,6 +139,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
 ) {
   const {
     runtimeServices,
+    displayClock,
     store,
     emitter,
     runSessionIncarnations,
@@ -230,7 +231,8 @@ export function createReviewRecords<D extends AgentDefinitions>(
             capabilitiesRevision: JSON.stringify([...context.authority.capabilities].toSorted()),
             ...(context.audience === undefined ? {} : { audience: context.audience }),
           },
-          now,
+          // The clock the binding's expiry was signed on.
+          core.shownClock.now(),
         );
         const round =
           rounds &&
@@ -239,7 +241,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
           Object.hasOwn(rounds, id)
             ? (rounds as Record<string, JSONValue>)[id]
             : undefined;
-        const requestedAt = Date.parse(session.updatedAt) || now;
+        const requestedAt = core.savedAsks.askedAt(session);
         result.push({
           kind: 'tool-approval',
           id,
@@ -1230,6 +1232,9 @@ export function createReviewRecords<D extends AgentDefinitions>(
    */
   async function sweepExpiredReviews(now?: number): Promise<number> {
     const effectiveNow = now ?? runtimeServices.clock.now();
+    // `now` is the runtime's. A binding is signed on the display clock when there is one, so its
+    // expiry is read on that.
+    const expiryNow = displayClock === undefined ? effectiveNow : displayClock.now();
     let sweptCount = 0;
     const { runs } = store.getState();
 
@@ -1251,7 +1256,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
           if (resolvingReviewIds.has(id)) continue;
           const approval = pendingApprovalOverrides.get(id) ?? result.pendingApproval;
           if (approval.approvalBinding === undefined) continue;
-          if (approval.approvalBinding.expiresAt > effectiveNow) continue;
+          if (approval.approvalBinding.expiresAt > expiryNow) continue;
 
           resolvedReviewIds.add(id);
           sweptCount += 1;
@@ -1281,7 +1286,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
         if (resolvedReviewIds.has(id) || invalidApprovalReviewIds.has(id)) continue;
         if (resolvingReviewIds.has(id)) continue;
         if (approval.approvalBinding === undefined) continue;
-        if (approval.approvalBinding.expiresAt > effectiveNow) continue;
+        if (approval.approvalBinding.expiresAt > expiryNow) continue;
 
         // Read before the drop, which deletes it: the record keeps the round the approval was at.
         const round = pendingApprovalRounds.get(id) ?? 0;

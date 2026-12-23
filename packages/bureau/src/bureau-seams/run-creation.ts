@@ -362,6 +362,7 @@ export function createRunCreation<D extends AgentDefinitions>(
   const {
     workspace,
     runtimeServices,
+    displayClock,
     store,
     emitter,
     runEventFeeds,
@@ -559,6 +560,7 @@ export function createRunCreation<D extends AgentDefinitions>(
             },
           }),
       runtime: runtimeServices,
+      displayClock,
     });
     if (detaching !== undefined && options.recoveryCheckpoint !== undefined) {
       core.detachableExternalRuns.set(activeRun, detaching);
@@ -1479,6 +1481,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           // COR-2387 — a detector failure on this run's tool results taints its session.
           onToolResultTaint: runRuntime.onToolResultTaint,
           runtime: runtimeServices,
+          displayClock,
           ...(runSteeringGate ? { steering: runSteeringGate } : {}),
           // COR-1269 — stamped onto this run's hook-plan observations.
           sessionId,

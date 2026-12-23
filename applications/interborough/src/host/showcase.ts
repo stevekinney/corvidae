@@ -148,9 +148,10 @@ function atSampleVersion(entry: BureauPluginEntry): BureauPluginEntry {
  * "Owner answers during B01" and the board's list): Inspectors and Guardrails run, Anthropic,
  * OpenAI, Gemini and TypeSafe need setup, and Voyage, Demo and Ollama are disabled. Where the board
  * names Web search or Files it is Inspectors or Guardrails, and where it names Linear it is Voyage.
- * The Workspace plugin is not part of the sample world, so it is left out.
+ * The Workspace plugin is not part of the sample world, so it is left out. `approvalNow` is
+ * {@link ShowcasePacing.approvalNow}, for the demo's own approvals.
  */
-export function showcasePlugins(): readonly BureauPluginEntry[] {
+export function showcasePlugins(approvalNow?: () => number): readonly BureauPluginEntry[] {
   const shipped = new Map(workspacePlugins().map((entry) => [entry.descriptor.name, entry]));
   const shippedEntry = (name: string): BureauPluginEntry => {
     const entry = shipped.get(name);
@@ -169,6 +170,7 @@ export function showcasePlugins(): readonly BureauPluginEntry[] {
       // Without `internal`, so the agents a disabled Demo holds back are the two the design names.
       descriptor: createDemoPlugin({
         agents: DEMO_AGENT_NAMES.filter((name) => name !== 'internal'),
+        ...(approvalNow === undefined ? {} : { approvalNow }),
       }),
       source: 'package',
       location: '@lostgradient/plugin-demo',
@@ -241,7 +243,7 @@ export function showcaseHostOptions(
     a2aAgents: SHOWCASE_A2A_AGENTS,
     resolveProviderGenerateFor: (agentOfRun) => showcaseProviderResolver(agentOfRun, scripts),
     nightlyCleanUp: { timeZone: SAMPLE_TIME_ZONE },
-    plugins: showcasePlugins(),
+    plugins: showcasePlugins(pacing.approvalNow),
     omitBuiltInPlugin: true,
     hookFetch: showcaseHookFetch,
     alerts: SHOWCASE_ALERTS,
