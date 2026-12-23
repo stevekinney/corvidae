@@ -24,8 +24,8 @@ export type GroupedListItemAction = {
   /**
    * Identifies the button within its row, so a change to the list cannot turn a focused button
    * into another action. It is a string unique within the row. A keyed button that stays keeps its
-   * element and focus, even when it moves; one whose key goes away is removed, and its focus moves
-   * to the row. Without a key the button is tied to its position, so it keeps focus only while
+   * element and focus, even when it moves within its row; one whose key goes away is removed, and
+   * its focus moves to the row. A list that reorders its rows restores focus itself. Without a key the button is tied to its position, so it keeps focus only while
    * nothing before it comes or goes: leave the key out only for a button that changes its label in
    * place, such as Pause then Resume, and key every button of a list that changes. One row may mix
    * both.
