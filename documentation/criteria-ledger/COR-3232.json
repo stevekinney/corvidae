@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3232",
+  "branch": "steve/cor-3232-model-observations",
+  "checkedAt": "71157567ac1547a543252d1172c88c3e35078e45",
+  "briefVersion": "18abd8cc18de",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/operative/src/semantic-events-version-1.test.ts snapshots recorded on unchanged code still match; semantic-model-observations.test.ts 'the revision 2 wire format' accepts plan, API key, platform and local, direct and harness"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "semantic-model-observations.test.ts 'usage and amounts': known zero, estimated, unknown quota, incomplete counts, and charge only from the host"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "semantic-model-observations-recovery.test.ts crash before, during, after the answer and after the save under both ownership modes; 'leaves a call whose outcome is unknown open'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "semantic-model-observations.test.ts 'a destination that cannot keep up' and the canary test"
+    }
+  ]
+}
