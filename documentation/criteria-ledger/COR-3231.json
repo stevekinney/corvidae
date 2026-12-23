@@ -1,9 +1,9 @@
 {
   "issue": "COR-3231",
   "branch": "steve/cor-3231-shared-accounting",
-  "checkedAt": "404a23a9096e78a2f9561d463114ae2bad8a1fbc",
+  "checkedAt": "44b61189c31a10fadb800c44cfaa4cd6f6d4c0a6",
   "briefVersion": "8e8908d28af8",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
