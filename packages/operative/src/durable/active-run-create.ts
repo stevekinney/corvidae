@@ -9,12 +9,14 @@ import { toAgentRunError } from '../errors';
 import type { CombinedOperativeEventMap } from '../events';
 import { createActiveRunLiveness } from '../liveness';
 import { observeSemanticExecution } from '../semantic-events';
+import { stepExecutionReader } from '../semantic-model-observations';
 import { type CleanupAcknowledgement, type RunResult, toRedactedRunResultSummary } from '../types';
 import type { DurableActiveRunContext, DurableActiveRunOptions } from './active-run-adapter';
 import { isTerminalWorkflowStatus } from './active-run-constants';
 import { createDurableToolboxForwarder } from './active-run-create-event-surface';
 import { driveDurableRun } from './active-run-driver';
 import { wireChildWaitLiveness, wireHumanWaitLiveness } from './active-run-event-surface';
+import { commitSavedObservations } from './commit-saved-observations';
 
 export function createDurableActiveRun(
   context: DurableActiveRunContext,
@@ -71,14 +73,17 @@ export function createDurableActiveRun(
   // inert (no events ever fire). Durable per-step conversation streaming is
   // therefore not exposed by this adapter.
   const cleanups: (() => void)[] = [];
-  if (durableRun.semanticEvents !== undefined) {
-    cleanups.push(
-      observeSemanticExecution(emitter, runId, runtime, {
-        ...durableRun.semanticEvents,
-        sessionId: durableRun.sessionId,
-      }),
-    );
-  }
+  const semanticObservation =
+    durableRun.semanticEvents === undefined
+      ? undefined
+      : observeSemanticExecution(
+          emitter,
+          runId,
+          runtime,
+          { ...durableRun.semanticEvents, sessionId: durableRun.sessionId },
+          stepExecutionReader(context.engine, runId),
+        );
+  if (semanticObservation !== undefined) cleanups.push(semanticObservation);
   cleanups.push(wireHumanWaitLiveness(emitter, liveness));
   cleanups.push(wireChildWaitLiveness(emitter, liveness));
   // closed()'s not-required fast path (coordinator ruling, AB-204) — see the
@@ -298,6 +303,7 @@ export function createDurableActiveRun(
         // Redacted (AB-214 review PRRT_kwDORvupsc6es7pl): every standalone
         // run's projection is `'redacted'` permanently, so the raw
         liveness.settle(toRedactedRunResultSummary(runResult));
+        commitSavedObservations(semanticObservation, context.checkpointStore, runId);
         return runResult;
       },
       (error: unknown) => {

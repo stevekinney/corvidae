@@ -10,14 +10,12 @@
   } from '@lostgradient/cinder';
   import { tick } from 'svelte';
 
+  import { instant, plainText, present } from '../../utilities/display-values.ts';
   import type { WorkerListProps, WorkerPresentation } from './worker-list.types.ts';
   import {
     acceptsChanges,
     canTakeNewWork,
     defaultWorkerListCopy,
-    instant,
-    plainText,
-    present,
     statusOf,
     statusTone,
   } from './worker-list.utilities.ts';

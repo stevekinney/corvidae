@@ -216,11 +216,14 @@ test.describe('1440px viewport', () => {
 
   test('the sidebar action keeps its icon whole under a long label', async ({ page }) => {
     await openDocumentation(page, '/page/action-row');
-    const width = await page.locator('nav.dx-nav .dx-nav__action').evaluate((action) => {
-      action.querySelector('.dx-nav__action-label')!.textContent =
-        'A much longer navigation label that runs past the sidebar width';
-      return action.querySelector('svg')!.getBoundingClientRect().width;
-    });
+    const width = await page
+      .locator('nav.dx-nav .dx-nav__action')
+      .first()
+      .evaluate((action) => {
+        action.querySelector('.dx-nav__action-label')!.textContent =
+          'A much longer navigation label that runs past the sidebar width';
+        return action.querySelector('svg')!.getBoundingClientRect().width;
+      });
     expect(width).toBeGreaterThanOrEqual(15.5);
   });
 
@@ -610,7 +613,7 @@ test('component search keeps one line and the guide’s commands fit on phones',
     });
     expect(lines, `search label at ${width}px`).toBe(1);
     const brand = await page.locator('.dx-nav__brand').boundingBox();
-    const icon = await page.locator('.dx-nav__action svg').boundingBox();
+    const icon = await page.locator('.dx-nav__action svg').first().boundingBox();
     if (width <= 414) {
       expect(icon!.y).toBeGreaterThan(brand!.y + brand!.height);
       expect(

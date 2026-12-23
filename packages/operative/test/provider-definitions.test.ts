@@ -34,11 +34,13 @@ describe('@lostgradient/operative/provider-kit', () => {
       'isProviderContractError',
       'isStrictCompatible',
       'isToolCallParseError',
+      'mergeUnstated',
       'portableTiers',
       'readBackendDescriptors',
       'readEnvironmentConfiguration',
       'resolveCommonParameters',
       'shouldRetryProviderError',
+      'unstatedCounts',
       'withBackendDescriptors',
       'withInputLineage',
     ]);

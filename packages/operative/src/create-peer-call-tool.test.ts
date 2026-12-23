@@ -169,6 +169,13 @@ describe('createPeerCallTool', () => {
       provenance: { agentName: 'Researcher', agentVersion: '2.0.0' },
     });
     expect(registry.children()[0]?.status).toBe('completed');
+    // A peer states no usage, so every count of the child's result is a placeholder.
+    expect(registry.children()[0]?.result?.usage).toEqual({
+      prompt: 0,
+      completion: 0,
+      total: 0,
+      unstated: ['prompt', 'completion', 'total'],
+    });
     expect(events).toEqual(['started', 'completed']);
   });
 

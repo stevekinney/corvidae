@@ -48,10 +48,12 @@ import {
 import { z } from 'zod';
 
 import { DROPPED_CODE_AGENT_BEHAVIORS, type AgentDefinitions } from '../../agent-catalog.ts';
-import type {
-  AgentCodeDefinition,
-  AgentFileDetail,
-  AgentListing,
+import { type HiddenModel, type ModelVisibilityHost, rowsSeenBy } from '../../agent-models.ts';
+import {
+  type AgentCodeDefinition,
+  type AgentFileDetail,
+  type AgentListing,
+  resolveModelDescriptor,
 } from '../../agent-file-catalog.ts';
 import {
   AGENT_IDENTIFIER_MAX_LENGTH,
@@ -139,37 +141,38 @@ export interface AgentDefinitionAuditDetail {
 }
 
 /** What the agent definition operations read from the handler's `host`. */
-export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost & {
-  readonly agentDefinitions: {
-    readonly agents: Pick<
-      BureauAgents<AgentDefinitions>,
-      | 'list'
-      | 'detail'
-      | 'tools'
-      | 'revisions'
-      | 'versions'
-      | 'overrides'
-      | 'create'
-      | 'update'
-      | 'addReference'
-      | 'rename'
-      | 'delete'
-      | 'duplicate'
-      | 'try'
-      | 'disable'
-      | 'canDisable'
-      | 'enable'
-    >;
-    /** Whether the `a2a` allowlist of `createBureauHandler` names the code-defined agent `id`. */
-    readonly optsCodeAgentIntoA2A: (id: string) => boolean;
-    /** What the `a2a.agents` setting says about the agent `id`: `true`, `false`, or `undefined` where it names none. */
-    readonly a2aOverride: (id: string) => boolean | undefined;
-    /** The rows of the deployment's model catalog, as the catalog holds them. */
-    readonly models: () => readonly BackendDescriptor[];
-    /** Appends to the durable audit trail; resolves without writing when the Bureau keeps none. */
-    readonly audit: (entry: AgentDefinitionAuditEntry) => Promise<void>;
+export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost &
+  ModelVisibilityHost & {
+    readonly agentDefinitions: {
+      readonly agents: Pick<
+        BureauAgents<AgentDefinitions>,
+        | 'list'
+        | 'detail'
+        | 'tools'
+        | 'revisions'
+        | 'versions'
+        | 'overrides'
+        | 'create'
+        | 'update'
+        | 'addReference'
+        | 'rename'
+        | 'delete'
+        | 'duplicate'
+        | 'try'
+        | 'disable'
+        | 'canDisable'
+        | 'enable'
+      >;
+      /** Whether the `a2a` allowlist of `createBureauHandler` names the code-defined agent `id`. */
+      readonly optsCodeAgentIntoA2A: (id: string) => boolean;
+      /** What the `a2a.agents` setting says about the agent `id`: `true`, `false`, or `undefined` where it names none. */
+      readonly a2aOverride: (id: string) => boolean | undefined;
+      /** The rows of the deployment's model catalog, as the catalog holds them. */
+      readonly models: () => readonly BackendDescriptor[];
+      /** Appends to the durable audit trail; resolves without writing when the Bureau keeps none. */
+      readonly audit: (entry: AgentDefinitionAuditEntry) => Promise<void>;
+    };
   };
-};
 
 /** The same cap the file format has, so no identifier a request can name is one no file can have. */
 const agentIdentifier = z
@@ -426,6 +429,24 @@ function definitionOf(input: z.infer<typeof definitionInputSchema>): AgentFileDe
   return { ...rest, ...(models == null ? {} : { models }) } as AgentFileDefinitionInput;
 }
 
+/**
+ * Refuses a definition that names a model the caller may not read, exactly as the catalog refuses
+ * one it lacks (COR-3235). The model a file already names (`kept`) is the caller's to keep.
+ */
+async function refuseHiddenModel(
+  host: BureauAgentDefinitionsOperationHost,
+  principal: Principal,
+  model: string,
+  kept?: string,
+): Promise<void> {
+  const hides = await host.hiddenModels(principal);
+  if (hides === undefined || model === kept) return;
+  const rows = host.agentDefinitions.models();
+  const seen = resolveModelDescriptor(model, rowsSeenBy(hides, rows));
+  if ('provider' in seen || !('provider' in resolveModelDescriptor(model, rows))) return;
+  throw new AgentFileError(seen.code, seen.message);
+}
+
 const writeResultSchema = z.object({ id: z.string(), hash: z.string() });
 
 const referenceDocumentInputSchema = z
@@ -542,13 +563,20 @@ function definitionView(definition: AgentFileDefinition) {
   };
 }
 
-/** A code agent's definition with its arrays copied, so it is the plain data the wire holds. */
-function codeDefinitionView(definition: AgentCodeDefinition) {
+/**
+ * A code agent's definition with its arrays copied, so it is the plain data the wire holds. A model
+ * withheld from the caller is left out of `models`, unless it is the agent's own.
+ */
+function codeDefinitionView(definition: AgentCodeDefinition, hides?: HiddenModel) {
+  const withheld = (name: string) => {
+    const [provider = '', ...model] = name.split('/');
+    return name !== definition.model && hides?.({ provider, model: model.join('/') }) === true;
+  };
   return {
     name: definition.name,
     description: definition.description,
     model: definition.model,
-    models: [...definition.models],
+    models: definition.models.filter((name) => !withheld(name)),
     tools: [...definition.tools],
     skills: [...definition.skills],
     card: definition.skillDescriptors.map(skillView),
@@ -556,12 +584,16 @@ function codeDefinitionView(definition: AgentCodeDefinition) {
   };
 }
 
-function detailView(host: BureauAgentDefinitionsOperationHost, detail: AgentFileDetail) {
+function detailView(
+  host: BureauAgentDefinitionsOperationHost,
+  detail: AgentFileDetail,
+  hides?: HiddenModel,
+) {
   return {
     ...listingView(host, detail),
     definition: detail.definition === null ? null : definitionView(detail.definition),
     codeDefinition:
-      detail.codeDefinition === undefined ? null : codeDefinitionView(detail.codeDefinition),
+      detail.codeDefinition === undefined ? null : codeDefinitionView(detail.codeDefinition, hides),
     dropped: [...(detail.dropped ?? [])],
     fromNow: detail.fromNow ?? null,
     text: detail.text,
@@ -783,6 +815,7 @@ export const agentDefinitionsCreateOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireScope(host, principal, 'bureau.agents:write', 'Creating an agent');
     try {
+      await refuseHiddenModel(host, principal, input.definition.model);
       const result = await definitions.agents.create(input.id, definitionOf(input.definition), {
         savedBy: ownerOfPrincipal(principal),
       });
@@ -854,6 +887,11 @@ const agentDefinitionsRenameOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireWritableAgent(host, principal, input.id);
     try {
+      if (input.definition !== undefined) {
+        const current = await definitions.agents.detail(input.id);
+        const kept = current?.definition?.model;
+        await refuseHiddenModel(host, principal, input.definition.model, kept);
+      }
       const actor = ownerOfPrincipal(principal);
       const result = await definitions.agents.rename(input.id, input.to, {
         expectedHash: input.expectedHash,
@@ -946,6 +984,8 @@ export const agentDefinitionsUpdateOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireWritableAgent(host, principal, input.id);
     try {
+      const current = await definitions.agents.detail(input.id);
+      await refuseHiddenModel(host, principal, input.definition.model, current?.definition?.model);
       // An omitted `effort`, `skills`, `a2a`, `limits`, `retry`, `compaction`, `references`, `guardrails`, `escalations`, `interceptors` or `approvals` keeps the file's value: the catalog applies that rule itself.
       const result = await definitions.agents.update(input.id, definitionOf(input.definition), {
         expectedHash: input.expectedHash,
@@ -1092,7 +1132,7 @@ export const agentDefinitionsGetOperation = defineOperation<
     const definitions = requireAccess(host, principal, 'bureau.agents:read', input.id);
     const detail = await definitions.agents.detail(input.id);
     if (detail === undefined) throw resourceNotFound('agent', input.id);
-    return detailView(host, detail);
+    return detailView(host, detail, await host.hiddenModels(principal));
   },
 });
 
@@ -1465,23 +1505,27 @@ export const agentsCatalogOperation = defineOperation<
   discoverable: true,
   transports,
   unknownKeyPolicy,
-  invoke: ({ host, principal }) => {
+  invoke: async ({ host, principal }) => {
     const definitions = requireScope(
       host,
       principal,
       'bureau.agents:read',
       'Reading the agent catalog',
     );
-    return Promise.resolve({
+    const hides = await host.hiddenModels(principal);
+    return {
       // The general projection is applied for every caller, so no caller sees a price.
-      models: definitions.models().map(modelView),
+      models: definitions
+        .models()
+        .filter((row) => hides?.(row) !== true)
+        .map(modelView),
       tools: definitions.agents.tools().map((tool) => ({
         ...tool,
         inputSchema: tool.inputSchema === null ? null : structuredClone(tool.inputSchema),
         users: [...tool.users],
         userApprovals: { ...tool.userApprovals },
       })),
-    });
+    };
   },
 });
 
@@ -1558,6 +1602,14 @@ export const agentsTryOperation = defineOperation<
     );
     const owner = ownerOfPrincipal(principal);
     try {
+      // A try names the field its problem is in.
+      await refuseHiddenModel(host, principal, input.definition.model).catch((error: unknown) => {
+        if (!(error instanceof AgentFileError)) throw error;
+        throw new AgentFileError(
+          error.code,
+          `The definition cannot be used: model: ${error.message}`,
+        );
+      });
       return await definitions.agents.try(
         definitionOf(input.definition),
         input.message,

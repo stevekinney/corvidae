@@ -1045,7 +1045,7 @@ export const schedulesRunNowOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     await ownerFor(host, principal, input.scheduleId, 'bureau.schedules:write', true);
     try {
-      const result = await host.schedules.runNow(input.scheduleId);
+      const result = await host.schedules.runNow(input.scheduleId, { actor: actorOf(principal) });
       if (result === undefined) throw unsupported();
       if (result.outcome === 'skipped') {
         return { outcome: 'skipped', blockingTaskId: result.blockingWorkflowId ?? null };

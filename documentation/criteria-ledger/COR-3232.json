@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3232",
+  "branch": "steve/cor-3232-model-observations",
+  "checkedAt": "08018f5ba030b3e5bd098ffa9511c5773687a30f",
+  "briefVersion": "18abd8cc18de",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/operative/src/semantic-events-version-1.test.ts snapshots recorded on unchanged code still match; semantic-model-observations.test.ts 'the revision 2 wire format' accepts plan, API key, platform and local, direct and harness"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "semantic-model-observations.test.ts 'usage and amounts' and the unknown-count rows; unstated-counts.test.ts; unstated-usage.test.ts and stop-seen.test.ts in the Anthropic, Gemini, OpenAI and OpenRouter packages; operative-openrouter/test/usage.test.ts; create-peer-call-tool.test.ts; codex-delegation.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "semantic-model-observations-recovery.test.ts crash rows under both ownership modes; 'leaves a lost connection, a timeout and fallover open'; operative-openai/test/connection-observations.test.ts rejected, refused, provider-failed, never-ended and lost calls"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "semantic-model-observations.test.ts 'flush and a description under way', 'a hold on the process after a flush or a close', 'a destination that cannot keep up' and the canary test; semantic-model-observations-recovery.test.ts"
+    }
+  ]
+}

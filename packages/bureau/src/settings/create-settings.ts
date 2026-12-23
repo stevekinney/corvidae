@@ -35,6 +35,7 @@ import type {
   BureauSettings,
   SettingKeyState,
   SettingsChange,
+  SettingsUpdateOptions,
   SettingsUpdateResult,
 } from './types.ts';
 
@@ -268,6 +269,7 @@ export interface SettingsDependencies {
    */
   readonly checkPatch?: (
     values: SettingsValues,
+    hides?: SettingsUpdateOptions['hides'],
   ) => readonly SettingsFailure[] | Promise<readonly SettingsFailure[]>;
   /** The record as `createBureau` read it at boot, before it applied the `restart` keys. */
   readonly boot: StoredSettings;
@@ -452,7 +454,7 @@ export function createSettings(dependencies: SettingsDependencies): SettingsComp
         if (invalid.length > 0) {
           return reject('invalid-value', invalid, messages.join('; '), known);
         }
-        const checked = (await dependencies.checkPatch?.(values)) ?? [];
+        const checked = (await dependencies.checkPatch?.(values, options.hides)) ?? [];
         if (checked.length > 0) {
           return reject(
             'invalid-value',

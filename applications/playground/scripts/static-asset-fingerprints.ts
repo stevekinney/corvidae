@@ -28,6 +28,8 @@ const REWRITE_TRANSFORMATION_VERSION = '2';
 export type StaticAssetFingerprintResult = {
   /** Maps an exported mutable path to the content-addressed URL that replaces it. */
   fingerprintedUrlBySourceUrl: ReadonlyMap<string, string>;
+  /** The URL path that holds every fingerprinted asset: `/assets/<digest>`. */
+  assetDirectory: string;
 };
 
 function outputUrl(outputDirectory: string, filePath: string): string {
@@ -153,12 +155,9 @@ export async function fingerprintStaticAssets(
     assetSetHash.update(sourceUrl).update('\0').update(bytes).update('\0');
   }
 
-  const assetSetDigest = assetSetHash.digest('hex');
+  const assetDirectory = `/assets/${assetSetHash.digest('hex')}`;
   for (const sourceUrl of bytesBySourceUrl.keys()) {
-    fingerprintedUrlBySourceUrl.set(
-      sourceUrl,
-      `/${posix.join('assets', assetSetDigest, sourceUrl.slice(1))}`,
-    );
+    fingerprintedUrlBySourceUrl.set(sourceUrl, posix.join(assetDirectory, sourceUrl));
   }
 
   for (const filePath of files) {
@@ -181,5 +180,5 @@ export async function fingerprintStaticAssets(
       rm(join(outputDirectory, sourceUrl.slice(1))),
     ),
   );
-  return { fingerprintedUrlBySourceUrl };
+  return { fingerprintedUrlBySourceUrl, assetDirectory };
 }

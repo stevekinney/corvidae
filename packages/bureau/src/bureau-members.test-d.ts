@@ -7,7 +7,7 @@ import { createAgent } from '@lostgradient/operative';
 import { createMockGenerate } from '@lostgradient/operative/testing';
 import { z } from 'zod';
 
-import type { AgentModels } from './agent-models.ts';
+import type { AgentModels, HiddenModel } from './agent-models.ts';
 import type { BureauDecisions } from './decisions/types.ts';
 import type { BureauSettings } from './settings/types.ts';
 import type { BureauMemberPath } from './http/operation-map.ts';
@@ -291,6 +291,7 @@ type TopLevelMembers =
   | 'ownerOf'
   | 'editorOf'
   | 'contributorsOf'
+  | 'contributorsOfContext'
   | 'recovery'
   | 'maintain'
   | 'frames'
@@ -350,9 +351,10 @@ export type MaintainTakesAnOptionalClock = AssertTrue<
   Equals<Bureau['maintain'], (now?: number) => Promise<true | undefined>>
 >;
 
-// `agents.models(name)` describes one agent, or nothing for a name no agent has.
+// `agents.models(name)` describes one agent, or nothing for a name no agent has; a handler serving
+// one caller also passes the rows that caller may not read (COR-3235).
 export type AgentsModelsDescribesOneAgent = AssertTrue<
-  Equals<Bureau['agents']['models'], (name: string) => AgentModels | undefined>
+  Equals<Bureau['agents']['models'], (name: string, hides?: HiddenModel) => AgentModels | undefined>
 >;
 
 // COR-1709: `decisions` is declared, with `decide`, and a `boolean` request answers a `boolean`.

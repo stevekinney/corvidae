@@ -9,12 +9,15 @@ import type { CombinedOperativeEventMap, OperativeEventEmitter } from '../events
 import { ToolProgressBubbleEvent, ToolSettledBubbleEvent, ToolStartedBubbleEvent } from '../events';
 import type { StallWatchdogClock } from '../liveness';
 import { createActiveRunLiveness } from '../liveness';
+import { observeSemanticExecution, type SemanticEventOptions } from '../semantic-events';
+import { stepExecutionReader } from '../semantic-model-observations';
 import { type CleanupAcknowledgement, type RunResult, toRedactedRunResultSummary } from '../types';
 import type { DurableActiveRunContext } from './active-run-adapter';
 import { isTerminalWorkflowStatus } from './active-run-constants';
 import type { RecoveredRunHandle } from './active-run-event-surface';
 import { wireChildWaitLiveness, wireHumanWaitLiveness } from './active-run-event-surface';
 import { driveReattachedRun } from './active-run-reattach-driver';
+import { commitSavedObservations } from './commit-saved-observations';
 
 function cancelSucceeded(): boolean {
   return true;
@@ -86,6 +89,14 @@ export function reattachDurableActiveRun(
      * change stays current. A read that throws answers `undefined`, as does omitting this.
      */
     describeHookPlan?: (() => HookPlanDescription | undefined) | undefined;
+    /**
+     * COR-3232: observes the recovered run's provider calls, in revision 2 only, so a call this
+     * process makes has its own identity. It sees the calls made after this reattachment, so
+     * reattach before the recovered run advances (in Weft's `onRecoveredWorkflow`). A step the run
+     * had already saved calls no provider and emits nothing.
+     */
+    semanticEvents?:
+      (SemanticEventOptions & Required<Pick<SemanticEventOptions, 'revision2'>>) | undefined;
   },
 ): ActiveRun {
   const { runId, handle } = reattach;
@@ -137,6 +148,16 @@ export function reattachDurableActiveRun(
   // that calls `requestHumanInput` again during its own remaining lifetime.
   const stopHumanWaitLiveness = wireHumanWaitLiveness(emitter, liveness);
   const stopChildWaitLiveness = wireChildWaitLiveness(emitter, liveness);
+  const semanticObservation =
+    reattach.semanticEvents?.revision2 === undefined
+      ? undefined
+      : observeSemanticExecution(
+          emitter,
+          runId,
+          runtime,
+          reattach.semanticEvents,
+          stepExecutionReader(context.engine, runId),
+        );
 
   // The awaited recovery hook already forwards toolbox actions into `emitter`.
   // Reattach owns the teardown so the subscription stops on completion, plus
@@ -152,6 +173,7 @@ export function reattachDurableActiveRun(
     emitter.removeEventListener(ToolSettledBubbleEvent.type, onToolSettledBubble);
     stopHumanWaitLiveness();
     stopChildWaitLiveness();
+    semanticObservation?.();
   }
 
   // Resolves `true` only when an adapter-initiated `engine.cancel` SUCCEEDS for
@@ -225,6 +247,7 @@ export function reattachDurableActiveRun(
         // run's projection is `'redacted'` permanently, so the raw
         // `RunResult` never reaches the snapshot; only the safe summary does.
         liveness.settle(toRedactedRunResultSummary(runResult));
+        commitSavedObservations(semanticObservation, context.checkpointStore, runId);
         return runResult;
       },
       (error: unknown) => {

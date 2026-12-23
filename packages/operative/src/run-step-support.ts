@@ -31,6 +31,7 @@ import type {
   RunOptions,
   TokenUsage,
 } from './types';
+import { mergeUnstated } from './unstated-counts';
 
 export function createElicitationRequester(
   step: number,
@@ -332,6 +333,7 @@ export function accumulateUsage(
       runState.totalUsage.reportedCost =
         (runState.totalUsage.reportedCost ?? 0) + usage.reportedCost;
     }
+    Object.assign(runState.totalUsage, mergeUnstated(runState.totalUsage.unstated, usage.unstated));
   }
   emitter?.dispatch(
     new UsageAccumulatedEvent(

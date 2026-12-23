@@ -160,14 +160,31 @@ describe('openRouterRowsFromModels over synthetic records', () => {
     expect(reasoning.effort.nativeMapping).toBe('native');
   });
 
-  it('omits cache pricing the record does not carry', () => {
+  // This expected no write price until COR-3232 took writes out of `prompt`.
+  it('omits a read price the record does not carry, and prices writes as input', () => {
     const { pricing } = rowsOf(synthetic()).rows[0]!;
 
     expect(pricing).toEqual({
       inputPerMillionTokens: 1,
       outputPerMillionTokens: 2,
       currency: 'USD',
+      cacheWritePerMillionTokens: 1,
     });
+  });
+
+  it.each([
+    { price: 'a stated write price', written: '0.00000125', expected: 1.25 },
+    { price: 'a stated zero', written: '0', expected: 0 },
+    { price: 'a write price that does not parse', written: 'free', expected: 1 },
+    { price: 'a negative write price', written: '-1', expected: 1 },
+  ])('keeps the write rate for $price', ({ written, expected }) => {
+    const [row] = rowsOf(
+      synthetic({
+        pricing: { prompt: '0.000001', completion: '0.000002', input_cache_write: written },
+      }),
+    ).rows;
+
+    expect(row!.pricing!.cacheWritePerMillionTokens).toBe(expected);
   });
 
   it('prices a free model at zero rather than leaving it out', () => {

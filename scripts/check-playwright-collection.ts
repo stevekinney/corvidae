@@ -8,48 +8,102 @@
  * it moved to `@lostgradient/testing/playwright/overlay-fixture`).
  *
  * `playwright test --list` loads every spec a configuration collects and lists its tests without
- * starting a browser or the configuration's web server, so it runs in seconds. The guard lists
- * the root fixture configuration and each component package's `browser/playwright.config.ts`, and
- * fails on a non-zero exit or a load error in the output.
+ * starting a browser or the configuration's web server. The guard covers the root fixture
+ * configuration and each component package's `browser/playwright.config.ts`. It lists them in one
+ * Playwright process, through a generated configuration that holds every project of each, because
+ * a process per package loaded the same shared modules 160 times and took five minutes. It fails on
+ * a non-zero exit, a load error in the output, or a configuration that collects no test.
  *
  * Specs read their suite's fixture manifest at module scope, and the manifest is an ignored file
  * the suite's prepare step writes (the web server writes it too, but `--list` starts none). So the
- * guard runs each configuration's prepare step first: `prepare-manifest.ts` for the root suite and
- * `bun browser/harness.ts prepare` for a package suite. Without it a fresh checkout fails.
+ * guard prepares first: `prepare-sweeps.ts` writes the root suite's manifest and the files of every
+ * package that has a component sweep, and a package without one runs its own
+ * `bun browser/harness.ts prepare`. Without it a fresh checkout fails.
  *
  * `--root <directory>` runs the guard over another repository layout (its test does).
  */
 
 import { Glob } from 'bun';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const repositoryRoot = join(import.meta.dir, '..');
 const ROOT_CONFIGURATION = 'components/examples/browser/fixture-support/playwright.config.ts';
+const SWEEP_SPEC = 'tests/components-sweep.playwright.ts';
 
-/** One configuration to list, and the command that writes the manifest its specs read. */
-export type CollectionStep = { configuration: string; prepare: string[] };
+/** The configurations whose specs the guard lists, relative to `root`. */
+export function collectionConfigurations(root: string = repositoryRoot): string[] {
+  return [
+    ...(existsSync(join(root, ROOT_CONFIGURATION)) ? [ROOT_CONFIGURATION] : []),
+    ...[
+      ...new Glob('{components,packages}/*/browser/playwright.config.ts').scanSync({ cwd: root }),
+    ].toSorted(),
+  ];
+}
 
-/** The configurations whose specs the guard lists, relative to `root`, each with its prepare step. */
-export function collectionSteps(root: string = repositoryRoot): CollectionStep[] {
-  const steps: CollectionStep[] = [];
-  if (existsSync(join(root, ROOT_CONFIGURATION))) {
-    steps.push({
-      configuration: ROOT_CONFIGURATION,
-      prepare: ['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts'],
-    });
-  }
-  const packageConfigurations = [
-    ...new Glob('{components,packages}/*/browser/playwright.config.ts').scanSync({ cwd: root }),
-  ].toSorted();
-  for (const configuration of packageConfigurations) {
-    steps.push({
-      configuration,
-      prepare: ['bun', join(dirname(configuration), 'harness.ts'), 'prepare'],
-    });
-  }
-  return steps;
+/** The commands that write the ignored files the specs of `configurations` read as they load. */
+export function prepareCommands(
+  configurations: readonly string[],
+  root: string = repositoryRoot,
+): string[][] {
+  const hasRoot = configurations.includes(ROOT_CONFIGURATION);
+  const packages = configurations.filter(
+    (configuration) =>
+      configuration !== ROOT_CONFIGURATION &&
+      !(hasRoot && existsSync(join(root, dirname(configuration), SWEEP_SPEC))),
+  );
+  return [
+    ...(hasRoot
+      ? [['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts']]
+      : []),
+    ...packages.map((configuration) => [
+      'bun',
+      join(dirname(configuration), 'harness.ts'),
+      'prepare',
+    ]),
+  ];
+}
+
+/**
+ * The source of one Playwright configuration that collects what each of `configurations` does. A
+ * project is named `<configuration>#<project>`, so the listing says which configuration a test is in.
+ */
+export function combinedConfiguration(configurations: readonly string[], root: string): string {
+  const imports = configurations.map(
+    (configuration, index) =>
+      `import configuration${index} from ${JSON.stringify(join(root, configuration))};`,
+  );
+  const sources = configurations.map(
+    (configuration, index) =>
+      `  { name: ${JSON.stringify(configuration)}, directory: ${JSON.stringify(join(root, dirname(configuration)))}, configuration: configuration${index} },`,
+  );
+  return `${imports.join('\n')}
+import { resolve } from 'node:path';
+
+const sources = [
+${sources.join('\n')}
+];
+
+export default {
+  projects: sources.flatMap(({ name, directory, configuration }) =>
+    (configuration.projects ?? [{}]).map((project) => ({
+      name: \`\${name}#\${project.name ?? ''}\`,
+      testDir: resolve(directory, project.testDir ?? configuration.testDir ?? '.'),
+      testMatch: project.testMatch ?? configuration.testMatch,
+      testIgnore: project.testIgnore ?? configuration.testIgnore,
+    })),
+  ),
+};
+`;
+}
+
+/** The configurations that no test in a `--list` output belongs to. */
+export function emptyConfigurations(configurations: readonly string[], output: string): string[] {
+  const collected = new Set(
+    [...output.matchAll(/^\s*\[([^\]#]+)#[^\]]*\] › /gm)].map((match) => match[1]),
+  );
+  return configurations.filter((configuration) => !collected.has(configuration));
 }
 
 /** A load failure in `--list` output: a resolve error, a thrown error, or nothing collected. */
@@ -100,31 +154,43 @@ export function run(command: string[], cwd: string): { exitCode: number; output:
 
 /** Prepare and list every configuration under `root`; true when every one loads all its specs. */
 export function checkPlaywrightCollection(root: string = repositoryRoot): boolean {
+  const configurations = collectionConfigurations(root);
   let ok = true;
-  for (const { configuration, prepare } of collectionSteps(root)) {
-    const prepared = run(prepare, root);
-    if (prepared.exitCode !== 0) {
-      ok = false;
-      console.error(
-        `check-playwright-collection — ${configuration}: \`${prepare.join(' ')}\` failed (exit ${prepared.exitCode})\n${prepared.output.trim()}`,
-      );
-      continue;
-    }
-    const listing = run(
-      ['bun', '--bun', 'playwright', 'test', '--config', configuration, '--list'],
-      root,
+  for (const command of prepareCommands(configurations, root)) {
+    const prepared = run(command, root);
+    if (prepared.exitCode === 0) continue;
+    ok = false;
+    console.error(
+      `check-playwright-collection — \`${command.join(' ')}\` failed (exit ${prepared.exitCode})\n${prepared.output.trim()}`,
     );
-    const result = collectionResult(listing.exitCode, listing.output);
-    if (result.ok) {
-      console.log(`check-playwright-collection — ${configuration}: ${result.summary}`);
-    } else {
-      ok = false;
-      console.error(
-        `check-playwright-collection — ${configuration} does not load every spec:\n${result.reason}`,
-      );
-    }
   }
-  return ok;
+  if (!ok) return false;
+  // Inside the repository, so the generated file resolves its imports; `test-output/` is ignored.
+  mkdirSync(join(root, 'test-output'), { recursive: true });
+  const directory = mkdtempSync(join(root, 'test-output', 'playwright-collection-'));
+  let listing: { exitCode: number; output: string };
+  try {
+    const combined = join(directory, 'playwright.config.ts');
+    writeFileSync(combined, combinedConfiguration(configurations, root));
+    listing = run(['bun', '--bun', 'playwright', 'test', '--config', combined, '--list'], root);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  const result = collectionResult(listing.exitCode, listing.output);
+  if (!result.ok) {
+    console.error(
+      `check-playwright-collection — a configuration does not load every spec:\n${result.reason}`,
+    );
+    return false;
+  }
+  const empty = emptyConfigurations(configurations, listing.output);
+  for (const configuration of empty)
+    console.error(`check-playwright-collection — ${configuration} collects no test.`);
+  if (empty.length > 0) return false;
+  console.log(
+    `check-playwright-collection — OK (${configurations.length} configurations). ${result.summary}`,
+  );
+  return true;
 }
 
 if (import.meta.main) {

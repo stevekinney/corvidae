@@ -482,6 +482,48 @@ export type StoredRunResult = Omit<
   readonly failure?: StoredRunFailure;
 };
 
+/** A run's result so far, with its next step's added. The Workflow bundle imports no Operative code. */
+export function appendStep(
+  previous: StoredRunResult | undefined,
+  next: StoredRunResult,
+): StoredRunResult {
+  if (previous === undefined) return next;
+  return {
+    ...next,
+    steps: [...previous.steps, ...next.steps],
+    parts: [...previous.parts, ...next.parts],
+    usage: {
+      prompt: previous.usage.prompt + next.usage.prompt,
+      completion: previous.usage.completion + next.usage.completion,
+      total: previous.usage.total + next.usage.total,
+      // A count either step left unstated stays unstated.
+      ...(previous.usage.unstated === undefined && next.usage.unstated === undefined
+        ? {}
+        : {
+            unstated: [
+              ...new Set([...(previous.usage.unstated ?? []), ...(next.usage.unstated ?? [])]),
+            ],
+          }),
+      ...(previous.usage.cacheCreationTokens === undefined &&
+      next.usage.cacheCreationTokens === undefined
+        ? {}
+        : {
+            cacheCreationTokens:
+              (previous.usage.cacheCreationTokens ?? 0) + (next.usage.cacheCreationTokens ?? 0),
+          }),
+      ...(previous.usage.cacheReadTokens === undefined && next.usage.cacheReadTokens === undefined
+        ? {}
+        : {
+            cacheReadTokens:
+              (previous.usage.cacheReadTokens ?? 0) + (next.usage.cacheReadTokens ?? 0),
+          }),
+      ...(previous.usage.reportedCost === undefined && next.usage.reportedCost === undefined
+        ? {}
+        : { reportedCost: (previous.usage.reportedCost ?? 0) + (next.usage.reportedCost ?? 0) }),
+    },
+  };
+}
+
 /** The error that ended a step, as its run's `RunErrorEvent` named it (COR-3188). */
 export interface StoredRunFailure {
   /** `AgentRunError.code`, as the run raised it. */

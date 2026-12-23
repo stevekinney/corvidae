@@ -1,16 +1,6 @@
-import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
-import {
-  documentationJsonLd,
-  documentationMetadataTags,
-  type DocumentationPageMetadata,
-} from './render-shell.ts';
+import type { CodeBlockInfo } from '@lostgradient/markdown';
 
-export function documentHead(metadata: DocumentationPageMetadata, origin: string) {
-  return {
-    title: metadata.title,
-    tags: documentationMetadataTags(metadata, origin) + documentationJsonLd(metadata, origin),
-  };
-}
+import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 
 /** One group of the sidebar: a category's label and the components in it. */
 export type ComponentCategory = { label: string; components: string[] };
@@ -26,13 +16,22 @@ type SidebarData = {
 
 export type LandingDocumentData = SidebarData & {
   looks: LandingLook[];
-  head: ReturnType<typeof documentHead>;
   liveReload: boolean;
 };
 
-export type GuideDocumentData = SidebarData & {
-  readmeHtml: string;
-  head: ReturnType<typeof documentHead>;
+/** A page written in Markdown: its hero's title and lede, and its rendered prose. */
+export type ProseContent = {
+  /** The page's address, which marks its own link in the navigation as current. */
+  path: string;
+  title: string;
+  lede: string;
+  html: string;
+  /** Every fence's source, in the order its `<pre>` appears in `html`, for the copy buttons. */
+  codeBlocks: CodeBlockInfo[];
+};
+
+export type ProseDocumentData = SidebarData & {
+  prose: ProseContent;
   liveReload: boolean;
 };
 
@@ -49,7 +48,6 @@ export type ComponentDocumentData = {
   sidebarComponents: string[];
   sidebarCategories: ComponentCategory[];
   stylesheets: string[];
-  head: ReturnType<typeof documentHead>;
   liveReload: boolean;
   liveRevision?: number;
   snapshot: boolean;
@@ -85,6 +83,9 @@ export type DocumentServices = {
   endpoints: PlaygroundEndpoints;
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
-  loadLanding: (url: URL) => Promise<LandingDocumentData>;
-  loadGuide: (url: URL) => Promise<GuideDocumentData>;
+  loadLanding: () => Promise<LandingDocumentData>;
+  loadGuide: () => Promise<ProseDocumentData>;
+  loadMcpServer: () => Promise<ProseDocumentData>;
+  /** Every component with a page, for the sitemap. */
+  documentedComponents: () => Promise<string[]>;
 };

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'bun:test';
 
 import { assertThemeBuilderPages } from '../scripts/static-export.ts';
 import { handleRequest } from './playground-server.ts';
+import { SITE_ORIGIN } from './site-origin.ts';
 
+/** Another host than the published one, which every canonical link must still name. */
 const ORIGIN = 'https://playground.local';
 
 /** The thirteen approved regression routes. */
@@ -72,7 +74,7 @@ describe('the thirteen regression routes', () => {
 describe('/theme-builder', () => {
   it('has its own canonical URL and is indexable', () => {
     const page = html('/theme-builder');
-    expect(page).toContain(`<link rel="canonical" href="${ORIGIN}/theme-builder" />`);
+    expect(page).toContain(`<link rel="canonical" href="${SITE_ORIGIN}/theme-builder"/>`);
     expect(page.split('rel="canonical"')).toHaveLength(2);
     expect(page).not.toContain('noindex');
   });
@@ -89,7 +91,7 @@ describe('/theme-builder', () => {
 describe('/theme-builder/preview', () => {
   it('is noindex and declares no canonical URL', () => {
     const page = html('/theme-builder/preview');
-    expect(page).toMatch(/<meta name="robots" content="noindex, nofollow"/);
+    expect(page).toContain('<meta name="robots" content="noindex"/>');
     expect(page).not.toContain('rel="canonical"');
     expect(page).toContain('id="theme-preview-root"');
     expect(page).toContain('data-velveteen-start');
@@ -98,15 +100,17 @@ describe('/theme-builder/preview', () => {
   it('is rejected by the static export guard when it is indexable or canonical', () => {
     const builder = html('/theme-builder');
     const preview = html('/theme-builder/preview');
-    expect(() => assertThemeBuilderPages(builder, preview, ORIGIN)).not.toThrow();
-    const indexable = preview.replace('noindex, nofollow', 'index');
-    expect(() => assertThemeBuilderPages(builder, indexable, ORIGIN)).toThrow('must be noindex');
+    expect(() => assertThemeBuilderPages(builder, preview, SITE_ORIGIN)).not.toThrow();
+    const indexable = preview.replace('noindex', 'index');
+    expect(() => assertThemeBuilderPages(builder, indexable, SITE_ORIGIN)).toThrow(
+      'must be noindex',
+    );
     const canonical = preview.replace(
       '</head>',
-      `<link rel="canonical" href="${ORIGIN}/theme-builder/preview" /></head>`,
+      `<link rel="canonical" href="${SITE_ORIGIN}/theme-builder/preview"/></head>`,
     );
-    expect(() => assertThemeBuilderPages(builder, canonical, ORIGIN)).toThrow('canonical');
-    expect(() => assertThemeBuilderPages(preview, preview, ORIGIN)).toThrow('canonical');
+    expect(() => assertThemeBuilderPages(builder, canonical, SITE_ORIGIN)).toThrow('canonical');
+    expect(() => assertThemeBuilderPages(preview, preview, SITE_ORIGIN)).toThrow('canonical');
   });
 });
 

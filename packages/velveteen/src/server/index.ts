@@ -20,12 +20,14 @@ import {
   rootErrorNode,
 } from "../data/errors.ts";
 import { createCapturedFetch } from "../data/fetch.ts";
+import { metadataOrigin } from "../data/metadata.ts";
 import { requestContext } from "./context.ts";
 import { createEvent } from "./request.ts";
 import { abortable, ownResponse } from "./lifetime.ts";
 import { preparePage, runServerLoads } from "./loads.ts";
 import { dataResponse, documentResponse } from "./responses.ts";
 import { renderPage, resolveDeferred } from "./render.ts";
+import { exposeSite } from "./site-files.ts";
 import { createRequestTrace } from "./tracing.ts";
 import { dispatchMount, startMounts, validateMounts } from "./mounts.ts";
 import type {
@@ -52,6 +54,8 @@ export type { RequestTraceSpan } from "./tracing.ts";
 export { dataMediaType } from "../data/contract.ts";
 export { staticPageDataPath } from "../data/static-page-data.ts";
 export { getRequestEvent } from "./context.ts";
+export { robots, sitemap } from "./site-files.ts";
+export type { RobotsOptions, SitemapOptions } from "./site-files.ts";
 export { error, redirect } from "../data/errors.ts";
 export { fail } from "../actions/server.ts";
 export type { ActionFailure } from "../actions/server.ts";
@@ -137,6 +141,8 @@ async function createGeneration(
   inherited?: Awaited<ReturnType<typeof startMounts>>,
 ): Promise<Application> {
   const { generation, hooks } = options;
+  const origin =
+    options.origin === undefined ? undefined : metadataOrigin(options.origin);
   const suppliedRegistry = options.registry;
   const suppliedAssets = options.assets;
   let registry: ServerRegistry = suppliedRegistry as ServerRegistry;
@@ -236,6 +242,7 @@ async function createGeneration(
         dispatch(internalInput, internalOptions, controller),
       options,
     );
+    exposeSite(context.event, { registry, basePath: base, origin });
     const trace = createRequestTrace(options.onTrace, context.event);
     let payload: PagePayload = {
       version: 1,
@@ -528,6 +535,7 @@ async function createGeneration(
         );
         payload = prepared.payload;
         if (options.prerendering) payload.prerendered = true;
+        if (origin !== undefined) payload.origin = origin;
         if (isAction) {
           const action = async () => {
             if (hasRemoteForm)
