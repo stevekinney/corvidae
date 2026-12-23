@@ -133,6 +133,65 @@ describe("metadata in a production build", () => {
   });
 });
 
+test("a private site lists only the pages that opt in", async () => {
+  const optIn =
+    "export const metadata = ({ data }) => ({ title: data.name, noindex: false });";
+  const load = 'export const load = () => ({ name: "From data" });';
+  const page = "<h1>Page</h1>";
+  const fixture = await staticFixture(
+    {
+      "routes/+layout.ts":
+        'export const metadata = { origin: "https://site.test", noindex: true };',
+      "routes/+page.server.ts": load,
+      "routes/+page.ts": optIn,
+      "routes/shared/[id]/+page.server.ts": load,
+      "routes/shared/[id]/+page.ts": optIn,
+      "routes/shared/[id]/+page.svelte": page,
+      "routes/unnamed/+page.server.ts": load,
+      "routes/unnamed/+page.ts": optIn,
+      "routes/unnamed/+page.svelte": page,
+      "routes/open/+page.ts": "export const metadata = { noindex: false };",
+      "routes/open/+page.svelte": page,
+      "routes/inherits/+page.svelte": page,
+      "routes/private/+page.ts": "export const metadata = { noindex: true };",
+      "routes/private/+page.svelte": page,
+      "routes/sitemap.xml/+server.ts": `import { sitemap } from "@lostgradient/velveteen/server";
+        export const GET = sitemap({
+          entries: () => ["/", "/shared/one", "/shared/two", "/inherits", "/private"],
+          exclude: ["/shared/two"],
+        });`,
+    },
+    "",
+  );
+  const application = await createApplication({
+    generation: await fixture.build(),
+  });
+  try {
+    const read = async (path: string) =>
+      (
+        await application.fetch(
+          new Request(`http://localhost${path}`, {
+            headers: { accept: "text/html,*/*" },
+          }),
+        )
+      ).text();
+    const locations = [
+      ...(await read("/sitemap.xml")).matchAll(/<loc>(.*?)<\/loc>/g),
+    ].map((match) => match[1]);
+    expect(locations.toSorted()).toEqual([
+      "https://site.test/",
+      "https://site.test/open",
+      "https://site.test/shared/one",
+    ]);
+    const home = await read("/");
+    expect(home).toContain("<title>From data</title>");
+    expect(home).not.toContain("noindex");
+  } finally {
+    await application.dispose();
+    await fixture.dispose();
+  }
+});
+
 test("metadata in a server module fails the page instead of being ignored", async () => {
   const fixture = await staticFixture(
     {
