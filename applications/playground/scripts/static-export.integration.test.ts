@@ -458,6 +458,9 @@ describe('static export', () => {
       expect([...rendered].some((url) => url.endsWith('/social.png'))).toBe(true);
       expect(rendered.has('/sitemap.xml')).toBe(true);
       expect(rendered.has('/robots.txt')).toBe(true);
+      expect(await readFile(join(outputDirectory, '_headers'), 'utf8')).toContain(
+        'cache-control: public, max-age=31536000, immutable',
+      );
       // The MCP server's per-component detail, for a package with no documentation page too.
       expect(rendered.has('/mcp-knowledge/terminal/terminal.json')).toBe(true);
       const terminalDetail: unknown = JSON.parse(

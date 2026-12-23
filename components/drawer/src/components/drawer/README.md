@@ -8,7 +8,7 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 
 - **Grabber**: `placement="bottom"` shows a 36 by 4 grabber above the header. It is decorative; set `dragHandleVisible={false}` to omit it. With `detents` it is the resize control instead (see Detents below).
 - **Keyboard and height**: while a bottom drawer is open it rides above the on-screen keyboard (`--_cinder-keyboard-inset`, published only while it is open) and its 90dvh cap shrinks by the keyboard, so on a short viewport the body scrolls inside the sheet instead of the sheet outgrowing the screen.
-- **Reduced motion**: the drawer and every sheet cross-fade instead of sliding when the person asked for less motion. The fade is played from script, because `foundation.css` forces every CSS transition and animation to 0.01ms under reduced motion.
+- **Reduced motion**: the drawer and every sheet cross-fade instead of sliding when the person asked for less motion. The fade is played from script, because `foundation.css` forces every CSS transition and animation to 0s under reduced motion.
 
 ## Detents
 
