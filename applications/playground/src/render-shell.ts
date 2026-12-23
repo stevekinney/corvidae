@@ -173,6 +173,16 @@ export const GUIDE_PAGE_METADATA: DocumentationPageMetadata = {
   breadcrumbName: 'Guide',
 };
 
+/** How to connect a coding agent to the MCP server the site's Worker serves at `/mcp`. */
+export const MCP_SERVER_PAGE_METADATA: DocumentationPageMetadata = {
+  canonicalPath: '/mcp-server',
+  title: 'MCP server — Cinder',
+  description:
+    'Connect Claude Code, Codex, Cursor or VS Code to the Cinder MCP server, so your coding agent can look up components, guidance and design tokens.',
+  componentName: 'Cinder',
+  breadcrumbName: 'MCP server',
+};
+
 /**
  * The one metadata source for visible document titles, canonical links, social
  * cards, and structured data. Keeping the canonical path here prevents static
