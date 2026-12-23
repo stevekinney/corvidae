@@ -39,6 +39,62 @@ describe('recall admission by provenance', () => {
     expect(bundle.exclusions.filter(({ reason }) => reason === 'run-mismatch')).toHaveLength(6);
   });
 
+  it('does not reach a refused record through what was derived from it', async () => {
+    const source = await fixture.memory.write(principalA, 'The spare key is in the shed.', {
+      collection: 'cellar',
+      source: 'conversation',
+      runId: 'theirs',
+    });
+    await fixture.memory.write(principalA, 'A spare key summary: it is kept outdoors.', {
+      collection: 'house',
+      source: 'conversation',
+      runId: 'mine',
+      derivedFrom: { kind: 'summary', sources: [{ id: source.recordId!, collection: 'cellar' }] },
+    });
+
+    const bundle = await fixture.memory.recallForModel(principalA, 'spare key', {
+      collection: 'house',
+      admit: ({ runId }) => runId !== 'theirs',
+    });
+
+    expect(bundle.rendered).toContain('outdoors');
+    expect(bundle.rendered).not.toContain('shed');
+  });
+
+  it('stores a correction the model makes under the run that made it', async () => {
+    const tools = createGovernedMemoryTools(fixture.memory, {
+      collection: 'house',
+      resolveAuthority: () => principalA,
+    });
+    const written = await write('The garage code is old.', 'run-that-stored');
+    await tools.correct.execute(
+      { id: written.recordId!, content: 'The garage code is new.' },
+      {
+        requestContext: {
+          runId: 'run-that-corrected',
+          authority: {
+            principalId: 'a',
+            tenantId: 'tenant-a',
+            ownerId: 'owner-a',
+            capabilities: ['tools:execute'],
+            authorizationRevision: 'authorization:1',
+          },
+        },
+      },
+    );
+    const asked: (string | undefined)[] = [];
+    await fixture.memory.recallForModel(principalA, 'garage code', {
+      collection: 'house',
+      admit: ({ runId }) => {
+        asked.push(runId);
+        return true;
+      },
+    });
+
+    // The superseded original is asked about too, as what disagrees with the correction.
+    expect(asked).toContain('run-that-corrected');
+  });
+
   it('stores what the model writes under the run that wrote it', async () => {
     const tools = createGovernedMemoryTools(fixture.memory, {
       collection: 'house',
