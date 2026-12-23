@@ -443,7 +443,8 @@ test.describe('Health › Audit log export and loading states', () => {
 
     // 83d
     const exporting = main.getByRole('button', { name: 'Exporting…' });
-    await expect(exporting).toHaveAttribute('aria-disabled', 'true');
+    await expect(exporting).toHaveAttribute('aria-busy', 'true');
+    await expect(exporting).not.toHaveAttribute('aria-disabled');
     const progress = main.getByTestId('audit-export-progress');
     const events = counted.replace(/ events?.*$/, '');
     await expect(progress).toContainText(`Preparing ${events} events as JSON Lines…`);
