@@ -18,6 +18,26 @@ Responsive image wrapper with aspect-ratio preservation, lazy loading, and fallb
 />
 ```
 
+## Picture sources
+
+`sources` draws a `<picture>` with one `<source>` per entry, in order, before the `<img>`. The browser takes the first source it supports and whose `media` matches, and falls back to `src`. This offers AVIF with a JPEG fallback:
+
+```svelte
+<Image
+  src="/photos/harbor.jpg"
+  sources={[{ srcset: '/photos/harbor.avif', type: 'image/avif' }]}
+  alt="Fishing boats in the harbor"
+  width={1200}
+  height={675}
+/>
+```
+
+`ArticleHeader` and `ArticleCard` take the same `sources`, with `srcset` and `sizes`, on their `image`.
+
+## Before hydration
+
+Server HTML shows the image with no script. When the script attaches and finds the image still on its way, it hides it and fades it in on `load`; an image that has already arrived is never hidden. A `placeholder` sits behind the image and, on a page that is never hydrated, stays there: an image with transparent areas shows the placeholder through them.
+
 ## Fit and size
 
 `fit` (`contain`, `cover`, `fill`, `none`, `scale-down`) sets `object-fit`; omitted, the image covers its box. `size` (`icon`, `avatar`, `small`, `medium`, `large`, `header`) sets token-based dimensions: `icon` and `avatar` are squares, `small`, `medium`, and `large` set the width, and `header` spans its container at a banner height. Omitted, the image keeps its container-driven size.
@@ -46,6 +66,7 @@ Responsive image wrapper with aspect-ratio preservation, lazy loading, and fallb
 | `fallback` | `(opaque)` | no | — | Rendered in place of the `<img>` when it fails to load. Not expressible in JSON Schema; see the component types for the signature. |
 | `onerror` | `(opaque)` | no | — | The `<img>` element's own `error` event, passed on after internal state updates. Not expressible in JSON Schema; see the component types for the signature. |
 | `onload` | `(opaque)` | no | — | The `<img>` element's own `load` event, passed on after internal state updates. Not expressible in JSON Schema; see the component types for the signature. |
+| `sources` | `(opaque)` | no | — | Alternative formats or crops, drawn as `<source>` elements in a `<picture>` before the `<img>`. The browser takes the first it supports, and falls back to `src`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

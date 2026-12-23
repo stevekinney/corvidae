@@ -15,7 +15,7 @@
 
 ## Placeholder and error states
 
-The blur-up placeholder is purely visual — it's painted as the wrapper's background and the real `<img>` fades in over it once `load` fires. The placeholder background is cleared after load so transparent images don't show the low-res layer through them. Assistive tech only sees the `<img>` and its `alt`; the placeholder is not announced.
+The blur-up placeholder is purely visual — it's painted as the wrapper's background. The `<img>` shows over it by default; an image still on its way when the script attaches is hidden and fades in once `load` fires. The placeholder background is cleared after load so transparent images don't show the low-res layer through them. Assistive tech only sees the `<img>` and its `alt`; the placeholder is not announced.
 
 When the image fails to load, the `<img>` is unmounted and the wrapper renders the `fallback` snippet in its place; with no snippet it shows the `alt` text on the muted surface at the box the image would have had.
 
@@ -26,6 +26,7 @@ When the image fails to load, the `<img>` is unmounted and the wrapper renders t
 
 The wrapper exposes data attributes consumers can target:
 
+- `[data-cinder-loading]` — present while the script waits for an image that was not complete when it attached. Server HTML never carries it.
 - `[data-cinder-loaded]` — present once the real image has loaded.
 - `[data-cinder-errored]` — present once the image has errored.
 - `[data-cinder-fallback]` — present while the fallback snippet is rendering.

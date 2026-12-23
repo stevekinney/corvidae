@@ -216,6 +216,26 @@ async function unbind(home: ConnectionHome, provider: ProviderName): Promise<voi
   });
 }
 
+/** Drops the opt-in before a key is removed, and notes the connection if nothing else does. */
+async function withdraw(
+  home: ConnectionHome,
+  provider: ProviderName,
+  apiKey: string | null,
+): Promise<void> {
+  const state = home.state();
+  const revision = state.revision + 1;
+  const unnamed = apiKey !== null && !state.connections.some((e) => e.provider === provider);
+  await home.save({
+    ...state,
+    revision,
+    connections: unnamed
+      ? [...state.connections, { provider, account: accountDigest(apiKey), revision }]
+      : state.connections,
+    summary: null,
+    rejected: state.rejected.filter((each) => each.provider !== provider),
+  });
+}
+
 /** Replaces a record that cannot be read, and forgets the registration it belonged to. */
 async function destroy(home: ConnectionHome, key: string): Promise<void> {
   // A registration's record may have held a token, and nothing can say which.
@@ -309,15 +329,12 @@ async function signIn(
   let decided = false;
   let arrived = false;
   const passed = () => deadline?.signal.aborted === true;
-  // A request still running at the deadline ends there. What takes a sign-in back, after the
-  // deadline or once the sign-in is decided, gets a limit of its own.
+  const startCleanup = () => (cleanup ??= context.startDeadline(cleanupSeconds * 1000));
+  // A request still running at the deadline ends there. What revokes a token or takes a sign-in
+  // back, after the deadline or once the sign-in is decided, gets a limit of its own.
   const exchanges = createIssuerExchanges(
     home,
-    () => {
-      if (!decided && !passed()) return deadline?.signal;
-      cleanup ??= context.startDeadline(cleanupSeconds * 1000);
-      return cleanup.signal;
-    },
+    (revoking) => (revoking || decided || passed() ? startCleanup().signal : deadline?.signal),
     () => attempt.dropped.add('chatgpt'),
   );
   attempt.tokens = async () => {
@@ -325,6 +342,7 @@ async function signIn(
     const stored = saved === undefined ? undefined : await home.signInStore.read(saved.client);
     return {
       // Saving it unbound the connection, so what could not be cleared is not in use.
+      // `held` and `revoked` are about the token this sign-in was issued, not one it replaced.
       remains: saved !== undefined && stored?.revision === saved.revision,
       held: exchanges.issued && !exchanges.revoked,
       revoked: exchanges.issued && exchanges.revoked,
@@ -342,6 +360,17 @@ async function signIn(
       return listener;
     },
   });
+  /**
+   * Waits for what was replaced or refused to be revoked, inside the cleanup limit, and settles the
+   * notes that stood for it: this process ends with the command.
+   */
+  const settleDropped = async () => {
+    const limit = startCleanup().signal;
+    if (limit.aborted) exchanges.abandon();
+    else limit.addEventListener('abort', () => exchanges.abandon(), { once: true });
+    await account.settleRevocations();
+    await exchanges.finish();
+  };
   try {
     const begun = await account.begin().catch((error: unknown) => {
       if (!(error instanceof ChatgptAccountError)) throw error;
@@ -379,13 +408,15 @@ async function signIn(
     if (view.state === 'plan-not-granted') await refuseWithoutPlan(account);
     if (view.state !== 'signed-in' || view.accountId === undefined)
       throw signInFailure(context, view.reason ?? 'sign_in_failed', seconds);
+    // Settled before a damaged record is removed, which adds a note nothing here may take away.
+    await settleDropped();
     for (const record of damagedRecords(await chatgptRecords(home, ports)))
       await destroy(home, record);
     return view.accountId;
   } finally {
-    cleanup?.cancel();
     await account.close();
-    await exchanges.finish();
+    await settleDropped();
+    cleanup?.cancel();
   }
 }
 
@@ -776,7 +807,9 @@ async function removeApiKey(
   const damaged = (await home.apiKeyCondition()) === 'damaged';
   if (!unfinished && !damaged && !(await holdsAnything(home, ports, 'openai')))
     throw new ConnectionRefusal('openai', 'not_connected');
-  await unbind(home, 'openai');
+  // The entry stays, with the opt-in withdrawn, until the removal has been reported: a command
+  // interrupted once the key is gone leaves it for the next disconnect to report.
+  await withdraw(home, 'openai', damaged ? null : await home.readApiKey());
   await home.writeApiKey(null);
   return {
     removal: {
@@ -877,8 +910,8 @@ async function removeProvider(
     const marked = provider === 'chatgpt' && home.state().unsettled.length > 0;
     const again = unfinished
       ? 'The next disconnect reports the earlier removal again.'
-      : marked
-        ? 'The next disconnect --provider chatgpt reports it again.'
+      : marked || provider === 'openai'
+        ? `The next disconnect --provider ${provider} reports it again.`
         : undefined;
     try {
       await home.registry.remove(connectionSources[provider]);
@@ -892,6 +925,7 @@ async function removeProvider(
     // It is reported: a failure to forget it only has a later disconnect report it again.
     if (provider === 'chatgpt')
       await home.save({ ...home.state(), unsettled: [] }).catch(() => undefined);
+    else await unbind(home, provider).catch(() => undefined);
     if (unfinished) forget(installation, ports);
     return removed;
   } finally {

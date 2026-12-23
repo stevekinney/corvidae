@@ -1300,7 +1300,7 @@ describe('COR-2200 — scorer.recorded', () => {
   it('records the provider, model and usage of each decision the scorer made (AC2)', async () => {
     const { bureau, emit } = createStubBureau();
     const { auditTrail, records } = createStubAuditTrail();
-    const usage = { prompt: 12, completion: 3, total: 15 };
+    const usage = { prompt: 12, completion: 3, total: 15, unstated: ['completion'] };
     const sampler = createScorerSampler(bureau, auditTrail, {
       list: [
         {
@@ -1345,6 +1345,16 @@ describe('COR-2200 — scorer.recorded', () => {
     ['a provider that is not text', [{ provider: 1, model: 'm' }]],
     ['a model that is not text', [{ provider: 'p' }]],
     ['a usage that is not counts', [{ provider: 'p', model: 'm', usage: { prompt: 'x' } }]],
+    [
+      'a usage naming an unstated count that does not exist',
+      [
+        {
+          provider: 'p',
+          model: 'm',
+          usage: { prompt: 1, completion: 1, total: 2, unstated: ['cost'] },
+        },
+      ],
+    ],
     [
       'more entries than may be recorded',
       Array.from({ length: 65 }, () => ({ provider: 'p', model: 'm' })),

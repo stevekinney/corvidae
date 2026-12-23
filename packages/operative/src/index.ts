@@ -283,7 +283,16 @@ export {
   type SemanticEventExporterOptions,
   type SemanticEventOptions,
   type SemanticExecutionObservation,
+  type SemanticObservation,
 } from './semantic-events';
+export {
+  type SemanticDispatch,
+  type SemanticDispatchDescription,
+  type SemanticDispatchSource,
+  type SemanticRevision2Options,
+  type SemanticUsageSource,
+  type StepExecutionReader,
+} from './semantic-model-observations';
 export { admitToolResultMedia } from './tool-result-media';
 // RuntimeServices is part of this package's public execution contract.
 // Its implementation and types have one source owner: @lostgradient/lifecycle,

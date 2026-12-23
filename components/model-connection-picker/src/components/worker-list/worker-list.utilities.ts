@@ -11,17 +11,6 @@ const statuses: ReadonlySet<unknown> = new Set<WorkerStatus>([
   'unknown',
 ]);
 
-/** Directional marks, overrides and isolates, which reorder the text around them. */
-const directionalControls = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
-/**
- * Text for a place that cannot isolate direction, such as `aria-label` or `title`. Anything that
- * is not text reads as empty.
- */
-export function plainText(value: unknown): string {
-  return typeof value === 'string' ? value.replace(directionalControls, '').trim() : '';
-}
-
 /** The status the list acts on: one it does not recognize is `unknown`. */
 export function statusOf(worker: WorkerPresentation): WorkerStatus {
   return statuses.has(worker.status) ? worker.status : 'unknown';
@@ -35,16 +24,6 @@ export function canTakeNewWork(worker: WorkerPresentation): boolean {
 /** Whether the viewer may change anything about `worker`. A revoked Worker is past changing. */
 export function acceptsChanges(worker: WorkerPresentation): boolean {
   return worker.readOnly !== true && statusOf(worker) !== 'revoked';
-}
-
-/** `entries` without the holes a host's list may have. */
-export function present<Entry>(entries: readonly Entry[]): Entry[] {
-  return entries.filter((entry) => typeof entry === 'object' && entry !== null);
-}
-
-/** `value` when a date can hold it, otherwise `undefined`. */
-export function instant(value: unknown): number | undefined {
-  return typeof value === 'number' && !Number.isNaN(new Date(value).getTime()) ? value : undefined;
 }
 
 export function statusTone(status: WorkerStatus): StatusDotStatus {

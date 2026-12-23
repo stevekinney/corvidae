@@ -137,13 +137,6 @@
     "width": 375,
     "pointer": "touch",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__time and div.cinder-stacked-list-item__trailing"
-  },
-  {
-    "route": "/hooks",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
     "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
   },
   {

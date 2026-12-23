@@ -1,7 +1,7 @@
 import type { ChatgptSignIn, ChatgptSignInOptions } from './client.ts';
 import { createChatgptSignIn } from './client.ts';
 import { ChatgptSignInError } from './errors.ts';
-import type { CredentialStore, SignOutResult } from './types.ts';
+import type { CredentialStore, DroppedTokenRevocation, SignOutResult } from './types.ts';
 
 /** The one connection a workflow serves: who owns it and the installation it lives in. */
 export interface AccountScope {
@@ -151,6 +151,8 @@ export interface ChatgptAccountOptions<Catalog = never> {
   wait?: (milliseconds: number) => Promise<void>;
   renewalWindowMilliseconds?: number;
   attemptLifetimeMilliseconds?: number;
+  /** The sign-in package's hook for sanitized diagnostics. A throw is ignored. */
+  onDiagnostic?: ChatgptSignInOptions['onDiagnostic'];
   /** The store key of the account pointer. Defaults to `chatgpt-account`. */
   pointerKey?: string;
   /** Reads the host's authority. Called fresh; its answer is never kept. */
@@ -206,6 +208,8 @@ export interface ChatgptAccount<Catalog = never> {
   /** Fetches the host's catalog; the reply is dropped when the account changed meanwhile. */
   refreshCatalog(): Promise<CatalogResult<Catalog>>;
   signOut(): Promise<SignOutResult>;
+  /** The sign-in package's `settleRevocations`. Neither `idle` nor `close` waits for them. */
+  settleRevocations(): Promise<DroppedTokenRevocation[]>;
   /** Settles once every started sign-in has settled. */
   idle(): Promise<void>;
   close(): Promise<void>;
@@ -292,6 +296,7 @@ export function createChatgptAccount<Catalog = never>(
     ...(options.attemptLifetimeMilliseconds === undefined
       ? {}
       : { attemptLifetimeMilliseconds: options.attemptLifetimeMilliseconds }),
+    ...(options.onDiagnostic === undefined ? {} : { onDiagnostic: options.onDiagnostic }),
   });
 
   let attempt: Attempt | undefined;
@@ -711,6 +716,7 @@ export function createChatgptAccount<Catalog = never>(
         return result;
       });
     },
+    settleRevocations: () => signIn.settleRevocations(),
     async idle() {
       while (running.size > 0) await Promise.all(running);
     },

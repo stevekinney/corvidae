@@ -9,6 +9,7 @@ import {
   findBlock,
   ProviderContractError,
   ProviderError,
+  unstatedCounts,
 } from '@lostgradient/operative/provider-kit';
 import type { OpenAIChatCompletionChunk } from '../openai-types';
 
@@ -62,14 +63,16 @@ export async function* normalizeOpenAIStream(
     // is enabled.
     if (chunk.usage) {
       state.hasUsageData = true;
-      state.promptTokens = chunk.usage.prompt_tokens ?? 0;
-      state.completionTokens = chunk.usage.completion_tokens ?? 0;
+      const { prompt_tokens, completion_tokens, total_tokens } = chunk.usage;
+      state.promptTokens = prompt_tokens;
+      state.completionTokens = completion_tokens;
       yield {
         type: 'stream:usage',
         usage: {
-          prompt: state.promptTokens,
-          completion: state.completionTokens,
-          total: chunk.usage.total_tokens ?? state.promptTokens + state.completionTokens,
+          prompt: prompt_tokens ?? 0,
+          completion: completion_tokens ?? 0,
+          total: total_tokens ?? (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+          ...unstatedCounts(prompt_tokens, completion_tokens, total_tokens),
         },
       };
     }
@@ -88,7 +91,12 @@ export async function* normalizeOpenAIStream(
           message: `[provider:openai] ${chunk.error.message ?? 'The stream reported an error'}`,
           statusCode: Number.isInteger(code) ? code : undefined,
           usage: state.hasUsageData
-            ? { prompt, completion, total: prompt + completion }
+            ? {
+                prompt,
+                completion,
+                total: prompt + completion,
+                ...unstatedCounts(state.promptTokens, state.completionTokens),
+              }
             : undefined,
         }),
       };
