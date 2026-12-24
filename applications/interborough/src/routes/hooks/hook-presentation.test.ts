@@ -494,15 +494,13 @@ describe('an event as a clause of a row’s sentence', () => {
 });
 
 describe('a hook as a row of the list', () => {
-  test('shows a webhook destination while redacting its query values, and keeps the whole address for the tooltip', () => {
+  test('says a webhook by its host alone, as a path or a query can hold a secret, and keeps the whole address for the tooltip', () => {
     const webhook = listed({
       action: { type: 'webhook', url: 'https://events.pagerduty.com/v2/q?token=secret&attempt=3' },
     });
     expect(hookRowSentence(webhook)).toBe(
-      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=…&attempt=…',
+      'When a review is waiting, send a webhook to events.pagerduty.com',
     );
-    // A phone names the host alone: a path breaks over two lines there.
-    expect(hookRowSentence(webhook, 'host')).toMatch(/send a webhook to [^/]+$/);
     expect(hookRowSentence(webhook, 'full')).toBe(
       'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=secret&attempt=3',
     );
@@ -552,14 +550,17 @@ describe('a hook as a row of the list', () => {
     );
     expect(text).toEqual({
       title: 'Refund audit',
-      line: 'When a review is waiting, send a webhook to https://audit.example.com/refunds, only for Tool runner',
+      facts: [
+        'When a review is waiting, send a webhook to audit.example.com',
+        'only for Tool runner',
+      ],
     });
   });
 
   test('titles a hook with no name by its sentence, and leaves line two to what else it says', () => {
     expect(hookRowText(listed({ action: { type: 'notify', title: null } }), 1)).toEqual({
       title: 'When a review is waiting, notify me',
-      line: '',
+      facts: [],
     });
     expect(
       hookRowText(
@@ -569,23 +570,25 @@ describe('a hook as a row of the list', () => {
         }),
         1,
       ),
-    ).toEqual({ title: 'When a review is waiting, notify me', line: 'Only for Nightly' });
+    ).toEqual({ title: 'When a review is waiting, notify me', facts: ['Only for Nightly'] });
   });
 
-  test('moves the last delivery of a hook that is off to line two, joined by commas, never a middle dot', () => {
+  test('moves the last delivery of a hook that is off to line two, as a fact of its own', () => {
     const off = listed({
       name: 'Refund audit',
       enabled: false,
       scope: { kind: 'agent', id: 'tool-runner' },
       lastDelivery: summary({ updatedAt: 5 }),
     });
-    const { line } = hookRowText(off, 5);
-    expect(line).toBe(
-      `When a review is waiting, send a webhook to https://example.com/a, only for Tool runner, last delivery ${activityTime(5, 5)}`,
-    );
-    expect(line).not.toContain(String.fromCodePoint(0xb7));
+    expect(hookRowText(off, 5).facts).toEqual([
+      'When a review is waiting, send a webhook to example.com',
+      'only for Tool runner',
+      `last delivery ${activityTime(5, 5)}`,
+    ]);
     // A hook that is on says it at the end of line one instead.
-    expect(hookRowText({ ...off, enabled: true }, 5).line).not.toContain('last delivery');
+    expect(hookRowText({ ...off, enabled: true }, 5).facts.join(' ')).not.toContain(
+      'last delivery',
+    );
     expect(hookTime({ ...off, enabled: true }, 5)).toBe(activityTime(5, 5));
     expect(hookTime(off, 5)).toBeUndefined();
     expect(hookTime(listed(), 5)).toBeUndefined();
@@ -602,7 +605,7 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
     error: null,
   };
   const named = { name: 'Refund audit' };
-  const sentence = 'when a review is waiting, send a webhook to https://example.com/a';
+  const sentence = 'When a review is waiting, send a webhook to example.com';
 
   test('names the next try in the app’s wording, ahead of the sentence', () => {
     const retrying = listed({
@@ -610,38 +613,37 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
       lastDelivery: summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: 245_000 }),
     });
     // Line one's status word says Retrying, so line two does not repeat it.
-    expect(hookRowText(retrying, 0).line).toBe(`Next try in 4 minutes, ${sentence}`);
-    expect(hookRowText(retrying, 244_500).line).toBe(`Next try in 1 second, ${sentence}`);
-    expect(hookRowText(retrying, 300_000).line).toBe(`Next try in a moment, ${sentence}`);
+    expect(hookRowText(retrying, 0).facts).toEqual(['Next try in 4 minutes', sentence]);
+    expect(hookRowText(retrying, 244_500).facts).toEqual(['Next try in 1 second', sentence]);
+    expect(hookRowText(retrying, 300_000).facts).toEqual(['Next try in a moment', sentence]);
   });
 
   test('says nothing of a next try when none is due or the attempt is still being sent', () => {
-    const plain = hookRowText(listed(named), 0).line;
+    const plain = hookRowText(listed(named), 0).facts;
     const none = summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: null });
-    expect(hookRowText(listed({ ...named, lastDelivery: none }), 0).line).toBe(plain);
+    expect(hookRowText(listed({ ...named, lastDelivery: none }), 0).facts).toEqual(plain);
     const sending = summary({
       status: 'pending',
       lastAttempt: { ...attempt, outcome: 'sending' },
       nextAttemptAt: 9_000,
     });
-    expect(hookRowText(listed({ ...named, lastDelivery: sending }), 0).line).toBe(plain);
+    expect(hookRowText(listed({ ...named, lastDelivery: sending }), 0).facts).toEqual(plain);
   });
 
   test('says a delivery gave up, with the tries it made and no next time', () => {
     const gaveUp = summary({ status: 'exhausted', lastAttempt: { ...attempt, number: 8 } });
-    const line = hookRowText(listed({ ...named, lastDelivery: gaveUp }), 0).line;
+    const facts = hookRowText(listed({ ...named, lastDelivery: gaveUp }), 0).facts;
     // Line one's status word says Gave up, so line two does not repeat it.
-    expect(line).toBe(`After 8 tries, ${sentence}`);
-    expect(line).not.toContain('ext try');
+    expect(facts).toEqual(['After 8 tries', sentence]);
     expect(
-      hookRowText(listed({ ...named, lastDelivery: summary({ status: 'exhausted' }) }), 0).line,
-    ).toBe(hookRowText(listed(named), 0).line);
+      hookRowText(listed({ ...named, lastDelivery: summary({ status: 'exhausted' }) }), 0).facts,
+    ).toEqual(hookRowText(listed(named), 0).facts);
   });
 
   test('leaves a hook that is off to its own line, and lets a missing plugin kind lead', () => {
     const retrying = summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: 245_000 });
     expect(
-      hookRowText(listed({ ...named, enabled: false, lastDelivery: retrying }), 0).line,
+      hookRowText(listed({ ...named, enabled: false, lastDelivery: retrying }), 0).facts.join(' '),
     ).not.toContain('ext try');
     const missing = hookRowText(
       listed({
@@ -652,7 +654,7 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
         ],
       }),
       0,
-    ).line;
+    ).facts.join(' ');
     const retryAt = missing.indexOf('Next try in 4 minutes');
     expect(retryAt).toBeGreaterThan(0);
     expect(missing.indexOf('reports') < retryAt || missing.indexOf('Digest') < retryAt).toBe(true);
@@ -895,10 +897,10 @@ describe('a plugin’s event kinds (COR-2226)', () => {
       events: ['reports:digest-ready@1.0.0', 'run.settled'],
       action: { type: 'notify', title: null },
     });
-    expect(hookRowSentence(row, 'path', titleOf)).toBe(
+    expect(hookRowSentence(row, 'host', titleOf)).toBe(
       'When Weekly reports: digest ready or a run finishes, notify me',
     );
-    expect(hookRowSentence(row, 'path', titleOf)).not.toContain('@');
+    expect(hookRowSentence(row, 'host', titleOf)).not.toContain('@');
     expect(eventClauses(row.events, titleOf)).toBe(
       'Weekly reports: digest ready or a run finishes',
     );
@@ -932,19 +934,20 @@ describe('a plugin’s event kinds (COR-2226)', () => {
         { code: 'event-missing', kind: 'reports:digest-ready@1.0.0', loadedVersion: null },
       ],
     });
-    const text = hookRowText(missing, 10, 'path', titleOf);
+    const text = hookRowText(missing, 10, 'host', titleOf);
     expect(text.title).toBe('Digest');
     // It leads the line, so the row's two-line cut never takes it.
-    expect(text.line).toBe(
-      'Plugin not loaded, when Weekly reports: digest ready or a run finishes, notify me',
-    );
-    expect(hookRowText({ ...missing, name: null }, 10, 'path', titleOf)).toEqual({
+    expect(text.facts).toEqual([
+      'Plugin not loaded',
+      'When Weekly reports: digest ready or a run finishes, notify me',
+    ]);
+    expect(hookRowText({ ...missing, name: null }, 10, 'host', titleOf)).toEqual({
       title: 'When Weekly reports: digest ready or a run finishes, notify me',
-      line: 'Plugin not loaded',
+      facts: ['Plugin not loaded'],
     });
     // The hook stays on, so its word is what its last delivery says, as for any hook.
     expect(hookStatusWord(missing)).toBeUndefined();
-    expect(hookRowText({ ...missing, problems: [] }, 10).line).not.toContain('Plugin not loaded');
+    expect(hookRowText({ ...missing, problems: [] }, 10).facts).not.toContain('Plugin not loaded');
   });
 
   test('shows the raw kind only of chosen kinds that read alike, read without their pins', () => {

@@ -87,6 +87,7 @@ import {
   type AgentIdRenameRecord,
   type AgentIdRenameStore,
 } from './agent-id-rename-store';
+import type { HiddenModel } from './agent-models';
 import { createAgentSkills } from './agent-skills';
 import {
   AGENT_COMPACTION_DEFAULT_THRESHOLD_PERCENT,
@@ -114,7 +115,7 @@ import {
   referenceIdentity,
   renderInstructions,
 } from './agent-reference-documents';
-import { createFileAgentCompactor } from './file-agent-compaction';
+import { bindCompactionToRuns, createFileAgentCompactor } from './file-agent-compaction';
 import { isNamespacedIdentifier } from './namespaced-identifier';
 import { createFileAgentGenerate, ModelPolicyDeniedError } from './file-agent-generate';
 import {
@@ -696,6 +697,8 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * reads as unknown unless it was recorded for `hash`, when one is given).
    */
   editorOf(id: string, revision?: number, hash?: string): Promise<DefinitionEditor>;
+  /** COR-3235 — the ready file agents that are not ready to a caller from whom `hides` withholds rows. */
+  problemsSeenBy(hides: HiddenModel): ReadonlyMap<string, AgentFileProblem>;
   /** COR-3421 — records who changed `id`'s identifier, while the file still hashes to `hash`. */
   recordRenamer(
     id: string,
@@ -889,6 +892,14 @@ function hasReferences(entry: FileEntry): boolean {
     entry.descriptor !== undefined &&
     entry.definition?.references !== undefined &&
     entry.definition.references.length > 0
+  );
+}
+
+/** What restoring a version that was never stored is refused with. */
+export function unknownAgentVersion(id: string, revision: number): AgentFileError {
+  return new AgentFileError(
+    'agent-version-not-found',
+    `Agent "${id}" has no stored version ${revision}.`,
   );
 }
 
@@ -1285,6 +1296,45 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return resources;
   }
 
+  /**
+   * COR-3235 — the ready file agents a caller from whom `hides` withholds rows may not see as ready,
+   * each with what is wrong with it over the rows that caller reads: the problem a file naming a
+   * model the catalog lacks has.
+   */
+  function problemsSeenBy(hides: HiddenModel): Map<string, AgentFileProblem> {
+    const descriptors = options.models.catalog().descriptors;
+    const seen = descriptors.filter((row) => !hides(row));
+    const ready = [...publishedRenameView.entries.values()].filter(
+      (entry) => entry.problem === undefined && entry.definition !== undefined,
+    );
+    const problems = new Map<string, AgentFileProblem>();
+    for (const { id, definition } of ready) {
+      const resolved =
+        definition!.codex === undefined
+          ? resolveModelDescriptor(definition!.model, seen)
+          : undefined;
+      if (
+        resolved !== undefined &&
+        isProblem(resolved) &&
+        !isProblem(resolveModelDescriptor(definition!.model, descriptors))
+      ) {
+        problems.set(id, resolved);
+      }
+    }
+    // A parent of an agent that is not ready is not ready either, however far up.
+    for (let found = problems.size > 0; found;) {
+      found = false;
+      const remaining = ready.filter((entry) => !problems.has(entry.id));
+      for (const { id, definition } of remaining) {
+        const problem = childAgentsProblem(id, definition!, remaining);
+        if (problem === undefined) continue;
+        problems.set(id, problem);
+        found = true;
+      }
+    }
+    return problems;
+  }
+
   /** Validates the durable child-agent allowlist against code and ready file agents. */
   function childAgentsProblem(
     id: string,
@@ -1514,6 +1564,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
             },
           }),
     }) as AnyRunnableAgent;
+    if (definition.compaction?.enabled === true) bindCompactionToRuns(agent);
     if (definition.limits?.cost !== undefined) {
       fileAgentCostBudgets.set(agent, {
         budget: definition.limits.cost,
@@ -2156,12 +2207,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       // Read before the first await: the caller owns `restoreOptions`.
       const { expectedHash, savedBy } = restoreOptions;
       const version = await versionStore.read(id, revision);
-      if (version === undefined) {
-        throw new AgentFileError(
-          'agent-version-not-found',
-          `Agent "${id}" has no stored version ${revision}.`,
-        );
-      }
+      if (version === undefined) throw unknownAgentVersion(id, revision);
       return writer.update(id, agentFileInputOf(version.definition), { expectedHash, savedBy });
     },
   };
@@ -2230,6 +2276,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       }
       return writer.publishRenameTarget(from, to, renameOptions);
     },
+
+    problemsSeenBy,
 
     list() {
       return [...publishedRenameView.entries.values()]

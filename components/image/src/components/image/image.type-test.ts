@@ -2,26 +2,24 @@
  * Compile-time regression tests for ImageProps.
  * svelte-check processes this file; tsc does not (it excludes .svelte imports).
  *
- * Image owns the native `<img>` load/error handlers so it can update internal
- * placeholder and fallback state before invoking the public camelCase callbacks.
- * Lowercase native handlers must stay off the public surface, otherwise rest
- * props can overwrite the internal handlers.
+ * Image passes the `<img>` element's own load and error events straight through, so it names them
+ * as the DOM does. The camelCase names would promise events of Image's own.
  */
 import type { ImageProps } from './image.types.ts';
 
-// @ts-expect-error - native onload is excluded so it cannot overwrite Image's internal handler
-const nativeLoadRejected: ImageProps = { src: '/photo.jpg', alt: 'Photo', onload: () => {} };
-
-// @ts-expect-error - native onerror is excluded so it cannot overwrite Image's internal handler
-const nativeErrorRejected: ImageProps = { src: '/photo.jpg', alt: 'Photo', onerror: () => {} };
-
-const customHandlersAccepted: ImageProps = {
+const nativeHandlersAccepted: ImageProps = {
   src: '/photo.jpg',
   alt: 'Photo',
-  onLoad: () => {},
-  onError: () => {},
+  onload: () => {},
+  onerror: () => {},
 };
 
-void nativeLoadRejected;
-void nativeErrorRejected;
-void customHandlersAccepted;
+// @ts-expect-error - the load event keeps its DOM name
+const camelCaseLoadRejected: ImageProps = { src: '/photo.jpg', alt: 'Photo', onLoad: () => {} };
+
+// @ts-expect-error - the error event keeps its DOM name
+const camelCaseErrorRejected: ImageProps = { src: '/photo.jpg', alt: 'Photo', onError: () => {} };
+
+void nativeHandlersAccepted;
+void camelCaseLoadRejected;
+void camelCaseErrorRejected;

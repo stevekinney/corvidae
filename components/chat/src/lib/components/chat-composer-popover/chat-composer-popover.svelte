@@ -154,9 +154,9 @@
     composerAriaActiveDescendant: open ? (activeItemId ?? undefined) : undefined,
     composerAriaAutocomplete: 'list',
     onComposerInput: handleComposerInput,
-    oncomposerkeydown: handleComposerKeydown,
-    oncomposerselectionchange: handleComposerSelectionChange,
-    oncomposerblur: handleComposerBlur,
+    onComposerKeyDown: handleComposerKeydown,
+    onComposerSelectionChange: handleComposerSelectionChange,
+    onComposerBlur: handleComposerBlur,
   } satisfies ChatComposerPopoverComposerProps);
 
   function isTextControl(

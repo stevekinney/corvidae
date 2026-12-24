@@ -3,6 +3,7 @@ import { type AnyToolbox, createTool, createToolbox } from 'armorer';
 import { z } from 'zod';
 
 import { ModelPolicyDeniedError } from '../file-agent-generate.ts';
+import { duringRun } from '../model-call-run.ts';
 import { PluginNeedsSetupError } from '../plugins/plugin-secret-gate.ts';
 import {
   DECISION_SCHEMA_MAXIMUM_BYTES,
@@ -154,11 +155,14 @@ export function createDecideToolbox(options: DecideToolOptions): AnyToolbox {
         throw error;
       }
       try {
-        const decision = await options.decisions.decide(request, {
-          taskId: options.taskId,
-          ...(options.principal === undefined ? {} : { principal: options.principal }),
-          ...(signal === undefined ? {} : { signal }),
-        });
+        // COR-3235 — the model is asked for the run that called the tool.
+        const decision = await duringRun(options.taskId, () =>
+          options.decisions.decide(request, {
+            taskId: options.taskId,
+            ...(options.principal === undefined ? {} : { principal: options.principal }),
+            ...(signal === undefined ? {} : { signal }),
+          }),
+        );
         return {
           ok: true,
           value: decision.value,

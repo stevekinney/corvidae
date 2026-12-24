@@ -63,6 +63,8 @@ import type {
   BureauOptions,
 } from './bureau-types/options';
 import type { ModelPolicySource } from './code-agent-model-policy';
+import type { MemoryAdmission } from './memory-admission';
+import type { RunContributors } from './run-contributors';
 import type {
   CatalogRunRecoveryLoad,
   CatalogRunRecoveryRecord,
@@ -383,6 +385,13 @@ export type RuntimeCompositionDependencies = {
    */
   permissionModeOfRun?: (runId: string) => Promise<ChatPermissionReading | undefined>;
   /**
+   * COR-3235 — which recalled memories run `runId` may be shown. `createBureau` supplies it for a
+   * shared workspace. Without it a run recalls every memory its authority admits.
+   */
+  memoryAdmissionFor?: (runId: string | undefined) => MemoryAdmission;
+  /** Who shaped run `runId`, kept with the memory of its answer. Supplied with the above. */
+  contributorsOf?: (runId: string) => Promise<RunContributors>;
+  /**
    * COR-1996 — the model policy now in force and the model catalog, read at every step of a
    * catalog agent's run so that a plugin code agent's generate is held to the policy as a file
    * agent's is. `createBureau` supplies it from its settings and catalog. Without it no code
@@ -478,6 +487,8 @@ export type ScheduledSessionNotice = {
   readonly runId: string;
   readonly sessionId: string;
   readonly incarnation: string;
+  /** COR-3235 — set for the save that put the chat's first words in it. */
+  readonly made?: true | undefined;
 };
 /** The run options through which Bureau governs the media a run carries (COR-716). */
 export type MediaRunOptions = Pick<

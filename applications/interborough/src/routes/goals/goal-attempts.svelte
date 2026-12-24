@@ -18,6 +18,7 @@
 
   import { GOALS_COPY } from '~/src/application/copy/goals.ts';
   import { clockTime } from '~/src/lib/format/clock.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import type { AttemptRow } from './goal-page-rows.ts';
 
@@ -85,7 +86,7 @@
           <StackedListItem
             href={router.href(workflowDetailPath(row.runId))}
             tooltip={row.title}
-            metaTooltip={row.lineTwo}
+            metaTooltip={row.facts.join('\n')}
             wrapMeta
             data-attempt={row.id}
             data-run={row.runId}
@@ -108,7 +109,7 @@
                 >
               {/if}
             {/snippet}
-            {#snippet meta()}{row.lineTwo}{/snippet}
+            {#snippet meta()}<RowFacts facts={row.facts} />{/snippet}
           </StackedListItem>
         {/snippet}
       </DataList>

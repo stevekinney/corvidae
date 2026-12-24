@@ -76,6 +76,7 @@ export interface GoalsCompositionDependencies {
   readonly getDurable: () => (DurableActiveRunContext & { engine: GoalEngine }) | undefined;
   readonly planAgent: (
     agentName: string,
+    principal?: string,
   ) =>
     | { readonly durable: boolean; readonly agentVersion: string }
     | undefined

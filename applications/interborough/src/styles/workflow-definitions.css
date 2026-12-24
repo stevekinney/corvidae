@@ -118,7 +118,7 @@
 .ib-workflow-row__description,
 .ib-workflow__description {
   margin: 0;
-  color: var(--cinder-text-secondary);
+  color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
 }
 
@@ -172,10 +172,6 @@
 
 /* Line two is a run of facts told apart by commas, which wraps between them; each fact (the run
    in progress included) is one unit that never breaks inside. */
-.ib-workflow-line {
-  display: inline;
-}
-
 .ib-workflow-line__part {
   display: inline-flex;
   align-items: center;

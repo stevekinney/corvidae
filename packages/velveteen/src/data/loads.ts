@@ -10,6 +10,7 @@ import type {
 } from "./contract.ts";
 import { assertRegistryPayload } from "./validate.ts";
 import { LoadFailure } from "./errors.ts";
+import { resolveMetadata } from "./metadata.ts";
 import { emptyUses, trackLoad, shouldRerun } from "./tracking.ts";
 export type LoadObserver = <Value>(
   key: string,
@@ -58,7 +59,19 @@ export async function resolveBranch(
       return { ...entry, data: entryData, component: module?.default };
     }),
   );
-  return { payload, branch, loads };
+  try {
+    const metadata = await resolveMetadata(
+      registry,
+      payload,
+      (key) => byNode.get(key) ?? {},
+    );
+    return { payload, branch, loads, ...(metadata ? { metadata } : {}) };
+  } catch (failure) {
+    // Keep the completed loads, so the error page still renders inside its layouts.
+    throw failure instanceof LoadFailure
+      ? new LoadFailure(failure.node, failure.role, failure.cause, loads)
+      : failure;
+  }
 }
 /** Universal loads run concurrently; only an explicit parent() introduces a data dependency. */
 export async function runUniversalLoads(
@@ -85,6 +98,10 @@ export async function runUniversalLoads(
       return old ? { ...node, data: old.data, uses: old.uses } : node;
     }),
   };
+  // Start the components beside the universal modules, so a module that only declares metadata or
+  // options adds no round trip before hydration. resolveBranch awaits and reports each import.
+  for (const { node, role } of payload.branch)
+    if (node !== null) registry.nodes[node]?.[role]?.().catch(() => {});
   const results: UniversalResult[] = [];
   const changed: boolean[] = [];
   for (const [index, node] of payload.nodes.entries()) {

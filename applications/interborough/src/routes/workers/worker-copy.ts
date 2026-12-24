@@ -37,7 +37,7 @@ export const WORKER_COPY = {
     clearFilter: 'Clear filter',
     /** Line two of a row, by how the worker stands. */
     meta: {
-      connected: (queue: string, running: number): string => `${queue}, ${String(running)} running`,
+      running: (running: number): string => `${String(running)} running`,
       disconnected: (queue: string): string => `${queue} queue`,
       draining: (running: number): string => `Finishing ${tasks(running)}, then stops`,
       stopped: (finished: number): string => `Drained, finished its ${tasks(finished)}`,
@@ -148,7 +148,7 @@ export const WORKER_COPY = {
     runLink: (workflow: string): string => `${workflow} run`,
     forThe: 'for the',
     failedLine: (attempts: number, cause: string): string =>
-      `Failed after ${String(attempts)} ${attempts === 1 ? 'try' : 'tries'}, ${cause}`,
+      `Failed after ${String(attempts)} ${attempts === 1 ? 'try' : 'tries'}: ${cause}`,
     unknownCause: 'Its result could not be saved.',
     waitingLine: (queue: string): string => `On the ${queue} queue, waiting for a ${queue} worker`,
     backLine: (attempt: number): string => `Back on the queue, try ${String(attempt)}`,

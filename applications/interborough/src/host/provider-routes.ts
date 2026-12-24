@@ -153,7 +153,10 @@ async function respond(
 
 /** The routes to merge into the host's `routes`. Each runs the guard first. */
 export function providerRoutes(
-  manager: ProviderManager,
+  manager: Omit<ProviderManager, 'snapshot'> & {
+    /** Told which request asked, for a host that answers its callers differently. */
+    readonly snapshot: (request: Request) => ReturnType<ProviderManager['snapshot']>;
+  },
   refuse: Refuse,
   authority: Pick<HostAuthority, 'mutation'>,
   log?: (message: string) => void,
@@ -161,7 +164,8 @@ export function providerRoutes(
   return {
     [HOST_PROVIDERS_ROUTE]: {
       GET: (request: Request) =>
-        refuse(request) ?? respond(() => manager.snapshot(), 'GET', HOST_PROVIDERS_ROUTE, log),
+        refuse(request) ??
+        respond(() => manager.snapshot(request), 'GET', HOST_PROVIDERS_ROUTE, log),
     },
     [HOST_PROVIDER_ROUTE]: {
       PUT: (request: Bun.BunRequest<typeof HOST_PROVIDER_ROUTE>) =>

@@ -16,6 +16,7 @@ import type {
   DurableEventHistoryPageOptions,
   DurableEventHistorySubscribeOptions,
 } from '../durable-event-history';
+import type { HiddenModel } from '../agent-models';
 import type { ForkSessionRequest, ForkSessionResult } from '../session-fork';
 import type { RegenerateSessionRequest, RegenerateSessionResult } from '../session-regenerate';
 import type {
@@ -357,11 +358,16 @@ export interface BureauContexts {
    * its rows when its run ends, a scheduled fire after every step, so a chat mid-run can show fewer
    * rows than the steps it has already sent). `undefined` for a context this Bureau does not hold, or, with
    * `options.incarnation`, one whose id now names another incarnation. It does not authorize the
-   * caller: that is the caller's to do, as for `contexts.get`. See {@link ContextWindowReport}.
+   * caller: that is the caller's to do, as for `contexts.get`. With `options.hiddenModels`, an agent
+   * that runs on a model it answers for is measured as one this Bureau does not have (COR-3235). See
+   * {@link ContextWindowReport}.
    */
   window(
     contextId: string,
-    options?: { readonly incarnation?: string | undefined },
+    options?: {
+      readonly incarnation?: string | undefined;
+      readonly hiddenModels?: HiddenModel | undefined;
+    },
   ): Promise<ContextWindowReport | undefined>;
 
   /**

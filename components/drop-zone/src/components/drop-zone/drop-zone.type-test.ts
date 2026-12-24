@@ -5,11 +5,15 @@
  */
 import type { DropZoneProps } from './drop-zone.types.ts';
 
-const anything: DropZoneProps = { onFiles: () => {} };
-const filtered: DropZoneProps = { onFiles: () => {}, accept: 'image/*', onReject: () => {} };
-const rejectOnly: DropZoneProps = { onFiles: () => {}, onReject: () => {} };
+const anything: DropZoneProps = { onFilesAccepted: () => {} };
+const filtered: DropZoneProps = {
+  onFilesAccepted: () => {},
+  accept: 'image/*',
+  onReject: () => {},
+};
+const rejectOnly: DropZoneProps = { onFilesAccepted: () => {}, onReject: () => {} };
 
 // @ts-expect-error - accept without onReject would drop refused files with no word to the person
-const acceptWithoutReject: DropZoneProps = { onFiles: () => {}, accept: 'image/*' };
+const acceptWithoutReject: DropZoneProps = { onFilesAccepted: () => {}, accept: 'image/*' };
 
 export { acceptWithoutReject, anything, filtered, rejectOnly };

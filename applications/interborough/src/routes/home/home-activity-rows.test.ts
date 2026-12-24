@@ -63,10 +63,10 @@ describe('the tier', () => {
     expect(tierWord('info')).toBeUndefined();
   });
 
-  test('leads line two with a comma before the body, alone with no body, and the body alone on an info row', () => {
+  test('puts the word on a line of its own before the body in the tooltip, alone with no body, and the body alone on an info row', () => {
     const base: ActivityEntry = { key: 'k', at: 0, icon: Activity, title: 'T', tier: 'warning' };
     expect(lineTwoText({ ...base, body: 'Two drafts skipped' })).toBe(
-      'Warning, Two drafts skipped',
+      'Warning\nTwo drafts skipped',
     );
     expect(lineTwoText(base)).toBe('Warning');
     expect(lineTwoText({ ...base, tier: 'info', body: 'Done' })).toBe('Done');
