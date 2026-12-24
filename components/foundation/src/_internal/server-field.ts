@@ -15,14 +15,11 @@ export function serverField(key: string): HTMLElement | undefined {
 
 /** Whether the person changed this control since the server wrote it. */
 export function isEdited(control: HTMLInputElement | HTMLSelectElement): boolean {
-  if (control.localName === 'select') {
-    return Array.from((control as HTMLSelectElement).options).some(
-      (option) => option.selected !== option.defaultSelected,
-    );
+  if (control instanceof HTMLSelectElement) {
+    return Array.from(control.options).some((option) => option.selected !== option.defaultSelected);
   }
-  const input = control as HTMLInputElement;
-  if (input.type === 'checkbox' || input.type === 'radio') {
-    return input.checked !== input.defaultChecked;
+  if (control.type === 'checkbox' || control.type === 'radio') {
+    return control.checked !== control.defaultChecked;
   }
-  return input.value !== input.defaultValue;
+  return control.value !== control.defaultValue;
 }
