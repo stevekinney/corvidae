@@ -34,7 +34,7 @@ export type SelectionPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
   /**
    * Caller-supplied actions that replace the built-in comment button and inline composer.
    * Called with `{ close }`; `close` dismisses the popover through the same path as Escape
-   * and an outside click, so `onClose` fires. When given, `onCommentSubmit` and `onExpand`
+   * and an outside click, so `onDismiss` fires. When given, `onCommentSubmit` and `onExpand`
    * are never called, Enter and Space no longer expand the popover, and focus moves to the
    * first action when the popover opens.
    */
@@ -45,8 +45,13 @@ export type SelectionPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
   onExpand?: () => void;
   /** Called when the composer is canceled. */
   onCancel?: () => void;
-  /** Called when the popover should close. */
-  onClose?: () => void;
+  /**
+   * Called when the person dismisses the popover: Escape, a press outside, `close` from
+   * `actions`, or a page scroll or viewport resize (ignored while a pointer is held, and for the
+   * composer's own on-screen keyboard). In the open composer, the first Escape cancels the
+   * composer instead. Not called when the parent sets `open` to `false`.
+   */
+  onDismiss?: () => void;
   /**
    * Called once the popover's exit transition has genuinely finished and it
    * has fully unmounted from the layout (see `_internal/OVERLAY-POLICY.md` §

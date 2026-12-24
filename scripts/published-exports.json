@@ -113,91 +113,61 @@
       "exports": {
         ".": {
           "types": "./dist/index.d.ts",
-          "bun": {
-            "types": "./dist/index.d.ts",
-            "default": "./dist/index.js"
-          },
           "import": "./dist/index.js",
           "default": "./dist/index.js"
         },
-        "./service-worker": {
-          "types": "./dist/service-worker/index.d.ts",
-          "import": "./dist/service-worker/index.js",
-          "default": "./dist/service-worker/index.js"
+        "./worker": {
+          "types": "./dist/worker/index.d.ts",
+          "import": "./dist/worker/index.js",
+          "default": "./dist/worker/index.js"
         },
-        "./testing": {
-          "types": "./dist/testing/index.d.ts",
-          "bun": "./dist/testing/index.js",
-          "import": "./dist/testing/index.js",
-          "default": "./dist/testing/index.js"
+        "./worker/authoring": {
+          "types": "./dist/worker/authoring.d.ts",
+          "import": "./dist/worker/authoring.js",
+          "default": "./dist/worker/authoring.js"
+        },
+        "./worker/generated-authoring": {
+          "types": "./dist/worker/generated-authoring.d.ts",
+          "import": "./dist/worker/generated-authoring.js",
+          "default": "./dist/worker/generated-authoring.js"
+        },
+        "./a2a": {
+          "types": "./dist/a2a/index.d.ts",
+          "import": "./dist/a2a/index.js",
+          "default": "./dist/a2a/index.js"
         },
         "./storage": {
-          "types": "./dist/storage/index.d.ts",
-          "bun": "./dist/storage/index.js",
-          "import": "./dist/storage/index.js",
-          "default": "./dist/storage/index.js"
+          "types": "./dist/embedded/storage/src/index.d.ts",
+          "import": "./dist/embedded/storage/src/index.js",
+          "default": "./dist/embedded/storage/src/index.js"
         },
-        "./storage/compressed": {
-          "types": "./dist/storage/compressed-storage.d.ts",
-          "bun": "./dist/storage/compressed-storage.js",
-          "import": "./dist/storage/compressed-storage.js",
-          "default": "./dist/storage/compressed-storage.js"
+        "./storage/bun-sqlite": {
+          "types": "./dist/embedded/storage-bun-sqlite/src/index.d.ts",
+          "bun": "./dist/embedded/storage-bun-sqlite/src/index.js"
         },
-        "./storage/http": {
-          "types": "./dist/storage/http.d.ts",
-          "import": "./dist/storage/http.js",
-          "default": "./dist/storage/http.js"
-        },
-        "./server": {
-          "types": "./dist/server/index.d.ts",
-          "bun": "./dist/server/index.js",
-          "import": "./dist/server/index.js",
-          "default": "./dist/server/index.js"
-        },
-        "./server/handler": {
-          "types": "./dist/server/handler.d.ts",
-          "import": "./dist/server/handler.js",
-          "default": "./dist/server/handler.js"
+        "./storage/indexeddb": {
+          "types": "./dist/embedded/storage-indexeddb/src/index.d.ts",
+          "import": "./dist/embedded/storage-indexeddb/src/index.js",
+          "default": "./dist/embedded/storage-indexeddb/src/index.js"
         },
         "./client": {
           "types": "./dist/client/index.d.ts",
           "import": "./dist/client/index.js",
           "default": "./dist/client/index.js"
         },
-        "./mcp": {
-          "types": "./dist/mcp/index.d.ts",
-          "bun": "./dist/mcp/index.js",
-          "import": "./dist/mcp/index.js",
-          "default": "./dist/mcp/index.js"
+        "./bun": {
+          "types": "./dist/bun-host.d.ts",
+          "bun": "./dist/bun-host.js"
         },
-        "./client/local": {
-          "types": "./dist/client/local.d.ts",
-          "import": "./dist/client/local.js",
-          "default": "./dist/client/local.js"
+        "./node": {
+          "types": "./dist/node-host.d.ts",
+          "import": "./dist/node-host.js",
+          "default": "./dist/node-host.js"
         },
-        "./observability": {
-          "types": "./dist/observability/index.d.ts",
-          "bun": "./dist/observability/index.js",
-          "import": "./dist/observability/index.js",
-          "default": "./dist/observability/index.js"
-        },
-        "./json-schema": {
-          "types": "./dist/json-schema.d.ts",
-          "bun": "./dist/json-schema.js",
-          "import": "./dist/json-schema.js",
-          "default": "./dist/json-schema.js"
-        },
-        "./worker-protocol": {
-          "types": "./dist/worker/protocol.d.ts",
-          "bun": "./dist/worker/protocol.js",
-          "import": "./dist/worker/protocol.js",
-          "default": "./dist/worker/protocol.js"
-        },
-        "./worker/generated-authoring": {
-          "types": "./dist/worker/generated-authoring.d.ts",
-          "bun": "./dist/worker/generated-authoring.js",
-          "import": "./dist/worker/generated-authoring.js",
-          "default": "./dist/worker/generated-authoring.js"
+        "./testing": {
+          "types": "./dist/testing/index.d.ts",
+          "import": "./dist/testing/index.js",
+          "default": "./dist/testing/index.js"
         }
       }
     },
@@ -823,6 +793,149 @@
         "./variables": {
           "types": "./.metadata/chat/variables.d.ts",
           "default": "./.metadata/chat/variables.js"
+        }
+      }
+    },
+    "conversationalist": {
+      "exports": {
+        "./sort": {
+          "types": "./dist/sort/index.d.ts",
+          "default": "./dist/sort/index.js"
+        },
+        "./test": {
+          "types": "./dist/test/index.d.ts",
+          "default": "./dist/test/index.js"
+        },
+        "./export": {
+          "types": "./dist/export/index.d.ts",
+          "browser": null,
+          "default": "./dist/export/index.js"
+        },
+        "./context": {
+          "types": "./dist/context.d.ts",
+          "default": "./dist/context.js"
+        },
+        "./history": {
+          "types": "./dist/history.d.ts",
+          "default": "./dist/history.js"
+        },
+        "./message": {
+          "types": "./dist/utilities/message.d.ts",
+          "default": "./dist/utilities/message.js"
+        },
+        "./schemas": {
+          "types": "./dist/schemas.d.ts",
+          "default": "./dist/schemas.js"
+        },
+        "./markdown": {
+          "types": "./dist/markdown/index.d.ts",
+          "browser": null,
+          "default": "./dist/markdown/index.js"
+        },
+        "./redaction": {
+          "types": "./dist/plugins/pii-redaction.d.ts",
+          "default": "./dist/plugins/pii-redaction.js"
+        },
+        "./streaming": {
+          "types": "./dist/streaming.d.ts",
+          "default": "./dist/streaming.js"
+        },
+        "./utilities": {
+          "types": "./dist/utilities/index.d.ts",
+          "default": "./dist/utilities/index.js"
+        },
+        "./projection": {
+          "types": "./dist/projection.d.ts",
+          "default": "./dist/projection.js"
+        },
+        "./versioning": {
+          "types": "./dist/versioning/index.d.ts",
+          "default": "./dist/versioning/index.js"
+        },
+        "./composition": {
+          "types": "./dist/composition/index.d.ts",
+          "default": "./dist/composition/index.js"
+        },
+        "./conversation": {
+          "types": "./dist/conversation/index.d.ts",
+          "default": "./dist/conversation/index.js"
+        },
+        "./adapters/gemini": {
+          "types": "./dist/adapters/gemini/index.d.ts",
+          "default": "./dist/adapters/gemini/index.js"
+        },
+        "./adapters/openai": {
+          "types": "./dist/adapters/openai/index.d.ts",
+          "default": "./dist/adapters/openai/index.js"
+        },
+        "./adapters/anthropic": {
+          "types": "./dist/adapters/anthropic/index.d.ts",
+          "default": "./dist/adapters/anthropic/index.js"
+        },
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./testing": {
+          "types": "./dist/testing/index.d.ts",
+          "default": "./dist/testing/index.js"
+        },
+        "./adapters/anthropic/sdk": {
+          "types": "./dist/adapters/anthropic/sdk.d.ts",
+          "browser": null,
+          "default": "./dist/adapters/anthropic/sdk.js"
+        }
+      }
+    },
+    "@lostgradient/operative": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./a2a": {
+          "types": "./dist/create-peer-call-tool.d.ts",
+          "default": "./dist/create-peer-call-tool.js"
+        },
+        "./human-wait-parks": {
+          "types": "./dist/human-wait-parks.d.ts",
+          "default": "./dist/human-wait-parks.js"
+        },
+        "./message-identifiers": {
+          "types": "./dist/message-identifiers.d.ts",
+          "default": "./dist/message-identifiers.js"
+        },
+        "./testing": {
+          "types": "./dist/testing/index.d.ts",
+          "default": "./dist/testing/index.js"
+        },
+        "./decision-testing": {
+          "types": "./dist/decision-testing.d.ts",
+          "bun": "./dist/decision-testing.js"
+        },
+        "./provider-kit": {
+          "types": "./dist/provider-kit.d.ts",
+          "default": "./dist/provider-kit.js"
+        },
+        "./provider-testing": {
+          "types": "./dist/provider-testing.d.ts",
+          "bun": "./dist/provider-testing.js"
+        },
+        "./run-engine-workflow-types": {
+          "types": "./dist/durable/run-engine-workflow-types.d.ts",
+          "default": "./dist/durable/run-engine-workflow-types.js"
+        }
+      }
+    },
+    "@lostgradient/operative-anthropic": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./testing": {
+          "types": "./dist/testing.d.ts",
+          "default": "./dist/testing.js"
         }
       }
     }

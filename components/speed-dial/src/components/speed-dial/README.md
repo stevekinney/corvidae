@@ -30,6 +30,7 @@ SpeedDial composes a `FloatingAction` trigger with a directional cluster of quic
 | `hidden` | `boolean` | no | `false` | Applies the native hidden attribute and makes the whole control inert. |
 | `open` | `boolean` | no | `false` | Bindable open state. Trigger, Escape, outside click, and action activation update it. |
 | `children` | `(opaque)` | yes | — | `SpeedDial.Action` children. Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called with the new state when the dial opens or closes itself. Not called when the parent sets `open`. Not expressible in JSON Schema; see the component types for the signature. |
 | `trigger` | `(opaque)` | yes | — | Trigger icon or content rendered inside the FloatingAction. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

@@ -1,7 +1,10 @@
 @layer cinder.components {
-  /* Shared geometry and transient row state for option-like items. */
-  .cinder-_row-item,
-  .cinder-_option-row {
+  /* Shared geometry and transient row state for option-like items.
+   *
+   * The geometry and the divider count for no class (`:where`), so a component that restyles its
+   * rows wins whichever stylesheet loads last. At equal weight, a page that loaded this sheet after
+   * the layout loaded NavigationItem's gave every tab a divider (COR-3516). */
+  :where(.cinder-_row-item, .cinder-_option-row) {
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
@@ -15,7 +18,7 @@
     position: relative;
   }
 
-  :is(.cinder-_row-item, .cinder-_option-row)[data-cinder-row-divider]::after {
+  :where(.cinder-_row-item, .cinder-_option-row)[data-cinder-row-divider]::after {
     content: '';
     position: absolute;
     inset-inline: var(--cinder-space-2);

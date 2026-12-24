@@ -22,6 +22,8 @@ export type RadioGroupContext = {
 export type RadioGroupProps = {
   /** Bound selected value. */
   value?: string;
+  /** Called with the new value when a person chooses a radio. Not called when the parent sets `value`. */
+  onValueChange?: (value: string) => void;
   /** Shared `name` for all radios in the group; required for native form submission. */
   name: string;
   /**

@@ -19,8 +19,8 @@
   let {
     id,
     checked = $bindable(false),
-    onValueChangeRequest,
-    onValueChange,
+    onCheckedChangeRequest,
+    onCheckedChange,
     label,
     disabled,
     readonly = false,
@@ -77,11 +77,11 @@
     if (!resolvedDisabled && !staleInert && !readonly && !pending) {
       commitValue(
         !checked,
-        onValueChangeRequest,
+        onCheckedChangeRequest,
         (next) => {
           checked = next;
         },
-        onValueChange,
+        onCheckedChange,
       );
     }
   }

@@ -144,6 +144,8 @@ export type ToolCallPanelProps = Omit<
   onDeny?: ((note: string) => void) | undefined;
   /** The answer that is on its way for a `waiting` call. */
   resolving?: ToolCallPanelResolving | undefined;
+  /** Called with the new state when the panel's X, Close or Esc closes it. Not called when the parent sets `open`; `onClose` is. */
+  onOpenChange?: ((open: boolean) => void) | undefined;
   /**
    * Fired once each time the panel closes, whether by its X, Close, Esc or the caller setting
    * `open` to `false`. A page hands focus back to the call's row here, with `focusCall(id)` on the

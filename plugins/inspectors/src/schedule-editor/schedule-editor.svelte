@@ -230,7 +230,7 @@
             description="A paused schedule starts no run until it is resumed."
             checked={view.draft.paused}
             disabled={locked || cancelled}
-            onValueChange={(next: boolean) => handlers.onEdit({ paused: next })}
+            onCheckedChange={(next: boolean) => handlers.onEdit({ paused: next })}
           />
           <div class="panel-actions">
             <!-- "Read it again" opens the schedule the form was made from, so it is offered only

@@ -40,6 +40,7 @@
     closeOnConfirm = true,
     typeToConfirm,
     typeToConfirmLabel,
+    onOpenChange,
     onConfirm,
     onCancel,
     triggerRef = null,
@@ -47,6 +48,13 @@
     onExitComplete,
     class: className,
   }: ConfirmDialogProps = $props();
+
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
+
   // A pending dialog shows a skeleton where the description goes, so nothing describes it yet.
   const describedById = $derived(
     !pending && description !== undefined && description !== '' ? descriptionId : undefined,
@@ -114,14 +122,14 @@
     if (busy) return;
     // Mirror Modal's dismiss() ordering: state first, then callback. No try/catch —
     // consumer errors must propagate so tests, error boundaries, and observability see them.
-    open = false;
+    setOpen(false);
     onCancel?.();
   }
 
   function handleConfirm() {
     // Same ordering and error policy: close first, fire callback, let errors propagate. A dialog
     // whose work can fail stays open (closeOnConfirm={false}) and the page closes it on success.
-    if (closeOnConfirm) open = false;
+    if (closeOnConfirm) setOpen(false);
     onConfirm();
   }
 </script>
@@ -137,7 +145,7 @@
 {/snippet}
 
 <Modal
-  bind:open
+  bind:open={() => open, setOpen}
   {title}
   {triggerRef}
   {sheetBelow}

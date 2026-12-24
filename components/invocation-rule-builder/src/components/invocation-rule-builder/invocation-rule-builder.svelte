@@ -741,7 +741,7 @@
                       label="True"
                       aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
                       checked={condition.value === 'true'}
-                      onValueChange={(next) =>
+                      onCheckedChange={(next) =>
                         handleUpdateCondition(rule.id, condition.id, 'value', String(next))}
                     />
                   </span>

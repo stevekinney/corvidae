@@ -248,7 +248,7 @@ describe('recovery actions', () => {
       title: 'Shell',
       state: 'failed',
       error: 'The process lost its session',
-      onRecoveryRequest: () => {
+      onRecover: () => {
         calls.push('reload');
       },
       onRetry: () => {
@@ -266,7 +266,7 @@ describe('recovery actions', () => {
       title: 'Shell',
       state: 'engine-load-failed',
       error: 'The engine could not load',
-      onRecoveryRequest: () => {},
+      onRecover: () => {},
       onRetry: () => {},
     } satisfies TerminalProps);
     const names = [...harness.target.querySelectorAll('button')].map((b) => b.textContent?.trim());

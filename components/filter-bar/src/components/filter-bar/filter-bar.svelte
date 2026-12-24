@@ -711,7 +711,7 @@
                 label={item.count === undefined ? item.label : `${item.label} ${item.count}`}
                 checked={appliedFilterFor(item.key) !== undefined}
                 disabled={disabled || item.disabled === true}
-                onValueChange={(next) => changeMenuToggle(item, next, whole)}
+                onCheckedChange={(next) => changeMenuToggle(item, next, whole)}
               />
             </div>
           {:else}
