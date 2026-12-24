@@ -346,6 +346,8 @@ const worker = new RemoteWorker({
 
 The server can request cancellation of an in-flight remote activity — for example, through an operator-initiated `WeftServer.cancelTask()` call. Cancellation is **cooperative**: the server records durable cancellation intent and asks the worker to stop, but nothing forces the activity's code to actually return early. An activity that never checks its `AbortSignal` keeps running until it finishes on its own; the server settles the attempt as cancelled anyway once a configured grace period elapses, but with `uncertain: true` recorded — the server does not know whether the activity's own side effects actually stopped.
 
+However a cancelled task ends, whether it was still queued, its worker answered `cancelled`, or nothing answered, the workflow's `ctx.run()` fails with the cancellation reason as a `cancellation` failure. A worker that completes or fails the activity before the cancellation takes effect wins, and the workflow receives that result instead.
+
 An activity observes cancellation the same way on both transports:
 
 ```typescript

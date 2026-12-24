@@ -1,0 +1,345 @@
+/**
+ * Every way a remote task can end, each told to the workflow parked on it exactly once, by the
+ * running engine and by the one that recovers when the process died before telling it. Time is
+ * moved, never waited for.
+ *
+ * A dead letter is not an end: a retry needs the workflow still parked, so it hears nothing until
+ * the retried attempt ends.
+ */
+import { MemoryStorage } from '@lostgradient/storage';
+import { waitForCondition } from '@lostgradient/testing/fake-timers';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
+import { bunServerHost } from '../bun-host.ts';
+import { decodeRemoteTaskRecord } from '../core/task-ledger/task-ledger.ts';
+import { activity, Engine, workflow } from '../index.ts';
+import { buildWorkerManifest } from '../worker/options.ts';
+import { serve } from './index.ts';
+
+const cleanups: Array<() => unknown> = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+});
+
+type Task = { operationId: string; attemptToken: string };
+type Answer = { status: 'completed' | 'failed' | 'cancelled'; value?: string; error?: string };
+
+/** An engine that runs `greeting` remotely; a second one on the same storage recovers it. */
+function createEngine(storage: MemoryStorage, maxAttempts: number) {
+  const engine = new Engine({
+    storage,
+    activityExecution: {
+      mode: 'remote',
+      queue: 'default',
+      retryPolicy: { maxAttempts, initialBackoff: 1, backoffMultiplier: 1, maxBackoff: 1 },
+    },
+  });
+  const greet = activity({ name: 'greet', execute: async (input: string) => input });
+  engine.register(
+    workflow({ name: 'greeting' })
+      .activities({ greet })
+      .execute(async function* (context, input: string) {
+        return yield* context.run(greet, input);
+      }),
+  );
+  cleanups.push(() => engine[Symbol.asyncDispose]());
+  return engine;
+}
+
+async function createHost(maxAttempts: number, delivery: 'live' | 'recovered') {
+  const real = Date.now.bind(Date);
+  let ahead = 0;
+  const clock = spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+  cleanups.push(() => clock.mockRestore());
+
+  const storage = new MemoryStorage();
+  const engine = createEngine(storage, maxAttempts);
+  // Every time the running engine is told. A recovered run's process dies before any of them.
+  let told = 0;
+  const complete = engine.completeAsyncActivity.bind(engine);
+  const fail = engine.failAsyncActivity.bind(engine);
+  spyOn(engine, 'completeAsyncActivity').mockImplementation(async (token, result) => {
+    told += 1;
+    if (delivery === 'live') await complete(token, result);
+  });
+  spyOn(engine, 'failAsyncActivity').mockImplementation(async (token, error) => {
+    told += 1;
+    if (delivery === 'live') await fail(token, error);
+  });
+
+  const server = serve({ host: bunServerHost, engine, port: 0, visibilityPollIntervalMs: 20 });
+  cleanups.push(() => server[Symbol.asyncDispose]());
+  const base = `http://localhost:${String(server.port)}`;
+  const sessions = `${base}/api/v1/worker-sessions`;
+
+  /** A worker speaking the raw protocol, so that the test decides what it answers and when. */
+  async function register() {
+    const response = await fetch(sessions, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        manifest: buildWorkerManifest({
+          serverUrl: sessions,
+          deploymentName: 'settlement',
+          buildId: '1',
+          workflows: {
+            greeting: { name: 'greeting', activities: { greet: async (input) => input } },
+          },
+        }),
+        concurrency: 1,
+        queue: 'default',
+      }),
+    });
+    const session = (await response.json()) as { sessionId: string; sessionToken: string };
+    const headers = {
+      'Weft-Worker-Session-Token': session.sessionToken,
+      'Content-Type': 'application/json',
+    };
+    const url = `${sessions}/${session.sessionId}`;
+    const poll = async (): Promise<Task | null> => {
+      const answer = await fetch(`${url}/tasks?timeout=50`, { headers });
+      return answer.status === 200 ? ((await answer.json()) as Task) : null;
+    };
+    return {
+      poll,
+      async take(): Promise<Task> {
+        let task: Task | null = null;
+        await waitForCondition(async () => (task = await poll()) !== null, { label: 'offered' });
+        return task!;
+      },
+      async answer(task: Task, answer: Answer): Promise<number> {
+        const posted = await fetch(`${url}/results`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            operationId: task.operationId,
+            attemptToken: task.attemptToken,
+            workerId: session.sessionId,
+            ...answer,
+          }),
+        });
+        return posted.status;
+      },
+    };
+  }
+
+  /** Where the one task stands in the durable ledger. */
+  async function record() {
+    for await (const [, value] of storage.scan('task-ledger:')) {
+      return decodeRemoteTaskRecord(value);
+    }
+    return null;
+  }
+
+  const handle = await engine.start('greeting', 'long');
+
+  return {
+    storage,
+    engine,
+    server,
+    register,
+    record,
+    handle,
+    base,
+    advance: (milliseconds: number) => (ahead += milliseconds),
+    told: () => told,
+    reaches: (state: string) =>
+      waitForCondition(async () => (await record())?.state === state, { label: state }),
+    cancel: async () => {
+      await waitForCondition(async () => (await record()) !== null, { label: 'dispatched' });
+      return server.cancelTask((await record())!.operationId, 'operator');
+    },
+    /** A worker with the task, and the task. */
+    async claim() {
+      const worker = await register();
+      return { worker, task: await worker.take() };
+    },
+  };
+}
+
+type Host = Awaited<ReturnType<typeof createHost>>;
+
+type Ending = {
+  name: string;
+  maxAttempts?: number;
+  end: (host: Host) => Promise<void>;
+  hears: { value: string } | { error: string; category: 'application' | 'cancellation' };
+};
+
+/** Fail every write of a terminal record until restored, which dead-letters a result. */
+function refuseTerminalWrites(storage: MemoryStorage) {
+  const write = storage.conditionalBatch.bind(storage);
+  return spyOn(storage, 'conditionalBatch').mockImplementation(async (conditions, operations) => {
+    const terminal = operations.some(
+      (operation) =>
+        operation.type === 'put' &&
+        operation.key.startsWith('task-ledger:') &&
+        decodeRemoteTaskRecord(operation.value)?.state === 'terminal',
+    );
+    return terminal ? false : write(conditions, operations);
+  });
+}
+
+const done: Answer = { status: 'completed', value: 'done' };
+const boom: Answer = { status: 'failed', error: 'boom' };
+const stopped: Answer = { status: 'cancelled', error: 'stopped' };
+const operator = { error: 'operator', category: 'cancellation' } as const;
+
+const endings: Ending[] = [
+  {
+    name: 'completed',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await worker.answer(task, done)).toBe(200);
+    },
+    hears: { value: 'done' },
+  },
+  {
+    name: 'failed',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await worker.answer(task, boom)).toBe(200);
+    },
+    hears: { error: 'boom', category: 'application' },
+  },
+  {
+    name: 'answered cancelled, with no cancellation requested',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await worker.answer(task, stopped)).toBe(200);
+    },
+    hears: { error: 'stopped', category: 'application' },
+  },
+  {
+    name: 'cancelled while running, answered cancelled',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await host.cancel()).toBe(true);
+      expect(await worker.answer(task, stopped)).toBe(200);
+      expect(await worker.answer(task, stopped)).toBe(200);
+    },
+    hears: operator,
+  },
+  {
+    name: 'cancelled while still queued',
+    async end(host) {
+      expect(await host.cancel()).toBe(true);
+      const worker = await host.register();
+      expect(await worker.poll()).toBeNull();
+    },
+    hears: operator,
+  },
+  {
+    name: 'cancellation, then a completed result',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await host.cancel()).toBe(true);
+      expect(await worker.answer(task, done)).toBe(200);
+      host.advance(600_000);
+    },
+    hears: { value: 'done' },
+  },
+  {
+    name: 'a completed result, then cancellation',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await worker.answer(task, done)).toBe(200);
+      expect(await host.cancel()).toBe(false);
+      host.advance(600_000);
+    },
+    hears: { value: 'done' },
+  },
+  {
+    name: 'cancellation, then a failed result',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await host.cancel()).toBe(true);
+      expect(await worker.answer(task, boom)).toBe(200);
+      host.advance(600_000);
+    },
+    hears: { error: 'boom', category: 'application' },
+  },
+  {
+    name: 'a cancellation nobody answers, then a late answer',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      expect(await host.cancel()).toBe(true);
+      host.advance(600_000);
+      await host.reaches('terminal');
+      // The session lapsed with the clock, so a fresh one posts the late answer.
+      const later = await host.register();
+      expect(await later.answer(task, done)).not.toBe(200);
+      expect(await later.poll()).toBeNull();
+      void worker;
+    },
+    hears: operator,
+  },
+  {
+    name: 'the last attempt’s lease lapsing',
+    maxAttempts: 1,
+    async end(host) {
+      await host.claim();
+      host.advance(61_000);
+      await host.reaches('terminal');
+    },
+    hears: { error: 'exhausted all 1 retry attempts', category: 'application' },
+  },
+  {
+    name: 'a dead letter, retried and then completed',
+    async end(host) {
+      const { worker, task } = await host.claim();
+      const refused = refuseTerminalWrites(host.storage);
+      expect(await worker.answer(task, done)).toBe(200);
+      refused.mockRestore();
+      expect((await host.record())?.state).toBe('deadLettered');
+      expect(host.told()).toBe(0);
+      const retried = await fetch(
+        `${host.base}/api/v1/tasks/detail/${encodeURIComponent(task.operationId)}/dead-letter/retry`,
+        { method: 'POST' },
+      );
+      expect(retried.status).toBe(200);
+      const again = await worker.take();
+      expect(await worker.answer(again, done)).toBe(200);
+    },
+    hears: { value: 'done' },
+  },
+];
+
+/** What the workflow made of the task, as whoever awaits it sees it. */
+async function heard(engine: Engine, workflowId: string) {
+  const result = engine.getHandle(workflowId).result();
+  try {
+    return { value: await result };
+  } catch (error) {
+    const state = await engine.get(workflowId);
+    return { error: (error as Error).message, category: state?.failureCategory };
+  }
+}
+
+describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (delivery) => {
+  it.each(endings)('$name', async ({ end, hears, maxAttempts = 3 }) => {
+    const host = await createHost(maxAttempts, delivery);
+    const answer = delivery === 'live' ? heard(host.engine, host.handle.id) : null;
+
+    await end(host);
+    await host.reaches('terminal');
+
+    let outcome: Awaited<ReturnType<typeof heard>>;
+    if (answer !== null) {
+      outcome = await answer;
+    } else {
+      expect((await host.engine.get(host.handle.id))?.status).toBe('running');
+      await host.server[Symbol.asyncDispose]();
+      await host.engine[Symbol.asyncDispose]();
+      const recovering = createEngine(host.storage, maxAttempts);
+      await recovering.recoverAll();
+      outcome = await heard(recovering, host.handle.id);
+    }
+
+    expect(outcome).toEqual(
+      'value' in hears
+        ? hears
+        : { error: expect.stringContaining(hears.error), category: hears.category },
+    );
+    expect(host.told()).toBe(1);
+  });
+});

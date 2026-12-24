@@ -33,12 +33,14 @@
 
 import type { BatchOperation } from '@lostgradient/storage';
 import type { RegistryAgnosticEngine } from '../../core/engine.ts';
+import { AsyncActivityCancelledError } from '../../core/engine/async-activity-cancellation.ts';
 import { buildAsyncActivityResolutionWrite } from '../../core/engine/async-activity-records.ts';
 import { isPendingAsyncActivityTokenForWorkflowExecution } from '../../core/engine/pending-async-activity-token.ts';
-import type { OperationOutcome } from '../../core/types.ts';
+import type { RemoteTaskRecord, RemoteTaskTerminal } from '../../core/task-ledger/task-ledger.ts';
 
 export type RemoteActivityResultOutcome =
-  Readonly<{ status: 'completed'; value: unknown }> | Readonly<{ status: 'failed'; error: string }>;
+  | Readonly<{ status: 'completed'; value: unknown }>
+  | Readonly<{ status: 'failed'; error: string; failureCategory?: 'application' | 'cancellation' }>;
 
 /**
  * Build the extra batch operation(s) a terminal-producing ledger transition
@@ -60,21 +62,65 @@ export type RemoteActivityResultOutcome =
  * itself terminates.
  */
 export function buildTerminalResolutionWrites(
-  workflowId: string | undefined,
-  operationId: string,
-  outcome: OperationOutcome,
-  workflowExecutionToken: string | undefined,
+  record: RemoteTaskRecord,
+  value?: unknown,
 ): readonly BatchOperation[] {
-  if (workflowId === undefined) return [];
+  if (record.state !== 'terminal' || record.workflowId === undefined) return [];
   return [
     buildAsyncActivityResolutionWrite(
-      workflowId,
-      operationId,
-      outcome,
-      operationId,
-      workflowExecutionToken,
+      record.workflowId,
+      record.operationId,
+      terminalOutcome(record, value),
+      record.operationId,
+      record.workflowExecutionToken,
     ),
   ];
+}
+
+/**
+ * What a workflow is told about a finished task. The durable write and the live call both derive
+ * it from the terminal record, so a recovered workflow hears what a running one would have.
+ * `value` is the completed result, which the record holds only as a digest.
+ */
+export function terminalOutcome(
+  record: RemoteTaskTerminal,
+  value?: unknown,
+): RemoteActivityResultOutcome {
+  switch (record.disposition) {
+    case 'cancelled':
+      return failure(record.cancellationReason, 'cancellation');
+    case 'retryExhausted':
+      return failure(record.error);
+    case 'resolved':
+      return record.status === 'completed'
+        ? { status: 'completed', value }
+        : failure(record.error ?? 'Remote activity failed');
+  }
+}
+
+function failure(
+  error: string,
+  failureCategory: 'application' | 'cancellation' = 'application',
+): RemoteActivityResultOutcome {
+  return { status: 'failed', error, failureCategory };
+}
+
+/**
+ * The one step that tells the workflow parked on a task that it has ended. Call it after the
+ * terminal record is durable. A task with no workflow parked on it, or one already told, is left
+ * alone.
+ */
+export async function tellParkedWorkflow(
+  engine: RegistryAgnosticEngine,
+  record: RemoteTaskTerminal,
+  value?: unknown,
+): Promise<void> {
+  await bridgeRemoteActivityResult(
+    engine,
+    record.operationId,
+    terminalOutcome(record, value),
+    record.workflowExecutionToken,
+  );
 }
 
 /**
@@ -97,7 +143,9 @@ export async function bridgeRemoteActivityResult(
     if (outcome.status === 'completed') {
       await engine.completeAsyncActivity(operationId, outcome.value);
     } else {
-      await engine.failAsyncActivity(operationId, new Error(outcome.error));
+      const Failure =
+        outcome.failureCategory === 'cancellation' ? AsyncActivityCancelledError : Error;
+      await engine.failAsyncActivity(operationId, new Failure(outcome.error));
     }
   } catch (error) {
     // `AsyncActivityTokenNotFoundError` (or any other rejection) means the
