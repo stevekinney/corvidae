@@ -868,6 +868,26 @@ describe('ColorPicker pointer interaction', () => {
     expect(hue.getAttribute('aria-valuenow')).toBe('180');
   });
 
+  // Every default shadow is black, and its hue slider snapped back as soon as it was let go.
+  test('black keeps the hue a person chose when the page hands the same color back', async () => {
+    const committed: string[] = [];
+    const props = { format: 'oklch' as const, alpha: true };
+    const { container, rerender } = render(ColorPicker, {
+      ...props,
+      value: 'oklch(0 0 0 / 0.12)',
+      onValueCommit: (color: string) => committed.push(color),
+    });
+    const hue = q(container, '[aria-label="Hue"]');
+    await fireEvent.keyDown(hue, { key: 'End' });
+    expect(committed).toHaveLength(1);
+    // The same color as the page writes it, which is not how the picker does.
+    await rerender({ ...props, value: 'oklch(0 0 0/12%)' });
+    expect(hue.getAttribute('aria-valuenow')).toBe('359');
+    // A different color still moves the slider.
+    await rerender({ ...props, value: '#00ff00' });
+    expect(hue.getAttribute('aria-valuenow')).toBe('120');
+  });
+
   test('pointer cancel does not fire onValueCommit', async () => {
     const inputs: string[] = [];
     const changes: string[] = [];

@@ -188,6 +188,12 @@
       clearHsla();
       return;
     }
+    // The color already shown, spelled another way. Black, white and gray have no hue of their
+    // own, so reading one back would throw away the hue a person has just chosen.
+    const alreadyShown = untrack(
+      () => hasValue && emitValue(parsed.h, parsed.s, parsed.l, parsed.a) === internalValue,
+    );
+    if (alreadyShown) return;
     applyHsla(parsed);
   });
 
@@ -245,6 +251,18 @@
 
   let gradientElement: HTMLDivElement | null = $state(null);
 
+  /** Half of the handle drawn in a track, which stays inside the track at both of its ends. */
+  function handleRadius(track: HTMLElement): number {
+    const handle = track.firstElementChild;
+    return handle instanceof HTMLElement ? handle.offsetWidth / 2 : 0;
+  }
+
+  /** How far along the handle's travel a point is, from 0 to 1. */
+  function fractionAlong(position: number, length: number, inset: number): number {
+    const travel = length - 2 * inset;
+    return travel <= 0 ? 0 : clamp((position - inset) / travel, 0, 1);
+  }
+
   /**
    * Map a pointer event to (saturation, lightness) using the HSV-style square
    * common to color pickers: x = saturation 0→100, y = value 100→0. We convert
@@ -254,10 +272,11 @@
     const target = gradientElement;
     if (!target) return { s: saturation, l: lightnessValue };
     const rect = target.getBoundingClientRect();
-    const x = clamp(event.clientX - rect.left, 0, rect.width);
-    const y = clamp(event.clientY - rect.top, 0, rect.height);
-    const sv = rect.width === 0 ? 0 : x / rect.width; // 0–1 HSV saturation
-    const vv = rect.height === 0 ? 1 : 1 - y / rect.height; // 0–1 HSV value
+    const inset = handleRadius(target);
+    const sv = fractionAlong(event.clientX - rect.left, rect.width, inset); // 0–1 HSV saturation
+    // 0–1 HSV value
+    const vv =
+      rect.height === 0 ? 1 : 1 - fractionAlong(event.clientY - rect.top, rect.height, inset);
     // HSV → HSL
     const l = vv * (1 - sv / 2);
     const s = l === 0 || l === 1 ? 0 : (vv - l) / Math.min(l, 1 - l);
@@ -319,8 +338,7 @@
 
   function pointerToFraction(event: PointerEvent, element: HTMLElement): number {
     const rect = element.getBoundingClientRect();
-    const x = clamp(event.clientX - rect.left, 0, rect.width);
-    return rect.width === 0 ? 0 : x / rect.width;
+    return fractionAlong(event.clientX - rect.left, rect.width, handleRadius(element));
   }
 
   function slideTo(channel: SliderChannel, event: PointerEvent): void {

@@ -6,7 +6,7 @@
    * OKLCH color just by leaving the field, so this composes the same parts without that step.
    * A color the picker cannot hold opens its own channels instead of being converted.
    */
-  import { ColorPicker, Input, Popover } from '@lostgradient/cinder';
+  import { ColorPicker, Input } from '@lostgradient/cinder';
   import { tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
@@ -30,19 +30,17 @@
   let { id, label, subject, text, error, disabled, onchange, onenter }: Props = $props();
 
   let open = $state(false);
-  let swatch = $state<HTMLButtonElement | null>(null);
-  /** The panel lines up with the whole field, not with the swatch at its end. */
-  const field = $derived(swatch?.closest<HTMLElement>('.cinder-input-group') ?? null);
-  /* A phone's sheet leaves no side of the field with room for the panel: it ran off the top of the
-     screen. There the picker opens in the sheet itself, under its field, as in the color editor. */
-  const inline = new MediaQuery('(max-width: 767.98px), (max-height: 600px)');
+  /* The picker opens under its field, in the form itself, as in the color editor. A floating panel
+     covered the shadow it was changing, and on a phone it ran off the top of the screen. */
+  const sheet = new MediaQuery('(max-width: 767.98px), (max-height: 600px)');
   let region = $state<HTMLElement | null>(null);
 
   async function toggle(): Promise<void> {
     open = !open;
-    if (!open || !inline.current) return;
+    if (!open) return;
     await tick();
-    region?.scrollIntoView({ block: 'start' });
+    // A sheet is no taller than the picker, so the field goes to its top.
+    region?.scrollIntoView({ block: sheet.current ? 'start' : 'nearest' });
   }
 
   const parsed = $derived(parseColorText(text));
@@ -65,13 +63,13 @@
 
 {#snippet swatchButton()}
   <button
-    bind:this={swatch}
     type="button"
     class="swatch"
     aria-label={parsed.ok
       ? `Choose a color for ${subject}, now ${text}`
       : `Choose a color for ${subject}`}
-    {...inline.current ? { 'aria-expanded': open, 'aria-controls': `${id}-picker` } : {}}
+    aria-expanded={open}
+    aria-controls={`${id}-picker`}
     disabled={disabled || !parsed.ok}
     data-testid="color-swatch"
     onclick={() => void toggle()}
@@ -89,7 +87,6 @@
       format="oklch"
       value={binding.value}
       {disabled}
-      class="theme-color-field__picker"
       onValueCommit={picked}
     />
   {:else if parsed.ok}
@@ -105,20 +102,6 @@
   {/if}
 {/snippet}
 
-{#snippet picker()}
-  <Popover
-    bind:open
-    label={`Color picker for ${subject}`}
-    focusManagement="panel"
-    initialFocus={(panel) => panel.querySelector<HTMLElement>('[tabindex="0"], input')}
-    anchorRef={field}
-    widthMode="match-anchor"
-  >
-    {#snippet trigger()}{@render swatchButton()}{/snippet}
-    {@render controls()}
-  </Popover>
-{/snippet}
-
 <div class="color-field" bind:this={region}>
   <Input
     {id}
@@ -129,10 +112,10 @@
     {...problem === undefined ? {} : { error: problem }}
     onValueChange={onchange}
     onkeydown={keydown}
-    trailing={inline.current ? swatchButton : picker}
+    trailing={swatchButton}
     trailingInteractive
   />
-  {#if inline.current && open}
+  {#if open}
     <div class="inline-picker" id={`${id}-picker`} data-testid="inline-color-picker">
       {@render controls()}
     </div>
@@ -179,20 +162,16 @@
     display: grid;
     gap: 12px;
     min-inline-size: 0;
-    scroll-margin-block-start: 12px;
+    scroll-margin-block: 12px calc(var(--_theme-actions-height, 0px) + 24px);
   }
-  /* The field and all three controls fit the phone's half-height sheet, as in the color editor. */
-  .inline-picker :global(.theme-color-field__picker .cinder-color-picker__gradient) {
-    aspect-ratio: 3 / 1;
-    block-size: auto;
+  /* The field, the square and both sliders fit the phone's half-height sheet above Apply. */
+  .inline-picker {
+    max-inline-size: 22rem;
   }
-  :global(.theme-color-field__picker.cinder-color-picker) {
+  .inline-picker :global(.cinder-color-picker) {
     inline-size: 100%;
   }
-  /* A set height, not a share of the width: on a tablet the field is 680px wide, and the popup
-     grew past the 28rem a floating panel may have, so its color codes spilled onto the page. */
-  :global(.theme-color-field__picker .cinder-color-picker__gradient) {
-    aspect-ratio: auto;
-    block-size: 9rem;
+  .inline-picker :global(.cinder-color-picker__gradient) {
+    aspect-ratio: 3 / 1;
   }
 </style>

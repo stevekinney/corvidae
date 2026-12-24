@@ -288,9 +288,11 @@ describe('shadow layers', () => {
       await typeInto(text, typed);
       swatch.click();
       await settle();
-      expect(document.querySelector('.cinder-popover')).not.toBeNull();
+      expect(layer.querySelector('[data-testid="inline-color-picker"]')).not.toBeNull();
+      expect(swatch.getAttribute('aria-expanded')).toBe('true');
       swatch.click();
       await settle();
+      expect(layer.querySelector('[data-testid="inline-color-picker"]')).toBeNull();
       expect(text.value).toBe(typed);
     },
   );

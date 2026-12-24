@@ -126,22 +126,31 @@ test('Export is centered in its button', async ({ page }) => {
   expect(Math.abs(offset)).toBeLessThan(1);
 });
 
-// The popup grew with its wide field past the height a floating panel may have, and spilled.
-test('on a tablet the shadow color popup holds all of its picker', async ({ page }) => {
-  await openBuilder(page, { width: 1024, height: 768 });
-  await page.getByText('Foundations', { exact: true }).tap();
-  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
-  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
-  await page.getByTestId('color-swatch').first().tap();
-  const popup = page.locator('.cinder-popover').filter({ has: page.getByLabel('Hue') });
-  await expect(popup).toBeInViewport({ ratio: 1 });
-  const [panel, picker] = [
-    (await popup.boundingBox())!,
-    (await popup.locator('.theme-color-field__picker').boundingBox())!,
-  ];
-  expect(picker.y).toBeGreaterThanOrEqual(panel.y);
-  expect(picker.y + picker.height).toBeLessThanOrEqual(panel.y + panel.height);
-});
+// A floating panel covered the shadow layer's name and its sample, which it was changing.
+for (const viewport of [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 640 },
+])
+  test(`at ${viewport.width}x${viewport.height} the shadow picker opens in the form and covers none of it`, async ({
+    page,
+  }) => {
+    await openBuilder(page, viewport);
+    await page.getByText('Foundations', { exact: true }).tap();
+    await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+    await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+    await page.getByTestId('color-swatch').first().tap();
+    const panel = page.getByTestId('inline-color-picker');
+    await expect(panel.getByRole('slider', { name: 'Alpha' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('color-swatch').first()).toBeInViewport({ ratio: 1 });
+    const picker = (await panel.boundingBox())!;
+    const next = (await page
+      .getByTestId('editor-slot')
+      .getByLabel('Blur', { exact: true })
+      .first()
+      .boundingBox())!;
+    expect(picker.y + picker.height).toBeLessThan(next.y);
+    expect(picker.width).toBeLessThanOrEqual(352);
+  });
 
 // An iPhone's decimal keypad has no minus key, so a shadow could not be moved up or left.
 test('a shadow length that may be negative asks for a keyboard with a minus key', async ({
@@ -190,6 +199,11 @@ test('on its side the phone shows the picker as the sheet opens', async ({ page 
   await openBuilder(page, { width: 750, height: 340 });
   await page.getByRole('button', { name: 'Edit the brand color' }).tap();
   const editor = page.getByRole('dialog', { name: 'Accent solid', exact: true });
+  await expect(editor).toBeVisible();
+  // Two boxes read one after the other while the sheet slides up are not the same distance apart.
+  await editor.evaluate((sheet) =>
+    Promise.all(sheet.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const field = (await editor.getByRole('textbox', { name: 'Color value' }).boundingBox())!;
   const apply = (await editor.getByRole('button', { name: 'Apply', exact: true }).boundingBox())!;
   expect(apply.y - (field.y + field.height)).toBeGreaterThan(80);

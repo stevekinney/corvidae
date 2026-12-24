@@ -29,6 +29,51 @@ test('the hue and alpha rails show a pointer and a hover edge, and not when disa
   await expect(hue).toHaveCSS('box-shadow', 'none');
 });
 
+// A handle hung over the end of its track, where it sat on the border of whatever held the picker
+// and only the half inside the track could be dragged.
+test('a handle stays inside its track at both ends, and the color under it is the color it picks', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(fixtureRoute('color-picker'), { waitUntil: 'load' });
+  const hue = page.getByRole('slider', { name: 'Hue' }).first();
+  const thumb = hue.locator('.cinder-color-picker__hue-thumb');
+  for (const [key, value] of [
+    ['Home', '0'],
+    ['End', '359'],
+  ] as const) {
+    await hue.press(key);
+    await expect(hue).toHaveAttribute('aria-valuenow', value);
+    const [track, handle] = [(await hue.boundingBox())!, (await thumb.boundingBox())!];
+    expect(handle.x).toBeGreaterThanOrEqual(track.x - 0.5);
+    expect(handle.x + handle.width).toBeLessThanOrEqual(track.x + track.width + 0.5);
+    await page.mouse.click(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await expect(hue).toHaveAttribute('aria-valuenow', value);
+  }
+  // The corners of the square: black at the bottom left, the pure hue at the top right.
+  const square = hue.locator('xpath=..').locator('.cinder-color-picker__gradient').first();
+  const knob = square.locator('.cinder-color-picker__gradient-handle');
+  const area = (await square.boundingBox())!;
+  for (const [x, y] of [
+    [area.x + 4, area.y + area.height - 4],
+    [area.x + area.width - 4, area.y + 4],
+  ] as const) {
+    await page.mouse.click(x, y);
+    const handle = (await knob.boundingBox())!;
+    expect(handle.x).toBeGreaterThanOrEqual(area.x - 0.5);
+    expect(handle.y).toBeGreaterThanOrEqual(area.y - 0.5);
+    expect(handle.x + handle.width).toBeLessThanOrEqual(area.x + area.width + 0.5);
+    expect(handle.y + handle.height).toBeLessThanOrEqual(area.y + area.height + 0.5);
+    // On the corner itself, not merely near it.
+    expect(
+      Math.min(
+        Math.abs(handle.x - area.x),
+        Math.abs(area.x + area.width - handle.x - handle.width),
+      ),
+    ).toBeLessThan(1);
+  }
+});
+
 for (const size of ['100%', '200%']) {
   test(`at ${size} text every copyable format shows its whole value`, async ({ page }) => {
     await resizeAndSettle(page, { width: 1280, height: 900 });
