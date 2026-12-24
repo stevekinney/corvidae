@@ -178,6 +178,103 @@ describe('an attempt key that no account answers to', () => {
   });
 });
 
+/** A store whose conditional writes go through `write`, and everything else to the real one. */
+function writing(shop: Shop, write: NonNullable<Shop['storage']['conditionalBatch']>) {
+  const { storage } = shop;
+  const wrapped: Shop['storage'] = {
+    capabilities: () => storage.capabilities(),
+    get: (key) => storage.get(key),
+    put: (key, value) => storage.put(key, value),
+    delete: (key) => storage.delete(key),
+    batch: (operations) => storage.batch(operations),
+    scan: (prefix, options) => storage.scan(prefix, options),
+    conditionalBatch: write,
+    [Symbol.dispose]: () => {},
+  };
+  return wrapped;
+}
+
+/** An account whose one attempt key is not for the time in its record. */
+async function mismatched(shop: Shop, account: string) {
+  const { attemptedAt } = await shop.record(account);
+  await shop.storage.delete(attemptKey(shop, attemptedAt!, account));
+  await shop.put(attemptKey(shop, START - HOUR, account), { version: 1, account });
+}
+
+describe('a mismatched attempt key, under strain', () => {
+  test('leaves the account its key when the process stops right after removing it', async () => {
+    const shop = await buyers('ada');
+    await mismatched(shop, 'ada');
+    let stopped = false;
+    const dead = async (): Promise<never> => {
+      throw new Error('The process stopped');
+    };
+    const storage = writing(shop, async (conditions, operations) => {
+      if (stopped) return dead();
+      stopped = true;
+      return shop.storage.conditionalBatch!(conditions, operations);
+    });
+    const dying: Shop['storage'] = {
+      ...storage,
+      get: (key) => (stopped ? dead() : shop.storage.get(key)),
+      delete: (key) => (stopped ? dead() : shop.storage.delete(key)),
+      scan: (prefix, options) => {
+        if (stopped) throw new Error('The process stopped');
+        return shop.storage.scan(prefix, options);
+      },
+    };
+    await failureOf(shop.connect({ storage: dying }).billing.refreshStale({ limit: 10 }));
+    await expectOneAttempt(shop, 'ada');
+  });
+
+  test('is put right when a grant lands as its key is being removed', async () => {
+    const shop = await buyers('ada');
+    await mismatched(shop, 'ada');
+    let granted = false;
+    const storage = writing(shop, async (conditions, operations) => {
+      if (!granted) {
+        granted = true;
+        await shop.billing.grant('ada', { feature: 'export', reason: 'Friend' });
+      }
+      return shop.storage.conditionalBatch!(conditions, operations);
+    });
+    expect(await shop.connect({ storage }).billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: false,
+    });
+    expect(shop.errors).toEqual([]);
+    await expectOneAttempt(shop, 'ada');
+    expect(await shop.billing.has('ada', 'export')).toBe(true);
+  });
+
+  test('reports a write that keeps losing after five tries, and goes on', async () => {
+    const shop = await buyers('ada', 'bob');
+    await mismatched(shop, 'ada');
+    let losses = 0;
+    const storage = writing(shop, async (conditions, operations) => {
+      if (conditions[0]!.key !== shop.keys.account('ada')) {
+        return shop.storage.conditionalBatch!(conditions, operations);
+      }
+      losses += 1;
+      return false;
+    });
+    const before = await shop.attemptKeys();
+    expect(await shop.connect({ storage }).billing.refreshStale({ limit: 10 })).toMatchObject({
+      refreshed: 1,
+      failed: 1,
+    });
+    // Five tries to put the key right, and five to move the account back.
+    expect(losses).toBe(10);
+    expect(shop.errors.map(({ code, accountId }) => [code, accountId])).toEqual([
+      ['write-conflict', 'ada'],
+      ['refresh-failed', 'ada'],
+      ['write-conflict', 'ada'],
+    ]);
+    expect(await shop.attemptKeys()).toContain(before[0]!);
+  });
+});
+
 describe('an account that fails in refreshStale', () => {
   /** A shop where Stripe fails every request about `ada`, and `ada` is tried first. */
   async function failing() {
@@ -231,6 +328,19 @@ describe('an account that fails in refreshStale', () => {
     expect(await shop.storage.get(shop.keys.account('ada'))).toEqual(before);
     const keys = await shop.attemptKeys();
     expect(keys.filter((key) => key.endsWith(':ada'))).toEqual([attemptKey(shop, now, 'ada')]);
+  });
+
+  test('drops a second key of an unreadable record once the account has moved back', async () => {
+    const shop = await buyers('ada');
+    await shop.put(shop.keys.account('ada'), 'not a record');
+    await shop.put(attemptKey(shop, START - HOUR, 'ada'), { version: 1, account: 'ada' });
+    const now = shop.clock.now();
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 0,
+      failed: 1,
+      more: false,
+    });
+    expect(await shop.attemptKeys()).toEqual([attemptKey(shop, now, 'ada')]);
   });
 
   test('starts from the oldest key, whatever order the accounts were made in', async () => {

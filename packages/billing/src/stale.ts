@@ -19,16 +19,22 @@ export interface RefreshStaleResult {
 }
 
 /**
- * Puts an account that failed behind the others. A record that cannot be read is left as it is,
- * and only its key moves.
+ * Puts an account that failed behind the others, and says whether it did. A record that cannot be
+ * read is left as it is, and only its key moves.
  */
-async function moveToBack(context: BillingContext, accountId: string, visited: string) {
+async function moveToBack(
+  context: BillingContext,
+  accountId: string,
+  visited: string,
+): Promise<boolean> {
   const { now, store } = context;
   const { keys, storage, write } = store;
   const account = keys.account(accountId);
   for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
     const bytes = await storage.get(account);
     const record = bytes === null ? undefined : parseAccount(bytes);
+    // An account with no customer has no place in the queue: the next call removes its key.
+    if (bytes === null || record?.customers.length === 0) return false;
     const at = now();
     const next = keys.attempt(at, accountId);
     const old = new Set([visited]);
@@ -46,8 +52,42 @@ async function moveToBack(context: BillingContext, accountId: string, visited: s
       const value = encodeRecord({ ...record, attemptedAt: at });
       operations.push({ type: 'put', key: account, value });
     }
-    if (await write([{ key: account, expectedValue: bytes }], operations)) return;
+    if (await write([{ key: account, expectedValue: bytes }], operations)) return true;
   }
+  store.conflict(accountId);
+  return false;
+}
+
+/**
+ * Removes a visited key that does not answer to its account's record, putting the record's own in
+ * the same write. Returns the key the account is queued under, or `undefined` if it has no account
+ * to refresh.
+ */
+async function sweep(
+  context: BillingContext,
+  visited: string,
+  time: number,
+  accountId: string,
+): Promise<string | undefined> {
+  const { store } = context;
+  const { keys, storage, write } = store;
+  const account = keys.account(accountId);
+  for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
+    const bytes = await storage.get(account);
+    const record = bytes === null ? undefined : parseAccount(bytes);
+    // An unreadable record fails in `refresh`, which says so.
+    if (bytes !== null && record === undefined) return visited;
+    const operations: BatchOperation[] = [{ type: 'delete', key: visited }];
+    let queued: string | undefined;
+    if (record !== undefined && record.customers.length > 0) {
+      const { attemptedAt } = record;
+      if (attemptedAt === null || attemptedAt === time) return visited;
+      queued = keys.attempt(attemptedAt, accountId);
+      operations.push(...store.moveAttempt(accountId, null, attemptedAt));
+    }
+    if (await write([{ key: account, expectedValue: bytes }], operations)) return queued;
+  }
+  throw store.conflict(accountId);
 }
 
 /** Reads again the accounts whose last attempt is oldest. */
@@ -61,31 +101,15 @@ export async function refreshStale(
     throw new BillingError('invalid-input', 'limit is a whole number of at least 1.');
   }
   const { now, report, store } = context;
-  const { keys, storage, write } = store;
+  const { keys, storage } = store;
   const notYetTried = { lt: keys.attemptsBefore(now()) };
 
   const found = await Array.fromAsync(storage.scan(keys.attempts, { ...notYetTried, limit }));
   const tried = new Set<string>();
+  /** Accounts this call has given a place further back, so another key of theirs is spare. */
+  const moved = new Set<string>();
   let refreshed = 0;
   let failed = 0;
-
-  /**
-   * Removes a key that does not answer to its account's record, and says whether the account is one
-   * to refresh.
-   */
-  async function sweep(key: string, time: number, accountId: string): Promise<boolean> {
-    const bytes = await storage.get(keys.account(accountId));
-    // An unreadable record fails in `refresh`, which says so.
-    const record = bytes === null ? undefined : parseAccount(bytes);
-    if (bytes !== null && record === undefined) return true;
-    const known = record !== undefined && record.customers.length > 0;
-    if (known && record.attemptedAt === time) return true;
-    await write(
-      [{ key: keys.account(accountId), expectedValue: bytes }],
-      [{ type: 'delete', key }],
-    );
-    return known;
-  }
 
   for (const [key] of found) {
     const { time, accountId } = keys.readAttempt(key);
@@ -93,10 +117,19 @@ export async function refreshStale(
       await storage.delete(key);
       continue;
     }
+    let queued = key;
     try {
-      if (!(await sweep(key, time, accountId)) || tried.has(accountId)) continue;
+      const swept = await sweep(context, key, time, accountId);
+      if (swept === undefined) continue;
+      queued = swept;
+      if (tried.has(accountId)) {
+        // Only an unreadable record lets a second key through to here.
+        if (queued === key && moved.has(accountId)) await storage.delete(key);
+        continue;
+      }
       tried.add(accountId);
       await refresh(accountId);
+      moved.add(accountId);
       refreshed += 1;
     } catch {
       tried.add(accountId);
@@ -107,7 +140,7 @@ export async function refreshStale(
         accountId,
       );
       // A store that fails here too leaves the key where it is, for the next call.
-      await moveToBack(context, accountId, key).catch(() => {});
+      if (await moveToBack(context, accountId, queued).catch(() => false)) moved.add(accountId);
     }
   }
 
