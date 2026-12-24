@@ -149,6 +149,7 @@
     "modal-backdrop-custom-property.playwright.ts": "examples",
     "model-connection.playwright.ts": "model-connection-picker",
     "unhydrated-own-forms.playwright.ts": "core",
+    "unhydrated-simple-fields.playwright.ts": "core",
     "unhydrated-pagination.playwright.ts": "core",
     "worker-capabilities.playwright.ts": "model-connection-picker",
     "usage-breakdown.playwright.ts": "model-connection-picker",
