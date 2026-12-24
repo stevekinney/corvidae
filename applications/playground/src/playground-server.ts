@@ -79,7 +79,7 @@ import {
   setManifestPromise,
 } from './manifest-cache.ts';
 import type { ComponentDocumentData, DocumentServices } from './native-document-data.ts';
-import { createNativeDocuments } from './native-documents.ts';
+import { createNativeDocuments, loopbackOrigins } from './native-documents.ts';
 import { PLAYGROUND_ROOT, PLAYGROUND_TEMP_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
 import {
@@ -1054,7 +1054,11 @@ const documentServices = {
   | 'exampleVersions'
   | 'documentedComponents'
 >;
-const nativeDocuments = createNativeDocuments(documentServices);
+// The server scans for a free port, so the addresses follow the one it bound.
+let listeningPort = PORT;
+const nativeDocuments = createNativeDocuments(documentServices, false, () =>
+  loopbackOrigins(listeningPort),
+);
 const staticDocuments = createNativeDocuments(documentServices, true);
 export const getStaticDocuments = staticDocuments.get;
 
@@ -1146,6 +1150,7 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
   setExampleMetadataCheck(nativeDocuments.canUpdateExampleMetadata);
   const playgroundHttpServer = createHttpServerOnAvailablePort(port, handleRequest);
   const { port: actualPort, server } = playgroundHttpServer;
+  listeningPort = actualPort;
 
   let watchers: FSWatcher[] = [];
 
