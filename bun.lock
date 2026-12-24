@@ -5490,6 +5490,7 @@
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/velveteen": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
+        "@playwright/test": "catalog:",
         "@types/bun": "catalog:",
         "armorer": "workspace:*",
         "oxlint": "catalog:",

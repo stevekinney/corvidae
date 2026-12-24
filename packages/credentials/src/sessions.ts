@@ -372,10 +372,10 @@ export function storageSessions(storage: Storage): SessionStore {
         const found = await rows(prefix);
         ids = found.map(([key]) => key.slice(prefix.length)).filter((id) => selects(selection, id));
       }
-      for (let start = 0; start < ids.length; start += MAX_BATCH_OPERATIONS)
+      for (let offset = 0; offset < ids.length; offset += MAX_BATCH_OPERATIONS)
         await storage.batch(
           ids
-            .slice(start, start + MAX_BATCH_OPERATIONS)
+            .slice(offset, offset + MAX_BATCH_OPERATIONS)
             .map((id) => ({ type: 'delete', key: recordKey(person, id) })),
         );
       return ids;
@@ -431,7 +431,8 @@ export type SessionObjectCall = SessionObjectRequest & { version: 1 };
 
 /** The answer to each {@link SessionObjectCall}, in the version of the call it answers. */
 export type SessionObjectReply = { version: 1 } & (
-  | { type: 'create' | 'replace'; written: boolean }
+  | { type: 'create'; written: boolean }
+  | { type: 'replace'; written: boolean }
   | { type: 'read'; session: SessionEntry | null }
   | { type: 'list'; sessions: SessionEntry[] }
   | { type: 'remove'; sessionIds: string[] }

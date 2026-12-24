@@ -136,7 +136,7 @@ async function lookAgain(
 ): Promise<boolean> {
   let live = false;
   try {
-    live = (await stillSignedIn()) === true;
+    live = await stillSignedIn();
   } finally {
     if (!live) await discard();
   }

@@ -93,7 +93,7 @@ const browser = createBrowserSignIn({
 
 Route `/auth/*` requests to `browser.fetch`. A protected page can call `browser.currentSession(request)` and redirect a signed-out navigation with `browser.startSignIn(request)`. Resolve membership on every request and return only safe display data to the page. The application owns the identity mapping and must use both issuer and subject; equal email addresses do not establish account ownership.
 
-For a hosted MCP issuer, create its `OAuthStore` with the same `storage` object supplied to `createBrowserSignIn`, then pass `browser.oauthIdentity(oauthStore, principalForGrant)` as `hostedOAuth`'s `identity`. The composition checks that the issuer uses that store before serving requests. Every application instance may open its own connection to the same atomic storage namespace, but each instance must pass its own shared storage object to both services. Consent approval checks the browser session in the same atomic write as the grant and code; sign-out after approval leaves the connector grant active. The identity and its session proof are server-only and must not be returned to a browser or logged.
+For a hosted MCP issuer, create its `OAuthStore` with the same `storage` object supplied to `createBrowserSignIn`, then pass `browser.oauthIdentity(oauthStore, principalForGrant)` as `hostedOAuth`'s `identity`. The composition checks that the issuer uses that store before serving requests. Every application instance may open its own connection to the same atomic storage namespace, but each instance must pass its own shared storage object to both services. An approval, in a browser or for a device code, writes the grant inactive, looks the session up again through `identity.stillSignedIn`, and only then lets the code be redeemed. A session that ended before that look approves nothing; one that ends after it leaves the connector grant active. With `@lostgradient/credentials/sessions`, `identity.session` is `(request) => sessions.issuerSession(request)`, which never renews. The identity and its session proof are server-only and must not be returned to a browser or logged.
 
 By default every session's tenant is the configured `workspaceId`. When the tenant belongs to the signed-in account instead, such as one tenant per owner, pass `tenantFor` as the third argument. It receives the account that `resolveAccount` returned and returns that session's tenant, as a string or a promise of one. `principalForGrant` receives the same tenant, and its return type reaches the issuer unchanged, so a caller's `principal` needs no cast.
 
@@ -137,22 +137,19 @@ export async function signedIn(personId: string): Promise<Response> {
 }
 ```
 
-In a Worker with Durable Objects, the application's class adds one method and the alarm, and the service takes a function that finds a person's object.
+In a Worker with Durable Objects, the application's class adds one method and the alarm, and the service takes a function that finds a person's object. The types come from `@cloudflare/workers-types`, or from the ones `wrangler types` generates.
+
+To prove the person again before something sensitive, check `requireRecent(session)`, which defaults to ten minutes, run the sign-in again, and pass the person it proved to `proveAgain`. It returns `null`, changing nothing, when the request's session belongs to someone else.
 
 ```ts
+import type { DurableObjectNamespace } from '@cloudflare/workers-types';
 import {
   createSessions,
   durableObjectSessions,
   sessionObject,
   type SessionObjectCall,
-  type SessionObjectStorage,
-  type SessionObjectStub,
 } from '@lostgradient/credentials/sessions';
-
-declare class DurableObject<Environment = unknown> {
-  constructor(context: { storage: SessionObjectStorage }, environment: Environment);
-  protected ctx: { storage: SessionObjectStorage };
-}
+import { DurableObject } from 'cloudflare:workers';
 
 export class PersonSessions extends DurableObject {
   #sessions = sessionObject(this.ctx.storage);
@@ -161,16 +158,13 @@ export class PersonSessions extends DurableObject {
     return this.#sessions.call(call);
   }
 
-  async alarm() {
+  override async alarm() {
     await this.#sessions.alarm();
   }
 }
 
 declare const publicOrigin: string;
-declare const namespace: {
-  idFromName(name: string): unknown;
-  get(id: unknown): SessionObjectStub;
-};
+declare const namespace: DurableObjectNamespace<PersonSessions>;
 
 const sessions = createSessions({
   publicOrigin,
@@ -183,7 +177,7 @@ const sessions = createSessions({
 
 The public origin alone decides it. For an `https:` origin it is `__Host-<name>` with `Path=/; HttpOnly; SameSite=Lax; Secure`. For an `http:` origin on `localhost`, `127.0.0.1` or `[::1]` it is `<name>` without `Secure`, because WebKit drops a `__Host-` cookie there. Any other origin throws. Browsers share `localhost` cookies across ports, so choose a name of your own. `originCookie(publicOrigin, name)` applies the same rule to any other cookie.
 
-The value is `<person>.<session id>.<secret>`: the person's id as base64url of its UTF-8, 16 random bytes and 32 random bytes, each as base64url. The stores keep only the SHA-256 of the secret. A person's id is any non-empty, well-formed string of at most 256 bytes of UTF-8.
+The value is `<person>.<session id>.<secret>`: the person's id as base64url of its UTF-8, 16 random bytes and 32 random bytes, each as base64url. The stores keep only the SHA-256 of the secret, taken over its 43 ASCII characters and not over the 32 bytes they encode: the secret `A` repeated 43 times hashes to `0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a`. A person's id is any non-empty, well-formed string of at most 256 bytes of UTF-8.
 
 ### The stored session
 
@@ -195,7 +189,7 @@ One record for each session, under its person and id, which never change while i
 | `revision`     | Rises with each replacement. A replacement names the one it follows.      |
 | `id`           | The session's id. It is not secret.                                       |
 | `personId`     | The application's id for the person.                                      |
-| `secretHash`   | SHA-256 of the cookie's secret, in hexadecimal.                           |
+| `secretHash`   | SHA-256 of the cookie secret's characters, in hexadecimal.                |
 | `proofs`       | Exactly one `{ method, at, provider? }`. `provider` is an issuer address. |
 | `createdAt`    | When it started, in epoch milliseconds, as are the next two.              |
 | `lastActiveAt` | When it was last renewed or proven.                                       |
@@ -204,23 +198,25 @@ One record for each session, under its person and id, which never change while i
 | `place`        | Optional.                                                                 |
 | `workspaceId`  | Only when the application gives one.                                      |
 
-Both stores keep each record under `sessions:<cookie name>:<person>:<session id>`, where `<person>` is the person's id as base64url. `storageSessions(storage)` writes it as UTF-8 JSON, and refuses, when it is created, a storage that lacks `conditionalBatch`, atomic batches or linearizable read-after-write. The object half stores the record object itself with `ctx.storage.put`. The rest of the class must leave `sessions:` keys alone. It works in SQLite-backed and key-value classes.
+Both stores keep each record under `sessions:<cookie name>:<person>:<session id>`, where `<person>` is the person's id as base64url. `storageSessions(storage)` writes it as UTF-8 JSON, and refuses, when it is created, a storage that lacks `conditionalBatch`, atomic batches, linearizable read-after-write or snapshot scans. The object half stores the record object itself with `ctx.storage.put`. The rest of the class must leave `sessions:` keys alone. It works in SQLite-backed and key-value classes.
 
 ### The Durable Object calls
 
-`durableObjectSessions` calls one RPC method, `sessions(call)`. Each call carries `version: 1` and a `type` of `create`, `read`, `list`, `replace` or `remove`, and runs in one storage transaction. The object refuses a version it does not know.
+`durableObjectSessions` calls one RPC method, `sessions(call)`. Each call carries `version: 1` and a `type` of `create`, `read`, `list`, `replace` or `remove`, and runs in one storage transaction. A reply carries the version of its call, and the object refuses a version it does not know. So release the code that reads a new record or call version before the code that writes or sends it.
+
+A row this release cannot read, such as one a later version wrote, is nobody's session and is not listed. `end`, `endOthers`, `endAll` and `signOut` still remove it, so that no later release honors a session the person ended; `signOut` cannot check its secret, so the person and id in the cookie are enough. A purge and the alarm leave it, because its expiry cannot be read.
 
 A Durable Object has one alarm. The object half sets it to the next expiry unless an earlier one is set, and its `alarm()` returns the next expiry or `null`. A class that uses the alarm for its own work calls both and sets the earlier time.
 
 ### Lifetimes and renewal
 
-A session ends 30 days after its last renewal and 90 days after it started. An application may shorten both, or set `renew: false`, after which a lookup writes nothing and the idle lifetime counts from the start. A lookup renews once an hour has passed since the last renewal, or half the idle lifetime if that is shorter, so a session can end up to an hour under 30 days after its last use. When it renews, it returns the `Set-Cookie` value to send. Proving again does not move the 90-day limit.
+A session ends 30 days after its last renewal and 90 days after it started. An application may shorten both, or set `renew: false`, after which a lookup writes nothing and the idle lifetime counts from the start. A lookup renews once a sixtieth of the idle lifetime, or an hour if that is shorter, has passed since the last renewal. A session can therefore end that much sooner than the idle lifetime after its last use: up to an hour under 30 days, and up to 30 seconds under a 30-minute limit. When it renews, it returns the `Set-Cookie` value to send. A renewal response that reaches the browser after a later proof's response puts the old cookie back, and the person signs in again. Proving again does not move the 90-day limit.
 
 An expired session is refused and not listed. Its row stays until `sessions.purge()`, for a storage store, or the object's alarm.
 
 ### Ending sessions
 
-`end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards. Its failure goes to `reportError` and undoes nothing. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
+`end`, `endOthers`, `endAll` and `signOut` read the person's sessions and then remove the records, so the next lookup refuses them. A renewal or proof in progress cannot bring one back. A session whose `start` had not resolved when `endAll` began may survive it. `onSessionsEnded` is told afterwards, and also after a purge removes expired sessions; give `sessionObject` the same listener for the alarm. Its failure goes to `reportError` and undoes nothing. After a lost reply it can name a session that is still live, so a listener should only close connections, which may reconnect.
 
 [What concurrent calls do](./session-concurrency.md) lists every pair.
 
