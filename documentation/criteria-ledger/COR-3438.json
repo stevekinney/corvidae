@@ -1,14 +1,14 @@
 {
   "issue": "COR-3438",
   "branch": "steve/cor-3438-live-feed",
-  "checkedAt": "b35580a2dc303108d7b2c2ce00f942e857b8aea6",
+  "checkedAt": "e4fdd4cdc23994baf3a4ce1c22e2e5279dad95e7",
   "briefVersion": "b0210c5f63b9",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC-1",
       "status": "met-on-branch",
-      "evidence": "backchannel/src/live-feed.integration.test.ts in workerd (eviction, idle minute), Sprite at b35580a2"
+      "evidence": "backchannel/src/live-feed.integration.test.ts in workerd (eviction, idle minute), Sprite at e4fdd4cd"
     },
     {
       "id": "AC-2",
@@ -43,7 +43,7 @@
     {
       "id": "AC-8",
       "status": "met-on-branch",
-      "evidence": "all lanes pass on a Sprite except backchannel scripts/verify-installed.integration.test.ts, which fails there on main 760de284 too and passes locally at b35580a2"
+      "evidence": "all lanes pass on a Sprite except backchannel scripts/verify-installed.integration.test.ts, which failed there on main 760de284 too and passed locally with npm 11.18.0"
     },
     {
       "id": "AC-9",
