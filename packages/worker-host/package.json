@@ -14,7 +14,9 @@
   },
   "dependencies": {
     "@lostgradient/backchannel": "workspace:*",
+    "@lostgradient/host-eligibility": "workspace:*",
     "@lostgradient/lifecycle": "workspace:*",
+    "@lostgradient/model-connections": "workspace:*",
     "@lostgradient/storage": "workspace:*",
     "zod": "catalog:"
   },
