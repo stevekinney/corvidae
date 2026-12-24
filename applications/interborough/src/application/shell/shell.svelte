@@ -336,8 +336,12 @@
         {
           routePattern: router.current.route?.pattern ?? null,
           regions,
+          // Any open modal, whatever element it is: the phone sidebar is an `<aside>`. A closed
+          // `<dialog>` keeps its `aria-modal`, so the attribute only counts on other elements.
           dialogOpen:
-            shortcutMapOpen || paletteOpen || document.querySelector('dialog[open]') !== null,
+            shortcutMapOpen ||
+            paletteOpen ||
+            document.querySelector('dialog[open], [aria-modal="true"]:not(dialog)') !== null,
         },
         Date.now(),
       );
