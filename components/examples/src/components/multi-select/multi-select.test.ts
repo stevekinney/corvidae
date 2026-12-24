@@ -179,16 +179,24 @@ describe('MultiSelect', () => {
     const listbox = container.querySelector('[role="listbox"]');
     expect(listbox?.getAttribute('aria-multiselectable')).toBe('true');
     expect(container.querySelectorAll('[role="option"]').length).toBe(4);
+    // An option holds nothing a person can reach: its checkbox, which submits the form before
+    // mount (COR-3460), is inert, hidden from assistive technology and unnamed once mounted.
     expect(
       container.querySelectorAll(
-        '[role="option"] :is(button, input, select, textarea, a[href], [contenteditable="true"])',
+        '[role="option"] :is(button, select, textarea, a[href], [contenteditable="true"])',
       ),
     ).toHaveLength(0);
     expect(
       container.querySelectorAll('[role="option"] [data-cinder-checkbox-indicator-shell]'),
     ).toHaveLength(4);
-    expect(container.querySelectorAll('[role="option"] .cinder-checkbox')).toHaveLength(4);
-    expect(container.querySelector('[role="option"] input[type="checkbox"]')).toBeNull();
+    const boxes = [...container.querySelectorAll('[role="option"] input')];
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.hasAttribute('inert')).toBe(true);
+      expect(box.getAttribute('aria-hidden')).toBe('true');
+      expect(box.getAttribute('tabindex')).toBe('-1');
+      expect(box.hasAttribute('name')).toBe(false);
+    }
     expect(container.querySelector('.cinder-multi-select__checkbox')).toBeNull();
     const appleIndicator = container.querySelector(
       '#fruits-option-0 .cinder-multi-select__checkbox-box',

@@ -10,6 +10,7 @@ export const appFixtureDeclarations = {
   'checkbox-group': ['assertion'],
   'click-away-listener': ['assertion'],
   'command-menu': ['assertion'],
+  'composite-fields': ['assertion'],
   'edge-to-edge-list': ['assertion'],
   'file-upload': ['assertion'],
   'focus-trap': ['assertion'],
