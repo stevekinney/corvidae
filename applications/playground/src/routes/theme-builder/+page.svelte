@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { trackInputModality } from '@lostgradient/cinder';
   import { onMount } from 'svelte';
   import './theme-builder.css';
 
@@ -25,6 +26,9 @@
 
   const workbench = new ThemeWorkbenchState();
   let controller = $state<ThemeBuilderController>();
+
+  // Without this a tap looks like the keyboard to Safari, which rings every sheet it opens.
+  $effect(() => trackInputModality(document));
 
   onMount(() => {
     // Let the server-rendered workbench hydrate before mounting its interactive controller.

@@ -1,6 +1,9 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
-import type { RejectedFile } from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
+import type {
+  FileWithPath,
+  RejectedFile,
+} from '@lostgradient/file-upload/components/file-upload/file-upload.types.ts';
 
 /** The props `DropZone` takes whether or not it filters by type. */
 type DropZoneBaseProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {
@@ -15,6 +18,17 @@ type DropZoneBaseProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'childre
    * `FileUpload`, or set `paste` so a keyboard user can paste a file.
    */
   onFilesAccepted: (files: File[]) => void;
+  /**
+   * Called with the same files as `onFilesAccepted`, each with its `path`: the path from a dropped
+   * folder, such as `skill/run.ts`, or the file's name.
+   */
+  onFilesWithPaths?: (files: FileWithPath[]) => void;
+  /**
+   * Takes dropped folders: every file inside one is delivered, and the zone carries
+   * `aria-busy="true"` while it reads. A folder dropped when this is off is refused with the
+   * `folder` reason. @default false
+   */
+  foldersAllowed?: boolean;
   /** Words the overlay shows while a file is dragged over the window. @default 'Drop files to add them' */
   label?: string;
   /**
@@ -36,7 +50,10 @@ export type DropZoneProps = DropZoneBaseProps &
     | {
         /** Native `accept` filter, as on `FileUpload`: extensions, media types and `type/*` patterns. Any file is taken when omitted. */
         accept?: undefined;
-        /** Called with the files `accept` refuses. Without `accept` nothing is refused, so it is never called. */
+        /**
+         * Called with what is refused. Without `accept` that is only a dropped folder when
+         * `foldersAllowed` is off, or a file the browser could not read.
+         */
         onReject?: (files: RejectedFile[]) => void;
       }
     | {

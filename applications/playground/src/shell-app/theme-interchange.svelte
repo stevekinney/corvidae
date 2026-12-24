@@ -6,6 +6,9 @@
    */
   import { Button } from '@lostgradient/cinder';
 
+  import Download from '@lucide/svelte/icons/download';
+  import Upload from '@lucide/svelte/icons/upload';
+
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import ThemeExportDialog from './theme-export-dialog.svelte';
   import ThemeImportDialog from './theme-import-dialog.svelte';
@@ -24,9 +27,17 @@
   const hasTheme = $derived((controller?.draft ?? null) !== null);
 </script>
 
+{#snippet importIcon()}
+  <Upload size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+{#snippet exportIcon()}
+  <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+{/snippet}
+
 <div class="interchange" role="group" aria-label="Import and export">
   <Button
     label="Import"
+    leadingIcon={importIcon}
     variant="secondary"
     size="sm"
     disabled={!hasTheme}
@@ -36,6 +47,7 @@
   />
   <Button
     label="Export"
+    leadingIcon={exportIcon}
     variant="primary"
     size="sm"
     disabled={!hasTheme}

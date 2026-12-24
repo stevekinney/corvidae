@@ -7,6 +7,7 @@
    * otherwise gives a precise manual instruction and no button. There is no "Fix all".
    */
   import { Button } from '@lostgradient/cinder';
+  import { fixIcon, resetIcon } from './theme-action-icons.svelte';
   import { untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -59,7 +60,8 @@
   function focusHeading(): void {
     queueMicrotask(() => {
       headingNode?.focus({ preventScroll: true });
-      wrapper?.scrollIntoView({ block: 'start' });
+      // The finding the result answers stays in view above it.
+      (wrapper?.closest('li') ?? wrapper)?.scrollIntoView({ block: 'start' });
     });
   }
 
@@ -134,9 +136,10 @@
   data-open={shown !== null || failure !== null || undefined}
   aria-busy={busy}
 >
-  {#if shown === null && failure === null}
+  {#if shown === null && failure === null && subject.available !== false}
     <Button
       label={subject.buttonLabel}
+      leadingIcon={fixIcon}
       variant="secondary"
       size="sm"
       aria-label={subject.buttonName}
@@ -185,7 +188,8 @@
         <div>
           <Button
             label={`Reset the ${failure.family.name} colors`}
-            variant="primary"
+            leadingIcon={resetIcon}
+            variant="secondary"
             size="sm"
             disabled={busy}
             onclick={() => failure?.family !== undefined && void resetFamily(failure.family)}

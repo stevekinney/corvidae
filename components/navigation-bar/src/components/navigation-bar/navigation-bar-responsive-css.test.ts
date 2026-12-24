@@ -32,7 +32,7 @@ describe('NavigationBar responsive CSS', () => {
       /\.cinder-navigation-bar\[data-cinder-placement='bottom'\]\s*\{[^}]*padding-inline:\s*0;/,
     );
     expect(navigationBarCss).toMatch(
-      /\.cinder-navigation-bar__items \{[^}]*padding-inline:\s*var\(--cinder-space-1\);[^}]*margin-block:/,
+      /\.cinder-navigation-bar__items \{[^}]*padding-inline:\s*var\(--cinder-space-1\);/,
     );
     expect(navigationBarCss).toMatch(
       /data-variant='mobile'\]\s*\{[^}]*padding-inline:\s*var\(--cinder-space-0-5\);/,
@@ -134,21 +134,10 @@ describe('NavigationBar responsive CSS', () => {
     expect(bottomItemsRule).toContain('overflow-x: auto');
     expect(bottomItemsRule).not.toContain('overflow-x: hidden');
 
-    // Scrolling one axis forces the other to compute as `auto` too — CSS does not let
-    // one axis scroll while the other stays visible — so this container now clips
-    // vertically. navigation-item's focus ring is a box-shadow painted OUTSIDE the
-    // tab, so without block padding to sit in, enabling the scroll would have traded
-    // an unreachable tab for an invisible focus ring. The negative margin cancels the
-    // padding so the bar's height is unchanged, while the row itself yields taps in
-    // that canceled padding to the outlet behind it.
-    expect(bottomItemsRule).toContain('padding-block: var(--_cinder-navigation-bar-tab-ring-room)');
-    expect(bottomItemsRule).toContain(
-      'margin-block: calc(-1 * var(--_cinder-navigation-bar-tab-ring-room))',
-    );
-    expect(bottomItemsRule).toContain('pointer-events: none');
-    expect(navigationBarCss).toMatch(
-      /\.cinder-navigation-bar\[data-cinder-placement='bottom'\] \.cinder-navigation-bar__items > \*\s*\{\s*pointer-events:\s*auto;/,
-    );
+    // Scrolling one axis clips the other, and each tab draws its focus ring inside itself, so the
+    // row needs no room around the tabs. Room with a negative margin made the page scroll (COR-3572).
+    expect(bottomItemsRule).not.toContain('margin-block');
+    expect(bottomItemsRule).not.toContain('padding-block');
   });
 
   test('top-collapsible mobile active items use row selection instead of the horizontal underline', () => {

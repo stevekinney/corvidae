@@ -27,9 +27,13 @@ export async function keepFocusAfterApply(button: HTMLElement, activation: Event
     active === document.body ||
     (active === button && button.matches(':disabled'));
   if (!lost) return;
+  // The phone's sheet draws Apply in its footer, outside the editor it belongs to.
+  const editor = '[data-testid$="-token-editor"]';
   const target = tapped
     ? document.getElementById('editor-heading')
-    : editorField(button.closest<HTMLElement>('[data-testid$="-token-editor"]'));
+    : editorField(
+        button.closest<HTMLElement>(editor) ?? document.querySelector<HTMLElement>(editor),
+      );
   target?.focus({ preventScroll: true });
 }
 

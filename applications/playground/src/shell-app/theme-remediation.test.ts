@@ -297,7 +297,7 @@ describe('every affected pairing', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason).toBe('no-candidate');
-    expect(result.message).toContain('no single color on the search grid passes all of them');
+    expect(result.message).toContain('One color has to work in all of these places');
     expect(result.message).toContain('Text on light');
     expect(result.blockers.every((blocker) => blocker.reachableAlone)).toBe(true);
   });
@@ -315,7 +315,7 @@ describe('every affected pairing', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.message).toMatch(
-      /Divider on mid gray needs 8:1, and no color on the search grid in sRGB reaches more than \d\.\d\d:1/,
+      /Divider on mid gray needs a contrast of 8:1\. The most any sRGB color reaches there is \d\.\d\d:1/,
     );
     expect(result.blockers[0]?.reachableAlone).toBe(false);
   });

@@ -34,7 +34,15 @@ export async function copyOrDownload(
       // Fall through to the download below.
     }
   }
-  download(file);
+  return downloadAfterFailedCopy(file, { download });
+}
+
+/** The same text as a download when the clipboard refused it, and the message that says so. */
+export function downloadAfterFailedCopy(
+  file: TextDownload,
+  deps: DeliveryDeps = {},
+): DeliveryResult {
+  (deps.download ?? downloadText)(file);
   return {
     method: 'downloaded',
     message: `The clipboard was not available, so ${file.filename} was downloaded instead.`,

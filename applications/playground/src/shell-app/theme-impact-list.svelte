@@ -6,8 +6,12 @@
    * was computed for; once the draft moves on, the list says so and Apply is withheld.
    */
   import { Button } from '@lostgradient/cinder';
+
+  import { applyIcon } from './theme-action-icons.svelte';
   import type { Snippet } from 'svelte';
 
+  import { THEME_CONTEXT_IDS } from './theme-draft-types.ts';
+  import ThemeEditorActions, { useReviewHost } from './theme-editor-actions.svelte';
   import type { Impact } from './theme-impact.ts';
 
   type Props = {
@@ -26,7 +30,24 @@
   const PAGE = 40;
   let shown = $state(PAGE);
 
-  const rows = $derived(impact.changed.slice(0, shown));
+  const host = useReviewHost();
+
+  // The same change in several contexts is one row that names them all, not one row each.
+  const grouped = $derived.by(() => {
+    const groups = new Map<string, (typeof impact.changed)[number] & { contexts: string[] }>();
+    for (const row of impact.changed) {
+      const before = row.authored?.before ?? row.before;
+      const after = row.authored?.after ?? row.after;
+      const key = JSON.stringify([row.path, row.role, before, after]);
+      const group = groups.get(key);
+      if (group === undefined) groups.set(key, { ...row, contexts: [row.context] });
+      else group.contexts.push(row.context);
+    }
+    return [...groups.values()];
+  });
+  const contextsText = (ids: readonly string[]): string =>
+    ids.length === THEME_CONTEXT_IDS.length ? 'All modes' : ids.join(', ');
+  const rows = $derived(grouped.slice(0, shown));
   const contexts = $derived(new Set(impact.changed.map((row) => row.context)).size);
   const paths = $derived(new Set(impact.changed.map((row) => row.path)).size);
   const summary = $derived(
@@ -34,6 +55,14 @@
       ? 'No value changes in any context.'
       : `${paths} ${paths === 1 ? 'token changes' : 'tokens change'} across ${contexts} ${contexts === 1 ? 'context' : 'contexts'}.`,
   );
+
+  /** A review opens below the control that asked for it, so its title is brought into view. */
+  function reveal(shownImpact: Props['impact']) {
+    return (element: HTMLElement) => {
+      void shownImpact;
+      element.scrollIntoView?.({ block: 'start' });
+    };
+  }
 
   /*
    * The table can be wider or taller than the editor column. While it overflows, its scroll box
@@ -53,8 +82,21 @@
   }
 </script>
 
+{#snippet actions()}
+  <div class="impact__actions">
+    <Button
+      label={paths === 0 ? 'Apply' : `Apply to ${paths} ${paths === 1 ? 'token' : 'tokens'}`}
+      leadingIcon={applyIcon}
+      variant="primary"
+      disabled={stale}
+      onclick={onapply}
+    />
+    <Button label="Cancel" variant="secondary" onclick={oncancel} />
+  </div>
+{/snippet}
+
 <section class="impact" aria-labelledby={`${idBase}-title`} data-testid="impact-list">
-  <h4 id={`${idBase}-title`} class="impact__title">{title}</h4>
+  <h4 id={`${idBase}-title`} class="impact__title" {@attach reveal(impact)}>{title}</h4>
   <p class="impact__summary" data-testid="impact-summary">
     {summary}
     {#if impact.unchanged > 0}
@@ -65,8 +107,7 @@
   </p>
   {#if stale}
     <p class="impact__stale" role="alert" data-testid="impact-stale">
-      The draft changed after this preview was computed (revision {impact.revision}). Preview the
-      change again before applying it.
+      The theme changed after this list was worked out. Open the review again before applying it.
     </p>
   {/if}
   {#if impact.changed.length > 0}
@@ -90,14 +131,14 @@
           </tr>
         </thead>
         <tbody>
-          {#each rows as row (`${row.path}@${row.context}`)}
+          {#each rows as row (`${row.path}@${row.contexts.join()}`)}
             <tr data-role={row.role}>
               <th scope="row">
                 <code>{row.path}</code>
                 {#if row.role === 'target'}<span class="impact__tag">this token</span>{/if}
                 {#if row.sourceOnly}<span class="impact__tag">Source only</span>{/if}
               </th>
-              <td data-label="Context">{row.context}</td>
+              <td data-label="Context">{contextsText(row.contexts)}</td>
               <td data-label="Before"><code>{row.authored?.before ?? row.before}</code></td>
               <td data-label="After"><code>{row.authored?.after ?? row.after}</code></td>
             </tr>
@@ -105,9 +146,9 @@
         </tbody>
       </table>
     </div>
-    {#if impact.changed.length > shown}
+    {#if grouped.length > shown}
       <Button
-        label={`Show ${Math.min(PAGE, impact.changed.length - shown)} more`}
+        label={`Show ${Math.min(PAGE, grouped.length - shown)} more`}
         variant="secondary"
         size="sm"
         onclick={() => (shown += PAGE)}
@@ -115,10 +156,13 @@
     {/if}
   {/if}
   {@render children?.()}
-  <div class="impact__actions">
-    <Button label="Apply" variant="primary" disabled={stale} onclick={onapply} />
-    <Button label="Cancel" variant="secondary" onclick={oncancel} />
-  </div>
+  {#if host === undefined}
+    {@render actions()}
+  {:else}
+    <ThemeEditorActions workbench={host.workbench} inSheet={host.inSheet} review>
+      {@render actions()}
+    </ThemeEditorActions>
+  {/if}
 </section>
 
 <style>
@@ -200,7 +244,9 @@
       display: block;
     }
     .impact__table td {
-      display: flex;
+      display: grid;
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+      align-items: baseline;
       gap: 8px;
     }
     .impact__table tr {
@@ -221,7 +267,6 @@
     }
     .impact__table td::before {
       content: attr(data-label);
-      flex: 0 0 4.5rem;
       color: var(--cinder-text-muted);
     }
   }

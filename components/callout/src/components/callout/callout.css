@@ -171,6 +171,31 @@
       text-box: trim-both cap alphabetic;
     }
 
+    /* A title is the first line, so it carries the trim and the content does not. WebKit does not
+     * pass the content's trim down to a title: it left the icon 4px above the title, and trimmed
+     * the first line of the words under it instead, which drew them 6px too close. */
+    .cinder-callout .cinder-callout__title {
+      text-box: trim-start cap alphabetic;
+    }
+
+    .cinder-callout .cinder-callout__content:has(> .cinder-callout__title) {
+      text-box: normal;
+    }
+
+    .cinder-callout:not(
+        :has(
+          > .cinder-callout__body,
+          > .cinder-callout__action:not(:empty),
+          .cinder-callout__progress
+        )
+      )
+      > .cinder-callout__content:has(> .cinder-callout__title),
+    .cinder-callout__body
+      > .cinder-callout__message:not(:has(.cinder-callout__progress))
+      > .cinder-callout__content:has(> .cinder-callout__title) {
+      text-box: trim-end cap alphabetic;
+    }
+
     /* The icon channel's box below is one capital tall. */
     .cinder-callout {
       --_cinder-callout-icon-box: 1cap;

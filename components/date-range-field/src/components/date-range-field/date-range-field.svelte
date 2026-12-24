@@ -43,6 +43,8 @@
     error,
     disabled = false,
     disabledDate,
+    name,
+    required,
     class: className,
     onValueChange,
     'aria-describedby': consumerDescribedBy,
@@ -224,8 +226,10 @@
     if (disabled) return;
     const next = normalizeDateRangeValue(preset.resolve(), granularity);
     selectedPresetSnapshot = { id: preset.id, preset, value: next };
+    clearDraftValidity();
     value = next;
     onValueChange?.(next);
+    writeInputTexts();
   }
 
   function handleStartChange(nextStart: string | undefined) {
@@ -243,6 +247,7 @@
     selectedPresetSnapshot = null;
     value = next;
     onValueChange?.(next);
+    writeInputText('start');
   }
 
   function handleEndChange(nextEnd: string | undefined) {
@@ -260,6 +265,7 @@
     selectedPresetSnapshot = null;
     value = next;
     onValueChange?.(next);
+    writeInputText('end');
   }
 
   function timeSuffix(endpoint: string | undefined): string {
@@ -291,6 +297,61 @@
     startInputElement?.setCustomValidity('');
     endInputElement?.setCustomValidity('');
   }
+
+  /**
+   * Writes an endpoint's value into its text input, which is what a form submits. A clamp that
+   * keeps the value changes no prop, so the typed text would otherwise stay.
+   */
+  function writeInputText(endpoint: 'start' | 'end'): void {
+    const element = endpoint === 'start' ? startInputElement : endInputElement;
+    if (element) element.value = normalizedValue[endpoint] ?? '';
+  }
+
+  function writeInputTexts(): void {
+    writeInputText('start');
+    writeInputText('end');
+  }
+
+  // A later value can equal what was typed before a clamp, which `Input` still remembers and so
+  // would not write again.
+  const startText = $derived(normalizedValue.start ?? '');
+  const endText = $derived(normalizedValue.end ?? '');
+
+  $effect(() => {
+    const text = startText;
+    if (startInputElement) startInputElement.value = text;
+  });
+
+  $effect(() => {
+    const text = endText;
+    if (endInputElement) endInputElement.value = text;
+  });
+
+  $effect(() => {
+    const form = startInputElement?.form;
+    if (!form) return;
+
+    let resetSyncTimeout: ReturnType<typeof setTimeout> | undefined;
+    function handleFormReset(event: Event): void {
+      // A reset button runs microtasks before the fields empty, so the text is read a task later.
+      resetSyncTimeout = setTimeout(() => {
+        if (event.defaultPrevented) return;
+        selectedPresetSnapshot = null;
+        clearDraftValidity();
+        value = normalizeDateRangeValue(
+          { start: startInputElement?.value, end: endInputElement?.value },
+          granularity,
+        );
+        writeInputTexts();
+      });
+    }
+
+    form.addEventListener('reset', handleFormReset);
+    return () => {
+      form.removeEventListener('reset', handleFormReset);
+      clearTimeout(resetSyncTimeout);
+    };
+  });
 
   function clampSameDayEndTime(next: DateRangeValue): DateRangeValue {
     if (granularity === 'day' || !next.start || !next.end) return next;
@@ -349,6 +410,7 @@
     clearDraftValidity();
     value = nextValue;
     onValueChange?.(nextValue);
+    writeInputTexts();
     if (next.end && granularity === 'day') calendarOpen = false;
   }
 
@@ -419,6 +481,8 @@
       class="cinder-date-picker__input cinder-date-range-field__date-input"
       type="text"
       label={resolvedStartLabel}
+      {...name ? { name: `${name}.start` } : {}}
+      {...required ? { required } : {}}
       value={normalizedValue.start ?? ''}
       placeholder={inputPlaceholder}
       max={normalizedValue.end ?? undefined}
@@ -437,6 +501,8 @@
       class="cinder-date-picker__input cinder-date-range-field__date-input"
       type="text"
       label={resolvedEndLabel}
+      {...name ? { name: `${name}.end` } : {}}
+      {...required ? { required } : {}}
       value={normalizedValue.end ?? ''}
       placeholder={inputPlaceholder}
       min={normalizedValue.start ?? undefined}

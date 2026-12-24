@@ -775,6 +775,16 @@ describe('ConfirmDialog focus trap', () => {
   });
 });
 
+describe('ConfirmDialog first focus on a touch screen', () => {
+  // The forced ring made Cancel read as already chosen on a phone, where no Enter key waits.
+  test('the ring forced onto Cancel is drawn only where the pointer is not a finger', async () => {
+    const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media not \(pointer: coarse\) \{\s*\.cinder-confirm-dialog__cancel:focus[^{]*\{\s*border-color/,
+    );
+  });
+});
+
 describe('ConfirmDialog footer rhythm', () => {
   test('the typed confirmation sits a body step (20px) above the actions it gates', async () => {
     const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
