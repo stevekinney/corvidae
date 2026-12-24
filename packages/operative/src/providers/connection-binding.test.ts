@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+
 import {
   createModelConnectionBinding,
   ModelConnectionError,
@@ -87,7 +89,7 @@ describe('the gate', () => {
     const { binding, sent } = bind({ admission });
     const gate = binding.gate(undefined);
 
-    await expect(gate.fetch(url)).rejects.toThrow('destination-refused');
+    expect(String(await rejectionOf(gate.fetch(url)))).toContain('destination-refused');
     expect(sent).toEqual([]);
     expect(admitted).toEqual([]);
   });
@@ -108,9 +110,8 @@ describe('the gate', () => {
   ])('refuses %s', async (_name, credential, reason) => {
     const { binding, sent } = bind({ admission: admitting(credential).admission });
 
-    await expect(binding.gate(undefined).fetch('https://api.example/v1/chat')).rejects.toThrow(
-      reason,
-    );
+    const refused = await rejectionOf(binding.gate(undefined).fetch('https://api.example/v1/chat'));
+    expect(String(refused)).toContain(reason);
     expect(sent).toEqual([]);
   });
 
@@ -128,9 +129,10 @@ describe('the gate', () => {
       },
     });
 
-    await expect(
+    const cancelled = await rejectionOf(
       binding.gate(controller.signal).fetch('https://api.example/v1/chat'),
-    ).rejects.toThrow('cancelled');
+    );
+    expect(String(cancelled)).toContain('cancelled');
     expect(sent).toEqual([]);
   });
 });
@@ -227,24 +229,32 @@ describe('model options', () => {
     expect(() => snapshotConnectionModelOptions({ client: {} }, ['client'])).toThrow('`client`');
   });
 
-  it('copies every object and array, at any depth, and keeps functions and instances', () => {
-    const count = () => 1;
-    const instance = new Map([['a', 1]]);
+  it('copies the data options and leaves an option with live state the caller’s own', () => {
+    let used = 0;
+    const contextBudget = {
+      get used() {
+        return used;
+      },
+      update: (tokens: number) => (used += tokens),
+    };
+    const pinned = { role: 'system' };
     const given = {
       providerRoute: { name: 'one' },
       stopSequences: ['stop'],
-      nested: { list: [{ name: 'one' }], count },
-      instance,
+      pinnedMessages: [pinned],
+      contextBudget,
     };
     const copy = snapshotConnectionModelOptions(given, []);
     given.providerRoute.name = 'two';
     given.stopSequences.push('more');
-    given.nested.list[0]!.name = 'two';
+    given.pinnedMessages.push({ role: 'user' });
+    copy.contextBudget.update(5);
 
     expect(copy.providerRoute).toEqual({ name: 'one' });
     expect(copy.stopSequences).toEqual(['stop']);
-    expect(copy.nested.list).toEqual([{ name: 'one' }]);
-    expect(copy.nested.count).toBe(count);
-    expect(copy.instance).toBe(instance);
+    expect(copy.pinnedMessages).toEqual([pinned]);
+    expect(copy.pinnedMessages[0]).toBe(pinned);
+    expect(copy.contextBudget).toBe(contextBudget);
+    expect(copy.contextBudget.used).toBe(5);
   });
 });
