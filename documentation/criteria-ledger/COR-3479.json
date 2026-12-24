@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3479",
+  "branch": "steve/cor-3479-code-editor",
+  "checkedAt": "6bbdd4cbcd409e1a9678ca5175dbfe0afcf2dde1",
+  "briefVersion": "bc8669f8a33c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "code-editor.bundle-boundary.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "code-editor.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "code-editor.test.ts and code-editor-keyboard.playwright.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "code-editor.integration.test.ts and unhydrated-code-editor.playwright.ts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "code-editor.test.ts and code-editor.integration.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "code-editor-change.test.ts, code-editor.test.ts and the composition spec"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "code-editor.test.ts and code-editor-keyboard.playwright.ts"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "json-editor test, test:slow and test:browser"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "generate-component-artifacts --check and six examples"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-code-editor.playwright.ts passes; fails at base 760de284fe"
+    }
+  ]
+}
