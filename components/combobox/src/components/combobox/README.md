@@ -130,7 +130,7 @@ With `name`, a submitted form carries these entries. "Unhydrated" is server HTML
 | `name.text` | The text in the field | The text in the field                                      |
 | `name`      | Not sent              | The chosen option's value, or empty when nothing is chosen |
 
-A disabled field sends nothing. Unhydrated, the options are offered by a `datalist` and the server reads `name.text`, which is an option's label rather than its value. Text typed before hydration is kept: text that names an enabled option (or any text, with `customValueAllowed`) is chosen at mount, and other text stays on screen, marked invalid, with `name` empty. Filtering, the option list and its descriptions, `maxVisibleOptions` and the footer need the script, and so does `presentation="picker"`, which sends nothing without it.
+A disabled field sends nothing. Unhydrated, the options are offered by a `datalist` and the server reads `name.text`, which is an option's label rather than its value. Text typed before hydration is kept: text that names an enabled option (or any text, with `customValueAllowed`) is chosen at mount, and other text stays on screen, marked invalid, with `name` empty, until it is answered: an option is picked or a custom value committed, the text changes, the form is reset, the parent sets `value`, or options arrive that name it, which chooses that option. Filtering, the option list and its descriptions, `maxVisibleOptions` and the footer need the script, and so does `presentation="picker"`, which sends nothing without it.
 
 ## Props
 

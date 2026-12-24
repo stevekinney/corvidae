@@ -233,6 +233,8 @@
   const typedBeforeHydration = untrack(() => unhydratedElement(id, 'input')?.value);
   // Text typed before hydration that names no option: it stays on screen, invalid, and `value`
   // is empty so the form never sends the old choice in its place.
+  // Anything that answers it (a pick, a commit, other text, a reset, the parent's value) drops it
+  // for good, so the same text arriving again is not refused out of memory.
   let refusedText = $state<string>();
   const refused = $derived(refusedText !== undefined && textInputValue === refusedText);
 
@@ -247,6 +249,12 @@
       if (shown && shown !== untrack(() => refusedText)) textInputValue = '';
       committedLabel = '';
       return;
+    }
+    // The parent's value answers a refusal: its text replaces the refused one.
+    const answered = untrack(() => refusedText);
+    if (answered !== undefined) {
+      if (untrack(() => textInputValue) === answered) textInputValue = '';
+      refusedText = undefined;
     }
     const matched = options.find((option) => option.value === value);
     if (matched) {
@@ -293,6 +301,13 @@
     if (previousValue) onValueChange?.('' as T);
   }
 
+  // Options that arrive naming the refused text choose it, as they would have at mount.
+  $effect(() => {
+    if (!refused) return;
+    const matched = findCommittedOption(textInputValue);
+    if (matched) untrack(() => selectOption(matched));
+  });
+
   // Declared after the mirror effect, so what was typed lands last.
   $effect(() => {
     mounted = true;
@@ -320,6 +335,7 @@
     // Restore the committed label whenever the live text drifted from it. A picker never edits
     // that text, so there is nothing to restore.
     if (!isPicker && textInputValue !== committedLabel) {
+      refusedText = undefined;
       textInputValue = committedLabel;
       if (inputElement) inputElement.value = committedLabel;
     }
@@ -492,6 +508,7 @@
     const target = event.target as HTMLInputElement;
     if (isPicker) searchQuery = target.value;
     else textInputValue = target.value;
+    refusedText = undefined;
     if (!interactive) return;
     open = true;
     setActiveIndex(firstEnabledFilteredIndex());
@@ -559,6 +576,7 @@
 
   function selectOption(option: ComboboxOption<T>) {
     if (option.disabled) return;
+    refusedText = undefined;
     hasUserCommittedValue = true;
     value = option.value;
     textInputValue = option.label;
@@ -580,6 +598,7 @@
       open = false;
       return;
     }
+    refusedText = undefined;
     hasUserCommittedValue = true;
     const matched = findCommittedOption(nextValue);
     const committedValue = matched?.value ?? nextValue;
