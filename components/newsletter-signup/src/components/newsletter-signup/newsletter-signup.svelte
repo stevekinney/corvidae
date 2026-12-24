@@ -15,6 +15,10 @@
 
   let {
     onSubmit,
+    action,
+    method = 'post',
+    emailName = 'email',
+    hiddenFields = {},
     label = 'Email address',
     labelVisible = true,
     placeholder,
@@ -38,6 +42,8 @@
   let successElement: HTMLParagraphElement | undefined = $state();
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
+    // With somewhere to send it and no callback, the browser sends it, as it does unhydrated.
+    if (action !== undefined && onSubmit === undefined) return;
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     if (pending) return;
@@ -71,13 +77,16 @@
   data-cinder-layout={layout}
 >
   {#if !succeeded}
-    <form class="cinder-newsletter-signup__form" onsubmit={handleSubmit}>
+    <form class="cinder-newsletter-signup__form" {action} {method} onsubmit={handleSubmit}>
+      {#each Object.entries(hiddenFields) as [name, value] (name)}
+        <input type="hidden" {name} {value} />
+      {/each}
       <div class="cinder-newsletter-signup__field">
         <Input
           id={inputId}
           bind:value={email}
           type="email"
-          name="email"
+          name={emailName}
           autocomplete="email"
           required
           {label}
