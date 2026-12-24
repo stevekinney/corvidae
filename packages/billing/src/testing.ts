@@ -3,8 +3,9 @@
  * runs in Bun and in workerd.
  *
  * It covers products, prices, lookup keys, customer portal configurations, idempotency keys and
- * Stripe's errors for them. It refuses a path, a parameter or a value it does not model, at any
- * depth, so a test cannot pass on behaviour it only appears to have.
+ * Stripe's errors for them. It refuses a path or a parameter it does not model, at any depth, and
+ * a value it can tell is wrong, so a test cannot pass on behaviour it only appears to have. It does
+ * not know Stripe's tax codes: any string is accepted as one, as is any well-formed currency.
  *
  * ```typescript
  * import { createStripeStandIn } from '@lostgradient/billing/testing';
@@ -105,13 +106,20 @@ interface Portal {
 }
 
 const PRODUCT = { name: text, tax_code: text, active: boolean, metadata };
-const PRICE_CHANGE = { active: boolean, metadata, lookup_key: text, transfer_lookup_key: boolean };
+/** Stripe's limit on a lookup key is 200 characters. */
+const lookupKey = matching(/^.{1,200}$/s);
+const PRICE_CHANGE = {
+  active: boolean,
+  metadata,
+  lookup_key: lookupKey,
+  transfer_lookup_key: boolean,
+};
 const PRICE = {
   product: text,
   currency: matching(/^[a-z]{3}$/),
   unit_amount: integer(0),
   recurring: object({ interval: oneOf('day', 'week', 'month', 'year') }),
-  lookup_key: text,
+  lookup_key: lookupKey,
   transfer_lookup_key: boolean,
   metadata,
 };
@@ -135,7 +143,7 @@ const PORTAL: Record<string, Reader> = {
 const PAGE = { limit: integer(1, 100), starting_after: text };
 const LISTS = {
   products: { active: boolean, ...PAGE },
-  prices: { product: text, active: boolean, lookup_keys: list(text, 10), ...PAGE },
+  prices: { product: text, active: boolean, lookup_keys: list(lookupKey, 10), ...PAGE },
   portals: {
     active: boolean,
     is_default: boolean,
@@ -157,6 +165,16 @@ function required(parameters: Parameters_, key: string): string {
 
 const flag = (value: unknown): boolean => value === 'true';
 
+/** A new configuration must say of each feature it names whether it is enabled. */
+function requireEnabled(features: unknown): void {
+  const missingParameter = (name: string) =>
+    new StripeFailure(`Missing required param: ${name}.`, 400, 'parameter_missing');
+  if (features === undefined) throw missingParameter('features');
+  for (const [name, given] of Object.entries(features as Record<string, Parameters_>)) {
+    if (given['enabled'] === undefined) throw missingParameter(`features[${name}][enabled]`);
+  }
+}
+
 /** Metadata after an update: an empty value unsets its key, and `''` unsets them all. */
 function merged(current: Record<string, string>, update: unknown): Record<string, string> {
   if (update === '') return {};
@@ -164,17 +182,23 @@ function merged(current: Record<string, string>, update: unknown): Record<string
   return Object.fromEntries(entries.filter(([, value]) => value !== ''));
 }
 
-/** Newest first, one page at a time, as Stripe lists. */
-function page<T extends { id: string }>(items: T[], parameters: Parameters_) {
-  const newest = items.toReversed();
-  const after = parameters['starting_after'];
-  const start = typeof after === 'string' ? newest.findIndex((item) => item.id === after) + 1 : 0;
+/**
+ * Newest first, one page at a time, as Stripe lists. The cursor names any object of the kind, even
+ * one the filter no longer matches.
+ */
+function page<T extends { id: string }>(
+  objects: Map<string, T>,
+  kind: string,
+  matches: (item: T) => boolean,
+  parameters: Parameters_,
+) {
+  const newest = [...objects.values()].toReversed();
+  const after = parameters['starting_after'] as string | undefined;
+  const cursor = newest.findIndex((item) => item.id === after);
+  if (after !== undefined && cursor === -1) throw missing(kind, after);
+  const rest = newest.slice(cursor + 1).filter(matches);
   const limit = Number(parameters['limit'] ?? 10);
-  return {
-    object: 'list',
-    data: newest.slice(start, start + limit),
-    has_more: newest.length > start + limit,
-  };
+  return { object: 'list', data: rest.slice(0, limit), has_more: rest.length > limit };
 }
 
 /** Creates an empty in-memory Stripe account. */
@@ -278,12 +302,12 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     // Only active prices, unless asked for the others.
     const active = parameters['active'] !== 'false';
     return page(
-      [...prices.values()].filter(
-        (price) =>
-          price.active === active &&
-          (parameters['product'] === undefined || price.product === parameters['product']) &&
-          (keys === undefined || (price.lookup_key !== null && keys.includes(price.lookup_key))),
-      ),
+      prices,
+      'price',
+      (price) =>
+        price.active === active &&
+        (parameters['product'] === undefined || price.product === parameters['product']) &&
+        (keys === undefined || (price.lookup_key !== null && keys.includes(price.lookup_key))),
       parameters,
     );
   }
@@ -320,18 +344,20 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     const { subscription_cancel, payment_method_update, invoice_history, subscription_update } =
       features;
     const current = portal.features;
+    // A parameter an update leaves out keeps its value.
+    const toggle = (target: { enabled: boolean }, given: Parameters_ | undefined) => {
+      if (given?.['enabled'] !== undefined) target.enabled = flag(given['enabled']);
+    };
+    toggle(current.subscription_cancel, subscription_cancel);
+    toggle(current.payment_method_update, payment_method_update);
+    toggle(current.invoice_history, invoice_history);
     if (subscription_cancel) {
-      current.subscription_cancel.enabled = flag(subscription_cancel['enabled']);
       current.subscription_cancel.mode =
         (subscription_cancel['mode'] as string | undefined) ?? current.subscription_cancel.mode;
     }
-    if (payment_method_update) {
-      current.payment_method_update.enabled = flag(payment_method_update['enabled']);
-    }
-    if (invoice_history) current.invoice_history.enabled = flag(invoice_history['enabled']);
     if (!subscription_update) return;
     const update = current.subscription_update;
-    update.enabled = flag(subscription_update['enabled']);
+    toggle(update, subscription_update);
     update.default_allowed_updates =
       (subscription_update['default_allowed_updates'] as string[] | undefined) ??
       update.default_allowed_updates;
@@ -373,9 +399,7 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
             },
           },
         };
-    if (!id && !parameters['features']) {
-      throw new StripeFailure('Missing required param: features.', 400, 'parameter_missing');
-    }
+    if (!id) requireEnabled(parameters['features']);
     applyFeatures(portal, parameters['features']);
     if (parameters['active'] !== undefined) portal.active = flag(parameters['active']);
     portal.metadata = merged(portal.metadata, parameters['metadata']);
@@ -403,9 +427,9 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     const parameters = read(tree, LISTS.products);
     const { active } = parameters;
     return page(
-      [...products.values()].filter(
-        (product) => active === undefined || product.active === flag(active),
-      ),
+      products,
+      'product',
+      (product) => active === undefined || product.active === flag(active),
       parameters,
     );
   }
@@ -435,11 +459,11 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     const parameters = read(tree, LISTS.portals);
     const { active, is_default: isDefault, expand } = parameters;
     const listed = page(
-      [...portals.values()].filter(
-        (portal) =>
-          (active === undefined || portal.active === flag(active)) &&
-          (isDefault === undefined || portal.is_default === flag(isDefault)),
-      ),
+      portals,
+      'configuration',
+      (portal) =>
+        (active === undefined || portal.active === flag(active)) &&
+        (isDefault === undefined || portal.is_default === flag(isDefault)),
       parameters,
     );
     return { ...listed, data: listed.data.map((portal) => shown(portal, expand !== undefined)) };

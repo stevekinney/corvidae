@@ -109,6 +109,60 @@ test('refuses every parameter it does not model, at any depth', async () => {
   expect([products.data.length, prices.data.length, portals.data.length]).toEqual([1, 0, 0]);
 });
 
+test('refuses an unknown cursor, a long lookup key and a new feature without `enabled`', async () => {
+  const standIn = createStripeStandIn();
+  const stripe = clientFor(standIn.fetch);
+  const { id } = await stripe.products.create({ name: 'Pro' });
+  const price = `product=${id}&currency=usd&unit_amount=1`;
+  const cases: ['GET' | 'POST', string, string, string][] = [
+    ['GET', '/v1/products', 'starting_after=prod_none', 'prod_none'],
+    ['GET', '/v1/prices', 'starting_after=price_none', 'price_none'],
+    ['GET', '/v1/billing_portal/configurations', 'starting_after=bpc_none', 'bpc_none'],
+    ['POST', '/v1/prices', `${price}&lookup_key=${'k'.repeat(201)}`, 'lookup_key'],
+    ['GET', '/v1/prices', `lookup_keys[0]=${'k'.repeat(201)}`, 'lookup_keys'],
+    [
+      'POST',
+      '/v1/billing_portal/configurations',
+      'features[subscription_cancel][mode]=immediately',
+      'features[subscription_cancel][enabled]',
+    ],
+  ];
+  for (const [method, path, query, named] of cases) {
+    const { status, message } = await send(standIn, method, path, query);
+    expect([query, status >= 400, message.includes(named)]).toEqual([query, true, true]);
+  }
+  const longest = await send(
+    standIn,
+    'POST',
+    '/v1/prices',
+    `${price}&lookup_key=${'k'.repeat(200)}`,
+  );
+  expect(longest.status).toBe(200);
+});
+
+test('leaves a feature enabled when an update does not say', async () => {
+  const stripe = clientFor(createStripeStandIn().fetch);
+  const { id } = await stripe.billingPortal.configurations.create({
+    features: { subscription_cancel: { enabled: true } },
+  });
+  const updated = await stripe.billingPortal.configurations.update(id, {
+    features: { subscription_cancel: { mode: 'immediately' } },
+  });
+  expect(updated.features.subscription_cancel).toMatchObject({
+    enabled: true,
+    mode: 'immediately',
+  });
+});
+
+test('pages on from an object the filter no longer matches', async () => {
+  const stripe = clientFor(createStripeStandIn().fetch);
+  const older = await stripe.products.create({ name: 'Older' });
+  const newer = await stripe.products.create({ name: 'Newer' });
+  await stripe.products.update(newer.id, { active: false });
+  const { data } = await stripe.products.list({ active: true, starting_after: newer.id });
+  expect(data.map((product) => product.id)).toEqual([older.id]);
+});
+
 test('unsets a metadata key given an empty value, as Stripe does', async () => {
   const stripe = clientFor(createStripeStandIn().fetch);
   const metadata = { '0': 'zero', application: 'demo' };

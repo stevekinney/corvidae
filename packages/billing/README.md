@@ -52,7 +52,7 @@ The command prints what it would create, change or archive, then asks. After you
 
 The catalog file is loaded as it is, so a TypeScript catalog needs Bun (the `--bun` above) or Node 22.18 or later. A JavaScript catalog needs Node 22.12 or later.
 
-The key is read only from `STRIPE_SECRET_KEY` and is never printed. The command removes the variable from its environment before it loads the catalog file, so the catalog cannot read it. A restricted key works with write access to Products, Prices and Customer portal.
+The key is read only from `STRIPE_SECRET_KEY` and is never printed. The command removes the variable from its environment before it loads the catalog file. That is not a sandbox: the catalog is your own code, run with your permissions and trusted, and a process it starts can still be given the environment the command was started with. A restricted key works with write access to Products, Prices and Customer portal.
 
 A push:
 
@@ -67,7 +67,7 @@ A push that is stopped partway finishes when it is run again. Do not run two at 
 
 ## Testing
 
-`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, idempotency keys and Stripe's errors for them, and refuses anything else.
+`createStripeStandIn()` answers the Stripe SDK's own requests in memory, in Bun and in workerd. It covers products, prices, lookup keys, customer portal configurations, idempotency keys and Stripe's errors for them. It refuses any other path or parameter, and a value it can tell is wrong. It does not know Stripe's tax codes, so it accepts any string as one.
 
 ```typescript
 import { createStripeStandIn } from '@lostgradient/billing/testing';
