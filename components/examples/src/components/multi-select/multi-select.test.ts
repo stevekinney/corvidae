@@ -60,6 +60,36 @@ async function openMenu(container: HTMLElement): Promise<void> {
 }
 
 describe('MultiSelect', () => {
+  // The type requires `items`, but an untyped mount without them must still draw the field.
+  test('mounts without `items`', () => {
+    const { container } = renderIntoContainer(MultiSelect, {
+      props: { id: 'bare', label: 'Bare' } as never,
+    });
+    expect(container.querySelector('#bare')).not.toBeNull();
+  });
+
+  test('mounts where the browser has no popovers and `:popover-open` is not a selector', () => {
+    const matches = HTMLElement.prototype.matches;
+    // Named by its string overload: the stub is no type predicate, and nothing here needs one.
+    const restore = stubPrototypeMethod<{ matches(selector: string): boolean }, 'matches'>(
+      HTMLElement.prototype,
+      'matches',
+      function (this: HTMLElement, selector: string) {
+        if (selector.includes(':popover-open')) throw new SyntaxError(`'${selector}' is invalid`);
+        return matches.call(this, selector);
+      },
+    );
+    try {
+      const { container } = render(MultiSelect, { id: 'fruits', items, name: 'fruit' });
+      flushSync();
+      expect(container.querySelector('#fruits')?.hasAttribute('data-cinder-unhydrated')).toBe(
+        false,
+      );
+    } finally {
+      restore();
+    }
+  });
+
   test('owns indicator styles without importing private or Checkbox CSS', async () => {
     const css = await Bun.file(
       new URL(
@@ -179,16 +209,24 @@ describe('MultiSelect', () => {
     const listbox = container.querySelector('[role="listbox"]');
     expect(listbox?.getAttribute('aria-multiselectable')).toBe('true');
     expect(container.querySelectorAll('[role="option"]').length).toBe(4);
+    // An option holds nothing a person can reach: its checkbox, which submits the form before
+    // mount (COR-3460), is inert, hidden from assistive technology and unnamed once mounted.
     expect(
       container.querySelectorAll(
-        '[role="option"] :is(button, input, select, textarea, a[href], [contenteditable="true"])',
+        '[role="option"] :is(button, select, textarea, a[href], [contenteditable="true"])',
       ),
     ).toHaveLength(0);
     expect(
       container.querySelectorAll('[role="option"] [data-cinder-checkbox-indicator-shell]'),
     ).toHaveLength(4);
-    expect(container.querySelectorAll('[role="option"] .cinder-checkbox')).toHaveLength(4);
-    expect(container.querySelector('[role="option"] input[type="checkbox"]')).toBeNull();
+    const boxes = [...container.querySelectorAll('[role="option"] input')];
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.hasAttribute('inert')).toBe(true);
+      expect(box.getAttribute('aria-hidden')).toBe('true');
+      expect(box.getAttribute('tabindex')).toBe('-1');
+      expect(box.hasAttribute('name')).toBe(false);
+    }
     expect(container.querySelector('.cinder-multi-select__checkbox')).toBeNull();
     const appleIndicator = container.querySelector(
       '#fruits-option-0 .cinder-multi-select__checkbox-box',

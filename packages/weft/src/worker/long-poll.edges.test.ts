@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { createDeferred, waitForCondition } from '@lostgradient/testing/fake-timers';
-import { LongPollWorker, type LongPollWorkerOptions } from './long-poll.ts';
+import type { InternalLongPollWorkerOptions } from './long-poll-options.ts';
+import { LongPollWorker } from './long-poll.ts';
 
 const SESSION_PATH = '/api/v1/worker-sessions';
 const SESSION_ID = 'session-edge';
@@ -51,7 +52,7 @@ function scriptedServer(script: Script): ReturnType<typeof Bun.serve> {
 
 function createWorker(
   server: ReturnType<typeof Bun.serve>,
-  extra: Partial<LongPollWorkerOptions> = {},
+  extra: Partial<InternalLongPollWorkerOptions> = {},
 ): LongPollWorker {
   return new LongPollWorker({
     serverUrl: `http://localhost:${server.port}`,

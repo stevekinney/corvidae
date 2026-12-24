@@ -431,23 +431,19 @@
 {/snippet}
 
 {#if component !== undefined && problem === undefined}
-  {@const type = component.component}
+  {const type = $derived(component.component)}
   <svelte:element
     this={inline ? 'span' : 'div'}
-    class="a2ui-node"
+    class={['a2ui-node', { 'a2ui-node--weighted': weight !== undefined }]}
     data-a2ui-component={type}
     data-a2ui-id={id}
-    class:a2ui-node--weighted={weight !== undefined}
     style={weight === undefined ? undefined : `flex: ${weight} 1 0%;`}
   >
     {#if type === 'Text'}
-      {@const variant = mapEnum(
-        A2UI_ENUM_MAPPINGS.Text.variant,
-        'Text.variant',
-        prop('variant'),
-        report,
+      {const variant = $derived(
+        mapEnum(A2UI_ENUM_MAPPINGS.Text.variant, 'Text.variant', prop('variant'), report),
       )}
-      {@const content = text('text')}
+      {const content = $derived(text('text'))}
       {#if inline}
         <span class="a2ui-inline-text">{plainText(content)}</span>
       {:else if variant === 'body' || variant === 'caption'}
@@ -481,7 +477,7 @@
         {/snippet}
       </A2uiAsset>
     {:else if type === 'Icon'}
-      {@const name = resolveDynamicProp('name')}
+      {const name = $derived(resolveDynamicProp('name'))}
       {#if typeof name === 'object' && name !== null && typeof (name as { svgPath?: unknown }).svgPath === 'string'}
         <svg
           class="a2ui-icon"
@@ -494,10 +490,11 @@
           <path d={(name as { svgPath: string }).svgPath} />
         </svg>
       {:else}
-        {@const Icon =
+        {const Icon = $derived(
           typeof name === 'string' && Object.hasOwn(A2UI_ICONS, name)
             ? A2UI_ICONS[name]
-            : undefined}
+            : undefined,
+        )}
         {#if Icon}
           {#if accessibleName === undefined}
             <Icon class="a2ui-icon" size={24} aria-hidden="true" />
@@ -540,11 +537,8 @@
         {@render children(prop('children'))}
       </Stack>
     {:else if type === 'List'}
-      {@const direction = mapEnum(
-        A2UI_ENUM_MAPPINGS.List.direction,
-        'List.direction',
-        prop('direction'),
-        report,
+      {const direction = $derived(
+        mapEnum(A2UI_ENUM_MAPPINGS.List.direction, 'List.direction', prop('direction'), report),
       )}
       <ScrollArea {direction} class="a2ui-container">
         <Stack
@@ -639,24 +633,23 @@
         {@render child(prop('child'), scope, true)}
       </Button>
     {:else if type === 'TextField'}
-      {@const control = mapEnum(
-        A2UI_ENUM_MAPPINGS.TextField.variant,
-        'TextField.variant',
-        prop('variant'),
-        report,
+      {const control = $derived(
+        mapEnum(A2UI_ENUM_MAPPINGS.TextField.variant, 'TextField.variant', prop('variant'), report),
       )}
-      {@const value = read('value')}
-      {@const pattern =
+      {const value = $derived(read('value'))}
+      {const pattern = $derived(
         typeof prop('validationRegexp') === 'string'
           ? (prop('validationRegexp') as string)
-          : undefined}
-      {@const patternError =
+          : undefined,
+      )}
+      {const patternError = $derived(
         pattern !== undefined && typeof value === 'string' && value !== ''
           ? matchesPattern(pattern, value) === false
             ? 'The value is not in the expected format.'
             : undefined
-          : undefined}
-      {@const error = checkMessage ?? patternError}
+          : undefined,
+      )}
+      {const error = $derived(checkMessage ?? patternError)}
       {#if control === 'textarea'}
         <Textarea
           id={domId}
@@ -707,27 +700,28 @@
         onCheckedChange={(next: boolean) => setLocal('value', next)}
       />
     {:else if type === 'ChoicePicker'}
-      {@const selected = resolveStringList(read('value'), evaluation)}
-      {@const control = choicePickerControl(
-        mapEnum(
-          A2UI_ENUM_MAPPINGS.ChoicePicker.variant,
-          'ChoicePicker.variant',
-          prop('variant'),
-          report,
+      {const selected = $derived(resolveStringList(read('value'), evaluation))}
+      {const control = $derived(
+        choicePickerControl(
+          mapEnum(
+            A2UI_ENUM_MAPPINGS.ChoicePicker.variant,
+            'ChoicePicker.variant',
+            prop('variant'),
+            report,
+          ),
+          mapEnum(
+            A2UI_ENUM_MAPPINGS.ChoicePicker.displayStyle,
+            'ChoicePicker.displayStyle',
+            prop('displayStyle'),
+            report,
+          ),
+          resolveBoolean(prop('filterable'), evaluation),
         ),
-        mapEnum(
-          A2UI_ENUM_MAPPINGS.ChoicePicker.displayStyle,
-          'ChoicePicker.displayStyle',
-          prop('displayStyle'),
-          report,
-        ),
-        resolveBoolean(prop('filterable'), evaluation),
       )}
-      {@const options = choiceOptions(
-        prop('options'),
-        control !== 'checkbox-group' && control !== 'multi-select',
+      {const options = $derived(
+        choiceOptions(prop('options'), control !== 'checkbox-group' && control !== 'multi-select'),
       )}
-      {@const label = nameOr(text('label'), 'Options')}
+      {const label = $derived(nameOr(text('label'), 'Options'))}
       {#if control === 'checkbox-group'}
         <CheckboxGroup
           {label}
@@ -807,9 +801,9 @@
         />
       {/if}
     {:else if type === 'Slider'}
-      {@const min = resolveNumber(prop('min'), evaluation) ?? 0}
-      {@const max = resolveNumber(prop('max'), evaluation) ?? 100}
-      {@const label = nameOr(text('label'), 'Value')}
+      {const min = $derived(resolveNumber(prop('min'), evaluation) ?? 0)}
+      {const max = $derived(resolveNumber(prop('max'), evaluation) ?? 100)}
+      {const label = $derived(nameOr(text('label'), 'Value'))}
       <!-- Slider has no error of its own; a FormField carries its failing check,
            marking it invalid and describing it with the message. -->
       <FormField id={domId} {label} {...optional('error', checkMessage)} class="a2ui-leaf">
@@ -828,11 +822,13 @@
         />
       </FormField>
     {:else if type === 'DateTimeInput'}
-      {@const kind = dateTimeControl(
-        resolveBoolean(prop('enableDate'), evaluation),
-        resolveBoolean(prop('enableTime'), evaluation),
+      {const kind = $derived(
+        dateTimeControl(
+          resolveBoolean(prop('enableDate'), evaluation),
+          resolveBoolean(prop('enableTime'), evaluation),
+        ),
       )}
-      {@const value = read('value')}
+      {const value = $derived(read('value'))}
       {#if kind.control === 'time-field'}
         <TimeField
           id={domId}

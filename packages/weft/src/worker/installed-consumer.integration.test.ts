@@ -4,6 +4,9 @@
  * from this checkout. The expected matrix is the table in `documentation/guides/remote-workers.md`,
  * so a gap that opens or closes fails here until the guide says so.
  *
+ * The candidate also carries the acceptance consumer, `candidate.ts`, which is type-checked against
+ * the installed sources and run over both transports of `@lostgradient/weft/worker`.
+ *
  * Consumers are built under the system's temporary directory, where nothing resolves the workspace.
  */
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
@@ -26,6 +29,13 @@ type Loaded = {
   exported?: Record<'RemoteWorker' | 'LongPollWorker', boolean>;
 };
 type Run = Loaded & { completed?: string; exitCode: number };
+type Transport = {
+  ready: boolean;
+  readyAfter: boolean;
+  completed: string;
+  drained: { unacknowledgedResults: number };
+};
+type Acceptance = { websocket: Transport; longPoll: Transport; intercepted: number };
 type Report = {
   wireVersion: number;
   workers: Record<'node' | 'bun', Record<'websocket' | 'long-poll', Run>>;
@@ -211,6 +221,9 @@ async function packCandidate(): Promise<string> {
     }
   }
   const consumer = await consumerDirectory('candidate');
+  for (const file of ['candidate.ts', 'tsconfig.candidate.json']) {
+    await cp(join(fixture, file), join(consumer, file));
+  }
   await Bun.write(
     join(consumer, 'package.json'),
     JSON.stringify({
@@ -218,6 +231,10 @@ async function packCandidate(): Promise<string> {
       private: true,
       type: 'module',
       dependencies: { '@lostgradient/weft': packed['@lostgradient/weft'] },
+      devDependencies: {
+        '@types/bun': overrides['@types/bun'],
+        typescript: overrides['typescript'],
+      },
       overrides: { ...overrides, ...packed },
     }),
   );
@@ -247,6 +264,20 @@ async function packCandidate(): Promise<string> {
 
 const candidate = await packCandidate();
 const candidateReport = await exercise(candidate);
+const typecheck = await runWithHangGuard(
+  [
+    process.execPath,
+    '--no-install',
+    'node_modules/typescript/bin/tsc',
+    '-p',
+    'tsconfig.candidate.json',
+  ],
+  { cwd: candidate },
+);
+const acceptanceOutput = await run([process.execPath, '--no-install', 'candidate.ts'], candidate);
+const acceptanceLine = acceptanceOutput.split('\n').find((line) => line.startsWith('{"report"'));
+if (!acceptanceLine) throw new Error(`The candidate wrote no report:\n${acceptanceOutput}`);
+const acceptance = (JSON.parse(acceptanceLine) as { report: Acceptance }).report;
 
 const sourcePack = await runWithHangGuard([process.execPath, 'pm', 'pack', '--dry-run'], {
   cwd: join(repository, 'packages/weft'),
@@ -328,6 +359,23 @@ describe('installed Weft remote Workers', () => {
   test('both runtimes resolve the installed files of each artifact', () => {
     resolvedUnder(published, publishedReport, 'dist');
     resolvedUnder(candidate, candidateReport, 'src');
+  });
+
+  test('a candidate consumer type-checks against the worker entry', () => {
+    expect({ exitCode: typecheck.exitCode, output: typecheck.stdout.toString() }).toEqual({
+      exitCode: 0,
+      output: '',
+    });
+  });
+
+  test('both transports register, complete an Activity, drain and disconnect', () => {
+    const completed = {
+      ready: true,
+      readyAfter: false,
+      completed: 'remote candidate',
+      drained: { unacknowledgedResults: 0 },
+    };
+    expect(acceptance).toEqual({ websocket: completed, longPoll: completed, intercepted: 2 });
   });
 
   test('the guide names the pinned artifact', () => {
