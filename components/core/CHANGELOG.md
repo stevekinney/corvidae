@@ -2,8 +2,6 @@
 
 ## 0.41.0
 
-- `NumberInput`, `TimeField`, `ColorField`, `Slider`, `Rating`, `Toggle` and `DurationField` submit what the person entered from server HTML that is never hydrated, and keep what was entered before hydration.
-- Breaking: `Slider` thumbs are `<input type="range">`, `Rating` options are `<input type="radio">`, and `Toggle` is an `<input type="checkbox" role="switch">` inside a `<span class="cinder-toggle">` that takes `class` and the `data-cinder-*` state. Their hidden inputs are gone, an unrated `Rating` submits nothing instead of `0`, a `required` `Rating` blocks native submission, and a `DurationField` whose unit can be chosen also submits `name.unit`.
 - New `--cinder-reading-*` tokens set long text for reading: seven roles, each with a size, line height, weight and letter spacing, and `--cinder-reading-measure`, a line of about 68 letters. The theme builder edits them.
 - Breaking: `Collapsible`, `AccordionItem` and `Faq` are a native `<details>` and `<summary>`, so a page that runs no script opens them, and closed content is in the server HTML. The trigger is no longer a `button`: it carries no `aria-expanded`, and a disabled one carries `aria-disabled`. `lazy` on `Collapsible` and `AccordionItem` mounts content only while open.
 - Breaking: every `TabPanel` is in the page, the inactive ones hidden until found, and each `Tab` is a link, so a disabled one carries `aria-disabled` rather than `disabled`. `lazy` on `TabPanel` mounts content only while active. `Tabs` accepts `links`, which draws the bar as a list of the caller's links.
@@ -11,6 +9,8 @@
 - `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
 - `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
 - `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
+- `NumberInput`, `TimeField`, `ColorField`, `Slider`, `Rating`, `Toggle` and `DurationField` submit what the person entered from server HTML that is never hydrated, and keep what was entered before hydration.
+- Breaking: `Slider` thumbs are `<input type="range">`, `Rating` options are `<input type="radio">`, and `Toggle` is an `<input type="checkbox" role="switch">` inside a `<span class="cinder-toggle">` that takes `class` and the `data-cinder-*` state. Their hidden inputs are gone, an unrated `Rating` submits nothing instead of `0`, a `required` `Rating` blocks native submission, and a `DurationField` whose unit can be chosen also submits `name.unit`.
 - `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
 - `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
 - `PricingCard` accepts `formAction`, and a `PricingComparison` tier's `callToAction` accepts `formAction` in place of `href`: a button in a form that sends a `POST`, with or without JavaScript. The `FormAction` type is exported. `PricingCard` also accepts `selectedLabel`.
