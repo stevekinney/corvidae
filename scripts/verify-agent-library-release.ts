@@ -1981,7 +1981,8 @@ try {
     library === 'operative' ||
     library === 'operative-anthropic' ||
     library === 'operative-openai' ||
-    library === 'operative-openrouter'
+    library === 'operative-openrouter' ||
+    library === 'web-push'
   ) {
     await typeCheckEntryPoints(consumer, packageName);
   }
