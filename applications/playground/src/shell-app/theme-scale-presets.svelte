@@ -303,7 +303,7 @@
       description="Cinder’s buttons are pill-shaped. Turn this on and every corner choice here reaches them too."
       checked={buttonsFollow}
       disabled={scope === null}
-      onValueChange={(on) => void setButtons(on)}
+      onCheckedChange={(on) => void setButtons(on)}
     />
   {/if}
   <div class="custom">
@@ -403,7 +403,7 @@
                   label={`Include ${row.name} (${row.path})`}
                   checked={row.selectable && selected.includes(row.path)}
                   disabled={!row.selectable || stale}
-                  onValueChange={(next) => toggle(row.path, next)}
+                  onCheckedChange={(next) => toggle(row.path, next)}
                 />
               </td>
               <td data-label="Token"><code>{row.path}</code></td>

@@ -15,7 +15,7 @@
   });
 </script>
 
-<DropZone id="drop-zone-overlay" accept="image/*" onFiles={() => {}} onReject={() => {}} />
+<DropZone id="drop-zone-overlay" accept="image/*" onFilesAccepted={() => {}} onReject={() => {}} />
 
 <!-- FileUpload's own drag-active dropzone, for the overlay's label to match. -->
 <div class="cinder-file-upload__dropzone" data-drag-active data-testid="file-upload-reference">

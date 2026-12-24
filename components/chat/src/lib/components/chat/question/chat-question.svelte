@@ -492,7 +492,7 @@
               label={choice.label}
               {...choice.description === undefined ? {} : { description: choice.description }}
               checked={picked.some((candidate) => Object.is(candidate, choice.value))}
-              onValueChange={(next) => togglePicked(choice.value, next)}
+              onCheckedChange={(next) => togglePicked(choice.value, next)}
               disabled={busy}
             />
           {/each}
@@ -848,7 +848,7 @@
   }
 
   .chat-question-answer-label {
-    color: var(--cinder-text-secondary, inherit);
+    color: var(--cinder-text-muted, inherit);
   }
 
   .chat-question-answer-value {
@@ -858,7 +858,7 @@
 
   .chat-question-hint {
     margin: 0;
-    color: var(--cinder-text-secondary, inherit);
+    color: var(--cinder-text-muted, inherit);
   }
 
   .chat-question-error {

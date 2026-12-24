@@ -73,6 +73,8 @@ type CommandMenuSharedProps = {
   label?: string;
   /** Invoked when an enabled command is activated. */
   onSelect?: (detail: CommandMenuSelection) => void;
+  /** Called with the new state when the menu closes itself. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /** Invoked when Escape or outside pointerdown dismisses the menu. */
   onDismiss?: () => void;
   /** One-way state output for host-owned field ARIA. */

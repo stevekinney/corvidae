@@ -31,7 +31,7 @@
       id={toggleId}
       bind:checked={paused}
       label="Stop assigning new reviews"
-      onValueChangeRequest={requestPause}
+      onCheckedChangeRequest={requestPause}
     />
     <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
       {paused ? 'New reviews are paused.' : 'Reviews are being dispatched.'}

@@ -24,7 +24,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -64,7 +64,7 @@ describe('SelectionPopover', () => {
             id: 'selection-comment',
             open: true,
             position: { x: 120, y: 80 },
-            onClose: () => {
+            onDismiss: () => {
               closed = true;
             },
           },
@@ -105,7 +105,7 @@ describe('SelectionPopover', () => {
           id: 'selection-comment',
           open: true,
           position: { x: 120, y: 80 },
-          onClose: () => {
+          onDismiss: () => {
             closed = true;
           },
         },
@@ -146,7 +146,7 @@ describe('SelectionPopover', () => {
           id: 'selection-comment',
           open: true,
           position: { x: 120, y: 80 },
-          onClose: () => {
+          onDismiss: () => {
             closeCount += 1;
           },
         },
@@ -182,7 +182,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: false,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closeCount += 1;
         },
       },

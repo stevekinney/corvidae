@@ -43,6 +43,7 @@
     sort = $bindable(),
     selectable = 'none',
     selectedRowIds = $bindable<string[] | Set<string>>([]),
+    onSelectedRowIdsChange,
     getRowId,
     isRowSelectionDisabled,
     selectAllLabel = 'Select all rows',
@@ -58,7 +59,7 @@
     hasRowMessage,
     groupBy,
     footer,
-    onReachEnd,
+    onEndReached,
     openRowId = null,
     onRowOpen,
     resizable = false,
@@ -187,7 +188,7 @@
   // again whenever the row count changes, so an end that is still in view after a load fires again.
   const watchEnd: Attachment<HTMLElement> = (node) => {
     void rows.length;
-    const reached = onReachEnd;
+    const reached = onEndReached;
     if (!reached || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) reached();
@@ -343,9 +344,17 @@
     return `Select row ${index + 1}`;
   }
 
-  function commitSelectedRowIds(nextSelectedRowIds: Set<string>): void {
-    selectedRowIds =
+  function writeSelectedRowIds(nextSelectedRowIds: Set<string>): string[] | Set<string> {
+    const next =
       selectedRowIds instanceof Set ? new Set(nextSelectedRowIds) : Array.from(nextSelectedRowIds);
+    selectedRowIds = next;
+    return next;
+  }
+
+  function commitSelectedRowIds(nextSelectedRowIds: Set<string>): void {
+    // Written first: an optional call skips its arguments when there is no callback.
+    const next = writeSelectedRowIds(nextSelectedRowIds);
+    onSelectedRowIdsChange?.(next);
   }
 
   function setRowSelected(row: Row, index: number, nextSelected: boolean): void {
@@ -378,7 +387,8 @@
     resetSyncTimeout = setTimeout(() => {
       resetSyncTimeout = undefined;
       if (event.defaultPrevented) return;
-      commitSelectedRowIds(initialSelectedRowIds);
+      // A form reset is the form's doing, so like a native control it reports no change.
+      writeSelectedRowIds(initialSelectedRowIds);
     }, 0);
   }
 
@@ -823,7 +833,7 @@
         </tr>
       {/if}
     </TableBody>
-    {#if footer || onReachEnd}
+    {#if footer || onEndReached}
       <tfoot class="cinder-data-table__footer">
         <tr>
           <td colspan={columnCount} class="cinder-data-table__footer-cell">

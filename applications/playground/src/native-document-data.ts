@@ -1,18 +1,6 @@
 import type { CodeBlockInfo } from '@lostgradient/markdown';
 
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
-import {
-  documentationJsonLd,
-  documentationMetadataTags,
-  type DocumentationPageMetadata,
-} from './render-shell.ts';
-
-export function documentHead(metadata: DocumentationPageMetadata, origin: string) {
-  return {
-    title: metadata.title,
-    tags: documentationMetadataTags(metadata, origin) + documentationJsonLd(metadata, origin),
-  };
-}
 
 /** One group of the sidebar: a category's label and the components in it. */
 export type ComponentCategory = { label: string; components: string[] };
@@ -28,7 +16,6 @@ type SidebarData = {
 
 export type LandingDocumentData = SidebarData & {
   looks: LandingLook[];
-  head: ReturnType<typeof documentHead>;
   liveReload: boolean;
 };
 
@@ -45,7 +32,6 @@ export type ProseContent = {
 
 export type ProseDocumentData = SidebarData & {
   prose: ProseContent;
-  head: ReturnType<typeof documentHead>;
   liveReload: boolean;
 };
 
@@ -62,7 +48,6 @@ export type ComponentDocumentData = {
   sidebarComponents: string[];
   sidebarCategories: ComponentCategory[];
   stylesheets: string[];
-  head: ReturnType<typeof documentHead>;
   liveReload: boolean;
   liveRevision?: number;
   snapshot: boolean;
@@ -98,7 +83,9 @@ export type DocumentServices = {
   endpoints: PlaygroundEndpoints;
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
-  loadLanding: (url: URL) => Promise<LandingDocumentData>;
-  loadGuide: (url: URL) => Promise<ProseDocumentData>;
-  loadMcpServer: (url: URL) => Promise<ProseDocumentData>;
+  loadLanding: () => Promise<LandingDocumentData>;
+  loadGuide: () => Promise<ProseDocumentData>;
+  loadMcpServer: () => Promise<ProseDocumentData>;
+  /** Every component with a page, for the sitemap. */
+  documentedComponents: () => Promise<string[]>;
 };

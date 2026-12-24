@@ -84,6 +84,8 @@ export type PopoverProps = {
   portalScopeClass?: string;
   /** Extra class merged onto `.cinder-popover`. */
   class?: string;
+  /** Called with the new state when the popover closes itself. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /**
    * Called once the panel's exit transition has genuinely finished and it
    * has fully unmounted (see `_internal/OVERLAY-POLICY.md` § "Transition

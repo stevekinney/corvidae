@@ -22,7 +22,6 @@ test('a request using a superseded graph advertises its old revision', async () 
       sidebarComponents: [],
       sidebarCategories: [],
       stylesheets: [],
-      head: { title: componentName, tags: '' },
       liveReload: true,
       snapshot: false,
       preview: false,

@@ -48,7 +48,7 @@
     title,
     state: sessionState = 'empty',
     error,
-    onRecoveryRequest,
+    onRecover,
     controller,
     onGeometryChange,
     ownerGeometry,
@@ -135,9 +135,9 @@
     ...(error === undefined ? {} : { error }),
     // The frame's Reload is the engine failure's one control. Elsewhere a failure's control is the
     // recovery group (`Retry`, `Try again`, ...), so both never show for one failure.
-    ...(onRecoveryRequest === undefined || effectiveState !== 'engine-load-failed'
+    ...(onRecover === undefined || effectiveState !== 'engine-load-failed'
       ? {}
-      : { onReloadRequest: retry }),
+      : { onReload: retry }),
   });
 
   function readSettings(): AttachmentSettings {
@@ -362,7 +362,7 @@
   // revoked, so the engine can be loaded again once the host has been told. That holds for both
   // recovery controls: this component's Retry and the frame's Reload both come through here.
   function retry(): void {
-    onRecoveryRequest?.();
+    onRecover?.();
     if (failed !== undefined && controller === undefined) failed = undefined;
   }
 </script>
@@ -396,7 +396,7 @@
     {/if}
     <!-- The frame renders Reload for a non-empty error and a handler, so this control exists only
          when that one does not: exactly one recovery control in every state. -->
-    {#if effectiveState === 'engine-load-failed' && onRecoveryRequest !== undefined && !error}
+    {#if effectiveState === 'engine-load-failed' && onRecover !== undefined && !error}
       <div class="cinder-terminal__actions">
         <Button label="Retry" size="sm" onclick={retry} />
       </div>

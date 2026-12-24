@@ -58,7 +58,7 @@
     triggerAriaLabel={({ open: currentOpen }) =>
       `${currentOpen ? labels.collapse : labels.expand} ${label}${status ? `, ${status}` : busy ? `, ${labels.inProgress}` : ''}`}
     {disabled}
-    onToggle={(nextOpen) => onToggle?.(nextOpen)}
+    onOpenChange={(nextOpen) => onToggle?.(nextOpen)}
   >
     {@render children()}
   </Collapsible>

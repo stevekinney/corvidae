@@ -57,18 +57,18 @@ export function workerRowTitle(worker: WorkerSummary): string {
   return hasLongId(worker) ? worker.id : workerName(worker);
 }
 
-/** Line two of a worker's row. */
-export function workerRowMeta(worker: WorkerSummary): string {
+/** The facts on line two of a worker's row. */
+export function workerRowFacts(worker: WorkerSummary): readonly string[] {
   const copy = WORKER_COPY.list.meta;
   switch (workerStatusOf(worker)) {
     case 'Disconnected':
-      return copy.disconnected(worker.queue);
+      return [copy.disconnected(worker.queue)];
     case 'Draining':
-      return copy.draining(worker.inFlight);
+      return [copy.draining(worker.inFlight)];
     case 'Stopped':
-      return copy.stopped(worker.drainFinishedTasks ?? 0);
+      return [copy.stopped(worker.drainFinishedTasks ?? 0)];
     default:
-      return copy.connected(worker.queue, worker.inFlight);
+      return [worker.queue, copy.running(worker.inFlight)];
   }
 }
 

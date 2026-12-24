@@ -184,7 +184,7 @@ describe('findDuplicatePairs', () => {
     expect(violations[0]?.a).toBe('alpha');
     expect(violations[0]?.b).toBe('beta');
     expect(violations[0]?.similarity).toBeGreaterThanOrEqual(SIMILARITY_THRESHOLD);
-    expect(violations[0]?.message).toContain('component-admission-bar');
+    expect(violations[0]?.message).toContain('component-api-conventions');
   });
 
   test('a baselined pair is not flagged', () => {

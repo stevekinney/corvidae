@@ -49,7 +49,7 @@ Previous and Next are chevron buttons in gutters at the inline start and end of 
 | `loop` | `boolean` | no | — | Wraps navigation past the first/last slide back around. Default `false`: `Previous`/`Next` clamp and disable at the ends instead of wrapping. |
 | `slidesPerView` | `number` \| `"auto"` | no | — | How many slides are visible at once. A fraction (e.g. `1.2`) peeks the next slide. `'auto'` lets each slide size itself via its own CSS. Default `1`. Not supported together with `loop` — `loop` is ignored (with a dev warning) while this is set above `1`. |
 | `controlLabels` | `(opaque)` | no | — | Override labels for controls and picker. Not expressible in JSON Schema; see the component types for the signature. |
-| `onSlideChange` | `(opaque)` | no | — | Called after the active slide changes as a result of the carousel's own navigation (never for a parent-driven `activeIndex` update). Not expressible in JSON Schema; see the component types for the signature. |
+| `onActiveIndexChange` | `(opaque)` | no | — | Called after the active slide changes as a result of the carousel's own navigation (never for a parent-driven `activeIndex` update). Not expressible in JSON Schema; see the component types for the signature. |
 | `slide` | `(opaque)` | no | — | Renders inside each slide's `<article>`, replacing the built-in image/title/description/link body. `slides` remains the identity and accessible-labeling source of truth — this only replaces slide content. Not expressible in JSON Schema; see the component types for the signature. |
 | `slides` | `(opaque)` | yes | — | Ordered list of slides. Not expressible in JSON Schema; see the component types for the signature. |
 

@@ -1009,12 +1009,11 @@ export type RunLineContext = {
 };
 
 /**
- * Line two of a run's row: the kind of run, the agent, which attempt it was, and how it went, each
- * part joined by a comma. "Chat, Tool runner, waiting 4 min"; "Goal, Tool runner, attempt 2 of 5,
- * canceled at 10:08 AM after 1 min 12 s" (a cancel records no one who canceled it, so it says the
+ * The facts on line two of a run's row, in order: the kind of run, the agent, which attempt it was,
+ * and how it went. "Chat, Tool runner, waiting 4 min"; "Goal, Tool runner, attempt 2 of 5, canceled at 10:08 AM after 1 min 12 s" (a cancel records no one who canceled it, so it says the
  * time only); "Chat, Assistant, 8 s". A running row's duration and a waiting row's wait follow `now`.
  */
-export function runLineTwo(row: RunRow, context: RunLineContext): string {
+export function runFacts(row: RunRow, context: RunLineContext): readonly string[] {
   const copy = TASK_COPY.list;
   const workflow = row.workflow ?? null;
   const tick = workflow?.tick ?? null;
@@ -1142,7 +1141,7 @@ export function runLineTwo(row: RunRow, context: RunLineContext): string {
       parts.push(took);
       break;
   }
-  return parts.join(copy.separator);
+  return parts;
 }
 
 /**

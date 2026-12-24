@@ -118,7 +118,7 @@ export type TerminalProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'titl
   /** Recovery message shown with the frame's reload control while it is non-empty. */
   error?: string;
   /** Called when the reader activates the frame's recovery control. */
-  onRecoveryRequest?: () => void;
+  onRecover?: () => void;
   /**
    * The session controller whose output the terminal renders. It is borrowed: the terminal
    * unsubscribes when the controller is replaced or the component unmounts and never disposes it.
@@ -184,7 +184,7 @@ export type TerminalProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'titl
    * - `onNewSession`: `empty`, `writable`, `exited`, `disconnected` and `denied`, and `read-only`
    *   where it is disabled until the current attachment is cleaned up.
    * - `onTryAgain`: `denied`, repeating connection authorization only.
-   * - `onRetry`: `failed`. For `engine-load-failed`, `onRecoveryRequest` is the handler.
+   * - `onRetry`: `failed`. For `engine-load-failed`, `onRecover` is the handler.
    * - `onCheckCleanup`: `cleanup-incomplete`.
    * - `onCancel`: `loading` and `connecting`.
    */

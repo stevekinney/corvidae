@@ -142,6 +142,8 @@ export type ApplicationOptions = {
   assets?: AssetSource;
   hooks?: ServerHooks | undefined;
   template?: string | undefined;
+  /** The public origin that canonical links, share images and the sitemap name, over the one route metadata declares. */
+  origin?: string | undefined;
   /** Transform the rendered page head before it is inserted into the document template. */
   transformPageHead?: (head: string) => string;
   platform?: unknown;

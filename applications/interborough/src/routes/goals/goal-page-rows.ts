@@ -22,7 +22,6 @@ import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import { checkText } from '~/src/lib/check-text.ts';
 import { clockTime } from '~/src/lib/format/clock.ts';
 import { goalPath } from '~/src/lib/identifier-paths.ts';
-import { reasonClause } from '~/src/lib/reason-clause.ts';
 import { durationWords, waitedWords } from '~/src/routes/workflows/runs/run-rows.ts';
 import { goalListWord } from './goal-rows.ts';
 
@@ -154,12 +153,13 @@ function agentStopWords(finishReason: string | null): string | undefined {
 }
 
 /**
- * Line two of an attempt's row, agent first: "Assistant, took 8 s, Reply said hello"; "Tool runner,
- * canceled at 10:08 AM after 1 min 12 s"; "Tool runner, Agent took 1 min 12 s" while its result is
- * checked (with "Agent stopped: …" when the agent did not end its own way); "Tool runner, Issue
- * refund is waiting for your approval, 4 min" while it waits on you (rows 67i, 67l, 67r, 67v).
+ * The facts on line two of an attempt's row, agent first: "Assistant", "took 8 s", "Reply said
+ * hello"; "Tool runner", "canceled at 10:08 AM after 1 min 12 s"; "Tool runner", "Agent took 1 min
+ * 12 s" while its result is checked (with "Agent stopped: …" when the agent did not end its own
+ * way); "Tool runner", "Issue refund is waiting for your approval", "4 min" while it waits on you
+ * (rows 67i, 67l, 67r, 67v).
  */
-export function attemptLineTwo(attempt: GoalAttempt, context: AttemptLineContext): string {
+function attemptFacts(attempt: GoalAttempt, context: AttemptLineContext): readonly string[] {
   const parts: string[] = [context.agent];
   const runTook = context.runDurations?.get(attempt.runId);
   const took =
@@ -205,11 +205,11 @@ export function attemptLineTwo(attempt: GoalAttempt, context: AttemptLineContext
       // hello", 67v) and a missed one's feedback; every other read leaves both out. It is said as
       // it is, with no prefix (67l).
       const said = checkReason(attempt.status === 'passed' ? attempt.reason : attempt.feedback);
-      if (said !== undefined) parts.push(reasonClause(said));
+      if (said !== undefined) parts.push(said);
       break;
     }
   }
-  return parts.join(', ');
+  return parts;
 }
 
 /** What the check said, on one line: its words with each run of white space made one space, or `undefined` when it said nothing. */
@@ -232,7 +232,8 @@ export type AttemptRow = {
   readonly word: StatusDotWordLabel;
   /** Epoch milliseconds the attempt began, or `null` when the Bureau's time is unreadable. */
   readonly startedAt: number | null;
-  readonly lineTwo: string;
+  /** The facts of line two, agent first. */
+  readonly facts: readonly string[];
 };
 
 /**
@@ -266,7 +267,7 @@ export function attemptRows(
         word: attemptWord(attempt, wait),
         startedAt: instant(attempt.startedAt),
         // An attempt that ran as another agent than the goal's now says its own.
-        lineTwo: attemptLineTwo(attempt, {
+        facts: attemptFacts(attempt, {
           ...context,
           agent:
             attempt.agentName === undefined || attempt.agentName === goal.agentName

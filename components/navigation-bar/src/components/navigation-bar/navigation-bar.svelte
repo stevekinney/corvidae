@@ -14,7 +14,7 @@
   import type { Placement } from '@floating-ui/dom';
   import type { NavigationBarProps, NavigationVariant } from './navigation-bar.types.ts';
   import type { SequentialFocusTarget } from '@lostgradient/foundation/utilities/composed-tree.ts';
-  import { flushSync, onDestroy } from 'svelte';
+  import { flushSync, onDestroy, untrack } from 'svelte';
   import { BROWSER as browser } from 'esm-env';
   import { createAnchoredOverlay } from '@lostgradient/foundation/_internal/anchored-overlay.svelte.ts';
   import { createAnchoredOverlayExitState } from '@lostgradient/foundation/_internal/anchored-overlay-exit.svelte.ts';
@@ -60,6 +60,7 @@
     actions,
     menuToggle,
     mobileMenuOpen = $bindable(false),
+    onMobileMenuOpenChange,
     label = 'Main navigation',
     // Strip these from rest so they cannot collide with internal attributes.
     'aria-label': _ariaLabel,
@@ -71,6 +72,13 @@
     onkeydown: consumerOnKeyDown,
     ...rest
   }: NavigationBarProps = $props();
+
+  function setMobileMenuOpen(nextOpen: boolean): void {
+    if (mobileMenuOpen === nextOpen) return;
+    mobileMenuOpen = nextOpen;
+    onMobileMenuOpenChange?.(nextOpen);
+  }
+
   const navigationItemSelector = '[data-cinder-navigation-item]';
 
   const isCollapsible = $derived(placement === 'top' && menuToggle !== undefined);
@@ -229,7 +237,9 @@
 
     return observePortalSourceAvailability(navigationBarElement, (unavailable) => {
       sourceSubtreeUnavailable = unavailable;
-      if (unavailable) mobileMenuOpen = false;
+      // The first report arrives while this effect runs, so the menu's own state stays untracked:
+      // otherwise every open and close would rebuild the observer.
+      if (unavailable) untrack(() => setMobileMenuOpen(false));
     });
   });
 
@@ -308,8 +318,8 @@
   });
 
   function handleToggle(event: MouseEvent): void {
-    mobileMenuOpen = !mobileMenuOpen;
     toggleElement = event.currentTarget as HTMLElement | null;
+    setMobileMenuOpen(!mobileMenuOpen);
   }
 
   function handleToggleKeyDown(event: KeyboardEvent): void {
@@ -549,7 +559,7 @@
     // above: propagation is only cut off once the close is decided, never
     // before a nested control or the composed consumer handler got a look.
     event?.stopPropagation();
-    mobileMenuOpen = false;
+    setMobileMenuOpen(false);
     focusMenuToggle();
   }
 
@@ -689,7 +699,7 @@
     if (!navigationItem || !canCloseAfterItemActivation(navigationItem, event)) return;
 
     moveFocusBeforeClosingItemsRegion();
-    mobileMenuOpen = false;
+    setMobileMenuOpen(false);
   }
 
   function bridgePortaledEvent(event: Event): void {

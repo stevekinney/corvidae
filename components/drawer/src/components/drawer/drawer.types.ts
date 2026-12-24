@@ -131,6 +131,8 @@ type DrawerComponentProps = {
    * at the end. Ignored for `left`/`right` placements and next to a custom `header`.
    */
   action?: Snippet;
+  /** Called with the new state when the drawer closes itself. Not called when the parent sets `open`. */
+  onOpenChange?: (open: boolean) => void;
   /**
    * Called once a close has fully finished: after the modal drawer's exit
    * transition and unmount, or as soon as a non-modal drawer closes. A

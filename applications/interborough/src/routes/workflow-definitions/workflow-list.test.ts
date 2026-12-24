@@ -253,8 +253,9 @@ describe('the list of workflows', () => {
     await waitFor(() => expect(rowCount(container)).toBe(4));
 
     const code = row(container, 'order-processing');
-    await waitFor(() => expect(partsOf(code)).toHaveLength(1));
-    expect(partsOf(code)[0]).toMatch(/^1 run today, 1 running, last (?:just now|\d+s ago|0m ago)$/);
+    await waitFor(() => expect(partsOf(code)).toHaveLength(3));
+    expect(partsOf(code).slice(0, 2)).toEqual(['1 run today', '1 running']);
+    expect(partsOf(code)[2]).toMatch(/^last (?:just now|\d+s ago|0m ago)$/);
     expect(testId(code, 'workflow-last-run')).toBeNull();
     const asked = stub?.callsTo('weft.workflows.list').map((call) => call.params['type']);
     // The engine is asked for the code type, and for the file the Bureau cannot count, and for no
