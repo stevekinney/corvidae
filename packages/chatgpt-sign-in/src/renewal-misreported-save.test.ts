@@ -15,10 +15,17 @@ import { createMemoryCredentialStore } from './testing.ts';
 type WriteFault = 'lands' | 'fails' | 'conflicts';
 type ReadFault = 'fails' | 'answers';
 
-async function createWorld() {
+/** `oneAccessToken`: an issuer that rotates the refresh token and repeats the access token. */
+async function createWorld({ oneAccessToken = false } = {}) {
   const time = Date.UTC(2026, 11, 12);
   const now = () => time;
   const issuer = await createFakeIssuer({ now });
+  const fetch = async (input: string, init?: RequestInit) => {
+    const answer = await issuer.fetch(input, init);
+    if (!oneAccessToken || !answer.ok || !input.endsWith('/oauth/token')) return answer;
+    const body = (await answer.json()) as Record<string, unknown>;
+    return Response.json({ ...body, access_token: 'the-same-access-token' });
+  };
   const inner = createMemoryCredentialStore();
   const faults = { clientId: '', writes: [] as WriteFault[], reads: [] as ReadFault[] };
   const store: CredentialStore = {
@@ -37,15 +44,15 @@ async function createWorld() {
       return written;
     },
   };
-  const signIn = createChatgptSignIn({
-    store,
-    fetch: issuer.fetch,
+  const options = {
+    fetch,
     applicationName: 'Test Application',
     now,
     wait: () => Promise.resolve(),
     // Every token is inside the window, so each call renews and no clock moves.
     renewalWindowMilliseconds: 10 * 365 * 86_400_000,
-  });
+  };
+  const signIn = createChatgptSignIn({ ...options, store });
 
   async function authorize() {
     const { authorizationUrl } = await signIn.begin({
@@ -77,6 +84,8 @@ async function createWorld() {
   return {
     issuer,
     signIn,
+    /** A second client on the same store, which the scripted faults do not reach. */
+    otherSignIn: createChatgptSignIn({ ...options, store: inner }),
     clientId,
     faults,
     authorize,
@@ -331,5 +340,21 @@ describe('an issuer that keeps the refresh token', () => {
     await rejection(world.token());
     const after = await world.saved();
     expect(after.tokens!.accessToken).toBe(first.accessToken);
+  });
+});
+
+describe('an issuer that repeats the access token', () => {
+  test('has the rotated refresh token saved after a write that did not land', async () => {
+    const world = await createWorld({ oneAccessToken: true });
+    world.faults.writes = ['fails'];
+    await world.token();
+    await world.expectSignedIn();
+  });
+
+  test('does not take another client’s renewal for its own earlier write', async () => {
+    const world = await createWorld({ oneAccessToken: true });
+    await holdALandedRenewal(world);
+    await world.otherSignIn.getAccessToken(world.clientId);
+    await world.expectSignedIn();
   });
 });

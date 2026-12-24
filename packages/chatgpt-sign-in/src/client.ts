@@ -115,8 +115,8 @@ interface Snapshot {
   /** The store revision the record derives from; the next write names it. */
   revision: string;
   /**
-   * The access tokens of this client's renewals that no write is known to have saved. A write can
-   * land and report that it did not, so a record holding one is this client's own.
+   * The token pairs of this client's renewals that no write is known to have saved. A write can land
+   * and report that it did not, so a record holding one is this client's own.
    */
   unconfirmed?: ReadonlySet<string>;
 }
@@ -185,6 +185,19 @@ function parsePending(value: unknown): PendingState | undefined {
   )
     return undefined;
   return { redirectUri, clientId, registeredClientId, expiresAt, nonce, verifier };
+}
+
+/** Names both tokens: an issuer may repeat either one while it replaces the other. */
+function pairOf(tokens: StoredTokens): string {
+  return JSON.stringify([tokens.accessToken, tokens.refreshToken]);
+}
+
+/** Whether `record` holds the tokens of one of the renewals `unconfirmed` names. */
+function holdsOneOf(
+  unconfirmed: ReadonlySet<string> | undefined,
+  record: CredentialRecord | undefined,
+): boolean {
+  return record?.tokens ? unconfirmed?.has(pairOf(record.tokens)) === true : false;
 }
 
 function planUseOf(scopes: readonly string[]): AccessToken['planUse'] {
@@ -715,11 +728,14 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     if (stored === undefined || record === undefined) return threw ? kept : { is: 'over' };
     if (record.idToken !== renewal.record.idToken) return { is: 'over' };
     const { revision } = stored;
-    const accessToken = record.tokens?.accessToken;
-    if (accessToken === renewal.record.tokens?.accessToken) return { is: 'saved', revision };
+    // Both tokens: an issuer may rotate the refresh token and repeat the access token.
+    if (
+      record.tokens?.accessToken === renewal.record.tokens?.accessToken &&
+      record.tokens?.refreshToken === renewal.record.tokens?.refreshToken
+    )
+      return { is: 'saved', revision };
     // This client's own earlier write, which reported that it did not land.
-    if (accessToken !== undefined && renewal.unconfirmed?.has(accessToken) === true)
-      return { is: 'unsaved', revision };
+    if (holdsOneOf(renewal.unconfirmed, record)) return { is: 'unsaved', revision };
     // A refusal that moved nothing is the store's, not another writer's.
     return threw || revision === renewal.revision ? kept : { is: 'over' };
   }
@@ -813,7 +829,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         const based = snapshot;
         snapshot = undefined;
         // A record holding this client's own earlier write is not a newer one: its token is spent.
-        const own = based.unconfirmed?.has(stored?.record.tokens?.accessToken ?? '') === true;
+        const own = holdsOneOf(based.unconfirmed, stored?.record);
         if (stored !== undefined && stored.revision !== based.revision && !own) {
           // Another process saved a newer record than the one we sent from: adopt it.
           unsaved.delete(clientId);
@@ -826,21 +842,22 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         throw signInAgain();
       }
       const { response } = answer;
+      const tokens: StoredTokens = {
+        accessToken: response.accessToken,
+        refreshToken: response.refreshToken ?? sent,
+        expiresAt: now() + response.expiresInSeconds * 1000,
+      };
       const renewed: CredentialRecord = {
         ...record,
         tokenType: response.tokenType,
         scopes: response.scopes ?? record.scopes,
-        tokens: {
-          accessToken: response.accessToken,
-          refreshToken: response.refreshToken ?? sent,
-          expiresAt: now() + response.expiresInSeconds * 1000,
-        },
+        tokens,
         savedAt: now(),
       };
       if (response.earliestRefreshAt !== undefined)
         renewed.earliestRefreshAt = response.earliestRefreshAt;
       const baseRevision = snapshot.revision;
-      const unconfirmed = new Set(snapshot.unconfirmed).add(response.accessToken);
+      const unconfirmed = new Set(snapshot.unconfirmed).add(pairOf(tokens));
       const failed: HeldRenewal = { record: renewed, revision: baseRevision, seen, unconfirmed };
       snapshot = undefined;
       let threw = false;
@@ -1036,7 +1053,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     if (
       existing?.record?.tokens &&
       existing.revision !== held?.revision &&
-      held?.unconfirmed?.has(existing.record.tokens.accessToken) !== true
+      !holdsOneOf(held?.unconfirmed, existing.record)
     )
       replaced.add(existing.record.tokens.refreshToken);
     replaced.delete(kept);
@@ -1144,9 +1161,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       let revocation: RevocationOutcome | undefined;
       for (let pass = 0; pass < signOutPasses; pass += 1) {
         if (current === undefined || current.record.tokens === null) break;
-        const { accessToken, refreshToken } = current.record.tokens;
+        const { refreshToken } = current.record.tokens;
         // Read back, a held renewal's own write holds what this run sent or what it used up.
-        if (current === held || held?.unconfirmed?.has(accessToken) !== true)
+        if (current === held || !holdsOneOf(held?.unconfirmed, current.record))
           revocation = combine(revocation, await revoke(clientId, refreshToken));
         if (await clearTokens(clientId, current)) {
           unsaved.delete(clientId);
