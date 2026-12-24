@@ -15,6 +15,11 @@ test('the scroller paints edge shadows and a disabled gutter takes the frame sur
   expect(css).toMatch(/--_cinder-code-editor-gutter: var\(--cinder-control-background-disabled\)/);
 });
 
+test("a focused invalid frame takes the danger ring, and a disabled one Textarea's edge", () => {
+  expect(css).toMatch(/--invalid:has\(\.cm-focused\)[\s\S]*?var\(--cinder-status-danger-solid\)/);
+  expect(css).toMatch(/--disabled \{\s*border-color: var\(--cinder-control-border-disabled\)/);
+});
+
 test('the component keeps a native textarea as the form control', async () => {
   const component = await Bun.file(new URL('./code-editor.svelte', import.meta.url)).text();
   expect(component).toContain('<textarea');

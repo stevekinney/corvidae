@@ -238,7 +238,6 @@ function createTheme(classPrefix: string): Extension {
     '.cm-gutterElement': { padding: '0 var(--cinder-space-2) 0 var(--cinder-space-3)' },
     // A single line has nothing to number, so its gutter is not drawn.
     [`&.${classPrefix}__cm--single-line .cm-gutters`]: { display: 'none' },
-    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--cinder-text-default)' },
     // Both gutters have set widths, so the textarea can reserve the same room before they exist
     // (`code-editor.css`).
     '.cm-lineNumbers .cm-gutterElement': {

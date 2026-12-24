@@ -70,11 +70,27 @@
     filter: grayscale(0.8);
   }
 
+  .cinder-code-editor__input.cinder-code-editor__input--disabled {
+    border-color: var(--cinder-control-border-disabled);
+  }
+
   .cinder-code-editor__input:has(.cm-focused),
   .cinder-code-editor__input:has(.cinder-code-editor__textarea:focus-visible) {
     outline: var(--cinder-ring-width) solid transparent;
     border-color: transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* A focused, invalid field keeps its danger tone, as Textarea's does. Doubled, so it holds
+     whichever stylesheet of a component built on this one loads last. */
+  .cinder-code-editor__input.cinder-code-editor__input--invalid:has(.cm-focused),
+  .cinder-code-editor__input.cinder-code-editor__input--invalid:has(
+      .cinder-code-editor__textarea:focus-visible
+    ) {
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--cinder-status-danger-solid);
   }
 
   .cinder-code-editor__body {
@@ -191,6 +207,14 @@
     .cinder-code-editor__input:has(.cm-focused),
     .cinder-code-editor__input:has(.cinder-code-editor__textarea:focus-visible) {
       outline: var(--cinder-ring-width) solid ButtonText;
+      box-shadow: none;
+    }
+
+    .cinder-code-editor__input.cinder-code-editor__input--invalid:has(.cm-focused),
+    .cinder-code-editor__input.cinder-code-editor__input--invalid:has(
+        .cinder-code-editor__textarea:focus-visible
+      ) {
+      outline: var(--cinder-ring-width) solid Mark;
       box-shadow: none;
     }
   }
