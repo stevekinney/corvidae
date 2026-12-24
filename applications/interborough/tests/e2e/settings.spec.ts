@@ -52,7 +52,7 @@ async function revisionOf(request: APIRequestContext): Promise<number> {
 /** Changes the humanInput switch through the page, which saves it as it changes, and waits for the Bureau's answer. */
 async function saveHumanInput(page: Page, on: boolean): Promise<void> {
   await humanInputSwitch(page).click();
-  await expect(humanInputSwitch(page)).toHaveAttribute('aria-checked', String(on));
+  await expect(humanInputSwitch(page)).toBeChecked({ checked: on });
   await expect(settingRow(page, 'tools.humanInput')).toContainText('Saved just now');
   // The form reads the settings back before it is edited again: nothing is left dirty.
   await expect(settingRow(page, 'tools.humanInput')).toHaveAttribute('data-dirty', 'false');
@@ -193,7 +193,7 @@ test('a change made through the API shows on an open page without a reload or a 
   const wakeupSwitch = settingRow(page, 'tools.wakeup').getByRole('switch', { name: 'Wakeup' });
   try {
     await page.goto('/settings');
-    await expect(wakeupSwitch).toHaveAttribute('aria-checked', 'true');
+    await expect(wakeupSwitch).toBeChecked();
 
     // Another caller changes it. The page hears of it on its settings stream, not on a timer.
     const current = await snapshotOf(request);
@@ -201,7 +201,7 @@ test('a change made through the API shows on an open page without a reload or a 
       patch: { 'tools.wakeup': false },
       expectedRevision: current.revision,
     });
-    await expect(wakeupSwitch).toHaveAttribute('aria-checked', 'false');
+    await expect(wakeupSwitch).not.toBeChecked();
   } finally {
     const latest = await snapshotOf(request);
     if (latest.values['tools.wakeup'] !== original) {

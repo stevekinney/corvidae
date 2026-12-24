@@ -48,6 +48,7 @@ export const appFixtureDeclarations = {
   'setting-row': ['assertion'],
   'shared-surfaces': ['assertion'],
   sidebar: ['assertion'],
+  'simple-fields': ['assertion'],
   slider: ['assertion'],
   spotlight: ['assertion'],
   'stack-rhythm': ['assertion'],
