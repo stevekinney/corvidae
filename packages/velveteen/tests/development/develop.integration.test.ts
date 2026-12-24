@@ -372,13 +372,35 @@ test("serves the service worker, revalidated, and replaces it after an edit", as
   const before = rebuilds();
   await edit("src/service-worker.ts", "first worker", "second worker");
   await waitUntil(() => rebuilds() > before, { message: output });
-  await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready;
-    await registration.update();
-  });
-  await waitUntil(async () => (await version()) === "second worker", {
-    message: output,
-  });
+  progress.progressed();
+  // The new script is served, without a restart or a second edit.
+  await waitUntil(
+    async () => (await (await served()).text()).includes("second worker"),
+    { message: "the rebuilt service worker" },
+  );
+  progress.progressed();
+  let seen = "";
+  await waitUntil(
+    async () => {
+      const last = seen;
+      seen = await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.update();
+        return [
+          registration.installing,
+          registration.waiting,
+          registration.active,
+        ]
+          .map((worker) => worker?.state ?? "none")
+          .join();
+      });
+      seen += ` ${await version()}`;
+      if (seen !== last) console.info(`service worker: ${seen}`);
+      return seen.endsWith("second worker");
+    },
+    { message: "the new worker to answer" },
+  );
+  progress.progressed();
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     await registration.unregister();
