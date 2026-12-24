@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3566",
+  "branch": "steve/cor-3566-cinder-pricing-forms",
+  "checkedAt": "378a4a41fe92522ed31b999694a6caa617f5bdd2",
+  "briefVersion": "2a89dfc62108",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "pricing-card.test.ts, pricing-card.type-test.ts, typecheck exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "pricing-comparison.test.ts covers the form in the table and stacked markup"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "awaiting browser run of unhydrated-pricing-forms.playwright.ts; unit tests of the second-press and page-restore guard pass"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "pricing-published-types.slow.test.ts, 1 pass, skipLibCheck false; metadata and constraints updated"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "plan-summary.test.ts, 18 pass"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "upgrade-prompt.test.ts, 7 pass"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "string replacement tests in the component test files"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "four a11y.md files written; axe in pricing-states.playwright.ts has not run"
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "awaiting pricing-states.playwright.ts captures and the design review of them"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "plan-summary and upgrade-prompt packages with README, meta.json, examples and root exports; playground page not viewed"
+    }
+  ]
+}
