@@ -10,7 +10,7 @@ import {
 import { readDataResponse } from "../../src/data/transport.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 
-const origin = "http://tracing.test";
+const origin = "https://tracing.test";
 
 // These cases throw on purpose, which an application without handleError logs.
 let logged: { mockRestore(): void };
@@ -65,6 +65,7 @@ export const actions={default:async({request})=>{const form=await request.formDa
       basePath: "/app",
     });
     const app = await createApplication({
+      publicOrigin: "https://tracing.test",
       generation,
       onTrace,
       hooks: {

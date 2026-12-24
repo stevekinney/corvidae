@@ -29,7 +29,20 @@ import { dataResponse, documentResponse } from "./responses.ts";
 import { renderPage, resolveDeferred } from "./render.ts";
 import { exposeSite } from "./site-files.ts";
 import { createRequestTrace } from "./tracing.ts";
-import { dispatchMount, startMounts, validateMounts } from "./mounts.ts";
+import {
+  dispatchMount,
+  findMount,
+  startMounts,
+  validateMounts,
+} from "./mounts.ts";
+import {
+  addressRequest,
+  allowsWrite,
+  assertPublicOrigin,
+  isRead,
+  writeRefusal,
+} from "./public-origin.ts";
+import { remoteFailure } from "../remote/protocol.ts";
 import type {
   AssetFetcher,
   AssetSource,
@@ -144,7 +157,8 @@ async function createGeneration(
   options: ApplicationOptions,
   inherited?: Awaited<ReturnType<typeof startMounts>>,
 ): Promise<Application> {
-  const { generation, hooks } = options;
+  const { generation, hooks, publicOrigin } = options;
+  assertPublicOrigin(publicOrigin);
   const origin =
     options.origin === undefined ? undefined : metadataOrigin(options.origin);
   const suppliedRegistry = options.registry;
@@ -186,39 +200,51 @@ async function createGeneration(
   const dispatch = async (
     input: RequestInfo | URL,
     init?: RequestInit,
+    // Set only by `event.fetch`: the application's own request, which the write rule exempts.
     parent?: AbortController,
+    background?: BackgroundContext,
   ): Promise<Response> => {
-    const request =
+    const received =
       input instanceof Request && !init ? input : new Request(input, init);
     if (disposed) return new Response("Application disposed", { status: 503 });
-    const contentType = request.headers
-      .get("content-type")
-      ?.split(";")[0]
-      ?.trim()
-      .toLowerCase();
-    const machineForm =
-      request.method === "POST" &&
-      contentType === "application/x-www-form-urlencoded" &&
-      !request.headers.has("origin") &&
-      !request.headers.has("cookie") &&
-      owner.mounts.some((mount) =>
-        mount.machineFormPaths.includes(new URL(request.url).pathname),
+    const base = generation.manifest.basePath;
+    const misdirected = () =>
+      new Response(
+        `Misdirected Request: this application answers only at ${publicOrigin}`,
+        { status: 421 },
       );
-    if (
-      ["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
-      [
-        "application/x-www-form-urlencoded",
-        "multipart/form-data",
-        "text/plain",
-      ].includes(contentType ?? "") &&
-      !machineForm &&
-      request.headers.get("origin") !== new URL(request.url).origin
-    ) {
-      return new Response("Cross-origin form requests are forbidden", {
-        status: 403,
-      });
+    const addressed = addressRequest(received, publicOrigin);
+    if (!addressed) return misdirected();
+    const requestUrl = addressed.url;
+    if (addressed.foreign) {
+      // A page a person is looking for, decided without running any application code.
+      const { pathname, search } = requestUrl;
+      const page =
+        received.method === "GET" &&
+        isRead(received) &&
+        received.headers.get("accept")?.includes("text/html") &&
+        !assetUrls.has(pathname) &&
+        !pathname.startsWith(`${base}/_remote/`) &&
+        !pathname.startsWith(`${base}/_assets/`) &&
+        !findMount(owner.mounts, base, pathname);
+      return page
+        ? new Response(null, {
+            status: 307,
+            headers: {
+              // Joined as text, so a path such as `//other.test` stays a path.
+              location: `${publicOrigin}${pathname}${search}`,
+              "cache-control": "no-store",
+            },
+          })
+        : misdirected();
     }
-    const requestUrl = new URL(request.url);
+    const request = addressed.request;
+    if (!parent && !allowsWrite(request, publicOrigin)) {
+      const refusal = writeRefusal(publicOrigin);
+      return requestUrl.pathname.startsWith(`${base}/_remote/`)
+        ? remoteFailure(403, refusal)
+        : new Response(refusal, { status: 403 });
+    }
     if (assetUrls.has(requestUrl.pathname)) {
       const asset = await assets.get(requestUrl, request);
       if (asset) return asset;
@@ -230,21 +256,62 @@ async function createGeneration(
     const abort = () => controller.abort(request.signal.reason);
     if (request.signal.aborted) abort();
     else request.signal.addEventListener("abort", abort, { once: true });
-    const release = () => {
+    // The request stays active until it is answered and its background work has settled, so
+    // `retire` waits for both.
+    let answered = false;
+    let pending = 0;
+    const settle = () => {
+      if (!answered || pending > 0) return;
       active.delete(controller);
       owner.active.delete(controller);
       if (active.size === 0) retirement?.resolve();
-      request.signal.removeEventListener("abort", abort);
     };
-    const url = requestUrl,
-      base = generation.manifest.basePath;
+    const release = () => {
+      answered = true;
+      request.signal.removeEventListener("abort", abort);
+      settle();
+    };
+    const reportBackground = async (cause: unknown) => {
+      try {
+        if (!hooks?.handleError)
+          console.error("Unhandled background error", cause);
+        await hooks?.handleError?.({
+          event: context.event,
+          error: cause,
+          status: 500,
+          message: "Internal Error",
+        });
+      } catch (hookFailure) {
+        console.error(
+          "handleError failed",
+          hookFailure,
+          "while handling",
+          cause,
+        );
+      }
+    };
+    const waitUntil = (work: Promise<unknown>) => {
+      pending++;
+      active.add(controller);
+      const kept = Promise.resolve(work)
+        .then(() => {}, reportBackground)
+        .finally(() => {
+          pending--;
+          settle();
+        });
+      // A host may pass something else second, as `Bun.serve` passes itself.
+      if (typeof background?.waitUntil === "function")
+        background.waitUntil(kept);
+    };
+    const url = requestUrl;
     const context = createEvent(
       request,
       url,
       controller.signal,
       (internalInput, internalOptions) =>
-        dispatch(internalInput, internalOptions, controller),
+        dispatch(internalInput, internalOptions, controller, background),
       options,
+      { original: received, waitUntil },
     );
     exposeSite(context.event, { registry, basePath: base, origin });
     const trace = createRequestTrace(options.onTrace, context.event);
@@ -441,16 +508,13 @@ async function createGeneration(
       event: RequestEvent = context.event,
     ): Promise<Response> => {
       try {
-        if (machineForm && event.request !== request)
-          return new Response("Cross-origin form requests are forbidden", {
-            status: 403,
-          });
         const mounted = dispatchMount(
           owner.mounts,
           base,
           event.request,
           controller.signal,
           owner.closed,
+          event.waitUntil,
         );
         if (mounted !== undefined) {
           owner.active.add(controller);
@@ -459,6 +523,7 @@ async function createGeneration(
         if (event.url.pathname.startsWith(`${base}/_remote/`)) {
           return dispatchRemote(options.remotes ?? {}, request, event, {
             publicError,
+            admitted: true,
           });
         }
         const matched =
@@ -641,7 +706,8 @@ async function createGeneration(
     }
   };
   return {
-    fetch: (request: Request) => dispatch(request),
+    fetch: (request: Request, context?: BackgroundContext) =>
+      dispatch(request, undefined, undefined, context),
     routes: filesystemAssets ?? {},
     async replaceGeneration(
       nextGeneration: ApplicationOptions["generation"],

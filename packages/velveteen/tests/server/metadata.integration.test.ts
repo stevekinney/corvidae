@@ -55,6 +55,7 @@ describe("metadata in a production build", () => {
     generation = await fixture.build();
     // A hook that resolves with a copied event is the case a hidden registry lookup would break.
     application = await createApplication({
+      publicOrigin: "http://localhost",
       generation,
       hooks: { handle: ({ event, resolve }) => resolve({ ...event }) },
     });
@@ -110,6 +111,7 @@ describe("metadata in a production build", () => {
 
   test("a host's origin reaches the document, the sitemap and navigation data", async () => {
     const staging = await createApplication({
+      publicOrigin: "http://localhost",
       generation,
       origin: "https://staging.test",
     });
@@ -167,6 +169,7 @@ test("a private site lists only the pages that opt in", async () => {
     "",
   );
   const application = await createApplication({
+    publicOrigin: "http://localhost",
     generation: await fixture.build(),
   });
   try {
@@ -204,6 +207,7 @@ test("metadata in a server module fails the page instead of being ignored", asyn
   );
   const errors: unknown[] = [];
   const application = await createApplication({
+    publicOrigin: "http://localhost",
     generation: await fixture.build(),
     hooks: {
       handleError: ({ error }) => {

@@ -112,8 +112,8 @@ export type FetchArrival = {
 export type MountStart = {
   /** The application's `publicOrigin`. */
   publicOrigin: string;
-  /** The mount's full public base path: the application's base path followed by the mount's path. */
-  basePath: string;
+  /** The mount's full public path: the application's base path followed by the mount's path. */
+  mountPath: string;
 };
 /**
  * Serves a request for a mount. The optional second argument says how the request arrived, so one
@@ -139,8 +139,6 @@ export type FetchService =
 /** One service with an application-relative mount and exact public root paths. */
 export type FetchServiceGroup = {
   rootPaths: (this: void, basePath: string) => readonly string[];
-  /** Exact public paths for cookie-free, originless machine form POSTs. */
-  machineFormPaths?: (this: void, basePath: string) => readonly string[];
   start: (
     this: void,
     mount: MountStart,

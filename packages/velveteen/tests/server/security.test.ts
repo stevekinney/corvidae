@@ -4,6 +4,7 @@ import type { ProductionGeneration } from "../../src/build/manifest-types.ts";
 import type { RootProps } from "../../src/data/contract.ts";
 import type {
   ApplicationOptions,
+  BackgroundContext,
   MountStart,
   ServerRegistry,
 } from "../../src/server/types.ts";
@@ -11,7 +12,8 @@ import { createApplication, getRequestEvent } from "../../src/server/index.ts";
 import { defineRemote } from "../../src/remote/server.ts";
 import { encodeRemote, remoteContentType } from "../../src/remote/protocol.ts";
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
-import { waitUntil } from "@lostgradient/testing/wait-until";
+import { quietFor, waitUntil } from "@lostgradient/testing/wait-until";
+import { connect } from "node:net";
 
 // These cases throw on purpose, which an application without handleError logs.
 let logged: { mockRestore(): void };
@@ -82,6 +84,7 @@ const options = (
   hooks: ApplicationOptions["hooks"],
   node?: ServerRegistry["nodes"][number],
 ): ApplicationOptions => ({
+  publicOrigin: "https://app.test",
   generation: generation(),
   registry: registry(node),
   hooks,
@@ -103,10 +106,10 @@ test("isolates locals and request context across overlapping awaited requests", 
   );
   await Promise.all([
     app.fetch(
-      new Request("http://app.test/", { headers: { "x-request": "a" } }),
+      new Request("https://app.test/", { headers: { "x-request": "a" } }),
     ),
     app.fetch(
-      new Request("http://app.test/", { headers: { "x-request": "b" } }),
+      new Request("https://app.test/", { headers: { "x-request": "b" } }),
     ),
   ]);
   expect(seen.sort()).toEqual(["a", "b"]);
@@ -122,8 +125,8 @@ test("runs init once and rejects request context outside a request", async () =>
       handle: async () => new Response("ok"),
     }),
   );
-  await app.fetch(new Request("http://app.test/"));
-  await app.fetch(new Request("http://app.test/"));
+  await app.fetch(new Request("https://app.test/"));
+  await app.fetch(new Request("https://app.test/"));
   expect(initialized).toBe(1);
   expect(() => getRequestEvent()).toThrow("outside a request");
 });
@@ -171,12 +174,12 @@ test("preserves internal method, body, headers and credential boundaries", async
         return new Response("captured");
       },
       handle: async ({ event }) => {
-        await event.fetch("http://app.test/echo", {
+        await event.fetch("https://app.test/echo", {
           method: "POST",
           headers: { "x-test": "yes" },
           body: "bytes",
         });
-        await event.fetch("http://app.test/omit", {
+        await event.fetch("https://app.test/omit", {
           method: "POST",
           credentials: "omit",
           body: "no-cookie",
@@ -189,7 +192,7 @@ test("preserves internal method, body, headers and credential boundaries", async
     }),
   );
   await app.fetch(
-    new Request("http://app.test/", {
+    new Request("https://app.test/", {
       headers: { cookie: "ambient=1", authorization: "ambient-token" },
     }),
   );
@@ -227,13 +230,13 @@ test("aborts waiting loads and response bodies, and disposal rejects new work", 
       },
     }),
   );
-  const response = await app.fetch(new Request("http://app.test/"));
+  const response = await app.fetch(new Request("https://app.test/"));
   const reader = response.body!.getReader();
   await reader.read();
   await reader.cancel("consumer canceled");
   expect(waitingSignal?.aborted).toBe(true);
   await app.dispose();
-  expect((await app.fetch(new Request("http://app.test/"))).status).toBe(503);
+  expect((await app.fetch(new Request("https://app.test/"))).status).toBe(503);
 });
 
 test("malformed route encoding is 400 while application URI errors remain 500", async () => {
@@ -247,10 +250,12 @@ test("malformed route encoding is 400 while application URI errors remain 500", 
     }),
   );
   try {
-    const malformed = await app.fetch(new Request("http://app.test/%E0"));
+    const malformed = await app.fetch(new Request("https://app.test/%E0"));
     expect(malformed.status).toBe(400);
     await malformed.text();
-    const applicationFailure = await app.fetch(new Request("http://app.test/"));
+    const applicationFailure = await app.fetch(
+      new Request("https://app.test/"),
+    );
     expect(applicationFailure.status).toBe(500);
     await applicationFailure.text();
   } finally {
@@ -340,15 +345,27 @@ type Kind =
   | "DELETE"
   | "mount"
   | "remote function"
-  | "WebSocket upgrade";
-type Site = "same-origin" | "same-site" | "cross-site" | "none" | "absent";
-type Origin = "right" | "wrong" | "null" | "absent";
+  | "custom method"
+  | "WebSocket upgrade"
+  | "upgrade without Connection";
+type Site =
+  | "same-origin"
+  | "same-site"
+  | "cross-site"
+  | "none"
+  | "empty"
+  | "repeated"
+  | "odd case"
+  | "absent";
+type Origin =
+  "right" | "wrong" | "null" | "empty" | "repeated" | "odd case" | "absent";
+type Cookie = "present" | "empty" | "none";
 type Host = "right" | "wrong" | "right with another scheme";
 type Case = {
   kind: Kind;
   site: Site;
   origin: Origin;
-  cookie: boolean;
+  cookie: Cookie;
   host: Host;
 };
 
@@ -398,19 +415,37 @@ const shapes: Record<Kind, Shape> = {
     path: "/mounted",
     headers: { connection: "Upgrade", upgrade: "websocket" },
   },
+  "custom method": { method: "PROPFIND", path: "/mounted" },
+  "upgrade without Connection": {
+    method: "GET",
+    path: "/mounted",
+    headers: { upgrade: "WebSocket" },
+  },
 };
-const sites: Site[] = [
-  "same-origin",
-  "same-site",
-  "cross-site",
-  "none",
-  "absent",
-];
+// Each header value as it is sent. A header that is present counts, whatever it holds.
+const sites: Record<Site, string | undefined> = {
+  "same-origin": "same-origin",
+  "same-site": "same-site",
+  "cross-site": "cross-site",
+  none: "none",
+  empty: "",
+  repeated: "same-origin, same-origin",
+  "odd case": "Same-Origin",
+  absent: undefined,
+};
 const origins: Record<Origin, string | undefined> = {
   right: publicOrigin,
   wrong: "https://evil.test",
   null: "null",
+  empty: "",
+  repeated: `${publicOrigin}, ${publicOrigin}`,
+  "odd case": "HTTPS://APP.TEST",
   absent: undefined,
+};
+const cookies: Record<Cookie, string | undefined> = {
+  present: "session=1",
+  empty: "",
+  none: undefined,
 };
 const hosts: Record<Host, string> = {
   right: publicOrigin,
@@ -476,7 +511,8 @@ const outcomes: {
       host !== "wrong" &&
       isWrite(kind) &&
       site === "absent" &&
-      (origin === "wrong" || origin === "null"),
+      origin !== "right" &&
+      origin !== "absent",
     status: () => 403,
   },
   {
@@ -486,7 +522,7 @@ const outcomes: {
       isWrite(kind) &&
       site === "absent" &&
       origin === "absent" &&
-      cookie,
+      cookie !== "none",
     status: () => 403,
   },
   {
@@ -496,19 +532,20 @@ const outcomes: {
       isWrite(kind) &&
       site === "absent" &&
       origin === "absent" &&
-      !cookie,
+      cookie === "none",
     status: passes,
-    open: "a form body conflicts with the present machineFormPaths tests",
   },
 ];
 
 function requestFor({ kind, site, origin, cookie, host }: Case) {
   const shape = shapes[kind];
   const headers = new Headers(shape.headers);
-  if (site !== "absent") headers.set("sec-fetch-site", site);
-  const originHeader = origins[origin];
-  if (originHeader !== undefined) headers.set("origin", originHeader);
-  if (cookie) headers.set("cookie", "session=1");
+  for (const [name, value] of [
+    ["sec-fetch-site", sites[site]],
+    ["origin", origins[origin]],
+    ["cookie", cookies[cookie]],
+  ] as const)
+    if (value !== undefined) headers.set(name, value);
   return new Request(`${hosts[host]}${shape.path}`, {
     method: shape.method,
     headers,
@@ -519,12 +556,12 @@ function requestFor({ kind, site, origin, cookie, host }: Case) {
 test("answers every combination of request, headers, cookie and host", async () => {
   const cases: Case[] = [];
   for (const kind of Object.keys(shapes) as Kind[])
-    for (const site of sites)
+    for (const site of Object.keys(sites) as Site[])
       for (const origin of Object.keys(origins) as Origin[])
-        for (const cookie of [true, false])
+        for (const cookie of Object.keys(cookies) as Cookie[])
           for (const host of Object.keys(hosts) as Host[])
             cases.push({ kind, site, origin, cookie, host });
-  expect(cases).toHaveLength(1440);
+  expect(cases).toHaveLength(14 * 8 * 7 * 3 * 3);
   const app = await createApplication(writable());
   const wrong: string[] = [];
   try {
@@ -622,6 +659,7 @@ test("redirects a page only to the public origin, trusting no forwarded host", a
         new Request(`https://evil.test${from}`, { headers: html }),
       );
       expect(response.status).toBe(307);
+      expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("location")).toBe(to!);
     }
     const forwarded = await app.fetch(
@@ -640,7 +678,7 @@ test("redirects a page only to the public origin, trusting no forwarded host", a
   }
 });
 
-test("tells a mount the public origin and its full base path", async () => {
+test("tells a mount the public origin and its full path", async () => {
   const started: MountStart[] = [];
   const app = await createApplication(
     writable({
@@ -663,8 +701,8 @@ test("tells a mount the public origin and its full base path", async () => {
   );
   await app.dispose();
   expect(started).toEqual([
-    { publicOrigin, basePath: "/base/plain" },
-    { publicOrigin, basePath: "/base/grouped" },
+    { publicOrigin, mountPath: "/base/plain" },
+    { publicOrigin, mountPath: "/base/grouped" },
   ]);
 });
 
@@ -696,7 +734,8 @@ test("gives background work to the host's waitUntil, from events and mounts", as
     );
     expect(response.status).toBe(200);
     await response.text();
-    expect(await Promise.all(kept)).toEqual(["event", "mount"]);
+    // The host is given the caught work, so a rejection never reaches it.
+    expect(await Promise.all(kept)).toEqual([undefined, undefined]);
   } finally {
     await app.dispose();
   }
@@ -732,6 +771,209 @@ test("finishes background work after the response, and reports its rejection", a
     await waitUntil(() => reported.length === 1);
     expect(finished).toBe(true);
     expect(reported).toEqual([failure]);
+  } finally {
+    await app.dispose();
+  }
+});
+
+/** Send one request as bytes, for what a `Request` cannot express, and read the status line. */
+async function sendRaw(port: number, request: string): Promise<string> {
+  const answered = Promise.withResolvers<string>();
+  let received = "";
+  const socket = connect(port, "127.0.0.1", () => socket.write(request));
+  socket.on("data", (chunk) => {
+    received += String(chunk);
+    if (!received.includes("\r\n")) return;
+    socket.destroy();
+    answered.resolve(received.split("\r\n")[0]!);
+  });
+  socket.on("error", answered.reject);
+  return answered.promise;
+}
+
+test("answers 421 with no Host, and accepts a default port written out", async () => {
+  const app = await createApplication(writable());
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (request) => app.fetch(request),
+  });
+  try {
+    expect(await sendRaw(server.port!, "GET / HTTP/1.0\r\n\r\n")).toContain(
+      "421",
+    );
+    expect(
+      await sendRaw(
+        server.port!,
+        "GET / HTTP/1.1\r\nHost: app.test:443\r\nConnection: close\r\n\r\n",
+      ),
+    ).toContain("200");
+  } finally {
+    await server.stop(true);
+    await app.dispose();
+  }
+});
+
+test("ignores a second argument with no waitUntil, as Bun.serve passes", async () => {
+  const app = await createApplication(
+    writable({
+      hooks: {
+        handle: ({ event, resolve }) => {
+          event.waitUntil(Promise.resolve());
+          return resolve();
+        },
+      },
+    }),
+  );
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (request, self) =>
+      app.fetch(
+        new Request(`${publicOrigin}/api`, request),
+        self as unknown as BackgroundContext,
+      ),
+  });
+  try {
+    const response = await fetch(server.url, { method: "POST", body: "a" });
+    expect(await response.text()).toBe("reached");
+  } finally {
+    await server.stop(true);
+    await app.dispose();
+  }
+});
+
+test("lets the application's own event.fetch carry the page's headers", async () => {
+  const app = await createApplication(
+    writable({
+      hooks: {
+        handle: async ({ event, resolve }) => {
+          if (event.url.pathname !== "/") return resolve();
+          const headers = new Headers(event.request.headers);
+          const statuses: number[] = [];
+          for (const path of ["/api", "/mounted", "/_remote/echo"]) {
+            headers.set("content-type", remoteContentType);
+            const response = await event.fetch(path, {
+              method: "POST",
+              headers,
+              body: encodeRemote({ version: 1, name: "echo", input: 1 }),
+            });
+            statuses.push(response.status);
+          }
+          return Response.json(statuses);
+        },
+      },
+    }),
+  );
+  try {
+    const response = await app.fetch(
+      new Request(`${publicOrigin}/`, {
+        headers: {
+          "sec-fetch-site": "cross-site",
+          origin: "https://evil.test",
+          cookie: "session=1",
+        },
+      }),
+    );
+    expect(await response.json()).toEqual([200, 200, 200]);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test("retires only once an answered request's background work has settled", async () => {
+  const gate = Promise.withResolvers<void>();
+  const app = await createApplication(
+    writable({
+      hooks: {
+        handle: ({ event }) => {
+          event.waitUntil(gate.promise);
+          return new Response("sent");
+        },
+      },
+    }),
+  );
+  const response = await app.fetch(new Request(`${publicOrigin}/`));
+  expect(await response.text()).toBe("sent");
+  let retired = false;
+  const retirement = app.retire().then(() => {
+    retired = true;
+  });
+  await quietFor(20);
+  expect(retired).toBe(false);
+  gate.resolve();
+  await retirement;
+  await app.dispose();
+});
+
+test("survives a handleError that throws on background work", async () => {
+  const handled = Promise.withResolvers<void>();
+  const kept: Promise<unknown>[] = [];
+  const context = {
+    kept,
+    // A Worker's waitUntil fails unless it is called as a method.
+    waitUntil(this: { kept: Promise<unknown>[] }, work: Promise<unknown>) {
+      this.kept.push(work);
+    },
+  };
+  const app = await createApplication(
+    writable({
+      hooks: {
+        handle: ({ event }) => {
+          event.waitUntil(Promise.reject(new Error("background")));
+          return new Response("sent");
+        },
+        handleError: () => {
+          handled.resolve();
+          throw new Error("hook");
+        },
+      },
+    }),
+  );
+  try {
+    await (await app.fetch(new Request(`${publicOrigin}/`), context)).text();
+    await handled.promise;
+    expect(await Promise.all(kept)).toHaveLength(1);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test("refuses a remote call in the remote format, naming the public origin", async () => {
+  const app = await createApplication(writable());
+  try {
+    const response = await app.fetch(
+      new Request(`${publicOrigin}/_remote/echo`, {
+        method: "POST",
+        headers: { "content-type": remoteContentType, cookie: "session=1" },
+        body: encodeRemote({ version: 1, name: "echo", input: 1 }),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(response.headers.get("content-type")).toBe(remoteContentType);
+    expect(await response.text()).toContain(publicOrigin);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test("gives getClientAddress the request the host delivered", async () => {
+  const seen: Request[] = [];
+  const delivered = new Request("http://app.test/");
+  const app = await createApplication(
+    writable({
+      getClientAddress: (request) => {
+        seen.push(request);
+        return "address";
+      },
+      hooks: {
+        handle: ({ event }) => new Response(event.getClientAddress()),
+      },
+    }),
+  );
+  try {
+    expect(await (await app.fetch(delivered)).text()).toBe("address");
+    expect(seen[0]).toBe(delivered);
   } finally {
     await app.dispose();
   }

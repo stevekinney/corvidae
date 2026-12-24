@@ -60,6 +60,16 @@ export function decodeRemote(text: string): unknown {
   assertSerializable(value);
   return value;
 }
+/** A refusal the remote client can decode, rather than a plain-text body. */
+export const remoteFailure = (status: number, message: string): Response =>
+  new Response(encodeRemote({ version: 1, ok: false, error: { message } }), {
+    status,
+    headers: {
+      "content-type": remoteContentType,
+      "cache-control": "private, no-store",
+      vary: "Origin",
+    },
+  });
 export type RemoteSuccess = {
   version: 1;
   ok: true;

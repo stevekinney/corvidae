@@ -4,7 +4,7 @@ export const catalogConsumerFiles: Record<string, string> = {
 const node = { id: '/', directory: '', parentId: null, params: [], page: { component: 'page.svelte' } };
 const route = (id: string) => ({ id, pattern: '^' + id + '$', params: [], node: 0, leaf: 0, ancestors: [0], layouts: [], errors: [null] });
 const routing = { version: 1, nodes: [node], routes: [route('/'), route('/equipment')] };
-const app = await createApplication({ generation: { directory: '.', manifest: { version: 1, basePath: '', routing, client: { file: '', url: '', stylesheets: [], nodes: {} }, server: { file: '', nodes: {} }, routes: {}, assets: [], outputs: [] } } as never, registry: { manifest: routing, nodes: [{ page: async () => ({ default: {} }) }], Root: {}, render: () => ({ body: 'equipment page', head: '' }) } as never });
+const app = await createApplication({ publicOrigin: 'https://consumer.test', generation: { directory: '.', manifest: { version: 1, basePath: '', routing, client: { file: '', url: '', stylesheets: [], nodes: {} }, server: { file: '', nodes: {} }, routes: {}, assets: [], outputs: [] } } as never, registry: { manifest: routing, nodes: [{ page: async () => ({ default: {} }) }], Root: {}, render: () => ({ body: 'equipment page', head: '' }) } as never });
 try { for (const path of ['/', '/equipment']) { const response = await app.fetch(new Request('http://consumer.test' + path)); if (response.status !== 200 || !(await response.text()).includes('equipment page')) throw new Error('standalone page failed ' + path); } } finally { await app.dispose(); }
 console.log('standalone Velveteen passed');
 `,

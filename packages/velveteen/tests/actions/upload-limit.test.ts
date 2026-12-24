@@ -85,7 +85,14 @@ test("U: native multipart upload limit includes serialization overhead", async (
       contentLength: string | null;
       transferEncoding: string | null;
     }[] = [];
+    server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      maxRequestBodySize: valid.body.byteLength,
+      fetch: () => new Response(null, { status: 503 }),
+    });
     app = await createApplication({
+      publicOrigin: server.url.origin,
       generation,
       hooks: {
         handle: ({ event, resolve }) => {
@@ -97,12 +104,8 @@ test("U: native multipart upload limit includes serialization overhead", async (
         },
       },
     });
-    server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      maxRequestBodySize: valid.body.byteLength,
-      fetch: app.fetch,
-    });
+    const serving = app;
+    server.reload({ fetch: (request) => serving.fetch(request) });
     const url = new URL("/app/", server.url);
     const actionCountValue = () => Reflect.get(globalThis, actionCount) ?? 0;
     const witnessValue = () =>

@@ -5,6 +5,7 @@ import { createEvent } from "./request.ts";
 import type { ApplicationOptions } from "./types.ts";
 
 const options: ApplicationOptions = {
+  publicOrigin: "https://app.test",
   generation: {
     directory: "/tmp/velveteen-cookie-tests",
     manifest: {
@@ -38,6 +39,7 @@ function eventFor(
     new AbortController().signal,
     fetchDispatch,
     options,
+    { original: request, waitUntil() {} },
   );
 }
 
