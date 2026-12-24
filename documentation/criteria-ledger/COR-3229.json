@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3229",
+  "branch": "steve/cor-3229-remote-worker-client",
+  "checkedAt": "01db65c32e10d5e67f44ffe582662315ec88e1e1",
+  "briefVersion": "702971c3efa8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts: a candidate consumer type-checks against the worker entry; both transports register, complete an Activity, drain and disconnect (Sprite, 01db65c32e)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/worker/registration-refusal.test.ts (20 tests, exit 0; 19 fail against the previous source)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker, registration, routing and remote-activity tests exit 0; Sprite weft test and test:slow 0 failures; @lostgradient/weft/worker exports the client only and the root export names are unchanged"
+    }
+  ]
+}
