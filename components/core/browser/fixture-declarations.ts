@@ -5,6 +5,7 @@
 export const appFixtureDeclarations = {
   'all-css': ['assertion'],
   'app-bar': ['assertion'],
+  'app-bar-title-wrap': ['assertion'],
   backdrop: ['assertion'],
   callout: ['assertion'],
   'checkbox-group': ['assertion'],
