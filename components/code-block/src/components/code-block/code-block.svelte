@@ -113,8 +113,11 @@
   const floatingMeta = $derived(
     !filename && metaVisible && (copyFloating ?? (copyable && !languageShown)),
   );
-  // A label floating beside Copy, whose text the stylesheet reserves room for before mount.
-  const floatLabel = $derived(floatingMeta && copyVisible && languageShown ? language : undefined);
+  // A label floating beside Copy, whose text the stylesheet reserves room for before mount. It is
+  // capitalized here because the label it measures is drawn in capitals.
+  const floatLabel = $derived(
+    floatingMeta && copyVisible && languageShown ? language?.toUpperCase() : undefined,
+  );
   const filenameParts = $derived(filename ? splitFilename(filename) : null);
 
   const highlightedNumbers = $derived(

@@ -1023,7 +1023,6 @@
     font-size: var(--cinder-text-xs);
     font-family: var(--cinder-font-mono);
     letter-spacing: var(--cinder-tracking-wide);
-    text-transform: uppercase;
     white-space: nowrap;
   }
 
