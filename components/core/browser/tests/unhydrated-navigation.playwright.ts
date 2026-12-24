@@ -127,6 +127,8 @@ async function expectMenu(page: Page, state: 'open' | 'closed'): Promise<void> {
  * engine has no anchor positioning and no script has run, sits along the bottom of the screen.
  */
 async function expectPanelAgainstBar(page: Page, name = 'Site'): Promise<void> {
+  // The hydrated panel slides into place, so its box is read once nothing is moving.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
   const read = await page.getByRole('navigation', { name }).evaluate((element) => {
     const items = element.querySelector('.cinder-navigation__items')!;
     const box = (target: Element) => target.getBoundingClientRect().toJSON() as DOMRect;
@@ -188,7 +190,11 @@ async function openHydrating(
   const served = scene ? renderedScenes.get(scene)! : rendered;
   const errors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' || message.type() === 'warning') errors.push(message.text());
+    if (message.type() !== 'error' && message.type() !== 'warning') return;
+    // Firefox says this about the spec's own `evaluate` calls while the bundle is held back.
+    const text = message.text();
+    if (text.includes('Layout was forced') && text.includes('debugger eval code')) return;
+    errors.push(text);
   });
   page.on('pageerror', (error) => errors.push(error.message));
 

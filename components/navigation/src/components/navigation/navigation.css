@@ -326,6 +326,9 @@
   @supports (top: anchor(bottom)) and (position-area: bottom span-all) {
     .cinder-navigation__items:popover-open {
       position-area: bottom span-all;
+      /* An area centres its box at the content's width unless told to fill it. */
+      justify-self: stretch;
+      align-self: start;
       inset: auto;
       top: anchor(bottom);
       left: anchor(left);
