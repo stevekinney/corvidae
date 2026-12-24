@@ -129,6 +129,8 @@
      the section is an inline-size container. */
   .cinder-section[data-cinder-size='display'] {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   .cinder-section[data-cinder-size='display'] .cinder-section__header {

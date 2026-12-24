@@ -5,6 +5,8 @@
     display: block;
     /* Narrow rules ask about the card's own width, so a phone and a narrow pane read the same. */
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     line-height: var(--cinder-leading-normal);
   }
 

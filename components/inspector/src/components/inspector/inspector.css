@@ -13,6 +13,8 @@
    * so a full-width inspector switches at the 700px viewport width it always did. */
   .cinder-inspector {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-inspector;
     display: block;
     min-inline-size: 0;

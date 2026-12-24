@@ -8,9 +8,9 @@
 /** The explanation of a failed run: a sentence, a cause, a step, tries, a guardrail and a remediation. */
 export const FAILED_FIXTURE_RUN = {
   summary:
-    'The step "charge-card" failed because the code it ran raised an error while running a tool.',
+    'The step “charge-card” failed because the code it ran raised an error while running a tool.',
   cause: { category: 'application', code: 'UNKNOWN', kind: 'tool' },
-  step: { index: 1, label: 'charge-card' },
+  step: { index: 1, label: 'charge-card', name: 'charge-card' },
   tries: 3,
   verdicts: [{ name: 'sentinel-card', kind: 'tripwire', outcome: 'tripwire', step: 1 }],
   remediation:

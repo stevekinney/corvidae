@@ -825,8 +825,15 @@ export class OAuthStore {
     }
   }
 
+  /**
+   * Spends a refresh token and writes its replacements. A spent token revokes the grant instead.
+   * `onReplayRevoked` is called, and must not throw, when this call revoked the grant, or when its
+   * revoking write failed and reading the grant back failed too. A grant already inactive is
+   * `invalid` and calls nothing.
+   */
   async rotate(
     input: Rotation,
+    onReplayRevoked?: (grantId: string) => void,
   ): Promise<'rotated' | 'invalid' | 'replay_revoked' | 'scope_rejected'> {
     input = { ...input, scopes: [...input.scopes] };
     const refreshKey = key('refresh', input.refresh);
@@ -846,8 +853,8 @@ export class OAuthStore {
       )
         return 'invalid';
       if (prior.spent) {
-        if (
-          await storageConditionalBatch(
+        try {
+          const revoked = await storageConditionalBatch(
             this.storage,
             [
               { key: refreshKey, expectedValue: refreshBytes },
@@ -857,10 +864,21 @@ export class OAuthStore {
               { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
               { type: 'delete', key: key('grant-use', prior.grantId) },
             ],
-          )
-        )
-          return 'replay_revoked';
-        continue;
+          );
+          if (!revoked) continue;
+        } catch (error) {
+          // The write may have landed, and a later replay of an inactive grant says nothing.
+          let current: Grant | null;
+          try {
+            current = await this.getGrant(prior.grantId);
+          } catch {
+            onReplayRevoked?.(prior.grantId);
+            throw error;
+          }
+          if (current?.active) throw error;
+        }
+        onReplayRevoked?.(prior.grantId);
+        return 'replay_revoked';
       }
       if (
         prior.expiresAt <= Date.now() ||

@@ -9,6 +9,8 @@
     /* The row's anchor stretches over it (see the title link), so the row is the containing block. */
     position: relative;
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-stacked-list-item;
     padding: var(--cinder-space-3) var(--cinder-space-4);
     /* 0 by default; 44px under a coarse pointer (foundation.css). */

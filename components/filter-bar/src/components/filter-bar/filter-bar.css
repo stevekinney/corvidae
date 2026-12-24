@@ -14,6 +14,8 @@
    * under the select when the two cannot share a line. */
   .cinder-filter-bar {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-filter-bar;
     display: flex;
     flex-direction: column;
