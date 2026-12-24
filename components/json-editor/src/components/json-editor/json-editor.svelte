@@ -10,6 +10,7 @@
   import { untrack } from 'svelte';
   import CodeEditor from '@lostgradient/code-editor/components/code-editor/code-editor.svelte';
   import { setCodeEditorHost } from '@lostgradient/code-editor/components/code-editor/code-editor-host.ts';
+  import type { CodeEditorProps } from '@lostgradient/code-editor/components/code-editor/code-editor.types.ts';
   import { composeDescribedBy } from '@lostgradient/foundation/_internal/field-control.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
@@ -223,6 +224,26 @@
       view = next;
     },
   });
+
+  // One typed object: spreading the caller's textarea attributes among separate props makes a union
+  // too complex for the compiler to represent.
+  const editorProps: Omit<CodeEditorProps, 'value'> = $derived({
+    ...rest,
+    id,
+    label,
+    description,
+    rows,
+    required,
+    disabled,
+    readonly,
+    autofocus,
+    wrap,
+    language: 'json',
+    placeholder: placeholderText,
+    diagnostics: problems.map((problem) => ({ ...problem, severity: 'error' })),
+    class: className,
+    onValueChange,
+  });
 </script>
 
 {#snippet statusIcon(tone: 'muted' | 'success' | 'danger')}
@@ -293,22 +314,4 @@
 <!-- Validity lives in the frame's status, in its toolbar row. Only the caller's `error` prop is
      rendered below the field, through the message slot because it carries a glyph FormFieldFrame's
      plain error slot has no room for. -->
-<CodeEditor
-  bind:this={codeEditor}
-  bind:value={draftValue}
-  {...rest}
-  {id}
-  {label}
-  {...description === undefined ? {} : { description }}
-  {rows}
-  {required}
-  {disabled}
-  {readonly}
-  {autofocus}
-  {...wrap === undefined ? {} : { wrap }}
-  language="json"
-  placeholder={placeholderText}
-  diagnostics={problems.map((problem) => ({ ...problem, severity: 'error' as const }))}
-  {...className === undefined ? {} : { class: className }}
-  {onValueChange}
-/>
+<CodeEditor bind:this={codeEditor} bind:value={draftValue} {...editorProps} />

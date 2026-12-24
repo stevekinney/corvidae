@@ -31,7 +31,7 @@ export type CodeEditorProps = Omit<
   /** The language to highlight. Only the chosen language is downloaded. Defaults to `'text'`. @default 'text' */
   language?: CodeEditorLanguage;
   /** Supporting text announced with the editor. */
-  description?: string;
+  description?: string | undefined;
   /** The most lines the editor shows before it scrolls. It grows with its content from a three-line minimum up to this height. Defaults to 8. @default 8 */
   rows?: number;
   /** Disables the editor. A disabled field is not posted with its form. */
@@ -44,7 +44,7 @@ export type CodeEditorProps = Omit<
    * How a line longer than the editor is shown. Left unset, it scrolls sideways and wraps below
    * 640px. `'off'` always scrolls; `'soft'` and `'hard'` always wrap.
    */
-  wrap?: 'soft' | 'hard' | 'off';
+  wrap?: 'soft' | 'hard' | 'off' | undefined;
   /** Problems to mark at specific lines, each shown with its message under the line. */
   diagnostics?: readonly CodeEditorDiagnostic[];
   /**
@@ -53,7 +53,7 @@ export type CodeEditorProps = Omit<
    */
   tabIndents?: boolean;
   /** Called with the new source whenever the person edits it, never for a change to `value`. */
-  onValueChange?: (value: string) => void;
+  onValueChange?: ((value: string) => void) | undefined;
   /** Extra class names merged onto the field wrapper. */
-  class?: string;
+  class?: string | undefined;
 };
