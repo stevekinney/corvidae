@@ -120,10 +120,14 @@ const build = async () => buildProduction({
 if (!values.start) await build();
 if (values["build-only"]) process.exit(0);
 const generation = await readProductionGeneration(outputDirectory);
-const application = await createApplication({ generation });
 const port = Number(process.env.PORT ?? "3000");
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("PORT must be an integer from 0 to 65535");
-const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: application.fetch });
+// The application answers at one address, which with PORT=0 is known only once the server listens.
+const ready = Promise.withResolvers<Awaited<ReturnType<typeof createApplication>>>();
+const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: async (request) => (await ready.promise).fetch(request) });
+const publicOrigin = process.env.PUBLIC_ORIGIN ?? server.url.origin;
+const application = await createApplication({ publicOrigin, generation });
+ready.resolve(application);
 console.log(JSON.stringify({ url: server.url.href, mode }));
 const shutdown = async () => { await server.stop(); await application.dispose(); };
 process.once("SIGTERM", shutdown);
