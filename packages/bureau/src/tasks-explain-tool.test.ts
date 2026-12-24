@@ -110,6 +110,7 @@ describe('the tasks-explain tool on a Bureau with workflow files', () => {
         {
           kind: 'activity',
           handler: 'agent',
+          title: 'Write the report',
           input: { agent: 'scribe', message: FAILING_MESSAGE },
         },
       ],
@@ -127,7 +128,8 @@ describe('the tasks-explain tool on a Bureau with workflow files', () => {
     const explained = await harness.callTool(TOOL, { runId });
     expect(explained.result).toMatchObject({
       status: 'ok',
-      summary: expect.stringContaining('failed'),
+      summary: expect.stringMatching(/^The step “Write the report” failed /),
+      step: { name: 'Write the report' },
       nextCommands: [`interborough runs get --kind workflow ${runId}`],
     });
     expect(JSON.stringify(explained.result)).not.toContain(SECRET);

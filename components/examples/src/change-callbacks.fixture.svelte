@@ -23,6 +23,7 @@
     SideNavigationItem,
     SpeedDial,
     StackedListItem,
+    TableOfContents,
     Text,
     Textarea,
     ToolCallPanel,
@@ -215,4 +216,11 @@
   </ul>
 {:else if component === 'Text'}
   <Text clamp={2} bind:expanded={flag} onExpandedChange={report}>A long note.</Text>
+{:else if component === 'TableOfContents'}
+  <TableOfContents
+    collapsible
+    bind:open={flag}
+    onOpenChange={report}
+    items={[{ id: 'a', label: 'Apple' }]}
+  />
 {/if}

@@ -14,6 +14,8 @@
 
   .review-editor-container {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     display: flex;
     flex-direction: column;
     position: relative;

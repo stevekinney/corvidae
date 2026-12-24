@@ -126,6 +126,7 @@ export type InternalsMembers = AssertNever<
     | 'abortingTasks'
     | 'whenTaskRecorded'
     | 'taskRegistry'
+    | 'workflowRevisionSteps'
     | 'diagnostics',
     keyof BureauInternals
   >

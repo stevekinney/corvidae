@@ -18,6 +18,8 @@
     position: absolute;
     inset: 0;
     border: var(--cinder-border-width) solid var(--cinder-border-strong);
+    /* The frame's corners, or its clip cuts the square hairline away at each one (COR-3527). */
+    border-radius: inherit;
     pointer-events: none;
   }
 

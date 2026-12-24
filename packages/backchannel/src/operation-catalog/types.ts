@@ -3,6 +3,7 @@ import type { OperationBehavior } from './behavior-types.ts';
 import type { OperationHostFactory, OperationInterceptor } from './operation-interceptors.ts';
 
 import type { AccessPolicy } from '../authorization.ts';
+import type { SubscriptionCaughtUp, SubscriptionReload } from '../client/live-feed-wire.ts';
 import type { FaultCode } from '../fault-code.ts';
 import type { OperationFault, TransportKind } from '../operation-fault.ts';
 import type { Principal } from '../principal.ts';
@@ -97,8 +98,8 @@ export type SubscriptionOperationInvocation<Element, Envelope> = {
   readonly subscriptionId: string;
   /** What the operation answers with before its events. */
   readonly envelope: Envelope;
-  /** The events, in order. */
-  readonly iterable: AsyncIterable<Element>;
+  /** The events, in order. A live feed also yields its reload and replay-complete markers. */
+  readonly iterable: AsyncIterable<Element | SubscriptionReload | SubscriptionCaughtUp>;
   /** Ends the subscription and releases what it holds. */
   readonly close: () => Promise<void>;
 };

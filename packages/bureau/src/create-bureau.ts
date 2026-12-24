@@ -276,6 +276,7 @@ import {
 } from './workflow-runtime';
 import { createBureauWorkerDeployments } from './worker-deployments';
 import { everySchedule, readAttention } from './attention-feed';
+import { runFailureStateOf } from './run-failure-read';
 import { readRunVerdicts } from './run-failure-verdicts';
 import { createRunTimelineTool } from './run-timeline-tool';
 import { runStatusOfTask, serveRunTimeline } from './run-timeline';
@@ -715,18 +716,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       task: async (runId) => taskRegistryHolder.current?.get(runId),
       workflowInstance: async (runId) =>
         (await workflowRuntime?.workflows.getRun(runId)) !== undefined,
-      runState: async (runId) => {
-        const state = await durableEngine()?.get(runId);
-        return state === null || state === undefined
-          ? undefined
-          : {
-              status: state.status,
-              failureCategory: state.failureCategory,
-              errorCode: state.errorCode,
-              upstreamFailure: state.upstreamFailure,
-              failedStep: state.failedStep,
-            };
-      },
+      runState: async (runId) => runFailureStateOf(await durableEngine()?.get(runId)),
+      revisionSteps: async (type, workflowVersion) =>
+        workflowRuntime?.revisionSteps(type, workflowVersion),
       runTimeline: async (runId) => durableEngine()?.getTimeline(runId),
       runVerdicts: async (runId, kind) =>
         taskRegistryHolder.current === undefined
@@ -5836,6 +5828,8 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       abortingTasks: listAbortingRuns,
       whenTaskRecorded: whenRunRecorded,
+      workflowRevisionSteps: async (type, workflowVersion) =>
+        workflowRuntime?.revisionSteps(type, workflowVersion),
       // COR-3188: the management operations read and cancel an engine's runs through it too.
       taskRegistry: routedTaskRegistry,
       diagnostics: () => ({

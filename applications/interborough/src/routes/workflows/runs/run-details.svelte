@@ -69,6 +69,8 @@
     over?: boolean;
     /** Which version the run ran and whether it is the workflow's current one, when read (COR-2424). */
     versionStanding?: VersionStanding | undefined;
+    /** Whether the page's header already names the current version, so the rail does not repeat it. */
+    currentVersionNamed?: boolean;
     /** The schedule that started the run, when the page has read it. */
     schedule?: BureauSchedule | undefined;
     /** How many occurrences that schedule missed and has not fired since. */
@@ -96,6 +98,7 @@
     startedAt,
     over = false,
     versionStanding,
+    currentVersionNamed = false,
     schedule,
     missedSince,
     recordOrigin = undefined,
@@ -279,9 +282,11 @@
         id: 'version',
         term: RUN_PAGE_COPY.facts.version,
         definition: version,
-        // Where an older version stands against the current one (row 55d), in the list's own note.
-        ...(versionStanding?.state === 'older' && versionStanding.current !== null
-          ? { note: RUN_DETAIL_COPY.instance.versionOlderNote(versionStanding.current) }
+        // Which version is current, for a run on an older one (row 55d), when the header does not say.
+        ...(versionStanding?.state === 'older' &&
+        versionStanding.current !== null &&
+        !currentVersionNamed
+          ? { note: RUN_DETAIL_COPY.instance.versionCurrentIs(versionStanding.current) }
           : {}),
       });
     }

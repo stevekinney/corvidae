@@ -10,6 +10,8 @@
       var(--cinder-surface-canvas)
     );
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     padding: var(--cinder-space-12) var(--cinder-space-4);
     background: transparent;
@@ -78,7 +80,6 @@
   .cinder-call-to-action__title {
     margin: 0;
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-heading);
     font-size: clamp(var(--cinder-text-2xl), 5cqi, var(--cinder-text-4xl));
     font-weight: var(--cinder-font-bold);
     letter-spacing: var(--cinder-tracking-display);
