@@ -86,6 +86,8 @@ export async function main(): Promise<void> {
 
 ## Velveteen
 
+Velveteen checks every write before it reaches a mount: a page on another site cannot post to these endpoints, even with a bearer token, and a client that sends cookies must send a matching `Origin`. Give the application and the catalog the same `publicOrigin`.
+
 For a Velveteen application, `mountCatalog` from `@lostgradient/backchannel-mcp/velveteen` registers the catalog, MCP endpoint and discovery routes together. Supply `basePath`, `publicOrigin`, the catalog operations and host, the application's `authenticateApi` function, and `mcp.serverInfo` with an authorization profile. `externalOAuth` from `@lostgradient/mcp/oauth` accepts an issuer, token verifier and current-principal resolver; the resolver returns the Backchannel `principal` and its `delegableScopes`. `hostedOAuth` accepts the application's session callbacks, OAuth store, default scopes and descriptions, and configures its issuer when the catalog starts. The resource URL includes the application's base path; its protected-resource metadata is served at the public root. A missing grantable scope receives an OAuth challenge, while a permanent policy denial remains a catalog fault.
 
 For MCP Apps, `mountCatalog` also accepts the optional `mcp.resources`, `mcp.toolMeta` and `mcp.defaultToolMeta`, which mean what the same-named `createOperationMcpMount` options above mean: `resources` lists the `OperationMcpResource` entries to serve, each with optional `_meta` (such as a `ui://` page's CSP) and a per-caller `authorize`; `toolMeta` attaches `_meta` to a tool's listing by operation name; and `defaultToolMeta` attaches `_meta` to every tool without a `toolMeta` entry, such as the `ui.visibility` that keeps a tool from MCP App pages. A resource's `authorize` and `text` functions see the caller's effective principal. The values are copied when you call `mountCatalog` (metadata as JSON will carry it), so later changes to your objects have no effect, though a resource's functions stay bound to your entry. A duplicate resource URI or an empty `uri`, `name` or `mimeType` throws a `RangeError` at that call.
@@ -131,11 +133,12 @@ const mounts = mountCatalog({
   mcp: { ...options.mcp, additionalScopes: { 'events:receive': 'Receive events' } },
 });
 const mount = mounts[options.basePath]!;
+type Mounted = Parameters<typeof mount.start>[0];
 let verifyAccessToken: ReturnType<typeof mount.start>['verifyAccessToken'] | undefined;
 export const wrapped = {
   ...mount,
-  start(base: string) {
-    const service = mount.start(base);
+  start(mounted: Mounted) {
+    const service = mount.start(mounted);
     verifyAccessToken = service.verifyAccessToken;
     return service;
   },
@@ -149,7 +152,7 @@ export async function mayReceiveEvents(token: string) {
 
 ### Device authorization grant
 
-A command-line client signs in with the OAuth device authorization grant of [`@lostgradient/mcp`](../mcp/README.md#device-authorization-grant): configure `deviceAuthorization` on `hostedOAuth`. The profile then carries the flag `deviceAuthorization: true`, and `mountCatalog` claims `<issuer path>/oauth/device_authorization` and exempts it, like the token endpoint, from Velveteen's cross-origin form rule, because a command-line client sends no `Origin`. The flag is read from the object passed as `mcp.authorization`, never from what `configure` returns, because the paths are computed first. A prebuilt authority sets the flag itself; it needs `handle` to get the path, and supplies the three functions or leaves them out.
+A command-line client signs in with the OAuth device authorization grant of [`@lostgradient/mcp`](../mcp/README.md#device-authorization-grant): configure `deviceAuthorization` on `hostedOAuth`. The profile then carries the flag `deviceAuthorization: true`, and `mountCatalog` claims `<issuer path>/oauth/device_authorization`. A command-line client reaches it, like the token endpoint, because it sends no `Origin` and no `Cookie`, which [Velveteen's write rule](../velveteen/README.md#writes) admits. The flag is read from the object passed as `mcp.authorization`, never from what `configure` returns, because the paths are computed first. A prebuilt authority sets the flag itself; it needs `handle` to get the path, and supplies the three functions or leaves them out.
 
 `start()` returns `lookupDeviceCode`, `approveDeviceCode` and `denyDeviceCode` beside `fetch` and `close` when the started authorization has them; every `hostedOAuth` issuer does, and without the grant they answer `null`, `'unavailable'` and `'unavailable'`. Your approval page calls them with the signed-in member's `{ subject, tenant }`. Approving also needs `stillSignedIn`, which looks their session up again before the code can be redeemed. Capture them by wrapping the mount's `start`, as above. They keep working after `close()`, which only stops `fetch`. The page must protect approve and deny like any other session action, and rate-limit user-code guesses itself.
 
@@ -159,11 +162,12 @@ import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
 declare const options: Parameters<typeof mountCatalog>[0];
 
 const mount = mountCatalog(options)[options.basePath]!;
+type Mounted = Parameters<typeof mount.start>[0];
 let device: ReturnType<typeof mount.start> | undefined;
 export const wrapped = {
   ...mount,
-  start(base: string) {
-    device = mount.start(base);
+  start(mounted: Mounted) {
+    device = mount.start(mounted);
     return device;
   },
 };
@@ -189,7 +193,10 @@ import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
 declare const options: Parameters<typeof mountCatalog>[0];
 
 export function startCatalog() {
-  const service = mountCatalog(options)['/api']!.start('');
+  const service = mountCatalog(options)['/api']!.start({
+    publicOrigin: 'https://example.com',
+    mountPath: '/api',
+  });
   return (request: Request) =>
     service.fetch(request, { root: request.headers.get('x-arrived-root') === '1' });
 }
@@ -212,7 +219,6 @@ export const mounts = {
       '/oauth/register',
       '/oauth/revoke',
     ],
-    machineFormPaths: () => ['/oauth/token', '/oauth/revoke'],
     start: () => (request: Request, arrival?: { root: boolean }) => {
       const forwarded = new Request(request);
       // Always set it, so a client cannot choose how its request arrived.
@@ -223,4 +229,4 @@ export const mounts = {
 };
 ```
 
-Those lists are what the object's group returns from `rootPaths('')` and `machineFormPaths()` for an empty application base path, `mcp.path: '/mcp'` and an issuer at the origin root. With other settings, read the values from the group and copy them; device authorization adds `/oauth/device_authorization` to both.
+That list is what the object's group returns from `rootPaths('')` for an empty application base path, `mcp.path: '/mcp'` and an issuer at the origin root. With other settings, read the values from the group and copy them; device authorization adds `/oauth/device_authorization`.
