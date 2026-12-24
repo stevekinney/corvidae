@@ -161,7 +161,8 @@ test('at 320 a long label wraps and leaves the message a readable column', async
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(fixtureRoute('toast-region'), { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Keep open after action' }).click();
-  const toast = page.locator('.cinder-toast', { hasText: 'Syncing in the background' });
+  // The only toast, found without its words, which the readings below replace.
+  const toast = page.locator('.cinder-toast');
   const read = await toast.evaluate((element) => {
     const message = element.querySelector<HTMLElement>('.cinder-toast__message')!;
     const action = element.querySelector<HTMLElement>('.cinder-toast__action')!;
