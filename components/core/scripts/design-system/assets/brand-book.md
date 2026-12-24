@@ -12,7 +12,7 @@ Cinder is the Svelte 5 component library behind Corvidae's applications, Interbo
 - Write labels, headings and section titles in sentence case ("Recent runs", not "RECENT RUNS" or "Recent Runs"). Cinder never sets section labels in uppercase with letter spacing.
 - A button names exactly what it does ("Save changes", "Delete chat"). A loading button keeps its label, or changes it to the present participle ("Creating…").
 - Explain an unavailable action instead of hiding it: `AccessGate` names the missing scope, and a stale region names its reason.
-- Never separate pieces of copy with a middle dot (U+00B7). Use a comma for one short phrase ("Waiting on you, Chat, 4 min ago"), separate elements, a line break, or a `DescriptionList` for label and value metadata. A repository guard fails the build on a middle dot.
+- Never separate pieces of copy with a middle dot (U+00B7) or a comma. Make each piece its own element, told apart by a space and a step in weight or colour, or use a line break, or a `DescriptionList` for label and value metadata. Commas inside an ordinary sentence are fine. A repository guard fails the build on a middle dot; it does not check for commas.
 - No emoji in interface copy. Icons are decorative unless the label says otherwise.
 
 ## Composition
@@ -78,9 +78,9 @@ These rules are binding. Most of what makes a page read as enterprise software i
 - **Assume most records have no image.** Lists are text first. A photo, when a record has one, sits at the end of the row (`GroupedListItem`'s trailing photo), and a record without one shows nothing in its place.
   - Do: a text row, with an optional photo at its end.
   - Don't: reserve a leading column of grey placeholder squares for images most rows do not have.
-- **Never use a middle dot as a separator.** See Content above; the repository guard fails the build on one.
-  - Do: a comma, separate elements, a line break or a `DescriptionList`.
-  - Don't: "Waiting on you" then a dot, then "Chat", then a dot, then "4 min ago".
+- **Never use a middle dot or a comma as a separator.** See Content above; the repository guard fails the build on a middle dot.
+  - Do: separate elements, a line break or a `DescriptionList`.
+  - Don't: "Waiting on you, Chat, 4 min ago", or the same three pieces with dots between them.
 - **Prototype text entry uses `MarkdownEditor`.** Capture fields, notes, descriptions, comments and prompts use `MarkdownEditor` from `@lostgradient/editor`, in the bundle as `Cinder.MarkdownEditor`.
   - Do: `Cinder.MarkdownEditor` for a note field.
   - Don't: draw a plain textarea or a look-alike editor.
