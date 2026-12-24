@@ -83,7 +83,8 @@ window.hydrateFixture = (props) => { hydrate(Fixture, { target: document.querySe
     target: 'browser',
     conditions: ['svelte', 'browser'],
     plugins: [sveltePlugin({ generate: 'client', development: false })],
-    naming: { entry: '[name].js', asset: '[name]-[hash].[ext]' },
+    // Component stylesheets come out beside the script, under the same name.
+    naming: { entry: '[name].[ext]', asset: '[name]-[hash].[ext]' },
   });
   for (const result of [scripts, styles, client]) {
     if (!result.success) throw new AggregateError(result.logs, 'A bundle did not build.');
