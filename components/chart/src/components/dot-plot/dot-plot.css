@@ -127,8 +127,15 @@
     overflow-x: auto;
   }
 
+  /* As wide as its columns need: every one is at least 3rem and the longest word of any name. */
   .cinder-dot-plot__content {
-    min-inline-size: calc(var(--_cinder-dot-plot-categories) * 3rem);
+    min-inline-size: max-content;
+  }
+
+  /* Neither the drawing nor the title widens the columns. */
+  .cinder-dot-plot__plot,
+  .cinder-dot-plot__axis-title--x {
+    contain: inline-size;
   }
 
   .cinder-dot-plot__plot {
@@ -146,17 +153,32 @@
 
   .cinder-dot-plot__categories {
     display: grid;
-    grid-template-columns: repeat(var(--_cinder-dot-plot-categories), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--_cinder-dot-plot-categories), minmax(3rem, 1fr));
     color: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
     text-align: center;
   }
 
-  .cinder-dot-plot__category {
+  .cinder-dot-plot__category-cell {
     min-inline-size: 0;
     padding-inline: var(--cinder-space-1);
+  }
+
+  /* A word longer than this breaks instead of stretching every column to hold it. */
+  .cinder-dot-plot__category-cell::before {
+    content: attr(data-cinder-name);
+    display: block;
+    block-size: 0;
+    inline-size: min-content;
+    max-inline-size: 8rem;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .cinder-dot-plot__category {
+    display: block;
+    contain: inline-size;
     overflow-wrap: anywhere;
-    hyphens: auto;
   }
 
   .cinder-dot-plot__grid-line {
@@ -166,7 +188,6 @@
 
   .cinder-dot-plot__link {
     stroke-width: 1.5;
-    opacity: 0.55;
   }
 
   .cinder-dot-plot__interval,
@@ -180,7 +201,15 @@
     stroke-width: 2;
   }
 
+  /* A ring of the surface keeps dots that overlap from reading as one shape. */
+  .cinder-dot-plot__dot,
+  .cinder-dot-plot__marker {
+    stroke: var(--cinder-surface-canvas);
+    stroke-width: 1;
+  }
+
   .cinder-dot-plot__dot[data-cinder-active],
+  .cinder-dot-plot__marker[data-cinder-active],
   .cinder-dot-plot__point[data-cinder-active] {
     stroke: var(--_cinder-chart-foreground, currentColor);
     stroke-width: 2;
@@ -204,6 +233,7 @@
   /* Series colors give way to the system's text color; series keep their side-by-side order. */
   @media (forced-colors: active) {
     .cinder-dot-plot__dot,
+    .cinder-dot-plot__marker,
     .cinder-dot-plot__point {
       fill: CanvasText;
     }
@@ -214,11 +244,14 @@
       stroke: CanvasText;
     }
 
+    .cinder-dot-plot__dot,
+    .cinder-dot-plot__marker,
     .cinder-dot-plot__point {
       stroke: Canvas;
     }
 
     .cinder-dot-plot__dot[data-cinder-active],
+    .cinder-dot-plot__marker[data-cinder-active],
     .cinder-dot-plot__point[data-cinder-active],
     .cinder-dot-plot__focus-target:focus-visible {
       stroke: Highlight;

@@ -10,16 +10,24 @@
     dataTableClass,
     legendVisible,
   } from '../../_internal/chart/chart-model-utilities.ts';
-  import { createDotPlotModel, DOT_DIAMETER } from '../../_internal/chart/dot-plot-model.ts';
+  import {
+    createDotPlotModel,
+    DOT_DIAMETER,
+    MARKER_WIDTH,
+  } from '../../_internal/chart/dot-plot-model.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
+  import { scrollEdgeFade } from '@lostgradient/foundation/utilities/attachments.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { DotPlotProps } from './dot-plot.types.ts';
+  import '@lostgradient/foundation/components/_scroll-edge-fade.css';
   import './dot-plot.css';
 
   /** Half the length of an interval's end cap, in pixels. */
   const CAP = 5;
+  /** How far a limit marker reaches into the plot from the edge its point touches. */
+  const MARKER_DEPTH = 8;
 
   let {
     label,
@@ -172,6 +180,8 @@
       <div
         class="cinder-dot-plot__scroller"
         role="group"
+        dir="ltr"
+        {@attach scrollEdgeFade('inline')}
         aria-label={`${label} plot`}
         tabindex={keyboardEnabled ? undefined : 0}
       >
@@ -257,6 +267,22 @@
                     r={DOT_DIAMETER / 2}
                   />
                 {/each}
+                {#each model.markers as marker (marker.id)}
+                  <!-- A nested viewport puts a shape of pixel size at a percentage. -->
+                  <svg x={`${marker.x}%`} y={`${marker.y}%`} overflow="visible">
+                    <path
+                      class="cinder-dot-plot__marker"
+                      data-cinder-series={marker.seriesId}
+                      data-cinder-category={marker.category}
+                      data-cinder-edge={marker.edge}
+                      data-cinder-active={interaction.activeTarget?.id === marker.id
+                        ? ''
+                        : undefined}
+                      fill={marker.color}
+                      d={`M0 0 L${MARKER_WIDTH / 2} ${marker.edge === 'above' ? MARKER_DEPTH : -MARKER_DEPTH} H${-MARKER_WIDTH / 2} Z`}
+                    />
+                  </svg>
+                {/each}
               </g>
               <rect
                 class="cinder-dot-plot__hit-surface"
@@ -300,7 +326,10 @@
           </div>
           <div class="cinder-dot-plot__categories">
             {#each categories as category (category)}
-              <span class="cinder-dot-plot__category" dir="auto">{category}</span>
+              <!-- The cell draws the name unseen at its longest word, which sizes every column. -->
+              <span class="cinder-dot-plot__category-cell" data-cinder-name={category}>
+                <span class="cinder-dot-plot__category" dir="auto">{category}</span>
+              </span>
             {/each}
           </div>
           {#if xAxis?.label}

@@ -4,6 +4,7 @@ import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { setupHappyDom } from '@lostgradient/testing';
 
 import type { DotPlotSeries } from '../chart.types.ts';
+import type { DotPlotProps } from './dot-plot.types.ts';
 
 setupHappyDom();
 
@@ -92,6 +93,17 @@ describe('DotPlot marks', () => {
     const { container } = render(DotPlot, base);
     // Pair "a" has two observations, pair "b" one.
     expect(links(container)).toHaveLength(1);
+    const [link] = links(container);
+    const [before, after] = ['Before', 'After'].map((category) =>
+      dots(container).find((dot) => dot.getAttribute('data-cinder-category') === category)!,
+    );
+    for (const [end, dot] of [
+      ['1', before!],
+      ['2', after!],
+    ] as const) {
+      expect(percent(link!, `x${end}`)).toBeCloseTo(percent(dot, 'cx'), 8);
+      expect(percent(link!, `y${end}`)).toBeCloseTo(percent(dot, 'cy'), 8);
+    }
   });
 
   test('joins a chain once per neighboring step and skips a gap', () => {
@@ -190,21 +202,63 @@ describe('DotPlot errors', () => {
   });
 
   test('refuses limits on the category axis', () => {
-    expect(() => render(DotPlot, { ...base, xAxis: { maximum: 2 } })).toThrow(
+    // A caller without types can still pass them.
+    expect(() => render(DotPlot, { ...base, xAxis: { maximum: 2 } as { label?: string } })).toThrow(
       'rule=axis-range-on-category-axis',
     );
   });
 });
 
 describe('DotPlot axis limits', () => {
-  test('leaves out a dot beyond a limit, cuts its line and keeps its row', () => {
-    const { container } = render(DotPlot, { ...base, yAxis: { minimum: 0, maximum: 25 } });
-    // 30 and 50 are above the axis.
-    expect(dots(container)).toHaveLength(2);
-    expect(rows(container)).toHaveLength(4);
-    expect(targets(container)).toHaveLength(2);
+  const markers = (container: HTMLElement, edge: string) =>
+    all(container, `.cinder-dot-plot__marker[data-cinder-edge="${edge}"]`).map(
+      (marker) => marker.parentElement!,
+    );
+
+  test('marks a dot beyond a limit at that edge, with its real value, and cuts its line', () => {
+    const { container } = render(DotPlot, { ...base, yAxis: { minimum: 15, maximum: 25 } });
+    // 30 and 50 are above the axis, 10 is below it.
+    expect(dots(container)).toHaveLength(1);
+    expect(markers(container, 'above').map((marker) => percent(marker, 'y'))).toEqual([0, 0]);
+    expect(markers(container, 'below').map((marker) => percent(marker, 'y'))).toEqual([100]);
+    expect(names(container)).toContain('Response time, After, 50, above the axis');
+    expect(names(container)).toContain('Response time, Before, 10, below the axis');
+    expect(targets(container)).toHaveLength(rows(container).length);
+    expect(rows(container)).toContainEqual(['After', 'Response time', '50']);
     const [link] = links(container);
     expect(percent(link!, 'y2')).toBeCloseTo(0, 5);
+  });
+
+  test('keeps two values beyond one limit in one category apart', () => {
+    const { container } = render(DotPlot, {
+      ...base,
+      yAxis: { maximum: 8 },
+      series: [
+        {
+          id: 'a',
+          label: 'A',
+          observations: [31, 38].map((value) => ({ category: 'After', value })),
+        },
+      ],
+    });
+    const places = markers(container, 'above').map((marker) => percent(marker, 'x'));
+    expect(new Set(places).size).toBe(2);
+  });
+
+  test.each([
+    ['cut by the limit', { value: 10, low: 5, high: 12 }, 1],
+    ['wholly beyond it', { value: 20, low: 18, high: 22 }, 0],
+  ])('keeps an estimate %s readable and focusable', (_, estimate, intervals) => {
+    const { container } = render(DotPlot, {
+      ...base,
+      yAxis: { minimum: 0, maximum: 8 },
+      series: [{ id: 'a', label: 'A', estimates: [{ category: 'After', ...estimate }] }],
+    });
+    expect(all(container, '.cinder-dot-plot__interval')).toHaveLength(intervals);
+    expect(markers(container, 'above')).toHaveLength(1);
+    expect(names(container)).toEqual([
+      `A, After, ${estimate.value} (low ${estimate.low}, high ${estimate.high}), above the axis`,
+    ]);
   });
 
   test('cuts an interval at the limit without a cap', () => {
@@ -340,3 +394,12 @@ describe('DotPlot states', () => {
     ).toBe('3');
   });
 });
+
+// The category axis has no ticks to format or turn, so its type takes a title alone.
+const refused: Array<DotPlotProps['xAxis']> = [
+  // @ts-expect-error -- `format` would be ignored.
+  { format: String },
+  // @ts-expect-error -- `tickLabelRotation` would be ignored.
+  { tickLabelRotation: 45 },
+];
+void refused;

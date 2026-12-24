@@ -10,7 +10,9 @@ import type {
 } from '../chart.types.ts';
 
 /** The properties of `DotPlot`. */
-export type DotPlotProps = Omit<ChartSharedProps<DotPlotSeries>, 'mark'> & {
+export type DotPlotProps = Omit<ChartSharedProps<DotPlotSeries>, 'mark' | 'xAxis'> & {
+  /** The title under the categories. */
+  xAxis?: DotPlotAxisSchemaConfiguration;
   /** The categories along the x-axis, in drawing order. Each must be unique. */
   categories: string[];
   /** The series. Several series in one category sit side by side. */

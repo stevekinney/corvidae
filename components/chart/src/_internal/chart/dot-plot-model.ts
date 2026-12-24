@@ -22,6 +22,8 @@ import { createBandScale, createLinearScale } from './chart-scale.ts';
 
 /** A dot's diameter in pixels; tied dots sit at most this far plus one apart. */
 export const DOT_DIAMETER = 8;
+/** The width of the triangle that stands at a limit for a value beyond it, in pixels. */
+export const MARKER_WIDTH = 10;
 /** The share of a category's width its series take, leaving a gap between categories. */
 const CATEGORY_FILL = 0.8;
 
@@ -34,6 +36,9 @@ export type DotPlotMark = {
   x: number;
   y: number;
 };
+
+/** A value beyond an axis limit, drawn at that edge of the plot. */
+export type DotPlotMarker = DotPlotMark & { edge: 'above' | 'below' };
 
 export type DotPlotLink = {
   id: string;
@@ -56,13 +61,14 @@ export type DotPlotInterval = {
   highY: number;
   lowCut: boolean;
   highCut: boolean;
-  /** The point's height, or `null` when the value itself is off the axis. */
+  /** The point's height, or `null` when the value itself is off the axis and has a marker. */
   y: number | null;
 };
 
 export type DotPlotModel = {
   ticks: Array<{ value: number; y: number; label: string }>;
   dots: DotPlotMark[];
+  markers: DotPlotMarker[];
   links: DotPlotLink[];
   intervals: DotPlotInterval[];
   /** Focus targets from the start of the plot; `x` and `y` are percentages of it. */
@@ -148,7 +154,8 @@ function assertValidData(categories: string[], series: DotPlotSeries[]): void {
 type Placed = DotPlotMark & { observation: DotPlotObservation };
 type ValueScale = {
   scale: (value: number) => number;
-  inside: (value: number) => boolean;
+  /** The edge a value is beyond, if it is off the axis. */
+  beyond: (value: number) => 'above' | 'below' | undefined;
   clamp: (value: number) => number;
 };
 
@@ -176,7 +183,7 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
   const [minimum, maximum] = domain;
   const valueScale: ValueScale = {
     scale: createLinearScale(domain, [100, 0]),
-    inside: (value) => value >= minimum && value <= maximum,
+    beyond: (value) => (value > maximum ? 'above' : value < minimum ? 'below' : undefined),
     clamp: (value) => Math.min(maximum, Math.max(minimum, value)),
   };
   const model: DotPlotModel = {
@@ -186,6 +193,7 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
       label: formatNumericValue(value, yAxis, undefined, { index }),
     })),
     dots: [],
+    markers: [],
     links: [],
     intervals: [],
     targets: [],
@@ -202,7 +210,7 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
     0.1,
   );
   const bandWidth = seriesScale.bandwidth();
-  const largestStep = ((DOT_DIAMETER + 1) / Math.max(1, width)) * 100;
+  const largestStep = (size: number): number => ((size + 1) / Math.max(1, width)) * 100;
 
   for (const { item, color } of visible) {
     const observations = item.observations ?? [];
@@ -224,32 +232,38 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
       const dotCenter = bandStart + bandWidth * (shared ? 0.3 : 0.5);
       const spreadWidth = bandWidth * (shared ? 0.5 : 1);
       const here = observations.filter((observation) => observation.category === category);
-      const ties = new Map<number, number>();
-      for (const { value } of here) ties.set(value, (ties.get(value) ?? 0) + 1);
-      const seen = new Map<number, number>();
+      // Values that share a place are spread: equal ones, and all those beyond one limit.
+      const placeOf = (value: number): number | 'above' | 'below' =>
+        valueScale.beyond(value) ?? value;
+      const ties = new Map<number | string, number>();
+      for (const { value } of here) ties.set(placeOf(value), (ties.get(placeOf(value)) ?? 0) + 1);
+      const seen = new Map<number | string, number>();
       here.forEach((observation, position) => {
         const { value } = observation;
-        const count = ties.get(value)!;
-        const order = seen.get(value) ?? 0;
-        seen.set(value, order + 1);
-        const step = Math.min(largestStep, spreadWidth / count);
+        const edge = valueScale.beyond(value);
+        const count = ties.get(placeOf(value))!;
+        const order = seen.get(placeOf(value)) ?? 0;
+        seen.set(placeOf(value), order + 1);
+        const size = edge ? MARKER_WIDTH : DOT_DIAMETER;
+        const step = Math.min(largestStep(size), spreadWidth / count);
         const id = chartResourceId(item.id, category, String(position));
         const x = dotCenter + (order - (count - 1) / 2) * step;
-        const y = valueScale.scale(value);
+        const y = valueScale.scale(valueScale.clamp(value));
         const valueLabel = format(value, position);
         model.rows.push({ id, category, seriesLabel: item.label, valueLabel });
-        placed.push({ id, seriesId: item.id, category, color, x, y, observation });
-        if (!valueScale.inside(value)) return;
-        model.dots.push({ id, seriesId: item.id, category, color, x, y });
-        model.targets.push({
+        placed.push({
           id,
           seriesId: item.id,
-          seriesLabel: item.label,
-          xLabel: category,
-          valueLabel,
-          x,
-          y,
+          category,
           color,
+          x,
+          // A line is cut where it crosses the limit, so it keeps the value's true height.
+          y: valueScale.scale(value),
+          observation,
+        });
+        addMark(model, { id, seriesId: item.id, category, color, x, y }, edge, {
+          seriesLabel: item.label,
+          valueLabel,
         });
       });
       const estimate = estimates.find((entry) => entry.category === category);
@@ -270,9 +284,39 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
   return model;
 }
 
+/** A focus target for a value, drawn as a dot or, beyond a limit, as a marker at that edge. */
+function addTarget(
+  model: DotPlotModel,
+  { id, seriesId, category, color, x, y }: DotPlotMark,
+  edge: DotPlotMarker['edge'] | undefined,
+  { seriesLabel, valueLabel }: { seriesLabel: string; valueLabel: string },
+): void {
+  model.targets.push({
+    id,
+    seriesId,
+    seriesLabel,
+    xLabel: category,
+    valueLabel: edge ? `${valueLabel}, ${edge} the axis` : valueLabel,
+    x,
+    y,
+    color,
+  });
+}
+
+function addMark(
+  model: DotPlotModel,
+  mark: DotPlotMark,
+  edge: DotPlotMarker['edge'] | undefined,
+  words: { seriesLabel: string; valueLabel: string },
+): void {
+  if (edge) model.markers.push({ ...mark, edge });
+  else model.dots.push(mark);
+  addTarget(model, mark, edge, words);
+}
+
 function addEstimate(
   model: DotPlotModel,
-  { scale, inside, clamp }: ValueScale,
+  { scale, beyond, clamp }: ValueScale,
   options: {
     item: DotPlotSeries;
     color: string;
@@ -285,9 +329,12 @@ function addEstimate(
   const { category, value, low, high } = estimate;
   const id = chartResourceId(item.id, category, 'estimate');
   model.rows.push({ id, category, seriesLabel: item.label, valueLabel });
-  // Nothing of an interval wholly beyond one limit is drawn; its table row stays.
-  if (!inside(value) && clamp(low) === clamp(high)) return;
-  const y = inside(value) ? scale(value) : null;
+  const edge = beyond(value);
+  const mark = { id, seriesId: item.id, category, color, x, y: scale(clamp(value)) };
+  if (edge) model.markers.push({ ...mark, edge });
+  addTarget(model, mark, edge, { seriesLabel: item.label, valueLabel });
+  // Nothing of an interval wholly beyond one limit is drawn; its marker stands for it.
+  if (edge && clamp(low) === clamp(high)) return;
   model.intervals.push({
     id,
     seriesId: item.id,
@@ -296,20 +343,9 @@ function addEstimate(
     x,
     lowY: scale(clamp(low)),
     highY: scale(clamp(high)),
-    lowCut: !inside(low),
-    highCut: !inside(high),
-    y,
-  });
-  if (y === null) return;
-  model.targets.push({
-    id,
-    seriesId: item.id,
-    seriesLabel: item.label,
-    xLabel: category,
-    valueLabel,
-    x,
-    y,
-    color,
+    lowCut: beyond(low) !== undefined,
+    highCut: beyond(high) !== undefined,
+    y: edge ? null : mark.y,
   });
 }
 

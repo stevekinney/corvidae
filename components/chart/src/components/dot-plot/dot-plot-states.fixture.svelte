@@ -42,6 +42,35 @@
       observations: long.map((category, index) => ({ category, value: 10 + index * 7 })),
     },
   ];
+  const weeks = Array.from({ length: 14 }, (_, index) => `Week ${index + 1}`);
+  const weekly = [
+    {
+      id: 'runs',
+      label: 'Runs',
+      observations: weeks.map((category, index) => ({ category, value: 3 + ((index * 5) % 7) })),
+    },
+  ];
+  const limited = [
+    {
+      id: 'observed',
+      label: 'Observed',
+      observations: [
+        { category: 'Below', value: 1 },
+        { category: 'Within', value: 14 },
+        { category: 'Above', value: 31 },
+        { category: 'Above', value: 38 },
+      ],
+    },
+    {
+      id: 'estimated',
+      label: 'Estimated',
+      estimates: [
+        { category: 'Below', value: 8, low: 4, high: 14 },
+        { category: 'Within', value: 18, low: 8, high: 24 },
+        { category: 'Above', value: 40, low: 35, high: 45 },
+      ],
+    },
+  ];
 </script>
 
 <div class="dot-plot-states">
@@ -56,6 +85,20 @@
       yAxis={{ label: 'Minutes', maximum: 30 }}
       xAxis={{ label: 'Workstream' }}
     />
+  </div>
+  <div data-testid="limits">
+    <DotPlot
+      label="Beyond the limits"
+      categories={['Below', 'Within', 'Above']}
+      series={limited}
+      yAxis={{ minimum: 10, maximum: 20 }}
+    />
+  </div>
+  <div data-testid="crowded">
+    <DotPlot label="Weekly runs" categories={weeks} series={weekly} />
+  </div>
+  <div data-testid="loading">
+    <DotPlot label="Loading" categories={[]} series={[]} loading />
   </div>
   <div data-testid="empty">
     <DotPlot label="No data" categories={[]} series={[]} />

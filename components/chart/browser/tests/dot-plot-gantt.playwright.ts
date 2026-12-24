@@ -23,6 +23,8 @@ const images = new URL(
 ).pathname;
 
 const VIEWPORTS = [320, 1280] as const;
+// Pictured for review; the states above are checked at the narrowest and a wide width.
+const OTHER_WIDTHS = [375, 768, 1920] as const;
 const THEMES = ['light', 'dark'] as const;
 
 const CHARTS = [
@@ -193,7 +195,8 @@ for (const chart of CHARTS) {
         );
         expect(overflow).toBeLessThanOrEqual(0);
         await capture(page, `${chart.component}-default-${state}`);
-        for (const name of ['long', 'empty']) {
+        const others = chart.component === 'dot-plot' ? ['limits', 'crowded'] : [];
+        for (const name of ['long', 'empty', 'loading', ...others]) {
           await capture(page.getByTestId(name), `${chart.component}-${name}-${state}`);
         }
 
@@ -254,6 +257,151 @@ test('a Gantt bar draws its icon from 20 pixels and never less than 2 pixels', a
   }
   expect(bars.some((bar) => bar.icon)).toBe(true);
   expect(bars.some((bar) => !bar.icon)).toBe(true);
+});
+
+for (const chart of CHARTS) {
+  for (const width of OTHER_WIDTHS) {
+    test(`${chart.component} is readable at ${width}`, async ({ page }) => {
+      await openHydrated(page, chart, width, 'light');
+      await expectReadable(page, chart);
+      if (chart.component === 'gantt-chart') await expectTicksApart(page);
+      else await expectDrawingFillsPlot(page);
+      await capture(page, `${chart.component}-default-${width}-light`);
+    });
+  }
+}
+
+for (const theme of THEMES) {
+  for (const width of VIEWPORTS) {
+    test(`DotPlot series, readouts and markers at ${width}-${theme}`, async ({ page }) => {
+      await openHydrated(page, CHARTS[0], width, theme);
+      const state = `${width}-${theme}`;
+      const limits = page.getByTestId('limits');
+      for (const edge of ['above', 'below']) {
+        await expect(limits.locator(`[data-cinder-edge="${edge}"]`).first()).toBeVisible();
+      }
+      for (const [name, file] of [
+        ['Observed, Above, 38, above the axis', 'marker-above'],
+        ['Observed, Below, 1, below the axis', 'marker-below'],
+        ['Estimated, Within, 18 (low 8, high 24)', 'estimate'],
+      ] as const) {
+        await limits.getByRole('img', { name }).focus();
+        await expect(page.getByRole('tooltip')).toContainText(name.split(', ')[2]!);
+        await capture(page, `dot-plot-${file}-readout-${state}`, { fullPage: false });
+      }
+      await page.locator(':focus').blur();
+      const paired = page.getByTestId('paired');
+      await paired.getByRole('button', { name: 'Render time' }).click();
+      await capture(paired, `dot-plot-hidden-series-${state}`);
+    });
+  }
+}
+
+/** The contrast of each series color, and of the drawn link, against the page's surface. */
+for (const theme of THEMES) {
+  test(`DotPlot pair lines reach 3 to 1 in ${theme}`, async ({ page }) => {
+    await openHydrated(page, CHARTS[0], 320, theme);
+    const link = page.locator('.cinder-dot-plot__link').first();
+    await expect(link).toHaveCSS('opacity', '1');
+    const ratios = await page.evaluate(`(() => {
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const probe = document.body.appendChild(document.createElement('span'));
+      const luminance = (name) => {
+        probe.style.color = 'var(' + name + ')';
+        context.fillStyle = getComputedStyle(probe).color;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const surface = luminance('--cinder-surface-canvas');
+      return Array.from({ length: 8 }, (_, index) => {
+        const color = luminance('--cinder-chart-series-' + (index + 1));
+        return (Math.max(color, surface) + 0.05) / (Math.min(color, surface) + 0.05);
+      });
+    })()`);
+    for (const ratio of ratios as number[]) expect(ratio, String(ratios)).toBeGreaterThanOrEqual(3);
+  });
+}
+
+test('DotPlot keeps words whole at 320, in equal columns, and shows that it scrolls', async ({
+  page,
+}) => {
+  await openHydrated(page, CHARTS[0], 320, 'light');
+  for (const name of ['paired', 'long', 'limits', 'crowded']) {
+    const columns = await page
+      .getByTestId(name)
+      .locator('.cinder-dot-plot__category')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const text = node.firstChild!;
+          // The words of normal length that are drawn on more than one line.
+          const split = [...node.textContent.matchAll(/\S+/g)]
+            .filter(([word]) => word.length <= 20)
+            .filter((match) => {
+              const range = document.createRange();
+              range.setStart(text, match.index);
+              range.setEnd(text, match.index + match[0].length);
+              return range.getClientRects().length > 1;
+            })
+            .map(([word]) => word);
+          return { split, width: node.parentElement!.getBoundingClientRect().width };
+        }),
+      );
+    expect(columns.flatMap((column) => column.split)).toEqual([]);
+    for (const column of columns) expect(column.width).toBeCloseTo(columns[0]!.width, 0);
+  }
+  const scroller = page.getByTestId('crowded').locator('.cinder-dot-plot__scroller');
+  await expect(scroller).toHaveAttribute('data-cinder-overflows-inline-end', '');
+  await expect(scroller).not.toHaveCSS('mask-image', 'none');
+  await scroller.scrollIntoViewIfNeeded();
+  await capture(page, 'dot-plot-crowded-start-320-light', { fullPage: false });
+  await scroller.evaluate((node) => (node.scrollLeft = node.scrollWidth / 2));
+  await expect(scroller).toHaveAttribute('data-cinder-overflows-inline-start', '');
+  await capture(page, 'dot-plot-crowded-scrolled-320-light', { fullPage: false });
+});
+
+for (const width of VIEWPORTS) {
+  test(`a Gantt readout never covers its bar at ${width}`, async ({ page }) => {
+    await openHydrated(page, CHARTS[1], width, 'light');
+    const bars = page.getByTestId('pipeline').locator('.cinder-gantt-chart__bar');
+    for (const bar of await bars.all()) {
+      // At the top of the window there is no room above, so the card opens below.
+      await bar.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+      await bar.focus();
+      const tooltip = page.getByRole('tooltip');
+      await expect(tooltip).toBeVisible();
+      await expect
+        .poll(async () => {
+          const card = (await tooltip.boundingBox())!;
+          const box = (await bar.boundingBox())!;
+          return (
+            card.y >= box.y + box.height ||
+            card.y + card.height <= box.y ||
+            card.x >= box.x + box.width ||
+            card.x + card.width <= box.x
+          );
+        })
+        .toBe(true);
+    }
+  });
+}
+
+test('Gantt draws a grid line only where it labels one, and an empty state like DotPlot', async ({
+  page,
+}) => {
+  await openHydrated(page, CHARTS[1], 320, 'light');
+  const pipeline = page.getByTestId('pipeline');
+  const lines = pipeline.locator('.cinder-gantt-chart__track').first();
+  await expect(lines.locator('.cinder-gantt-chart__grid-line:visible')).toHaveCount(
+    await pipeline.locator('.cinder-gantt-chart__tick:visible').count(),
+  );
+  const color = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).color);
+  const gantt = await color(page.getByTestId('empty').locator('.cinder-chart-state'));
+  await openHydrated(page, CHARTS[0], 320, 'light');
+  expect(await color(page.getByTestId('empty').locator('.cinder-chart-state'))).toBe(gantt);
 });
 
 test('a DotPlot spreads ten equal values to ten places', async ({ page }) => {
