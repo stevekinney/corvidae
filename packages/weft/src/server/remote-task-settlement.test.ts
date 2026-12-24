@@ -322,6 +322,27 @@ async function heard(engine: Engine, workflowId: string) {
   }
 }
 
+describe('a dead letter an operator clears', () => {
+  it('tells the workflow nothing, and leaves it parked', async () => {
+    const host = await createHost(3, 'live');
+    const { worker, task } = await host.claim();
+    const refused = refuseTerminalWrites(host.storage);
+    expect(await worker.answer(task, done)).toBe(200);
+    refused.mockRestore();
+
+    const cleared = await fetch(
+      `${host.base}/api/v1/tasks/diagnostics/dead-letter/${encodeURIComponent(task.operationId)}`,
+      { method: 'DELETE' },
+    );
+
+    expect(cleared.status).toBe(200);
+    expect(await host.record()).toBeNull();
+    const parked = await host.engine.get(host.handle.id);
+    expect(parked?.status).toBe('running');
+    expect(host.told()).toBe(0);
+  });
+});
+
 describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (delivery) => {
   it.each(endings)('$name', async ({ end, hears, attempts }) => {
     const allowed = attempts ?? 3;
