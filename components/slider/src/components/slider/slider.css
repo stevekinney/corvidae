@@ -2,13 +2,13 @@
 @layer cinder.components {
   /* ========================================
  * SLIDER
- * Single-thumb and dual-thumb (range) slider following the WAI-ARIA
- * `role="slider"` pattern. Thumbs are absolutely positioned along the
- * track via the `--_cinder-slider-pos` custom property — a fraction in
- * [0, 1], not a percentage — mapped onto `--_cinder-slider-travel`, an
- * interval inset by half the thumb size on each side so thumb centers
- * never place a border box outside the root's layout bounds (COR-291).
- * Reduced-motion: thumb position transitions are suppressed.
+ * Single-thumb and dual-thumb (range) slider. Each thumb is a native range
+ * input laid along the track. The fill, ticks and halos are placed with the
+ * `--_cinder-slider-pos` custom property — a fraction in [0, 1], not a
+ * percentage — mapped onto `--_cinder-slider-travel`, an interval inset by
+ * half the thumb size on each side so thumb centers never place a border box
+ * outside the root's layout bounds (COR-291).
+ * Reduced-motion: position transitions are suppressed.
  * ======================================== */
 
   .cinder-slider {

@@ -49,6 +49,20 @@
   <Toggle id="alerts" name="alerts" label="Alerts" value="yes" />
   <Toggle id="locked" name="locked" label="Locked" value="yes" checked readonly />
   <Toggle id="off" name="off" label="Off" checked disabled />
+  <Toggle id="waiting" name="waiting" label="Waiting" value="yes" checked pending />
+  <TimeField
+    id="shut"
+    name="shut"
+    label="Shut"
+    value="10:00"
+    timezones={zones}
+    timezone="UTC"
+    disabled
+  />
+  <ColorField id="faded" name="faded" aria-label="Faded" value="#0000ff" disabled />
+  <Slider label="Muted" name="muted" value={10} disabled />
+  <Rating id="closed" name="closed" label="Closed" value={2} disabled />
+  <DurationField id="never" name="never" label="Never" value={60000} disabled />
   <DurationField id="timeout" name="timeout" label="Timeout" value={60000} />
   <button type="submit">Save</button>
 </form>

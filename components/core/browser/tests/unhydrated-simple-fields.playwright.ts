@@ -36,6 +36,7 @@ const UNEDITED: [string, string][] = [
   ['half', '1.5'],
   ['shown', '4'],
   ['locked', 'yes'],
+  ['waiting', 'yes'],
   ['timeout', '1'],
   ['timeout.unit', 'min'],
 ];
@@ -74,23 +75,25 @@ async function submit(page: Page): Promise<[string, string][]> {
   return byName([...new URLSearchParams(request.postData() ?? '')]);
 }
 
+/** The time zone select beside a TimeField's input. */
+const zoneOf = (page: Page, id: string) =>
+  page.locator('.cinder-time-field__controls', { has: page.locator(`#${id}`) }).locator('select');
+
 /** Changes every editable field with the keyboard. */
 async function editByKeyboard(page: Page): Promise<void> {
   await page.locator('#quantity').fill('12');
   await page.locator('#starts').fill('17:45');
-  const startsControls = page.locator('.cinder-time-field__controls', {
-    has: page.locator('#starts'),
-  });
   // A closed select steps with the arrows on the Linux runners this suite runs on.
-  await startsControls.locator('select').press('ArrowDown');
+  await zoneOf(page, 'starts').press('ArrowDown');
   await page.getByRole('textbox', { name: 'Accent' }).fill('#00ff00');
   await page.getByRole('slider', { name: 'Volume' }).press('ArrowRight');
   await page.getByRole('slider', { name: /Price.*minimum/ }).press('ArrowRight');
   await page.locator('input[type="radio"][name="score"]:checked').press('ArrowRight');
   await page.locator('input[type="radio"][name="half"]:checked').press('ArrowRight');
   await page.getByRole('switch', { name: 'Alerts' }).press('Space');
-  await page.locator('#timeout').fill('2');
+  // The unit first: once mounted, a new unit keeps the duration and rewrites the number.
   await page.locator('#timeout-unit').press('ArrowUp');
+  await page.locator('#timeout').fill('2');
 }
 
 const expectedAfterEditing = (): [string, string][] =>
@@ -116,9 +119,11 @@ for (const javaScriptEnabled of [false, true]) {
       expect(await submit(page)).toEqual(expectedAfterEditing());
     });
 
-    test('a locked switch cannot be changed', async ({ page }) => {
+    test('a locked switch and a read-only time zone cannot be changed', async ({ page }) => {
       await expect(page.getByRole('switch', { name: 'Locked' })).toBeDisabled();
+      await expect(page.getByRole('switch', { name: 'Waiting' })).toBeDisabled();
       await expect(page.locator('#opens')).toHaveAttribute('readonly', '');
+      await expect(zoneOf(page, 'opens')).toBeDisabled();
     });
 
     test('a half-step rating offers every half value', async ({ page }) => {
@@ -142,10 +147,13 @@ test.describe('hydrated', () => {
     expect(await submit(page)).toEqual(expectedAfterEditing());
   });
 
-  test('a read-only switch keeps focus and refuses a press', async ({ page }) => {
-    const locked = page.getByRole('switch', { name: 'Locked' });
-    await locked.press('Space');
-    await expect(locked).toBeFocused();
-    await expect(locked).toBeChecked();
+  test('read-only and pending switches keep focus and refuse a press', async ({ page }) => {
+    for (const name of ['Locked', 'Waiting']) {
+      const locked = page.getByRole('switch', { name });
+      await locked.press('Space');
+      await expect(locked).toBeFocused();
+      await expect(locked).toBeChecked();
+    }
+    await expect(zoneOf(page, 'opens')).toBeDisabled();
   });
 });

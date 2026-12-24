@@ -32,6 +32,32 @@ async function requiredBox(locator: Locator, name: string): Promise<Box> {
   return box;
 }
 
+/**
+ * The box of the painted thumb. The range input spans the whole track, and a browser places its
+ * thumb, as tall as the input, over the travel between the two half-thumb margins.
+ */
+async function paintedThumbBox(thumb: Locator, name: string): Promise<Box> {
+  const box = await requiredBox(thumb, name);
+  const share = await thumb.evaluate((element) => {
+    const input = element as HTMLInputElement;
+    const { value, min, max } = input;
+    const fraction = (Number(value) - Number(min)) / (Number(max) - Number(min));
+    return getComputedStyle(input).direction === 'rtl' ? 1 - fraction : fraction;
+  });
+  return {
+    x: box.x + share * (box.width - box.height),
+    y: box.y,
+    width: box.height,
+    height: box.height,
+  };
+}
+
+/** Puts the pointer on the painted thumb, the only part of its input that takes it. */
+async function hoverThumb(page: Page, thumb: Locator): Promise<void> {
+  const box = await paintedThumbBox(thumb, 'slider thumb');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 async function blurToBody(page: Page): Promise<void> {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -86,7 +112,7 @@ test.describe('Slider layout bounds', () => {
 
       for (const thumbName of thumbs) {
         const thumb = page.locator(`${section} [data-cinder-slider-thumb="${thumbName}"]`);
-        const thumbBox = await requiredBox(thumb, `${section} ${thumbName} thumb`);
+        const thumbBox = await paintedThumbBox(thumb, `${section} ${thumbName} thumb`);
 
         expect(
           thumbBox.x,
@@ -111,7 +137,7 @@ test.describe('Slider layout bounds', () => {
     const right = track.x + track.width - 1;
     const middle = track.y + track.height / 2;
 
-    await thumb.hover();
+    await hoverThumb(page, thumb);
     await page.mouse.down();
     await page.keyboard.down('Shift');
     await page.mouse.move(right, middle);
@@ -125,7 +151,7 @@ test.describe('Slider layout bounds', () => {
     await expect(thumb).toHaveValue('40');
     await expect(saved).toHaveText('Value: 40');
 
-    await thumb.hover();
+    await hoverThumb(page, thumb);
     await page.mouse.down();
     await page.mouse.move(right, middle);
     await expect(saved).toHaveText('Value: 40');
@@ -191,7 +217,7 @@ test.describe('Slider layout bounds', () => {
       const root = page.locator(`${section} .cinder-slider`);
       const thumb = page.locator(`${section} input[type="range"]`);
       const rootBox = await requiredBox(root, `${section} root at 200% font`);
-      const thumbBox = await requiredBox(thumb, `${section} thumb at 200% font`);
+      const thumbBox = await paintedThumbBox(thumb, `${section} thumb at 200% font`);
 
       expect(
         thumbBox.x,

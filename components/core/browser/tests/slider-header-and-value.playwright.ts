@@ -125,7 +125,9 @@ test.describe('Slider header and value', () => {
     // same way it reacts to an internal one.
     await page.locator('#compact-single-increment').click();
     await expect(singleValue).toHaveText('8 notes (C4–B4)');
-    await expect(page.locator('#example-mount-compact-single input[type="range"]')).toHaveValue('8');
+    await expect(page.locator('#example-mount-compact-single input[type="range"]')).toHaveValue(
+      '8',
+    );
 
     await page.locator('#compact-range-increment').click();
     await expect(rangeValue).toHaveText('3–20');

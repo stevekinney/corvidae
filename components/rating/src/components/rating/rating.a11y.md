@@ -3,10 +3,10 @@
 ## ARIA Roles and Attributes
 
 - The interactive root is a `role="radiogroup"`. Its accessible name comes from, in order: the `label` prop, a wrapping `<FormField>` label, `aria-labelledby`, then `aria-label`. Development builds warn if none of these are present.
-- Each rating step renders a `<button type="button" role="radio">` and is labelled with a precise text equivalent (`3 stars of 5`, `4.5 stars of 5`). Screen readers can announce each option without depending on the star glyph itself.
-- The currently committed value carries `aria-checked="true"`; every other option carries `aria-checked="false"`. The unrated state (`value === 0`) leaves every option `aria-checked="false"`.
+- Each rating step renders a native `<input type="radio">` and is labelled with a precise text equivalent (`3 stars of 5`, `4.5 stars of 5`). Screen readers can announce each option without depending on the star glyph itself.
+- The committed value is the checked radio. The unrated state (`value === 0`) leaves every radio unchecked.
 - `description` and `error` ids compose into a single `aria-describedby` on the group so supporting text follows focus. `error` also sets `aria-invalid="true"` on the group.
-- `required` is announced via `aria-required="true"` on the group. Because the radios are button-based, native form-submit blocking is intentionally not wired — pair `required` with validation in your form layer and surface failure through the `error` prop.
+- `required` is set on the radios and announced with `aria-required="true"` on the group, so an unrated required rating blocks native form submission.
 
 ## Readonly Display
 
@@ -37,10 +37,10 @@ Pointer hover previews a value visually but never commits it. Pointer-leave clea
 
 ## Disabled State
 
-`disabled` (or a wrapping `<FormField disabled>`) sets `aria-disabled="true"` on the group, disables every option button, dims the group, and prevents hover preview. The hidden form input mirrors the disabled state.
+`disabled` (or a wrapping `<FormField disabled>`) sets `aria-disabled="true"` on the group, disables every radio, dims the group, and prevents hover preview. A disabled rating submits nothing.
 
 ## Color Contrast
 
-The fill color uses `--cinder-status-warning-solid` against the empty `--cinder-border-strong`, giving a clear visual distinction. Critically, the rating is **not communicated by color alone**: each option has a text label (`3 stars of 5`) and `aria-checked` carries the committed state. A user with low color vision can still tell the rating from screen-reader output or from the readonly text equivalent.
+The fill color uses `--cinder-status-warning-solid` against the empty `--cinder-border-strong`, giving a clear visual distinction. Critically, the rating is **not communicated by color alone**: each option has a text label (`3 stars of 5`) and the checked radio carries the committed state. A user with low color vision can still tell the rating from screen-reader output or from the readonly text equivalent.
 
 In Windows High Contrast Mode (`forced-colors: active`) the fill switches to the system `Highlight` color so the rating remains visible.

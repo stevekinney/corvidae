@@ -379,6 +379,16 @@ describe('Slider (single)', () => {
     expect(thumb.value).toBe('42');
   });
 
+  test('the submitting thumb reflects the current value after keyboard movement', async () => {
+    const { container } = render(Slider, {
+      props: { label: 'Volume', value: 20, name: 'volume', step: 5 },
+    });
+    const thumb = getThumbs(container)[0] as HTMLInputElement;
+    await fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+    expect(thumb.name).toBe('volume');
+    expect(thumb.value).toBe('25');
+  });
+
   test('canceled form reset leaves the current slider value unchanged', async () => {
     const form = document.createElement('form');
     document.body.append(form);
@@ -399,6 +409,7 @@ describe('Slider (single)', () => {
     await tick();
 
     expect((thumb as HTMLInputElement).value).toBe(valueBeforeReset);
+    expect((thumb as HTMLInputElement).name).toBe('volume');
   });
 
   test('disabled slider still resets with its form', async () => {
@@ -416,6 +427,7 @@ describe('Slider (single)', () => {
     await tick();
 
     expect((thumb as HTMLInputElement).value).toBe('20');
+    expect((thumb as HTMLInputElement).name).toBe('volume');
   });
 
   test('PageDown clamps to min when it would overshoot', async () => {
