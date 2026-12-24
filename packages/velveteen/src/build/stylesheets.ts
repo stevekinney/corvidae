@@ -1,7 +1,12 @@
 import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { BrowserNode, ProductionGraphOptions } from "./manifest-types.ts";
+import type {
+  BrowserNode,
+  ProductionGraphOptions,
+  ProductionManifest,
+} from "./manifest-types.ts";
 import { publicAssetUrl } from "./paths.ts";
+import { rootErrorNode } from "../data/errors.ts";
 
 /** Only explicitly declared, unconditional global styles can move ahead of route CSS. */
 export async function buildSharedStylesheets(
@@ -66,6 +71,7 @@ export async function buildSharedStylesheets(
 }
 
 type SharedStylesheets = Awaited<ReturnType<typeof buildSharedStylesheets>>;
+type ComponentRole = "layout" | "page" | "error";
 
 export function entryStylesheets(
   metadata: Bun.BuildMetafile,
@@ -91,28 +97,52 @@ export function entryStylesheets(
   return output.bytes ? [shared.url, url] : [shared.url];
 }
 
+/** What a document or navigation links: each route's page, and every error page it can render. */
 export function routeStylesheets(
   options: ProductionGraphOptions,
   nodes: Record<string, BrowserNode>,
   shared: SharedStylesheets,
-) {
-  return Object.fromEntries(
-    options.manifest.routes.map((route) => {
-      // The hot-updating browser bundle owns its styles. Built ones would outlive an edit.
-      if (options.hotUpdates) return [route.id, { stylesheets: [] }];
-      const styles = new Set([
-        ...route.layouts.flatMap((index) =>
-          index === null
-            ? []
-            : (nodes[String(index)]?.layout?.stylesheets ?? []),
-        ),
-        ...(route.leaf === undefined
-          ? []
-          : (nodes[String(route.leaf)]?.page?.stylesheets ?? [])),
-      ]);
-      // A page can be the first consumer beneath a layout with its own local rules.
-      const first = shared && styles.delete(shared.url) ? [shared.url] : [];
-      return [route.id, { stylesheets: [...first, ...styles] }];
-    }),
-  );
+): Pick<ProductionManifest, "routes" | "unmatchedStylesheets"> {
+  // The hot-updating browser bundle owns its styles. Built ones would outlive an edit.
+  if (options.hotUpdates)
+    return {
+      routes: Object.fromEntries(
+        options.manifest.routes.map((route) => [route.id, { stylesheets: [] }]),
+      ),
+    };
+  const sheets = (index: number | null | undefined, role: ComponentRole) =>
+    index === null || index === undefined
+      ? []
+      : (nodes[String(index)]?.[role]?.stylesheets ?? []);
+  // A later component can be the first to use the shared sheet, which still applies first.
+  const ordered = (urls: string[]) => {
+    const styles = new Set(urls);
+    const first = shared && styles.delete(shared.url) ? [shared.url] : [];
+    return [...first, ...styles];
+  };
+  const layouts = (indexes: Array<number | null>) =>
+    indexes.flatMap((index) => sheets(index, "layout"));
+  return {
+    routes: Object.fromEntries(
+      options.manifest.routes.map((route) => [
+        route.id,
+        {
+          stylesheets: ordered([
+            ...layouts(route.layouts),
+            ...sheets(route.leaf, "page"),
+          ]),
+          // An error component renders inside the layouts down to its own level, without the page.
+          errorStylesheets: route.errors.map((index, position) =>
+            index === null
+              ? null
+              : ordered([
+                  ...layouts(route.layouts.slice(0, position + 1)),
+                  ...sheets(index, "error"),
+                ]),
+          ),
+        },
+      ]),
+    ),
+    unmatchedStylesheets: sheets(rootErrorNode(options.manifest), "error"),
+  };
 }
