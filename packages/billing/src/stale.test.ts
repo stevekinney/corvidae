@@ -210,6 +210,17 @@ describe('a caller that sets `before` ahead of its loop', () => {
     });
   });
 
+  test('takes `before` from a clock that reads fractions of a millisecond', async () => {
+    const shop = await buyers('ada');
+    const now = () => shop.clock.now() + 0.7;
+    const { billing } = shop.connect({ now });
+    expect(await billing.refreshStale({ limit: 10, before: now() })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: false,
+    });
+  });
+
   test('takes a fraction of a millisecond as it reads', async () => {
     const shop = await buyers('ada', 'bob');
     const { attemptedAt } = await shop.record('ada');

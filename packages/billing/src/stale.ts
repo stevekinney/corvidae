@@ -134,11 +134,12 @@ export async function refreshStale(
   const { now, report, store } = context;
   const { keys, storage } = store;
   const began = now();
-  if (before !== undefined && (!isTime(before) || before > began)) {
+  // `now` is read in whole milliseconds, so `before` is compared to it in them too.
+  if (before !== undefined && (!isTime(before) || Math.floor(before) > began)) {
     throw new BillingError('invalid-input', 'before is a time in milliseconds, no later than now.');
   }
-  // Whole and not negative, because keys compare as text.
-  const cutoff = Math.max(0, Math.ceil(before ?? began));
+  // Whole and not negative, because keys compare as text. A key this call writes is never due.
+  const cutoff = Math.max(0, Math.min(Math.ceil(before ?? began), began));
   const due = { lt: keys.attemptsBefore(cutoff) };
 
   let unmoved = false;
