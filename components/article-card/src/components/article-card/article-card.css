@@ -5,6 +5,8 @@
      the title's anchor stretches over the whole card: one tab stop, named by the title. */
   .cinder-article-card {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     position: relative;
     box-sizing: border-box;
     min-inline-size: 0;
@@ -26,13 +28,18 @@
     block-size: 100%;
   }
 
+  /* The corners the card's clip rounds, inside its border. The picture takes them too, or the
+     hairline Image draws over it is cut away at each one (COR-3527). */
   .cinder-article-card__media {
     position: relative;
     overflow: hidden;
+    border-top-left-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    border-top-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
   }
 
   .cinder-article-card__media :where(.cinder-image) {
     inline-size: 100%;
+    border-radius: inherit;
   }
 
   /* In the dark scheme a scrim dims the picture, so a pale cover never glares against a dark card.
@@ -307,6 +314,19 @@
     .cinder-article-card[data-cinder-layout='horizontal'][data-cinder-media]
       .cinder-article-card__media {
       min-block-size: 10rem;
+      /* Beside the text, the picture meets the card's start corners instead of its top ones. */
+      border-top-right-radius: 0;
+      border-bottom-left-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    }
+
+    .cinder-article-card[data-cinder-layout='horizontal'][data-cinder-media]
+      .cinder-article-card__media:is([dir='rtl'], [dir='rtl'] *):where(
+        :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      border-top-left-radius: 0;
+      border-top-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-left-radius: 0;
     }
 
     .cinder-article-card[data-cinder-layout='horizontal'][data-cinder-media]
@@ -323,6 +343,18 @@
     .cinder-article-card[data-cinder-layout='featured'][data-cinder-media]
       .cinder-article-card__media {
       min-block-size: 16rem;
+      border-top-right-radius: 0;
+      border-bottom-left-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+    }
+
+    .cinder-article-card[data-cinder-layout='featured'][data-cinder-media]
+      .cinder-article-card__media:is([dir='rtl'], [dir='rtl'] *):where(
+        :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      border-top-left-radius: 0;
+      border-top-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-right-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+      border-bottom-left-radius: 0;
     }
 
     .cinder-article-card[data-cinder-layout='featured'][data-cinder-media]

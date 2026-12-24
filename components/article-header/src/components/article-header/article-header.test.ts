@@ -314,3 +314,10 @@ describe('ArticleHeader title wrapping', () => {
     );
   });
 });
+
+describe('ArticleHeader font family', () => {
+  test('no font-family uses the heading weight token', async () => {
+    const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
+    expect(css).not.toMatch(/font-family:[^;]*--cinder-font-heading/);
+  });
+});

@@ -23,6 +23,7 @@ Every modern feature Cinder uses falls into exactly one tier. The tier decides w
 | Viewport queries / `matchMedia` | 1 (scoped) | Reserved for **viewport-owned** behavior only (app shells, drawers, modality switches). Using a viewport breakpoint for what is really a container constraint is a policy violation — the audit reports these. | `RESPONSIVE-POLICY.md` |
 | `<dialog>` + `showModal()` | 1 | The modal baseline. Native top-layer and `inert` behavior, no manual app-wide inerting. | `OVERLAY-POLICY.md` |
 | `inert` | 1 | Use directly for scoped inerting. | `OVERLAY-POLICY.md` |
+| `<details>` + `<summary>` | 1 | Use directly for a disclosure that must work in server HTML before, or without, hydration. | — |
 | `@starting-style` | 1 | Use directly for enter transitions; pair with a reduced-motion path. | — |
 | `text-wrap` (`balance`/`pretty`) | 1 | Use directly — purely presentational, degrades to normal wrapping. | — |
 | `accent-color` | 1 (scoped) | Keep for native controls that retain native painting. Custom-painted controls (Checkbox, RadioGroup, Toggle) intentionally opt out. | `NATIVE-FORM-POLICY.md` |

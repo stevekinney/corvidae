@@ -43,6 +43,7 @@ import type { Models } from '../models/create-models';
 import type { BureauNotifications } from '../notifications/notification-types';
 import type { ScorerSampler } from '../scorers';
 import type { WebhookNotifier } from '../webhook-notifier';
+import type { WorkflowRevisionSteps } from '../workflow-review-waits';
 import type { BureauHooks } from '../hooks/create-hooks';
 import type { BureauEventFormatter } from '../bureau-event-formatting';
 import type { BureauPlugins } from '../plugins/plugin-types';
@@ -370,6 +371,16 @@ export interface BureauInternals {
    * it as a non-quiescent row.
    */
   abortingTasks(): readonly AbortingRun[];
+
+  /**
+   * The steps as written, titles included, of the workflow revision `workflowVersion` of the engine
+   * type `type`, which name the step a failed instance stopped at. `undefined` when no workflow file
+   * or saved version is that revision.
+   */
+  workflowRevisionSteps(
+    type: string,
+    workflowVersion: string,
+  ): Promise<WorkflowRevisionSteps | undefined>;
 
   /**
    * COR-1490 — resolves once the session has recorded the end of the run `runId`, however long

@@ -13,7 +13,6 @@ import type {
   SharedDryRunEffectsTarget_b07628bd,
   SharedErrorCodeErrorKindStep_57f4672e,
   SharedFireIdKindManual_6d6cbe8c,
-  SharedIndexLabel_b9e5acc3,
   SharedKindParentRunId_e530a998,
   SharedKindPluginWorkflowId_b0296d57,
   SharedKindPrincipalSurface_7ee42644,
@@ -56,7 +55,11 @@ export type TasksOperationTypes = {
       readonly nextCommands: ReadonlyArray<string>;
       readonly refusal?: 'plan-not-for-this-run';
       readonly remediation: string;
-      readonly step: SharedIndexLabel_b9e5acc3 | null;
+      readonly step: {
+        readonly index: number;
+        readonly label: string;
+        readonly name: string | null;
+      } | null;
       readonly summary: string;
       readonly tries: number | null;
       readonly verdicts: ReadonlyArray<{

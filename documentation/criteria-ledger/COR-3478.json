@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3478",
+  "branch": "steve/cinder-small-fixes",
+  "checkedAt": "74ae9b29c87c8bf47d4c2aa87c96aa97d615a52d",
+  "briefVersion": "c252b6aecfb1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "table-of-contents.ssr.integration.test.ts and change-callbacks.test.ts, exit 0."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-table-of-contents.playwright.ts passed on a Sprite, JavaScript off and on. The summary chevron case passed, and failed with the earlier stylesheet."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec passed."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "table-of-contents-collapsible.test.ts (happy-dom, fake observer), exit 0."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "SSR test compares byte for byte with the HTML main renders, exit 0."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "README, Prerendered pages."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "With the list shown by a script, all 4 cases failed in both JavaScript modes: link.click timed out on the closed list, and toBeHidden received visible on the open one."
+    }
+  ]
+}

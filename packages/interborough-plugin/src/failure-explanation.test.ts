@@ -12,7 +12,7 @@ import {
 const explanation: Explanation = {
   summary: 'The step "charge-card" failed because the code it ran raised an error.',
   cause: { category: 'application', code: 'CARD_DECLINED', kind: 'tool' },
-  step: { index: 1, label: 'charge-card' },
+  step: { index: 1, label: 'agent', name: 'Charge the card' },
   tries: 3,
   verdicts: [
     { name: 'sentinel-card', kind: 'tripwire', outcome: 'tripwire', step: 1 },
@@ -23,12 +23,11 @@ const explanation: Explanation = {
 };
 
 describe('the words of a run’s explanation (COR-2543)', () => {
-  it('names each part, with the Bureau’s sentence first and the step by its label alone', () => {
+  it('names each part, with the Bureau’s sentence first and the step by the Bureau’s name for it', () => {
     expect(buildExplanationModel(explanation)).toEqual({
       summary: explanation.summary,
-      category: 'application',
-      causeDetail: 'code CARD_DECLINED',
-      step: 'charge-card',
+      code: 'CARD_DECLINED',
+      step: 'Charge the card',
       tries: '3',
       verdicts: ['sentinel-card stopped the run', 'pii redacted the step'],
       remediation: explanation.remediation,
@@ -40,13 +39,32 @@ describe('the words of a run’s explanation (COR-2543)', () => {
       buildExplanationModel({
         ...explanation,
         cause: { category: 'application', code, kind: 'tool' },
-      }).causeDetail;
-    expect(detail('UNKNOWN')).toBe('');
-    expect(detail(null)).toBe('');
-    expect(detail('ECONNRESET')).toBe('code ECONNRESET');
+      }).code;
+    expect(detail('UNKNOWN')).toBeNull();
+    expect(detail(null)).toBeNull();
+    expect(detail('ECONNRESET')).toBe('ECONNRESET');
   });
 
-  it('leaves out what is not stored, and says a failure nothing classifies is uncategorized', () => {
+  it('never shows the engine’s label for a step the Bureau has no name for, or an answer kept from before it gave one', () => {
+    for (const step of [
+      { index: 1, label: 'agent' },
+      { index: 1, label: 'agent', name: null },
+    ]) {
+      expect(buildExplanationModel({ ...explanation, step }).step).toBeNull();
+    }
+  });
+
+  it('words every category as a kind of failure, never as the raw value', () => {
+    const raw = ['application', 'timeout', 'cancellation', 'resource', 'system'];
+    const labels = raw.map((category) => failureCategoryLabel(category));
+    expect(new Set([...labels, 'Unknown']).size).toBe(6);
+    for (const [index, label] of labels.entries()) expect(label).not.toBe(raw[index]!);
+    expect(failureCategoryLabel('constructor')).toBe('Unknown');
+    expect(failureCategoryLabel(null)).toBe('Unknown');
+    expect(failureCategoryLabel(undefined)).toBe('');
+  });
+
+  it('leaves out what is not stored', () => {
     const model = buildExplanationModel({
       ...explanation,
       cause: { category: null, code: null, kind: null },
@@ -54,9 +72,7 @@ describe('the words of a run’s explanation (COR-2543)', () => {
       tries: null,
       verdicts: [],
     });
-    expect(model).toMatchObject({ category: null, step: null, tries: null, verdicts: [] });
-    expect(failureCategoryLabel(model.category)).toBe('uncategorized');
-    expect(failureCategoryLabel(undefined)).toBe('');
+    expect(model).toMatchObject({ code: null, step: null, tries: null, verdicts: [] });
   });
 
   it('words every guardrail outcome the Bureau answers, with no step number', () => {

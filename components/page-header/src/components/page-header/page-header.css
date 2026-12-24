@@ -8,6 +8,8 @@
     /* The heading answers to the room it has, not the viewport's, so the title of a header in a
        narrow pane truncates sooner. */
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-page-header;
     min-width: 0;
   }

@@ -117,6 +117,26 @@ describe('BureauEventSource.recent', () => {
     expect(cursors(source?.recent() ?? [])).toEqual(['b:1']);
   });
 
+  test('a reload is a gap: the window empties, the views resync and the cursor moves', async () => {
+    install();
+    const frames = connect();
+    await waitUntil(() => hub.opened('bureau') === 1);
+    hub.write(
+      'bureau',
+      envelopeChunk({ kind: 'run.settled', cursor: 'a:1' }),
+      REPLAY_COMPLETE_CHUNK,
+    );
+    await waitUntil(() => frames.length === 1);
+    hub.write('bureau', 'id: b:9\nevent: backchannel:reload\ndata: {"cursor":"b:9"}\n\n');
+    await waitUntil(() => frames.length === 2);
+
+    expect(frames.map((frame) => frame.kind)).toEqual([BUREAU_RESYNC_KIND, BUREAU_RESYNC_KIND]);
+    expect(source?.recent()).toEqual([]);
+    hub.end('bureau');
+    await waitUntil(() => hub.requests.bureau.length === 2);
+    expect(hub.requests.bureau[1]?.lastEventId).toBe('b:9');
+  });
+
   test('holds no more than one format batch, dropping the oldest', async () => {
     install();
     const frames = connect();

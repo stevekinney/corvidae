@@ -449,9 +449,9 @@ describe('CLI run control', () => {
   test('COR-2533: explains either kind of run by its identifier, with no kind', async () => {
     const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
     const explanation = {
-      summary: 'The step "model" failed because the code it ran raised an error.',
+      summary: 'The step “Collect merged changes” failed because GitHub returned HTTP 503.',
       cause: { category: 'application', code: 'UNKNOWN', kind: 'generate' },
-      step: { index: 0, label: 'model' },
+      step: { index: 1, label: 'agent', name: 'Collect merged changes' },
       tries: null,
       verdicts: [{ name: 'sentinel', kind: 'tripwire', outcome: 'tripwire', step: 0 }],
       remediation: 'Read the run’s failure message.',
@@ -474,10 +474,10 @@ describe('CLI run control', () => {
     expect(text.exitCode).toBe(0);
     expect(text.stdout.split('\n')).toEqual([
       explanation.summary,
-      'Cause: application',
+      'Cause: Error during the run',
       'Code: UNKNOWN',
       'Kind: generate',
-      'Step: 0 model',
+      'Step: Collect merged changes',
       'Guardrail: sentinel (tripwire) at step 0',
       'Next: Read the run’s failure message.',
       '  interborough runs get --kind task run-1',
