@@ -1,7 +1,7 @@
 {
   "issue": "COR-3436",
   "branch": "steve/cor-3436-sessions",
-  "checkedAt": "63b0644022e7557f1ff43e8581b9cc233699f29f",
+  "checkedAt": "370279f871173d66da799b5dc19bc8cfda3bce88",
   "briefVersion": "0a4f2db4e1f9",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Exact Set-Cookie and origin cases exit 0; browser/tests/session-cookie.playwright.ts 3 passed in Chromium, Firefox and WebKit on a Sprite; WebKit failed when the cookie was forced Secure"
+      "evidence": "Exact Set-Cookie and origin cases exit 0; browser/tests/session-cookie.playwright.ts 3 passed in Chromium, Firefox and WebKit through turbo test:browser on a Sprite at eb68953dbb; WebKit failed when the cookie was forced Secure; added to the Package browser suites job"
     },
     {
       "id": "AC4",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "One suite over memory, D1, SQLite objects and key-value objects in workerd: sessions.integration.test.ts 493 pass, 0 fail at 63b0644022 on a Sprite"
+      "evidence": "One suite over memory, D1, SQLite objects and key-value objects in workerd: credentials test:slow 516 pass, 0 fail at eb68953dbb on a Sprite"
     },
     {
       "id": "AC7",
