@@ -14,7 +14,7 @@
         selectedX?: ChartXValue | undefined;
       },
       {},
-      'selectedX'
+      'hiddenSeriesIds' | 'selectedX'
     >;
     series: ChartCartesianSeries[];
   } = $props();
