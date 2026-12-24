@@ -1,19 +1,19 @@
 {
   "issue": "COR-3482",
   "branch": "steve/cor-3482-enhance",
-  "checkedAt": "73eca4792b6a28e5474d375f7ccb4d322a4de630",
+  "checkedAt": "d6aca3a056215225c89500a2475fc685d06c78c9",
   "briefVersion": "f41b67c08c9a",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "components/core/src/enhance/enhance.integration.test.ts and the Sprite clipboard test in enhance-server-markup.playwright.ts"
+      "evidence": "enhance.integration.test.ts and the Sprite clipboard test in enhance-server-markup.playwright.ts"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "components/core/src/enhance/enhance.bundle.integration.test.ts"
+      "evidence": "enhance.bundle.integration.test.ts"
     },
     {
       "id": "AC3",
@@ -37,13 +37,13 @@
     },
     {
       "id": "AC7",
-      "status": "needs-decision",
-      "evidence": "Server HTML has no button and hydration moves nothing at 320 and 1280; enhance re-wraps a headerless wrapped block at both (Sprite test 'enhance moves no code')."
+      "status": "met-on-branch",
+      "evidence": "Sprite tests 'enhance moves no code' and 'hydration fills each place' at 320 and 1280. A wrapped block with copyFloating and a visible language label is not covered (PR description)."
     },
     {
       "id": "AC8",
-      "status": "not-met",
-      "evidence": "Measured: entry 1845 bytes minified, 1026 gzipped; with every chunk 14158 and 7051. No pull request to record it in yet."
+      "status": "met-on-branch",
+      "evidence": "Pull request 2009 description: entry 1845 bytes minified, 1026 gzipped; with every chunk 14158 and 7051."
     },
     {
       "id": "AC9",
