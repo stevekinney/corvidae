@@ -2,7 +2,8 @@
  * Keeps a focused action button from becoming a different action when a component's list of
  * actions changes (COR-3457). An action with a `key` keeps its element while the key stays; when a
  * focused action goes away, focus moves to something in the same component that does nothing when
- * pressed: the open menu that held it, the menu's trigger, or the component itself.
+ * pressed: the open menu that held it, the menu's trigger, or the component itself. A list keeps
+ * focus on its rows the same way while it moves them.
  */
 import { tick } from 'svelte';
 
@@ -59,11 +60,35 @@ type ActionFocusOptions = {
   inMenu?: (identity: string) => boolean;
 };
 
+/** Marks a component or row that {@link holdFocus} focused, which is what draws its ring. */
+const FALLBACK_ATTRIBUTE = 'data-cinder-action-fallback';
+
+/** Whether nothing has focus: focus that has since gone elsewhere stays there. */
+function focusWasDropped(): boolean {
+  return document.activeElement === null || document.activeElement === document.body;
+}
+
 /** Focuses an element, and says whether it took: a hidden, inert or removed one does not. */
 function takeFocus(element: HTMLElement): boolean {
   if (!element.isConnected || element.closest('[inert]') !== null) return false;
   element.focus({ preventScroll: true });
   return element.ownerDocument.activeElement === element;
+}
+
+/**
+ * Keeps an Enter or Space that was already held down when focus arrived from pressing an element
+ * the person never chose.
+ */
+function ignoreHeldPress(element: HTMLElement): void {
+  const ignore = (event: KeyboardEvent) => {
+    if (!event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  element.addEventListener('keydown', ignore, true);
+  element.addEventListener('blur', () => element.removeEventListener('keydown', ignore, true), {
+    once: true,
+  });
 }
 
 function marked(identity: string): HTMLElement[] {
@@ -80,11 +105,11 @@ function marked(identity: string): HTMLElement[] {
 function holdFocus(element: HTMLElement): void {
   const added = !element.hasAttribute('tabindex');
   if (added) element.tabIndex = -1;
-  element.setAttribute('data-cinder-action-fallback', '');
+  element.setAttribute(FALLBACK_ATTRIBUTE, '');
   element.addEventListener(
     'blur',
     () => {
-      element.removeAttribute('data-cinder-action-fallback');
+      element.removeAttribute(FALLBACK_ATTRIBUTE);
       if (added) element.removeAttribute('tabindex');
     },
     { once: true },
@@ -95,8 +120,7 @@ function holdFocus(element: HTMLElement): void {
 /** Call during component initialisation, so it reads focus before the template is patched. */
 export function followActionFocus({ scope, track, owner, inMenu }: ActionFocusOptions): void {
   function restore(focused: HTMLElement, identity: string, menu: HTMLElement | null): void {
-    // Focus that has since gone elsewhere stays there.
-    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    if (!focusWasDropped()) return;
     // A moved element takes focus back.
     if (takeFocus(focused)) return;
     // A keyed action drawn anew (as a link, or out of the menu) takes it on its new element. A
@@ -108,7 +132,11 @@ export function followActionFocus({ scope, track, owner, inMenu }: ActionFocusOp
         menu.setAttribute(ACTION_FOCUS_ATTRIBUTE, `${scope}:menu`);
         return;
       }
-      if (marked(actionMenuTriggerIdentity(scope)).some(takeFocus)) return;
+      const trigger = marked(actionMenuTriggerIdentity(scope)).find(takeFocus);
+      if (trigger !== undefined) {
+        ignoreHeldPress(trigger);
+        return;
+      }
     }
     const element = owner();
     if (element?.isConnected === true) holdFocus(element);
@@ -122,5 +150,51 @@ export function followActionFocus({ scope, track, owner, inMenu }: ActionFocusOp
     if (!(focused instanceof HTMLElement) || identity?.startsWith(`${scope}:`) !== true) return;
     const menu = focused.closest<HTMLElement>('[role="menu"]');
     void tick().then(() => restore(focused, identity, menu));
+  });
+}
+
+type RowFocusOptions = {
+  /** Reads everything that decides which rows are drawn, and in what order. */
+  track: () => void;
+  /** The row of this list that holds an element, if one does. */
+  row: (focused: HTMLElement) => Element | null | undefined;
+  /** The list, which takes focus when the focused row is taken out of it. */
+  list: () => HTMLElement | undefined;
+};
+
+/**
+ * Keeps focus in a list while its rows are patched: a browser drops focus from an element it moves,
+ * which only the list that moves its rows can see coming. Call during the list's initialisation.
+ */
+export function followRowFocus({ track, row, list }: RowFocusOptions): void {
+  async function restore(focused: HTMLElement, holder: Element): Promise<void> {
+    const identity = focused.getAttribute(ACTION_FOCUS_ATTRIBUTE);
+    await tick();
+    if (!focusWasDropped()) return;
+    if (!(holder instanceof HTMLElement) || !holder.isConnected) {
+      const element = list();
+      if (element?.isConnected === true) holdFocus(element);
+      return;
+    }
+    // A row that had focus is focusable only while it does, so it is held anew.
+    if (focused === holder) return holdFocus(holder);
+    if (takeFocus(focused)) return;
+    if (identity !== null) {
+      // The row's own component may have somewhere better for a focused action: it goes first.
+      await new Promise<void>(queueMicrotask);
+      if (!focusWasDropped()) return;
+      if (identity.includes(':key:') && marked(identity).some(takeFocus)) return;
+    }
+    holdFocus(holder);
+  }
+
+  // Read what holds focus before the rows are patched.
+  $effect.pre(() => {
+    track();
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement)) return;
+    const holder = row(focused);
+    if (holder === null || holder === undefined) return;
+    void restore(focused, holder);
   });
 }

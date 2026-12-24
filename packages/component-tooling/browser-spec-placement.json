@@ -228,6 +228,7 @@
     "source-diff-viewer-annotation.playwright.ts": "source-diff-viewer",
     "spotlight-action.playwright.ts": "core",
     "stack-rhythm.playwright.ts": "core",
+    "stacked-list-item-focus-moves.playwright.ts": "data-list",
     "stacked-list-item-leading-checkbox.playwright.ts": "data-list",
     "stacked-list-item-meta-compact.playwright.ts": "data-list",
     "stacked-list-item-narrow-actions.playwright.ts": "data-list",

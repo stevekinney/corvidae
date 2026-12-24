@@ -136,6 +136,17 @@ describe('PageHeader overflow action keys', () => {
     expect(fired).toEqual([]);
   });
 
+  test('a press still held when focus reaches the menu trigger does not open the menu', async () => {
+    const view = header([decision('cancel'), action('rename')]);
+    view.button('cancel').focus();
+    await view.change([action('cancel'), action('rename')]);
+
+    // A held key repeats; a browser clicks the button for each repeat that is not prevented.
+    for (const key of ['Enter', ' ']) {
+      expect(await fireEvent.keyDown(view.trigger(), { key, repeat: true })).toBe(false);
+    }
+  });
+
   test('a keyed menu item that comes out as a decision keeps focus', async () => {
     const view = header([action('cancel'), action('rename')]);
     await view.openMenu();

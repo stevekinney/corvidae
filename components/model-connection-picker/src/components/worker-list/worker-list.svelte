@@ -8,7 +8,7 @@
     Text,
     type GroupedListItemAction,
   } from '@lostgradient/cinder';
-  import { tick } from 'svelte';
+  import { followRowFocus } from '@lostgradient/foundation/_internal/action-focus.svelte.ts';
 
   import { instant, plainText, present } from '../../utilities/display-values.ts';
   import type { WorkerListProps, WorkerPresentation } from './worker-list.types.ts';
@@ -125,33 +125,15 @@
     return statusOf(worker) === 'draining' ? copy.draining : copy.unavailable;
   }
 
-  /** Focuses a row or the list, which is focusable only while it holds focus. */
-  function holdFocus(element: Element | null | undefined): void {
-    if (!(element instanceof HTMLElement)) return;
-    element.setAttribute('tabindex', '-1');
-    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
-    element.focus({ preventScroll: true });
-  }
-
-  /**
-   * Patching the rows can drop focus: a moved element loses it, and a removed one takes it away.
-   * Nothing is done when focus has since gone somewhere else.
-   */
-  function restoreFocus(focused: Element, row: Element): void {
-    if (document.activeElement !== null && document.activeElement !== document.body) return;
-    if (!row.isConnected) holdFocus(root?.querySelector('ul') ?? root);
-    // The row itself, or a button the same update took out of a row it also moved.
-    else if (focused === row || !focused.isConnected) holdFocus(row);
-    else if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
-  }
-
-  // Read what holds focus before the rows are patched.
-  $effect.pre(() => {
-    for (const worker of workers) void worker.id;
-    const focused = document.activeElement;
-    const row = focused?.closest('[data-worker]');
-    if (!focused || !row || !root?.contains(row)) return;
-    void tick().then(() => restoreFocus(focused, row));
+  followRowFocus({
+    track: () => {
+      for (const worker of workers) void worker.id;
+    },
+    row: (focused) => {
+      const row = focused.closest('[data-worker]');
+      return row && root?.contains(row) ? row : undefined;
+    },
+    list: () => root?.querySelector('ul') ?? root,
   });
 </script>
 
