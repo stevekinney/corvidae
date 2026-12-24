@@ -292,6 +292,7 @@ type TopLevelMembers =
   | 'editorOf'
   | 'contributorsOf'
   | 'contributorsOfContext'
+  | 'recordRunRefusal'
   | 'recovery'
   | 'maintain'
   | 'frames'

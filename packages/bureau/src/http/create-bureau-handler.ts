@@ -635,6 +635,12 @@ export type BureauHandlerOptions = {
    * caller reads every row.
    */
   readonly hiddenModels?: (principal: Principal) => Promise<HiddenModel | undefined>;
+  /**
+   * Whether a caller may be told why the host refused a run (`Bureau.recordRunRefusal`), asked at
+   * each read by `bureau.tasks.get` and `bureau.tasks.explain`, after their own access check.
+   * Omitted, or when it fails, nobody is told.
+   */
+  readonly readsRunRefusals?: (principal: Principal) => Promise<boolean>;
   /** Server-supplied current membership for this runtime's workspace, resolved after authentication. */
   readonly workspace?: WorkspaceMembershipOptions;
   /**
@@ -721,6 +727,7 @@ const OPTION_NAMES: ReadonlySet<string> = new Set([
   'operations',
   'reviewEffects',
   'hiddenModels',
+  'readsRunRefusals',
   'workspace',
   'unauthenticatedAccess',
   'mounts',
@@ -1457,6 +1464,7 @@ export function buildBureauHandlerHost(
   contributions: readonly RegistrableOperation<BureauHandlerHost>[] = [],
   effects: readonly z.ZodObject[] = [],
   hiddenModels?: BureauHandlerOptions['hiddenModels'],
+  readsRunRefusals?: BureauHandlerOptions['readsRunRefusals'],
 ): BureauHandlerHost {
   const operations = describeOperations(composeBureauOperations(contributions, effects));
   return {
@@ -1562,6 +1570,13 @@ export function buildBureauHandlerHost(
       internals: bureau.internals,
     },
     hiddenModels: async (principal) => hiddenModels?.(principal),
+    readsRunRefusals: async (principal) => {
+      try {
+        return (await readsRunRefusals?.(principal)) === true;
+      } catch {
+        return false;
+      }
+    },
     withheldAgents: (hides) => bureau.agents.withheld(hides),
     agentModels: {
       describe: (agentName, hides) => bureau.agents.models(agentName, hides),
@@ -1746,6 +1761,7 @@ export function createBureauHandler(
     options.operations,
     options.reviewEffects,
     options.hiddenModels,
+    options.readsRunRefusals,
   );
   const authenticate =
     options.authenticateRequest ??
