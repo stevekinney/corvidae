@@ -166,14 +166,18 @@ const TABLE: [Case, Entries, Entries][] = [
 ];
 
 await Promise.all(
-  Object.keys(COMPONENTS).map((kind) => prepareSvelteServerSource(sourceOf(kind as Kind))),
+  Object.keys(COMPONENTS).map((kind) => {
+    const source = sourceOf(kind as Kind);
+    return prepareSvelteServerSource(source);
+  }),
 );
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
 const serverHtml = new Map<Case, string>(
   await Promise.all(
     (Object.keys(CASES) as Case[]).map(async (name) => {
       const [kind, props] = CASES[name];
-      return [name, await renderSvelteOnServer(sourceOf(kind), props)] as const;
+      const source = sourceOf(kind);
+      return [name, await renderSvelteOnServer(source, props)] as const;
     }),
   ),
 );
