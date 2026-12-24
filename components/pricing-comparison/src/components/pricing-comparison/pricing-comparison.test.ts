@@ -68,6 +68,18 @@ function required(container: ParentNode, selector: string): HTMLElement {
   return element;
 }
 
+/** Each plan's header cells, one from every row of the table header, gathered into one element. */
+function planColumns(container: ParentNode): HTMLElement[] {
+  const rows = [...container.querySelectorAll('thead > tr')].map((row) => [
+    ...row.querySelectorAll(':scope > :not(.cinder-pricing-comparison__corner)'),
+  ]);
+  return rows[0]!.map((_, index) => {
+    const column = document.createElement('div');
+    column.append(...rows.map((row) => row[index]!.cloneNode(true)));
+    return column;
+  });
+}
+
 describe('PricingComparison table', () => {
   test('is a table named by its caption, with the caption hidden unless asked for', () => {
     const { container } = render(PricingComparison, PROPS);
@@ -84,8 +96,11 @@ describe('PricingComparison table', () => {
   test('has a column header per tier, a corner cell, and a colgroup row per group', () => {
     const { container } = render(PricingComparison, PROPS);
     const table = required(container, 'table');
-    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(3);
-    expect(table.querySelectorAll('thead td')).toHaveLength(1);
+    // A plan has two column headers, its name and its price; the rows below them are cells.
+    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(6);
+    expect(required(table, 'thead td.cinder-pricing-comparison__corner')).toBeDefined();
+    expect(table.querySelectorAll('thead > tr')).toHaveLength(4);
+    expect(required(table, 'thead td[rowspan]').getAttribute('rowspan')).toBe('4');
     const bodies = table.querySelectorAll('tbody');
     expect(bodies).toHaveLength(2);
     for (const body of bodies) {
@@ -137,7 +152,7 @@ describe('PricingComparison table', () => {
 
   test('draws each tier header from its fields only', () => {
     const { container } = render(PricingComparison, PROPS);
-    const [starter, team, business] = [...container.querySelectorAll('thead th')];
+    const [starter, team, business] = planColumns(container);
     expect(starter?.textContent).toContain('Starter');
     expect(starter?.querySelector('.cinder-pricing-comparison__period')?.textContent).toBe(
       '/month',
@@ -152,10 +167,13 @@ describe('PricingComparison table', () => {
 
   test('marks the featured tier with a labelled badge and a primary action', () => {
     const { container } = render(PricingComparison, PROPS);
-    const [starter, team] = [...container.querySelectorAll('thead th')];
-    expect(team?.hasAttribute('data-cinder-featured')).toBe(true);
+    const [starter, team] = planColumns(container);
+    // Every header cell of the featured plan's column takes the tint, and no other plan's does.
+    expect(team?.querySelectorAll(':scope > [data-cinder-featured]')).toHaveLength(
+      team!.children.length,
+    );
     expect(team?.textContent).toContain('Most popular');
-    expect(starter?.hasAttribute('data-cinder-featured')).toBe(false);
+    expect(starter?.querySelector('[data-cinder-featured]')).toBeNull();
     expect(starter?.textContent).not.toContain('Most popular');
     expect(team?.querySelector('a')?.className).toContain('primary');
     expect(starter?.querySelector('a')?.className).toContain('secondary');
@@ -225,16 +243,11 @@ describe('PricingComparison stacked layout', () => {
     expect(starter?.querySelectorAll('[role="group"]')).toHaveLength(2);
   });
 
-  test('reserves the badge row in every table header when a plan is featured', () => {
-    const { container } = render(PricingComparison, PROPS);
-    const headers = container.querySelectorAll('thead .cinder-pricing-comparison__header');
-    expect(headers).toHaveLength(3);
-    for (const header of headers) {
-      expect(header.querySelectorAll('.cinder-badge')).toHaveLength(1);
-    }
-    expect(
-      container.querySelectorAll('thead .cinder-pricing-comparison__badge-spacer'),
-    ).toHaveLength(2);
+  test('gives no header row to a part that no plan has', () => {
+    const tiers = PROPS.tiers.map(({ id, name, price }) => ({ id, name, price }));
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    expect(container.querySelectorAll('thead > tr')).toHaveLength(2);
+    expect(required(container, 'thead td[rowspan]').getAttribute('rowspan')).toBe('2');
   });
 
   test('has the call to action and the featured badge in the featured section', () => {
@@ -268,7 +281,7 @@ describe('PricingComparison untyped input', () => {
         `{"caption":"c","tiers":[{"id":"a","name":"First","price":"$1"},{"id":"a","name":"Second","price":"$2"}],"groups":[]}`,
       ),
     );
-    expect(container.querySelectorAll('thead th')).toHaveLength(1);
+    expect(planColumns(container)).toHaveLength(1);
     expect(container.textContent).toContain('First');
     expect(container.textContent).not.toContain('Second');
     expect(warn).toHaveBeenCalledTimes(1);
@@ -301,7 +314,9 @@ describe('PricingComparison untyped input', () => {
         `{"caption":"c","tiers":[{"id":"a","name":"A","price":"$1","featured":true},{"id":"b","name":"B","price":"$2","featured":true}],"groups":[]}`,
       ),
     );
-    expect(container.querySelectorAll('thead th[data-cinder-featured]')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('thead > tr:first-child > th[data-cinder-featured]'),
+    ).toHaveLength(1);
     expect(
       container.querySelectorAll(
         '.cinder-pricing-comparison__stacked > section[data-cinder-featured]',
@@ -344,18 +359,8 @@ describe('PricingComparison layout rules', () => {
     );
   });
 
-  test('the badge spacer is a flex box like the badge it copies, so every header shares a baseline', () => {
-    expect(css).toMatch(/__badge-spacer\s*\{[^}]*display:\s*inline-flex/);
-  });
-
   test('a capped table is centred under the centred heading, never pinned to one edge', () => {
     expect(css).toMatch(/__table\s*\{[^}]*margin-inline:\s*auto/s);
-  });
-
-  test('header descriptions reserve two lines so every plan action shares a baseline', () => {
-    expect(css).toMatch(
-      /__header \.cinder-pricing-comparison__tier-description\s*\{[^}]*min-block-size:\s*2lh/s,
-    );
   });
 
   test('the featured badge is a solid fill and the column tint follows the theme-tuned accent wash', () => {
@@ -391,20 +396,14 @@ describe('PricingComparison layout rules', () => {
     expect(css).not.toContain('--cinder-touch-target-min');
   });
 
-  test('the table header cells align to their end edge, so the actions share a row', () => {
-    expect(css).toMatch(/thead th\s*\{[^}]*vertical-align:\s*bottom/);
-  });
-
-  test('a plan without an action keeps its place in the header row', () => {
+  test('a plan without an action keeps its column in the action row', () => {
     const tiers = PROPS.tiers.map((tier, index) => {
       if (index > 0) return tier;
       const { callToAction: _callToAction, ...rest } = tier;
       return rest;
     });
     const { container } = render(PricingComparison, { ...PROPS, tiers });
-    expect(
-      container.querySelectorAll('thead .cinder-pricing-comparison__action-spacer'),
-    ).toHaveLength(2);
+    expect(required(container, 'thead > tr:last-child').children).toHaveLength(3);
   });
 });
 

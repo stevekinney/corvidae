@@ -55,8 +55,12 @@ export interface StepName {
   readonly raw: string | undefined;
 }
 
-/** A step's readable name, with its raw name when the two differ. */
-export function stepName(entry: WorkflowTimelineEntry): StepName {
+/**
+ * A step's readable name, with its raw name when the two differ. A step of a workflow file is called
+ * by its `title` alone (`document-step-titles.ts`): the name in code is the engine's, not the file's.
+ */
+export function stepName(entry: WorkflowTimelineEntry, title?: string): StepName {
+  if (title !== undefined) return { readable: title, raw: undefined };
   const raw = entry.operationLabel;
   const structural = timelineEntryLabel(entry);
   // A saga's undo of an earlier step is named for what it undoes.
