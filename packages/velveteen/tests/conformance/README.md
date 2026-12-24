@@ -28,7 +28,7 @@ The shared fixture covers nested server/universal loads, CSS and static assets, 
 
 ## Runtime entrypoints
 
-An application host calls `buildProduction` from `src/build/index.ts`, then `createApplication({ generation, hooks })` from `src/server/index.ts`. Compose its `fetch` with the host's `Bun.serve` listener; `routes` exposes exact native asset handlers. Call `dispose()` to cancel application-owned requests before disposing an injected registry's module graph. The framework does not create a second listener or supervisor.
+An application host calls `buildProduction` from `src/build/index.ts`, then `createApplication({ generation, publicOrigin, hooks })` from `src/server/index.ts`. Compose its `fetch` with the host's `Bun.serve` listener; `routes` exposes exact native asset handlers. Call `dispose()` to cancel application-owned requests before disposing an injected registry's module graph. The framework does not create a second listener or supervisor.
 
 Server hooks receive native requests, responses, URLs, an abort signal, scoped cookies, locals, matched route metadata, and enhanced fetch. `getRequestEvent()` accesses the current asynchronous request context. Generated `$types` declarations use those actual runtime event types. Universal loads receive tracked URL/parameter dependencies, `depends`, `untrack`, `parent`, own server data, and fetch replay. Cookies require an explicit path. Response headers used during replay require explicit `filterSerializedResponseHeaders` opt-in; credentials and Set-Cookie are excluded.
 

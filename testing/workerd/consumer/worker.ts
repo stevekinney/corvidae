@@ -95,10 +95,7 @@ export default {
       issuer ??= createIssuer(environment);
       return issuer.handle(request);
     }
-    // The test harness delivers every request at the runtime's own loopback address, whose port
-    // is not known before it starts. A deployed Worker names its origin in its configuration.
     application ??= createApplication({
-      publicOrigin: url.origin,
       generation: { directory: '', manifest },
       registry,
       assets: fetchAssetSource(environment.ASSETS),

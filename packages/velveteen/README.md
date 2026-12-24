@@ -151,7 +151,7 @@ Naming a page doesn't override `noindex: true` in its own metadata object, or a 
 
 ## Prerendered navigation on static hosts
 
-Use `createApplication({ generation, prerendering: true, staticData: true })` when the host serves files without negotiating on the Accept header. Export each HTML route's data response with Accept set to the exported `dataMediaType`, then write it to the path returned by `staticPageDataPath(pathname)`. Serve those files with the same media type. The generated browser entry uses the sidecars for client navigation. `documentFallback: true` lets a failed client navigation continue as a regular browser document load.
+Use `createApplication({ generation, publicOrigin, prerendering: true, staticData: true })` when the host serves files without negotiating on the Accept header. Export each HTML route's data response with Accept set to the exported `dataMediaType`, then write it to the path returned by `staticPageDataPath(pathname)`. Serve those files with the same media type. The generated browser entry uses the sidecars for client navigation. `documentFallback: true` lets a failed client navigation continue as a regular browser document load.
 
 ## Actions and enhanced forms
 
