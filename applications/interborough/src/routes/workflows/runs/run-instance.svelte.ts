@@ -23,6 +23,7 @@ import {
   stepsOfVersion,
   versionStanding,
   type InstanceProgress,
+  type InstanceTimelineNames,
   type VersionStanding,
 } from './run-instance.ts';
 
@@ -126,6 +127,11 @@ export class RunInstance {
   get progress(): InstanceProgress | undefined {
     const events = this.#history.data?.events;
     return events === undefined ? undefined : instanceProgress(events, this.steps);
+  }
+
+  /** What names the steps in the run's timeline. */
+  get timelineNames(): InstanceTimelineNames {
+    return { steps: this.steps, reachedAt: this.progress?.at ?? null };
   }
 
   /** Where the version the run ran stands against the workflow's current one. */
