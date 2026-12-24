@@ -1,7 +1,7 @@
 {
   "issue": "COR-3467",
   "branch": "steve/cinder-content-in-server-html",
-  "checkedAt": "3a794894c68db4be24c09699248c3c54614b7b5f",
+  "checkedAt": "b979cd86e9f0ebe836797000f8cd0ecbcef4477d",
   "briefVersion": "cfb905fb12de",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "unhydrated-list-links.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+      "evidence": "unhydrated-list-links.playwright.ts passes on a Sprite, both JavaScript modes"
     },
     {
       "id": "AC5",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "unhydrated-list-links.playwright.ts written and placed, not run here (CI only); fails-on-main not demonstrated by a run"
+      "evidence": "the new specs pass on a Sprite, both JavaScript modes (85 of 85 with the touched existing specs) and failed on the merge base 760de284fe for behavior (30 or more of 40 cases before a Sprite restart cut that run)"
     }
   ]
 }
