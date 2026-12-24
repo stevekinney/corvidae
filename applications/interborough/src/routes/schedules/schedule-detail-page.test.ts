@@ -136,7 +136,7 @@ describe('the heading of a schedule', () => {
 
     await findByRole('heading', { level: 1, name: 'Daily summary' });
     const toggle = await findByRole('switch', { name: 'Active, Daily summary schedule' });
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle).toHaveProperty('checked', true);
     expect(toggle.hasAttribute('data-changes')).toBe(true);
     await waitFor(() => expect(headerStatus()).toBe('Missed runs'));
     // The count is its own muted piece after the word, with no comma in the visible text.
@@ -197,7 +197,7 @@ describe('the heading of a schedule', () => {
     const { findByRole, findByTestId } = open(`/schedules/${TRIAGE}`);
 
     const toggle = await findByRole('switch', { name: 'Active, Inbox triage schedule' });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle).toHaveProperty('checked', false);
     await waitFor(() => expect(headerStatus()).toBe('Paused'));
     // The off switch does not show the word Active beside the Paused status.
     const label = toggle
@@ -307,7 +307,7 @@ describe('a schedule while one of its runs is going (rows 73c, 73d and 73e)', ()
     const { findByRole, findByTestId } = open(`/schedules/${DIGEST}`, { runs: [going] });
 
     const toggle = await findByRole('switch', { name: 'Active, Release notes digest schedule' });
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle).toHaveProperty('checked', true);
     expect(toggle.getAttribute('aria-readonly')).toBe('true');
     await waitFor(() => expect(headerStatus()).toBe('Running'));
     const summary = await findByTestId('schedule-summary');

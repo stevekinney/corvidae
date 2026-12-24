@@ -122,7 +122,7 @@
 <div
   class={classNames('cinder-duration-field', className)}
   data-cinder-fixed-unit={unitSelectable ? undefined : ''}
-  data-cinder-field={fieldKey}
+  data-cinder-adopt={fieldKey}
 >
   <NumberInput
     {id}

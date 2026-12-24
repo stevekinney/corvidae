@@ -85,12 +85,12 @@ test.describe('Slider header and value', () => {
     // Keyboard: ArrowRight advances the value, and displayValue's output
     // updates to match — headerVisible={false} doesn't disturb keyboard
     // interaction or the reactive value text.
-    const compactThumb = page.locator('#example-mount-compact-single [role="slider"]');
+    const compactThumb = page.locator('#example-mount-compact-single input[type="range"]');
     await blurToBody(page);
     await tabUntilFocused(page, compactThumb, 'compact single thumb');
     await expect(compactThumb).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(compactThumb).toHaveAttribute('aria-valuenow', '8');
+    await expect(compactThumb).toHaveValue('8');
     await expect(page.locator('#example-mount-compact-single .cinder-slider__value')).toHaveText(
       '8 notes (C4–B4)',
     );
@@ -99,11 +99,10 @@ test.describe('Slider header and value', () => {
     // control can't be interacted with, and the thumb is removed from tab
     // order like every other disabled Slider.
     const disabledSlider = page.locator('#example-mount-compact-disabled .cinder-slider');
-    const disabledThumb = disabledSlider.locator('[role="slider"]');
+    const disabledThumb = disabledSlider.locator('input[type="range"]');
     await expect(disabledSlider.locator('.cinder-slider__label')).toHaveCount(0);
     await expect(disabledSlider.locator('.cinder-slider__value')).toHaveText('7 notes (C4–B4)');
-    await expect(disabledThumb).toHaveAttribute('tabindex', '-1');
-    await expect(disabledThumb).toHaveAttribute('aria-disabled', 'true');
+    await expect(disabledThumb).toBeDisabled();
   });
 
   test('controlled updates and hydration', async ({ page }) => {
@@ -126,15 +125,12 @@ test.describe('Slider header and value', () => {
     // same way it reacts to an internal one.
     await page.locator('#compact-single-increment').click();
     await expect(singleValue).toHaveText('8 notes (C4–B4)');
-    await expect(page.locator('#example-mount-compact-single [role="slider"]')).toHaveAttribute(
-      'aria-valuenow',
-      '8',
-    );
+    await expect(page.locator('#example-mount-compact-single input[type="range"]')).toHaveValue('8');
 
     await page.locator('#compact-range-increment').click();
     await expect(rangeValue).toHaveText('3–20');
-    const [, high] = await page.locator('#example-mount-compact-range [role="slider"]').all();
-    await expect(high!).toHaveAttribute('aria-valuenow', '20');
+    const [, high] = await page.locator('#example-mount-compact-range input[type="range"]').all();
+    await expect(high!).toHaveValue('20');
 
     // The FormField-wrapped Slider shares the same controlled `value` as
     // the standalone compact single Slider in this fixture, so the

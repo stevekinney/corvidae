@@ -126,7 +126,7 @@ test.describe('/hooks: the hooks list states', () => {
     const refund = rows.nth(4);
     await expect(refund.locator('[data-status-word]')).toHaveCount(0);
     await expect(refund.locator('.cinder-stacked-list-item__time')).toHaveCount(0);
-    await expect(refund.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await expect(refund.getByRole('switch')).not.toBeChecked();
     await expect(refund).toContainText('only for Tool runner');
     await expect(refund).not.toContainText(String.fromCodePoint(0xb7));
 
@@ -510,7 +510,7 @@ test.describe('/hooks: the hooks list states', () => {
           page.getByText('This is the Hooks list filtered to this agent.', { exact: false }),
         ).toBeVisible();
         await expect(row.locator('[data-status-word="Delivered"]')).toBeVisible();
-        await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+        await expect(row.getByRole('switch')).toBeChecked();
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
           'When a review is approved, send a webhook to audit.example.com only for Tool runner',

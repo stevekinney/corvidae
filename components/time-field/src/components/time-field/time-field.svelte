@@ -234,7 +234,7 @@
 </script>
 
 {#snippet controls()}
-  <div class="cinder-time-field__controls" data-cinder-field={generatedId}>
+  <div class="cinder-time-field__controls" data-cinder-adopt={generatedId}>
     <!-- In the server's HTML the controls a person uses carry the names. After mount each name
          moves to the hidden input beside it, which holds the canonical value. -->
     <Input

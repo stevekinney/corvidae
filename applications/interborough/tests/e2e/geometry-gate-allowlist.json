@@ -141,13 +141,6 @@
   },
   {
     "route": "/hooks/:hook",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-dropdown-trigger[size=extra-small] and button.cinder-toggle"
-  },
-  {
-    "route": "/hooks/:hook",
     "width": 1280,
     "pointer": "fine",
     "rule": "gap-off-scale",

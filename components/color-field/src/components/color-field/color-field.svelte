@@ -646,7 +646,7 @@
 <div
   class={classNames('cinder-color-field', className)}
   data-cinder-disabled={disabled ? '' : undefined}
-  data-cinder-field={fieldKey}
+  data-cinder-adopt={fieldKey}
 >
   <!-- In the server's HTML this input carries the name. After mount the name moves to the hidden
        input below, which holds the parsed color. -->

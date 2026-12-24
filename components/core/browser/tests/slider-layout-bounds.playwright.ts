@@ -116,13 +116,13 @@ test.describe('Slider layout bounds', () => {
     await page.keyboard.down('Shift');
     await page.mouse.move(right, middle);
     await page.keyboard.up('Shift');
-    await expect(thumb).toHaveAttribute('aria-valuenow', '100');
+    await expect(thumb).toHaveValue('100');
     await expect(saved).toHaveText('Value: 40');
     await page.keyboard.press('Escape');
-    await expect(thumb).toHaveAttribute('aria-valuenow', '40');
+    await expect(thumb).toHaveValue('40');
     await page.mouse.move(track.x + 1, middle);
     await page.mouse.up();
-    await expect(thumb).toHaveAttribute('aria-valuenow', '40');
+    await expect(thumb).toHaveValue('40');
     await expect(saved).toHaveText('Value: 40');
 
     await thumb.hover();
@@ -137,19 +137,16 @@ test.describe('Slider layout bounds', () => {
     await page.goto(SLIDER_ROUTE, { waitUntil: 'load' });
     await page.waitForLoadState('networkidle');
 
-    const thumb = page.locator('#example-mount-basic [role="slider"]');
+    const thumb = page.locator('#example-mount-basic input[type="range"]');
     const track = page.locator('#example-mount-basic .cinder-slider__track');
 
     async function clickPhysicalEdges(): Promise<void> {
       const trackBox = await requiredBox(track, 'basic track');
       const midY = trackBox.y + trackBox.height / 2;
       await page.mouse.click(trackBox.x + 1, midY);
-      await expect(thumb, 'clicking the physical left edge').toHaveAttribute('aria-valuenow', '0');
+      await expect(thumb, 'clicking the physical left edge').toHaveValue('0');
       await page.mouse.click(trackBox.x + trackBox.width - 1, midY);
-      await expect(thumb, 'clicking the physical right edge').toHaveAttribute(
-        'aria-valuenow',
-        '100',
-      );
+      await expect(thumb, 'clicking the physical right edge').toHaveValue('100');
     }
 
     // LTR: left → min, right → max, even though both physical edges fall
@@ -173,10 +170,7 @@ test.describe('Slider layout bounds', () => {
       const midY = trackBox.y + trackBox.height / 2;
       const x = edge === 'left' ? trackBox.x + 1 : trackBox.x + trackBox.width - 1;
       await page.mouse.click(x, midY);
-      await expect(thumb, `rtl: clicking the physical ${edge} edge`).toHaveAttribute(
-        'aria-valuenow',
-        expected,
-      );
+      await expect(thumb, `rtl: clicking the physical ${edge} edge`).toHaveValue(expected);
     }
 
     await assertRtlEdge('left', '100');
@@ -195,7 +189,7 @@ test.describe('Slider layout bounds', () => {
 
     for (const section of ['#example-mount-endpoint-min', '#example-mount-endpoint-max']) {
       const root = page.locator(`${section} .cinder-slider`);
-      const thumb = page.locator(`${section} [role="slider"]`);
+      const thumb = page.locator(`${section} input[type="range"]`);
       const rootBox = await requiredBox(root, `${section} root at 200% font`);
       const thumbBox = await requiredBox(thumb, `${section} thumb at 200% font`);
 
@@ -211,17 +205,15 @@ test.describe('Slider layout bounds', () => {
 
     // The endpoint thumb's focus ring stays visible under font scaling.
     await blurToBody(page);
-    const minThumb = page.locator('#example-mount-endpoint-min [role="slider"]');
+    const minThumb = page.locator('#example-mount-endpoint-min input[type="range"]');
+    // The ring is painted on the range input's thumb pseudo-element, which computed style cannot
+    // read, so it is observed in the pixels of the slider.
+    const minSlider = page.locator('#example-mount-endpoint-min .cinder-slider');
+    const resting = await minSlider.screenshot({ animations: 'disabled' });
     await tabUntilFocused(page, minThumb, 'minimum-endpoint thumb');
     await expect(minThumb).toBeFocused();
-    const ring = await minThumb.evaluate((element) => {
-      const styles = getComputedStyle(element);
-      return {
-        boxShadow: styles.boxShadow,
-        matchesFocusVisible: element.matches(':focus-visible'),
-      };
-    });
-    expect(ring.matchesFocusVisible).toBe(true);
-    expect(ring.boxShadow).not.toBe('none');
+    expect(await minThumb.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    const focused = await minSlider.screenshot({ animations: 'disabled' });
+    expect(focused.equals(resting), 'the focused thumb paints a ring').toBe(false);
   });
 });

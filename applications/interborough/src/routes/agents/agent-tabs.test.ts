@@ -449,7 +449,7 @@ describe('the Hooks tab', () => {
         .classList.contains('button-variant-secondary'),
     ).toBe(true);
     expect(view.getByText(HOOKS_COPY.row.on)).not.toBeNull();
-    expect(view.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(view.getByRole('switch')).toHaveProperty('checked', true);
   });
 
   test('shows the raw event code beside an agent hook’s accurate event sentence', async () => {
@@ -487,7 +487,7 @@ describe('the Hooks tab', () => {
     );
     // Delivered and on, with the time of its last delivery (row 38t).
     expect(row?.querySelector('[data-status-word="Delivered"]')).not.toBeNull();
-    expect(row?.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(row?.querySelector('[role="switch"]')).toHaveProperty('checked', true);
     expect(row?.querySelector('.cinder-stacked-list-item__time')?.textContent).toContain(
       clockTime(Date.UTC(2026, 10, 2, 16, 33)),
     );

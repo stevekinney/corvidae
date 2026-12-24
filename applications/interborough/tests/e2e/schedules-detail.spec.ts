@@ -105,7 +105,7 @@ for (const width of WIDTHS) {
     // The heading row: the switch (named visible label first), a divider, one status word.
     const toggle = main.getByRole('switch', { name: 'Active, Daily summary schedule' });
     await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toBeChecked();
     await expect(main.locator('.cinder-page-header')).toContainText(/Missed runs\s*4/);
     // The actions: secondary Edit and Run now, and the menu.
     for (const name of ['Edit', 'Run now']) {
@@ -329,7 +329,7 @@ test('Inbox triage is paused and its workflow is paused too,with the link that r
   const main = page.locator('main');
 
   const toggle = main.getByRole('switch', { name: 'Active, Inbox triage schedule' });
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(toggle).not.toBeChecked();
   await expect(main.locator('.cinder-page-header')).toContainText('Paused');
   await expect(main.getByTestId('schedule-status-line')).toContainText(
     'Runs Triage inbox with Assistant every day at 8:00\u00a0AM.',
@@ -913,7 +913,7 @@ for (const width of WIDTHS) {
 
     // The switch only shows its state, and is the one word of it.
     const toggle = main.getByRole('switch', { name: 'Active, Release notes digest schedule' });
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toBeChecked();
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
     await expect(toggle).toHaveAccessibleDescription('Defined in workflows/release-notes.json');
     // The switch says Active, so the heading row draws no second status word.
@@ -1090,7 +1090,7 @@ for (const width of WIDTHS) {
       'Running',
     );
     const toggle = main.getByRole('switch', { name: 'Active, Release notes digest schedule' });
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toBeChecked();
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
       'Runs Release notes every Friday at 11:00\u00a0AM.',

@@ -298,7 +298,7 @@
 <div
   class={classNames('cinder-rating-field', readonly && 'cinder-rating-field--readonly', className)}
   data-cinder-disabled={resolvedDisabled || undefined}
-  data-cinder-field={fieldKey}
+  data-cinder-adopt={fieldKey}
 >
   {#if label}
     <span

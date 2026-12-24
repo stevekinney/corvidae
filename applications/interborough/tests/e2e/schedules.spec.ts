@@ -166,11 +166,11 @@ test('the Active switch turns the schedule off and on, and Run now still works w
 }) => {
   await page.goto(`/schedules/${SCHEDULE_ID}`);
   const toggle = page.getByRole('switch', { name: /^Active, / });
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeChecked();
 
   await toggle.click();
 
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(toggle).not.toBeChecked();
   await expect(page.locator('.cinder-page-header').getByText('Paused')).toBeVisible();
   await expect(
     page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"]'),
@@ -180,7 +180,7 @@ test('the Active switch turns the schedule off and on, and Run now still works w
 
   await expect(toggle).toBeEnabled();
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeChecked();
   await expect(
     page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"]'),
   ).toHaveCount(3);

@@ -77,10 +77,10 @@ const row = (container: HTMLElement, key: string) =>
   container.querySelector<HTMLElement>(`[data-setting="${key}"]`);
 
 const toggleOf = (container: HTMLElement, key: string) =>
-  row(container, key)?.querySelector('button[role="switch"]') as HTMLElement;
+  row(container, key)?.querySelector('input[role="switch"]') as HTMLElement;
 
 const fieldOf = (container: HTMLElement, key: string) =>
-  row(container, key)?.querySelector('input') as HTMLInputElement;
+  row(container, key)?.querySelector('input:not([role="switch"])') as HTMLInputElement;
 
 const updates = () => stub?.callsTo('bureau.settings.update') ?? [];
 
@@ -454,7 +454,7 @@ describe('a save', () => {
     await fireEvent.click(view.getByRole('button', { name: 'Advanced' }));
     expect(row(view.container, 'tools.decide')).toBeNull();
     await openAdvanced(view.container);
-    expect(toggleOf(view.container, 'tools.decide').getAttribute('aria-checked')).toBe('false');
+    expect(toggleOf(view.container, 'tools.decide')).toHaveProperty('checked', false);
   });
 
   test('shows Saving while the request is in flight', async () => {
@@ -787,9 +787,7 @@ describe('a save', () => {
     await waitFor(() => expect(updates()).toHaveLength(1));
     expect(updates()[0]?.params).toMatchObject({ patch: { 'tools.humanInput': false } });
     await waitFor(() =>
-      expect(toggleOf(view.container, 'tools.humanInput').getAttribute('aria-checked')).toBe(
-        'false',
-      ),
+      expect(toggleOf(view.container, 'tools.humanInput')).toHaveProperty('checked', false),
     );
     await waitFor(() =>
       expect(statusOf(view.container, 'tools.humanInput')).toBe('Saved just now'),
@@ -821,7 +819,7 @@ describe('a save', () => {
     await view.findByRole('group', READY);
 
     const found = row(view.container, 'tools.humanInput');
-    expect(toggleOf(view.container, 'tools.humanInput').getAttribute('aria-checked')).toBe('true');
+    expect(toggleOf(view.container, 'tools.humanInput')).toHaveProperty('checked', true);
     expect(within(found as HTMLElement).queryByRole('radio')).toBeNull();
     expect(fieldOf(view.container, 'tools.humanInput').value).toBe('3');
 
@@ -860,7 +858,7 @@ describe('a change made while the save of the same setting is in flight', () => 
     await waitFor(() => expect(calls).toBe(2));
     await waitFor(() => expect(served.values['tools.wakeup']).toBe(true));
     await waitFor(() => expect(statusOf(view.container, 'tools.wakeup')).toBe('Saved just now'));
-    expect(toggleOf(view.container, 'tools.wakeup').getAttribute('aria-checked')).toBe('true');
+    expect(toggleOf(view.container, 'tools.wakeup')).toHaveProperty('checked', true);
   });
 });
 
@@ -968,7 +966,7 @@ describe('the preferences of this browser', () => {
     const toggle = await view.findByRole('switch', {
       name: SETTINGS_COPY.general.preferences.singleKey.label,
     });
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle).toHaveProperty('checked', true);
     await fireEvent.click(toggle);
     expect(keyboard.singleKeyShortcuts).toBe(false);
     await fireEvent.click(toggle);
@@ -1099,7 +1097,7 @@ describe('a page that follows the Bureau', () => {
 
     await openAdvanced(view.container);
     await waitFor(() =>
-      expect(toggleOf(view.container, 'tools.decide').getAttribute('aria-checked')).toBe('false'),
+      expect(toggleOf(view.container, 'tools.decide')).toHaveProperty('checked', false),
     );
   });
 
@@ -1146,7 +1144,7 @@ describe('a page that follows the Bureau', () => {
     await view.findByRole('group', READY);
     await openAdvanced(view.container);
     await waitFor(() =>
-      expect(toggleOf(view.container, 'tools.decide').getAttribute('aria-checked')).toBe('false'),
+      expect(toggleOf(view.container, 'tools.decide')).toHaveProperty('checked', false),
     );
     expect(started).toBeGreaterThanOrEqual(3);
   });

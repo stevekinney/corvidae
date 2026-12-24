@@ -453,7 +453,7 @@ describe('the hooks list', () => {
     expect(within(quiet).getAllByText('Off')).toHaveLength(1);
     expect(quiet.querySelector('.cinder-stacked-list-item__time')).toBeNull();
     expect(lineTwo(view.container, 'quiet')).toMatch(/ last delivery /);
-    expect(within(quiet).getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    expect(within(quiet).getByRole('switch')).toHaveProperty('checked', false);
     // The switch's label follows its state: a hook that is off never reads On.
     expect(within(quiet).getByRole('switch').getAttribute('aria-label')).toStartWith(
       `${HOOKS_COPY.row.off}, `,
@@ -585,7 +585,7 @@ describe('the hooks list', () => {
     await waitFor(() => expect(row(view.container, 'alpha')).not.toBeNull());
 
     const toggle = within(row(view.container, 'alpha')!).getByRole('switch');
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle).toHaveProperty('checked', true);
     await fireEvent.click(toggle);
 
     await waitFor(() => expect(stub?.callsTo('bureau.hooks.update').length).toBe(1));
@@ -595,9 +595,10 @@ describe('the hooks list', () => {
       enabled: false,
     });
     await waitFor(() =>
-      expect(
-        within(row(view.container, 'alpha')!).getByRole('switch').getAttribute('aria-checked'),
-      ).toBe('false'),
+      expect(within(row(view.container, 'alpha')!).getByRole('switch')).toHaveProperty(
+        'checked',
+        false,
+      ),
     );
     expect(served.hooks[0]?.enabled).toBe(false);
   });
@@ -1414,7 +1415,7 @@ describe('a saved hook’s header', () => {
     expect(
       within(header).getByRole('heading', { level: 1, name: 'Page on-call when a run fails' }),
     ).not.toBeNull();
-    expect(within(header).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(within(header).getByRole('switch')).toHaveProperty('checked', true);
     expect(within(header).getByText(HOOKS_COPY.editor.header.on)).not.toBeNull();
     expect(
       within(header).getByRole('button', { name: HOOKS_COPY.editor.header.menuLabel }),
@@ -1465,7 +1466,7 @@ describe('a saved hook’s header', () => {
     });
     await view.findByText(HOOKS_COPY.editor.toggled.off('Page on-call when a run fails'));
     await waitFor(() =>
-      expect(within(header).getByRole('switch').getAttribute('aria-checked')).toBe('false'),
+      expect(within(header).getByRole('switch')).toHaveProperty('checked', false),
     );
     // The switch says Off once: no status line under the heading repeats it.
     expect(within(header).getAllByText(HOOKS_COPY.editor.header.off)).toHaveLength(1);
@@ -1479,9 +1480,7 @@ describe('a saved hook’s header', () => {
       expectedRevision: 2,
       enabled: true,
     });
-    await waitFor(() =>
-      expect(within(header).getByRole('switch').getAttribute('aria-checked')).toBe('true'),
-    );
+    await waitFor(() => expect(within(header).getByRole('switch')).toHaveProperty('checked', true));
   });
 
   test('removes the switch Undo when this hook editor is left', async () => {
@@ -1513,9 +1512,10 @@ describe('a saved hook’s header', () => {
     release();
     await waitFor(() => expect(served.hooks[0]?.enabled).toBe(false));
     await waitFor(() =>
-      expect(
-        within(row(view.container, 'alpha')!).getByRole('switch').getAttribute('aria-checked'),
-      ).toBe('false'),
+      expect(within(row(view.container, 'alpha')!).getByRole('switch')).toHaveProperty(
+        'checked',
+        false,
+      ),
     );
     expect(
       view.queryByText(HOOKS_COPY.editor.toggled.off('Page on-call when a run fails')),
@@ -1530,7 +1530,7 @@ describe('a saved hook’s header', () => {
     const header = await view.findByTestId('hook-header');
     await fireEvent.click(within(header).getByRole('switch'));
     await waitFor(() =>
-      expect(within(header).getByRole('switch').getAttribute('aria-checked')).toBe('false'),
+      expect(within(header).getByRole('switch')).toHaveProperty('checked', false),
     );
     expect(name.value).toBe('Mine');
     expect(view.queryByTestId('hook-changed')).toBeNull();
@@ -1552,7 +1552,7 @@ describe('a saved hook’s header', () => {
     const header = await view.findByTestId('hook-header');
     await fireEvent.click(within(header).getByRole('switch'));
     await view.findByText(new RegExp(HOOKS_COPY.editor.toggled.failed));
-    expect(within(header).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(within(header).getByRole('switch')).toHaveProperty('checked', true);
   });
 });
 
@@ -1924,9 +1924,10 @@ describe('when the Bureau refuses', () => {
     await waitFor(() => expect(row(view.container, 'alpha')).not.toBeNull());
     await fireEvent.click(within(row(view.container, 'alpha')!).getByRole('switch'));
     await view.findByText(new RegExp(HOOKS_COPY.toggleFailed));
-    expect(
-      within(row(view.container, 'alpha')!).getByRole('switch').getAttribute('aria-checked'),
-    ).toBe('true');
+    expect(within(row(view.container, 'alpha')!).getByRole('switch')).toHaveProperty(
+      'checked',
+      true,
+    );
   });
 });
 

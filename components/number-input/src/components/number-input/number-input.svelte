@@ -537,7 +537,7 @@
 <!-- The placeholder's words are on the wrapper as well, where CSS can read them: a parent that
      sizes the number to its content (DurationField) measures the slot's floor from them. -->
 <div
-  data-cinder-field={fieldKey}
+  data-cinder-adopt={fieldKey}
   class={classNames('cinder-input-field cinder-number-input-field', className)}
   data-cinder-full-width
   data-cinder-placeholder-text={rest.placeholder ? rest.placeholder : undefined}

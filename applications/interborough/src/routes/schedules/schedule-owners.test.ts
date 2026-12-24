@@ -74,8 +74,8 @@ async function switchIs(
 ): Promise<void> {
   await waitFor(async () => {
     const toggle = await findByRole('switch', { name: /^Active, / });
-    expect(toggle.getAttribute('aria-checked')).toBe(String(on));
-    expect((toggle as HTMLButtonElement).disabled).toBe(false);
+    expect(toggle).toHaveProperty('checked', on);
+    expect((toggle as HTMLInputElement).disabled).toBe(false);
   });
 }
 

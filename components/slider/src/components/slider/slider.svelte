@@ -461,7 +461,7 @@
   class={classNames('cinder-slider', isRange && 'cinder-slider--range', className)}
   data-cinder-disabled={disabled || undefined}
   data-cinder-in-field={formFieldLabelId ? '' : undefined}
-  data-cinder-field={sliderId}
+  data-cinder-adopt={sliderId}
   {...rootDirection ? { dir: rootDirection } : {}}
 >
   <div class="cinder-slider__header">

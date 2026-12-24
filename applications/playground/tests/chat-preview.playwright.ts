@@ -225,14 +225,28 @@ test('Kitchen Sink controls keep their labels and keyboard targets at phone widt
   const toggle = settings.getByRole('switch').first();
   const label = settings.locator('label.cinder-toggle-field__label').first();
   await expect(label).toHaveAttribute('for', (await toggle.getAttribute('id'))!);
-  const checked = await toggle.getAttribute('aria-checked');
+  const checked = await toggle.isChecked();
   await label.click();
-  await expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+  await expect(toggle).toBeChecked({ checked: !checked });
 
   const thumb = settings.getByRole('slider').first();
-  const shadow = await thumb.evaluate((node) => getComputedStyle(node).boxShadow);
-  await thumb.hover();
-  await expect(thumb).not.toHaveCSS('box-shadow', shadow);
+  // The hover halo is painted on the thumb pseudo-element, which computed style cannot read.
+  const slider = settings.locator('.cinder-slider').first();
+  await slider.scrollIntoViewIfNeeded();
+  const resting = await slider.screenshot({ animations: 'disabled' });
+  const track = (await thumb.boundingBox())!;
+  const share = await thumb.evaluate((node: HTMLInputElement) => {
+    const { value, min, max } = node;
+    return (Number(value) - Number(min)) / (Number(max) - Number(min));
+  });
+  // The input spans the track, so the pointer goes to where its thumb sits.
+  await page.mouse.move(
+    track.x + track.height / 2 + share * (track.width - track.height),
+    track.y + track.height / 2,
+  );
+  await expect
+    .poll(async () => (await slider.screenshot({ animations: 'disabled' })).equals(resting))
+    .toBe(false);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   const prefixed = page.locator('.cinder-select__prefix:visible').first();
   await expect(prefixed).toBeVisible();

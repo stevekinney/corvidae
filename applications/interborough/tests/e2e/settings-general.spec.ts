@@ -946,13 +946,13 @@ test.describe('Settings › General', () => {
     await openGeneral(page);
     const row = settingRow(page, 'tools.wakeup');
     const toggle = row.getByRole('switch', { name: 'Wakeup' });
-    const before = await toggle.getAttribute('aria-checked');
+    const before = await toggle.isChecked();
     try {
       await toggle.click();
       await expect(row.getByRole('status')).toContainText('Saved just now');
       await captureAtBothWidths(page, 'saved');
     } finally {
-      if ((await toggle.getAttribute('aria-checked')) !== before) await toggle.click();
+      if ((await toggle.isChecked()) !== before) await toggle.click();
       await expect(row).toHaveAttribute('data-dirty', 'false');
     }
   });
@@ -994,7 +994,7 @@ test.describe('Settings › General', () => {
     await disclosure.click();
     await expect(settingRow(page, 'tools.decide')).toHaveCount(0);
     await disclosure.click();
-    await expect(decide).toHaveAttribute('aria-checked', 'false');
+    await expect(decide).not.toBeChecked();
     await expect(settingRow(page, 'tools.decide').getByRole('status')).toContainText(
       'Saved just now',
     );
