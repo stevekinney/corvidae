@@ -13,6 +13,21 @@ Adjust one numeric value using a rotary dial.
 <Knob label="Mix" min={0} max={1} step={0} bind:value />
 ```
 
+## Icons
+
+`icon` draws a picture above the dial, where the label sits. A row of audio-style controls can be told apart by it, with `labelVisible={false}`; with the label visible, the icon comes before the text. The icon is decorative and hidden from assistive technology, so `label` is still required and is still the accessible name. A disabled Knob's icon takes the disabled text color.
+
+```svelte
+<script lang="ts">
+  import { Knob } from '@lostgradient/cinder';
+  import Volume2 from '@lucide/svelte/icons/volume-2';
+</script>
+
+<Knob label="Volume" value={60} labelVisible={false}>
+  {#snippet icon()}<Volume2 size={16} />{/snippet}
+</Knob>
+```
+
 ## Gestures
 
 `onValueChange` previews changes. `onValueCommit` settles a changed gesture once. `onValueCancel` receives the starting value when Escape, pointer cancellation, loss of capture, teardown, or pointer blur abandons a preview. Consumers restore preview state in that callback. A gesture returning to its initial value cancels. Keyboard blur commits. An unchanged gesture emits nothing.
@@ -38,6 +53,7 @@ Adjust one numeric value using a rotary dial.
 | `value` | `number` | no | — | Bindable numeric value. Defaults to the minimum. |
 | `valueVisible` | `boolean` | no | — | Whether the current value is visible. Hidden values remain accessible. |
 | `displayValue` | `(opaque)` | no | — | Visible value formatter. Not expressible in JSON Schema; see the component types for the signature. |
+| `icon` | `(opaque)` | no | — | Icon drawn above the dial, before the label. Decorative: it is hidden from assistive technology, so `label` stays the name. With `labelVisible={false}` it stands in for the text. Not expressible in JSON Schema; see the component types for the signature. |
 | `onAssign` | `(opaque)` | no | — | Request assignment through the context menu. Not expressible in JSON Schema; see the component types for the signature. |
 | `onEdit` | `(opaque)` | no | — | Request precise editing with Enter or double-click. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueCancel` | `(opaque)` | no | — | Restore the initial value of an abandoned gesture. Not expressible in JSON Schema; see the component types for the signature. |
