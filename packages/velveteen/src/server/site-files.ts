@@ -33,7 +33,7 @@ function siteOf(event: RequestEvent): Site {
 type Declared = { origin?: string; canonical?: string; noindex?: boolean };
 /**
  * Read what a route declares without a request. A metadata function's result is unknown here, so
- * inherited values stand, unless `named`: then the entry decides what the function may change.
+ * inherited values stand, unless `named`: then the entry decides what the page's function may change.
  */
 async function staticMetadata(
   registry: RuntimeRegistry,
@@ -53,7 +53,7 @@ async function staticMetadata(
     const declared = await declaredMetadata(registry, node);
     if (declared === undefined) continue;
     if (typeof declared === "function") {
-      if (named) {
+      if (named && node.role === "page") {
         delete result.noindex;
         delete result.canonical;
       }

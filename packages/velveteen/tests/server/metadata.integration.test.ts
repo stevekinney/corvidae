@@ -153,11 +153,14 @@ test("a private site lists only the pages that opt in", async () => {
       "routes/open/+page.ts": "export const metadata = { noindex: false };",
       "routes/open/+page.svelte": page,
       "routes/inherits/+page.svelte": page,
+      "routes/section/+layout.ts":
+        'export const metadata = () => ({ description: "Members." });',
+      "routes/section/members/+page.svelte": page,
       "routes/private/+page.ts": "export const metadata = { noindex: true };",
       "routes/private/+page.svelte": page,
       "routes/sitemap.xml/+server.ts": `import { sitemap } from "@lostgradient/velveteen/server";
         export const GET = sitemap({
-          entries: () => ["/", "/shared/one", "/shared/two", "/inherits", "/private"],
+          entries: () => ["/", "/shared/one", "/shared/two", "/inherits", "/section/members", "/private"],
           exclude: ["/shared/two"],
         });`,
     },
