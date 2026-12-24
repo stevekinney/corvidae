@@ -2,11 +2,13 @@
  * The browser's side of a live feed: one WebSocket shared by a transport's subscriptions, which
  * reconnects itself and falls back to another transport while a socket cannot be opened.
  *
- * Imports only from this directory, so a browser bundle carries no catalog code.
+ * Imports only from this directory and the fault code table, so a browser bundle carries no
+ * catalog code.
  *
  * @module websocket-subscription-transport
  */
 
+import { FAULT_CODE_RETRYABLE, type FaultCode } from '../fault-code.ts';
 import { CatalogClientError } from './catalog-client.ts';
 import {
   abortable,
@@ -64,6 +66,8 @@ type Ending = 'done' | 'retry';
 type Progress = {
   cursor: string | undefined;
   failures: number;
+  /** Times in a row the server ended it for now, which a socket that answers does not clear. */
+  strained: number;
   caughtUp: boolean;
 };
 
@@ -122,9 +126,13 @@ function eventOf({ envelope }: Fields): SubscriptionMessage<unknown> | undefined
     : undefined;
 }
 
-/** How the server ended a subscription: completed, or refused with a fault. */
+/** How the server ended a subscription: completed, refused for now, or refused with a fault. */
 function endOf(operationName: string, { fault }: Fields): Ending {
   if (!isFields(fault)) return 'done';
+  const { code } = fault;
+  if (typeof code === 'string' && Object.hasOwn(FAULT_CODE_RETRYABLE, code)) {
+    if (FAULT_CODE_RETRYABLE[code as FaultCode]) return 'retry';
+  }
   throw new CatalogClientError(operationName, {
     code: -32000,
     message: typeof fault['message'] === 'string' ? fault['message'] : 'The subscription ended',
@@ -184,8 +192,10 @@ async function* take(
   if (item.kind === 'reply') return acknowledged(call, item);
   call.progress.failures = 0;
   const message = messageOf(call.operationName, item.method, item.params);
+  if (message === 'retry') call.progress.strained += 1;
   if (typeof message !== 'object') return message;
   yield* hand(message, call.progress);
+  call.progress.strained = 0;
   return undefined;
 }
 
@@ -250,7 +260,9 @@ function sharedConnection(settings: ConnectionSettings): () => Connection {
   return () => {
     if (shared !== undefined) return shared;
     let ended = false;
-    const connection = connect(settings, () => {
+    // `connect` calls back before returning when opening the socket throws.
+    let connection: Connection | undefined = undefined;
+    connection = connect(settings, () => {
       ended = true;
       if (shared === connection) shared = undefined;
     });
@@ -327,7 +339,7 @@ export function webSocketSubscriptionTransport(
     while (!isAborted(signal)) {
       if ((yield* attempt(call)) === 'done') return;
       if (isAborted(signal)) return;
-      await pause(progress.failures, signal);
+      await pause(Math.max(progress.failures, progress.strained - 1), signal);
       progress.failures += 1;
     }
   }
@@ -339,6 +351,6 @@ export function webSocketSubscriptionTransport(
       input: structuredClone(input),
       signal: callOptions?.signal,
       fetch: callOptions?.fetch,
-      progress: { cursor: callOptions?.lastEventId, failures: 0, caughtUp: false },
+      progress: { cursor: callOptions?.lastEventId, failures: 0, strained: 0, caughtUp: false },
     });
 }

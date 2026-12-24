@@ -1,3 +1,4 @@
+import { rejectionOf } from '@lostgradient/testing';
 import { describe, expect, it } from 'bun:test';
 
 import { CatalogClientError } from './catalog-client.ts';
@@ -308,13 +309,36 @@ describe('over the socket', () => {
       fault: { code: 'Forbidden', message: 'no', data: {} },
     });
 
-    await expect(
-      refused.done.then(
-        () => 'ended',
-        (error: unknown) => error,
-      ),
-    ).resolves.toBeInstanceOf(CatalogClientError);
+    expect(await rejectionOf(refused.done)).toBeInstanceOf(CatalogClientError);
   });
+
+  it.each(['Unavailable', 'Timeout', 'RateLimited'])(
+    'resumes a subscription ended by %s, waiting longer each time',
+    async (code) => {
+      const run = client({ backoff: { initialMilliseconds: 100 } });
+      const reading = read(run.transport);
+      const waits: number[] = [];
+      for (let index = 0; index < 2; index += 1) {
+        const socket = await run.socket(index);
+        socket.open();
+        await socket.acknowledge(`sub_${index}`, '7');
+        socket.notify('weft.events.terminated', {
+          subscriptionId: `sub_${index}`,
+          reason: 'server-closed',
+          fault: { code, message: 'later', data: {} },
+        });
+        waits.push(await run.fire(isBackoff));
+      }
+      const third = await run.socket(2);
+      third.open();
+
+      const request = await third.next('probe.follow');
+      expect(request.params).toEqual({ feed: 'jobs', fromCursor: '7' });
+      expect(waits).toEqual([50, 100]);
+      reading.controller.abort();
+      await reading.done;
+    },
+  );
 
   it('retries a refusal the server says to retry, and throws one it does not', async () => {
     const run = client();
@@ -365,6 +389,23 @@ describe('when a socket cannot open', () => {
     expect(asked).toEqual(['4']);
     expect(request.params).toEqual({ fromCursor: '5' });
     expect(reading.labels()).toEqual([5, 'caught-up:5', 6]);
+    reading.controller.abort();
+    await reading.done;
+  });
+
+  it('reads the fallback when opening a socket throws', async () => {
+    const run = client({
+      openSocket: () => {
+        throw new TypeError('blocked');
+      },
+      async *fallback() {
+        yield { type: 'event', id: '5', data: {} };
+      },
+    });
+    const reading = read(run.transport);
+    await reading.until(1);
+
+    expect(reading.labels()).toEqual([5]);
     reading.controller.abort();
     await reading.done;
   });
