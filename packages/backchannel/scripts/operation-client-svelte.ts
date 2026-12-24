@@ -52,15 +52,15 @@ export function svelteClientSource(
     .map((operation) => {
       const name = bindingName(operation);
       const type = `SubscriptionOperationTypes[${JSON.stringify(operation.name)}]`;
-      return `export function use${name}(host: CatalogHost, input: ${type}['input'], onEvent: (event: ${type}['event']) => void) {
-  return createSubscription(host, ${JSON.stringify(operation.name)}, input, onEvent);
+      return `export function use${name}(host: CatalogHost, input: ${type}['input'], onEvent: (event: ${type}['event']) => void, onReload?: ReloadHandler<string>) {
+  return createSubscription(host, ${JSON.stringify(operation.name)}, input, onEvent, onReload);
 }`;
     });
   const provider = serverName.replace(/[^A-Za-z0-9]/gu, '');
   if (!/^[A-Za-z]/u.test(provider))
     throw new Error('Svelte provider name must start with a letter');
   return `${GENERATED_HEADER}
-import { createReactiveRead, ${commands ? 'createCommand, ' : ''}${operations.some((operation) => operation.behavior?.kind === 'read' && operation.behavior.pagination) ? 'createPagination, ' : ''}${streams.length ? 'createSubscription, ' : ''}type CatalogHost } from '@lostgradient/backchannel-svelte';
+import { createReactiveRead, ${commands ? 'createCommand, ' : ''}${operations.some((operation) => operation.behavior?.kind === 'read' && operation.behavior.pagination) ? 'createPagination, ' : ''}${streams.length ? 'createSubscription, type ReloadHandler, ' : ''}type CatalogHost } from '@lostgradient/backchannel-svelte';
 import type { ClientOperationTypes } from './${outputFile}';
 ${streams.length ? "import type { SubscriptionOperationTypes } from './subscription-operations.generated.ts';" : ''}
 ${providerExports ? `export { default as ${provider}Provider } from '@lostgradient/backchannel-svelte/provider';\nexport { getCatalogHost as get${provider}Host } from '@lostgradient/backchannel-svelte';` : ''}

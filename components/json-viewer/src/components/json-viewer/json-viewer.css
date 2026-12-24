@@ -18,6 +18,8 @@
     /* The tree answers to the viewer's own width: a timestamp stays on one line only where the
      * viewer is wide enough to hold it (see the unbreakable rule), never past its edge. */
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   /* Why the tree is withheld, in the page's own voice and flush with the edge, with the way to

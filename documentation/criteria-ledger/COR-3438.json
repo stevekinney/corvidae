@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3438",
+  "branch": "steve/cor-3438-live-feed",
+  "checkedAt": "3e93e78ace5b6e7a7c21f334a44c78d59bde537e",
+  "briefVersion": "b0210c5f63b9",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "backchannel/src/live-feed.integration.test.ts in workerd (eviction, idle minute)"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "sqlite-replay-live-backend.test.ts, hibernating-websocket.test.ts, rollback in live-feed.integration.test.ts"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "handler/live-feed-reload.test.ts, backchannel-svelte/src/subscription.test.ts"
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "live-feed-resume.test.ts (seed 3438), client/websocket-subscription-transport.test.ts, generate-operation-client.test.ts"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "hibernating-websocket.test.ts and closeByTag in live-feed.integration.test.ts"
+    },
+    {
+      "id": "AC-6",
+      "status": "met-on-branch",
+      "evidence": "velveteen tests/development/websocket-forwarding.integration.test.ts and develop.integration.test.ts"
+    },
+    {
+      "id": "AC-7",
+      "status": "met-on-branch",
+      "evidence": "velveteen tests/build/service-worker.test.ts, service-worker.integration.test.ts, develop.integration.test.ts, Sprite exit 0 at e4fdd4cd"
+    },
+    {
+      "id": "AC-8",
+      "status": "met-on-branch",
+      "evidence": "Sprite lanes at e4fdd4cd passed except scripts/verify-installed.integration.test.ts, which did not read the npm 12 pack receipt; fixed, passing locally with npm 11.18.0"
+    },
+    {
+      "id": "AC-9",
+      "status": "not-met",
+      "evidence": "publication is the coordinator's"
+    }
+  ]
+}

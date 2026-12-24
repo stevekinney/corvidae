@@ -79,6 +79,14 @@ export {
   type OperationHandlerOptions,
 } from './handler/operation-handler.ts';
 export { guardWorkspaceResponse, revalidateAfterBody } from './handler/workspace-release.ts';
+export type { AttachmentValue } from './hibernating-attachment.ts';
+export type { HibernatableSocket, HibernationContext } from './hibernating-socket.ts';
+export {
+  createHibernatingLiveFeed,
+  type AcceptOptions,
+  type HibernatingLiveFeed,
+  type HibernatingLiveFeedOptions,
+} from './hibernating-websocket.ts';
 export {
   createInMemoryReplayLiveBackend,
   type InMemoryReplayLiveBackend,
@@ -161,6 +169,17 @@ export {
   type Cursor,
   type SequencedEventEnvelope,
 } from './sequence-cursor.ts';
+export {
+  createSqliteReplayLog,
+  type FollowOptions,
+  type ReplayPage,
+  type ReplayPosition,
+  type ReplayRetention,
+  type ReplaySql,
+  type ReplayStorage,
+  type SqliteReplayLog,
+  type SqliteReplayLogOptions,
+} from './sqlite-replay-live-backend.ts';
 
 export type {
   OperationHostFactory,

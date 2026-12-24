@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3497",
+  "branch": "steve/cinder-small-fixes",
+  "checkedAt": "3eadfd58713c18ab628f4d7413e5878ba82705d5",
+  "briefVersion": "78ccd2135661",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "git grep for font-family with --cinder-font-heading under components/*/src: exit 1, no matches."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The diff deletes the five lines and adds no replacement."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The five rules keep font-weight."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "One new test in each of the five files; each failed before the deletion."
+    }
+  ]
+}

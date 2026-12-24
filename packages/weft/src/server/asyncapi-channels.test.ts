@@ -49,6 +49,8 @@ describe('AsyncAPI channel builders', () => {
     expect(Object.keys(messages).toSorted()).toEqual([
       'weft_workflows_events_errorFrame',
       'weft_workflows_events_eventDeliver',
+      'weft_workflows_events_eventReload',
+      'weft_workflows_events_eventReplayComplete',
       'weft_workflows_events_subscribeAck',
       'weft_workflows_events_subscribeRequest',
       'weft_workflows_events_terminated',
@@ -79,11 +81,12 @@ describe('AsyncAPI channel builders', () => {
       'weft_workflows_events_sse_errorEvent',
       'weft_workflows_events_sse_eventEnvelopeEvent',
       'weft_workflows_events_sse_pingEvent',
+      'weft_workflows_events_sse_reloadEvent',
     ]);
     expect(messages['weft_workflows_events_sse_pingEvent']).toMatchObject({
       bindings: { http: { event: 'ping' } },
       'x-weft-sse-frame':
-        'event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true]}\\n\\n',
+        '[id: <cursor>\\n]event: ping\\ndata: {"emittedAtMs":<timestamp>[,"replayComplete":true,"cursor":"<cursor>"]}\\n\\n',
     });
   });
 

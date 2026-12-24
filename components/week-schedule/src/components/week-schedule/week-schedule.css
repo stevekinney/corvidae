@@ -20,6 +20,8 @@
     padding: 0;
     list-style: none;
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     font-size: var(--cinder-text-base);
     color: var(--cinder-text-default);
   }

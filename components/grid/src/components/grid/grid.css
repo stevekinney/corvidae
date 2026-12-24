@@ -6,6 +6,8 @@
     row-gap: var(--cinder-grid-row-gap, var(--cinder-space-4));
     column-gap: var(--cinder-grid-column-gap, var(--cinder-space-4));
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     container-name: cinder-grid;
   }
 
