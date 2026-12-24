@@ -64,7 +64,7 @@
       {/each}
     </Tabs.List>
     {#each tabs as tab (tab.value)}
-      <Tabs.Panel value={tab.value}>
+      <Tabs.Panel lazy value={tab.value}>
         {@render tab.content()}
       </Tabs.Panel>
     {/each}

@@ -41,10 +41,16 @@ import {
 /** The provider every sign-in record is bound under. */
 export const SIGN_IN_PROVIDER = 'chatgpt-sign-in';
 
+/**
+ * The sign-in package's `hostRecordKey`, named here so that the published package does not depend on
+ * it at run time. A test holds the two together.
+ */
+const HOST_RECORD_KEY = 'chatgpt-sign-in-host';
+
 /** The raw keys the sign-in workflow and the host fix, and the connection each one is sealed under. */
 export const SIGN_IN_FIXED_SLOTS = {
   'chatgpt-account': 'pointer',
-  'chatgpt-sign-in-host': 'host',
+  [HOST_RECORD_KEY]: 'host',
   'eligibility-state': 'eligibility',
   'chatgpt-plan-catalog': 'catalog',
 } as const satisfies Readonly<Record<string, string>>;
@@ -76,6 +82,23 @@ export function signInBindingOf(
 /** The sealed credential key of a raw store key in one home. */
 export function signInStoreKeyOf(ownerId: string, workspaceId: string, rawKey: string): string {
   return credentialKeyOf(signInBindingOf(ownerId, workspaceId, rawKey));
+}
+
+/**
+ * The store without the sign-in package's renewal claims in its host record, for a host whose lock
+ * covers every write and token request (COR-3553). No other process can be renewing then, so a
+ * claim read back could only be an exited process's: it would hold this one off, and hide from it
+ * that its token is spent.
+ */
+export function withoutRenewalClaims(store: SealedCredentialStore): SealedCredentialStore {
+  return {
+    ...store,
+    write(key, value, expectedRevision) {
+      if (key !== HOST_RECORD_KEY) return store.write(key, value, expectedRevision);
+      const { renewals: _claims, ...record } = value as { renewals?: unknown };
+      return store.write(key, record, expectedRevision);
+    },
+  };
 }
 
 /** What {@link createSignInCredentialStore} reads. */

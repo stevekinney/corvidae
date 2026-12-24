@@ -486,9 +486,9 @@ describe('a tool’s page', () => {
       'Required',
     );
     const raw = inputs.querySelector('.cinder-schema-view__raw');
-    const disclosure = raw?.querySelector<HTMLElement>('[aria-expanded]');
+    const disclosure = raw?.querySelector('summary');
     expect(disclosure?.textContent).toContain('JSON schema');
-    expect(disclosure?.getAttribute('aria-expanded')).toBe('false');
+    expect(disclosure?.closest('details')?.open).toBe(false);
     expect(raw?.textContent).not.toContain('"branch"');
     await fireEvent.click(disclosure!);
     await waitFor(() => expect(raw?.textContent).toContain('"branch"'));

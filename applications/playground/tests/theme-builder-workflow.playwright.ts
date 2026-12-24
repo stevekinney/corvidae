@@ -225,9 +225,9 @@ test('6. exports source, CSS and portable output that match the preview', async 
   expect(css.text).toMatch(/--cinder-duration-moderate:\s*333ms/);
 
   // The design token export names the tokens its files leave out.
-  await dialog.getByRole('button', { name: 'Other formats' }).click();
+  await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
   const portableItem = dialog.getByTestId('export-portable');
-  await portableItem.getByRole('button', { name: 'Details', exact: true }).click();
+  await portableItem.locator('summary').filter({ hasText: 'Details' }).click();
   await expect(portableItem).toContainText('carousel.aspect-ratio');
   const portable = await downloadText(dialog, /^Download .*-light-default\.tokens\.json$/);
   const document = JSON.parse(portable.text) as Record<string, any>;

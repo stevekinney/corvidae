@@ -420,6 +420,7 @@
     <div class="more">
       {#if suggestions.length > 0}
         <Collapsible
+          lazy
           variant="flat"
           animated={false}
           trigger={`Suggestions (${shownCounts.advisory})`}
@@ -428,6 +429,7 @@
           <p class="muted">From Cinder’s own guidelines. They never hold an export.</p>
           {#each suggestions as rule (rule.title)}
             <Collapsible
+              lazy
               variant="flat"
               animated={false}
               bind:open={
@@ -456,6 +458,7 @@
       {/if}
       {#if passedByRule.length > 0}
         <Collapsible
+          lazy
           variant="flat"
           animated={false}
           trigger={`Passed (${passed})`}
@@ -473,6 +476,7 @@
         </Collapsible>
       {/if}
       <Collapsible
+        lazy
         variant="flat"
         animated={false}
         trigger="What the checks cover"

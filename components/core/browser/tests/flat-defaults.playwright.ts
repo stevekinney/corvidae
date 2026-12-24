@@ -75,9 +75,10 @@ test.describe('flat Collapsible touch reach', () => {
       await page.goto(fixtureRoute('collapsible'), { waitUntil: 'load' });
       const trigger = page
         .getByTestId('collapsible-nested-flat')
-        .getByRole('button', { name: 'Tracking events', exact: true });
+        .locator('summary')
+        .filter({ hasText: /^\s*Tracking events\s*$/ });
       await trigger.scrollIntoViewIfNeeded();
-      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(trigger.locator('..')).toHaveJSProperty('open', true);
 
       await trigger.evaluate((button) => {
         const panel = document.getElementById(button.getAttribute('aria-controls') ?? '');
@@ -97,7 +98,7 @@ test.describe('flat Collapsible touch reach', () => {
       const adjacent = page.getByRole('button', { name: 'Inside tracking' });
       await adjacent.tap();
       await expect(page.getByRole('button', { name: 'Tracking activated' })).toBeVisible();
-      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(trigger.locator('..')).toHaveJSProperty('open', true);
 
       const measured = await trigger.evaluate((button) => {
         const bounds = button.getBoundingClientRect();
@@ -120,9 +121,9 @@ test.describe('flat Collapsible touch reach', () => {
       expect(measured.drawnHeight).toBeLessThan(44);
       expect(measured.edgesReachTrigger).toEqual([true, true]);
       await page.touchscreen.tap(measured.x, measured.top);
-      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(trigger.locator('..')).toHaveJSProperty('open', false);
       await page.touchscreen.tap(measured.x, measured.bottom);
-      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(trigger.locator('..')).toHaveJSProperty('open', true);
     });
   }
 });
@@ -228,10 +229,9 @@ test.describe('nested Collapsible isolation', () => {
       'transform',
     );
     await nested(page, 'collapsible-nested-closed', 'trigger').click();
-    await expect(nested(page, 'collapsible-nested-closed', 'trigger')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await expect(
+      nested(page, 'collapsible-nested-closed', 'trigger').locator('..'),
+    ).toHaveJSProperty('open', true);
     await expect(nested(page, 'collapsible-nested-closed', 'glyph')).toHaveCSS(
       'transform',
       expected,

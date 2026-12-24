@@ -134,7 +134,11 @@
     </p>
 
     {#if sharedSteps.length > 0}
-      <Collapsible variant="flat" trigger={RUN_COMPARISON_COPY.sharedSummary(sharedSteps.length)}>
+      <Collapsible
+        lazy
+        variant="flat"
+        trigger={RUN_COMPARISON_COPY.sharedSummary(sharedSteps.length)}
+      >
         <p class="weft-fork-comparison__note">{RUN_COMPARISON_COPY.sharedNote}</p>
         <ul
           class="weft-fork-comparison__shared"

@@ -19,7 +19,19 @@
   ];
 </script>
 
-{#if flexHeader}
+{#if parameters.has('reveal')}
+  <!-- Every panel mounted, so the browser has hidden words to find (COR-3464). -->
+  <Tabs value="first">
+    <Tabs.List label="Parcels">
+      <Tabs.Trigger value="first">First</Tabs.Trigger>
+      <Tabs.Trigger value="second">Second</Tabs.Trigger>
+    </Tabs.List>
+    <Tabs.Panel value="first"><p>Two boxes are on the way.</p></Tabs.Panel>
+    <Tabs.Panel value="second">
+      <p id="reveal-target">The marmalade arrives on Friday.</p>
+    </Tabs.Panel>
+  </Tabs>
+{:else if flexHeader}
   <header class="tabs-flex-header">
     <Tabs value="design" {...useDefaultCollapse ? {} : { collapseOnOverflow: false }}>
       <Tabs.List label="Header workflow stages">
@@ -28,7 +40,7 @@
         {/each}
       </Tabs.List>
       {#each headerItems as item}
-        <Tabs.Panel value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
+        <Tabs.Panel lazy value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
       {/each}
     </Tabs>
     <span>Signed in as</span>
@@ -44,7 +56,7 @@
         {/each}
       </Tabs.List>
       {#each tabItems as item}
-        <Tabs.Panel value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
+        <Tabs.Panel lazy value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
       {/each}
     </Tabs>
 
@@ -57,7 +69,7 @@
         {/each}
       </Tabs.List>
       {#each tabItems as item}
-        <Tabs.Panel value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
+        <Tabs.Panel lazy value={item.value}><p>{item.label} stage.</p></Tabs.Panel>
       {/each}
     </Tabs>
   </div>

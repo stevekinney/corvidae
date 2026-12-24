@@ -74,7 +74,7 @@ describe('Tabs ARIA structure', () => {
 
   test('only the active TabPanel is rendered', () => {
     const { container } = render(Wrapper, { value: 'a', items });
-    const panels = Array.from(container.querySelectorAll('[role="tabpanel"]'));
+    const panels = Array.from(container.querySelectorAll('[role="tabpanel"]:not([hidden])'));
     expect(panels.length).toBe(1);
     expect(panels[0]?.textContent).toContain('A body');
   });
@@ -82,7 +82,7 @@ describe('Tabs ARIA structure', () => {
   test('TabPanel aria-labelledby points at the matching Tab id', () => {
     const { container } = render(Wrapper, { value: 'a', items });
     const tab = container.querySelector('[role="tab"][aria-selected="true"]');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.getAttribute('aria-labelledby')).toBe(tab?.getAttribute('id'));
   });
 
@@ -95,7 +95,7 @@ describe('Tabs ARIA structure', () => {
     });
 
     const tabs = Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'));
-    let panel = container.querySelector('[role="tabpanel"]');
+    let panel = container.querySelector('[role="tabpanel"]:not([hidden])');
 
     expect(tabs).toHaveLength(3);
     expect(tabs.map((tab) => tab.getAttribute('aria-controls'))).toEqual([
@@ -112,7 +112,7 @@ describe('Tabs ARIA structure', () => {
 
     expect(tabs[0]?.getAttribute('tabindex')).toBe('-1');
     expect(tabs[1]?.getAttribute('tabindex')).toBe('0');
-    panel = container.querySelector('[role="tabpanel"]');
+    panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('B body');
     expect(panel?.getAttribute('aria-labelledby')).toBe('editor-tab-b');
   });
@@ -142,7 +142,7 @@ describe('Tabs responsive CSS', () => {
   test('fill mode exposes the flex contract needed for bounded pane layouts', () => {
     const { container } = render(Wrapper, { value: 'a', fill: true, items });
     const root = container.querySelector('.cinder-tabs');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
 
     expect(root?.hasAttribute('data-cinder-fill')).toBe(true);
     expect(panel).not.toBeNull();
@@ -237,7 +237,7 @@ describe('Tabs sibling id isolation', () => {
 
     // Collect all tab buttons and panels that carry the shared value.
     const allTabs = Array.from(container.querySelectorAll('[role="tab"]'));
-    const allPanels = Array.from(container.querySelectorAll('[role="tabpanel"]'));
+    const allPanels = Array.from(container.querySelectorAll('[role="tabpanel"]:not([hidden])'));
 
     // Both Tabs instances are active on the shared value, so both panels are
     // rendered. There must be exactly two panels visible.
@@ -280,7 +280,7 @@ describe('Tabs sibling id isolation', () => {
   test('aria-labelledby on each panel points back to its own tab (cross-instance safety)', () => {
     const { container } = render(SiblingWrapper, { sharedValue: 'overview' });
 
-    const allPanels = Array.from(container.querySelectorAll('[role="tabpanel"]'));
+    const allPanels = Array.from(container.querySelectorAll('[role="tabpanel"]:not([hidden])'));
     expect(allPanels.length).toBe(2);
 
     for (const panel of allPanels) {

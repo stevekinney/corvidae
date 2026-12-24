@@ -16,6 +16,7 @@
 <Accordion bind:expandedIds>
   {#if showMeta}
     <Accordion.Item
+      lazy
       id={notebookId}
       title="Lobster Tank Notebook observations from the current testing round"
     >
@@ -26,14 +27,14 @@
       Firsthand observations from the current testing round.
     </Accordion.Item>
   {/if}
-  <Accordion.Item id={item1Id} title="What is Cinder?">
+  <Accordion.Item lazy id={item1Id} title="What is Cinder?">
     Cinder is a Svelte 5 design system built for composability and accessibility.
   </Accordion.Item>
-  <Accordion.Item id={item2Id} title="How do I install it?">
+  <Accordion.Item lazy id={item2Id} title="How do I install it?">
     In this workspace, add <code>@lostgradient/cinder</code> as a workspace dependency and import
     components from <code>@lostgradient/cinder</code>.
   </Accordion.Item>
-  <Accordion.Item id={item3Id} title="Does it support SSR?">
+  <Accordion.Item lazy id={item3Id} title="Does it support SSR?">
     Yes — every component is SSR-safe and renders meaningful HTML before hydration.
   </Accordion.Item>
 </Accordion>

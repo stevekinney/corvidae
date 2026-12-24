@@ -4,7 +4,7 @@ import { connected, enroll, isAlive, screen, terminalInput } from './support.ts'
 
 /** Open the collapsed review controls. */
 async function openControls(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Review controls' }).first().click();
+  await page.locator('summary').filter({ hasText: 'Review controls' }).first().click();
   await expect(page.getByRole('heading', { name: 'Review controls' })).toBeVisible();
 }
 
@@ -158,7 +158,7 @@ test('the escaped job profile reaches the real Cleanup incomplete, and the escap
     await choose(page, 'Escaped job');
     // The expanded controls push the terminal below the fold, where the engine does not repaint, so
     // collapse them to bring it into view.
-    await page.getByRole('button', { name: 'Review controls' }).first().click();
+    await page.locator('summary').filter({ hasText: 'Review controls' }).first().click();
     await expect.poll(printedPid).toBeDefined();
     const escaped = (await printedPid()) as number;
     await page.getByRole('button', { name: 'End session' }).click();
@@ -187,7 +187,7 @@ test('a stalled program holds a long paste as backpressure, keeps the output, an
   await openControls(page);
   await choose(page, 'Stalled input');
   // The expanded controls push the terminal below the fold, where the engine does not repaint.
-  await page.getByRole('button', { name: 'Review controls' }).first().click();
+  await page.locator('summary').filter({ hasText: 'Review controls' }).first().click();
   await expect(screen(page)).toContainText('This program is not reading its input');
   await expect(status(page, 'Connected')).toBeVisible();
   // One long line, as the Copy a long line control puts on the clipboard: under the paste limit,
