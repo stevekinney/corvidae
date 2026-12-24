@@ -122,7 +122,7 @@ describe('SelectionPopover', () => {
     expect(focusCalls).toBe(1);
     expect(document.activeElement).toBe(trigger);
 
-    // The consumer's onClose handler subsequently flips `open` to false; because
+    // The consumer's onDismiss handler subsequently flips `open` to false; because
     // the internal cancel already restored (and nulled the ref), the open->false
     // effect's restore is a no-op — focus is not driven a second time.
     await rerender({ open: false, position: { x: 120, y: 80 } });
@@ -188,7 +188,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },
@@ -227,7 +227,7 @@ describe('SelectionPopover', () => {
         id: 'selection-comment',
         open: true,
         position: { x: 120, y: 80 },
-        onClose: () => {
+        onDismiss: () => {
           closed = true;
         },
       },

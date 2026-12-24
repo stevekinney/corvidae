@@ -56,9 +56,17 @@
     children,
     footer,
     action,
+    onOpenChange,
     onExitComplete,
     ...rest
   }: DrawerProps = $props();
+
+  // The dialog state asks for a close more than once per close, so only a real change is reported.
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
 
   const plainTitle = $derived(typeof title === 'string' ? title : titleText);
   const titleId = $props.id();
@@ -128,9 +136,7 @@
   const bodyOverflowFade = overflowFade({ keyboardScrollable: true, markScrollable: true });
   const dialogState = createSlidingDialogState({
     getOpen: () => open,
-    setOpen: (nextOpen) => {
-      open = nextOpen;
-    },
+    setOpen,
     getDialogElement: () => dialogElement,
     getPanelElement: () => panelElement,
     getReducedMotion: () => reducedMotion.current,
@@ -199,7 +205,7 @@
     if (modal || !dialogState.hydrated || !open) return;
     return pushEscapeHandler((event) => {
       event.preventDefault();
-      open = false;
+      setOpen(false);
     });
   });
 
@@ -383,7 +389,7 @@
       dialogState.requestClose();
       return;
     }
-    open = false;
+    setOpen(false);
   }
 </script>
 

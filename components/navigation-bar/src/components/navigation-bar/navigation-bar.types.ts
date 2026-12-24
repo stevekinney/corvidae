@@ -51,6 +51,8 @@ export type NavigationBarProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
   menuToggle?: Snippet<[NavigationBarToggleAttributes]>;
   /** Two-way bindable open state of the mobile menu. */
   mobileMenuOpen?: boolean;
+  /** Called with the new state when the bar opens or closes its mobile menu. Not called when the parent sets `mobileMenuOpen`. */
+  onMobileMenuOpenChange?: (open: boolean) => void;
   /** Accessible name for the <nav> landmark. Wins over any aria-label passed via rest. Default 'Main navigation'. @default "Main navigation" */
   label?: string;
 };

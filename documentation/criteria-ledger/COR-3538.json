@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3538",
+  "branch": "steve/cor-3526-unreliable-tests",
+  "checkedAt": "8aa977eb97fe956c19cc9c326e65f7fbcfec46f2",
+  "briefVersion": "52f422d65e29",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "typeCheckEntryPoints imports every key of the installed exports with skipLibCheck false, called for the five libraries; all five verifications exit 0 on packs from the branch."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Bun-only entries compiled with @types/bun; declared peers installed; Operative ./a2a peer installed by verifyInstalledOperative."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "agent-library-release-types.integration.test.ts: exit 1 with the check removed, 0 with it."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Pull request states local wall clock 23-102 s (conversationalist) and 88-362 s (operative); CI figure not verified until the trial run."
+    }
+  ]
+}

@@ -1692,7 +1692,7 @@ describe('DataTable — loading more by scrolling', () => {
     const { container } = render(DataTable, {
       columns,
       rows: rowsWithIds,
-      onReachEnd: () => (requests += 1),
+      onEndReached: () => (requests += 1),
     });
     expect(container.querySelector('tfoot .cinder-data-table__end')).not.toBeNull();
     expect(container.querySelector('tfoot button')).toBeNull();
@@ -1710,12 +1710,12 @@ describe('DataTable — loading more by scrolling', () => {
     const { rerender } = render(DataTable, {
       columns,
       rows: rowsWithIds,
-      onReachEnd: () => (requests += 1),
+      onEndReached: () => (requests += 1),
     });
     await rerender({
       columns,
       rows: [...rowsWithIds, { id: 'x', name: 'X', role: 'r', commits: 1 }],
-      onReachEnd: () => (requests += 1),
+      onEndReached: () => (requests += 1),
     });
     await tick();
     const live = records.filter((record) => !record.disconnected);
@@ -1725,7 +1725,7 @@ describe('DataTable — loading more by scrolling', () => {
     expect(requests).toBe(1);
   });
 
-  test('draws no end marker without onReachEnd or a footer', () => {
+  test('draws no end marker without onEndReached or a footer', () => {
     const { container } = render(DataTable, { columns, rows: rowsWithIds });
     expect(container.querySelector('tfoot')).toBeNull();
   });

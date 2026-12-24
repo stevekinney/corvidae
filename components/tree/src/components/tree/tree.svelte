@@ -56,6 +56,8 @@
     selectionBehavior = 'independent',
     selectedIds = $bindable([]),
     expandedIds = $bindable([]),
+    onSelectedIdsChange,
+    onExpandedIdsChange,
     ref = $bindable<TreeRef | undefined>(),
     items,
     virtualized = false,
@@ -453,13 +455,29 @@
     }
   }
 
+  function sameIds(left: readonly string[], right: readonly string[]): boolean {
+    return left.length === right.length && left.every((id, index) => id === right[index]);
+  }
+
+  function setExpandedIds(next: string[]): void {
+    if (sameIds(expandedIds, next)) return;
+    expandedIds = next;
+    onExpandedIdsChange?.(next);
+  }
+
+  function setSelectedIds(next: string[]): void {
+    if (sameIds(selectedIds, next)) return;
+    selectedIds = next;
+    onSelectedIdsChange?.(next);
+  }
+
   function setExpandedInternal(id: string, next: boolean): void {
     if (next) {
       if (!expandedIds.includes(id)) {
-        expandedIds = [...expandedIds, id];
+        setExpandedIds([...expandedIds, id]);
       }
     } else {
-      expandedIds = expandedIds.filter((existing) => existing !== id);
+      setExpandedIds(expandedIds.filter((existing) => existing !== id));
     }
   }
 
@@ -479,7 +497,7 @@
     if (isVirtualizedTree) {
       const nextIds = withExpandedIds(expandableBranchIds);
       if (nextIds.length !== expandedIds.length) {
-        expandedIds = nextIds;
+        setExpandedIds(nextIds);
         await tick();
         announceExpansion('All items expanded.');
       }
@@ -491,7 +509,7 @@
     while (true) {
       const nextIds = withExpandedIds(registry.getAllBranchIds({ bulkOnly: true }));
       if (nextIds.length === expandedIds.length) break;
-      expandedIds = nextIds;
+      setExpandedIds(nextIds);
       changed = true;
       await tick();
     }
@@ -501,7 +519,7 @@
 
   function collapseAll(): void {
     if (expandedIds.length === 0) return;
-    expandedIds = [];
+    setExpandedIds([]);
     announceExpansion('All items collapsed.');
   }
 
@@ -518,7 +536,7 @@
         );
     const nextIds = withExpandedIds(visibleBranchIds);
     if (nextIds.length === expandedIds.length) return;
-    expandedIds = nextIds;
+    setExpandedIds(nextIds);
     announceExpansion('One tree level expanded.');
   }
 
@@ -533,7 +551,7 @@
       if (!item) return;
       const nextIds = withExpandedIds(item.ancestorIds);
       if (nextIds.length !== expandedIds.length) {
-        expandedIds = nextIds;
+        setExpandedIds(nextIds);
         await tick();
       }
       focusItem(id);
@@ -543,7 +561,7 @@
     if (!registry.getNode(id)) return;
     const nextIds = withExpandedIds(registry.ancestorsOf(id));
     if (nextIds.length !== expandedIds.length) {
-      expandedIds = nextIds;
+      setExpandedIds(nextIds);
       await tick();
     }
     focusItem(id);
@@ -629,12 +647,13 @@
     next: boolean | undefined = undefined,
   ): void {
     const disabledIds = disabledIdsFor(targets);
-    selectedIds =
+    setSelectedIds(
       next === true
         ? selectIds(selectedIds, targets, disabledIds)
         : next === false
           ? deselectIds(selectedIds, targets, disabledIds)
-          : toggleSelectionScope(selectedIds, targets, disabledIds);
+          : toggleSelectionScope(selectedIds, targets, disabledIds),
+    );
   }
 
   function toggleSelectionScopeInternal(id: string): void {
@@ -647,7 +666,7 @@
     if (selectionBehavior === 'cascade') {
       applySelectionScope(selectionTargetsFor(id));
     } else {
-      selectedIds = toggleIndependentId(selectedIds, id, disabledIdsFor([id]));
+      setSelectedIds(toggleIndependentId(selectedIds, id, disabledIdsFor([id])));
     }
     selectionAnchorId = id;
   }
@@ -663,7 +682,7 @@
     const isMeta = event ? event.metaKey || event.ctrlKey : false;
 
     if (selectionMode === 'single') {
-      selectedIds = selectedIds.includes(id) ? [] : [id];
+      setSelectedIds(selectedIds.includes(id) ? [] : [id]);
       selectionAnchorId = id;
       return;
     }
@@ -684,16 +703,16 @@
         const rangeNode = registry.getNode(rangeId);
         return rangeNode && !rangeNode.disabled;
       });
-      selectedIds = rangeIds;
+      setSelectedIds(rangeIds);
     } else if (isMeta) {
       // Ctrl/Cmd toggles individual
-      selectedIds = toggleIndependentId(selectedIds, id);
+      setSelectedIds(toggleIndependentId(selectedIds, id));
       selectionAnchorId = id;
     } else {
       if (selectionBehavior === 'cascade') {
         applySelectionScope(selectionTargetsFor(id));
       } else {
-        selectedIds = toggleIndependentId(selectedIds, id);
+        setSelectedIds(toggleIndependentId(selectedIds, id));
       }
       selectionAnchorId = id;
     }
@@ -709,10 +728,8 @@
       return selectionBehavior === 'cascade' ? selectionTargetsFor(id) : [id];
     });
     const disabledIds = disabledIdsFor(allVisibleTargets);
-    selectedIds = selectIds(
-      selectionBehavior === 'cascade' ? selectedIds : [],
-      allVisibleTargets,
-      disabledIds,
+    setSelectedIds(
+      selectIds(selectionBehavior === 'cascade' ? selectedIds : [], allVisibleTargets, disabledIds),
     );
     // Guarded by length, so the first selected id is present.
     if (allVisibleTargets.length > 0) selectionAnchorId = allVisibleTargets[0]!;
@@ -894,7 +911,7 @@
         return node?.isBranch() && !expandedIds.includes(id);
       });
       if (branchSiblings.length > 0) {
-        expandedIds = [...expandedIds, ...branchSiblings];
+        setExpandedIds([...expandedIds, ...branchSiblings]);
       }
     },
     notifyFocus(id) {
@@ -946,7 +963,7 @@
       .filter((item) => item.parentId === currentItem.parentId && item.branch)
       .map((item) => item.id);
     const nextIds = withExpandedIds(siblingBranchIds);
-    if (nextIds.length !== expandedIds.length) expandedIds = nextIds;
+    setExpandedIds(nextIds);
   }
 
   function handleVirtualizedKeydown(event: KeyboardEvent): boolean {
