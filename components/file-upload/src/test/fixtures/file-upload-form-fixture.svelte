@@ -38,14 +38,14 @@
   <ul data-testid="custom-file-list">
     {#each entries as entry (entry.id)}
       <li>
-        {entry.file.name}
+        {entry.file?.name}
         {#if onRemove}
           <button
             type="button"
-            aria-label={`Remove ${entry.file.name}`}
+            aria-label={`Remove ${entry.file?.name}`}
             onclick={() => onRemove(entry)}
           >
-            Remove {entry.file.name}
+            Remove {entry.file?.name}
           </button>
         {/if}
       </li>
