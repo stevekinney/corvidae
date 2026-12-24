@@ -118,7 +118,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       '.cinder-grouped-list__add-form button',
     ]) {
       for (const text of await group.locator(selector).all()) {
-        expect((await text.evaluate(toneOf)).contrast, selector).toBeGreaterThanOrEqual(4.5);
+        const tone = await text.evaluate(toneOf);
+        expect(tone.contrast, selector).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
