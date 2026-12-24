@@ -390,7 +390,7 @@ describe('one request billed to the stored key', () => {
     return { sent, billing: host.connection().billing };
   }
   const expected = {
-    billing: 'api-key',
+    billing: 'api-key' as const,
     sent: [
       { url: 'https://openrouter.ai/api/v1/chat/completions', authorization: `Bearer ${KEY}` },
     ],
