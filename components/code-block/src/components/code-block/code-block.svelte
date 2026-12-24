@@ -113,6 +113,8 @@
   const floatingMeta = $derived(
     !filename && metaVisible && (copyFloating ?? (copyable && !languageShown)),
   );
+  // A label floating beside Copy, whose text the stylesheet reserves room for before mount.
+  const floatLabel = $derived(floatingMeta && copyVisible && languageShown ? language : undefined);
   const filenameParts = $derived(filename ? splitFilename(filename) : null);
 
   const highlightedNumbers = $derived(
@@ -334,6 +336,7 @@
   )}
   data-cinder-highlight-state={highlightResult.state}
   {...copySource}
+  data-cinder-float-label={wrap ? undefined : floatLabel}
   style:--_cinder-code-block-digits={hasLineFeatures ? gutterDigits : undefined}
   style:--_cinder-code-block-theme-background={themeColors?.background}
   style:--_cinder-code-block-theme-text={themeColors?.text}
@@ -404,6 +407,7 @@
       scrollFadeVisible && 'cinder-_scroll-fade-inline-start cinder-_scroll-fade-inline-end',
     )}
     tabindex="0"
+    data-cinder-float-label={wrap ? floatLabel : undefined}
     {@attach viewportScrollFadeAttachment}
   >
     <!-- The svelte:boundary catches errors thrown during render of {@html highlighted}
