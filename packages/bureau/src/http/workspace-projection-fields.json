@@ -2598,6 +2598,7 @@
     "$.step",
     "$.step|anyOf[0].index",
     "$.step|anyOf[0].label",
+    "$.step|anyOf[0].name",
     "$.summary",
     "$.tries",
     "$.verdicts",

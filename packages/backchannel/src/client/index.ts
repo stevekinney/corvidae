@@ -47,3 +47,8 @@ export {
   type SubscriptionMessage,
   type SubscriptionTransport,
 } from './subscription-client.ts';
+export {
+  webSocketSubscriptionTransport,
+  type LiveFeedSocket,
+  type WebSocketSubscriptionOptions,
+} from './websocket-subscription-transport.ts';
