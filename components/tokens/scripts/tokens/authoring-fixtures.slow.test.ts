@@ -21,6 +21,7 @@ import {
   fixtureDirectory,
   loadProfileCorpus,
   readFixture,
+  sourceCssOnlyPaths,
 } from './authoring-test-support.ts';
 import { loadCorpus } from './generate.ts';
 import { resolvedDirectory, tokensBaseCssPath } from './generator-configuration.ts';
@@ -173,7 +174,7 @@ describe('strokeStyle is rejected by the schema before any Cinder rule runs', ()
   });
 });
 
-describe('the four CSS-only tokens are never portable', async () => {
+describe('the fixture’s CSS-only tokens are never portable', async () => {
   const fixture = readFixture('css-only.tokens.json') as TokenDocument;
   const expectations = Object.entries({
     'carousel.slide-size': fixture['carousel'],
@@ -383,14 +384,7 @@ describe('the capability matrix document', () => {
 
   test('every DTCG type, CSS-only token, and the unsupported behaviors are named', () => {
     for (const type of TOKEN_TYPES) expect(markdown).toContain(`\`${type}\``);
-    for (const path of [
-      'carousel.slide-size',
-      'carousel.aspect-ratio',
-      'code-block.height',
-      'spinner.indicator',
-    ]) {
-      expect(markdown).toContain(`\`${path}\``);
-    }
+    for (const path of sourceCssOnlyPaths()) expect(markdown).toContain(`\`${path}\``);
     expect(markdown).toContain('## Unsupported-profile behavior');
     expect(markdown).toContain('## CSS-only tokens');
   });

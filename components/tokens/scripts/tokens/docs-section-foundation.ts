@@ -228,6 +228,13 @@ export const FOUNDATION_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-text-body',
       '--cinder-text-secondary',
       '--cinder-text-code',
+      ...['body', 'small', 'code', 'heading-1', 'heading-2', 'heading-3', 'heading-4'].flatMap(
+        (role) =>
+          ['font-size', 'line-height', 'font-weight', 'letter-spacing'].map(
+            (property) => `--cinder-reading-${role}-${property}`,
+          ),
+      ),
+      '--cinder-reading-measure',
     ],
   },
   {

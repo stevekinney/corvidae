@@ -1049,6 +1049,7 @@ const documentServices = {
   | 'loadLanding'
   | 'loadGuide'
   | 'loadMcpServer'
+  | 'loadTypography'
   | 'liveReload'
   | 'liveRevision'
   | 'exampleVersions'
