@@ -384,7 +384,7 @@ describe('the list', () => {
       }
 
       await fireEvent.click(view.getByRole('button', { name: MEMORY_COPY.filter.open(0) }));
-      const writer = await view.findByLabelText<HTMLSelectElement>(MEMORY_COPY.filter.writerLabel);
+      const writer = await view.findByLabelText(MEMORY_COPY.filter.writerLabel);
       await fireEvent.change(writer, { target: { value: 'you' } });
       await waitFor(() => expect(view.container.querySelectorAll('[data-memory]')).toHaveLength(1));
       expect(

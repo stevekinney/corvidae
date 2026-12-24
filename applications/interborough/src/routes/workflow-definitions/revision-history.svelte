@@ -91,7 +91,7 @@
     />
   {:else}
     <DataList
-      items={revisions.data}
+      items={[...revisions.data]}
       key={(revision: SavedWorkflowVersion) => revision.version}
       aria-label={copy.caption}
     >

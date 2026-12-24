@@ -85,7 +85,7 @@ test.describe('Settings › Data and retention', () => {
     }
 
     // Retention holds its four rows. The windows the board draws no row for follow in a section of
-    // their own, read the same way: one label style, a name with the raw key beside it.
+    // their own, read the same way: one label style, and never the raw key.
     await expect(page.locator('main h2')).toHaveText([
       'Retention',
       'Other retention',

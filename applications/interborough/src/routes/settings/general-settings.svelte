@@ -215,7 +215,6 @@
       id="weft-setting-storage-backend"
       labelAsCaption
       label={copy.label}
-      {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
       {...remoteMode ? { managed: { message: copy.setByDeployment } } : {}}
       stacked={generalRowsStacked.current}
@@ -327,7 +326,6 @@
           id="weft-setting-theme"
           labelAsCaption
           label={copy.label}
-          {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
           stacked={generalRowsStacked.current}
         >
@@ -353,7 +351,6 @@
         <SettingRow
           id="weft-setting-sidebar"
           label={copy.label}
-          {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
           stacked={generalRowsStacked.current}
         >
@@ -382,7 +379,6 @@
         <SettingRow
           id="weft-setting-default-agent"
           label={copy.label}
-          {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
           stacked={generalRowsStacked.current}
         >
@@ -412,7 +408,6 @@
         <SettingRow
           id="weft-settings-single-key-shortcuts"
           label={copy.label}
-          {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
           stacked={generalRowsStacked.current}
         >

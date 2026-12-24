@@ -1490,11 +1490,11 @@ test.describe('Settings › General, the Embedder row', () => {
 
     await expect(picker(page)).toContainText('Text hashing');
     await expect(embedderRow(page).getByRole('textbox')).toHaveCount(0);
-    // No dot, bar, panel or line: only the label, identifier, description and picker.
+    // No dot, bar, panel or line: only the label, description and picker.
     await expect(embedderRow(page).getByRole('img')).toHaveCount(0);
     await expect(embedderRow(page).getByRole('progressbar')).toHaveCount(0);
     await expect(switchLine(page)).toHaveCount(0);
-    await expect(embedderRow(page).getByText('memory.embedder', { exact: true })).toBeVisible();
+    await expect(embedderRow(page)).not.toContainText('memory.embedder');
     await checkA11y('settings general embedder ready at 1280px');
     await captureEmbedder(page, 'embedder-ready');
   });
