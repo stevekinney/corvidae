@@ -7,11 +7,10 @@
  * full-page image beside the sweep's captures for design review.
  */
 
-import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { reviewPicturePath } from '@lostgradient/testing/playwright/review-picture';
 import { expect, test, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
 
 const ALIGNMENTS = ['stretch', 'start', 'center', 'end'] as const;
 
@@ -75,10 +74,6 @@ const ROWS: readonly { row: string; root: string; shrunk?: number }[] = [
   { row: 'transfer-list', root: '.cinder-transfer-list' },
   { row: 'week-schedule', root: '.cinder-week-schedule' },
 ];
-
-// The full suite's capture directory. Unset in this package's own Turborepo task, where the images
-// stay with the test's output under `browser/test-results`, outside every task's inputs.
-const captures = environmentConfiguration().cinderVisualCaptureDirectory;
 
 async function open(page: Page, width: number): Promise<void> {
   await resizeAndSettle(page, { width, height: 900 });
@@ -149,9 +144,7 @@ for (const theme of ['light', 'dark'] as const) {
         await document.fonts.ready;
       }, theme);
       const name = `size-containers-${theme}-${width}`;
-      const path = captures
-        ? resolve(captures, 'size-containers', `${name}.png`)
-        : testInfo.outputPath(`${name}.png`);
+      const path = reviewPicturePath('size-containers', name);
       await page.screenshot({ path, fullPage: true, animations: 'disabled' });
       await testInfo.attach(name, { path, contentType: 'image/png' });
     });
