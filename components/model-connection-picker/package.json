@@ -30,7 +30,6 @@
   },
   "dependencies": {
     "@lostgradient/cinder": "workspace:*",
-    "@lostgradient/foundation": "workspace:*",
     "@lostgradient/model-connections": "workspace:*",
     "svelte": "catalog:"
   },

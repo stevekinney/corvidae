@@ -28,6 +28,7 @@
   } from '@lostgradient/cinder';
   import { RefreshCw, Trash2 } from '@lucide/svelte';
 
+  import { keepFocusWhenEmptied } from '~/src/lib/keep-focus-when-emptied.svelte.ts';
   import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { queueTaskRows, type QueueTaskRow } from './queue-task-rows.ts';
@@ -99,6 +100,12 @@
   const retryAllBusy = $derived(retryingCount > 0);
   const hasFailedRows = $derived(rows.some((row) => row.failed));
   const showBulk = $derived(tab === 'failed' && (failedCount > 0 || retryAllBusy));
+
+  keepFocusWhenEmptied({
+    emptied: () => rows.length === 0 && !loading && (error === null || error === undefined),
+    holds: (focused) => focused.closest('[data-testid="worker-tasks"]') !== null,
+    target: () => document.getElementById('worker-tasks-heading'),
+  });
 
   function rowActions(row: QueueTaskRow): StackedListItemAction[] {
     if (!row.failed) return [];

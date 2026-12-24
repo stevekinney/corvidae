@@ -63,10 +63,10 @@ afterEach(() => restoreDocument());
 
 const noop = () => {};
 
-function renderTasks() {
+function renderTasks(tab: 'all' | 'failed' = 'all') {
   const props = {
     queue: 'reports',
-    tab: 'all' as const,
+    tab,
     onTabChange: noop,
     counts: { waiting: 1, failed: 2 },
     tasks: failedFirst,
@@ -105,7 +105,9 @@ function renderTasks() {
     expect(document.activeElement === button).toBe(true);
   }
   const rowHoldsFocus = () => document.activeElement === row('a');
-  return { view, row, order, update, focusRetry, rowHoldsFocus };
+  const headingHoldsFocus = () =>
+    document.activeElement?.textContent?.trim() === 'Tasks on the reports queue';
+  return { view, row, order, update, focusRetry, rowHoldsFocus, headingHoldsFocus };
 }
 
 describe('focus after Retry on the Worker task list', () => {
@@ -158,5 +160,35 @@ describe('focus after Retry on the Worker task list', () => {
 
     await update({ tasks: failedFirst.slice(1) });
     expect(document.activeElement === view.container.querySelector('.cinder-data-list')).toBe(true);
+  });
+  test('goes to the heading when the last task is cleared', async () => {
+    const { update, focusRetry, headingHoldsFocus } = renderTasks();
+    focusRetry();
+
+    await update({ tasks: [] });
+    expect(headingHoldsFocus()).toBe(true);
+  });
+
+  test('goes to the heading when the last failed task, put back, leaves the Failed tab', async () => {
+    const { update, focusRetry, rowHoldsFocus, headingHoldsFocus } = renderTasks('failed');
+    await update({ tasks: [task('a', 'failed')] });
+    focusRetry();
+    await update({ retrying: new Set(['a']) });
+    expect(rowHoldsFocus()).toBe(true);
+
+    await update({ tasks: [], retrying: new Set<string>() });
+    expect(headingHoldsFocus()).toBe(true);
+  });
+
+  test('goes to the heading when Clear all empties the list under its own button', async () => {
+    const { view, update, headingHoldsFocus } = renderTasks('failed');
+    const clearAll = [...view.container.querySelectorAll('button')].find((button) =>
+      button.textContent?.trim().startsWith('Clear all'),
+    );
+    clearAll?.focus();
+    expect(document.activeElement === clearAll).toBe(true);
+
+    await update({ tasks: [], counts: { waiting: 1, failed: 0 } });
+    expect(headingHoldsFocus()).toBe(true);
   });
 });
