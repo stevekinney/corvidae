@@ -28,9 +28,6 @@
 - `NewsletterSignup` accepts `action`, `method`, `emailName` and `hiddenFields`, and the quick-add row of `GroupedList` accepts `action`, `method`, `name` and `hiddenFields`, so both submit natively, including in server HTML that is never hydrated. Both forms post by default, so a form with no `action` no longer puts the address in the URL.
 - The `GroupedList` quick-add button is always in the row, and the input is `required`, instead of the button appearing once there is text.
 - `Pagination` renders real links: `buildHref` with `totalPages` links previous, next and every page number, and `previousHref` and `nextHref` link previous and next for a caller with cursors. They work in server HTML that is never hydrated. The types reject mixing them with each other or with the button and callback props.
-
-> > > > > > > 5166730d8a326a636d78180abee6464660df0ca0
-
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
 - `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
 - `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
