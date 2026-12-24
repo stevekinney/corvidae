@@ -18,14 +18,7 @@ Top-level navigation bar for primary site or app destinations. Use `placement="t
 </Navigation>
 ```
 
-`@lostgradient/cinder/icons` also exports an icon named `Navigation`. A file that uses both imports the icon under another name:
-
-```svelte
-<script lang="ts">
-  import { Navigation } from '@lostgradient/cinder';
-  import { Navigation as NavigationIcon } from '@lostgradient/cinder/icons';
-</script>
-```
+Cinder's `icons` subpath also exports an icon named `Navigation`. A file that uses both imports the icon under another name, as `{ Navigation as NavigationIcon }`.
 
 Bottom placement keeps the same link semantics and leaves viewport pinning to the app shell. A bottom bar is counted as a docked bar, as a [`DockedActionBar`](../../../../docked-action-bar/src/components/docked-action-bar/README.md) is, so a bottom [`ToastRegion`](../../../../toast-region/src/components/toast-region/README.md) sits above its tabs instead of over them, and above a docked bar stacked on the tabs:
 

@@ -36,7 +36,8 @@ let hydrationScript: string;
 /** The bundle's other scripts, by the root path it imports each one from. */
 const hydrationChunks = new Map<string, string>();
 
-test.beforeAll(async ({}, testInfo) => {
+test.beforeAll(async () => {
+  const testInfo = test.info();
   rendered = await renderServerPage(SOURCE);
 
   // One directory per worker, so parallel workers never write over each other's bundle.
@@ -117,8 +118,8 @@ async function openHydrating(
   page.on('pageerror', (error) => errors.push(error.message));
 
   let release = (): void => {};
-  const held = new Promise<void>((done) => {
-    release = done;
+  const held = new Promise<void>((_resolve) => {
+    release = _resolve;
   });
   await page.route(new URL(SCRIPT_PATH, FIXTURE_ORIGIN).href, async (route) => {
     await held;

@@ -241,7 +241,6 @@
     ". NavigationItemsContext.placement",
     ". NavigationItemsContext.variant",
     ". NavigationToggleAttributes.aria-controls",
-    ". NavigationToggleAttributes.aria-expanded",
     ". NormalizedXValue.comparable",
     ". NormalizedXValue.key",
     ". NormalizedXValue.kind",
