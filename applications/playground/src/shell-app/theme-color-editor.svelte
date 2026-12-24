@@ -149,8 +149,18 @@
   /* What the picker last said, and the color written for it. The written color is rounded, so
      reading it back as the picker's value turned the hue a little with every move of a drag. */
   let drawn = $state.raw<{ value: string; color: DtcgColor } | null>(null);
-  const drawnHere = $derived(drawn !== null && sameColor(drawn.color, shown));
-  const pickerValue = $derived(drawnHere ? drawn!.value : (binding?.value ?? ''));
+  const pickerValue = $derived(
+    drawn !== null && sameColor(drawn.color, shown) ? drawn.value : (binding?.value ?? ''),
+  );
+  /** What a drag started from, while one is under way: canceling the drag puts it back. */
+  let before = $state.raw<{
+    color: DtcgColor | null;
+    textError: string | null;
+    drawn: { value: string; color: DtcgColor } | null;
+    rewritten: boolean;
+  } | null>(null);
+  /** Counts the pickers a drag was cut off in: a new one takes the place of each. */
+  let pickerRound = $state(0);
   const pickerUsable = $derived(binding !== null && (binding.direct || pickerEngaged));
   const shippedCss = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
   const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
@@ -161,12 +171,10 @@
   );
   /** Typed or dragged and not applied yet: Discard draft drops it, leaving the saved value. */
   const drafted = $derived(buffered !== undefined || dirty);
-  const text = $derived(
-    shown !== null && (drawnHere || buffered === undefined)
-      ? displayText(shown)
-      : (buffered?.text ?? ''),
-  );
-  const error = $derived(buffered?.error ?? textError ?? undefined);
+  /* During a drag the box shows the dragged color; otherwise what was typed, mistakes included. */
+  const typed = $derived(before === null ? buffered : undefined);
+  const text = $derived(typed?.text ?? (shown === null ? '' : displayText(shown)));
+  const error = $derived(typed?.error ?? textError ?? undefined);
 
   // The controls follow the committed value when the token, scope, context or revision
   // changes, unless the buffer holds text the user has not committed (a restored draft).
@@ -177,6 +185,7 @@
     textError = null;
     notice = null;
     pickerEngaged = false;
+    untrack(endDrag);
     const pending = untrack(() => controller.draft?.inputBuffer[key]);
     if (pending !== undefined) {
       const parsed = parseColorText(pending.text);
@@ -188,7 +197,7 @@
   // Enter or Apply commits it as one undo step (owner decision, 2026-12-15). Invalid text keeps
   // the preview at the last value that could be shown.
   $effect(() => {
-    if (envelope === null || scope === null || textError !== null) return;
+    if (envelope === null || scope === null) return;
     if (!dirty || working === null) {
       void controller.previewEdit(null);
       return;
@@ -216,6 +225,7 @@
 
   /** One working value feeds every control; a change clears any text error. */
   function setWorking(next: DtcgColor): void {
+    endDrag();
     working = next;
     textError = null;
     notice = null;
@@ -224,6 +234,7 @@
   }
 
   function editText(next: string): void {
+    endDrag();
     const parsed = parseColorText(next);
     if (parsed.ok && committed !== null && sameColor(parsed.color, committed)) {
       // Typing the saved value back is no draft: nothing waits to be applied.
@@ -249,28 +260,37 @@
   function dragging(value: string): void {
     const next = fromPicker(value);
     if (next === null) return;
-    before ??= { color: working };
+    before ??= { color: working, textError, drawn, rewritten: binding?.direct === false };
     drawn = { value, color: next };
     working = next;
     textError = null;
   }
 
-  /** The color a drag started from, which a drag the browser takes for a scroll puts back. */
-  let before: { color: DtcgColor | null } | null = null;
+  /** The browser took the drag for a scroll. */
   function canceled(): void {
     if (before === null) return;
     working = before.color;
+    textError = before.textError;
+    drawn = before.drawn;
+    before = null;
+  }
+
+  /** Something else changed the color mid-drag. A new picker drops the rest of that drag. */
+  function endDrag(): void {
+    if (before === null) return;
     before = null;
     drawn = null;
+    pickerRound += 1;
   }
 
   function picked(value: string): void {
     const next = fromPicker(value);
     if (next === null || binding === null) return;
+    const rewritten = before?.rewritten ?? !binding.direct;
     before = null;
     drawn = { value, color: next };
-    if (!binding.direct) notice = 'Edited through the picker: the value is now written as OKLCH.';
     setWorking(next);
+    if (rewritten) notice = 'Edited through the picker: the value is now written as OKLCH.';
   }
 
   function engagePicker(): void {
@@ -394,6 +414,7 @@
 
   /** Drop what was typed or dragged and not applied; the saved value stays (UX audit A3). */
   function discardDraft(): void {
+    endDrag();
     working = null;
     textError = null;
     notice = null;
@@ -534,16 +555,18 @@
           data-testid="color-picker-region"
           {@attach (region) => on(region, 'pointercancel', canceled)}
         >
-          <ColorPicker
-            label={`Color picker for ${subject}`}
-            labelVisible={false}
-            alpha
-            format="oklch"
-            value={pickerValue}
-            disabled={!pickerUsable}
-            onValueChange={dragging}
-            onValueCommit={picked}
-          />
+          {#key pickerRound}
+            <ColorPicker
+              label={`Color picker for ${subject}`}
+              labelVisible={false}
+              alpha
+              format="oklch"
+              value={pickerValue}
+              disabled={!pickerUsable}
+              onValueChange={dragging}
+              onValueCommit={picked}
+            />
+          {/key}
           {#if !binding.direct}
             <p class="note" data-testid="picker-preview-note">{binding.reason}</p>
             {#if !pickerEngaged}

@@ -80,6 +80,123 @@ test('the hue holds still while the picker is dragged along its vivid edge', asy
   await expect(hue).toHaveAttribute('aria-valuenow', chosen);
 });
 
+/** Drags across the picker's square and leaves the pointer down. */
+async function startDrag(page: Page): Promise<void> {
+  const picker = page.getByTestId('color-picker-region');
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  await page.mouse.move(square.x + square.width / 2, square.y + square.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(square.x + square.width / 3, square.y + square.height / 3, { steps: 4 });
+}
+
+// The box went on showing the discarded text beside a color that was saved.
+test('a typing mistake after an applied drag is cleared with its text', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  await startDrag(page);
+  await page.mouse.up();
+  const saved = await field(page, 'text').inputValue();
+  await apply(page).click();
+  await expect(apply(page)).toBeDisabled();
+  await field(page, 'text').fill('not a color');
+  await expect(page.getByText(/^Not a color/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back to saved value', exact: true }).click();
+  await expect(page.getByText(/^Not a color/)).toHaveCount(0);
+  await expect(field(page, 'text')).toHaveValue(saved);
+});
+
+test('a drag hides a typing mistake, and canceling the drag brings both back', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  await field(page, 'text').fill('oklch(0.6 0.1 250)');
+  const shown = () => frameVariable(page, '--cinder-accent-solid');
+  await expect.poll(shown).toContain('60% 0.1 250');
+  await field(page, 'text').fill('not a color');
+  const mistake = page.getByText(/^Not a color/);
+  await expect(mistake).toBeVisible();
+  // Apply is off, so nothing tells a person to press it.
+  await expect(page.getByTestId('live-preview')).not.toContainText('Apply');
+  const hue = page.getByTestId('color-picker-region').getByRole('slider', { name: 'Hue' });
+  const box = (await hue.boundingBox())!;
+  const at = (x: number) => ({
+    pointerId: 9,
+    pointerType: 'touch',
+    isPrimary: true,
+    bubbles: true,
+    clientX: box.x + x,
+    clientY: box.y + box.height / 2,
+  });
+  await hue.evaluate((slider) => {
+    slider.setPointerCapture = () => {};
+    slider.releasePointerCapture = () => {};
+  });
+  await hue.dispatchEvent('pointerdown', at(40));
+  await hue.dispatchEvent('pointermove', at(120));
+  await expect(field(page, 'text')).toHaveValue(/^oklch/);
+  await expect(mistake).toHaveCount(0);
+  await expect.poll(shown).not.toContain('60% 0.1 250');
+  await hue.dispatchEvent('pointercancel', at(120));
+  await expect.poll(shown).toContain('60% 0.1 250');
+  await expect(field(page, 'text')).toHaveValue('not a color');
+  await expect(mistake).toBeVisible();
+  await expect(apply(page)).toBeDisabled();
+});
+
+test('a canceled swipe keeps the hue of the color dragged before it', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  const picker = page.getByTestId('color-picker-region');
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  const box = (await hue.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.29, box.y + box.height / 2);
+  const chosen = (await hue.getAttribute('aria-valuenow'))!;
+  // The most vivid corner, where reading the written color back turns the hue furthest.
+  const square = (await picker.locator('.cinder-color-picker__gradient').boundingBox())!;
+  await page.mouse.move(square.x + square.width - 12, square.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(square.x + square.width + 5, square.y - 5, { steps: 4 });
+  await page.mouse.up();
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+  const opacity = picker.getByRole('slider', { name: /alpha|opacity/i });
+  const track = (await opacity.boundingBox())!;
+  const at = (part: number) => ({
+    pointerId: 9,
+    pointerType: 'touch',
+    isPrimary: true,
+    bubbles: true,
+    clientX: track.x + track.width * part,
+    clientY: track.y + track.height / 2,
+  });
+  await opacity.evaluate((slider) => {
+    slider.setPointerCapture = () => {};
+    slider.releasePointerCapture = () => {};
+  });
+  await opacity.dispatchEvent('pointerdown', at(0.8));
+  await opacity.dispatchEvent('pointermove', at(0.4));
+  await expect(opacity).not.toHaveAttribute('aria-valuenow', '100');
+  await opacity.dispatchEvent('pointercancel', at(0.4));
+  await expect(opacity).toHaveAttribute('aria-valuenow', '100');
+  await expect(hue).toHaveAttribute('aria-valuenow', chosen);
+});
+
+test('Escape during a drag drops the color and the rest of the drag', async ({ page }) => {
+  await openColors(page);
+  await oneMode(page);
+  const saved = await field(page, 'text').inputValue();
+  await field(page, 'text').focus();
+  await startDrag(page);
+  await expect(field(page, 'text')).not.toHaveValue(saved);
+  await page.keyboard.press('Escape');
+  await expect(field(page, 'text')).toHaveValue(saved);
+  await page.mouse.move(700, 400, { steps: 4 });
+  await page.mouse.up();
+  await expect(field(page, 'text')).toHaveValue(saved);
+  await expect(apply(page)).toBeDisabled();
+  await startDrag(page);
+  await page.mouse.up();
+  await expect(apply(page)).toBeEnabled();
+});
+
 // The app bar's Undo.
 const undo = (page: Page) =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
@@ -389,6 +506,9 @@ test('a Display P3 source survives edits, a reload and the picker unconverted', 
   await page.getByRole('button', { name: 'Edit with the picker (writes OKLCH)' }).click();
   await expect(page.getByTestId('color-editor-notice')).toContainText('written as OKLCH');
   await expect(authored(page)).toHaveText('color(display-p3 0.2 0.3 0.9)');
+  await startDrag(page);
+  await page.mouse.up();
+  await expect(page.getByTestId('color-editor-notice')).toContainText('is now written as OKLCH');
 });
 
 test('an alias stays linked until it is detached, and undo restores the link', async ({ page }) => {

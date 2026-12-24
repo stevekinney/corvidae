@@ -34,7 +34,13 @@
        line that appears mid-drag moves the control under the finger. -->
   {#if place !== 'sheet'}
     <p class="preview__stale" data-testid="live-preview" role="status">
-      {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
+      {#if workbench.typedValueInvalid}
+        {short ? 'Not applied yet' : 'Previewing a value that is not applied yet.'}
+      {:else}
+        {short
+          ? 'Previewing your value'
+          : 'Previewing your value. Press Enter or Apply to keep it.'}
+      {/if}
     </p>
   {/if}
 {:else if workbench.previewIsLastValid}

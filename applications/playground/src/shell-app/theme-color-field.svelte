@@ -75,12 +75,12 @@
   let drawn = $state.raw<{ value: string; text: string } | null>(null);
   const pickerValue = $derived(drawn?.text === text ? drawn.value : (binding?.value ?? ''));
   /** The text a drag started from. */
-  let before: string | null = null;
+  let before: { text: string; drawn: typeof drawn } | null = null;
 
   /** A picked color stays in the space it was authored in. */
   function picked(value: string): void {
     if (binding?.direct !== true) return;
-    before ??= text;
+    before ??= { text, drawn };
     const next = colorFromPicker(value, binding.writeSpace);
     if (next === null) return;
     drawn = { value, text: authoredText(next) };
@@ -95,14 +95,15 @@
   /** The browser took the drag for a scroll, so the text goes back exactly as it was typed. */
   function canceled(): void {
     if (before === null) return;
-    const typedText = before;
+    const start = before;
     before = null;
-    drawn = null;
-    onchange(typedText);
+    drawn = start.drawn;
+    onchange(start.text);
   }
 
   function typed(next: string): void {
     channelText = null;
+    before = null;
     onchange(next);
   }
 
