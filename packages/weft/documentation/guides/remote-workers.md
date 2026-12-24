@@ -2,7 +2,31 @@
 
 Your workflow engine runs on one machine, but your activities need to run on GPU nodes, region-specific servers, or isolated containers. Remote workers connect to the Weft server over WebSocket (or HTTP long-polling as a fallback) and execute activities wherever they're deployed. The [recovery and adoption guide](remote-task-recovery.md) explains how the server retains task ownership and outcomes across restarts.
 
-> [!NOTE] [`RemoteWorker`](../reference/api-workers.md#remoteworker) is an internal workspace API. The v8 task transport requires clients to match the [wire protocol](../reference/remote-worker-protocol.md), including its version and storage-capability requirements.
+> [!NOTE] [`RemoteWorker`](../reference/api-workers.md#remoteworker) and [`LongPollWorker`](../reference/api-workers.md#longpollworker) are public in the npm package. What runs where depends on which artifact you installed; see [Installed packages](#installed-packages).
+
+## Installed packages
+
+An installed consumer imports both classes from `@lostgradient/weft` or `@lostgradient/weft/worker`. This table covers two artifacts: the npm release `0.32.0` (integrity `sha512-ryB30I/OeYMdOAnIm80TvzjDdcqnE/9rr1KHoi/n4OQ1URDvtAt/CG9SlNMCC+3+Css1KNVt3n7v4WMT20dTPg==`), and a source tarball packed from a repository checkout.
+
+| Artifact | Runtime | Wire version | `RemoteWorker` | `LongPollWorker` |
+| --- | --- | --- | --- | --- |
+| npm `0.32.0` | Node | v8 | completes a task | completes a task |
+| npm `0.32.0` | Bun | v8 | completes a task | completes a task |
+| source tarball | Node | not loaded | does not load: `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` | does not load: `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` |
+| source tarball | Bun | v8 | completes a task | completes a task |
+
+The source tarball exports TypeScript, which Node does not load from `node_modules`, so it works only under Bun. It isn't the npm release, which ships compiled JavaScript. `packages/weft` also cannot be packed as it stands, because its manifest has no `version`; the test gives copies of it and of its workspace dependencies one first. In every run the server ran under Bun, from the same artifact as the worker.
+
+- **Transports**: `RemoteWorker` uses a WebSocket, and `LongPollWorker` uses HTTP long-polling.
+- **Wire version**: v8 of the [wire protocol](../reference/remote-worker-protocol.md).
+- **Storage capabilities**: the server's storage must provide `conditionalBatch`, or `serve()` throws. A worker takes no storage.
+- **Credentials**: with API key authentication, a worker sends its key in `headers`. The test's `RemoteWorker` sends `X-API-Key` and its `LongPollWorker` sends `Authorization: Bearer`, with a key that holds the `workers:write` scope. The server answers a long-polling registration with no key or a wrong key with `401`, and one whose key lacks the scope with `403`.
+
+To check all of this again, run the following from `packages/weft`. It needs Node, Bun and access to the npm registry, and no provider account:
+
+```bash
+bun ../../scripts/bun-test.ts ./src/worker/installed-consumer.integration.test.ts
+```
 
 ## The RemoteWorker class
 
