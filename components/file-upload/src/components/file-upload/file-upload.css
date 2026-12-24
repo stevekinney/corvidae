@@ -4,6 +4,8 @@
     display: grid;
     gap: var(--cinder-space-3);
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
   }
 
   .cinder-file-upload__dropzone {

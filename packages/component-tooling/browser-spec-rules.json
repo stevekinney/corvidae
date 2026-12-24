@@ -38,7 +38,8 @@
     "remaining-public-mounts.playwright.ts": "@lostgradient/cinder",
     "image-sources.playwright.ts": "@lostgradient/image",
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
-    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder"
+    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-table-of-contents.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "keyboard-scroll.playwright.ts": [

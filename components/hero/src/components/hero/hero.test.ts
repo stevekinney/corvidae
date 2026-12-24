@@ -160,3 +160,10 @@ describe('Hero framed media', () => {
     expect(rule).not.toContain('box-shadow');
   });
 });
+
+describe('Hero font family', () => {
+  test('no font-family uses the heading weight token', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).not.toMatch(/font-family:[^;]*--cinder-font-heading/);
+  });
+});

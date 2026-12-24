@@ -4,6 +4,8 @@
      its own width through a container query, so a featured quote sizes to the room it has. */
   .cinder-testimonial {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -68,7 +70,6 @@
 
   .cinder-testimonial[data-cinder-size='featured'] .cinder-testimonial__quote {
     max-inline-size: var(--cinder-content-width-prose);
-    font-family: var(--cinder-font-heading);
     font-size: clamp(var(--cinder-text-xl), 3.5cqi, var(--cinder-text-3xl));
     font-weight: var(--cinder-font-medium);
     letter-spacing: var(--cinder-tracking-display);

@@ -4,6 +4,8 @@
      stacks in a narrow column as on a narrow screen. Its height comes from its content. */
   .cinder-person-card {
     container-type: inline-size;
+    /* A size container takes no width from its contents (COR-3515). */
+    inline-size: 100%;
     box-sizing: border-box;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
