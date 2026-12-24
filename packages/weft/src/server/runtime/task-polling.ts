@@ -65,6 +65,9 @@ export async function markTaskClaimedByLongPollWorker(
   const visibilityTimeout = task.visibilityTimeout ?? DEFAULT_VISIBILITY_TIMEOUT;
   const attemptTokenDigest = digestAttemptToken(attemptToken);
 
+  // The poll took this hint off the queue, which still tracks the id. A claim that fails must
+  // release it, or every sweep skips the task and it is never offered again.
+  const release = () => context.taskQueue.release(task.operationId);
   const result = await commitTaskLedgerTransition(
     options.engine.storage,
     task.operationId,
@@ -106,8 +109,14 @@ export async function markTaskClaimedByLongPollWorker(
           claimedAt: now,
         }),
       ] as const,
-  );
-  if (!result.ok) return null;
+  ).catch((error: unknown) => {
+    release();
+    throw error;
+  });
+  if (!result.ok) {
+    release();
+    return null;
+  }
 
   context.deadlineTracker.add({
     operationId: task.operationId,

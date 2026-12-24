@@ -310,7 +310,8 @@ export function isRemoteTaskCompleting(value: unknown): value is RemoteTaskCompl
     isValidTaskBase(value) &&
     isValidLeaseHolderShape(value) &&
     isCompletedOrFailedStatus(value['pendingStatus']) &&
-    isBoundedIdentifier(value['pendingResultDigest'])
+    isBoundedIdentifier(value['pendingResultDigest']) &&
+    isOptionalFiniteNumber(value['cancellationRequestedAt'])
   );
 }
 
@@ -369,7 +370,8 @@ export function isRemoteTaskTerminalResolved(value: unknown): value is RemoteTas
   return (
     isBoundedIdentifier(value['attemptToken']) &&
     isCompletedOrFailedStatus(value['status']) &&
-    isOptionalBoundedReason(value['error'])
+    isOptionalBoundedReason(value['error']) &&
+    isOptionalFiniteNumber(value['cancellationRequestedAt'])
   );
 }
 

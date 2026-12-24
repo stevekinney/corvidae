@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3460",
+  "branch": "steve/cor-3460-composite-fields",
+  "checkedAt": "c57eee0b35ca92fea337883f6185c2ee67f0d6fd",
+  "briefVersion": "8ea47fb5e956",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "unhydrated-composite-fields.playwright.ts, both JavaScript settings, 16 passed at 08e0e8d485"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same spec, prefilled cases, PhoneInput country GB"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same spec, edit cases; Combobox refusal endings in combobox.hydration.integration.test.ts, 17 passed at c57eee0b35"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "combobox 126, multi-select 10, phone-input 75 tests passed at c57eee0b35; PinInput tests rewritten, 34 passed"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "hydration integration tests in combobox, examples, pin-input, phone-input passed at c57eee0b35 (happy-dom only)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "spec box comparison at 320 and 1280 passed at 08e0e8d485"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Native forms sections in the five READMEs; combobox README lists how a refusal ends"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "8 of 10 original tests failed on base source at 6de8bd6e99; 16 of 16 passed at 08e0e8d485"
+    }
+  ]
+}

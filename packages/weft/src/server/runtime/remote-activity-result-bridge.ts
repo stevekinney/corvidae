@@ -21,7 +21,7 @@
  * exact mechanism an application's own `ctx.completeAsync()` callback
  * already relies on for the identical crash window.
  *
- * This module's `bridgeRemoteActivityResult` remains the LATENCY path: it
+ * This module's `tellParkedWorkflow` remains the LATENCY path: it
  * calls `engine.completeAsyncActivity`/`failAsyncActivity` immediately so a
  * live, in-process engine resumes the workflow without waiting for a future
  * `recoverAll()`. Gated by `isPendingAsyncActivityToken` (a live in-memory
@@ -33,12 +33,14 @@
 
 import type { BatchOperation } from '@lostgradient/storage';
 import type { RegistryAgnosticEngine } from '../../core/engine.ts';
+import { AsyncActivityCancelledError } from '../../core/engine/async-activity-cancellation.ts';
 import { buildAsyncActivityResolutionWrite } from '../../core/engine/async-activity-records.ts';
 import { isPendingAsyncActivityTokenForWorkflowExecution } from '../../core/engine/pending-async-activity-token.ts';
-import type { OperationOutcome } from '../../core/types.ts';
+import type { RemoteTaskRecord, RemoteTaskTerminal } from '../../core/task-ledger/task-ledger.ts';
 
-export type RemoteActivityResultOutcome =
-  Readonly<{ status: 'completed'; value: unknown }> | Readonly<{ status: 'failed'; error: string }>;
+type RemoteActivityResultOutcome =
+  | Readonly<{ status: 'completed'; value: unknown }>
+  | Readonly<{ status: 'failed'; error: string; failureCategory?: 'application' | 'cancellation' }>;
 
 /**
  * Build the extra batch operation(s) a terminal-producing ledger transition
@@ -60,52 +62,77 @@ export type RemoteActivityResultOutcome =
  * itself terminates.
  */
 export function buildTerminalResolutionWrites(
-  workflowId: string | undefined,
-  operationId: string,
-  outcome: OperationOutcome,
-  workflowExecutionToken: string | undefined,
+  record: RemoteTaskRecord,
+  value?: unknown,
 ): readonly BatchOperation[] {
-  if (workflowId === undefined) return [];
+  if (record.state !== 'terminal' || record.workflowId === undefined) return [];
   return [
     buildAsyncActivityResolutionWrite(
-      workflowId,
-      operationId,
-      outcome,
-      operationId,
-      workflowExecutionToken,
+      record.workflowId,
+      record.operationId,
+      terminalOutcome(record, value),
+      record.operationId,
+      record.workflowExecutionToken,
     ),
   ];
 }
 
 /**
- * Deliver a resolved remote task's real value/error to the workflow parked
- * on it, if any, for immediate (same-process) resumption. A no-op (not an
- * error) when `operationId` is not currently a pending async-activity token
- * — either it is a standalone task with no workflow behind it, or (a
- * legitimate race) the token was already consumed by a concurrent delivery.
+ * What a workflow is told about a finished task. The durable write and the live call both derive
+ * it from the terminal record, so a recovered workflow hears what a running one would have.
+ * `value` is the completed result, which the record holds only as a digest.
  */
-export async function bridgeRemoteActivityResult(
+function terminalOutcome(record: RemoteTaskTerminal, value?: unknown): RemoteActivityResultOutcome {
+  if (record.disposition === 'cancelled') {
+    return failure(record.cancellationReason, 'cancellation');
+  }
+  if (record.disposition === 'retryExhausted') return failure(record.error);
+  if (record.status === 'completed') return { status: 'completed', value };
+  const requested = record.cancellationRequestedAt !== undefined;
+  return failure(
+    record.error ?? 'Remote activity failed',
+    requested ? 'cancellation' : 'application',
+  );
+}
+
+function failure(
+  error: string,
+  failureCategory: 'application' | 'cancellation' = 'application',
+): RemoteActivityResultOutcome {
+  return { status: 'failed', error, failureCategory };
+}
+
+/**
+ * The one step that tells the workflow parked on a task that it has ended, for immediate
+ * (same-process) resumption. Call it after the terminal record is durable. A no-op (not an error)
+ * when the task's `operationId` is not currently a pending async-activity token: either it is a
+ * standalone task with no workflow behind it, or (a legitimate race) the token was already
+ * consumed by a concurrent delivery.
+ */
+export async function tellParkedWorkflow(
   engine: RegistryAgnosticEngine,
-  operationId: string,
-  outcome: RemoteActivityResultOutcome,
-  workflowExecutionToken: string | undefined,
+  record: RemoteTaskTerminal,
+  value?: unknown,
 ): Promise<void> {
+  const { operationId, workflowExecutionToken } = record;
   if (!isPendingAsyncActivityTokenForWorkflowExecution(engine, operationId, workflowExecutionToken))
     return;
 
+  const outcome = terminalOutcome(record, value);
   try {
     if (outcome.status === 'completed') {
       await engine.completeAsyncActivity(operationId, outcome.value);
     } else {
-      await engine.failAsyncActivity(operationId, new Error(outcome.error));
+      const Failure =
+        outcome.failureCategory === 'cancellation' ? AsyncActivityCancelledError : Error;
+      await engine.failAsyncActivity(operationId, new Failure(outcome.error));
     }
   } catch (error) {
-    // `AsyncActivityTokenNotFoundError` (or any other rejection) means the
-    // token was consumed between the check above and this call — a
-    // legitimate race with a concurrent delivery of the SAME already-durable
-    // result, not a lost outcome. Log and continue; the ledger's own
-    // idempotent-resubmission handling already proved this result durable,
-    // and the co-committed resolution record (above) already carries it.
+    // `AsyncActivityTokenNotFoundError` means the token was consumed between the
+    // check above and this call: a concurrent delivery of the same result won.
+    // Any other rejection, such as the engine's acknowledgement write throwing,
+    // leaves the live workflow parked (COR-3581). The outcome is still durable
+    // in the co-committed resolution record (above), so recovery delivers it.
     console.error(
       `[weft] Remote activity result bridge could not deliver operation "${operationId}" to its parked workflow:`,
       error,

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Draws bars on a time axis, one row per stage or resource, to show work that overlaps.",
+  "tags": ["chart", "gantt", "timeline", "pipeline"],
+  "useWhen": [
+    "Showing which steps of a pipeline or job ran at the same time and for how long.",
+    "Comparing start and end times across several rows."
+  ],
+  "avoidWhen": [
+    { "reason": "Listing steps in order without a time axis; use RunStepTimeline." },
+    { "reason": "Planning by day or week with events a reader edits; use EventCalendar." }
+  ],
+  "related": ["run-step-timeline", "timeline", "bar-chart", "table"],
+  "rationale": "Nearest alternative: RunStepTimeline lists steps in order; this places them on a shared time axis."
+}

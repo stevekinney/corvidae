@@ -6,7 +6,7 @@ Your workflow engine runs on one machine, but your activities need to run on GPU
 
 ## Installed packages
 
-An installed consumer imports both classes from `@lostgradient/weft` or `@lostgradient/weft/worker`. This table covers two artifacts: the npm release `0.32.0` (integrity `sha512-ryB30I/OeYMdOAnIm80TvzjDdcqnE/9rr1KHoi/n4OQ1URDvtAt/CG9SlNMCC+3+Css1KNVt3n7v4WMT20dTPg==`), and a source tarball packed from a repository checkout.
+Import a worker client from `@lostgradient/weft/worker`, the entry that holds the client and nothing of the server's; `@lostgradient/weft` exports both classes too. This table covers two artifacts: the npm release `0.32.0` (integrity `sha512-ryB30I/OeYMdOAnIm80TvzjDdcqnE/9rr1KHoi/n4OQ1URDvtAt/CG9SlNMCC+3+Css1KNVt3n7v4WMT20dTPg==`), and a source tarball packed from a repository checkout.
 
 | Artifact | Runtime | Wire version | `RemoteWorker` | `LongPollWorker` |
 | --- | --- | --- | --- | --- |
@@ -21,6 +21,45 @@ The source tarball exports TypeScript, which Node does not load from `node_modul
 - **Wire version**: v8 of the [wire protocol](../reference/remote-worker-protocol.md).
 - **Storage capabilities**: the server's storage must provide `conditionalBatch`, or `serve()` throws. A worker takes no storage.
 - **Credentials**: with API key authentication, a worker sends its key in `headers`. The test's `RemoteWorker` sends `X-API-Key` and its `LongPollWorker` sends `Authorization: Bearer`, with a key that holds the `workers:write` scope. The server answers a long-polling registration with no key or a wrong key with `401`, and one whose key lacks the scope with `403`.
+
+## Readiness and refused registrations
+
+Both classes take the same `workflows` map. For typed activities, pass each workflow definition through `implementWorkflow` and the set through `defineWorker`, then give the worker its `workflows`.
+
+Await `connect()` on either class, and treat the worker as ready only once it resolves, which is also when `ready` turns `true`. Neither class has a registration timeout: while a server has not answered, `connect()` stays pending, `ready` stays `false` and no activity runs. Call `disconnect()` or `stop()` to give up, which rejects the pending `connect()`.
+
+| What happens | `RemoteWorker.connect()` | `LongPollWorker.connect()` |
+| --- | --- | --- |
+| The key is missing or wrong | Rejects when the upgrade or registration is refused | Rejects with `HTTP 401` |
+| The key lacks `workers:write` | Rejects | Rejects with `HTTP 403` |
+| The server speaks another protocol version | Rejects with the server's `registerError`, or because its `registerAck` cannot be read | Rejects with `HTTP 400` |
+| The server answers wrongly | Rejects on an unreadable answer or a `protocolError` | Rejects on a response without a session |
+| The connection closes during registration | Rejects | Rejects |
+
+To put a deadline on `connect()`, race it against your own timer, then call `stop()` or `disconnect()`. No error message repeats a header value, or the userinfo or query string of `serverUrl`.
+
+`LongPollWorker.start()` does not wait for the registration. It retries one that fails for the moment, such as an unreachable server or a `503`, until `stop()`. A `400`, `401`, `403` or `409` answers the same however often it is asked, so the worker stops, sets `running` to `false` and logs the refusal. Use `start()` only when a worker should keep trying, and watch `ready`.
+
+## A long-polling session that is lost
+
+A server that restarts, or hears nothing for the length of the session lease, no longer holds a `LongPollWorker`'s session. The worker renews the lease every 15 seconds while it holds one, including when every slot is busy. When the server answers that the session is gone, `ready` turns `false`, the worker registers again, and `ready` turns `true` only once the server accepts it. `connect()` on a worker that reports ready asks the server first, so it does not resolve for a session the server has dropped. A refusal on the way back follows the rules above.
+
+Running activities carry on, and each result is sent to the new session:
+
+- It is applied once if the server still holds that attempt's lease.
+- It is refused and dropped if the lease has lapsed or another worker holds the task. The new session cannot renew an attempt claimed by the old one, so an activity has at most one visibility timeout to finish after the loss. The server then offers the task again. A task dispatched with a retry policy fails its activity instead once that policy's attempts are spent.
+- A cancellation requested after the loss does not reach an activity that was already running.
+
+`disconnect()` and `stop()` wait for running activities, not for acknowledgements: the server can apply a result before the worker hears that it has. To leave with nothing outstanding, wait for `unacknowledgedResultCount` to reach `0` first.
+
+Storage is the server's concern. `serve()` throws over storage without `conditionalBatch`, so no worker can register with it.
+
+## Unsupported combinations
+
+- `RemoteWorker` takes a `ws:` or `wss:` URL, and `LongPollWorker` an `http:` or `https:` origin with no path.
+- `headers` on a `RemoteWorker` needs a runtime whose `WebSocket` accepts them on the upgrade request, such as Bun or Node. A browser's does not.
+- A `RemoteWorker` `queue` that differs from the queue its `serverUrl` names, or a `manifest` whose workflow types differ from `workflows`, throws at construction.
+- Buffered results are held in memory only, so [an exited process loses them](#result-delivery-and-acknowledgement).
 
 To check all of this again, run the following from `packages/weft`. It needs Node, Bun and access to the npm registry, and no provider account:
 
@@ -306,6 +345,10 @@ const worker = new RemoteWorker({
 ## Cancellation
 
 The server can request cancellation of an in-flight remote activity — for example, through an operator-initiated `WeftServer.cancelTask()` call. Cancellation is **cooperative**: the server records durable cancellation intent and asks the worker to stop, but nothing forces the activity's code to actually return early. An activity that never checks its `AbortSignal` keeps running until it finishes on its own; the server settles the attempt as cancelled anyway once a configured grace period elapses, but with `uncertain: true` recorded — the server does not know whether the activity's own side effects actually stopped.
+
+Once cancellation has been requested, the task is never retried, whatever happens next, even when the activity declares `retry`. `ctx.run()` throws a failure in the `cancellation` category. Its message is the worker's own error when the worker answers `failed`, and the cancellation reason when the task was still queued, the worker answered `cancelled`, or nothing answered in time. A result that completes first still wins, and the workflow receives it. A worker that answers `cancelled` when nobody asked, such as one shutting down, fails the attempt as an `application` failure, which the retry policy does apply to. Two exceptions, both after a result cannot be stored and becomes a dead letter: an operator's dead-letter retry runs the task again, and so does the next restart after an operator clears that dead letter.
+
+Cancelling a task does not cancel its workflow, which can catch the failure and go on. Known problem: a workflow that catches the failure of a deferred or remote activity, starts another one, and then restarts can stay `running` even after that second activity completes. This applies to any such caught failure, not only a cancellation.
 
 An activity observes cancellation the same way on both transports:
 

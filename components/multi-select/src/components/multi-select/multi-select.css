@@ -203,6 +203,17 @@
     transform: translateY(-50%) rotate(180deg);
   }
 
+  /* Before mount no script records the open state, so the popover itself turns the chevron. */
+  .cinder-multi-select__control:has(> .cinder-multi-select__panel:popover-open)
+    .cinder-multi-select__chevron {
+    transform: translateY(-50%) rotate(180deg);
+  }
+
+  /* The clear button needs the script. Hidden rather than absent, so nothing moves at mount. */
+  .cinder-multi-select__trigger[data-cinder-unhydrated] ~ .cinder-multi-select__clear {
+    visibility: hidden;
+  }
+
   .cinder-multi-select__trigger:disabled .cinder-multi-select__chevron {
     color: var(--cinder-text-disabled);
   }
@@ -274,6 +285,41 @@
     }
   }
 
+  /* The panel is a native popover: before mount the trigger opens it with no script, and after
+     mount the script shows it in the top layer. */
+  .cinder-multi-select__panel[popover]:not(:popover-open) {
+    display: none;
+  }
+
+  /* Not the docked sheet, whose edges and scrolling the floating surface owns. */
+  .cinder-multi-select__panel[popover]:not([data-cinder-sheet='docked']) {
+    inset: auto;
+    overflow: visible;
+  }
+
+  /* With no script nothing measures the trigger, so the platform centres the panel, or lays it
+     against the trigger where anchor positioning is supported. */
+  .cinder-multi-select__panel[popover='auto'] {
+    inset: 0;
+    margin: auto;
+    block-size: fit-content;
+    inline-size: min(24rem, calc(100% - var(--cinder-space-4)));
+  }
+
+  @supports (position-area: block-end) {
+    .cinder-multi-select__panel[popover='auto'] {
+      inset: auto;
+      margin: var(--cinder-space-1) 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block;
+      inline-size: anchor-size(width);
+    }
+
+    .cinder-multi-select__panel[popover='auto'][data-cinder-direction='up'] {
+      position-area: block-start span-inline-end;
+    }
+  }
+
   .cinder-multi-select__filter {
     min-height: var(--cinder-control-height-sm);
     /* The same inline padding as the field itself, so typed text does not touch the edge. */
@@ -294,6 +340,20 @@
   .cinder-multi-select__option {
     width: 100%;
     cursor: pointer;
+    padding: 0;
+  }
+
+  /* The label covers the row, so a press anywhere on it checks the box with no script. It holds
+     the shared option row's padding and gap. */
+  .cinder-multi-select__option-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-self: stretch;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    min-inline-size: 0;
+    padding: var(--cinder-space-1-5) var(--cinder-space-2);
+    cursor: inherit;
   }
 
   .cinder-multi-select__checkbox-indicator {
@@ -334,17 +394,16 @@
     );
   }
 
-  .cinder-checkbox--indicator[data-cinder-checked] + .cinder-checkbox-field__indicator {
+  .cinder-checkbox--indicator:checked + .cinder-checkbox-field__indicator {
     opacity: 1;
   }
 
-  .cinder-checkbox--indicator[data-cinder-disabled][data-cinder-checked]
-    + .cinder-checkbox-field__indicator {
+  .cinder-checkbox--indicator[data-cinder-disabled]:checked + .cinder-checkbox-field__indicator {
     color: var(--cinder-text-disabled);
   }
 
   @media (forced-colors: active) {
-    .cinder-checkbox--indicator[data-cinder-checked] + .cinder-checkbox-field__indicator {
+    .cinder-checkbox--indicator:checked + .cinder-checkbox-field__indicator {
       forced-color-adjust: none;
       background-color: ButtonText;
     }
@@ -361,9 +420,12 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    margin: 0;
+    appearance: none;
     cursor: inherit;
   }
 
+  .cinder-multi-select__checkbox-box:checked,
   .cinder-multi-select__checkbox-box[data-cinder-checked] {
     background: var(--cinder-accent-solid);
     border-color: var(--cinder-accent-solid);
@@ -375,6 +437,7 @@
     border-color: var(--cinder-control-border-disabled);
   }
 
+  .cinder-multi-select__checkbox-box[data-cinder-disabled]:checked,
   .cinder-multi-select__checkbox-box[data-cinder-disabled][data-cinder-checked] {
     background-color: var(--cinder-fill-disabled);
     border-color: var(--cinder-fill-disabled);
