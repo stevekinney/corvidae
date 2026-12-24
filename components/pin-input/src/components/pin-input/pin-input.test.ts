@@ -195,6 +195,30 @@ describe('PinInput caret', () => {
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 2]);
   });
 
+  test('a refused character in a full code is cancelled before any digit is selected', () => {
+    const { container } = renderPin({ props: { id: 'otp', value: '1234', length: 4 } });
+    const input = codeInput(container);
+    input.setSelectionRange(0, 0);
+    const event = new InputEvent('beforeinput', {
+      inputType: 'insertText',
+      data: 'x',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 0]);
+  });
+
+  test('a required code is invalid until every character is in', () => {
+    const short = renderPin({ props: { id: 'short', value: '1', length: 4, required: true } });
+    expect(codeInput(short.container).validity.patternMismatch).toBe(true);
+    const full = renderPin({ props: { id: 'full', value: '1234', length: 4, required: true } });
+    expect(codeInput(full.container).validity.valid).toBe(true);
+    const optional = renderPin({ props: { id: 'optional', value: '1', length: 4 } });
+    expect(codeInput(optional.container).hasAttribute('pattern')).toBe(false);
+  });
+
   test('leaves a selection of the whole code for the insert to replace', async () => {
     const { container } = renderPin({ props: { id: 'otp', value: '1234', length: 4 } });
     const input = codeInput(container);

@@ -164,6 +164,12 @@
     const input = event.currentTarget;
     const start = input.selectionStart;
     if (!event.inputType.startsWith('insert') || start === null) return;
+    // A character the code refuses changes nothing: no digit is selected for it to replace.
+    // Composed text cannot be cancelled, so a full input is left to refuse it itself.
+    if (event.data !== null && filterValue(event.data) === '') {
+      event.preventDefault();
+      return;
+    }
     if (start !== input.selectionEnd || input.value.length < normalizedLength) return;
     if (start < normalizedLength) input.setSelectionRange(start, start + 1);
   }
@@ -245,6 +251,7 @@
         value={normalizedValue}
         disabled={resolvedDisabled}
         required={resolvedRequired}
+        pattern={resolvedRequired ? `.{${normalizedLength}}` : undefined}
         aria-labelledby={resolvedGroupLabelledBy}
         aria-label={resolvedGroupLabelledBy ? undefined : (ariaLabel ?? 'Code')}
         aria-describedby={describedBy}

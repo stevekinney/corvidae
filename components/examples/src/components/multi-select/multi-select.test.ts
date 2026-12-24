@@ -60,6 +60,27 @@ async function openMenu(container: HTMLElement): Promise<void> {
 }
 
 describe('MultiSelect', () => {
+  test('mounts where the browser has no popovers and `:popover-open` is not a selector', () => {
+    const matches = HTMLElement.prototype.matches;
+    const restore = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'matches',
+      function (this: HTMLElement, selector: string) {
+        if (selector.includes(':popover-open')) throw new SyntaxError(`'${selector}' is invalid`);
+        return matches.call(this, selector);
+      },
+    );
+    try {
+      const { container } = render(MultiSelect, { id: 'fruits', items, name: 'fruit' });
+      flushSync();
+      expect(container.querySelector('#fruits')?.hasAttribute('data-cinder-unhydrated')).toBe(
+        false,
+      );
+    } finally {
+      restore();
+    }
+  });
+
   test('owns indicator styles without importing private or Checkbox CSS', async () => {
     const css = await Bun.file(
       new URL(

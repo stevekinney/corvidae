@@ -243,7 +243,12 @@
 
   $effect(() => {
     // A panel a person had open keeps its place: it is reopened by the script below.
-    const wasOpen = untrack(() => panelElement?.matches('[popover]:popover-open') ?? false);
+    // Asked only where popovers exist: elsewhere `:popover-open` is a selector that throws.
+    const wasOpen = untrack(
+      () =>
+        'showPopover' in HTMLElement.prototype &&
+        (panelElement?.matches('[popover]:popover-open') ?? false),
+    );
     mounted = true;
     untrack(() => {
       if (checkedBeforeHydration) adoptServerChecks(checkedBeforeHydration);
