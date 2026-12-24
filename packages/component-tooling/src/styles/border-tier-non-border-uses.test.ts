@@ -283,7 +283,13 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
+  // The preview swatch's edge: a 1px ring inside it, so a color close to the page still has an outline.
   'components/color-picker/src/components/color-picker/color-picker.css': [
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
     {
       declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
       category: 'hairline',

@@ -124,12 +124,10 @@
     background-color: var(--cinder-checker-base);
     /* Solid on one half, as the picker's own swatch is: a faint color over the checks alone
      * reads as an empty square. */
+    /* prettier-ignore */
+    --_cinder-color-field-swatch-solid: rgb(from var(--cinder-color-field-swatch, transparent) r g b / 1); /* cinder-allow-raw-color: domain-rendering — the field's own color without its alpha */
     background-image:
-      linear-gradient(
-        135deg,
-        rgb(from var(--cinder-color-field-swatch, transparent) r g b / 1) 50%,
-        transparent 50%
-      ),
+      linear-gradient(135deg, var(--_cinder-color-field-swatch-solid) 50%, transparent 50%),
       linear-gradient(
         var(--cinder-color-field-swatch, transparent),
         var(--cinder-color-field-swatch, transparent)
