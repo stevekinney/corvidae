@@ -29,14 +29,40 @@ async function open(
   await page.evaluate('document.fonts.ready');
 }
 
-/** Takes the whole page, or one element of it. */
-async function capture(target: Page | Locator, testInfo: TestInfo, name: string): Promise<void> {
+/** Takes the whole page, what the viewport shows, or one element. */
+async function capture(
+  target: Page | Locator,
+  testInfo: TestInfo,
+  name: string,
+  { fullPage = true } = {},
+): Promise<void> {
   const directory = environmentConfiguration().cinderVisualCaptureDirectory;
   const path = directory
     ? join(directory, 'chart-annotations', `${name}.png`)
     : testInfo.outputPath(`${name}.png`);
-  if ('goto' in target) await target.screenshot({ path, fullPage: true, animations: 'disabled' });
+  if ('goto' in target) await target.screenshot({ path, fullPage, animations: 'disabled' });
   else await target.screenshot({ path, animations: 'disabled' });
+}
+
+/**
+ * Captures a plot the pointer is reading. A full-page screenshot resizes the viewport on the way,
+ * which takes the pointer off the plot and closes the readout, so this takes the viewport alone
+ * and checks the readout on both sides of the screenshot.
+ */
+async function captureHovered(
+  page: Page,
+  chart: Locator,
+  testInfo: TestInfo,
+  name: string,
+): Promise<void> {
+  const drawn = async () => {
+    await expect(page.getByRole('tooltip').getByText('6 July')).toBeVisible();
+    await expect(chart.locator('.cinder-chart-scrubber__crosshair')).toHaveCount(1);
+    await expect(chart.locator('.cinder-chart-scrubber__dot').first()).toBeVisible();
+  };
+  await drawn();
+  await capture(page, testInfo, name, { fullPage: false });
+  await drawn();
 }
 
 /** Fails when two of the matched elements share any of the screen. */
@@ -123,15 +149,15 @@ test.describe('chart annotations', () => {
             return card.x >= 4 && card.x + card.width <= width - 4;
           })
           .toBe(true);
-        await capture(page, testInfo, `scrub-pointer-${width}-${theme}`);
+        await captureHovered(page, chart, testInfo, `scrub-pointer-${width}-${theme}`);
 
-        const stacked = page.locator('[data-testid="scrub-stacked"]').getByRole('slider');
+        const stackedChart = page.locator('[data-testid="scrub-stacked"]');
+        const stacked = stackedChart.getByRole('slider');
         await stacked.scrollIntoViewIfNeeded();
         const area = (await stacked.boundingBox())!;
         await page.mouse.move(area.x + area.width * 0.95, area.y + area.height / 2);
         await expect(stacked).toHaveAttribute('aria-valuetext', /6 July/);
-        await expect(tooltip.getByText('6 July')).toBeVisible();
-        await capture(page, testInfo, `scrub-stacked-${width}-${theme}`);
+        await captureHovered(page, stackedChart, testInfo, `scrub-stacked-${width}-${theme}`);
       });
     }
   }
