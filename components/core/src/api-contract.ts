@@ -704,6 +704,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     html_attrs: 'HTMLAttributes',
     props: {
       placement: { optional: true, type_kind: 'TSTypeReference', default: L('top') },
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: B(true) },
       labelsVisible: { optional: true, type_kind: 'TSTypeReference', default: L('always') },
       menuTogglePlacement: {
         optional: true,
