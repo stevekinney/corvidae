@@ -61,15 +61,19 @@ test.describe('with a finger', () => {
     const before = await hue.getAttribute('aria-valuenow');
     const box = (await hue.boundingBox())!;
     const touch = await page.context().newCDPSession(page);
-    const swipe = (xDistance: number, yDistance: number) =>
-      touch.send('Input.synthesizeScrollGesture', {
-        x: Math.round(box.x + box.width / 2),
-        y: Math.round(box.y + box.height / 2),
-        xDistance,
-        yDistance,
-        gestureSourceType: 'touch',
-        preventFling: true,
-      });
+    // Touch by touch: `Input.synthesizeScrollGesture` moves the finger but scrolls nothing on Linux.
+    const swipe = async (xDistance: number, yDistance: number) => {
+      const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+      for (let step = 1; step <= 8; step += 1) {
+        const point = {
+          x: start.x + (xDistance * step) / 8,
+          y: start.y + (yDistance * step) / 8,
+        };
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
 
     // Sideways is a drag: the color changes and the page stays where it is.
     await swipe(60, 0);

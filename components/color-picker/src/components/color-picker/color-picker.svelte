@@ -310,7 +310,7 @@
     channel: SliderChannel;
     startX: number;
     engaged: boolean;
-    before: { hsla: Hsla; hasValue: boolean; value: string | undefined; internalValue: string };
+    before: { hsla: Hsla; hasValue: boolean; value: string; internalValue: string };
   } | null = null;
 
   function sliderElement(channel: SliderChannel): HTMLDivElement | null {
