@@ -134,6 +134,13 @@
   .cinder-file-upload__actions > .cinder-file-upload__folder {
     min-block-size: 2.75rem;
     border-radius: var(--cinder-radius-md);
+    font-size: inherit;
+  }
+
+  .cinder-file-upload__reading {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 
   .cinder-file-upload__button {

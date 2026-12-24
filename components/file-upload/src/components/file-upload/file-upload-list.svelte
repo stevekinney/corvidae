@@ -129,7 +129,9 @@
   <span
     class={classNames('cinder-file-upload__file-name', !entry.path && 'cinder-_truncate')}
     data-cinder-path={entry.path ? '' : undefined}
-    title={fileUploadEntryName(entry)}>{fileUploadEntryName(entry)}</span
+    title={fileUploadEntryName(entry)}
+    >{#each fileUploadEntryName(entry).split('/') as part, index (index)}{#if index > 0}/<wbr
+        />{/if}{part}{/each}</span
   >
 {/snippet}
 

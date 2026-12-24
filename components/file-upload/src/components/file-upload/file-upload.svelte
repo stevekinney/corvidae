@@ -139,6 +139,10 @@
     cancelPickerReturnFallback();
     cancelReading();
   });
+  // Disabling drops a folder read for good: enabling again must not bring its files in.
+  $effect(() => {
+    if (field.disabled) cancelReading();
+  });
   const isDragActive = $derived(dragDepth > 0);
   const renderedEntries = $derived(files ?? internalEntries);
   const resolvedDescription = $derived(
@@ -284,11 +288,13 @@
     const rejected: RejectedFile[] = [];
     const extras: RejectedFile[] = [];
     const limit = fileUploadLimit(allowsMultiple, maxFiles);
-    const existing =
-      allowsMultiple && limit !== undefined
-        ? renderedEntries.filter((entry) => entry.rejectionReason === undefined).length
-        : 0;
-    const remaining = limit === undefined ? undefined : Math.max(0, limit - existing);
+    // Counted at each use: rows come and go while a folder is being read.
+    function remaining() {
+      if (limit === undefined) return undefined;
+      if (!allowsMultiple) return limit;
+      const held = renderedEntries.filter((entry) => entry.rejectionReason === undefined).length;
+      return Math.max(0, limit - held);
+    }
 
     return {
       refuse(reason: 'folder' | 'unreadable', path: string) {
@@ -299,11 +305,12 @@
        * folders are allowed, so a large folder is not read to the end.
        */
       add(file: File, path: string): boolean {
+        const room = remaining();
         if (maxSize !== undefined && file.size > maxSize) {
           rejected.push(rejection('too-large', path, file));
         } else if (!acceptsFile(file, accept)) {
           rejected.push(rejection('wrong-type', path, file));
-        } else if (remaining === undefined || accepted.length < remaining) {
+        } else if (room === undefined || accepted.length < room) {
           accepted.push({ file, path });
         } else {
           extras.push(rejection('too-many', path, file, limit));
@@ -311,7 +318,14 @@
         }
         return true;
       },
-      result: () => ({ accepted, rejected: [...rejected, ...extras] }),
+      result() {
+        // Room taken since a file was accepted turns it back into an extra.
+        const [overflow] = accepted.splice(remaining() ?? accepted.length);
+        if (overflow && extras.length === 0) {
+          extras.push(rejection('too-many', overflow.path, overflow.file, limit));
+        }
+        return { accepted, rejected: [...rejected, ...extras] };
+      },
     };
   }
 
@@ -389,6 +403,7 @@
     const generation = readGeneration;
     const selection = createSelection();
     reading = true;
+    announcer.announce('Reading folder…');
     await walkDroppedSources(sources, ({ file, path }) => {
       if (generation !== readGeneration || field.disabled) return false;
       if (file) return selection.add(file, path);
@@ -690,6 +705,9 @@
       {:else}
         {@render browseButton()}
       {/if}
+      {#if reading}
+        <p class="cinder-file-upload__reading">Reading folder…</p>
+      {/if}
     {:else}
       {#if variant === 'button'}
         <Button
@@ -719,6 +737,9 @@
       {/if}
       {#if foldersAllowed}
         {@render folderButton('sm')}
+      {/if}
+      {#if reading}
+        <p class="cinder-file-upload__reading">Reading folder…</p>
       {/if}
       <span id={field.ownDescriptionId} class="cinder-file-upload__line">
         {#if isDragActive}

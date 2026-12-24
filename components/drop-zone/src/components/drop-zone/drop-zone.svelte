@@ -19,6 +19,7 @@
   } from '@lostgradient/foundation/_internal/dropped-entries.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
   import {
     acceptsFile,
     dataTransferHasFiles,
@@ -47,6 +48,7 @@
   // until as many `dragleave`s as `dragenter`s have fired.
   let dragDepth = $state(0);
   const active = $derived(dragDepth > 0);
+  const announcer = useAnnouncer({ clearDelay: 5000 });
 
   // Raised by each drop and by the listeners coming off: a folder read that started under an
   // earlier number stops, and calls nothing.
@@ -99,6 +101,7 @@
     const generation = readGeneration;
     const selection = createSelection();
     reading = true;
+    announcer.announce('Reading folder…');
     await walkDroppedSources(sources, ({ file, path }) => {
       if (generation !== readGeneration) return false;
       if (file) selection.add(file, path);
@@ -195,9 +198,11 @@
 <div
   {...rest}
   class={classNames('cinder-drop-zone', customClassName)}
-  data-cinder-active={active ? '' : undefined}
+  data-cinder-active={active || reading ? '' : undefined}
   aria-busy={reading || undefined}
   aria-hidden="true"
 >
-  <p class="cinder-drop-zone__label">{label}</p>
+  <p class="cinder-drop-zone__label">{reading && !active ? 'Reading folder…' : label}</p>
 </div>
+<!-- Outside the overlay, which is hidden from assistive technology. -->
+<div class="cinder-sr-only" aria-live="polite" aria-atomic="true">{announcer.message}</div>

@@ -61,6 +61,22 @@ describe('DropZone with foldersAllowed', () => {
     expect(onFilesAccepted.mock.calls[0]![0].map((item) => item.name)).toEqual(['run.ts', 'a.md']);
   });
 
+  test('shows and announces that a folder is being read, until it has been', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { zone } = renderZone({ foldersAllowed: true });
+    const announced = () => document.querySelector('[aria-live]')?.textContent;
+    drop({ skill: SKILL }, { gate });
+    expect(zone.hasAttribute('data-cinder-active')).toBe(true);
+    expect(zone.textContent?.trim()).toBe('Reading folder…');
+    await waitUntil(() => announced() === 'Reading folder…', { message: 'the announcement' });
+    release();
+    await settled(zone);
+    expect(zone.hasAttribute('data-cinder-active')).toBe(false);
+  });
+
   test('delivers a loose file and a folder of two as three files', async () => {
     const { zone, onFilesAccepted } = renderZone({ foldersAllowed: true });
     drop({ 'notes.md': file('notes.md'), pair: { a: file('a'), b: file('b') } });
@@ -87,7 +103,7 @@ describe('DropZone with foldersAllowed', () => {
     expect(reasons(onReject.mock.calls[0]![0])).toEqual([['three/b', 'unreadable']]);
   });
 
-  test.each(['drops again', 'unmounts', 'is disabled'] as const)(
+  test.each(['drops again', 'unmounts', 'is disabled', 'is disabled and enabled again'] as const)(
     'calls nothing for a drop still being read when it %s',
     async (action) => {
       let release = () => {};
@@ -101,6 +117,7 @@ describe('DropZone with foldersAllowed', () => {
       if (action === 'drops again') drop({ second: { 'second.md': file('second.md') } });
       else if (action === 'unmounts') view.unmount();
       else await view.rerender({ disabled: true });
+      if (action === 'is disabled and enabled again') await view.rerender({ disabled: false });
       release();
       await quietFor(20);
       const paths = onFilesWithPaths.mock.calls.flatMap(([items]) => pathsOf(items));

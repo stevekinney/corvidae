@@ -87,6 +87,8 @@ describe('FileUpload with foldersAllowed', () => {
       false,
     ]);
     expect(names.map((name) => name.hasAttribute('data-cinder-path'))).toEqual([true, true]);
+    // A line may break after each `/`, before it breaks inside a word.
+    expect(names.map((name) => name.querySelectorAll('wbr').length)).toEqual([1, 3]);
   });
 
   test('delivers a loose file and a folder of two as three files', async () => {
@@ -171,7 +173,75 @@ describe('FileUpload with foldersAllowed', () => {
     expect(rows()).toEqual(['three/a', 'three/c', 'three/b']);
   });
 
-  test.each(['drops again', 'unmounts', 'is disabled'] as const)(
+  test('counts a file the page added while the folder was being read toward maxFiles', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { view, zone, onFilesWithPaths, onFilesChange, onReject } = renderUpload({
+      foldersAllowed: true,
+      maxFiles: 2,
+      files: [],
+    });
+    await drop(zone, { pair: { a: file('a'), b: file('b') } }, { gate });
+    await view.rerender({ files: [{ id: 'held', file: file('held'), status: 'ready' }] });
+    release();
+    await settled(zone);
+    expect(pathsOf(onFilesWithPaths.mock.calls[0]![0])).toEqual(['pair/a']);
+    expect(reasons(onReject.mock.calls[0]![0])).toEqual([['pair/b', 'too-many']]);
+
+    // The page holds what it was told, so the form submits exactly the accepted rows.
+    const entries = onFilesChange.mock.calls[0]![0] as NonNullable<FileUploadProps['files']>;
+    await view.rerender({ files: entries });
+    const accepted = entries.filter((entry) => entry.rejectionReason === undefined);
+    const input = requiredInstance(
+      view.container.querySelector('input[type="file"]:not([webkitdirectory])'),
+      HTMLInputElement,
+    );
+    expect(accepted.map((entry) => entry.file?.name)).toEqual(['held', 'a']);
+    expect(Array.from(input.files ?? [], (item) => item.name)).toEqual(['held', 'a']);
+  });
+
+  test('shows and announces that a folder is being read, until it has been', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { view, zone } = renderUpload({ foldersAllowed: true });
+    const visible = () => view.container.querySelector('.cinder-file-upload__reading');
+    const announced = () => view.container.querySelector('[aria-live]')?.textContent;
+    await drop(zone, { skill: SKILL }, { gate });
+    expect(visible()?.textContent).toBe('Reading folder…');
+    await waitUntil(() => announced() === 'Reading folder…', { message: 'the announcement' });
+    release();
+    await settled(zone);
+    expect(visible() === null).toBe(true);
+  });
+
+  test('counts a file removed while the folder was being read as room again', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { view, zone, onFilesWithPaths, onReject } = renderUpload({
+      foldersAllowed: true,
+      maxFiles: 2,
+    });
+    await drop(zone, { 'held.md': file('held.md') });
+    await drop(zone, { pair: { a: file('a'), b: file('b') } }, { gate });
+    await fireEvent.click(
+      requiredInstance(
+        view.container.querySelector('[aria-label="Remove held.md"]'),
+        HTMLButtonElement,
+      ),
+    );
+    release();
+    await settled(zone);
+    expect(pathsOf(onFilesWithPaths.mock.calls[1]![0])).toEqual(['pair/a', 'pair/b']);
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  test.each(['drops again', 'unmounts', 'is disabled', 'is disabled and enabled again'] as const)(
     'calls nothing for a drop still being read when it %s',
     async (action) => {
       let release = () => {};
@@ -184,6 +254,7 @@ describe('FileUpload with foldersAllowed', () => {
       if (action === 'drops again') await drop(zone, { 'second.md': file('second.md') });
       else if (action === 'unmounts') view.unmount();
       else await view.rerender({ disabled: true });
+      if (action === 'is disabled and enabled again') await view.rerender({ disabled: false });
       release();
       await quietFor(20);
       const paths = callbacks.onFilesWithPaths.mock.calls.flatMap(([items]) => pathsOf(items));
