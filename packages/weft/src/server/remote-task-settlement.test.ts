@@ -143,7 +143,13 @@ async function createHost(maxAttempts: number, delivery: 'live' | 'recovered') {
     advance: (milliseconds: number) => (ahead += milliseconds),
     told: () => told,
     reaches: (state: string) =>
-      waitForCondition(async () => (await record())?.state === state, { label: state }),
+      waitForCondition(
+        async () => {
+          const current = await record();
+          return current?.state === state;
+        },
+        { label: state },
+      ),
     cancel: async () => {
       await waitForCondition(async () => (await record()) !== null, { label: 'dispatched' });
       return server.cancelTask((await record())!.operationId, 'operator');
@@ -290,7 +296,8 @@ const endings: Ending[] = [
       const refused = refuseTerminalWrites(host.storage);
       expect(await worker.answer(task, done)).toBe(200);
       refused.mockRestore();
-      expect((await host.record())?.state).toBe('deadLettered');
+      const parked = await host.record();
+      expect(parked?.state).toBe('deadLettered');
       expect(host.told()).toBe(0);
       const retried = await fetch(
         `${host.base}/api/v1/tasks/detail/${encodeURIComponent(task.operationId)}/dead-letter/retry`,
@@ -327,7 +334,8 @@ describe.each(['live', 'recovered'] as const)('a remote task ending, told %s', (
     if (answer !== null) {
       outcome = await answer;
     } else {
-      expect((await host.engine.get(host.handle.id))?.status).toBe('running');
+      const parked = await host.engine.get(host.handle.id);
+      expect(parked?.status).toBe('running');
       await host.server[Symbol.asyncDispose]();
       await host.engine[Symbol.asyncDispose]();
       const recovering = createEngine(host.storage, maxAttempts);

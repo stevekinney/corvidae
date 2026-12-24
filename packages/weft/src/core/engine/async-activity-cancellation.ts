@@ -6,3 +6,7 @@
  * @module core/engine/async-activity-cancellation
  */
 export class AsyncActivityCancelledError extends Error {}
+
+export function asyncActivityFailureCategory(error: unknown): 'application' | 'cancellation' {
+  return error instanceof AsyncActivityCancelledError ? 'cancellation' : 'application';
+}

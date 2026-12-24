@@ -86,16 +86,12 @@ export function terminalOutcome(
   record: RemoteTaskTerminal,
   value?: unknown,
 ): RemoteActivityResultOutcome {
-  switch (record.disposition) {
-    case 'cancelled':
-      return failure(record.cancellationReason, 'cancellation');
-    case 'retryExhausted':
-      return failure(record.error);
-    case 'resolved':
-      return record.status === 'completed'
-        ? { status: 'completed', value }
-        : failure(record.error ?? 'Remote activity failed');
+  if (record.disposition === 'cancelled') {
+    return failure(record.cancellationReason, 'cancellation');
   }
+  if (record.disposition === 'retryExhausted') return failure(record.error);
+  if (record.status === 'completed') return { status: 'completed', value };
+  return failure(record.error ?? 'Remote activity failed');
 }
 
 function failure(

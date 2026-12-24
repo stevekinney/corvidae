@@ -56,7 +56,7 @@ import { assertPayloadWithinLimit } from '../payload-size.ts';
 import type { OperationOutcome } from '../types.ts';
 import { upstreamFailureOf } from '../upstream-http-failure.ts';
 import { WeftError } from '../weft-error.ts';
-import { AsyncActivityCancelledError } from './async-activity-cancellation.ts';
+import { asyncActivityFailureCategory } from './async-activity-cancellation.ts';
 import {
   buildAsyncActivityAcknowledgementOperations,
   queuePendingAsyncActivityResolution,
@@ -472,8 +472,7 @@ export async function failAsyncActivity(
   callbacks: AsyncActivityResolutionCallbacks,
 ): Promise<void> {
   const message = error instanceof Error ? error.message : String(error);
-  const cancelled = error instanceof AsyncActivityCancelledError;
-  const errorName = error instanceof Error && !cancelled ? error.name : undefined;
+  const errorName = error instanceof Error ? error.name : undefined;
   const upstreamFailure = upstreamFailureOf(error);
   // Both the failure message AND name are caller-supplied over the public
   // completion endpoint and get persisted (timeline + fed outcome). Cap the full
@@ -492,7 +491,7 @@ export async function failAsyncActivity(
       status: 'failed',
       error: message,
       ...(errorName === undefined ? {} : { errorName }),
-      failureCategory: cancelled ? 'cancellation' : 'application',
+      failureCategory: asyncActivityFailureCategory(error),
       ...(upstreamFailure === undefined ? {} : { upstreamFailure }),
     },
     callbacks,
