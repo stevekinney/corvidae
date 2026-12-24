@@ -212,6 +212,25 @@ await scenario(
 );
 
 await scenario(
+  'a thread keeps its running turn when another thread starts one (COR-3519)',
+  async ({ start }) => {
+    const { client } = await start();
+    const first = await client.startThread();
+    const running = await first.startTurn('hold');
+    const second = await client.startThread();
+    const other = await second.startTurn('hold');
+    const resumed = await client.request<{ thread: { turns: { id: string }[] } }>('thread/resume', {
+      threadId: first.id,
+    });
+    expect(resumed.thread.turns.map(({ id }) => id)).toEqual([running.id]);
+    await running.interrupt();
+    await other.interrupt();
+    const ended = await Promise.all([running.result, other.result]);
+    expect(ended.map(({ status }) => status)).toEqual(['interrupted', 'interrupted']);
+  },
+);
+
+await scenario(
   'resume and fork return usable threads on a fresh client process',
   async ({ start }) => {
     const { client } = await start();
