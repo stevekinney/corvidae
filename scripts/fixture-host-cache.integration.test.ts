@@ -28,6 +28,9 @@ const cacheKeys = await outcomeOf(async () => {
       }),
     );
     write('turbo.json', JSON.stringify({ tasks: { 'fixtures:compile': { inputs } } }));
+    // As in the repository. Without it `$TURBO_DEFAULT$` lists saved pictures itself, and on Linux
+    // the exclusions written from the root don't reach that list.
+    write('.gitignore', 'test-results/\n');
     write(
       'components/examples/package.json',
       JSON.stringify({
