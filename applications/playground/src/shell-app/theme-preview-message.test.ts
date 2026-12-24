@@ -296,6 +296,18 @@ describe('frame to parent validation', () => {
   const applied = (revision = 4, context = LIGHT) =>
     createAppliedMessage({ revision, context, sceneId: 'a', propertyCount: 2 });
 
+  it('carries the page’s height, and refuses one that is not a whole number of pixels', () => {
+    const measured = validateFrameMessage(
+      fromFrame({ ...applied(), contentHeight: 240 }),
+      frameOptions(),
+    );
+    expect(measured).toMatchObject({ status: 'accepted', message: { contentHeight: 240 } });
+    for (const contentHeight of [-1, 1.5, '240']) {
+      const bad = fromFrame({ ...applied(), contentHeight });
+      expect(validateFrameMessage(bad, frameOptions()).status).toBe('rejected');
+    }
+  });
+
   it('accepts ready, a matching applied message, and a matching rejection', () => {
     expect(validateFrameMessage(fromFrame(createReadyMessage()), frameOptions()).status).toBe(
       'accepted',
@@ -450,7 +462,7 @@ describe('the frame applier', () => {
 });
 
 describe('the preview change report', () => {
-  it('compares the entire scene for mixed changes, substitutions, removals, and resets', () => {
+  it('tells a whole theme from one edit, and compares the entire scene for substitutions, removals and resets', () => {
     const before = new Map([
       ['--cinder-radius-md', '4px'],
       ['--cinder-accent-solid', 'red'],
@@ -458,7 +470,7 @@ describe('the preview change report', () => {
     const color = new Map(before).set('--cinder-accent-solid', 'blue');
     expect(previewChange(before, new Map([...before].toReversed()))).toBe('unchanged');
     expect(previewChange(before, color)).toBe('color');
-    expect(previewChange(before, new Map(color).set('--cinder-radius-md', '2px'))).toBe('all');
+    expect(previewChange(before, new Map(color).set('--cinder-radius-md', '2px'))).toBe('theme');
     expect(previewChange(before, new Map([['--cinder-radius-md', '4px']]))).toBe('all');
     expect(
       previewChange(

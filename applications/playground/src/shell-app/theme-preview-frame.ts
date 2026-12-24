@@ -48,6 +48,18 @@ function revisionOf(data: unknown): number | null {
     : null;
 }
 
+/**
+ * How tall the page is down to the end of its stage, the padding under it matching the one above.
+ * The document's own height would never be less than the frame's.
+ */
+function stageHeight(view: Window): number | null {
+  const stage = view.document.querySelector('main.stage');
+  if (stage === null) return null;
+  const box = stage.getBoundingClientRect();
+  if (box.height <= 0) return null;
+  return Math.ceil(box.height + 2 * (box.top + view.scrollY));
+}
+
 export function startThemePreviewFrame(options: ThemePreviewFrameOptions): ThemePreviewFrame {
   const { window: frameWindow } = options;
   const applier = new ThemePreviewApplier(frameWindow.document);
@@ -111,8 +123,12 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     // opens the frame with no values, then sends the whole draft, which on a touch screen
     // also replaces the coarse-pointer sizes and was outlined and scrolled to on load.
     const stage = frameWindow.document.querySelector('main.stage');
+    // Closing a palette or a typed value that was only previewed puts the theme back: no edit.
+    const restores =
+      message.type === THEME_PREVIEW_MESSAGE_TYPES.apply && message.restores === true;
     const measurable =
       stage !== null &&
+      !restores &&
       context !== null &&
       applier.appliedNames().length > 0 &&
       lastSceneId === message.sceneId &&
@@ -126,7 +142,8 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
         : null;
     const change = previewChange(shownValues, values);
     let changedPlaces: number | null = null;
-    if (!measurable) {
+    // A whole theme changes nearly everything, so outlines would only cover it.
+    if (!measurable || change === 'theme') {
       shownChanged = [];
       marks.clear();
       apply();
@@ -150,6 +167,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     const shown = options.onScene(message.sceneId);
     const acknowledge = () => {
       if (disposed || lastRevision !== message.revision) return;
+      const contentHeight = stageHeight(frameWindow);
       post(
         createAppliedMessage({
           revision: message.revision,
@@ -157,6 +175,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
           sceneId: message.sceneId,
           propertyCount: applier.appliedNames().length,
           changedPlaces,
+          ...(contentHeight === null ? {} : { contentHeight }),
         }),
       );
     };

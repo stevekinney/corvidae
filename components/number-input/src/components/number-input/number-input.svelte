@@ -47,6 +47,10 @@
     inputAttachment,
     class: className,
     adornment,
+    units,
+    unit = $bindable(),
+    unitLabel,
+    onUnitChange,
     size,
     quietBorder,
     commitWhileTyping = false,
@@ -513,10 +517,16 @@
     {...rest}
     type="text"
     role="spinbutton"
-    inputmode="decimal"
+    inputmode={min !== undefined && min < 0 ? 'text' : 'decimal'}
     inputAttachment={attachInput}
-    trailing={trailingContent}
-    trailingInteractive
+    {...units === undefined || units.length === 0
+      ? { trailing: trailingContent, trailingInteractive: true }
+      : {
+          units,
+          ...(unitLabel === undefined ? {} : { unitLabel }),
+          ...(onUnitChange === undefined ? {} : { onUnitChange }),
+        }}
+    bind:unit
     aria-invalid={resolvedAriaInvalid}
     aria-describedby={[consumerDescribedBy, internalErrorId].filter(Boolean).join(' ') || undefined}
     aria-valuenow={resolvedAriaValueNow}

@@ -145,6 +145,16 @@ describe('Checkbox first-line alignment (COR-2360)', () => {
     );
   });
 
+  // The 44px row for a finger pushed a description 12px below its label's own line.
+  test('on touch, a description sits under its label while the row keeps its press area', () => {
+    const row =
+      /:has\(> \.cinder-form-field__description\)\s*> \.cinder-checkbox-row \{([^}]*)\}/.exec(
+        checkboxStyles,
+      )?.[1];
+    expect(row).toContain('z-index: 1;');
+    expect(row).toMatch(/margin-block-end: calc\(\(var\(--_cinder-checkbox-line\) - /);
+  });
+
   test('a labelled field tells the row the label line height', () => {
     expect(checkboxStyles).toMatch(
       /\.cinder-checkbox-field:has\(> \.cinder-form-field__label\)\s*\{\s*--_cinder-checkbox-line:\s*calc\(var\(--cinder-text-sm\) \* var\(--cinder-leading-normal\)\);/,

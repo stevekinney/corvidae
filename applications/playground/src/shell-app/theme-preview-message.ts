@@ -66,6 +66,8 @@ export type ThemePreviewApplyMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYP
   properties: readonly ThemePreviewProperty[];
   /** Google Fonts families the theme loads (UX audit B9); absent when it loads none. */
   fonts?: readonly string[];
+  /** The values only put back the saved theme after a preview: nothing to report as changed. */
+  restores?: true;
 };
 
 /** Drop every applied property, keeping only the context and scene. */
@@ -99,6 +101,8 @@ export type ThemePreviewAppliedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_T
    * an edit to the view it already showed, in the same context. `null` otherwise.
    */
   changedPlaces: number | null;
+  /** How tall the frame's page is, in CSS pixels; absent when the frame could not measure it. */
+  contentHeight?: number;
 };
 
 export type ThemePreviewRejectedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_TYPES.rejected> & {
@@ -369,9 +373,16 @@ export function validateParentMessage(
   }
   const parsed = parseProperties(data['properties'], options.allowedProperties);
   if ('error' in parsed) return { status: 'rejected', error: parsed.error };
-  const fonts = data['fonts'];
+  const { fonts, restores } = data;
+  if (restores !== undefined && restores !== true) {
+    return reject('malformed-message', 'restores must be true or absent');
+  }
+  const restoring = restores === true ? { restores: true as const } : {};
   if (fonts === undefined) {
-    return { status: 'accepted', message: { ...base, type, properties: parsed.properties } };
+    return {
+      status: 'accepted',
+      message: { ...base, type, properties: parsed.properties, ...restoring },
+    };
   }
   // Only Google Fonts family names, each once: a name can never become a different URL.
   if (
@@ -383,7 +394,13 @@ export function validateParentMessage(
   }
   return {
     status: 'accepted',
-    message: { ...base, type, properties: parsed.properties, fonts: fonts as string[] },
+    message: {
+      ...base,
+      type,
+      properties: parsed.properties,
+      fonts: fonts as string[],
+      ...restoring,
+    },
   };
 }
 
@@ -467,8 +484,14 @@ export function validateFrameMessage(
   ) {
     return reject('context-mismatch', 'applied context differs from the requested context');
   }
-  const { sceneId, propertyCount } = data;
+  const { sceneId, propertyCount, contentHeight } = data;
   const changedPlaces = data['changedPlaces'] ?? null;
+  if (
+    contentHeight !== undefined &&
+    (typeof contentHeight !== 'number' || !Number.isSafeInteger(contentHeight) || contentHeight < 0)
+  ) {
+    return reject('malformed-message', 'content height must be a non-negative integer');
+  }
   if (
     revision === null ||
     typeof sceneId !== 'string' ||
@@ -484,7 +507,16 @@ export function validateFrameMessage(
   }
   return {
     status: 'accepted',
-    message: { ...base, type, revision, context, sceneId, propertyCount, changedPlaces },
+    message: {
+      ...base,
+      type,
+      revision,
+      context,
+      sceneId,
+      propertyCount,
+      changedPlaces,
+      ...(contentHeight === undefined ? {} : { contentHeight }),
+    },
   };
 }
 
@@ -495,6 +527,7 @@ export function createApplyMessage(input: {
   sceneId: string;
   properties: readonly ThemePreviewProperty[];
   fonts?: readonly string[];
+  restores?: true;
 }): ThemePreviewApplyMessage {
   return {
     protocol: THEME_PREVIEW_PROTOCOL,
@@ -555,6 +588,7 @@ export function createAppliedMessage(input: {
   sceneId: string;
   propertyCount: number;
   changedPlaces?: number | null;
+  contentHeight?: number;
 }): ThemePreviewAppliedMessage {
   return {
     protocol: THEME_PREVIEW_PROTOCOL,

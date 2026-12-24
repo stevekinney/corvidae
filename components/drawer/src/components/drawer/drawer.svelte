@@ -7,7 +7,10 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
-  import { trackKeyboardInset } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
+  import {
+    coverBelowKeyboard,
+    trackKeyboardInset,
+  } from '@lostgradient/foundation/_internal/keyboard-inset.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { reducedMotionFadeIn } from '@lostgradient/foundation/_internal/reduced-motion-fade.ts';
   import { overflowFade } from '@lostgradient/foundation/utilities/attachments.ts';
@@ -96,6 +99,10 @@
     large: 'Full height',
   };
 
+  /** What in a header takes the press for itself. */
+  const HEADER_CONTROL =
+    'a, button, input, select, textarea, label, summary, [role], [contenteditable]';
+
   const resolvedPlacement = $derived(activePlacement ?? placement);
   // Detents belong to the bottom sheet; on a side drawer they are ignored.
   const detentList = $derived(resolvedPlacement === 'bottom' ? normalizeDetents(detents) : []);
@@ -150,8 +157,9 @@
     // Host-managed initial focus (the Modal policy, via the trap's
     // `manageInitialFocus: false` opt-out): focus the body container unless a
     // child is autofocused, so opening never lands focus on the close button.
-    onOpen: () =>
+    onOpen: ({ focusWasVisible }) =>
       focusDialogBodyUnlessAutofocused({
+        focusWasVisible,
         getOpen: () => open,
         getDialogElement: () => dialogElement,
         getBodyElement: () => bodyElement,
@@ -166,6 +174,12 @@
   $effect(() => {
     if (!open || (activePlacement ?? placement) !== 'bottom') return;
     return trackKeyboardInset();
+  });
+
+  // A side panel leaves the page beside it in use, so only a modal sheet covers what is below it.
+  $effect(() => {
+    if (!modal || !open || !panelElement || (activePlacement ?? placement) !== 'bottom') return;
+    return coverBelowKeyboard(panelElement);
   });
 
   $effect.pre(() => {
@@ -331,7 +345,10 @@
     drag = {
       pointerId: event.pointerId,
       startY: event.clientY,
-      startHeight: detentHeight(currentDetent, window.innerHeight),
+      // What the sheet really measures: a short viewport holds `medium` above half the screen.
+      startHeight:
+        (panelElement ?? nonModalPanelElement)?.offsetHeight ||
+        detentHeight(currentDetent, window.innerHeight),
       moved: false,
       onTap,
     };
@@ -342,6 +359,12 @@
         // A pointer that is already gone cannot be captured; the drag ends on its own.
       }
     }
+  }
+
+  /** The header moves the sheet too, except where a drag would start on one of its controls. */
+  function beginHeaderDrag(event: PointerEvent): void {
+    if (event.target instanceof Element && event.target.closest(HEADER_CONTROL) !== null) return;
+    beginDrag(event, null);
   }
 
   function moveDrag(event: PointerEvent): void {
@@ -490,7 +513,17 @@
     {/if}
   {/if}
 
-  <header class="cinder-drawer__header" data-cinder-bar={headerBar ? '' : undefined}>
+  <!-- Dragging the header is the pointer shortcut for the grabber above it, which has the keys. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header
+    class="cinder-drawer__header"
+    data-cinder-bar={headerBar ? '' : undefined}
+    data-cinder-resizable={resizable ? '' : undefined}
+    onpointerdown={beginHeaderDrag}
+    onpointermove={moveDrag}
+    onpointerup={(event) => endDrag(event, false)}
+    onpointercancel={(event) => endDrag(event, true)}
+  >
     {#if header}
       {#if !ariaLabelledby}
         <h2 id={titleId} class="cinder-sr-only">{plainTitle}</h2>

@@ -33,8 +33,30 @@ const files = {
   "routes/(group)/hidden/+page.svelte": "<h1>Hidden</h1>",
   "routes/sitemap.xml/+server.ts": `import { sitemap } from "@lostgradient/velveteen/server";
     export const GET = sitemap({
-      entries: () => ["/items/one", "/items/a&b", "/items/one", "/drafts/one", "/copies/one", "/manual.pdf"],
+      entries: () => ["/about", "/items/one", "/items/a&b", "/items/one/", "/drafts/one", "/copies/one", "/manual.pdf"],
       exclude: ["/hidden"],
+    });`,
+  "routes/dated.xml/+server.ts": `import { sitemap } from "@lostgradient/velveteen/server";
+    const day = (date) => new Date("2026-12-" + date + "T06:00:00Z");
+    export const GET = sitemap({
+      entries: () => [
+        { path: "/about", lastModified: day("01") },
+        { path: "/items/one", lastModified: day("02") },
+        "/items/one",
+        { path: "/items/two", lastModified: day("03") },
+        { path: "/items/two/", lastModified: day("04") },
+        { path: "/items/three" },
+        { path: "/manual.pdf", lastModified: day("05") },
+        { path: "/drafts/one", lastModified: day("06") },
+        { path: "/copies/one", lastModified: day("06") },
+        { path: "/hidden", lastModified: day("06") },
+        { path: "/items/gone/", lastModified: day("06") },
+      ],
+      exclude: ["/hidden/", "/items/gone/"],
+    });`,
+  "routes/invalid.xml/+server.ts": `import { sitemap } from "@lostgradient/velveteen/server";
+    export const GET = sitemap({
+      entries: () => [{ path: "/items/one", lastModified: new Date("never") }],
     });`,
   "routes/robots.txt/+server.ts": `import { robots } from "@lostgradient/velveteen/server";
     export const GET = robots({ disallow: ["/"] });`,
@@ -101,6 +123,42 @@ describe("metadata in a production build", () => {
       "https://site.test/items/one",
       "https://site.test/manual.pdf",
     ]);
+  });
+
+  test("writes each entry's last-modified date once, on the address the page answers at", async () => {
+    const urls = [
+      ...(await html("/dated.xml")).matchAll(/<url>(.*?)<\/url>/g),
+    ].map((match) => match[1]);
+    expect(urls.toSorted()).toEqual([
+      "<loc>https://site.test/</loc>",
+      "<loc>https://site.test/about/</loc><lastmod>2026-12-01T06:00:00.000Z</lastmod>",
+      "<loc>https://site.test/items/one</loc><lastmod>2026-12-02T06:00:00.000Z</lastmod>",
+      "<loc>https://site.test/items/three</loc>",
+      "<loc>https://site.test/items/two</loc><lastmod>2026-12-04T06:00:00.000Z</lastmod>",
+      "<loc>https://site.test/manual.pdf</loc><lastmod>2026-12-05T06:00:00.000Z</lastmod>",
+    ]);
+  });
+
+  test("names the entry whose last-modified date is invalid", async () => {
+    const errors: unknown[] = [];
+    const reporting = await createApplication({
+      generation,
+      hooks: {
+        handleError: ({ error }) => {
+          errors.push(error);
+        },
+      },
+    });
+    try {
+      const response = await reporting.fetch(
+        new Request("http://localhost/invalid.xml"),
+      );
+      await response.text();
+      expect(response.status).toBe(500);
+      expect(String(errors[0])).toContain("/items/one");
+    } finally {
+      await reporting.dispose();
+    }
   });
 
   test("names the sitemap in robots.txt", async () => {
