@@ -1,4 +1,3 @@
-import type { ActivityInterceptor } from '../core/interceptor.ts';
 import { sleep } from '../runtime/portable.ts';
 import { normalizeWorkerJsonValue, resolveActivityTable } from './activity-table.ts';
 import {
@@ -11,49 +10,23 @@ import {
   executeWithInterceptors,
   type ComposedInterceptor,
 } from './execute-with-interceptors.ts';
+import type { InternalLongPollWorkerOptions, LongPollWorkerOptions } from './long-poll-options.ts';
+import { requestWorkerSession } from './long-poll-registration.ts';
 import {
   DEFAULT_RESULT_RETRY_BASE_DELAY_MS,
   DEFAULT_RESULT_RETRY_MAX_DELAY_MS,
   LongPollResultDelivery,
 } from './long-poll-result-delivery.ts';
-import type { WorkerManifest } from './manifest/index.ts';
-import { buildWorkerManifest, type RemoteWorkerOptions } from './options.ts';
-import type {
-  RemoteWorkerActivityFunction,
-  RemoteWorkerWorkflowDefinition,
-} from './workflow-activity-binding.ts';
-
-export interface LongPollWorkerOptions {
-  serverUrl: string;
-  workflows: Record<string, RemoteWorkerWorkflowDefinition>;
-  deploymentName: string;
-  buildId: string;
-  concurrency?: number;
-  queue?: string;
-  artifactDigest?: string;
-  manifest?: WorkerManifest;
-  /** Runtime name reported in the manifest, such as `'bun'` or `'node'`. Defaults to `'unknown'`. */
-  runtimeName?: string;
-  runtimeVersion?: string;
-  startedAt?: number;
-  capabilities?: RemoteWorkerOptions['capabilities'];
-  pollTimeout?: number; // ms, default: 30000
-  heartbeatIntervalMs?: number;
-  headers?: Record<string, string>;
-  interceptors?: ActivityInterceptor[];
-  disconnectTimeoutMs?: number;
-  resultRetryBaseDelayMs?: number;
-  resultRetryMaxDelayMs?: number;
-  /**
-   * Pause used between registration retries, polls at capacity, and failed polls.
-   * Defaults to the portable `sleep`; tests inject one to observe or skip a back-off.
-   */
-  sleep?: (milliseconds: number) => Promise<void>;
-}
+import {
+  isSessionGone,
+  LongPollRun,
+  renewSession,
+  type SessionState,
+  type WorkerSession,
+} from './long-poll-session.ts';
+import type { RemoteWorkerActivityFunction } from './workflow-activity-binding.ts';
 
 const WORKER_SESSION_CREDENTIAL_HEADER = 'Weft-Worker-Session-Token';
-
-type SessionRegistrationResponse = { sessionId?: unknown; sessionToken?: unknown };
 
 type PolledTask = {
   operationId: string;
@@ -74,9 +47,11 @@ const DEFAULT_QUEUE = 'default';
 const DEFAULT_POLL_TIMEOUT = 30_000;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 10_000;
 const DEFAULT_DISCONNECT_TIMEOUT_MS = 30_000;
+/** Well inside the server's session lease, so several renewals can fail before it lapses. */
+const DEFAULT_SESSION_KEEP_ALIVE_INTERVAL_MS = 15_000;
 
-function resolveLongPollWorkerOptions(options: LongPollWorkerOptions): {
-  options: LongPollWorkerOptions;
+function resolveLongPollWorkerOptions(options: InternalLongPollWorkerOptions): {
+  options: InternalLongPollWorkerOptions;
   activities: Record<string, RemoteWorkerActivityFunction>;
 } {
   return {
@@ -93,64 +68,112 @@ function resolveLongPollWorkerOptions(options: LongPollWorkerOptions): {
 }
 
 export class LongPollWorker implements Disposable {
-  #options: LongPollWorkerOptions;
+  #options: InternalLongPollWorkerOptions;
   #activities: Record<string, RemoteWorkerActivityFunction>;
-  #running: boolean;
-  #ready: boolean;
-  #sessionId: string | null;
-  #sessionToken: string | null;
+  /** The current `start()` or `connect()`, or `null` while stopped. */
+  #run: LongPollRun | null;
   #inFlight: number;
-  #abortController: AbortController;
   #composedInterceptor: ComposedInterceptor | null;
   #taskAbortControllers: AttemptControllerTable;
   #delivery: LongPollResultDelivery | null;
+  #stopping: Promise<{ unacknowledgedResults: number }> | null;
 
   constructor(options: LongPollWorkerOptions) {
     const resolved = resolveLongPollWorkerOptions(options);
     this.#options = resolved.options;
     this.#activities = resolved.activities;
-    this.#running = false;
-    this.#ready = false;
-    this.#sessionId = null;
-    this.#sessionToken = null;
+    this.#run = null;
     this.#inFlight = 0;
-    this.#abortController = new AbortController();
     this.#composedInterceptor = buildComposedInterceptor(options.interceptors);
     this.#taskAbortControllers = new AttemptControllerTable();
     this.#delivery = null;
+    this.#stopping = null;
   }
 
+  /**
+   * Start polling without waiting for the registration. A registration that fails for the moment
+   * is tried again until {@link stop}; one the server refuses for good stops the worker. Use
+   * {@link connect} to learn whether the server accepted this worker.
+   */
   start(): void {
-    if (this.#running) {
+    if (this.#run !== null) {
+      this.#run.retries = true;
       return;
     }
 
-    this.#running = true;
-    this.#ready = false;
-    this.#abortController = new AbortController();
-    void this.#pollLoop();
+    void this.#drive(this.#beginRun(true));
   }
 
-  async stop(): Promise<{ unacknowledgedResults: number }> {
-    this.#abortController.abort();
-    this.#running = false;
-    this.#ready = false;
-    this.#abortAllTasks();
+  /**
+   * Resolves once the server holds a session for this worker, registering it if need be. Rejects
+   * when the server refuses it, answers it wrongly, or cannot be reached, and when {@link stop}
+   * is called first. Unless {@link start} was called or an earlier registration succeeded, a
+   * rejection leaves the worker stopped.
+   */
+  connect(): Promise<void> {
+    const run = this.#run;
+    if (run === null) {
+      const started = this.#beginRun(false);
+      const registration = started.nextRegistration();
+      void this.#drive(started);
+      return registration;
+    }
+    return run.session === null ? run.nextRegistration() : this.#confirm(run, run.session);
+  }
 
+  #beginRun(retries: boolean): LongPollRun {
+    const run = new LongPollRun(retries);
+    this.#run = run;
+    return run;
+  }
+
+  /** A held session can have gone without the worker having noticed, so ask the server. */
+  async #confirm(run: LongPollRun, session: WorkerSession): Promise<void> {
+    const state = await this.#renew(session);
+    // stop() leaves the session in place while it drains, so nothing below may rest on that.
+    run.assertActive();
+    // A poll can report the session gone first, which abandons this request: its answer is moot.
+    if (run.session === session) {
+      if (state === 'held') return;
+      if (state !== 'gone') {
+        throw new Error(`LongPollWorker could not confirm its session: ${state.unknown}`);
+      }
+      run.lose(session);
+    }
+    if (run.session === null) await run.nextRegistration();
+  }
+
+  stop(): Promise<{ unacknowledgedResults: number }> {
+    const run = this.#run;
+    if (run === null) {
+      return (
+        this.#stopping ?? Promise.resolve({ unacknowledgedResults: this.unacknowledgedResultCount })
+      );
+    }
+    this.#run = null;
+    run.end();
+    this.#abortAllTasks();
+    this.#stopping = this.#drain(run);
+    return this.#stopping;
+  }
+
+  /** Wait for a stopped run's activities, then give up its session. */
+  async #drain(run: LongPollRun): Promise<{ unacknowledgedResults: number }> {
     const deadline =
       Date.now() + (this.#options.disconnectTimeoutMs ?? DEFAULT_DISCONNECT_TIMEOUT_MS);
-    while (this.#inFlight > 0 && Date.now() < deadline) {
-      // Not the abort-aware pause: this controller is already aborted, so that would not wait.
+    while (run.inFlight > 0 && Date.now() < deadline) {
+      // Not the abort-aware pause: the run is already aborted, so that would not wait.
       await sleep(50);
     }
-    if (this.#inFlight > 0) {
+    if (run.inFlight > 0) {
       console.warn(
-        `[weft] LongPollWorker stop() timed out with ${String(this.#inFlight)} activities still in-flight — a non-cooperative activity may be ignoring its AbortSignal`,
+        `[weft] LongPollWorker stop() timed out with ${String(run.inFlight)} activities still in-flight — a non-cooperative activity may be ignoring its AbortSignal`,
       );
     }
 
-    this.#delivery?.suspend();
-    await this.#unregisterSession();
+    // A worker restarted meanwhile is using the same delivery.
+    if (this.#run === null) this.#delivery?.suspend();
+    await this.#unregisterSession(run.session);
     const unacknowledgedResults = this.#delivery?.unacknowledgedCount ?? 0;
     if (unacknowledgedResults > 0) {
       console.warn(
@@ -165,11 +188,11 @@ export class LongPollWorker implements Disposable {
   }
 
   get running(): boolean {
-    return this.#running;
+    return this.#run !== null;
   }
 
   get ready(): boolean {
-    return this.#ready;
+    return this.#run !== null && this.#run.session !== null;
   }
 
   get unacknowledgedResultCount(): number {
@@ -177,12 +200,12 @@ export class LongPollWorker implements Disposable {
   }
 
   [Symbol.dispose](): void {
-    this.#running = false;
-    this.#ready = false;
-    this.#abortController.abort();
+    const run = this.#run;
+    this.#run = null;
+    run?.end();
     this.#abortAllTasks();
     this.#delivery?.dispose();
-    void this.#unregisterSession();
+    void this.#unregisterSession(run?.session ?? null);
   }
 
   #abortAllTasks(): void {
@@ -193,60 +216,25 @@ export class LongPollWorker implements Disposable {
     return `${this.#options.serverUrl}/api/v1/worker-sessions`;
   }
 
-  #buildPollUrl(): string {
+  #buildSessionUrl(session: WorkerSession, resource?: 'tasks' | 'results' | 'heartbeat'): string {
+    const url = `${this.#buildRegisterUrl()}/${encodeURIComponent(session.id)}`;
+    return resource === undefined ? url : `${url}/${resource}`;
+  }
+
+  #buildPollUrl(session: WorkerSession): string {
     const params = new URLSearchParams();
     params.set('timeout', String(this.#options.pollTimeout ?? DEFAULT_POLL_TIMEOUT));
-    return `${this.#options.serverUrl}/api/v1/worker-sessions/${encodeURIComponent(this.#requireSessionId())}/tasks?${params.toString()}`;
+    return `${this.#buildSessionUrl(session, 'tasks')}?${params.toString()}`;
   }
 
-  #buildResultUrl(): string {
-    return `${this.#options.serverUrl}/api/v1/worker-sessions/${encodeURIComponent(this.#requireSessionId())}/results`;
+  #sessionHeaders(session: WorkerSession): Record<string, string> {
+    return { ...this.#options.headers, [WORKER_SESSION_CREDENTIAL_HEADER]: session.token };
   }
 
-  #buildHeartbeatUrl(): string {
-    return `${this.#options.serverUrl}/api/v1/worker-sessions/${encodeURIComponent(this.#requireSessionId())}/heartbeat`;
-  }
-
-  #requireSessionId(): string {
-    if (this.#sessionId === null) throw new Error('LongPollWorker is not registered.');
-    return this.#sessionId;
-  }
-
-  #sessionHeaders(): Record<string, string> | undefined {
-    if (this.#sessionToken === null) return this.#options.headers;
-    return { ...this.#options.headers, [WORKER_SESSION_CREDENTIAL_HEADER]: this.#sessionToken };
-  }
-
-  #sessionRegistrationBody(): Record<string, unknown> {
-    return {
-      manifest: buildWorkerManifest({
-        serverUrl: this.#options.serverUrl,
-        workflows: this.#options.workflows,
-        deploymentName: this.#options.deploymentName,
-        buildId: this.#options.buildId,
-        ...(this.#options.artifactDigest !== undefined
-          ? { artifactDigest: this.#options.artifactDigest }
-          : {}),
-        ...(this.#options.manifest !== undefined ? { manifest: this.#options.manifest } : {}),
-        ...(this.#options.runtimeName !== undefined
-          ? { runtimeName: this.#options.runtimeName }
-          : {}),
-        ...(this.#options.runtimeVersion !== undefined
-          ? { runtimeVersion: this.#options.runtimeVersion }
-          : {}),
-        ...(this.#options.startedAt !== undefined ? { startedAt: this.#options.startedAt } : {}),
-        ...(this.#options.capabilities !== undefined
-          ? { capabilities: this.#options.capabilities }
-          : {}),
-      }),
-      concurrency: this.#options.concurrency ?? DEFAULT_CONCURRENCY,
-      queue: this.#options.queue ?? DEFAULT_QUEUE,
-      ...(this.#options.startedAt !== undefined ? { startedAt: this.#options.startedAt } : {}),
-    };
-  }
-
-  #configureDelivery(resultUrl: string): LongPollResultDelivery {
-    const headers = this.#sessionHeaders();
+  /** Point delivery at this session, keeping every result not yet acknowledged. */
+  #configureDelivery(session: WorkerSession): LongPollResultDelivery {
+    const resultUrl = this.#buildSessionUrl(session, 'results');
+    const headers = this.#sessionHeaders(session);
     if (this.#delivery !== null) {
       this.#delivery.updateResultUrl(resultUrl);
       this.#delivery.updateHeaders(headers);
@@ -254,60 +242,81 @@ export class LongPollWorker implements Disposable {
     }
     this.#delivery = new LongPollResultDelivery({
       resultUrl,
-      ...(headers === undefined ? {} : { headers }),
+      headers,
       retryBaseDelayMs: this.#options.resultRetryBaseDelayMs ?? DEFAULT_RESULT_RETRY_BASE_DELAY_MS,
       retryMaxDelayMs: this.#options.resultRetryMaxDelayMs ?? DEFAULT_RESULT_RETRY_MAX_DELAY_MS,
     });
     return this.#delivery;
   }
 
-  async #registerSession(): Promise<boolean> {
-    try {
-      const response = await fetch(this.#buildRegisterUrl(), {
-        method: 'POST',
-        headers: { ...this.#options.headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.#sessionRegistrationBody()),
-        signal: this.#abortController.signal,
-      });
-      if (!response.ok) {
-        this.#ready = false;
-        return false;
-      }
-      const body = (await response.json().catch(() => ({}))) as SessionRegistrationResponse;
-      if (
-        typeof body.sessionId !== 'string' ||
-        body.sessionId.length === 0 ||
-        typeof body.sessionToken !== 'string' ||
-        body.sessionToken.length === 0
-      ) {
-        this.#ready = false;
-        return false;
-      }
-      this.#sessionId = body.sessionId;
-      this.#sessionToken = body.sessionToken;
-      const delivery = this.#configureDelivery(this.#buildResultUrl());
-      this.#ready = true;
-      delivery.flush();
-      return true;
-    } catch {
-      return false;
+  /** Ask for this run's next session, and settle whoever is waiting on the answer. */
+  async #register(run: LongPollRun): Promise<void> {
+    const { signal } = run.controller;
+    const answer = await requestWorkerSession(this.#buildRegisterUrl(), this.#options, signal);
+    // A late answer to a registration that stop() abandoned must not report ready.
+    if (signal.aborted) return;
+    if ('refusal' in answer) {
+      const retry = run.retries && !answer.permanent;
+      run.refuse(answer.refusal);
+      if (retry) await this.#pause(run, 1000);
+      else this.#stopRefused(run, answer.refusal);
+      return;
     }
+    const session = {
+      id: answer.sessionId,
+      token: answer.sessionToken,
+      lost: new AbortController(),
+    };
+    const delivery = this.#configureDelivery(session);
+    this.#keepAlive(run, session);
+    run.accept(session);
+    delivery.flush();
   }
 
-  async #unregisterSession(): Promise<void> {
-    const sessionId = this.#sessionId;
-    if (sessionId === null) return;
-    this.#sessionId = null;
-    const headers = this.#sessionHeaders();
-    this.#sessionToken = null;
+  #stopRefused(run: LongPollRun, refusal: string): void {
+    // A connect() that was never accepted has its caller to tell; anyone else only has the log.
+    if (run.retries) {
+      console.warn(`[weft] LongPollWorker stopped: registration refused: ${refusal}`);
+    }
+    void this.stop();
+  }
+
+  #renew(session: WorkerSession): Promise<SessionState> {
+    return renewSession(
+      this.#buildSessionUrl(session, 'heartbeat'),
+      this.#sessionHeaders(session),
+      session.lost.signal,
+    );
+  }
+
+  /**
+   * Renew the lease for as long as the session is held. A worker with no free slot does not poll,
+   * and an activity's own heartbeats do not renew the lease.
+   */
+  #keepAlive(run: LongPollRun, session: WorkerSession): void {
+    const timer = setInterval(
+      () => void this.#renewOrLose(run, session),
+      this.#options.sessionKeepAliveIntervalMs ?? DEFAULT_SESSION_KEEP_ALIVE_INTERVAL_MS,
+    );
+    session.lost.signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+  }
+
+  async #renewOrLose(run: LongPollRun, session: WorkerSession): Promise<void> {
+    if ((await this.#renew(session)) === 'gone') run.lose(session);
+  }
+
+  #heldSession(): WorkerSession | null {
+    return this.#run?.session ?? null;
+  }
+
+  async #unregisterSession(session: WorkerSession | null): Promise<void> {
+    if (session === null) return;
+    session.lost.abort();
     try {
-      await fetch(
-        `${this.#options.serverUrl}/api/v1/worker-sessions/${encodeURIComponent(sessionId)}`,
-        {
-          method: 'DELETE',
-          ...(headers === undefined ? {} : { headers }),
-        },
-      );
+      await fetch(this.#buildSessionUrl(session), {
+        method: 'DELETE',
+        headers: this.#sessionHeaders(session),
+      });
     } catch {}
   }
 
@@ -323,40 +332,44 @@ export class LongPollWorker implements Disposable {
     return this.#inFlight >= (this.#options.concurrency ?? DEFAULT_CONCURRENCY);
   }
 
-  #pause(milliseconds: number): Promise<void> {
-    return (this.#options.sleep ?? ((ms) => sleep(ms, this.#abortController.signal)))(milliseconds);
+  #pause(run: LongPollRun, milliseconds: number): Promise<void> {
+    return (this.#options.sleep ?? ((ms) => sleep(ms, run.controller.signal)))(milliseconds);
   }
 
-  async #pollOnce(pollUrl: string): Promise<void> {
-    const headers = this.#sessionHeaders();
-    const response = await fetch(pollUrl, {
-      ...(headers === undefined ? {} : { headers }),
-      signal: this.#abortController.signal,
+  async #pollOnce(run: LongPollRun, session: WorkerSession): Promise<void> {
+    const response = await fetch(this.#buildPollUrl(session), {
+      headers: this.#sessionHeaders(session),
+      signal: AbortSignal.any([run.controller.signal, session.lost.signal]),
     });
     if (response.status === 204) return;
     if (!response.ok) {
-      await this.#pause(1000);
+      if (await isSessionGone(response)) run.lose(session);
+      await this.#pause(run, 1000);
       return;
     }
-    void this.#executeTask((await response.json()) as PolledTask);
+    const task = (await response.json()) as PolledTask;
+    if (!run.controller.signal.aborted) void this.#executeTask(run, task);
   }
 
-  async #pollLoop(): Promise<void> {
-    while (this.#running && !this.#abortController.signal.aborted) {
-      if (!this.#ready && !(await this.#registerSession())) {
-        await this.#pause(1000);
+  /** The one loop of a run: it alone registers, and polls the session it holds. */
+  async #drive(run: LongPollRun): Promise<void> {
+    const { signal } = run.controller;
+    while (!signal.aborted) {
+      const { session } = run;
+      if (session === null) {
+        await this.#register(run);
         continue;
       }
-      const pollUrl = this.#buildPollUrl();
       if (this.#atCapacity()) {
-        await this.#pause(100);
+        await this.#pause(run, 100);
         continue;
       }
 
       try {
-        await this.#pollOnce(pollUrl);
+        await this.#pollOnce(run, session);
       } catch {
-        if (this.#running) await this.#pause(1000);
+        // A poll abandoned because its session went is followed by registering at once.
+        if (!signal.aborted && run.session === session) await this.#pause(run, 1000);
       }
     }
   }
@@ -365,17 +378,19 @@ export class LongPollWorker implements Disposable {
     const controller = this.#taskAbortControllers.get(task.operationId, task.attemptToken);
     if (controller === undefined || controller.signal.aborted) return;
     const normalizedDetails = details === undefined ? undefined : normalizeWorkerJsonValue(details);
+    const session = this.#heldSession();
+    if (session === null) return;
     try {
-      const response = await fetch(this.#buildHeartbeatUrl(), {
+      const response = await fetch(this.#buildSessionUrl(session, 'heartbeat'), {
         method: 'POST',
-        headers: { ...this.#sessionHeaders(), 'Content-Type': 'application/json' },
+        headers: { ...this.#sessionHeaders(session), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           operationId: task.operationId,
           workerId: task.workerId,
           attemptToken: task.attemptToken,
           ...(normalizedDetails !== undefined ? { details: normalizedDetails } : {}),
         }),
-        signal: this.#abortController.signal,
+        signal: session.lost.signal,
       });
       if (!response.ok) return;
       const body = (await response.json()) as {
@@ -395,8 +410,9 @@ export class LongPollWorker implements Disposable {
     } catch {}
   }
 
-  async #executeTask(task: PolledTask): Promise<void> {
+  async #executeTask(run: LongPollRun, task: PolledTask): Promise<void> {
     this.#inFlight += 1;
+    run.inFlight += 1;
 
     const taskAbortController = new AbortController();
     this.#taskAbortControllers.set(task.operationId, task.attemptToken, taskAbortController);
@@ -418,6 +434,7 @@ export class LongPollWorker implements Disposable {
       clearInterval(heartbeatTimer);
       this.#taskAbortControllers.delete(task.operationId, task.attemptToken);
       this.#inFlight -= 1;
+      run.inFlight -= 1;
     }
   }
 
@@ -473,10 +490,10 @@ export class LongPollWorker implements Disposable {
 
   /**
    * The result delivery, which registration creates before the first task is polled and nothing
-   * clears afterwards. Built from the session's result URL when it is somehow missing, which
-   * throws the not-registered error when there is no session either.
+   * clears afterwards.
    */
   #requireDelivery(): LongPollResultDelivery {
-    return this.#delivery ?? this.#configureDelivery(this.#buildResultUrl());
+    if (this.#delivery === null) throw new Error('LongPollWorker is not registered.');
+    return this.#delivery;
   }
 }

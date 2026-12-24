@@ -2,7 +2,8 @@ import { createDeferred, waitForCondition } from '@lostgradient/testing/fake-tim
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import type { ActivityInterceptor } from '../core/interceptor.ts';
-import { LongPollWorker, type LongPollWorkerOptions } from './long-poll.ts';
+import type { LongPollWorkerOptions } from './long-poll-options.ts';
+import { LongPollWorker } from './long-poll.ts';
 import type { RemoteWorkerActivityFunction } from './workflow-activity-binding.ts';
 
 // ---------------------------------------------------------------------------

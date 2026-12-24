@@ -34,6 +34,9 @@ import {
 import { MAX_BUFFERED_TASK_RESULTS, TaskResultOutbox } from './task-result-outbox.ts';
 import type { RemoteWorkerActivityFunction } from './workflow-activity-binding.ts';
 
+// This module is the `@lostgradient/weft/worker` entry: the remote Worker client and nothing of the
+// server's. Engine-side worker APIs are exported from the package root.
+export type { ActivityExecutionInterception, ActivityInterceptor } from '../core/interceptor.ts';
 export {
   defineWorker,
   implementWorkflow,
@@ -44,46 +47,16 @@ export {
   type WorkerImplementation,
   type WorkflowActivityImplementations,
 } from './authoring.ts';
-export type { RemoteWorkerOptions } from './options.ts';
-export { isOutboxFull, MAX_BUFFERED_TASK_RESULTS } from './task-result-outbox.ts';
-
-export {
-  bindingFromExecution,
-  executionRequirementFromWorkflowWorkerBinding,
-  inheritWorkflowWorkerBinding,
-  selectWorkflowActivityBinding,
-} from './binding-helpers.ts';
-export { HeartbeatManager } from './heartbeat.ts';
+export type { LongPollWorkerOptions } from './long-poll-options.ts';
 export { LongPollWorker } from './long-poll.ts';
-export type { LongPollWorkerOptions } from './long-poll.ts';
-export { WorkerRegistry } from './registry.ts';
-export type { InFlightTask, RoutingOptions, WorkerInfo } from './registry.ts';
+export type { WorkerManifest } from './manifest/index.ts';
+export type { RemoteWorkerOptions } from './options.ts';
+export type { RemoteWorkerCapabilities } from './protocol-messages.ts';
 export type { RemoteActivityContext } from './remote-activity-context.ts';
-export {
-  consumeWorkflowWorkerStartOverridePreview,
-  issueWorkflowWorkerStartOverridePreview,
-  verifyWorkflowWorkerStartOverridePreview,
-} from './start-override-preview.ts';
-export type { WorkerStartOverridePreview } from './start-override-preview.ts';
-export {
-  bindWorkflowWorkerAtStart,
-  DEFAULT_WORKFLOW_WORKER_VERSIONING_POLICY,
-  evaluateAndRecordWorkflowWorkerUpgradeAfterCheckpoint,
-  evaluateWorkflowWorkerUpgrade,
-  readWorkflowWorkerBinding,
-  recordWorkflowWorkerUpgrade,
-} from './versioning-policy.ts';
 export type {
-  WorkerUpgradeBlockedReason,
-  WorkerUpgradeEvaluation,
-  WorkflowWorkerBinding,
-  WorkflowWorkerBindingRecord,
-} from './versioning-policy.ts';
-export {
-  buildQualifiedActivityTable,
-  type RemoteWorkerActivityFunction,
-  type RemoteWorkerActivityImplementation,
-  type RemoteWorkerWorkflowDefinition,
+  RemoteWorkerActivityFunction,
+  RemoteWorkerActivityImplementation,
+  RemoteWorkerWorkflowDefinition,
 } from './workflow-activity-binding.ts';
 
 // ---------------------------------------------------------------------------
@@ -130,13 +103,17 @@ function createWorkerWebSocket(
   url: string,
   headers: Record<string, string> | undefined,
 ): WebSocket {
-  if (headers === undefined) return new WebSocket(url);
-
   // Bun supports custom WebSocket upgrade headers; the DOM lib only types the
   // browser constructor overload, so the worker client narrows to Bun's shape
   // at construction time while preserving tests that replace global WebSocket.
   const Constructor = WebSocket as unknown as BunWebSocketConstructor;
-  return new Constructor(url, { headers });
+  try {
+    return headers === undefined ? new WebSocket(url) : new Constructor(url, { headers });
+  } catch {
+    // The runtime's error quotes the header or URL it rejects, either of which can hold a
+    // credential.
+    throw new Error('RemoteWorker could not open its WebSocket: check serverUrl and headers');
+  }
 }
 
 // The server accepts a worker-stream path with or without the external
@@ -187,6 +164,8 @@ function resolveWorkerConnectUrl(
   serverUrl: string,
   explicitQueue: string | undefined,
 ): { url: string; queue: string } {
+  // No message here quotes `serverUrl` whole: its userinfo or query string can hold a credential.
+  if (!URL.canParse(serverUrl)) throw new Error('RemoteWorker serverUrl is not a valid URL');
   const parsed = new URL(serverUrl);
   const match = WORKER_STREAM_PATH_RE.exec(parsed.pathname);
 
@@ -195,7 +174,7 @@ function resolveWorkerConnectUrl(
     assertValidQueueName(embeddedQueue);
     if (explicitQueue !== undefined && explicitQueue !== embeddedQueue) {
       throw new Error(
-        `RemoteWorker serverUrl "${serverUrl}" already encodes queue "${embeddedQueue}", which ` +
+        `RemoteWorker serverUrl "${parsed.protocol}//${parsed.host}${parsed.pathname}" already encodes queue "${embeddedQueue}", which ` +
           `conflicts with the "queue" option "${explicitQueue}". Pass either a bare server ` +
           `origin with the "queue" option, or a complete worker-stream serverUrl with no ` +
           `"queue" option — not both.`,
@@ -215,8 +194,9 @@ function resolveWorkerConnectUrl(
  * activities on behalf of the engine.
  *
  * Construct with the server URL, a map of activity implementations, and optional
- * concurrency and queue settings.  Call `start()` to open the WebSocket
- * connection and begin processing tasks.  Dispose the instance (or call
+ * concurrency and queue settings.  Call `connect()` to open the WebSocket
+ * connection and register; it resolves once the server acknowledges the
+ * registration, and only then does the worker run tasks.  Dispose the instance (or call
  * `[Symbol.dispose]()`) to close the connection.
  *
  * @example
@@ -297,7 +277,8 @@ export class RemoteWorker implements Disposable {
    */
   #lastSessionGeneration: number | undefined;
 
-  constructor(options: InternalRemoteWorkerOptions) {
+  constructor(options: RemoteWorkerOptions) {
+    const { maxBufferedResults }: InternalRemoteWorkerOptions = options;
     this.#activityTable = resolveActivityTable(options);
     if (options.manifest !== undefined) {
       assertManifestMatchesWorkflows(options.manifest, options.workflows);
@@ -322,9 +303,7 @@ export class RemoteWorker implements Disposable {
     this.#taskAbortControllers = new AttemptControllerTable();
     this.#composedInterceptor = buildComposedInterceptor(options.interceptors);
     this.#pendingRegistration = null;
-    this.#taskResultOutbox = new TaskResultOutbox(
-      options.maxBufferedResults ?? MAX_BUFFERED_TASK_RESULTS,
-    );
+    this.#taskResultOutbox = new TaskResultOutbox(maxBufferedResults ?? MAX_BUFFERED_TASK_RESULTS);
     this.#disposed = false;
     this.#lastSessionGeneration = undefined;
     this.#heartbeat = new HeartbeatManager(() => {
@@ -332,7 +311,11 @@ export class RemoteWorker implements Disposable {
     }, HEARTBEAT_INTERVAL_MS);
   }
 
-  /** Connect to the server and start processing tasks. */
+  /**
+   * Connect to the server, register, and start processing tasks. Resolves when the server
+   * acknowledges the registration. Rejects when the connection fails or closes first, or when the
+   * server refuses the registration or answers it with something this worker cannot accept.
+   */
   async connect(): Promise<void> {
     // Disposal is terminal: a disposed worker cannot be revived. Reconnection
     // after a graceful stop uses disconnect() + connect(), neither of which
@@ -436,6 +419,11 @@ export class RemoteWorker implements Disposable {
     return this.#ws !== null && this.#ws.readyState === WebSocket.OPEN;
   }
 
+  /** Whether the server has acknowledged this worker's registration and it is accepting tasks. */
+  get ready(): boolean {
+    return this.connected && this.#pendingRegistration === null && !this.#shuttingDown;
+  }
+
   /** Whether the worker is in the process of shutting down. */
   get shuttingDown(): boolean {
     return this.#shuttingDown;
@@ -530,11 +518,13 @@ export class RemoteWorker implements Disposable {
       rawData = JSON.parse(String(event.data));
     } catch {
       console.warn('[weft] Received non-JSON server message — ignoring');
+      this.#rejectUnreadableRegistrationAnswer(null, 'it is not JSON');
       return null;
     }
 
     const parsed = parseServerToWorkerMessage(rawData);
     if (!parsed.ok) {
+      this.#rejectUnreadableRegistrationAnswer(rawData, parsed.error.message);
       if (parsed.error.code === 'unknown_message_type') {
         return null;
       }
@@ -543,6 +533,18 @@ export class RemoteWorker implements Disposable {
     }
 
     return parsed.message;
+  }
+
+  /**
+   * An answer to the registration that cannot be read, such as a `registerAck` naming another
+   * protocol version or a frame that is not JSON, would otherwise leave `connect()` pending for
+   * good.
+   */
+  #rejectUnreadableRegistrationAnswer(frame: unknown, reason: string): void {
+    if (this.#pendingRegistration === null) return;
+    const type = (frame as { type?: unknown } | null)?.type;
+    const answer = type === 'registerAck' || type === 'registerError' ? type : 'answer';
+    this.#handleRegisterError(`Server sent an unreadable ${answer}: ${reason}`);
   }
 
   #handleRegisterAck(sessionGeneration: number): void {
@@ -630,6 +632,11 @@ export class RemoteWorker implements Disposable {
    */
   #handleProtocolError(data: ProtocolErrorMessage): void {
     if (data.operationId === undefined || data.attemptToken === undefined) {
+      // Before the acknowledgement this worker has sent only its registration.
+      if (this.#pendingRegistration !== null) {
+        this.#handleRegisterError(`Server rejected the registration: ${data.message}`);
+        return;
+      }
       console.warn(`[weft] RemoteWorker protocol error from server: ${data.message}`);
       return;
     }
@@ -658,7 +665,11 @@ export class RemoteWorker implements Disposable {
         this.#handleProtocolError(data);
         break;
       case 'task':
-        if (!this.#shuttingDown) await this.#executeTask(data);
+        // A task offered before the registration is acknowledged, or after it is refused, is not
+        // this worker's to run. The server redelivers an attempt nobody answers.
+        if (!this.#shuttingDown && this.#pendingRegistration === null && this.#ws !== null) {
+          await this.#executeTask(data);
+        }
         break;
       case 'shutdown':
         void this.#gracefulShutdown();
@@ -791,6 +802,8 @@ export class RemoteWorker implements Disposable {
    */
   #sendActivityHeartbeat(task: TaskMessage, details?: unknown): void {
     const normalizedDetails = details === undefined ? undefined : normalizeWorkerJsonValue(details);
+    // A server closes a socket that sends this before its registration is acknowledged.
+    if (this.#readySocket() === null) return;
     this.#sendMessage({
       type: 'activityHeartbeat',
       workerId: this.#workerId,
@@ -876,8 +889,7 @@ export class RemoteWorker implements Disposable {
    * result backlog is full). Uses the same abort-before-replace discipline as
    * `#teardownActiveConnection` so no late event from the failed socket can
    * mutate worker state, and rejects any still-pending registration so a
-   * `connect()` whose socket fails before `registerAck` (e.g. a task that
-   * arrives full-buffer before registration completes) settles rather than
+   * `connect()` whose socket fails before `registerAck` settles rather than
    * hanging forever. Does not touch the outbox — buffered results survive.
    */
   #failSocket(): void {

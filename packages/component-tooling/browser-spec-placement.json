@@ -53,6 +53,7 @@
     "combobox": "combobox",
     "command-menu": "core",
     "command-menu-caret-source": "examples",
+    "composite-fields": "core",
     "command-palette": "command-palette",
     "confirm-dialog": "confirm-dialog",
     "connection-indicator": "connection-indicator",
