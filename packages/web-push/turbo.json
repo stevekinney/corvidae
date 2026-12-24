@@ -1,0 +1,15 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test:slow": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/scripts/pack-agent-library-release.ts",
+        "$TURBO_ROOT$/scripts/agent-library-release-entries.ts",
+        "$TURBO_ROOT$/scripts/cinder-component-imports.ts",
+        "$TURBO_ROOT$/scripts/release-ranges.ts",
+        "$TURBO_ROOT$/LICENSE"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3246",
+  "branch": "steve/cor-3246-agent-controls-install",
+  "checkedAt": "69ba6c31c6d1c43233ed2bcf339c5cfd6c9723a7",
+  "briefVersion": "cc824dfbd88e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/model-connection-picker/src/agent-controls-install.integration.test.ts: consumer type-check, Node server render, hydration with 0 of 355 elements replaced, one callback per keyboard selection, read-only cannot change; exit 0. Stale server markup exit 1."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same file: lockfile provenance, no links, one Svelte and one Cinder, packed imports resolve to declared dependencies, server build imports Cinder, no credential-shaped value; exit 0. Inlined Cinder, private app import, Bun types and a module-level window each exit 1."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same file: export map and ranges, two packs byte-identical; removed ./usage export exit 1, removed worker-list stylesheet exit 1 (the two style tests), a time-stamped pack fails the byte comparison."
+    }
+  ]
+}

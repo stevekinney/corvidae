@@ -205,7 +205,10 @@ async function connectSharedKey(
     const url = input instanceof Request ? input.url : String(input);
     if (!url.startsWith('https://api.openai.com')) return realFetch(input, init);
     if (url.includes('/models'))
-      return Response.json({ object: 'list', data: [{ id: 'gpt-4.1', object: 'model' }] });
+      return Response.json({
+        object: 'list',
+        data: ['gpt-4.1', 'gpt-4o'].map((id) => ({ id, object: 'model' })),
+      });
     const body = await new Request(input, init).text();
     await beforeAnswer();
     const answer = {
@@ -263,7 +266,8 @@ describe('an agent whose compaction summarizer is on the plan', () => {
       id: 'long',
       definition: {
         name: 'Long',
-        model: 'openai/gpt-4.1',
+        // Its context window is an eighth of gpt-4.1's, so far less text makes a summary due.
+        model: 'openai/gpt-4o',
         instructions: 'Answer.',
         compaction: { enabled: true, thresholdPercent: 50 },
       },
@@ -279,7 +283,7 @@ describe('an agent whose compaction summarizer is on the plan', () => {
       const chat = await workspace.call('bob', 'POST', '/bureau/ag-ui/agents/long/run', {
         threadId,
         runId: crypto.randomUUID(),
-        messages: [{ id: crypto.randomUUID(), role: 'user', content: 'word '.repeat(150_000) }],
+        messages: [{ id: crypto.randomUUID(), role: 'user', content: 'word '.repeat(20_000) }],
         tools: [],
         context: [],
         state: {},
