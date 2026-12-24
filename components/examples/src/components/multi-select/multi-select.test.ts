@@ -62,7 +62,8 @@ async function openMenu(container: HTMLElement): Promise<void> {
 describe('MultiSelect', () => {
   test('mounts where the browser has no popovers and `:popover-open` is not a selector', () => {
     const matches = HTMLElement.prototype.matches;
-    const restore = stubPrototypeMethod(
+    // Named by its string overload: the stub is no type predicate, and nothing here needs one.
+    const restore = stubPrototypeMethod<{ matches(selector: string): boolean }, 'matches'>(
       HTMLElement.prototype,
       'matches',
       function (this: HTMLElement, selector: string) {
