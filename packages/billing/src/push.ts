@@ -436,7 +436,7 @@ function portalFeatures(offer: ReadonlyMap<string, string[]>) {
 }
 
 /** What the writes of a push left behind. */
-export interface PushResult {
+interface PushResult {
   /** The portal configuration it wrote, when that one is the account's default. */
   readonly defaultPortal: string | undefined;
 }

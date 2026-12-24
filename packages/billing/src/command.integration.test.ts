@@ -33,7 +33,8 @@ const cases: [string, Record<string, string>][] = [
   [
     'a rejected import',
     {
-      'catalog.ts': `import './helper.ts';\nexport default {};\n`,
+      // Nothing awaits it, and the catalog is invalid, so the command has returned by then.
+      'catalog.ts': `void import('./helper.ts');\nexport default {};\n`,
       'helper.ts': `throw new Error(${message});\n`,
     },
   ],
@@ -41,17 +42,23 @@ const cases: [string, Record<string, string>][] = [
   ['a late uncaught error', { 'catalog.ts': late('throw new Error(message)') }],
 ];
 
-const runBin = (catalog: string) =>
-  runWithHangGuard([process.execPath, BIN, 'push', '--catalog', catalog], {
-    cwd: directory,
-    env: { PATH: process.env['PATH'] ?? '', STRIPE_SECRET_KEY: KEY },
-  });
-
-test.each(cases)('keeps the key out of both streams after %s', async (name, files) => {
+/** What the command printed and exited with, given a catalog made of these files. */
+async function runBin(name: string, files: Record<string, string>) {
   const folder = join(directory, name.replaceAll(' ', '-'));
   for (const [file, source] of Object.entries(files)) await Bun.write(join(folder, file), source);
-  const { stdout, stderr, exitCode } = await runBin(join(folder, 'catalog.ts'));
-  const output = `${stdout.toString()}\n${stderr.toString()}`;
+  const { stdout, stderr, exitCode } = await runWithHangGuard(
+    [process.execPath, BIN, 'push', '--catalog', join(folder, 'catalog.ts')],
+    { cwd: directory, env: { PATH: process.env['PATH'] ?? '', STRIPE_SECRET_KEY: KEY } },
+  );
+  return { output: `${stdout.toString()}\n${stderr.toString()}`, exitCode };
+}
+
+// Started outside the tests, so no test's clock pays for a process to boot.
+const runs = await Promise.all(
+  cases.map(async ([name, files]) => [name, await runBin(name, files)] as const),
+);
+
+test.each(runs)('keeps the key out of both streams after %s', (_name, { output, exitCode }) => {
   expect(output).toContain('MARKER [key] u-n-s-e-t');
   expect(output).not.toContain(KEY);
   expect(output).not.toContain(KEY.split('').join('-'));

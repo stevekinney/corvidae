@@ -16,7 +16,7 @@ export class StripeFailure extends Error {
 }
 
 /** A request's parameters as written: `a[b]=c` is `a` holding a branch that holds `b`. */
-export type Tree = Map<string, Tree | string>;
+type Tree = Map<string, Tree | string>;
 
 /** Reads one value, or refuses it by the name it was given under. */
 export type Reader = (value: Tree | string, name: string) => unknown;
@@ -55,10 +55,15 @@ const scalar =
     return value;
   };
 
+/** A string that is not empty. */
 export const text: Reader = scalar((value) => value !== '');
+/** `true` or `false`, as a form sends them. */
 export const boolean: Reader = scalar((value) => value === 'true' || value === 'false');
+/** One of these strings. */
 export const oneOf = (...values: string[]): Reader => scalar((value) => values.includes(value));
+/** A string the pattern matches. */
 export const matching = (pattern: RegExp): Reader => scalar((value) => pattern.test(value));
+/** A whole number in this range. */
 export const integer = (minimum: number, maximum = Number.MAX_SAFE_INTEGER): Reader =>
   scalar((value) => /^\d+$/.test(value) && Number(value) >= minimum && Number(value) <= maximum);
 

@@ -257,7 +257,8 @@ describe('a changed catalog', () => {
     const named = (name: string) =>
       state.products.find(({ metadata }) => metadata['product'] === name)!;
     expect(named('pro').defaultPrice).toBe('pro 1500 month');
-    // Stripe keeps the default price set on an archived product, and lets it be archived.
+    // Stripe lets an archived product's default price be archived. Whether it then keeps it as the
+    // default is not known; the stand-in keeps it.
     expect([named('theme').active, named('theme').defaultPrice]).toEqual([
       false,
       'theme 2500 once',
