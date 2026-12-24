@@ -81,6 +81,14 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
+/**
+ * A link inside a closed section is not drawn. `toBeHidden` cannot say so in WebKit, which keeps a
+ * box for what `::details-content` skips, so the browser is asked whether it renders the link.
+ */
+async function expectUndrawn(link: Locator): Promise<void> {
+  await expect.poll(() => link.evaluate((element) => element.checkVisibility())).toBe(false);
+}
+
 function triggers(menu: Locator): Locator {
   return menu.locator('.cinder-mega-menu__trigger');
 }
@@ -165,7 +173,7 @@ for (const javaScriptEnabled of [false, true]) {
         const menu = page.getByTestId(placement);
         for (const href of MENU_LINKS) {
           await expect(menu.locator(`a[href="${href}"]`)).toHaveCount(1);
-          await expect(menu.locator(`a[href="${href}"]`)).toBeHidden();
+          await expectUndrawn(menu.locator(`a[href="${href}"]`));
         }
 
         const trigger = (name: string) => triggers(menu).filter({ hasText: name });
@@ -175,11 +183,11 @@ for (const javaScriptEnabled of [false, true]) {
         await expect(menu.locator('a[href="#ui"]')).toBeVisible();
         await menu.locator('.cinder-mega-menu__submenu-trigger', { hasText: 'Backend' }).click();
         await expect(menu.locator('a[href="#apis"]')).toBeVisible();
-        await expect(menu.locator('a[href="#ui"]')).toBeHidden();
+        await expectUndrawn(menu.locator('a[href="#ui"]'));
 
         await trigger('Resources').click();
         await expect(menu.locator('a[href="#docs"]')).toBeVisible();
-        await expect(menu.locator('a[href="#components"]')).toBeHidden();
+        await expectUndrawn(menu.locator('a[href="#components"]'));
 
         for (const [name, href] of [
           ['Company and careers', '#about'],
