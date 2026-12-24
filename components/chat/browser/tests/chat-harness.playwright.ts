@@ -281,22 +281,34 @@ async function holdNextFirstStreamToken(page: Page): Promise<void> {
   });
 }
 
-/**
- * Keeps the harness's streamed reply open until the test stops it. Without
- * this the reply finishes on a wall-clock cadence (five chunks, 120 ms apart),
- * and a test that hovers, waits for a tooltip and presses a key can outlive
- * the Stop button it is about to click.
- */
-async function holdStreamOpen(page: Page): Promise<void> {
+async function releaseFirstStreamToken(page: Page): Promise<void> {
   await page.evaluate(() => {
+    const harnessWindow = window as Window & {
+      corvidaeChatHarnessReleaseFirstStreamToken?: () => void;
+    };
+    if (harnessWindow.corvidaeChatHarnessReleaseFirstStreamToken === undefined) {
+      throw new Error('Chat harness first-token release hook is unavailable.');
+    }
+    harnessWindow.corvidaeChatHarnessReleaseFirstStreamToken();
+  });
+}
+
+/**
+ * Keeps the harness's streamed reply open until the test stops or releases it.
+ * Without this the reply finishes on a wall-clock cadence (five chunks, 120 ms
+ * apart), and a test that asserts on a streaming reply, or hovers and presses a
+ * key, can outlive it.
+ */
+async function holdStreamOpen(page: Page, held = true): Promise<void> {
+  await page.evaluate((nextHeld) => {
     const harnessWindow = window as Window & {
       corvidaeChatHarnessHoldStreamOpen?: (held: boolean) => void;
     };
     if (harnessWindow.corvidaeChatHarnessHoldStreamOpen === undefined) {
       throw new Error('Chat harness stream-hold hook is unavailable.');
     }
-    harnessWindow.corvidaeChatHarnessHoldStreamOpen(true);
-  });
+    harnessWindow.corvidaeChatHarnessHoldStreamOpen(nextHeld);
+  }, held);
 }
 
 async function captureHarnessScreenshot(
@@ -1204,8 +1216,9 @@ test.describe('chat harness — typing indicator', () => {
 for (const mechanism of ['imperative', 'content-mutation'] as const) {
   test.describe(`chat harness — streaming (${mechanism})`, () => {
     test('streams an intermediate partial, then Stop preserves it', async ({ browser }) => {
-      const { harness, dispose } = await openHarness(browser);
+      const { page, harness, dispose } = await openHarness(browser);
       try {
+        await holdStreamOpen(page);
         // Switch to streaming, then pick the mechanism.
         await harness
           .locator('#harness-reply-mode')
@@ -1266,6 +1279,7 @@ test.describe('chat harness — streaming presentation', () => {
         .getByText('Imperative', { exact: true })
         .click();
       await holdNextFirstStreamToken(page);
+      await holdStreamOpen(page);
       await harness.locator('[data-testid="send-reply"]').click();
 
       const assistant = harness.locator('[data-role="assistant"]').last();
@@ -1278,12 +1292,17 @@ test.describe('chat harness — streaming presentation', () => {
       await expect(progress).toHaveCount(0);
       await captureHarnessScreenshot(page, testInfo, 'held-first-token-before');
 
+      await releaseFirstStreamToken(page);
       await expect.poll(() => trimmedLength(assistant)).toBeGreaterThan(0);
       // Once the answer has text its caret shows the work and the dots go (R2).
       await expect(externalTyping).toHaveCount(0);
       await expect(message).toHaveAttribute('aria-busy', 'true');
       await expect(progress).toBeVisible();
       await captureHarnessScreenshot(page, testInfo, 'held-first-token-after');
+
+      await holdStreamOpen(page, false);
+      await expect(message).not.toHaveAttribute('aria-busy', 'true');
+      await expect(progress).toHaveCount(0);
     } finally {
       await dispose();
     }
@@ -1306,6 +1325,7 @@ test.describe('chat harness — streaming presentation', () => {
           .locator('#harness-stream-mechanism')
           .getByText('Imperative', { exact: true })
           .click();
+        await holdStreamOpen(page);
         await harness.locator('[data-testid="send-reply"]').click();
 
         const assistant = harness.locator('[data-role="assistant"]').last();
@@ -1320,6 +1340,7 @@ test.describe('chat harness — streaming presentation', () => {
         const partialBox = await renderedBox(message, 'streaming assistant message');
         const partialWidth = partialBox.width;
 
+        await holdStreamOpen(page, false);
         await expect(harness.locator('.chat-input-send[data-stop]')).toHaveCount(0);
         await expect(progress).toHaveCount(0);
         await expect(message).not.toHaveAttribute('aria-busy', 'true');

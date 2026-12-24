@@ -23,6 +23,24 @@ export type NewsletterSignupProps = Omit<
    */
   onSubmit?: (email: string) => void | Promise<void>;
   /**
+   * The URL the form posts to natively. With it and no `onSubmit`, the browser sends the form,
+   * hydrated or not. With both, a hydrated page calls `onSubmit` and sends nothing itself, and an
+   * unhydrated page posts here. The response page owns the success and failure messages.
+   */
+  action?: string;
+  /**
+   * The form's method. `get` puts the field values in the URL.
+   * @default "post"
+   */
+  method?: 'get' | 'post';
+  /**
+   * The name the email address is submitted under.
+   * @default "email"
+   */
+  emailName?: string;
+  /** Extra values the form submits, by name, each rendered as a hidden input. */
+  hiddenFields?: Record<string, string>;
+  /**
    * The email field's name.
    * @default "Email address"
    */
