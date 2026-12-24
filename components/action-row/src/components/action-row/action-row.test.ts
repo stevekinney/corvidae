@@ -147,10 +147,6 @@ describe('ActionRow selected cue', () => {
     expect(css).toMatch(
       /\.cinder-action-row\[data-cinder-selected\]::before \{[^}]*content: '';[^}]*inset-block: 0;[^}]*inset-inline: 0;[^}]*margin-inline-end: auto;[^}]*background: var\(--cinder-accent-solid\);/s,
     );
-    // The bar runs the row's full height, so the corners it touches are square.
-    expect(css).toMatch(
-      /\.cinder-action-row\[data-cinder-selected\] \{[^}]*border-start-start-radius: 0;\s*border-end-start-radius: 0;/s,
-    );
     // The bar positions against the row.
     expect(css).toMatch(/\.cinder-action-row\[data-cinder-selected\] \{[^}]*position: relative;/s);
   });

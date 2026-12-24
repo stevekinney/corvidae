@@ -14,7 +14,8 @@ async function barAndRow(page: Page, selector: string) {
     .evaluate((row) => ({
       row: row.getBoundingClientRect().height,
       bar: Number.parseFloat(getComputedStyle(row, '::before').blockSize),
-      corner: getComputedStyle(row).borderStartStartRadius,
+      start: getComputedStyle(row).borderStartStartRadius,
+      end: getComputedStyle(row).borderStartEndRadius,
     }));
 }
 
@@ -23,13 +24,19 @@ for (const [slug, selector] of [
   ['action-row', '.cinder-action-row[data-cinder-selected]'],
   ['transfer-list', ".cinder-transfer-list__option[aria-selected='true']"],
 ] as const) {
-  test(`${slug}: the accent bar is as tall as its row`, async ({ page }) => {
-    await openFixture(page, slug);
-    const { row, bar, corner } = await barAndRow(page, selector);
-    expect(row).toBeGreaterThan(20);
-    expect(bar).toBeCloseTo(row, 0);
-    expect(corner).toBe('0px');
-  });
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`${slug}: the accent bar is as tall as its row, square where it touches (${direction})`, async ({
+      page,
+    }) => {
+      await openFixture(page, slug);
+      await page.evaluate((value) => (document.documentElement.dir = value), direction);
+      const { row, bar, start, end } = await barAndRow(page, selector);
+      expect(row).toBeGreaterThan(20);
+      expect(bar).toBeCloseTo(row, 0);
+      expect(start).toBe('0px');
+      expect(end).not.toBe('0px');
+    });
+  }
 }
 
 test('autocomplete: the active option bar is as tall as the option', async ({ page }) => {

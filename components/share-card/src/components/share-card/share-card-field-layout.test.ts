@@ -35,7 +35,7 @@ describe('ShareCard value field and actions', () => {
       });
       expect(container.querySelectorAll('.cinder-share-card__value')).toHaveLength(1);
       expect(container.querySelector('.cinder-input-group')).toBeNull();
-      const row = container.querySelector('.cinder-share-card__row');
+      const row = container.querySelector<HTMLElement>('.cinder-share-card__row');
       expect(row?.querySelector('.cinder-share-card__value')).not.toBeNull();
       expect(container.querySelector('.cinder-share-card__actions')?.parentElement).toBe(row);
       unmount();

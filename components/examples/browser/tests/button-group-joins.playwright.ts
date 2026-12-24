@@ -121,8 +121,10 @@ async function drawnEdges(
   const group = page.getByTestId(testId).locator('.cinder-button-group');
   const box = await group.boundingBox();
   if (box === null) throw new Error('The group is not drawn.');
-  const picture = (await group.screenshot({ animations: 'disabled' })).toString('base64');
-  const joins = (await members(page, testId)).slice(1).map((member) => member.box.left - box.x);
+  const screenshot = await group.screenshot({ animations: 'disabled' });
+  const picture = screenshot.toString('base64');
+  const drawn = await members(page, testId);
+  const joins = drawn.slice(1).map((member) => member.box.left - box.x);
   return page.evaluate(
     async ({ picture, joins, width }) => {
       const image = new Image();
