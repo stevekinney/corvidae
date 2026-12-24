@@ -3,6 +3,8 @@
   .cinder-gantt-chart {
     /* The empty and loading states sit on the page like the other charts', not on an inset fill. */
     --_cinder-chart-background: transparent;
+    /* Their words are in full ink, as the other charts' theme sets by default. */
+    --_cinder-chart-muted: currentColor;
 
     container: cinder-gantt-chart / inline-size;
     display: grid;
@@ -272,9 +274,11 @@
       border: var(--cinder-border-width) dotted CanvasText;
     }
 
-    /* Lighter than a bar's edge, so the two are told apart. */
+    /* Lighter than a bar's edge, so the two are told apart. Opacity does it in any palette,
+     * where `GrayText` may be as strong as the text. */
     .cinder-gantt-chart__grid-line {
-      border-inline-start-color: GrayText;
+      border-inline-start-color: CanvasText;
+      opacity: 0.35;
     }
 
     .cinder-gantt-chart__bar:focus-visible {

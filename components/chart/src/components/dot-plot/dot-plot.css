@@ -232,21 +232,17 @@
 
   /* Series colors give way to the system's text color; series keep their side-by-side order. */
   @media (forced-colors: active) {
-    .cinder-dot-plot__dot,
-    .cinder-dot-plot__marker,
-    .cinder-dot-plot__point {
-      fill: CanvasText;
-    }
-
     .cinder-dot-plot__link,
     .cinder-dot-plot__interval,
     .cinder-dot-plot__cap {
       stroke: CanvasText;
     }
 
+    /* One rule: Bun's bundler drops the first of two with one selector list. */
     .cinder-dot-plot__dot,
     .cinder-dot-plot__marker,
     .cinder-dot-plot__point {
+      fill: CanvasText;
       stroke: Canvas;
     }
 

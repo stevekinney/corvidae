@@ -396,12 +396,26 @@ test('Gantt draws a grid line only where it labels one, and an empty state like 
   const pipeline = page.getByTestId('pipeline');
   const lines = pipeline.locator('.cinder-gantt-chart__track').first();
   await expect(lines.locator('.cinder-gantt-chart__grid-line:visible')).toHaveCount(
-    await pipeline.locator('.cinder-gantt-chart__tick:visible').count(),
+    // The tick is a box of no width, so what shows is the label inside it.
+    await pipeline.locator('.cinder-gantt-chart__tick > span:visible').count(),
   );
   const color = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).color);
   const gantt = await color(page.getByTestId('empty').locator('.cinder-chart-state'));
   await openHydrated(page, CHARTS[0], 320, 'light');
   expect(await color(page.getByTestId('empty').locator('.cinder-chart-state'))).toBe(gantt);
+});
+
+test('forced colors draw every dot in one color and lighten Gantt grid lines', async ({ page }) => {
+  await openHydrated(page, CHARTS[0], 320, 'light');
+  await page.emulateMedia({ colorScheme: 'light', forcedColors: 'active' });
+  const limits = page.getByTestId('limits');
+  const fills = await limits
+    .locator('.cinder-dot-plot__dot, .cinder-dot-plot__marker, .cinder-dot-plot__point')
+    .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).fill));
+  // Two series draw these, so one color means the series colors gave way.
+  expect(new Set(fills).size).toBe(1);
+  await openHydrated(page, CHARTS[1], 320, 'light');
+  await expect(page.locator('.cinder-gantt-chart__grid-line').first()).toHaveCSS('opacity', '0.35');
 });
 
 test('a DotPlot spreads ten equal values to ten places', async ({ page }) => {
