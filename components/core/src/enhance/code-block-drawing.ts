@@ -112,7 +112,22 @@ function paintText(context: Painter, node: Text, parent: Element, offset: Offset
   }
 }
 
-function paintElement(context: Painter, element: Element, offset: Offset): void {
+/**
+ * How far a language label moves to end where the block's padding does, with the buttons that stood
+ * after it left out. `scrolled` is what the picture holds beyond the block's own width.
+ */
+function labelShift(element: Element, box: DOMRect, scrolled: number): number {
+  const meta = element.parentElement;
+  if (!element.matches('.cinder-code-block__language')) return 0;
+  if (!meta?.querySelector(':scope > .cinder-code-block__copy-slot')) return 0;
+  const style = getComputedStyle(meta);
+  const bar = meta.getBoundingClientRect();
+  const padding = pixels(style.paddingInlineStart);
+  if (style.direction === 'rtl') return bar.left + padding - box.left;
+  return bar.right - padding + scrolled - box.right;
+}
+
+function paintElement(context: Painter, element: Element, offset: Offset, scrolled: number): void {
   if (element.matches(LEFT_OUT)) return;
   const style = getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return;
@@ -136,16 +151,17 @@ function paintElement(context: Painter, element: Element, offset: Offset): void 
   const inner = viewport
     ? { x: offset.x + element.scrollLeft, y: offset.y + element.scrollTop }
     : offset;
+  const own = { x: inner.x + labelShift(element, box, scrolled), y: inner.y };
   context.save();
   // A header part cut with an ellipsis is cut here too. The code's own boxes clip nothing.
   if (style.overflowX === 'hidden') {
     const clip = new Path2D();
-    clip.rect(box.left + offset.x, box.top + offset.y, box.width, box.height);
+    clip.rect(box.left + own.x, box.top + offset.y, box.width, box.height);
     context.clip(clip);
   }
   for (const child of element.childNodes) {
-    if (child instanceof Element) paintElement(context, child, inner);
-    else if (child instanceof Text) paintText(context, child, element, inner);
+    if (child instanceof Element) paintElement(context, child, own, scrolled);
+    else if (child instanceof Text) paintText(context, child, element, own);
   }
   context.restore();
   paintBar(context, element, box, offset);
@@ -184,15 +200,17 @@ export async function drawCodeBlock(block: Element): Promise<Blob> {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This browser draws no canvas.');
   context.scale(scale, scale);
+  // All of the canvas, which holds whole pixels: a part of one left unpainted would show as a line.
+  const whole = { width: canvas.width / scale, height: canvas.height / scale };
   context.fillStyle = backgroundBehind(block);
-  context.fillRect(0, 0, width, height);
+  context.fillRect(0, 0, whole.width, whole.height);
   const style = getComputedStyle(block);
   const outline = new Path2D();
-  outline.roundRect(0, 0, width, height, pixels(style.borderTopLeftRadius));
+  outline.roundRect(0, 0, whole.width, whole.height, pixels(style.borderTopLeftRadius));
   context.clip(outline);
   context.fillStyle = style.backgroundColor;
-  context.fillRect(0, 0, width, height);
-  paintElement(context, block, { x: -box.left, y: -box.top });
+  context.fillRect(0, 0, whole.width, whole.height);
+  paintElement(context, block, { x: -box.left, y: -box.top }, scrolled.x);
   // The block's hairline, which it draws as an inset shadow over its content.
   const edge = /^(?:rgb|rgba|color|oklab|oklch|lab|lch|hsl)\([^)]*\)/.exec(
     getComputedStyle(block, '::after').boxShadow,
