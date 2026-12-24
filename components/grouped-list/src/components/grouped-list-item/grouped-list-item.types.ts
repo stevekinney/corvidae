@@ -80,6 +80,12 @@ export type GroupedListItemProps = Omit<HTMLLiAttributes, 'class' | 'children' |
   urgency?: GroupedListItemUrgency;
   /** A short age, such as `3d`, drawn with a gray clock before the trailing value. Give it only when the row's information is stale; a fresh row draws no marker. */
   staleAge?: string;
+  /**
+   * The stale marker's full text, such as `Last checked 11 weeks ago. Hours may have changed.`,
+   * used as its tooltip and, in place of `staleAge`, as what a screen reader hears. Left unset,
+   * they read `Stale for 11 wk` and `Stale, 11 wk`. Used with `staleAge`.
+   */
+  staleLabel?: string;
   /** A trailing 56px photo. It reserves no space when absent. */
   photo?: Snippet;
   /** A trailing value, such as a count or a short status. It is right-aligned and never moves the action column. */
