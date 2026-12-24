@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Browser } from "playwright";
@@ -9,11 +9,17 @@ const color = "rgb(255, 0, 0)";
 const styled = (name: string) =>
   `<p class="${name}">${name}</p><style>.${name} { color: ${color}; }</style>`;
 
+const failing = `import { error } from ${JSON.stringify(join(import.meta.dir, "../../src/universal.ts"))}; export const load = () => error(418, "Failed");`;
+
 const sources: Record<string, string> = {
-  "routes/+layout.svelte": `<script>let { children } = $props();</script><a href="/universal">universal</a><a href="/render">render</a>{@render children()}`,
+  "routes/+layout.svelte": `<script>let { children } = $props();</script><a href="/universal">universal</a><a href="/server">server</a><a href="/render">render</a><a href="/nowhere">nowhere</a>{@render children()}`,
   "routes/+page.svelte": "<h1>Home</h1>",
+  "routes/+error.svelte": styled("root-error"),
+  "routes/server/+page.svelte": "<p>Server</p>",
+  "routes/server/+page.server.ts": failing,
+  "routes/server/+error.svelte": styled("server-error"),
   "routes/universal/+page.svelte": "<p>Universal</p>",
-  "routes/universal/+page.ts": `import { error } from ${JSON.stringify(join(import.meta.dir, "../../src/universal.ts"))}; export const load = () => error(418, "Failed");`,
+  "routes/universal/+page.ts": failing,
   "routes/universal/+error.svelte": styled("universal-error"),
   "routes/render/+page.svelte": `<script>if (typeof window !== "undefined") throw new Error("Fixture render failed");</script>`,
   "routes/render/+error.svelte": styled("render-error"),
@@ -55,12 +61,21 @@ afterAll(async () => {
 
 for (const [route, name] of [
   ["universal", "universal-error"],
+  ["server", "server-error"],
+  ["nowhere", "root-error"],
   ["render", "render-error"],
 ] as const)
-  test(`client navigation styles the error page for a ${route} failure`, async () => {
+  test(`client navigation styles the error page for the ${route} link`, async () => {
     const page = await browser.newPage();
+    let documents = 0;
+    page.on("request", (request) => {
+      if (request.resourceType() === "document") documents++;
+    });
     try {
-      await page.goto(server.url.href, { waitUntil: "networkidle" });
+      await page.goto(server.url.href);
+      // Rendered only once the client has mounted. An earlier click would load a document, which
+      // the server styles without any client code.
+      await page.waitForSelector("#svelte-announcer", { state: "attached" });
       await page.click(`a[href="/${route}"]`);
       await page.waitForFunction(
         ([className, expected]) => {
@@ -69,6 +84,7 @@ for (const [route, name] of [
         },
         [name, color] as const,
       );
+      expect(documents).toBe(1);
     } finally {
       await page.close();
     }
