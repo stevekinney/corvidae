@@ -20,6 +20,7 @@
   - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
 - `Input` and `NumberInput` accept `units`, `unit`, `unitLabel` and `onUnitChange`: a menu of units inside the field, at its end, so a number and its unit read as one control. It takes the place of `trailing`, and converting the value is the page's.
 - `NumberInput` asks for a keyboard with a minus key when `min` is below zero. An iPhone's decimal keypad has none.
+- `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
 - `Popover` accepts `anchorRef`, an element to stand beside instead of its trigger.
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
 - `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.

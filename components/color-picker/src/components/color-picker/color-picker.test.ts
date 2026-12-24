@@ -897,8 +897,72 @@ describe('ColorPicker pointer interaction', () => {
     await fireEvent.pointerDown(hue, { clientX: 50, clientY: 6, pointerId: 1 });
     await fireEvent.pointerCancel(hue, { clientX: 50, clientY: 6, pointerId: 1 });
 
-    expect(inputs.length).toBe(1);
+    // The color from before the drag comes back, exactly as the page wrote it.
+    expect(inputs).toHaveLength(2);
+    expect(inputs.at(-1)).toBe('#ff0000');
+    expect(hue.getAttribute('aria-valuenow')).toBe('0');
     expect(changes).toEqual([]);
+  });
+
+  function touchPicker(value: string) {
+    const inputs: string[] = [];
+    const changes: string[] = [];
+    const { container } = render(ColorPicker, {
+      value,
+      format: 'oklch',
+      onValueChange: (color: string) => inputs.push(color),
+      onValueCommit: (color: string) => changes.push(color),
+    });
+    const hue = q(container, '[aria-label="Hue"]');
+    Object.assign(hue, {
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+    });
+    hue.getBoundingClientRect = () => new DOMRect(0, 0, 100, 12);
+    const at = (clientX: number, clientY: number) => ({
+      clientX,
+      clientY,
+      pointerId: 1,
+      pointerType: 'touch',
+    });
+    return { hue, inputs, changes, at };
+  }
+
+  test('a finger that swipes up from a slider scrolls and changes nothing', async () => {
+    const { hue, inputs, changes, at } = touchPicker('oklch(0.52 0.24 272)');
+    const before = hue.getAttribute('aria-valuenow');
+    await fireEvent.pointerDown(hue, at(50, 6));
+    await fireEvent.pointerMove(hue, at(51, -4));
+    await fireEvent.pointerCancel(hue, at(51, -20));
+    expect(inputs).toEqual([]);
+    expect(changes).toEqual([]);
+    expect(hue.getAttribute('aria-valuenow')).toBe(before);
+  });
+
+  test('a touch drag the browser cancels puts back the value the page wrote', async () => {
+    const { hue, inputs, changes, at } = touchPicker('oklch(0.52 0.24 272)');
+    const before = hue.getAttribute('aria-valuenow');
+    await fireEvent.pointerDown(hue, at(50, 6));
+    await fireEvent.pointerMove(hue, at(20, 6));
+    expect(inputs).toHaveLength(1);
+    await fireEvent.pointerCancel(hue, at(20, -20));
+    expect(inputs.at(-1)).toBe('oklch(0.52 0.24 272)');
+    expect(hue.getAttribute('aria-valuenow')).toBe(before);
+    expect(changes).toEqual([]);
+  });
+
+  test('a tap and a sideways drag with a finger both set the hue', async () => {
+    const { hue, inputs, changes, at } = touchPicker('#ff0000');
+    await fireEvent.pointerDown(hue, at(50, 6));
+    await fireEvent.pointerUp(hue, at(50, 6));
+    expect(hue.getAttribute('aria-valuenow')).toBe('180');
+    expect(inputs).toHaveLength(1);
+    expect(changes).toHaveLength(1);
+    await fireEvent.pointerDown(hue, at(50, 6));
+    await fireEvent.pointerMove(hue, at(100, 6));
+    await fireEvent.pointerUp(hue, at(100, 6));
+    expect(hue.getAttribute('aria-valuenow')).toBe('359');
+    expect(changes).toHaveLength(2);
   });
 });
 

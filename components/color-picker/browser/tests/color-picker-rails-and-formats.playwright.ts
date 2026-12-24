@@ -49,3 +49,36 @@ for (const size of ['100%', '200%']) {
     expect(clipped).toEqual([]);
   });
 }
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+
+  test('a swipe up from the hue rail scrolls the page and keeps the color', async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 844 });
+    await page.goto(fixtureRoute('color-picker'), { waitUntil: 'load' });
+    await page.addStyleTag({ content: 'body { min-block-size: 3000px; }' });
+    const hue = page.getByRole('slider', { name: 'Hue' }).first();
+    const before = await hue.getAttribute('aria-valuenow');
+    const box = (await hue.boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const swipe = (xDistance: number, yDistance: number) =>
+      touch.send('Input.synthesizeScrollGesture', {
+        x: Math.round(box.x + box.width / 2),
+        y: Math.round(box.y + box.height / 2),
+        xDistance,
+        yDistance,
+        gestureSourceType: 'touch',
+        preventFling: true,
+      });
+
+    // Sideways is a drag: the color changes and the page stays where it is.
+    await swipe(60, 0);
+    await expect(hue).not.toHaveAttribute('aria-valuenow', before!);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    const dragged = await hue.getAttribute('aria-valuenow');
+    await swipe(0, -120);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    await expect(hue).toHaveAttribute('aria-valuenow', dragged!);
+  });
+});

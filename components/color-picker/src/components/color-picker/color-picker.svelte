@@ -294,11 +294,28 @@
 
   // ── Slider pointer handling ─────────────────────────────────────────────
 
-  // bind:this refs use $state so teardown sees the latest element references;
-  // the drag discriminator is read only inside event handlers.
+  // bind:this refs use $state so teardown sees the latest element references.
   let hueElement = $state<HTMLDivElement | null>(null);
   let alphaElement = $state<HTMLDivElement | null>(null);
-  let draggingSlider: 'hue' | 'alpha' | null = null;
+
+  // How far a finger moves sideways before a touch on a slider counts as a drag.
+  const SLIDE_THRESHOLD = 4;
+
+  type SliderChannel = 'hue' | 'alpha';
+
+  // The gesture on a slider. A finger that lands on one may be scrolling the page, so nothing
+  // changes until it moves sideways or lifts. `before` is what to put back if the browser takes
+  // the gesture for a scroll after all.
+  let slide: {
+    channel: SliderChannel;
+    startX: number;
+    engaged: boolean;
+    before: { hsla: Hsla; hasValue: boolean; value: string | undefined; internalValue: string };
+  } | null = null;
+
+  function sliderElement(channel: SliderChannel): HTMLDivElement | null {
+    return channel === 'hue' ? hueElement : alphaElement;
+  }
 
   function pointerToFraction(event: PointerEvent, element: HTMLElement): number {
     const rect = element.getBoundingClientRect();
@@ -306,60 +323,62 @@
     return rect.width === 0 ? 0 : x / rect.width;
   }
 
-  function handleHuePointerDown(event: PointerEvent): void {
-    if (disabled || !hueElement) return;
+  function slideTo(channel: SliderChannel, event: PointerEvent): void {
+    const element = sliderElement(channel);
+    if (!element) return;
+    const fraction = pointerToFraction(event, element);
+    commitFromHsla(
+      { ...currentHsla(), ...(channel === 'hue' ? { h: fraction * 359 } : { a: fraction }) },
+      'input',
+    );
+  }
+
+  function handleSliderPointerDown(channel: SliderChannel, event: PointerEvent): void {
+    const element = sliderElement(channel);
+    if (disabled || !element) return;
     event.preventDefault();
-    hueElement.setPointerCapture(event.pointerId);
-    draggingSlider = 'hue';
-    const fraction = pointerToFraction(event, hueElement);
-    commitFromHsla({ h: fraction * 359, s: saturation, l: lightnessValue, a: alphaValue }, 'input');
+    element.setPointerCapture(event.pointerId);
+    const mayScroll = event.pointerType === 'touch' || event.pointerType === 'pen';
+    slide = {
+      channel,
+      startX: event.clientX,
+      engaged: !mayScroll,
+      before: { hsla: currentHsla(), hasValue, value, internalValue },
+    };
+    if (slide.engaged) slideTo(channel, event);
   }
 
-  function handleHuePointerMove(event: PointerEvent): void {
-    if (draggingSlider !== 'hue' || disabled || !hueElement) return;
-    const fraction = pointerToFraction(event, hueElement);
-    commitFromHsla({ h: fraction * 359, s: saturation, l: lightnessValue, a: alphaValue }, 'input');
+  function handleSliderPointerMove(channel: SliderChannel, event: PointerEvent): void {
+    if (slide?.channel !== channel || disabled) return;
+    if (!slide.engaged && Math.abs(event.clientX - slide.startX) < SLIDE_THRESHOLD) return;
+    slide.engaged = true;
+    slideTo(channel, event);
   }
 
-  function handleHuePointerUp(event: PointerEvent): void {
-    if (draggingSlider !== 'hue') return;
-    draggingSlider = null;
-    hueElement?.releasePointerCapture(event.pointerId);
+  function handleSliderPointerUp(channel: SliderChannel, event: PointerEvent): void {
+    if (slide?.channel !== channel) return;
+    const { engaged } = slide;
+    slide = null;
+    sliderElement(channel)?.releasePointerCapture(event.pointerId);
+    if (!engaged) {
+      if (disabled) return;
+      slideTo(channel, event);
+    }
     commitCurrentValueChange();
   }
 
-  function handleHuePointerCancel(event: PointerEvent): void {
-    if (draggingSlider !== 'hue') return;
-    draggingSlider = null;
-    hueElement?.releasePointerCapture(event.pointerId);
-  }
-
-  function handleAlphaPointerDown(event: PointerEvent): void {
-    if (disabled || !alphaElement) return;
-    event.preventDefault();
-    alphaElement.setPointerCapture(event.pointerId);
-    draggingSlider = 'alpha';
-    const fraction = pointerToFraction(event, alphaElement);
-    commitFromHsla({ h: hue, s: saturation, l: lightnessValue, a: fraction }, 'input');
-  }
-
-  function handleAlphaPointerMove(event: PointerEvent): void {
-    if (draggingSlider !== 'alpha' || disabled || !alphaElement) return;
-    const fraction = pointerToFraction(event, alphaElement);
-    commitFromHsla({ h: hue, s: saturation, l: lightnessValue, a: fraction }, 'input');
-  }
-
-  function handleAlphaPointerUp(event: PointerEvent): void {
-    if (draggingSlider !== 'alpha') return;
-    draggingSlider = null;
-    alphaElement?.releasePointerCapture(event.pointerId);
-    commitCurrentValueChange();
-  }
-
-  function handleAlphaPointerCancel(event: PointerEvent): void {
-    if (draggingSlider !== 'alpha') return;
-    draggingSlider = null;
-    alphaElement?.releasePointerCapture(event.pointerId);
+  function handleSliderPointerCancel(channel: SliderChannel, event: PointerEvent): void {
+    if (slide?.channel !== channel) return;
+    const { engaged, before } = slide;
+    slide = null;
+    sliderElement(channel)?.releasePointerCapture(event.pointerId);
+    if (!engaged) return;
+    if (before.hasValue) applyHsla(before.hsla);
+    else clearHsla();
+    internalValue = before.internalValue;
+    lastEmittedHex = before.value ?? before.internalValue;
+    if (value !== undefined) value = before.value;
+    onValueChange?.(before.value ?? before.internalValue);
   }
 
   // ── Slider keyboard handling ────────────────────────────────────────────
@@ -668,15 +687,15 @@
     onGradientPointerCancel={handleGradientPointerCancel}
     onGradientKeydown={handleGradientKeydown}
     onHueKeydown={handleHueKeydown}
-    onHuePointerDown={handleHuePointerDown}
-    onHuePointerMove={handleHuePointerMove}
-    onHuePointerUp={handleHuePointerUp}
-    onHuePointerCancel={handleHuePointerCancel}
+    onHuePointerDown={(event) => handleSliderPointerDown('hue', event)}
+    onHuePointerMove={(event) => handleSliderPointerMove('hue', event)}
+    onHuePointerUp={(event) => handleSliderPointerUp('hue', event)}
+    onHuePointerCancel={(event) => handleSliderPointerCancel('hue', event)}
     onAlphaKeydown={handleAlphaKeydown}
-    onAlphaPointerDown={handleAlphaPointerDown}
-    onAlphaPointerMove={handleAlphaPointerMove}
-    onAlphaPointerUp={handleAlphaPointerUp}
-    onAlphaPointerCancel={handleAlphaPointerCancel}
+    onAlphaPointerDown={(event) => handleSliderPointerDown('alpha', event)}
+    onAlphaPointerMove={(event) => handleSliderPointerMove('alpha', event)}
+    onAlphaPointerUp={(event) => handleSliderPointerUp('alpha', event)}
+    onAlphaPointerCancel={(event) => handleSliderPointerCancel('alpha', event)}
   />
 
   {#if normalizedSwatchColors.length > 0}
