@@ -2426,15 +2426,6 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // `a2a.enabled` is a restart-applied setting too: off, no A2A mount is built, so no remote
     // call is answered and there is no push delivery to run (COR-2019).
     const a2aEnabled = bootedSettings['a2a.enabled'] !== false;
-    const pushDelivery = a2aEnabled
-      ? startHostPushDelivery(
-          storage,
-          bungalow.deploymentId,
-          bootedSettings,
-          options.warn ?? ((message) => console.warn(message)),
-        )
-      : undefined;
-    if (pushDelivery !== undefined) held.pushDelivery = pushDelivery;
     // Nothing is awaited from here until Bureau’s handler and the engine’s server both exist, so
     // no request is served before them: `/bureau/*` never answers that it is not serving, and
     // `/host/status` never reads a server that is not there (COR-3529). Await what a start needs
@@ -2525,6 +2516,15 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     reportBoundListener(environment, log, publicPort);
     const publicOrigin = `http://${LOOPBACK}:${publicPort}`;
     hostOrigin = publicOrigin;
+    const pushDelivery = a2aEnabled
+      ? startHostPushDelivery(
+          storage,
+          bungalow.deploymentId,
+          bootedSettings,
+          options.warn ?? ((message) => console.warn(message)),
+        )
+      : undefined;
+    if (pushDelivery !== undefined) held.pushDelivery = pushDelivery;
     bureauHandler = createBureauHandler(bureau, {
       workspace,
       hiddenModels: connectionGate.hiddenModels,
