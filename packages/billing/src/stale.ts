@@ -117,7 +117,11 @@ async function sweep(
   throw store.conflict(accountId);
 }
 
-/** Reads again the accounts whose last attempt is oldest. */
+/**
+ * Reads again the accounts whose last attempt is oldest. When the store fails to move a key, it
+ * finishes with the other accounts and then rejects: that key would be found by every later call,
+ * and a caller looping on `more` would not end.
+ */
 export async function refreshStale(
   context: BillingContext,
   refresh: (accountId: string) => Promise<unknown>,
@@ -127,15 +131,31 @@ export async function refreshStale(
   if (limit === undefined || !Number.isSafeInteger(limit) || limit < 1) {
     throw new BillingError('invalid-input', 'limit is a whole number of at least 1.');
   }
-  if (before !== undefined && !isTime(before)) {
-    throw new BillingError('invalid-input', 'before is a time in milliseconds.');
-  }
   const { now, report, store } = context;
   const { keys, storage } = store;
   const began = now();
-  // Whole and not negative, because keys compare as text. Never later than the call began.
-  const cutoff = Math.max(0, Math.min(Math.ceil(before ?? began), began));
+  if (before !== undefined && (!isTime(before) || before > began)) {
+    throw new BillingError('invalid-input', 'before is a time in milliseconds, no later than now.');
+  }
+  // Whole and not negative, because keys compare as text.
+  const cutoff = Math.max(0, Math.ceil(before ?? began));
   const due = { lt: keys.attemptsBefore(cutoff) };
+
+  let unmoved = false;
+  const noteUnmoved = () => {
+    unmoved = true;
+  };
+  // A write that lost to another writer answers `false`: only a store that failed throws.
+  const write: typeof store.write = async (conditions, operations) => {
+    try {
+      return await store.write(conditions, operations);
+    } catch (error) {
+      noteUnmoved();
+      throw error;
+    }
+  };
+  /** What moves the keys of the queue, noting a write the store fails. */
+  const mover: BillingContext = { ...context, store: { ...store, write } };
 
   const found = await Array.fromAsync(storage.scan(keys.attempts, { ...due, limit }));
   const tried = new Set<string>();
@@ -145,14 +165,14 @@ export async function refreshStale(
   for (const [key] of found) {
     const { accountId } = keys.readAttempt(key);
     if (accountId === null) {
-      await storage.delete(key);
+      await storage.delete(key).catch(noteUnmoved);
       continue;
     }
     // A later key of an account already counted is only swept, and what fails then waits.
     const again = tried.has(accountId);
     let queued = key;
     try {
-      const swept = await sweep(context, key, accountId, cutoff);
+      const swept = await sweep(mover, key, accountId, cutoff);
       if (swept === undefined || again) continue;
       queued = swept;
       tried.add(accountId);
@@ -167,11 +187,17 @@ export async function refreshStale(
         'The account could not be refreshed, so it was moved to the back of the queue.',
         accountId,
       );
-      // A store that fails here too leaves the key where it is, for the next call.
-      await moveToBack(context, accountId, queued).catch(() => {});
+      await moveToBack(mover, accountId, queued).catch(noteUnmoved);
     }
   }
 
+  // Says nothing of the store's own error, which can hold a key.
+  if (unmoved) {
+    throw new BillingError(
+      'refresh-failed',
+      'The store failed to move a key, so a later call would find the same one again.',
+    );
+  }
   const remaining = await Array.fromAsync(storage.scan(keys.attempts, { ...due, limit: 1 }));
   return { refreshed, failed, more: remaining.length > 0 };
 }

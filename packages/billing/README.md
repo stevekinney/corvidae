@@ -119,7 +119,7 @@ A subscription gives nothing until its first invoice is paid, because Stripe cal
 
 ### Missed updates
 
-`refreshStale({ limit, before? })` refreshes the accounts tried longest ago, at most `limit` of them, so that a webhook that never arrived is put right. Billing starts no timer: call it from your own schedule. It tries only accounts last tried before `before`, a time in milliseconds, which is the time the call began unless you give an earlier one. It returns `{ refreshed, failed, more }`, where `more` says such an account remains. An account that fails is reported as `refresh-failed` and moved to the back. Only accounts with a Stripe customer are in the queue.
+`refreshStale({ limit, before? })` refreshes the accounts tried longest ago, at most `limit` of them, so that a webhook that never arrived is put right. Billing starts no timer: call it from your own schedule. It tries only accounts last tried before `before`, a time in milliseconds from the same clock as `now`, which is the time the call began unless you give an earlier one. A later one is refused. It returns `{ refreshed, failed, more }`, where `more` says such an account remains. An account that fails is reported as `refresh-failed` and moved to the back. Only accounts with a Stripe customer are in the queue. If the store fails to move an account's place in the queue, as when it is full or read-only, the call tries its other accounts and then rejects with `refresh-failed`, so that a loop stops.
 
 A scheduled call can leave alone the accounts read in the last day. To go through every account, set `before` once ahead of the loop, so that no account is tried twice and the loop ends:
 
@@ -187,10 +187,10 @@ createBilling({
 | `charge-unavailable` | Stripe no longer has a charge of a deleted customer. Its last state is kept. |
 | `multiple-subscriptions` | The account has two subscriptions that have not ended. |
 | `write-conflict` | The record kept changing, so the call rejected after five tries. |
-| `refresh-failed` | `refreshStale` could not refresh an account. `refresh` for that account rejects with the reason. |
+| `refresh-failed` | `refreshStale` could not refresh an account. `refresh` for that account rejects with the reason. `refreshStale` rejects with it, naming no account, when the store failed to move a key. |
 | `purchase-hook-failed` | `onPurchase` threw. The next `refresh` calls it again. |
 
-A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant or a `limit` it cannot accept.
+A call also rejects with `invalid-input` for an account id that is empty, longer than 256 bytes of UTF-8 or not valid Unicode, for a feature the catalog does not have, and for a grant, a `limit` or a `before` it cannot accept.
 
 ## Testing
 

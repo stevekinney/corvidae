@@ -196,10 +196,14 @@ describe('a caller that sets `before` ahead of its loop', () => {
     await expectOneAttempt(shop, 'ada');
   });
 
-  test('has a `before` in the future count as the time the call began', async () => {
+  test('is refused a `before` later than now, before any read, and takes now itself', async () => {
     const shop = await buyers('ada', 'bob');
-    const before = shop.clock.now() + 24 * HOUR;
-    expect(await shop.billing.refreshStale({ limit: 10, before })).toEqual({
+    const { counted, calls } = countedStorage(shop.storage);
+    const { billing } = shop.connect({ storage: counted });
+    const later = billing.refreshStale({ limit: 10, before: shop.clock.now() + 1 });
+    expect(await failureOf(later)).toMatchObject({ code: 'invalid-input' });
+    expect(calls).toEqual([]);
+    expect(await billing.refreshStale({ limit: 10, before: shop.clock.now() })).toEqual({
       refreshed: 2,
       failed: 0,
       more: false,
@@ -238,6 +242,79 @@ describe('a caller that sets `before` ahead of its loop', () => {
       expect(calls).toEqual([]);
     });
   }
+});
+
+/** What `refreshStale` rejects with when the store did not move a key. */
+const unmoved = { name: 'BillingError', code: 'refresh-failed' };
+
+describe('a store that does not move a key', () => {
+  /** A store's own error, which may hold what billing's must not. */
+  const down = () => new Error('card@example.com billing:v1:shop:test:account:ada');
+
+  test('ends a loop at its first call when nothing can be written', async () => {
+    const shop = await buyers('ada', 'bob');
+    const storage = writing(shop, async () => {
+      throw down();
+    });
+    const { billing } = shop.connect({ storage });
+    const before = shop.clock.now();
+    let calls = 0;
+    const looping = async () => {
+      let more = true;
+      // A loop that does not end is stopped here, for the test to say so.
+      while (more && calls < 8) {
+        calls += 1;
+        ({ more } = await billing.refreshStale({ limit: 10, before }));
+      }
+    };
+    const error = await failureOf(looping());
+    expect(calls).toBe(1);
+    expect(error).toMatchObject(unmoved);
+    expect((error as Error).message).not.toMatch(/card@|billing:v1|ada/);
+    expect(error).not.toHaveProperty('cause');
+    expect((error as { accountId?: string }).accountId).toBeUndefined();
+  });
+
+  test('has the other accounts refreshed before it rejects', async () => {
+    const shop = await buyers('ada', 'bob', 'cyd');
+    const storage = writing(shop, async (conditions, operations) => {
+      if (conditions[0]!.key === shop.keys.account('ada')) throw down();
+      return shop.storage.conditionalBatch!(conditions, operations);
+    });
+    const refreshing = shop.connect({ storage }).billing.refreshStale({ limit: 10 });
+    expect(await failureOf(refreshing)).toMatchObject(unmoved);
+    expect(await read(shop, ['ada', 'bob', 'cyd'])).toEqual(['bob', 'cyd']);
+    expect(shop.errors.map(({ code, accountId }) => [code, accountId])).toEqual([
+      ['refresh-failed', 'ada'],
+    ]);
+  });
+
+  test('is not taken for one that did when a key with no account cannot be removed', async () => {
+    const shop = await buyers('ada');
+    await shop.put(attemptKey(shop, START - HOUR, 'ghost'), { version: 1, account: 'ghost' });
+    const storage = writing(shop, async (conditions, operations) => {
+      if (conditions[0]!.key === shop.keys.account('ghost')) throw down();
+      return shop.storage.conditionalBatch!(conditions, operations);
+    });
+    const refreshing = shop.connect({ storage }).billing.refreshStale({ limit: 10 });
+    expect(await failureOf(refreshing)).toMatchObject(unmoved);
+    expect(await read(shop, ['ada'])).toEqual(['ada']);
+  });
+
+  test('goes on past a key that names no account and cannot be removed', async () => {
+    const shop = await buyers('ada');
+    const nameless = `${shop.keys.attempts}000000000000001:`;
+    await shop.put(nameless, { version: 1, account: '' });
+    const storage = overriding(shop.storage, {
+      delete: async (key) => {
+        if (key === nameless) throw down();
+        return shop.storage.delete(key);
+      },
+    });
+    const refreshing = shop.connect({ storage }).billing.refreshStale({ limit: 10 });
+    expect(await failureOf(refreshing)).toMatchObject(unmoved);
+    expect(await read(shop, ['ada'])).toEqual(['ada']);
+  });
 });
 
 describe('an attempt key that no account answers to', () => {
@@ -350,7 +427,7 @@ describe('a mismatched attempt key, under strain', () => {
     expect(await shop.billing.has('ada', 'export')).toBe(true);
   });
 
-  test('counts an account once when removing its spare key fails, and reports nothing', async () => {
+  test('reports nothing more of an account when removing its spare key fails', async () => {
     const shop = await buyers('ada');
     const { attemptedAt } = await shop.record('ada');
     await shop.put(attemptKey(shop, attemptedAt! + 5, 'ada'), { version: 1, account: 'ada' });
@@ -362,10 +439,8 @@ describe('a mismatched attempt key, under strain', () => {
       if (writes === 2) throw new Error('The store is down');
       return shop.storage.conditionalBatch!(conditions, operations);
     });
-    expect(await shop.connect({ storage }).billing.refreshStale({ limit: 10 })).toMatchObject({
-      refreshed: 1,
-      failed: 0,
-    });
+    const refreshing = shop.connect({ storage }).billing.refreshStale({ limit: 10 });
+    expect(await failureOf(refreshing)).toMatchObject(unmoved);
     expect(writes).toBe(2);
     expect(shop.errors).toEqual([]);
     expect(await shop.record('ada')).toMatchObject({ attemptedAt: now });
