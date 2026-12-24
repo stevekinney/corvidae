@@ -1,7 +1,7 @@
 {
   "issue": "COR-3566",
   "branch": "steve/cor-3566-cinder-pricing-forms",
-  "checkedAt": "378a4a41fe92522ed31b999694a6caa617f5bdd2",
+  "checkedAt": "55275f4825ece6793b0eaf9eaaf28d51e0f92314",
   "briefVersion": "2a89dfc62108",
   "status": "BLOCKED",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "not-met",
-      "evidence": "awaiting browser run of unhydrated-pricing-forms.playwright.ts; unit tests of the second-press and page-restore guard pass"
+      "evidence": "awaiting browser run of unhydrated-pricing-forms.playwright.ts; guard tests in form-submission.svelte.test.ts (7) and the component tests pass"
     },
     {
       "id": "AC4",
