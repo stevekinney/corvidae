@@ -46,8 +46,9 @@ describe('the preset controls', () => {
     flushSync();
     await tick();
   };
+  // A disclosure's trigger is its `summary`, and is pressed like the buttons around it.
   const button = (label: string) =>
-    [...target.querySelectorAll('button')].find(
+    [...target.querySelectorAll<HTMLElement>('button, summary')].find(
       (candidate) => candidate.textContent?.trim() === label,
     )!;
   /** The proposal's confirmation, which names how many tokens it changes. */

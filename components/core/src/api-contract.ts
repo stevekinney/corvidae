@@ -102,6 +102,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       title: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       headingLevel: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      lazy: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       style: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },

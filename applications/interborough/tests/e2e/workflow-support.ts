@@ -144,21 +144,25 @@ function collapsedTabs(root: Locator, label = COLLAPSED_TABS_LABEL): Locator {
  */
 export async function openHowItRan(page: Page): Promise<Locator> {
   const section = page.locator('[data-section="how-it-ran"]');
-  const trigger = section.getByRole('button', { name: /^How it ran/ }).first();
+  const trigger = section
+    .locator('summary')
+    .filter({ hasText: /^\s*How it ran/ })
+    .first();
   await expect(trigger).toBeVisible();
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  if (!(await trigger.locator('..').evaluate((node) => node.hasAttribute('open'))))
+    await trigger.click();
+  await expect(trigger.locator('..')).toHaveJSProperty('open', true);
   return section;
 }
 
 /** Opens the update disclosure without depending on its position during timeline layout changes. */
 export async function openSendUpdate(root: Locator): Promise<Locator> {
-  const trigger = root.getByRole('button', { name: 'Send an update' });
+  const trigger = root.locator('summary').filter({ hasText: 'Send an update' });
   await expect(trigger).toBeEnabled();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger.locator('..')).toHaveJSProperty('open', false);
   await trigger.focus();
   await trigger.press('Enter');
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(trigger.locator('..')).toHaveJSProperty('open', true);
   return trigger;
 }
 

@@ -110,7 +110,10 @@ async function open(
   return { controller, workbench, panel };
 }
 
-const buttons = (root: ParentNode = target) => [...root.querySelectorAll('button')];
+// A disclosure's trigger is its `summary`, and is pressed like the buttons around it.
+const buttons = (root: ParentNode = target) => [
+  ...root.querySelectorAll<HTMLElement>('button, summary'),
+];
 const buttonNamed = (name: RegExp | string, root: ParentNode = target) =>
   buttons(root).find((button) => {
     const text = `${button.getAttribute('aria-label') ?? ''} ${button.textContent ?? ''}`;

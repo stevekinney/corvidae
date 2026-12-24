@@ -164,6 +164,9 @@ test.describe('the runs of a chat', () => {
     await expect(
       page.getByRole('button', { name: /Restart|Send a signal|Send an update/ }),
     ).toHaveCount(0);
+    await expect(
+      page.locator('summary').filter({ hasText: /Send a signal|Send an update/ }),
+    ).toHaveCount(0);
     await checkA11y('a completed run');
   });
 
@@ -245,6 +248,7 @@ test.describe('the runs of a caller who may not read the engine', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Details' })).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Send a signal' })).toHaveCount(0);
+    await expect(page.locator('summary').filter({ hasText: 'Send a signal' })).toHaveCount(0);
 
     await page.goto('/runs/new');
     await expect(

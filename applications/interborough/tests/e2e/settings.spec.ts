@@ -25,10 +25,10 @@ const humanInputSwitch = (page: Page) =>
   settingRow(page, 'tools.humanInput').getByRole('switch', { name: 'Human input' });
 
 async function openAdvancedSettings(page: Page): Promise<void> {
-  const disclosure = page.getByRole('button', { name: 'Advanced' });
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  const disclosure = page.locator('summary').filter({ hasText: 'Advanced' });
+  await expect(disclosure.locator('..')).toHaveJSProperty('open', false);
   await disclosure.click();
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  await expect(disclosure.locator('..')).toHaveJSProperty('open', true);
 }
 
 type Snapshot = { values: Record<string, unknown>; revision: number };

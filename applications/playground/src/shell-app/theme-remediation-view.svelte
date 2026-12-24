@@ -183,6 +183,7 @@
   {#if followers.length > 0}
     <div bind:this={followersBlock}>
       <Collapsible
+        lazy
         class="proposal__more"
         variant="flat"
         trigger={`Tokens that follow it (${followers.length})`}
@@ -204,7 +205,7 @@
       onclick={() => (shown += PAGE)}
     />
   {/if}
-  <Collapsible class="proposal__more" variant="flat" trigger="How this fix works">
+  <Collapsible lazy class="proposal__more" variant="flat" trigger="How this fix works">
     {#each proposal.notes.slice(1) as note (note)}
       <p class="proposal__note">{note}</p>
     {/each}
