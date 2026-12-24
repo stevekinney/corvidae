@@ -695,12 +695,12 @@
     }
 
     /* A row with an `action` button lets its subtitle run on under the button's column, which is
-       only as tall as the name's line: the button's least width and its gap. */
+       only as tall as the name's line: the button's 2.75rem least width and its gap, 3.5rem. */
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__action)
       .cinder-grouped-list-item__subtitle {
       flex-grow: 1;
-      margin-inline-end: calc((2.75rem + var(--cinder-space-3)) * -1);
+      margin-inline-end: calc(var(--cinder-space-4) * -3.5);
     }
 
     /* A name with no subtitle keeps a second, empty line under it, which the lead and a photo span,
