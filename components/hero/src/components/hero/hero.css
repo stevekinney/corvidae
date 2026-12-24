@@ -43,7 +43,8 @@
   .cinder-hero:is([data-cinder-layout='centered'], [data-cinder-layout='backdrop'])
     .cinder-hero__copy {
     align-items: center;
-    max-inline-size: var(--cinder-content-width-prose);
+    /* The title's width property caps the whole copy block, since this block is what limits it. */
+    max-inline-size: var(--cinder-hero-title-max-inline-size, var(--cinder-content-width-prose));
     margin-inline: auto;
     text-align: center;
   }
@@ -80,13 +81,15 @@
 
   /* A display title sized by the hero's width, capped where PageHeader's hero band caps. */
   .cinder-hero__title {
+    /* A flex item sized to its content; the cap lets a long word break instead of running out. */
+    max-inline-size: 100%;
     margin: 0;
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-heading);
-    font-size: clamp(var(--cinder-text-4xl), 7cqi, 3.75rem);
-    font-weight: var(--cinder-font-bold);
-    letter-spacing: var(--cinder-tracking-display);
-    line-height: var(--cinder-leading-tight);
+    font-family: var(--cinder-hero-title-font-family, inherit);
+    font-size: var(--cinder-hero-title-font-size, clamp(var(--cinder-text-4xl), 7cqi, 3.75rem));
+    font-weight: var(--cinder-hero-title-font-weight, var(--cinder-font-bold));
+    letter-spacing: var(--cinder-hero-title-letter-spacing, var(--cinder-tracking-display));
+    line-height: var(--cinder-hero-title-line-height, var(--cinder-leading-tight));
     text-wrap: balance;
     overflow-wrap: break-word;
   }

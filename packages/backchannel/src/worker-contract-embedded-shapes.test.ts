@@ -64,6 +64,8 @@ const embeddedPaths = [
   'node //Users/alice',
   '-C/Users/alice',
   'run>/home/alice',
+  'a>/srv/x',
+  'node --cwd/Users/alice',
 ];
 const otherShapes = [
   { value: 'w_ASIAIOSFODNN7EXAMPLE', code: 'secret_shaped' },

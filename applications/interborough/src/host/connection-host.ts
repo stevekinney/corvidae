@@ -40,7 +40,9 @@ type ProviderRows = {
 
 /** What {@link createHostConnections} reads. */
 export type HostConnectionsOptions = {
+  /** The home's connection registry, and the store for its sharing record. */
   readonly credentials: Pick<HomeCredentials, 'registry' | 'sharingStore'>;
+  /** The workspace whose members the gate judges. */
   readonly workspaceId: string;
   /** Whether the host was given a member directory. */
   readonly shared: boolean;

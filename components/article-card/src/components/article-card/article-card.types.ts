@@ -31,9 +31,9 @@ export type ArticleCardAuthor = {
 };
 
 /**
- * How the card is arranged: `stacked` puts the image above the text, `horizontal` puts it beside the text when the card is wide enough, and `featured` is a larger card for a lead post.
+ * How the card is arranged: `stacked` puts the image above the text, `horizontal` puts it beside the text when the card is wide enough, `featured` is a larger card for a lead post, and `plain` draws no box and puts the date in a column of its own.
  */
-export type ArticleCardLayout = 'stacked' | 'horizontal' | 'featured';
+export type ArticleCardLayout = 'stacked' | 'horizontal' | 'featured' | 'plain';
 
 /** The heading level of the post title. Pick the level that fits the page's outline. */
 export type ArticleCardHeadingLevel = 2 | 3 | 4;

@@ -20,5 +20,27 @@
   ],
   "related": ["section", "hero", "key-facts", "grid", "link"],
   "rationale": "Nearest alternative: KeyFacts — a wrapping row of short icon-and-value facts; FeatureList is for features with a title, a sentence of description and an optional link.",
-  "exampleOrder": ["tiles", "split", "inline-icons"]
+  "exampleOrder": ["tiles", "split", "inline-icons", "project-links"],
+  "settableVariables": [
+    {
+      "name": "--cinder-feature-list-title-font-family",
+      "description": "The title's font in both presentations (default: inherit, the list's sans font). Only the title reads it."
+    },
+    {
+      "name": "--cinder-feature-list-title-font-size",
+      "description": "The title's size in grid (default: var(--cinder-text-lg)). Its cqi resolves against the list's width. No effect in list."
+    },
+    {
+      "name": "--cinder-feature-list-title-font-weight",
+      "description": "The title's weight in both presentations (default: var(--cinder-font-semibold))."
+    },
+    {
+      "name": "--cinder-feature-list-title-letter-spacing",
+      "description": "The title's letter spacing in both presentations (default: revert-layer, so the base styles' heading spacing, or inherited without them)."
+    },
+    {
+      "name": "--cinder-feature-list-title-line-height",
+      "description": "The title's line height in grid (default: var(--cinder-leading-snug)). No effect in list."
+    }
+  ]
 }

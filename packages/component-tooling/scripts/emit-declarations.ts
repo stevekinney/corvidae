@@ -176,5 +176,8 @@ if (import.meta.main) {
   shareFiles = packageRoots.length > 1;
   for (const packageRoot of packageRoots.length > 0 ? packageRoots : [process.cwd()]) {
     await emitDeclarations(resolve(packageRoot));
+    // A release emits hundreds of packages this way, which is minutes of silence to a hang guard
+    // that reads output as progress.
+    if (packageRoots.length > 0) process.stderr.write(`declarations: ${packageRoot}\n`);
   }
 }

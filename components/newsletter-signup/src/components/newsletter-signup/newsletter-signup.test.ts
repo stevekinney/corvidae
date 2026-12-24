@@ -237,3 +237,67 @@ describe('NewsletterSignup label and outcome', () => {
     );
   });
 });
+
+describe('NewsletterSignup native submission (COR-3462)', () => {
+  /** Dispatches a cancelable submit and reports whether the component kept the browser from sending. */
+  function preventsSubmit(container: HTMLElement): boolean {
+    required<HTMLInputElement>(container, 'input[type="email"]').value = 'ada@example.com';
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    required(container, 'form').dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  test('with `action` and no `onSubmit`, it posts natively', () => {
+    const { container } = render(NewsletterSignup, { action: '/subscribe' });
+    const form = required<HTMLFormElement>(container, 'form');
+    expect(form.getAttribute('action')).toBe('/subscribe');
+    expect(form.getAttribute('method')).toBe('post');
+    expect(preventsSubmit(container)).toBe(false);
+    expect(container.querySelector('.cinder-newsletter-signup__success')).toBeNull();
+  });
+
+  test('with `action` and `onSubmit`, a hydrated form calls back and sends nothing itself', async () => {
+    const received: string[] = [];
+    const { container } = render(NewsletterSignup, {
+      action: '/subscribe',
+      onSubmit: (email: string) => {
+        received.push(email);
+      },
+    });
+    expect(preventsSubmit(container)).toBe(true);
+    await waitUntil(() => received.length === 1);
+  });
+
+  test('names the email field and renders the hidden fields inside the form', () => {
+    const { container } = render(NewsletterSignup, {
+      action: '/subscribe',
+      method: 'get',
+      emailName: 'email_address',
+      hiddenFields: { tag: 'blog', embed: '1' },
+    });
+    const form = required<HTMLFormElement>(container, 'form');
+    expect(form.getAttribute('method')).toBe('get');
+    expect(required<HTMLInputElement>(form, 'input[type="email"]').name).toBe('email_address');
+    expect(
+      Array.from(form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'), (field) => [
+        field.name,
+        field.value,
+      ]),
+    ).toEqual([
+      ['tag', 'blog'],
+      ['embed', '1'],
+    ]);
+    const root = required(container, '.cinder-newsletter-signup');
+    for (const attribute of ['action', 'method', 'emailname', 'hiddenfields']) {
+      expect(root.hasAttribute(attribute)).toBe(false);
+    }
+  });
+
+  test('posts by default with no `action`, so the address never lands in a URL', () => {
+    const { container } = render(NewsletterSignup, {});
+    const form = required<HTMLFormElement>(container, 'form');
+    expect(form.getAttribute('method')).toBe('post');
+    expect(form.hasAttribute('action')).toBe(false);
+    expect(required<HTMLInputElement>(form, 'input').name).toBe('email');
+  });
+});
