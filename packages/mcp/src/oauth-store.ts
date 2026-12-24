@@ -630,6 +630,7 @@ export class OAuthStore {
     server: DeviceCodeServer,
     now: number,
   ): Promise<boolean> {
+    server = { issuer: server.issuer, resource: server.resource };
     const grantKey = key('grant', grantId);
     const grantBytes = await this.storage.get(grantKey);
     if (!grantBytes) return false;
