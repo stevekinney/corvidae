@@ -1,9 +1,9 @@
 {
   "issue": "COR-2267",
   "branch": "steve/cor-2267-agent-section",
-  "checkedAt": "b89016153a94cc3acb48e2ebd22fbba2a06837c9",
+  "checkedAt": "3e38853fae09a2ec7053b6cdf274ed2357a55670",
   "briefVersion": "551c0b446633",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -22,13 +22,13 @@
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "not verified: no design capture or design-reviewer verdict yet"
+      "status": "met-on-branch",
+      "evidence": "design review at 3e38853fae, recorded on the pull request: none of the 34 rows is altered or reassigned; 27 match, 7 differ from the design the same way on main and are deferred to COR-3570"
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "not verified: judged in the same design review verdict"
+      "status": "met-on-branch",
+      "evidence": "same review: checked against the text of all 34 COR-2020 rows, and the change moves the page away from none of them"
     }
   ]
 }
