@@ -632,7 +632,9 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
-      "outputs": []
+      "outputs": [
+        "$TURBO_ROOT$/components/examples/browser/fixture-support/test-results/fixture-screenshots/size-containers/**"
+      ]
     },
     "@lostgradient/credentials#test:browser": {
       "dependsOn": ["transit", "^metadata"],
