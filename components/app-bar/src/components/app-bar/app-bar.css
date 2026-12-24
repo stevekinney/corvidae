@@ -7,7 +7,7 @@
  * trailing icon actions. It is 56px tall, draws no rule, and is the canvas mixed at 82% with a 16px
  * backdrop blur, so what scrolls under it shows through softly. It is opaque where the platform
  * cannot blur and when the person asks for less transparency. Not a Toolbar (the WAI-ARIA control
- * group) and not a NavigationBar (a bar of navigation items).
+ * group) and not a Navigation (a bar of navigation items).
  * ======================================== */
 
   .cinder-app-bar {

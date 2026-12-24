@@ -1587,7 +1587,7 @@ describe('getFocusTargetBeforeSpeedDial', () => {
     // of `rootElement` can ever appear in a `direction: 'before'` search
     // anchored at `rootElement` itself, since the composed-tree walk always
     // visits a parent before its children (see the analogous
-    // navigation-bar-focus.test.ts coverage for `findFocusTargetAfterNavigationItems`,
+    // navigation-focus.test.ts coverage for `findFocusTargetAfterNavigationItems`,
     // "excludes an internal shadow-root descendant that still belongs to
     // the navigation bar").
     const wrapper = document.createElement('div');

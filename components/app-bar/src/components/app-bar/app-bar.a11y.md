@@ -6,8 +6,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 - Reviewer: Cinder maintainers
 - Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
-- Nearest neighbours: Toolbar, NavigationBar, PageHeader.
-- Why this component exists: Pages needed a unified, translucent top bar like the platform's own: a material with a backdrop blur, icon actions with tooltips, and a title that appears when a large title scrolls away. Toolbar is already the WAI-ARIA roving-tabindex control group and NavigationBar is a bar of navigation items, so this has its own name.
+- Nearest neighbours: Toolbar, Navigation, PageHeader.
+- Why this component exists: Pages needed a unified, translucent top bar like the platform's own: a material with a backdrop blur, icon actions with tooltips, and a title that appears when a large title scrolls away. Toolbar is already the WAI-ARIA roving-tabindex control group and Navigation is a bar of navigation items, so this has its own name.
 - Findings and resolutions: The bar is 56px tall with no rule, the canvas mixed at 82% with a 16px blur, and opaque where blur is unsupported or less transparency is asked for. On a phone detail page the page's identity lives in the bar, so there is never an empty bar above a separate title.
 
 ## Novel interaction accessibility review

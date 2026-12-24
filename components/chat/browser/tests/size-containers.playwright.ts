@@ -54,7 +54,7 @@ const ROWS: readonly { row: string; root: string; shrunk?: number }[] = [
   { row: 'kanban-board', root: '.cinder-kanban-board' },
   { row: 'logo-cloud', root: '.cinder-logo-cloud' },
   { row: 'markdown-editor', root: '.markdown-editor-layout' },
-  { row: 'navigation-bar', root: '.cinder-navigation-bar' },
+  { row: 'navigation', root: '.cinder-navigation' },
   { row: 'page-header', root: '.cinder-page-header' },
   { row: 'pagination', root: '.cinder-pagination' },
   { row: 'person-card', root: '.cinder-person-card' },

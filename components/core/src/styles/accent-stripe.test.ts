@@ -2,7 +2,7 @@
  * COR-1821: a status surface is a tint and an icon inside one edge, and a selected row is a tint
  * only. No accent stripe, which is a thicker or saturated `border-inline-start`, remains on
  * Callout, on a vertical NavigationItem, on RunStepTimeline's detail panels and lanes, on
- * CapabilityGate's callout presentation, on NavigationBar's mobile active row, or on the
+ * CapabilityGate's callout presentation, on Navigation's mobile active row, or on the
  * JsonSchemaEditor's invalid property row. A selection that loses its tint under
  * `forced-colors: active` keeps a system-colour cue, so it is never invisible.
  *
@@ -46,9 +46,7 @@ const capabilityGate = load(
 const jsonSchemaEditor = load(
   '../../../json-schema-editor/src/components/json-schema-editor/json-schema-editor.css',
 );
-const navigationBar = load(
-  '../../../navigation-bar/src/components/navigation-bar/navigation-bar.css',
-);
+const navigation = load('../../../navigation/src/components/navigation/navigation.css');
 const navigationItem = load(
   '../../../navigation-item/src/components/navigation-item/navigation-item.css',
 );
@@ -78,12 +76,12 @@ describe('no accent stripe remains on the listed components', () => {
     );
   });
 
-  test('NavigationBar mobile active rows are a tint with a forced-colors cue, never a stripe', () => {
-    expect(stripeRules(navigationBar)).toEqual([]);
-    expect(navigationBar).toMatch(
+  test('Navigation mobile active rows are a tint with a forced-colors cue, never a stripe', () => {
+    expect(stripeRules(navigation)).toEqual([]);
+    expect(navigation).toMatch(
       /\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\]\s*\{[^}]*background-color:\s*var\(--cinder-surface-inset\)/s,
     );
-    expect(navigationBar).toMatch(
+    expect(navigation).toMatch(
       /@media \(forced-colors: active\)\s*\{[^@]*?\.cinder-navigation-item\[data-variant='mobile'\]\[data-active='true'\]\s*\{[^}]*background-color:\s*SelectedItem;[^}]*color:\s*SelectedItemText/s,
     );
   });

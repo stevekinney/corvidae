@@ -700,7 +700,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     snippets: {},
   },
 
-  'navigation-bar': {
+  navigation: {
     kind: 'intersection',
     html_attrs: 'HTMLAttributes',
     props: {

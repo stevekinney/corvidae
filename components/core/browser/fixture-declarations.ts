@@ -28,7 +28,7 @@ export const appFixtureDeclarations = {
   'kanban-board': ['assertion'],
   link: ['assertion'],
   'modal-region': ['assertion'],
-  'navigation-bar': ['assertion'],
+  navigation: ['assertion'],
   'own-forms': ['assertion'],
   'page-header': ['assertion'],
   popover: ['assertion'],

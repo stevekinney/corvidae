@@ -980,16 +980,22 @@ export type {
   MultiSelectSelectionFeedback,
 } from '@lostgradient/multi-select/components/multi-select/index.ts';
 
-export { default as NavigationBar } from '@lostgradient/navigation-bar/components/navigation-bar/index.ts';
+export { default as Navigation } from '@lostgradient/navigation/components/navigation/index.ts';
 export type {
-  NavigationBarItemsContext,
-  NavigationBarLabelVisibility,
-  NavigationBarMenuTogglePlacement,
-  NavigationBarPlacement,
-  NavigationBarProps,
-  NavigationBarToggleAttributes,
+  NavigationItemsContext,
+  NavigationLabelVisibility,
+  NavigationMenuTogglePlacement,
+  NavigationPlacement,
+  NavigationProps,
+  NavigationToggleAttributes,
   NavigationVariant,
-} from '@lostgradient/navigation-bar/components/navigation-bar/index.ts';
+} from '@lostgradient/navigation/components/navigation/index.ts';
+
+export { default as NewsletterSignup } from '@lostgradient/newsletter-signup/components/newsletter-signup/index.ts';
+export type {
+  NewsletterSignupLayout,
+  NewsletterSignupProps,
+} from '@lostgradient/newsletter-signup/components/newsletter-signup/index.ts';
 
 export {
   default as Portal,
@@ -1004,12 +1010,6 @@ export type {
 
 export { default as NavigationItem } from '@lostgradient/navigation-item/components/navigation-item/index.ts';
 export type { NavigationItemProps } from '@lostgradient/navigation-item/components/navigation-item/index.ts';
-
-export { default as NewsletterSignup } from '@lostgradient/newsletter-signup/components/newsletter-signup/index.ts';
-export type {
-  NewsletterSignupLayout,
-  NewsletterSignupProps,
-} from '@lostgradient/newsletter-signup/components/newsletter-signup/index.ts';
 
 export { default as NumberInput } from '@lostgradient/number-input/components/number-input/index.ts';
 export type { NumberInputProps } from '@lostgradient/number-input/components/number-input/index.ts';

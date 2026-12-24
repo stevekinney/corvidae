@@ -29,7 +29,7 @@ describe('shared _form-field-error.css', () => {
     // required `cinder/styles` base so every FormFieldFrame consumer inherits
     // it without a per-component copy. It must NOT use `visibility: hidden`
     // (or `display: none`) — both remove an element from the accessibility
-    // tree immediately (see navigation-bar.a11y.md), which would silently
+    // tree immediately (see navigation.a11y.md), which would silently
     // defeat the fix: a live region that isn't in the AT tree cannot
     // announce the error→populated transition either.
     const declarationBlock = sharedErrorCss.slice(
@@ -70,7 +70,7 @@ describe('shared _form-field-error.css', () => {
       expect(errorRegion?.getAttribute('data-cinder-error')).toBeNull();
       expect(errorRegion?.getAttribute('aria-live')).toBe('polite');
       // Not removed from the accessibility tree: no aria-hidden, and (per
-      // navigation-bar.a11y.md) neither `display: none` nor
+      // navigation.a11y.md) neither `display: none` nor
       // `visibility: hidden` — either would pull the live region out of the
       // AT tree exactly like this ticket's original bug.
       expect(errorRegion?.getAttribute('aria-hidden')).toBeNull();

@@ -184,7 +184,7 @@ ModalRegion
 MoreHorizontal
 MultiSelect
 Navigation
-NavigationBar
+Navigation
 NavigationItem
 NumberInput
 PageHeader
@@ -850,12 +850,12 @@ MultiSelectDirection
 MultiSelectItem
 MultiSelectProps
 MultiSelectSelectionFeedback
-NavigationBarItemsContext
-NavigationBarLabelVisibility
-NavigationBarMenuTogglePlacement
-NavigationBarPlacement
-NavigationBarProps
-NavigationBarToggleAttributes
+NavigationItemsContext
+NavigationLabelVisibility
+NavigationMenuTogglePlacement
+NavigationPlacement
+NavigationProps
+NavigationToggleAttributes
 NavigationItemProps
 NavigationVariant
 NormalizedXValue

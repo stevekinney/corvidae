@@ -33,10 +33,7 @@ const sites: ReadonlyArray<readonly [file: string, selector: string]> = [
     '../../../kbd/src/components/kbd/kbd.css',
     '.cinder-button .cinder-kbd, .cinder-button .cinder-kbd[data-cinder-size]',
   ],
-  [
-    '../../../navigation-bar/src/components/navigation-bar/navigation-bar.css',
-    '.cinder-navigation-bar',
-  ],
+  ['../../../navigation/src/components/navigation/navigation.css', '.cinder-navigation'],
   ['../../../pin-input/src/components/pin-input/pin-input.css', '.cinder-pin-input__segment'],
   [
     '../../../choice-grid/src/components/choice-grid-item/choice-grid-item.css',

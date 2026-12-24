@@ -1104,7 +1104,7 @@ const FROZEN_EXISTING_COMPONENT_NAMES: ReadonlySet<string> = new Set([
   'meter',
   'modal',
   'multi-select',
-  'navigation-bar',
+  'navigation',
   'navigation-item',
   'number-input',
   'page-header',

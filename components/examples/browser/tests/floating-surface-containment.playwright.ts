@@ -81,15 +81,15 @@ test.describe('floating surfaces escape component containment', () => {
     expect(box!.y < clippingBounds.top || box!.y + box!.height > clippingBounds.bottom).toBe(true);
   });
 
-  test('NavigationBar mobile panel portals outside the bar surface', async ({ page }) => {
+  test('Navigation mobile panel portals outside the bar surface', async ({ page }) => {
     await resizeAndSettle(page, { width: 390, height: 844 });
-    await openFixture(page, 'navigation-bar');
-    await clipComponent(page, '.cinder-navigation-bar');
+    await openFixture(page, 'navigation');
+    await clipComponent(page, '.cinder-navigation');
 
     await page.getByRole('button', { name: 'Open menu' }).first().click();
     const panel = page
       .locator(
-        'body > .cinder-navigation-bar__portal-scope > .cinder-navigation-bar__items[data-open="true"]',
+        'body > .cinder-navigation__portal-scope > .cinder-navigation__items[data-open="true"]',
       )
       .first();
     await expect(panel).toBeVisible();
