@@ -1,7 +1,7 @@
 {
   "issue": "COR-3459",
   "branch": "steve/cor-3459-simple-fields",
-  "checkedAt": "faa9da0039caf4658ae277308be622041518b4e4",
+  "checkedAt": "02c0f6c55a20f57ba8bc3b23faf25f9a280d73a0",
   "briefVersion": "2ef39238e8b6",
   "status": "READY",
   "criteria": [
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "integration test adoption cases, percent, German locale and DurationField value and unit, exit 0; happy-dom only"
+      "evidence": "integration test adoption cases, percent, German locale and DurationField value and unit, exit 0; happy-dom only; a focused partly typed NumberInput keeps its draft, and an unnamed DurationField reads in its number input locale, 43 integration tests exit 0"
     },
     {
       "id": "AC7",
