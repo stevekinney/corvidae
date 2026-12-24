@@ -30,6 +30,31 @@ const PROFILE_DOCUMENTS = [
   'profile-motion-forced.tokens.json',
 ];
 
+/**
+ * The paths of the CSS-only tokens, read from the token source sets: every token that declares
+ * `nonRepresentableValue`. Tests compare against this rather than a list kept by hand.
+ */
+export function sourceCssOnlyPaths(): string[] {
+  const found: string[] = [];
+  const walk = (node: unknown, path: string[]): void => {
+    if (typeof node !== 'object' || node === null || Array.isArray(node)) return;
+    const record = node as Record<string, any>;
+    if ('$value' in record) {
+      const cinder = record['$extensions']?.['com.lostgradient.cinder'];
+      if (cinder?.nonRepresentableValue === true) found.push(path.join('.'));
+      return;
+    }
+    for (const [key, child] of Object.entries(record)) {
+      if (!key.startsWith('$')) walk(child, [...path, key]);
+    }
+  };
+  for (const name of ['foundation', 'semantic', 'components']) {
+    const file = new URL(`../../src/tokens/sets/${name}.tokens.json`, import.meta.url);
+    walk(JSON.parse(readFileSync(file, 'utf8')), []);
+  }
+  return found.toSorted();
+}
+
 export function readFixture(relativePath: string): unknown {
   return JSON.parse(readFileSync(join(fixtureDirectory, relativePath), 'utf8'));
 }
