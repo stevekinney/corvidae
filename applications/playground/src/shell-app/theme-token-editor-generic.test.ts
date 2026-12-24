@@ -237,10 +237,11 @@ describe('the generic value editor', () => {
   });
 });
 
-/** A value the CSS-only grammar accepts for each of the four CSS-only tokens. */
+/** A value the CSS-only grammar accepts for a CSS-only token, chosen by its usage profile. */
 function validCssOnly(row: { type: string; profile?: { id: string } | undefined }): string {
   if (row.profile?.id === 'aspect-ratio') return '4 / 3';
   if (row.type === 'color') return 'currentColor';
+  if (row.profile?.id === 'letter-spacing') return '-0.03em';
   return row.profile?.id === 'height' ? '12rem' : '80%';
 }
 

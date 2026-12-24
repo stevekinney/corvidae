@@ -428,6 +428,13 @@ export async function runStaticExport(
     collect(mcpServerHtml);
   }
 
+  const typographyHtml = await render('/typography', context);
+  if (typographyHtml !== null) {
+    assertExactlyOneH1('typography page', typographyHtml);
+    assertDocumentationMetadata('typography page', typographyHtml, baseUrl, '/typography');
+    collect(typographyHtml);
+  }
+
   // The theme builder: its workbench page is indexable, its preview frame is not. Both load
   // bundles no documentation route imports.
   const themeBuilderHtml = await render(THEME_BUILDER_PATH, context);
@@ -461,6 +468,7 @@ export async function runStaticExport(
     '/',
     '/guide',
     '/mcp-server',
+    '/typography',
     THEME_BUILDER_PATH,
     ...documentationRoutes.map((name) => `/page/${name}`),
   ];

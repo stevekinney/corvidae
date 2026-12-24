@@ -31,7 +31,7 @@ function headersFromFile(file: string, pathname: string): Record<string, string>
 test('gives assets that skip the Worker the headers the Worker would set', () => {
   const pathname = `${assetDirectory}/_assets/chunks/entry.js`;
   const written = headersFromFile(assetHeadersFile(configuration, assetDirectory), pathname);
-  expect(written).toEqual(Object.fromEntries(headersFor(configuration, pathname)));
+  expect(written).toEqual(Object.fromEntries(headersFor(configuration, pathname, 200)));
   expect(written).toMatchObject({
     'cache-control': 'public, max-age=31536000, immutable',
     'x-content-type-options': 'nosniff',

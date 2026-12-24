@@ -71,6 +71,35 @@ describe('formatNumber', () => {
   });
 });
 
+describe('reading roles', () => {
+  const property = (name: string, type: string, value: unknown) =>
+    token(type, value, `--cinder-reading-heading-1-${name}`, 'typography');
+
+  test('become one type style each, with their own line height and weight', () => {
+    const { document, css } = build({
+      'type-role.reading.heading-1.font-size': property('font-size', 'dimension', {
+        value: 2.25,
+        unit: 'rem',
+      }),
+      'type-role.reading.heading-1.line-height': property('line-height', 'number', 1.15),
+      'type-role.reading.heading-1.font-weight': property('font-weight', 'fontWeight', 700),
+    });
+    const { groups } = document['type'] as {
+      groups: Array<{ name: string; styles: Array<Record<string, unknown>> }>;
+    };
+    expect(groups.find((group) => group.name === 'Reading')?.styles).toEqual([
+      expect.objectContaining({
+        name: 'reading-heading-1',
+        fontSize: '2.25rem',
+        lineHeight: 1.15,
+        fontWeight: 700,
+      }),
+    ]);
+    expect(css).toContain('.reading-heading-1 {');
+    expect(css).toContain('--cinder-reading-heading-1-font-size: 2.25rem;');
+  });
+});
+
 describe('formatColor', () => {
   test('writes OKLCH with lightness as a percentage and alpha only when translucent', () => {
     expect(formatColor({ colorSpace: 'oklch', components: [0.5, 0.1, 270] })).toBe(
