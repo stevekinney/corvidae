@@ -16,7 +16,7 @@ type Hooks = {
 };
 
 async function open(page: Page) {
-  await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'focus-moves' }), {
+  await page.goto(fixtureRoute('data-list', { fixtureName: 'focus-moves' }), {
     waitUntil: 'load',
   });
   const row = page.locator('[data-row="a"]');

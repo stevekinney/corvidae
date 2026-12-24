@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { DataList } from '../data-list/index.ts';
-  import { StackedListItem } from './index.ts';
+  import { StackedListItem } from '../stacked-list-item/index.ts';
+  import { DataList } from './index.ts';
 
   type Row = { id: string; failed: boolean };
 

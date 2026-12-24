@@ -36,9 +36,4 @@ export default [
     name: 'meta-compact',
     host: './stacked-list-item-meta-compact.fixture.svelte',
   },
-  // Rows that lose their button and are sorted elsewhere while they hold focus (COR-3457).
-  {
-    name: 'focus-moves',
-    host: './stacked-list-item-focus-moves.fixture.svelte',
-  },
 ];
