@@ -120,8 +120,9 @@
   }
 
   /* In a row with a lead the separator starts at the text column, past the lead and its gap. The
-     lead is inside the content part, so the content's own edge is cleared and the line is painted
-     as its background, which moves nothing. */
+     lead is inside the content part, so the content draws no edge (a transparent one would come
+     back under forced colours): the line is painted as its background, and the padding keeps the
+     room the edge took. Forced colours drops backgrounds, so there the whole edge returns. */
   .cinder-grouped-list-item:where(
       :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__lead)
     )
@@ -130,7 +131,8 @@
     --_cinder-grouped-list-item-separator-start: calc(5rem + var(--cinder-space-3));
     /* @runtime-state */
     --_cinder-grouped-list-item-separator-color: var(--cinder-border-faint);
-    border-block-end-color: transparent;
+    border-block-end-width: 0;
+    padding-block-end: calc(var(--cinder-space-2-5) + var(--cinder-border-width));
     background-image: linear-gradient(var(--_cinder-grouped-list-item-separator-color) 0 0);
     background-repeat: no-repeat;
     background-origin: border-box;
@@ -592,6 +594,7 @@
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__lead {
+      grid-row: 1;
       inline-size: 6.25rem;
       margin-inline-end: var(--cinder-space-3);
     }
@@ -607,6 +610,7 @@
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__heading {
+      grid-row: 1;
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
@@ -673,6 +677,8 @@
       > .cinder-grouped-list-item__content
       > .cinder-grouped-list-item__photo {
       inline-size: auto;
+      block-size: auto;
+      aspect-ratio: 1;
     }
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed .cinder-grouped-list-item__trailing {
@@ -856,8 +862,8 @@
         :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__lead)
       )
       > .cinder-grouped-list-item__content {
-      --_cinder-grouped-list-item-separator-color: GrayText;
-      border-block-end-color: transparent;
+      border-block-end-width: var(--cinder-border-width);
+      padding-block-end: var(--cinder-space-2-5);
     }
   }
 }

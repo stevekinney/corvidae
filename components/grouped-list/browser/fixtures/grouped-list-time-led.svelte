@@ -57,6 +57,34 @@
         {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer{/snippet}
         {#snippet trailing()}1.3 mi{/snippet}
       </GroupedListItem>
+      <GroupedListItem
+        timeWindow="3–6 pm"
+        timeCaption="45 min left"
+        actions={[{ label: 'Review', href: '/review' }]}
+        data-testid="actions-280"
+      >
+        {#snippet title()}Corner Pocket{/snippet}
+        {#snippet subtitle()}$4 drafts and $8 wings{/snippet}
+        {#snippet trailing()}1.6 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        timeWindow="3–6 pm"
+        actions={[{ label: 'Review', href: '/review' }]}
+        data-testid="actions-bare-280"
+      >
+        {#snippet title()}Corner Pocket{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/owl" timeWindow="4–7 pm" data-testid="action-280">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
+        {#snippet action()}<span class="sample-action">…</span>{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/luz" timeWindow="4–7 pm" suggested data-testid="suggested-280">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
+      </GroupedListItem>
       <GroupedListItem href="/place/pier" timeWindow="All day" data-testid="bare-280">
         {#snippet title()}The Pier{/snippet}
       </GroupedListItem>
@@ -114,6 +142,34 @@
         {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer{/snippet}
         {#snippet trailing()}1.3 mi{/snippet}
       </GroupedListItem>
+      <GroupedListItem
+        timeWindow="3–6 pm"
+        timeCaption="45 min left"
+        actions={[{ label: 'Review', href: '/review' }]}
+        data-testid="actions-350"
+      >
+        {#snippet title()}Corner Pocket{/snippet}
+        {#snippet subtitle()}$4 drafts and $8 wings{/snippet}
+        {#snippet trailing()}1.6 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        timeWindow="3–6 pm"
+        actions={[{ label: 'Review', href: '/review' }]}
+        data-testid="actions-bare-350"
+      >
+        {#snippet title()}Corner Pocket{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/owl" timeWindow="4–7 pm" data-testid="action-350">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
+        {#snippet action()}<span class="sample-action">…</span>{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/luz" timeWindow="4–7 pm" suggested data-testid="suggested-350">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
+      </GroupedListItem>
       <GroupedListItem href="/place/pier" timeWindow="All day" data-testid="bare-350">
         {#snippet title()}The Pier{/snippet}
       </GroupedListItem>
@@ -170,6 +226,34 @@
         {#snippet title()}Sunken Ship{/snippet}
         {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer{/snippet}
         {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        timeWindow="3–6 pm"
+        timeCaption="45 min left"
+        actions={[{ label: 'Review', href: '/review' }]}
+        data-testid="actions-720"
+      >
+        {#snippet title()}Corner Pocket{/snippet}
+        {#snippet subtitle()}$4 drafts and $8 wings{/snippet}
+        {#snippet trailing()}1.6 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem
+        timeWindow="3–6 pm"
+        actions={[{ label: 'Review', href: '/review' }]}
+        data-testid="actions-bare-720"
+      >
+        {#snippet title()}Corner Pocket{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/owl" timeWindow="4–7 pm" data-testid="action-720">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
+        {#snippet action()}<span class="sample-action">…</span>{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/luz" timeWindow="4–7 pm" suggested data-testid="suggested-720">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
       </GroupedListItem>
       <GroupedListItem href="/place/pier" timeWindow="All day" data-testid="bare-720">
         {#snippet title()}The Pier{/snippet}
