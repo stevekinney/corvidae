@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 
+import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 
 import repositoryManifest from '../../../package.json';
@@ -30,7 +31,7 @@ const packageName = controlsManifest.name;
 const archivePrefix = packageName.replace('@', '').replace('/', '-');
 const fixtureVersion = '0.0.0';
 /** A version on npm or a tarball's path, when this commit's own pack is not what is under test. */
-const released = Bun.env['CORVIDAE_AGENT_CONTROLS_PACKAGE'] || undefined;
+const released = environmentConfiguration().agentControlsPackage || undefined;
 const releasedTarball = released?.endsWith('.tgz') ? released : undefined;
 // Cinder's own dependency on Markdown, taken from the registry.
 const markdownVersion = '0.8.0';
