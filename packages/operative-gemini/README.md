@@ -87,7 +87,7 @@ Gemini's `generateContent` API has no request-level metadata field, so Operative
 | `api-key` billed to `api-key` | must be absent | the Developer API, `generativelanguage.googleapis.com` | `x-goog-api-key` |
 | `workload-identity` billed to `platform` | `{ project, location }`, required | Gemini Enterprise Agent Platform (Vertex AI), only under that project and location | the access token your credential operation returns, as a bearer token |
 
-Anything else (a personal sign-in, a subscription, a signed-in command line, a partner grant, mixed billing) is refused before a credential is read, and there is no fallback to developer credits, another project or an ambient key. An OAuth access token stored as an API key, and an API key stored as a workload token, are refused with `credential-refused`. You mint the workload token; this package never asks Google's auth library for one.
+Anything else (a personal sign-in, a subscription, a signed-in command line, a partner grant, mixed billing) is refused before a credential is read, and there is no fallback to developer credits, another project or an ambient key. As a heuristic of this package, not a documented format, a value that looks like an OAuth access token (`ya29.`, `eyJ`) stored as an API key, and one that looks like a standard API key (`AIza`) stored as a workload token, are refused with `credential-refused`. You mint the workload token; this package never asks Google's auth library for one.
 
 Explicit context caching (`cachedContent`, `cacheClient`, `assembler` and its options) is refused on a connection, and no client outlives a call, so no cached content can cross accounts. `discoveryProvider()` lists the Developer API's models; a workload connection reports `deployment-unavailable`.
 

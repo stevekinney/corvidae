@@ -2,11 +2,16 @@
  * OpenRouter sign-in (COR-3280): every row of the README's outcome table, over the real outbound
  * credential operations, counting exchange requests and writes.
  */
+import { createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
+import { Conversation } from 'conversationalist';
 
 import { createOutboundCredentials } from '@lostgradient/credentials/outbound';
+import { createExampleConnectionHost } from '@lostgradient/model-connections/testing';
 
+import { createOpenRouterConnection } from '../src/connection.ts';
 import { createOpenRouterSignIn, type OpenRouterSignInFailureCode } from '../src/sign-in.ts';
+import { openRouterPlainResponse } from './openrouter-fixtures.ts';
 
 const OWNER = { ownerId: 'user-1', workspaceId: 'workspace-1' };
 const REDIRECT = 'https://app.example/openrouter/callback?tab=models';
@@ -358,6 +363,68 @@ describe('a supplied key', () => {
 
     expect(await host.signIn.connectWithKey({ ...OWNER, key })).toEqual(failed('invalid-request'));
     expect(host.store.writes).toBe(0);
+  });
+});
+
+describe('one request billed to the stored key', () => {
+  /** The stored credential, fed to the connection a host would register. */
+  async function invoke(key: string) {
+    const host = createExampleConnectionHost({}, key);
+    const sent: { url: string; authorization: string | null }[] = [];
+    const connection = createOpenRouterConnection({
+      admission: host.admission,
+      connection: host.connection(),
+      request: host.request(),
+      fetch: async (url, init) => {
+        sent.push({ url, authorization: new Headers(init?.headers).get('authorization') });
+        return Response.json(openRouterPlainResponse);
+      },
+    });
+    const conversation = new Conversation();
+    conversation.appendUserMessage('hello');
+    await connection.generate({ model: 'meta-llama/llama-3.3-70b-instruct' })({
+      conversation,
+      step: 0,
+      toolbox: createToolbox([]),
+    });
+    return { sent, billing: host.connection().billing };
+  }
+  const expected = {
+    billing: 'api-key',
+    sent: [
+      { url: 'https://openrouter.ai/api/v1/chat/completions', authorization: `Bearer ${KEY}` },
+    ],
+  };
+
+  it('after a callback', async () => {
+    const host = harness();
+    const started = await host.begin();
+    await host.complete(started.callback);
+
+    expect(await invoke(await host.usable(started.connectionId))).toEqual(expected);
+  });
+
+  it('after a supplied key', async () => {
+    const host = harness();
+    const result = await host.signIn.connectWithKey({ ...OWNER, key: KEY });
+
+    expect(await invoke(await host.usable(result.ok ? result.connectionId : ''))).toEqual(expected);
+  });
+});
+
+describe('a save and its revoke both failing', () => {
+  it('still answers save-failed, so the connection is never registered', async () => {
+    const signIn = createOpenRouterSignIn({
+      pending: { savePending: async () => {}, takePending: async () => undefined },
+      credentials: {
+        save: () => Promise.reject(new Error(KEY)),
+        revoke: () => Promise.reject(new Error(KEY)),
+        status: async () => ({ ok: false, code: 'not-found' }),
+      },
+      fetch: async () => Response.json({ key: KEY }),
+    });
+
+    expect(await signIn.connectWithKey({ ...OWNER, key: KEY })).toEqual(failed('save-failed'));
   });
 });
 

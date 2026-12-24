@@ -66,11 +66,9 @@ export function createAnthropicConnection<
     provider: 'anthropic',
     baseURL: ANTHROPIC_CONNECTION_BASE_URL,
     accepts: ['api-key/api-key'],
-    forwardHeaders: ['content-type', 'accept'],
-    authorize(headers, credential) {
-      headers.set('x-api-key', credential);
-      headers.set('anthropic-version', '2023-06-01');
-    },
+    // The API version is the SDK's: it matches the body the SDK builds.
+    forwardHeaders: ['content-type', 'accept', 'anthropic-version'],
+    authorize: (headers, credential) => headers.set('x-api-key', credential),
     acceptsCredential: (credential) => credential.startsWith(DEVELOPER_API_KEY_PREFIX),
   });
 

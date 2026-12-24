@@ -20,11 +20,7 @@ import {
   type StreamingHandle,
 } from '@lostgradient/operative/provider-kit';
 
-import {
-  isOpenRouterOutputLimitError,
-  OpenRouterOutputLimitError,
-  OpenRouterUnsentRequestError,
-} from './openrouter-errors.ts';
+import { isOpenRouterOutputLimitError, OpenRouterUnsentRequestError } from './openrouter-errors.ts';
 import { OPENROUTER_BASE_URL, type OpenRouterProviderOptions } from './openrouter-types.ts';
 import { createOpenRouterProvider, createOpenRouterProviderStream } from './openrouter.ts';
 
@@ -45,14 +41,13 @@ export interface OpenRouterConnection {
   stream(model: OpenRouterConnectionModelOptions): StreamingGenerateFunction;
 }
 
-/** The output cap keeps this provider's error class; a request never sent keeps its reason. */
+/**
+ * The output cap and a request never sent are this provider's own errors and are passed on as they
+ * are: neither holds any of the response's text, a prompt or a credential.
+ */
 function rebuild(error: unknown): Error | undefined {
   if (error instanceof OpenRouterUnsentRequestError) return error;
-  if (!isOpenRouterOutputLimitError(error)) return undefined;
-  return new OpenRouterOutputLimitError({
-    usage: error.usage,
-    toolCallCount: error.blockType === 'tool_call' ? 1 : 0,
-  });
+  return isOpenRouterOutputLimitError(error) ? error : undefined;
 }
 
 /**
@@ -93,8 +88,12 @@ export function createOpenRouterConnection<
     });
   }
 
-  function snapshot(model: OpenRouterConnectionModelOptions) {
-    return snapshotConnectionModelOptions(model, OWNED_OPTIONS);
+  function snapshot(model: OpenRouterConnectionModelOptions): OpenRouterConnectionModelOptions {
+    // Read by property: a copy drops an inherited `zdr` or a prototype getter, and the request would
+    // then go without the flag.
+    const { zdr } = model;
+    const copy = snapshotConnectionModelOptions(model, OWNED_OPTIONS);
+    return zdr === undefined ? copy : { ...copy, zdr };
   }
 
   function descriptorsOf(model: OpenRouterConnectionModelOptions) {

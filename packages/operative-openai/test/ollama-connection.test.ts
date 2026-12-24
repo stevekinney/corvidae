@@ -3,7 +3,7 @@
  * must never be called.
  */
 import { createToolbox } from 'armorer';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
 import { createMemoryDiscoveryCache, createModelDiscovery } from '@lostgradient/model-connections';
@@ -17,6 +17,7 @@ import {
 } from '@lostgradient/model-connections/testing';
 import {
   ModelConnectionError,
+  readBackendDescriptors,
   type GenerateContext,
   type ModelConnectionFetch,
   type StreamingHandle,
@@ -152,7 +153,7 @@ describe('the configured server', () => {
 
     expect(response.content).toBe(ANSWER);
     expect(response.usage).toBeUndefined();
-    expect(Reflect.ownKeys(generate).map(String).join()).not.toContain('backend');
+    expect(readBackendDescriptors(generate) ?? []).toEqual([]);
     expect(configured.seen).toEqual([
       { method: 'GET', path: '/api/tags', authorization: null },
       { method: 'POST', path: '/v1/chat/completions', authorization: null },
@@ -207,6 +208,21 @@ describe('the configured server', () => {
       Array.from({ length: requests }, () => '/api/tags'),
     );
     expect(host.failures).toEqual([]);
+  });
+});
+
+describe('the console', () => {
+  it('gets no prompt or answer with SDK logging asked for', async () => {
+    Bun.env['OPENAI_LOG'] = 'debug';
+    const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
+      spyOn(console, method).mockImplementation(() => {}),
+    );
+    await bind().generate(MODEL)(context());
+    const written = Bun.inspect(spies.flatMap((spy) => spy.mock.calls));
+    for (const spy of spies) spy.mockRestore();
+    delete Bun.env['OPENAI_LOG'];
+
+    for (const secret of [PROMPT, ANSWER]) expect(written).not.toContain(secret);
   });
 });
 
@@ -302,7 +318,8 @@ describe('the conformance suite', () => {
     start: '',
     text: (text: string) => chunk({ content: text }),
     end: `${chunk({}, 'stop')}data: [DONE]\n\n`,
-    // Ollama's OpenAI-compatible errors carry a `type`, not a status, once a stream has begun.
+    // A stand-in in the OpenAI error shape, carrying a `type` and no status. Ollama's documentation
+    // does not describe a failure inside a stream.
     error: (status: number) =>
       `data: ${JSON.stringify({ error: { type: status >= 500 ? 'api_error' : 'invalid_request_error', message: 'failed' } })}\n\n`,
   };

@@ -3,8 +3,11 @@
  * every request and header asserted here is what would have left the process.
  */
 import { createTool, createToolbox } from 'armorer';
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 import {
@@ -39,9 +42,28 @@ const AMBIENT = {
   ANTHROPIC_LOG: 'debug',
   ANTHROPIC_PROFILE: 'ambient',
 };
+// A home folder holding a signed-in command line's profile and token, so a default credential chain
+// that ran would find them.
+const home = mkdtempSync(join(tmpdir(), 'anthropic-home-'));
+const profileToken = 'sk-ant-oat01-home-folder-canary';
+for (const [path, body] of [
+  ['.config/anthropic/configs/ambient.json', { authentication: { type: 'user_oauth' } }],
+  ['.config/anthropic/credentials/ambient.json', { access_token: profileToken }],
+  ['.claude/.credentials.json', { claudeAiOauth: { accessToken: profileToken } }],
+] as const) {
+  mkdirSync(join(home, path, '..'), { recursive: true });
+  writeFileSync(join(home, path), JSON.stringify(body));
+}
+afterAll(() => rmSync(home, { recursive: true, force: true }));
+
 const previous = new Map<string, string | undefined>();
 beforeEach(() => {
-  for (const [name, value] of Object.entries(AMBIENT)) {
+  for (const [name, value] of Object.entries({
+    ...AMBIENT,
+    HOME: home,
+    XDG_CONFIG_HOME: join(home, '.config'),
+    ANTHROPIC_CONFIG_DIR: join(home, '.config/anthropic'),
+  })) {
     previous.set(name, Bun.env[name]);
     Bun.env[name] = value;
   }
@@ -52,6 +74,18 @@ afterEach(() => {
     else Bun.env[name] = value;
   }
 });
+
+/** Everything written to any console method from now until the test restores them. */
+function captureConsole(): () => string {
+  const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
+    spyOn(console, method).mockImplementation(() => {}),
+  );
+  return () => {
+    const written = spies.flatMap((spy) => spy.mock.calls);
+    for (const spy of spies) spy.mockRestore();
+    return written.map((call) => Bun.inspect(call)).join('\n');
+  };
+}
 
 function context(signal?: AbortSignal): GenerateContext {
   const conversation = new Conversation();
@@ -142,7 +176,7 @@ describe('an API-key connection', () => {
         ),
       ),
     );
-    const log = spyOn(console, 'debug');
+    const written = captureConsole();
     const response = await bind(host, fetch).generate(MODEL)(context());
 
     expect(response.content).toBe(ANSWER);
@@ -152,12 +186,13 @@ describe('an API-key connection', () => {
     expect(sent[0]!.url).toBe('https://api.anthropic.com/v1/messages');
     expect(sent[0]!.headers).toEqual({
       accept: 'application/json',
-      'anthropic-version': '2023-06-01',
+      // The SDK's own, matching the body it built.
+      'anthropic-version': '2026-10-21',
       'content-type': 'application/json',
       'x-api-key': KEY,
     });
-    expect(log).not.toHaveBeenCalled();
-    log.mockRestore();
+    const output = written();
+    for (const secret of [KEY, PROMPT, ANSWER, profileToken]) expect(output).not.toContain(secret);
   });
 
   it('streams text and usage', async () => {

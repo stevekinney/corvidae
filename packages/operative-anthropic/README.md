@@ -51,11 +51,12 @@ const generate = definitions
 `@lostgradient/operative-anthropic/connection` binds this provider to one host-authorized [model connection](../model-connections/README.md). `createAnthropicConnection({ admission, connection, request, fetch })` returns `generate(model)` and `stream(model)`. Every request is admitted again immediately before it is sent, goes only to `https://api.anthropic.com` through your `fetch`, and carries only the credential that admission read.
 
 - Only `auth: 'api-key'` with `billing: 'api-key'` is accepted, in every deployment. A `plan`, `workload-identity` or `none` descriptor is refused before anything is read or sent.
-- The credential must be a Claude Developer API key (it starts `sk-ant-api`). A plan token, a token from a signed-in command line or any other OAuth token is refused with `credential-refused` and nothing is sent.
+- The credential must be a Claude Developer API key. This package's rule for telling one is that it starts `sk-ant-api`; Anthropic does not document the format, so a change to it would be refused here. A plan token, a token from a signed-in command line or any other OAuth token is refused with `credential-refused` and nothing is sent.
+- A key scoped to an organization also needs an `anthropic-workspace-id` header, which a connection has no option for yet.
 - The SDK is built with its key, token, webhook key, endpoint and log level stated, and the request headers are rebuilt, so no environment variable or profile is read into a call.
 - A failure is a `ModelConnectionError` with a fixed message, never retryable, with no key, prompt or answer on it. An output cap, content filter or refusal keeps its `ProviderStopError` class, without the response text. A cancelled call ends once, with reason `cancelled`.
 
-Anthropic [does not permit third-party products to offer Claude.ai login or to route requests through Free, Pro, Max or Ultra plan credentials](https://code.claude.com/docs/en/legal-and-compliance), and documents `x-api-key` for [Developer API keys](https://platform.claude.com/docs/en/api/overview). Checked 2026-12-24 against `@anthropic-ai/sdk` 1.24.0.
+Anthropic [does not permit third-party products to offer Claude.ai login or to route requests through Free, Pro, Max or Ultra plan credentials](https://code.claude.com/docs/en/legal-and-compliance), and documents `x-api-key` as the older header that still accepts a [Developer API key](https://platform.claude.com/docs/en/api/overview), and never an access token. Checked 2026-12-24 against `@anthropic-ai/sdk` 1.24.0.
 
 ## Prompt caching
 

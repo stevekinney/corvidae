@@ -2,7 +2,7 @@
  * The OpenRouter connection (COR-3280). The real SDK runs; only the host's `fetch` is fake.
  */
 import { createToolbox } from 'armorer';
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
 import {
@@ -63,6 +63,18 @@ function context(signal?: AbortSignal): GenerateContext {
   };
 }
 
+/** Everything written to any console method from now until the test restores them. */
+function captureConsole(): () => string {
+  const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
+    spyOn(console, method).mockImplementation(() => {}),
+  );
+  return () => {
+    const written = spies.flatMap((spy) => spy.mock.calls);
+    for (const spy of spies) spy.mockRestore();
+    return written.map((call) => Bun.inspect(call)).join('\n');
+  };
+}
+
 function recording(respond: () => Response = () => Response.json(openRouterPlainResponse)) {
   const sent: { url: string; headers: Record<string, string> }[] = [];
   const fetch: ModelConnectionFetch = async (url, init) => {
@@ -105,13 +117,41 @@ describe('an OpenRouter connection', () => {
 
   it('keeps the output-limit error class without the response text', async () => {
     const host = createExampleConnectionHost({}, KEY);
-    const { fetch } = recording(() => Response.json(openRouterLengthResponse));
+    const text = 'canary-answer-cut-short';
+    const { fetch } = recording(() =>
+      Response.json({
+        ...openRouterLengthResponse,
+        choices: [{ message: { role: 'assistant', content: text }, finish_reason: 'length' }],
+      }),
+    );
     const error: unknown = await bind(host, fetch)
       .generate(MODEL)(context())
       .catch((thrown: unknown) => thrown);
 
     expect(isOpenRouterOutputLimitError(error)).toBe(true);
+    const limit = error as Error;
+    expect(JSON.stringify([limit.message, Object.entries(limit), limit.cause])).not.toContain(text);
     expect(host.failures).toEqual([]);
+  });
+
+  it('keeps an inherited zero-data-retention flag', async () => {
+    const host = createExampleConnectionHost({}, KEY);
+    const bodies: string[] = [];
+    const options = Object.assign(Object.create({ zdr: true }) as { zdr: boolean }, MODEL);
+    await bind(host, async (_url, init) => {
+      bodies.push(init?.body as string);
+      return Response.json(openRouterPlainResponse);
+    }).generate(options)(context());
+
+    expect(JSON.parse(bodies[0]!)).toMatchObject({ provider: { zdr: true } });
+  });
+
+  it('writes nothing to the console with SDK logging asked for', async () => {
+    const written = captureConsole();
+    const host = createExampleConnectionHost({}, KEY);
+    await bind(host, recording().fetch).generate(MODEL)(context());
+
+    for (const secret of [KEY, PROMPT]) expect(written()).not.toContain(secret);
   });
 
   it.each([

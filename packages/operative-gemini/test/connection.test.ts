@@ -3,8 +3,11 @@
  * global `fetch` throws, so every request asserted here is all that would have left the process.
  */
 import { createToolbox } from 'armorer';
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   createMemoryDiscoveryCache,
@@ -43,14 +46,45 @@ const AMBIENT = {
   GOOGLE_CLOUD_LOCATION: 'ambient-location',
   GOOGLE_GENAI_USE_VERTEXAI: 'true',
   GOOGLE_GENAI_USE_ENTERPRISE: 'true',
-  GOOGLE_APPLICATION_CREDENTIALS: '/nonexistent/ambient.json',
   GOOGLE_GEMINI_BASE_URL: 'https://ambient.example',
   GOOGLE_VERTEX_BASE_URL: 'https://ambient.example',
 };
+// A home folder holding application default credentials, as a signed-in `gcloud` leaves them.
+const home = mkdtempSync(join(tmpdir(), 'gemini-home-'));
+const applicationDefault = join(home, '.config/gcloud/application_default_credentials.json');
+mkdirSync(join(applicationDefault, '..'), { recursive: true });
+writeFileSync(
+  applicationDefault,
+  JSON.stringify({
+    type: 'authorized_user',
+    client_id: 'home-canary',
+    client_secret: 'home-canary',
+    refresh_token: 'home-canary',
+  }),
+);
+afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+/** Everything written to any console method from now until the test restores them. */
+function captureConsole(): () => string {
+  const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
+    spyOn(console, method).mockImplementation(() => {}),
+  );
+  return () => {
+    const written = spies.flatMap((spy) => spy.mock.calls);
+    for (const spy of spies) spy.mockRestore();
+    return written.map((call) => Bun.inspect(call)).join('\n');
+  };
+}
+
 const previous = new Map<string, string | undefined>();
 let ambientFetch: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 beforeEach(() => {
-  for (const [name, value] of Object.entries(AMBIENT)) {
+  for (const [name, value] of Object.entries({
+    ...AMBIENT,
+    HOME: home,
+    CLOUDSDK_CONFIG: join(home, '.config/gcloud'),
+    GOOGLE_APPLICATION_CREDENTIALS: applicationDefault,
+  })) {
     previous.set(name, Bun.env[name]);
     Bun.env[name] = value;
   }
@@ -339,7 +373,24 @@ describe('two accounts on one model', () => {
     await bind(createExampleConnectionHost({}, OTHER_KEY), fetch).generate(MODEL)(context());
 
     expect(sent.map((request) => request.headers['x-goog-api-key'])).toEqual([KEY, OTHER_KEY]);
-    for (const request of sent) expect(request.body).not.toContain('cachedContent');
+    for (const request of sent) {
+      expect(request.body).toContain(PROMPT);
+      expect(request.body).not.toContain('cachedContent');
+    }
+  });
+
+  it('write no key, token, prompt or answer to the console', async () => {
+    const written = captureConsole();
+    const { fetch } = recording();
+    await bind(createExampleConnectionHost({}, KEY), fetch).generate(MODEL)(context());
+    await bind(createExampleConnectionHost(WORKLOAD, TOKEN), fetch, TARGET).generate(MODEL)(
+      context(),
+    );
+    const output = written();
+
+    for (const secret of [KEY, TOKEN, PROMPT, ANSWER, 'AIza-ambient', 'home-canary']) {
+      expect(output).not.toContain(secret);
+    }
   });
 });
 

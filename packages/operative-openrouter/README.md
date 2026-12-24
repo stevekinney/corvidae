@@ -56,6 +56,7 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 | disconnected before the callback | `disconnected` | 0 | 0 | none | consumed |
 | disconnected during the exchange | `disconnected` | 1 | refused | none | consumed |
 | save fails | `save-failed` | 1 | 1 | none: the connection is revoked | consumed |
+| save fails and so does the revoke | `save-failed` | 1 | 1 | the key may be stored under an identifier that was never registered; `disconnect` the `connectionId` `begin` returned | consumed |
 
 OpenRouter sends no `state` when the person denies, so any callback without a `code` is read as a denial; that reading is this package's, not documented behavior. Codes are single-use and expire after ten minutes. Checked 2026-12-24 against the flow above and OpenRouter's [OpenAPI description](https://openrouter.ai/openapi.json) of `POST /api/v1/auth/keys`, with `openai` 7.15.0.
 
