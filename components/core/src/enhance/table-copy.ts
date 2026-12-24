@@ -6,44 +6,101 @@ import { createCopyControl, type CopyControl } from './copy-control.ts';
 /** What sits in a cell and is not its value: header actions and decoration. */
 const NOT_A_VALUE = '.cinder-table__header-actions, [aria-hidden="true"]';
 const SELECTION = '.cinder-table__cell--selection, .cinder-table__header-cell--selection';
+/** What is read apart from the text beside it. Inline markup is not, so a word stays whole. */
+const APART =
+  'br, p, div, ul, ol, li, dl, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, pre, figure, figcaption, table, caption, tr, th, td, hr, section, article, header, footer, .cinder-table__cell-detail';
 
-type Cell = { text: string; header: boolean; columns: number; rows: number };
-type Row = { section: string; cells: Cell[] };
+/** A cell's place in its section's grid, and its text in the lines it is read in. */
+type Cell = { lines: string[]; header: boolean; column: number; columns: number; rows: number };
+type Row = { section: string; cells: Cell[]; width: number };
 
-function readRows(table: HTMLTableElement): Row[] {
-  return Array.from(table.rows, (row) => ({
-    section: row.parentElement?.tagName.toLowerCase() ?? 'tbody',
-    cells: Array.from(row.cells)
-      .filter((cell) => !cell.matches(SELECTION))
-      .map((cell) => {
-        const clone = cell.cloneNode(true);
-        if (clone instanceof Element) {
-          for (const part of clone.querySelectorAll(NOT_A_VALUE)) part.remove();
-        }
-        return {
-          text: (clone.textContent ?? '').replace(/\s+/g, ' ').trim(),
-          header: cell.tagName === 'TH',
-          columns: cell.colSpan || 1,
-          rows: cell.rowSpan || 1,
-        };
-      }),
-  })).filter((row) => row.cells.length > 0);
+function linesOf(cell: Element): string[] {
+  let text = '';
+  const read = (node: Node): void => {
+    if (node instanceof Text) text += node.data.replace(/\s+/g, ' ');
+    if (!(node instanceof Element) || node.matches(NOT_A_VALUE)) return;
+    const apart = node.matches(APART) || getComputedStyle(node).display === 'block';
+    if (apart) text += '\n';
+    for (const child of node.childNodes) read(child);
+    if (apart) text += '\n';
+  };
+  for (const child of cell.childNodes) read(child);
+  return text
+    .split('\n')
+    .map((line) => line.replace(/ +/g, ' ').trim())
+    .filter(Boolean);
 }
 
+/** A section's rows with each cell in the column a browser draws it in, under the spans above it. */
+function placeRows(section: string, rows: readonly HTMLTableRowElement[]): Row[] {
+  const taken = rows.map(() => new Set<number>());
+  return rows.flatMap((row, index) => {
+    const covered = taken[index]!;
+    let column = 0;
+    const cells = Array.from(row.cells)
+      .filter((cell) => !cell.matches(SELECTION))
+      .map((cell) => {
+        while (covered.has(column)) column += 1;
+        const columns = cell.colSpan || 1;
+        // A span stops with its section, and `rowspan="0"` runs to the end of it.
+        const left = rows.length - index;
+        const spanned =
+          cell.getAttribute('rowspan') === '0' ? left : Math.min(cell.rowSpan || 1, left);
+        for (let down = 0; down < spanned; down += 1) {
+          for (let across = 0; across < columns; across += 1)
+            taken[index + down]!.add(column + across);
+        }
+        const placed = {
+          lines: linesOf(cell),
+          header: cell.tagName === 'TH',
+          column,
+          columns,
+          rows: spanned,
+        };
+        column += columns;
+        return placed;
+      });
+    const width = covered.size === 0 ? 0 : Math.max(...covered) + 1;
+    return width === 0 ? [] : [{ section, cells, width }];
+  });
+}
+
+function readRows(table: HTMLTableElement): Row[] {
+  const sections = new Map<Element | null, HTMLTableRowElement[]>();
+  for (const row of table.rows) {
+    const rows = sections.get(row.parentElement);
+    if (rows) rows.push(row);
+    else sections.set(row.parentElement, [row]);
+  }
+  return Array.from(sections, ([section, rows]) =>
+    placeRows(section?.tagName.toLowerCase() ?? 'tbody', rows),
+  ).flat();
+}
+
+/** A web address, which GitHub's Markdown links as written, so a backslash in it would show. */
+const ADDRESS = /((?:https?:\/\/|www\.)[^\s<|]+)/;
+/** What Markdown would read as formatting. An underscore inside a word is not. */
+const FORMATTING = /[\\`*~<[\]]|&(?=#?\w+;)|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
+
+const escapeMarkdown = (text: string): string =>
+  text
+    .split(ADDRESS)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(FORMATTING, '\\$&')))
+    .join('')
+    .replaceAll('|', '\\|');
+
 function toMarkdown(rows: readonly Row[]): string {
-  const grid = rows.map((row) =>
-    row.cells.flatMap((cell) => [
-      cell.text.replaceAll('\\', '\\\\').replaceAll('|', '\\|'),
-      ...Array.from({ length: cell.columns - 1 }, () => ''),
-    ]),
-  );
-  const width = Math.max(1, ...grid.map((cells) => cells.length));
-  const line = (cells: readonly string[]): string =>
-    `| ${Array.from({ length: width }, (_, index) => cells[index] ?? '').join(' | ')} |`;
-  const lines = grid.map(line);
+  const width = Math.max(1, ...rows.map((row) => row.width));
+  const line = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
+  const filled = (value: string): string[] => Array.from({ length: width }, () => value);
+  const lines = rows.map((row) => {
+    const values = filled('');
+    for (const cell of row.cells) values[cell.column] = escapeMarkdown(cell.lines.join(' '));
+    return line(values);
+  });
   // Markdown has no table without a header row, so a table with none gets an empty one.
-  if (rows[0]?.section !== 'thead') lines.unshift(line([]));
-  lines.splice(1, 0, line(Array.from({ length: width }, () => '---')));
+  if (rows[0]?.section !== 'thead') lines.unshift(line(filled('')));
+  lines.splice(1, 0, line(filled('---')));
   return lines.join('\n');
 }
 
@@ -70,7 +127,7 @@ function toHtml(rows: readonly Row[]): string {
         const span =
           (cell.columns > 1 ? ` colspan="${cell.columns}"` : '') +
           (cell.rows > 1 ? ` rowspan="${cell.rows}"` : '');
-        return `<${name}${span}>${escapeHtml(cell.text)}</${name}>`;
+        return `<${name}${span}>${cell.lines.map(escapeHtml).join('<br>')}</${name}>`;
       });
       return `<tr>${cells.join('')}</tr>`;
     });

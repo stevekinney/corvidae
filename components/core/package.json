@@ -290,6 +290,7 @@
   "devDependencies": {
     "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
+    "@lostgradient/markdown": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@playwright/test": "catalog:",
