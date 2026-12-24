@@ -11,6 +11,7 @@ import cinderManifest from '../components/core/package.json';
 import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 import editorManifest from '../components/editor/package.json';
 import foundationManifest from '../components/foundation/package.json';
+import pickerManifest from '../components/model-connection-picker/package.json';
 import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
 import { emitDeclarationsForPackages } from '../packages/component-tooling/scripts/emit-declarations.ts';
@@ -254,6 +255,7 @@ const { values } = parseArgs({
     'cinder-version': { type: 'string' },
     'conversationalist-version': { type: 'string' },
     'editor-version': { type: 'string' },
+    'model-connections-version': { type: 'string' },
     outdir: { type: 'string' },
   },
 });
@@ -264,12 +266,15 @@ const cinderVersion = values['cinder-version'];
 const conversationalistVersion = values['conversationalist-version'];
 // Chat's composer is the Editor's engine, so Chat names the published Editor.
 const editorVersion = values['editor-version'];
+// The picker's types name the model-connections failure and refusal codes.
+const modelConnectionsVersion = values['model-connections-version'];
+const isPicker = name === 'model-connection-picker';
 if (
-  (name !== 'cinder' && name !== 'editor' && name !== 'chat') ||
+  (name !== 'cinder' && name !== 'editor' && name !== 'chat' && !isPicker) ||
   !version ||
   !versionPattern.test(version) ||
-  !markdownVersion ||
-  !versionPattern.test(markdownVersion) ||
+  (!isPicker && (!markdownVersion || !versionPattern.test(markdownVersion))) ||
+  (isPicker && (!modelConnectionsVersion || !versionPattern.test(modelConnectionsVersion))) ||
   (name !== 'cinder' && (!cinderVersion || !versionPattern.test(cinderVersion))) ||
   (name === 'chat' &&
     (!conversationalistVersion || !versionPattern.test(conversationalistVersion))) ||
@@ -277,13 +282,18 @@ if (
   !values.outdir
 ) {
   throw new Error(
-    'Usage: bun scripts/pack-cinder-release.ts --package <cinder|editor|chat> --version <semver> --markdown-version <semver> [--cinder-version <semver>] [--conversationalist-version <semver>] [--editor-version <semver>] --outdir <directory>',
+    'Usage: bun scripts/pack-cinder-release.ts --package <cinder|editor|chat|model-connection-picker> --version <semver> [--markdown-version <semver>] [--cinder-version <semver>] [--conversationalist-version <semver>] [--editor-version <semver>] [--model-connections-version <semver>] --outdir <directory>',
   );
 }
 const isCinder = name === 'cinder';
 const workspaceDirectory = releaseWorkspaceDirectories[name];
 const workspaceRoot = join(repositoryRoot, workspaceDirectory);
-const manifests = { cinder: cinderManifest, editor: editorManifest, chat: chatManifest };
+const manifests = {
+  cinder: cinderManifest,
+  editor: editorManifest,
+  chat: chatManifest,
+  'model-connection-picker': pickerManifest,
+};
 const sourceManifest = manifests[name];
 const outputDirectory = resolve(values.outdir);
 const catalog = new Map(Object.entries(repositoryManifest.catalog));
@@ -292,6 +302,7 @@ const publicDependencies = new Map([
   ['@lostgradient/cinder', cinderVersion],
   ['conversationalist', conversationalistVersion],
   ['@lostgradient/editor', editorVersion],
+  ['@lostgradient/model-connections', modelConnectionsVersion],
 ]);
 const dependencies = new Map<string, string>();
 // Cinder's family workspaces (`familyPackageRoots`): private, so their sources are vendored like
@@ -463,15 +474,17 @@ await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (!isCinder) {
   // The foundation modules a package imports are vendored with their declarations.
   await $`bun run types 1>&2`.cwd(foundationWorkspace);
-  await $`bun run metadata 1>&2`.cwd(workspaceRoot);
+  if (!isPicker) await $`bun run metadata 1>&2`.cwd(workspaceRoot);
   await $`bun run types 1>&2`.cwd(workspaceRoot);
 }
 
-const metadata = metadataSchema.parse(
-  await Bun.file(join(workspaceRoot, '.metadata/components.json')).json(),
-);
-const entries =
-  name === 'chat'
+// The picker has no component metadata: its published entries are the ones its manifest exports.
+const metadata = isPicker
+  ? { components: [] }
+  : metadataSchema.parse(await Bun.file(join(workspaceRoot, '.metadata/components.json')).json());
+const entries = isPicker
+  ? new Map(Object.entries(pickerManifest.exports).map(([entry, { svelte }]) => [entry, svelte]))
+  : name === 'chat'
     ? chatEntries(metadata)
     : isCinder
       ? new Map(Object.entries(cinderEntries))
@@ -480,9 +493,11 @@ const entries =
           editorManifest.exports,
         );
 entries.set('./package.json', './package.json');
-entries.set('./manifest', './.metadata/components.json');
-// The tokens each component's stylesheets read, which the Cinder MCP inverts into `readBy`.
-entries.set('./token-readers', './.metadata/token-readers.json');
+if (!isPicker) {
+  entries.set('./manifest', './.metadata/components.json');
+  // The tokens each component's stylesheets read, which the Cinder MCP inverts into `readBy`.
+  entries.set('./token-readers', './.metadata/token-readers.json');
+}
 if (isCinder) {
   entries.set('./markup-reference', './markup-reference.md');
   // The authored guidance the Cinder MCP serves, which the `metadata` task writes with the manifest.
@@ -518,7 +533,7 @@ try {
       [...dependencies.keys()].filter((dependency) => bundledDependencies.has(dependency)),
     );
   }
-  for (const directory of ['src', '.types', '.metadata']) {
+  for (const directory of ['src', '.types', ...(isPicker ? [] : ['.metadata'])]) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
       filter: (path) =>
@@ -645,7 +660,7 @@ try {
   await Bun.write(join(stage, 'dist/stylesheet.d.ts'), 'export {};\n');
   await copyFile(join(repositoryRoot, 'LICENSE'), join(stage, 'LICENSE'));
   await copyFile(
-    join(workspaceRoot, name === 'chat' ? 'README.md' : 'README.public.md'),
+    join(workspaceRoot, name === 'chat' || isPicker ? 'README.md' : 'README.public.md'),
     join(stage, 'README.md'),
   );
   if (isCinder) {
@@ -661,6 +676,7 @@ try {
         cinder: 'Cinder Svelte components and design tokens',
         editor: 'Cinder Markdown editors and review components',
         chat: 'Cinder Svelte components for chat and agent conversations',
+        'model-connection-picker': 'Svelte controls for model connections, Workers and usage',
       }[name],
       type: 'module',
       license: repositoryManifest.license,
@@ -674,7 +690,7 @@ try {
         'lib',
         'src',
         '.types',
-        '.metadata',
+        ...(isPicker ? [] : ['.metadata']),
         ...(isCinder ? ['CHANGELOG.md', 'markup-reference.md'] : []),
       ],
       exports: Object.fromEntries(

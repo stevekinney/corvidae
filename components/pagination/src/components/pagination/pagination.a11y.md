@@ -10,6 +10,7 @@
 - Ellipsis spans carry `aria-hidden="true"` — they are purely decorative separators and add no navigational value to the accessibility tree.
 - The optional result count paragraph (`<p class="cinder-pagination__count">`) uses `aria-live="polite"` so assistive technologies announce count changes (e.g., after filtering) without interrupting the user.
 - In callback mode (`onPrevious` or `onNext` given) no page-number buttons render, so the tab order is only the previous and next buttons. When `totalPages` is given, the "Page N of M" label is a paragraph with `aria-live="polite"`, so the new position is announced after the caller updates `currentPage`.
+- In the link modes (`buildHref`, or `previousHref` and `nextHref`) the steps and page numbers are `<a href>` elements with the same labels and `aria-current`, previous and next carry `rel="prev"` and `rel="next"`, and Enter follows a link. A step with nowhere to go has no `href`, `role="link"` and `aria-disabled="true"`, which keeps its name and takes it out of the tab order. Following a link loads another page, so nothing updates in place.
 
 ## Keyboard Interactions
 

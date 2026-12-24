@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3211",
+  "branch": "steve/cor-3211-weft-worker-exports",
+  "checkedAt": "cfea8f7352b4d594d5dbc37513c12adfa54409be",
+  "briefVersion": "db6de2d0c653",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts: nothing resolves when the artifact is absent; both runtimes resolve the installed files of each artifact; the guide names the pinned artifact"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same file: the guide's table is what both artifacts do under Node and Bun; packages/weft cannot be packed as it stands"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/documentation/guides/remote-workers.md, Installed packages; same file: the credential and storage refusal tests"
+    }
+  ]
+}

@@ -71,6 +71,7 @@ const PLAN_ROUTE = '/host/chatgpt';
 
 /** What {@link guardPlanRoutes} reads. */
 export type PlanRouteGuardOptions = {
+  /** The gate that says who holds the plan. */
   readonly access: ConnectionAccess;
   /** The signed-in plan's connection identifier. */
   readonly planId: string;
@@ -80,7 +81,9 @@ export type PlanRouteGuardOptions = {
   readonly signIns: PlanSignIns;
   /** The plan's status as someone who does not hold it reads it. */
   readonly withoutAccess: (actor: WorkspaceMembership) => ReturnType<ChatgptPlan['status']>;
+  /** The refusal for a request that may not write, or `undefined` to let it through. */
   readonly refuseWrites: Refuse;
+  /** Receives a line for each unexpected failure. */
   readonly log?: ((message: string) => void) | undefined;
 };
 
