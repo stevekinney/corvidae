@@ -66,9 +66,13 @@ for (const [path, name] of [['/service/mcp', 'equipment.lookup'], ['/native', 'l
   const deniedBefore = await count();
   const denied = await fetch(new URL(path, base), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { assetId: 'CAM-7' } } }) });
   if (denied.status !== 401 || await count() !== deniedBefore) throw new Error('mounted denial invoked callback');
+  // A write that carries a cookie and no Origin is refused before the mount sees it.
+  const cookieOnly = await fetch(new URL(path, base), { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'actor=1' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { assetId: 'CAM-7' } } }) });
+  if (cookieOnly.status !== 403 || await count() !== deniedBefore) throw new Error('cookie without Origin was not refused ' + name);
+  // An MCP client authenticates with a bearer token, and sends neither Origin nor a cookie.
   const client = new Client({ name: 'mounted-consumer', version: '1' });
   try {
-    await client.connect(new StreamableHTTPClientTransport(new URL(path, base), { fetch: (url, init) => { const headers = new Headers(init?.headers); headers.set('cookie', 'actor=1'); return fetch(url, { ...init, headers }); } }));
+    await client.connect(new StreamableHTTPClientTransport(new URL(path, base), { fetch: (url, init) => { const headers = new Headers(init?.headers); headers.set('authorization', 'Bearer actor-1'); return fetch(url, { ...init, headers }); } }));
     const tools = (await client.listTools()).tools;
     if (!tools.some((tool) => tool.name === name)) throw new Error('missing mounted tool ' + name);
     const before = await count();
@@ -80,7 +84,7 @@ console.log('both mounted MCP services passed');
 `,
   "probe/read-equipment.ts": `import { createEquipmentClientWithFetch } from '../src/generated/fetch-operation-client.generated.ts';
 const baseUrl = new URL('/service', process.argv[2]).href;
-const client = createEquipmentClientWithFetch({ baseUrl, fetch: (input, init) => { const headers = new Headers(init?.headers); headers.set('cookie', 'actor=1'); return fetch(input, { ...init, headers }); } });
+const client = createEquipmentClientWithFetch({ baseUrl, fetch: (input, init) => { const headers = new Headers(init?.headers); headers.set('authorization', 'Bearer actor-1'); return fetch(input, { ...init, headers }); } });
 const result = await client['equipment.lookup']({ assetId: 'CAM-7' });
 if (result.name !== 'Studio camera') throw new Error('generated script client read the wrong name');
 console.log(JSON.stringify(result));
