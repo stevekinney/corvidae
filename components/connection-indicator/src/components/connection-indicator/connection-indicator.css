@@ -78,9 +78,6 @@
     inline-size: 1rem;
     block-size: 1rem;
     color: currentColor;
-    /* The icon turns while connecting. Its square's empty corners reach past this box, which would
-       scroll a small slot. */
-    overflow: clip;
   }
 
   /* The reconnecting dot is still and amber: a transient, recovering state must not read as inert
@@ -91,11 +88,13 @@
     --_cinder-connection-indicator-dot-color: var(--cinder-status-warning-solid);
   }
 
-  /* connecting spins the icon to signal in-progress work: the svg inside the wrapper, so the
- * wrapper stays still and clips the turning corners. */
+  /* connecting spins the icon to signal in-progress work. Its strokes turn inside a still svg: a
+ * turning box reaches past itself by its corners, which made the indicator scroll. */
   .cinder-connection-indicator[data-cinder-status='connecting']
     .cinder-connection-indicator__icon
-    svg {
+    svg
+    > * {
+    transform-origin: center;
     animation: cinder-connection-indicator-spin var(--cinder-duration-spin) linear infinite;
   }
 
@@ -103,7 +102,8 @@
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-connection-indicator[data-cinder-status='connecting']
       .cinder-connection-indicator__icon
-      svg {
+      svg
+      > * {
       animation: none;
     }
   }

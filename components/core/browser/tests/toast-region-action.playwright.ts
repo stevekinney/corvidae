@@ -46,6 +46,7 @@ function readAction(action: Locator) {
       height: element.getBoundingClientRect().height,
       paintedHeight: Number.parseFloat(style.minHeight),
       chip,
+      chipLuminance: luminance(paint(chip)),
       contrast: (Math.max(text, ground) + 0.05) / (Math.min(text, ground) + 0.05),
     };
   });
@@ -54,7 +55,12 @@ function readAction(action: Locator) {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the action is one filled button on every tone, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
+    // The fixture host takes its theme from storage, not from the media query.
+    await page.addInitScript((theme) => {
+      localStorage.setItem('browser-fixture-theme', theme);
+    }, colorScheme);
     await page.goto(fixtureRoute('toast-region'), { waitUntil: 'load' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
     await page.getByRole('button', { name: 'Keep open after action' }).click();
     const toast = page.locator('.cinder-toast', { hasText: 'Syncing in the background' });
     await expect(toast).toBeVisible();
@@ -88,6 +94,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(hovered.tint, tone).toBeGreaterThan(rest.tint);
       expect(pressed.tint, tone).toBeGreaterThan(hovered.tint);
       expect(rest.height, tone).toBeCloseTo(rest.paintedHeight, 1);
+      // The chip is inverse: dark on a light page, light on a dark one. Two themes, two sets of
+      // numbers.
+      expect(rest.chipLuminance < 0.3, `${tone} chip in ${colorScheme}`).toBe(
+        colorScheme === 'light',
+      );
       styles.add(`${rest.color} ${rest.fill} ${rest.border}`);
       chips.add(rest.chip);
     }
@@ -100,3 +111,28 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(forced.border).toBe('1px solid');
   });
 }
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the action is drawn at its painted height and answers over 44px', async ({ page }) => {
+    await page.goto(fixtureRoute('toast-region'), { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Keep open after action' }).click();
+    const toast = page.locator('.cinder-toast', { hasText: 'Syncing in the background' });
+    await toast.evaluate((element) =>
+      Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
+    const read = await toast.getByRole('button', { name: 'Pause' }).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const middle = box.top + box.height / 2;
+      return {
+        drawn: box.height,
+        answersAbove: document.elementFromPoint(x, middle - 21) === element,
+        answersBelow: document.elementFromPoint(x, middle + 21) === element,
+      };
+    });
+
+    expect(read).toEqual({ drawn: 32, answersAbove: true, answersBelow: true });
+  });
+});

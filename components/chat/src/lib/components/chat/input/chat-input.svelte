@@ -3180,11 +3180,7 @@
     }
   }
 
-  /* Spinner. Its turning square's empty corners would scroll the button's icon box. */
-  :global(.cinder-button__icon:has(> .chat-input-spinner)) {
-    overflow: clip;
-  }
-
+  /* Spinner */
   .chat-input-spinner {
     width: 1rem;
     height: 1rem;

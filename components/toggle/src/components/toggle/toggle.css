@@ -438,11 +438,6 @@
     cursor: progress;
   }
 
-  /* The turning ring's square reaches past the thumb by its empty corners; clip them. */
-  .cinder-toggle[data-cinder-pending] .cinder-toggle__thumb {
-    overflow: clip;
-  }
-
   /* The spinner: a ring with one gap, drawn inside the thumb in the accent, turning. */
   .cinder-toggle[data-cinder-pending] .cinder-toggle__thumb::after {
     content: '';
