@@ -210,7 +210,7 @@ Cinder exports a curated product icon vocabulary from `@lostgradient/cinder`, dr
 
 | Group | Noun and export |
 | --- | --- |
-| Navigation | home `House`, inbox `Inbox`, today `Sun`, search `Search`, settings `Settings`, saved `Bookmark`, map `MapIcon`, list `List` |
+| Navigation | home `House`, inbox `Inbox`, today `Sun`, search `Search`, settings `Settings`, saved `Bookmark`, map `MapIcon`, list `List`, tasks `ListChecks`, folder `Folder`, people `Users`, library `Library` |
 | Entities | person `User`, project `FolderKanban`, area `Layers`, calendar `CalendarIcon`, place `MapPin`, run `Play`, agent `Bot`, workflow `Workflow`, schedule `CalendarClock`, review `ClipboardCheck` |
 | States | clock `Clock`, check `Check`, warning `TriangleAlert`, offline `WifiOff` |
 | Actions | share `Share`, directions `Navigation`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |

@@ -111,6 +111,7 @@ FilterBar
 FindBar
 FloatingAction
 FocusTrap
+Folder
 FolderGit2
 FolderKanban
 Footer
@@ -157,10 +158,12 @@ KeyboardShortcuts
 LIST_DETAIL_SHORTCUTS
 Label
 Layers
+Library
 LineChart
 Link
 LinkIcon
 List
+ListChecks
 ListDetail
 ListOrdered
 LoadMore
@@ -308,6 +311,7 @@ TriangleAlert
 Undo2
 Unlink
 User
+Users
 VideoPlayer
 VirtualList
 VisuallyHidden
