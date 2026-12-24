@@ -31,13 +31,36 @@ To sign in again to a saved account, pass `clientId` to `begin`. To sign out, ca
 
 The package stores nothing itself. The host supplies a `CredentialStore` whose `read` returns a value with a revision and whose `write` takes the revision it expects (`undefined` for a key that must not exist) and answers `{ ok: false, reason: 'conflict' }` when the key has moved. A conflicting write loses; the package then re-reads and adopts the stored record. A write that fails for any other reason should throw: the package keeps the renewed record in memory, returns the renewed token, and saves it again on the next call without a second token request. Every failure of a store call reaches the caller as a `ChatgptSignInError` with code `store_failed`, retryable, carrying the original as `cause`.
 
-Sharing a store has one limit: two processes that renew the same sign-in at the same moment can sign each other out. One sends a refresh token the other has used and not yet saved, the issuer refuses it, and the tokens are cleared. A host whose processes share a store should let only one of them renew at a time.
+### Sharing a store
+
+A refresh token works once, so clients that share a store take turns. Before it sends one, a client writes a claim into the host record with a conditional write: a random identifier for the client, SHA-256 digests of the tokens it is spending, and a time two minutes ahead. No token is in it.
+
+While another client's claim stands, `getAccessToken` sends nothing. It answers with the saved access token while that is still valid, and otherwise throws a retryable `retryable` error. A request that ends without tokens removes its claim at once. A claim whose process died lapses after its two minutes, and the next client sends the token: the issuer renews it if it was never used, and otherwise the client clears the tokens and throws `sign_in_again`. A client that got tokens and could not save them marks its claim spent, so no other client sends that token however old the claim is. Once the access token and the claim have both run out, the others throw `sign_in_again` and leave the record alone, so the client holding the renewal can still save it.
+
+These arrangements are safe:
+
+- One process, or several clients in one process, over any store.
+- Several processes, isolates or machines over one store, when the host provides all of the following.
+- A host that lets only one process write at a time, such as one that holds an exclusive lock.
+
+For processes that share a store, the host must provide:
+
+- A `write` whose revision check is atomic across all of them, for the host record as well as the credential records, and a `read` that sees the latest write.
+- Every process on a version of this package that claims. An older one neither writes a claim nor heeds one.
+- Clocks that agree to within a few seconds. A claim's end is written by one process and judged by another.
+- A `fetch` that gives up well within two minutes.
+
+What a claim cannot cover, in each case with the result that both clients may have to sign in again:
+
+- A token request still unanswered after two minutes, including a machine that slept partway, can be followed by another client's request for the same token.
+- A store that will not keep a claim does not stop the renewal: the token is sent as it would be without one.
+- A process that exits holding a renewal it could not save has lost it.
 
 A started sign-in lives in the store too, so `begin` and `complete` may run in different processes or Worker isolates: `savePending(state, value, expiresAt)` keeps the attempt, and `takePending(state)` returns it and deletes it in one atomic step, which makes a state single-use. The pending value holds the PKCE verifier; protect it like a credential.
 
 There are two kinds of record:
 
-- The host identifier, under the key `chatgpt-sign-in-host`: `{ version: 1, hostId }` with `hostId` of the form `urn:uuid:<UUIDv4>`. It is created once, before the first authorization request, and shared by every registration.
+- The host identifier, under the key `chatgpt-sign-in-host`: `{ version: 1, hostId, unclaimedClientId?, renewals? }` with `hostId` of the form `urn:uuid:<UUIDv4>`. It is created once, before the first authorization request, and shared by every registration. `renewals` holds the claims described above, `{ holder, tokens, until, spent? }` for each client identifier; a claim that cannot be read is ignored.
 - One credential record per registration, under its issued client identifier: `{ version: 1, clientId, hostId, issuer, subject, email?, idToken, tokenType, scopes, tokens, earliestRefreshAt?, savedAt }`, where `tokens` is `{ accessToken, refreshToken, expiresAt }` or `null`.
 
 The credential record is a persisted format. A record with another `version` is refused with `record_version_unsupported`, never read.

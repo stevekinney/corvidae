@@ -124,6 +124,16 @@ async function beforeCredentialWrite(
 }
 
 /**
+ * A host record without the sign-in package's renewal claims. A writer holds this home's lock, so no
+ * other process is renewing: a claim kept here could only be a finished command's, and would hide
+ * from the next one that its token is spent.
+ */
+function withoutRenewalClaims(value: unknown): unknown {
+  const { renewals: _claims, ...record } = value as { renewals?: unknown };
+  return record;
+}
+
+/**
  * The sign-in store, which notes a registration before its credential is written, so a sign-out
  * finds a credential whose sign-in died before it was named. `removing` is a sign-out, which must
  * work on any profile. A credential the issuer just answered with is written again if the first
@@ -143,6 +153,8 @@ function journaledStore(
       if (!Object.hasOwn(SIGN_IN_FIXED_SLOTS, key) && !state.clients.includes(key))
         await home.save({ ...state, clients: [...state.clients, key] });
       if (!removing) requirePermitted(ports, 'chatgpt');
+      if (key === hostRecordKey)
+        return signInStore.write(key, withoutRenewalClaims(value), expectedRevision);
       const issued = exchanges?.awaiting(key) !== undefined;
       const change = Object.hasOwn(SIGN_IN_FIXED_SLOTS, key)
         ? undefined
