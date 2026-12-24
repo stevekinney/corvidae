@@ -3,20 +3,19 @@
 </script>
 
 <script lang="ts">
+  import type { EditorView } from '@codemirror/view';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import Check from '@lucide/svelte/icons/check';
   import Lock from '@lucide/svelte/icons/lock';
   import { untrack } from 'svelte';
+  import CodeEditor from '@lostgradient/code-editor/components/code-editor/code-editor.svelte';
+  import { setCodeEditorHost } from '@lostgradient/code-editor/components/code-editor/code-editor-host.ts';
   import { composeDescribedBy } from '@lostgradient/foundation/_internal/field-control.ts';
-  import FormFieldFrame from '@lostgradient/foundation/_internal/form-field-frame.svelte';
-  import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
-  import type { JsonEditorDynamicOptions, JsonEditorHandle } from './json-editor-enhancement.ts';
   import { formatJson, isBlankJson } from './json-editor-format.ts';
   import { locateJsonProblem } from './json-editor-problem.ts';
   import type { JsonEditorProps } from './json-editor.types.ts';
-  import '@lostgradient/foundation/components/_input-frame.css';
   import './json-editor.css';
 
   let {
@@ -48,14 +47,12 @@
 
   let draftValue = $state(untrack(() => value));
   let previousValue = untrack(() => value);
-  let textareaNode: HTMLTextAreaElement | undefined = $state();
-  let editorHostNode: HTMLElement | undefined = $state();
-  // The mounted CodeMirror view. It stays undefined during server rendering, until the editor
-  // chunk has loaded, and for good if that chunk fails to load, and the textarea serves meanwhile.
-  let editorHandle: JsonEditorHandle | undefined = $state.raw();
-  let resetSyncTimeout: ReturnType<typeof setTimeout> | undefined;
-  // Below 640px a long line wraps instead of scrolling sideways, unless `wrap` says otherwise.
-  const wrapsLines = $derived(wrap === undefined ? phoneViewport.current : wrap !== 'off');
+  let codeEditor: CodeEditor | undefined = $state();
+  // The mounted CodeMirror view. It stays undefined until the editor has loaded, and for good if a
+  // chunk fails to load, and the textarea serves meanwhile.
+  let view: EditorView | undefined = $state.raw();
+  // The JSON language, completion and Format keys, in a chunk of their own.
+  let enhancement: typeof import('./json-editor-enhancement.ts') | undefined = $state.raw();
 
   $effect(() => {
     if (value === previousValue) return;
@@ -63,96 +60,23 @@
     draftValue = value;
   });
 
-  function editorOptions(): JsonEditorDynamicOptions {
-    return {
-      disabled,
-      readonly,
-      wrap: wrapsLines,
-      schema,
-      placeholder: placeholderText,
-      attributes: editorAttributes,
-    };
-  }
-
   $effect(() => {
-    const parent = editorHostNode;
-    if (!parent) return;
-
     let cancelled = false;
-    let created: JsonEditorHandle | undefined;
-    const mountEditor = async (): Promise<void> => {
+    const load = async (): Promise<void> => {
       try {
-        const { createJsonEditor } = await import('./json-editor-enhancement.ts');
-        if (cancelled) return;
-        const textarea = untrack(() => textareaNode);
-        const hadFocus = textarea !== undefined && document.activeElement === textarea;
-        created = untrack(() =>
-          createJsonEditor({
-            parent,
-            document: draftValue,
-            ...editorOptions(),
-            onChange: (next) => {
-              draftValue = next;
-              onValueChange?.(next);
-            },
-          }),
-        );
-        if (hadFocus && textarea) {
-          const length = created.view.state.doc.length;
-          created.view.dispatch({
-            selection: {
-              anchor: Math.min(textarea.selectionStart, length),
-              head: Math.min(textarea.selectionEnd, length),
-            },
-          });
-        }
-        editorHandle = created;
-        if (hadFocus || untrack(() => autofocus)) created.focus();
+        const loaded = await import('./json-editor-enhancement.ts');
+        if (!cancelled) enhancement = loaded;
       } catch {
         // The textarea is already a complete editor; a chunk that fails to load leaves it in place.
-        created?.destroy();
-        created = undefined;
       }
     };
-    void mountEditor();
-
+    void load();
     return () => {
       cancelled = true;
-      created?.destroy();
-      created = undefined;
-      editorHandle = undefined;
     };
   });
 
-  $effect(() => {
-    editorHandle?.setDocument(draftValue);
-  });
-
-  $effect(() => {
-    editorHandle?.update(editorOptions());
-  });
-
-  function syncDraftAfterFormReset(): void {
-    if (resetSyncTimeout !== undefined) clearTimeout(resetSyncTimeout);
-    resetSyncTimeout = setTimeout(() => {
-      resetSyncTimeout = undefined;
-      if (textareaNode) draftValue = textareaNode.value;
-    }, 0);
-  }
-
-  $effect(() => {
-    const form = textareaNode?.form;
-    if (!form) return;
-
-    form.addEventListener('reset', syncDraftAfterFormReset);
-    return () => {
-      form.removeEventListener('reset', syncDraftAfterFormReset);
-      if (resetSyncTimeout !== undefined) {
-        clearTimeout(resetSyncTimeout);
-        resetSyncTimeout = undefined;
-      }
-    };
-  });
+  const extensions = $derived(enhancement?.jsonEditorExtensions(schema));
 
   const descriptionId = $derived(description ? `${id}-description` : undefined);
   const externalError = $derived(error || undefined);
@@ -233,32 +157,16 @@
   const placeholderText = $derived(placeholder ?? `e.g. ${example}`);
   // The frame goes red for what the caller says is wrong; a parse problem is marked at its line.
   const frameInvalid = $derived(Boolean(externalError) || consumerMarksInvalid);
-  const editorAttributes = $derived.by(() => {
-    const attributes: Record<string, string> = { 'aria-labelledby': `${id}-label` };
-    // The editable area takes over the field's id once it is mounted, so the label and every
-    // caller's reference to the id reach the editor and the hidden textarea is not a second match.
-    if (editorHandle) attributes['id'] = id;
-    if (describedBy) attributes['aria-describedby'] = describedBy;
-    if (ariaInvalid === true || ariaInvalid === 'true') attributes['aria-invalid'] = 'true';
-    if (required) attributes['aria-required'] = 'true';
-    if (readonly) attributes['aria-readonly'] = 'true';
-    if (disabled) attributes['aria-disabled'] = 'true';
-    return attributes;
-  });
   // With an external error the draft is not parsed, so Format stays available and simply does
   // nothing for source that is not valid JSON.
   const canFormat = $derived(
     !disabled && !readonly && (externalError ? true : parseIsValid && !blank),
   );
 
-  $effect(() => {
-    editorHandle?.setProblems(problems);
-  });
-
   function formatDraft(): void {
     if (readonly) return;
-    if (editorHandle) {
-      editorHandle.format();
+    if (view) {
+      enhancement?.formatJsonDocument(view);
       return;
     }
     const formatted = formatJson(draftValue);
@@ -273,17 +181,7 @@
    * found, such as when a Save button is pressed over invalid JSON.
    */
   export function focusLine(line: number): void {
-    if (editorHandle) {
-      editorHandle.focusLine(line);
-      return;
-    }
-    const textarea = textareaNode;
-    if (!textarea) return;
-    const lines = draftValue.split('\n');
-    const index = Math.min(Math.max(1, Math.trunc(line)), lines.length) - 1;
-    const offset = lines.slice(0, index).reduce((total, current) => total + current.length + 1, 0);
-    textarea.focus();
-    textarea.setSelectionRange(offset, offset);
+    codeEditor?.focusLine(line);
   }
 
   /**
@@ -296,19 +194,35 @@
     const first = problems[0] ?? (blank ? undefined : locateJsonProblem(draftValue));
     if (first) {
       focusLine(first.line);
-    } else if (editorHandle) {
-      editorHandle.focus();
     } else {
-      textareaNode?.focus();
+      codeEditor?.focus();
     }
   }
 
-  // The label points at the textarea, which is hidden once the editor is mounted, so a click on it
-  // is forwarded to the editor.
-  function forwardLabelClick(event: MouseEvent): void {
-    if (!editorHandle || !(event.target instanceof Element)) return;
-    if (event.target.closest('label')) editorHandle.focus();
-  }
+  setCodeEditorHost({
+    classPrefix: 'cinder-json-editor',
+    get extensions() {
+      return extensions;
+    },
+    get toolbar() {
+      return actions;
+    },
+    get message() {
+      return feedback;
+    },
+    get describedBy() {
+      return describedBy;
+    },
+    get ariaInvalid() {
+      return ariaInvalid;
+    },
+    get frameInvalid() {
+      return frameInvalid;
+    },
+    onViewChange: (next) => {
+      view = next;
+    },
+  });
 </script>
 
 {#snippet statusIcon(tone: 'muted' | 'success' | 'danger')}
@@ -319,57 +233,6 @@
   {:else if tone === 'danger'}
     <CircleAlert size={14} aria-hidden="true" />
   {/if}
-{/snippet}
-
-{#snippet jsonControl()}
-  <div
-    class={classNames(
-      'cinder-json-editor__input',
-      !wrapsLines && 'cinder-json-editor__input--nowrap',
-      disabled && 'cinder-json-editor__input--disabled',
-      frameInvalid && 'cinder-json-editor__input--invalid',
-    )}
-    style:--_cinder-json-editor-rows={rows}
-  >
-    {@render actions()}
-    <div class="cinder-json-editor__body">
-      <div bind:this={editorHostNode} class="cinder-json-editor__editor"></div>
-      <!-- svelte-ignore a11y_autofocus (Autofocus is an explicit caller option; the native attribute preserves its behavior before hydration.) -->
-      <textarea
-        bind:this={textareaNode}
-        {...rest}
-        id={editorHandle ? `${id}-textarea` : id}
-        {rows}
-        {autofocus}
-        wrap={wrapsLines ? 'soft' : 'off'}
-        {disabled}
-        {readonly}
-        placeholder={placeholderText}
-        {required}
-        hidden={editorHandle !== undefined}
-        value={draftValue}
-        spellcheck="false"
-        class="cinder-json-editor__textarea"
-        aria-describedby={describedBy}
-        aria-invalid={ariaInvalid}
-        oninput={(event) => {
-          draftValue = event.currentTarget.value;
-          onValueChange?.(draftValue);
-        }}
-        onfocus={() => editorHandle?.focus()}
-        oninvalid={(event) => {
-          // Native validation tries to focus the first invalid control, but once the editor mounts
-          // this textarea is hidden and cannot take focus, so the visible editor takes it instead.
-          const consumerHandler = rest.oninvalid;
-          if (typeof consumerHandler === 'function')
-            consumerHandler.call(event.currentTarget, event);
-          editorHandle?.focus();
-        }}
-        {@attach (element) => {
-          if (autofocus) element.focus();
-        }}></textarea>
-    </div>
-  </div>
 {/snippet}
 
 {#snippet actions()}
@@ -427,21 +290,25 @@
   {/if}
 {/snippet}
 
-<!-- Validity lives in the frame's status, in the frame's toolbar row. Only the caller's `error` prop is rendered below the
-     field, through `message` rather than `error` because it carries a glyph FormFieldFrame's
-     plain error slot has no room for. `message` is passed unconditionally (the snippet guards
-     its own content with `{#if externalError}`) rather than `externalError ? feedback :
-     undefined` — Svelte 5 does not reliably re-toggle a child's `{#if messageProp}` when a
-     snippet-typed prop's presence itself changes reactively across renders. -->
-<FormFieldFrame
+<!-- Validity lives in the frame's status, in its toolbar row. Only the caller's `error` prop is
+     rendered below the field, through the message slot because it carries a glyph FormFieldFrame's
+     plain error slot has no room for. -->
+<CodeEditor
+  bind:this={codeEditor}
+  bind:value={draftValue}
+  {...rest}
   {id}
   {label}
-  {description}
-  class={classNames('cinder-json-editor', className)}
-  labelClass="cinder-json-editor__label"
-  descriptionClass="cinder-json-editor__description"
-  {descriptionId}
-  control={jsonControl}
-  message={feedback}
-  onclick={forwardLabelClick}
+  {...description === undefined ? {} : { description }}
+  {rows}
+  {required}
+  {disabled}
+  {readonly}
+  {autofocus}
+  {...wrap === undefined ? {} : { wrap }}
+  language="json"
+  placeholder={placeholderText}
+  diagnostics={problems.map((problem) => ({ ...problem, severity: 'error' as const }))}
+  {...className === undefined ? {} : { class: className }}
+  {onValueChange}
 />

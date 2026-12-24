@@ -191,77 +191,8 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  .cinder-json-editor__body {
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 0;
-  }
-
-  /* CodeMirror themes itself (see json-editor-enhancement.ts) because its injected rules are
-     unlayered and would win over anything here; this host only reserves space until it mounts. */
-  .cinder-json-editor__editor:empty {
-    display: none;
-  }
-
-  .cinder-json-editor__editor {
-    min-inline-size: 0;
-  }
-
-  /* The textarea is the whole editor until CodeMirror loads, and again if it cannot. It grows
-     with its content where `field-sizing` exists and otherwise keeps the native `rows` height;
-     in both cases it never opens as a large empty box. It sits inside the frame, so it draws
-     neither a border nor a ring of its own. */
-  .cinder-json-editor__textarea {
-    display: block;
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-block-size: calc(3 * 1.5em + 2 * var(--cinder-space-2));
-    max-block-size: calc(var(--_cinder-json-editor-rows, 8) * 1.5em + 2 * var(--cinder-space-2));
-    resize: vertical;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    padding: var(--cinder-space-2);
-    background: transparent;
-    color: var(--cinder-text-default);
-    font-family: var(--cinder-font-mono);
-    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
-    line-height: 1.5;
-    field-sizing: content;
-  }
-
-  .cinder-json-editor__textarea::-webkit-scrollbar {
-    inline-size: var(--cinder-scrollbar-size);
-    block-size: var(--cinder-scrollbar-size);
-  }
-
-  .cinder-json-editor__textarea::-webkit-scrollbar-track {
-    background: var(--cinder-scrollbar-track);
-  }
-
-  .cinder-json-editor__textarea::-webkit-scrollbar-thumb {
-    background: var(--cinder-scrollbar-thumb);
-    border-radius: var(--cinder-radius-sm);
-  }
-
-  @supports not selector(::-webkit-scrollbar) {
-    .cinder-json-editor__textarea {
-      scrollbar-width: thin;
-      scrollbar-color: var(--cinder-scrollbar-thumb) var(--cinder-scrollbar-track);
-    }
-  }
-
-  .cinder-json-editor__textarea:focus {
-    outline: none;
-  }
-
-  .cinder-json-editor__textarea[hidden] {
-    display: none;
-  }
-
-  .cinder-json-editor__textarea::placeholder {
-    color: var(--cinder-text-muted);
-  }
+  /* The textarea and the CodeMirror host inside the frame take their rules from CodeEditor's
+     stylesheet, which this field's elements also match. */
 
   /* The caller's error, under the field, with its glyph. */
   .cinder-json-editor__feedback {

@@ -28,6 +28,7 @@
     "tree-dnd.playwright.ts": "@lostgradient/cinder",
     "remaining-public-mounts.playwright.ts": "@lostgradient/cinder",
     "image-sources.playwright.ts": "@lostgradient/image",
+    "unhydrated-code-editor.playwright.ts": "@lostgradient/cinder",
     "unhydrated-image.playwright.ts": "@lostgradient/cinder",
     "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder"
   },

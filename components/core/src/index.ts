@@ -273,6 +273,13 @@ export type {
   CodeBlockProps,
 } from '@lostgradient/code-block/components/code-block/index.ts';
 
+export { default as CodeEditor } from '@lostgradient/code-editor/components/code-editor/index.ts';
+export type {
+  CodeEditorDiagnostic,
+  CodeEditorLanguage,
+  CodeEditorProps,
+} from '@lostgradient/code-editor/components/code-editor/index.ts';
+
 export { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
 export type {
   CollapsibleProps,

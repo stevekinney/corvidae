@@ -1,0 +1,183 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* Compound with `.cinder-form-field` so `gap` out-specificities the shared base rule regardless
+     of stylesheet load order. A long line scrolls inside the editor, so the control never widens
+     its container. */
+  .cinder-code-editor,
+  .cinder-code-editor.cinder-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    min-inline-size: 0;
+  }
+
+  /* FormFieldFrame renders label, control, description, then the diagnostics; these restore the
+     label, description, control, diagnostics order. */
+  .cinder-code-editor > .cinder-form-field__label {
+    order: 1;
+  }
+
+  .cinder-code-editor > .cinder-form-field__description {
+    order: 2;
+  }
+
+  .cinder-code-editor > .cinder-code-editor__input {
+    order: 3;
+  }
+
+  .cinder-code-editor > .cinder-code-editor__diagnostics {
+    order: 4;
+  }
+
+  .cinder-code-editor__label,
+  .cinder-code-editor__label.cinder-form-field__label {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-code-editor__label.cinder-form-field__label[data-disabled] {
+    color: var(--cinder-text-disabled);
+  }
+
+  .cinder-code-editor__description,
+  .cinder-code-editor__description.cinder-form-field__description {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  /* The frame: one bordered, rounded box around the editor. It clips its children, so the
+     line-number gutter takes the frame's radius, and it carries the focus ring. */
+  .cinder-code-editor__input {
+    --_cinder-code-editor-surface: var(--cinder-control-background);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
+    border-radius: var(--cinder-control-radius);
+    background: var(--_cinder-code-editor-surface);
+    min-inline-size: 0;
+  }
+
+  .cinder-code-editor__input--invalid {
+    border-color: var(--cinder-control-border-invalid);
+  }
+
+  /* A disabled editor takes the disabled control surface and loses its colour, never an opacity
+     fade: the highlighted code keeps its own contrast. */
+  .cinder-code-editor__input--disabled {
+    --_cinder-code-editor-surface: var(--cinder-control-background-disabled);
+    --_cinder-code-editor-gutter: var(--cinder-control-background-disabled);
+    filter: grayscale(0.8);
+  }
+
+  .cinder-code-editor__input:has(.cm-focused),
+  .cinder-code-editor__input:has(.cinder-code-editor__textarea:focus-visible) {
+    outline: var(--cinder-ring-width) solid transparent;
+    border-color: transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-code-editor__body {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  /* CodeMirror themes itself (see code-editor-runtime.ts) because its injected rules are
+     unlayered and would win over anything here; this host only reserves space until it mounts. */
+  .cinder-code-editor__editor {
+    min-inline-size: 0;
+  }
+
+  .cinder-code-editor__editor:empty {
+    display: none;
+  }
+
+  /* The textarea is the whole editor until CodeMirror loads, and again if it cannot. It grows
+     with its content where `field-sizing` exists and otherwise keeps the native `rows` height. It
+     sits inside the frame, so it draws neither a border nor a ring of its own. */
+  .cinder-code-editor__textarea {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: calc(3 * 1.5em + 2 * var(--cinder-space-2));
+    max-block-size: calc(var(--_cinder-code-editor-rows, 8) * 1.5em + 2 * var(--cinder-space-2));
+    resize: vertical;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: var(--cinder-space-2);
+    background: transparent;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-mono);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
+    line-height: 1.5;
+    field-sizing: content;
+  }
+
+  .cinder-code-editor__textarea::-webkit-scrollbar {
+    inline-size: var(--cinder-scrollbar-size);
+    block-size: var(--cinder-scrollbar-size);
+  }
+
+  .cinder-code-editor__textarea::-webkit-scrollbar-track {
+    background: var(--cinder-scrollbar-track);
+  }
+
+  .cinder-code-editor__textarea::-webkit-scrollbar-thumb {
+    background: var(--cinder-scrollbar-thumb);
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    .cinder-code-editor__textarea {
+      scrollbar-width: thin;
+      scrollbar-color: var(--cinder-scrollbar-thumb) var(--cinder-scrollbar-track);
+    }
+  }
+
+  .cinder-code-editor__textarea:focus {
+    outline: none;
+  }
+
+  .cinder-code-editor__textarea[hidden] {
+    display: none;
+  }
+
+  .cinder-code-editor__textarea::placeholder {
+    color: var(--cinder-text-muted);
+  }
+
+  /* The region is always mounted, so it takes no room while there is nothing in it. */
+  .cinder-code-editor__diagnostics:empty {
+    position: absolute;
+  }
+
+  .cinder-code-editor__diagnostics-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-code-editor__diagnostic--error {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-code-editor__diagnostic--warning {
+    color: var(--cinder-status-warning-text);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-code-editor__input:has(.cm-focused),
+    .cinder-code-editor__input:has(.cinder-code-editor__textarea:focus-visible) {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      box-shadow: none;
+    }
+  }
+}

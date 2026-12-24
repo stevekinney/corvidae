@@ -31,13 +31,12 @@
   },
   "dependencies": {
     "@codemirror/autocomplete": "catalog:",
-    "@codemirror/commands": "catalog:",
     "@codemirror/lang-json": "catalog:",
     "@codemirror/language": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
-    "@lezer/highlight": "catalog:",
     "@lostgradient/button": "workspace:*",
+    "@lostgradient/code-editor": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"

@@ -40,6 +40,7 @@
     "@lostgradient/checkbox-group": "workspace:*",
     "@lostgradient/chip": "workspace:*",
     "@lostgradient/code-block": "workspace:*",
+    "@lostgradient/code-editor": "workspace:*",
     "@lostgradient/collapsible": "workspace:*",
     "@lostgradient/color-picker": "workspace:*",
     "@lostgradient/color-swatch-picker": "workspace:*",

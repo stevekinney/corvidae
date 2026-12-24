@@ -96,6 +96,7 @@
     "@lostgradient/citation": "workspace:*",
     "@lostgradient/click-away-listener": "workspace:*",
     "@lostgradient/code-block": "workspace:*",
+    "@lostgradient/code-editor": "workspace:*",
     "@lostgradient/code-location": "workspace:*",
     "@lostgradient/collapsible": "workspace:*",
     "@lostgradient/color-field": "workspace:*",

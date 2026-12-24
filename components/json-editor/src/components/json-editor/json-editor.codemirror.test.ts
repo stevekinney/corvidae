@@ -545,17 +545,6 @@ describe('JsonEditor — marked lines', () => {
     expect(view.getByRole('status').textContent?.trim()).toBe('Line 2: Unknown key.');
   });
 
-  test('the scroller paints edge shadows and a disabled gutter takes the frame surface', async () => {
-    const { readFileSync } = await import('node:fs');
-    const theme = readFileSync(new URL('./json-editor-enhancement.ts', import.meta.url), 'utf8');
-    expect(theme).toContain("backgroundAttachment: 'local, local, local, scroll, scroll, scroll'");
-    expect(theme).toContain('var(--_cinder-json-editor-gutter, var(--cinder-surface-raised))');
-    const css = readFileSync(new URL('./json-editor.css', import.meta.url), 'utf8');
-    expect(css).toMatch(
-      /--_cinder-json-editor-gutter: var\(--cinder-control-background-disabled\)/,
-    );
-  });
-
   test('ignores a caller line that is past the end of the document', async () => {
     const view = render(JsonEditor, {
       id: 'payload',
