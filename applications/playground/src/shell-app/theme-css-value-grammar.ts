@@ -1,7 +1,7 @@
 /**
  * The restricted CSS-only user-value grammar (COR-488). Every `cssOverrides` write goes
  * through `validateCssUserValue`: the generic editor's CSS-only field, a recipe's complete
- * override, and the four tokens that have no DTCG value. It is pure; the browser's
+ * override, and the tokens that have no DTCG value. It is pure; the browser's
  * `CSS.supports` check is injected so tests can stand in for it.
  *
  * Stages, in order, each with a path-free message the caller prefixes with the token path:
