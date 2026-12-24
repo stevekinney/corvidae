@@ -1116,13 +1116,13 @@
         "value": 0,
         "unit": "px"
       },
-      "$description": "Room a page's scrolling area keeps at its end for a toast that stays until it is acted on (an Undo, a failure): ToastRegion sets it on the document element, to how far up from the viewport's bottom edge a bottom-anchored region reaches, while such a toast is shown, and 0 otherwise.",
+      "$description": "Room a page's scrolling area keeps at its end for a toast that stays until it is acted on (an Undo, a failure): ToastRegion sets it on the document element, to how far up from the viewport's bottom edge a bottom-anchored region reaches, while such a toast is shown, and `0px` otherwise. Emitted as `0px`, not a bare `0`, so a page can add it to a length inside `calc()`, where a unitless zero is a number and invalidates the sum.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-toast-reserve-padding",
           "public": true,
           "category": "spacing",
-          "cssRecipe": null
+          "cssRecipe": "0px"
         }
       }
     }
