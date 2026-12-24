@@ -54,6 +54,7 @@
     class: className,
     placement = 'top',
     labelsVisible = 'always',
+    divided = true,
     menuTogglePlacement = 'after-brand',
     brand,
     items,
@@ -67,6 +68,7 @@
     'data-collapsible': _dataCollapsible,
     'data-cinder-placement': _dataCinderPlacement,
     'data-cinder-label-visibility': _dataCinderLabelVisibility,
+    'data-cinder-divided': _dataCinderDivided,
     'data-cinder-menu-toggle-placement': _dataCinderMenuTogglePlacement,
     onclick: consumerOnClick,
     onkeydown: consumerOnKeyDown,
@@ -823,6 +825,7 @@
   data-collapsible={isCollapsible ? 'true' : 'false'}
   data-cinder-placement={placement}
   data-cinder-label-visibility={labelsVisible}
+  data-cinder-divided={divided ? undefined : 'false'}
   data-cinder-menu-toggle-placement={menuTogglePlacement}
   onclick={handleClick}
   onkeydown={handleKeyDown}

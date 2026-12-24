@@ -197,6 +197,11 @@ export function installFilePickerReturnFallback(
   return cleanup;
 }
 
+/** What a row is called: where the file sat, or its name. */
+export function fileUploadEntryName(entry: FileUploadEntry): string {
+  return entry.path ?? entry.file?.name ?? '';
+}
+
 export function synchronizeNativeFileInput(
   inputElement: HTMLInputElement | null | undefined,
   entries: FileUploadEntry[],
@@ -208,7 +213,7 @@ export function synchronizeNativeFileInput(
   const limit = fileUploadLimit(multiple, maxFiles);
   const acceptedFiles = (
     limit === undefined ? acceptedEntries : acceptedEntries.slice(0, limit)
-  ).map((entry) => entry.file);
+  ).flatMap((entry) => entry.file ?? []);
   if (nativeFilesMatch(inputElement.files, acceptedFiles)) return;
   if (typeof DataTransfer === 'undefined') {
     if (!nativeFilesFitTarget(inputElement.files, acceptedFiles)) inputElement.value = '';

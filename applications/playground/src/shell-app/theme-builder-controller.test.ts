@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
 import { awakeTurns, quietFor, waitUntil } from '@lostgradient/testing/wait-until';
+import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { bus, evaluator, tab } from './theme-builder-test-support.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { THEME_RECORD_VERSION } from './theme-draft-record.ts';
 import { domError, memoryThemeStore } from './theme-draft-test-support.ts';
+import type { JsonValue } from './theme-draft-types.ts';
+import { getNode } from './theme-override-tree.ts';
+import { authoredValueOf, buildEdit, followsFormula } from './theme-token-edit.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
@@ -232,6 +236,31 @@ describe('committing', () => {
     expect(workbench.revision).toBe(revision + 1);
   });
 
+  test('a literal equal to a formula’s fallback stays, because it turns the formula off', async () => {
+    const { controller } = tab(memoryThemeStore());
+    await controller.start();
+    const light = { colorMode: 'light', motion: 'default' } as const;
+    const set = async (path: string, $value: JsonValue) => {
+      const type = path.startsWith('radius') ? 'dimension' : 'color';
+      const outcome = await controller.commit({
+        kind: 'edit',
+        label: path,
+        edit: { kind: 'set-override', scope: 'light', path, node: { $type: type, $value } },
+      });
+      expect(outcome).toMatchObject({ ok: true });
+      return getNode(controller.draft!.envelope.overrides.light, path);
+    };
+    const { envelope } = controller.draft!;
+    expect(followsFormula(envelope, light, 'surface.hover')).toBe(true);
+    const fallback = authoredValueOf(envelope, light, 'surface.hover')!;
+    await set('surface.hover', { colorSpace: 'oklch', components: [0.6, 0.1, 250] });
+    expect(await set('surface.hover', fallback)).toMatchObject({ $value: fallback });
+    // Without a formula, the shipped value is no change.
+    expect(await set('radius.medium', { value: 9, unit: 'px' })).toBeDefined();
+    const shipped = authoredValueOf(envelope, light, 'radius.medium')!;
+    expect(await set('radius.medium', shipped)).toBeUndefined();
+  });
+
   test('a value the runtime rejects changes nothing and reports its path', async () => {
     const { controller, workbench } = tab(memoryThemeStore());
     await controller.start();
@@ -400,6 +429,26 @@ describe('history and reset', () => {
     expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { medium: px(4) } });
     await controller.reset({ kind: 'theme' }, 'Reset theme');
     expect(controller.history!.entries.at(-1)?.kind).toBe('reset');
+  });
+
+  test('resetting the theme drops what was typed and never applied, and a narrower reset does not', async () => {
+    const { controller, workbench } = tab(memoryThemeStore());
+    await controller.start();
+    const key = 'space.2@source';
+    await controller.commit(setRadius(4));
+    controller.setInputBuffer(key, { text: '9px', error: null });
+    await controller.reset({ kind: 'field', path: 'radius.medium' }, 'Reset radius.medium');
+    expect(Object.keys(controller.draft!.inputBuffer)).toEqual([key]);
+
+    await controller.commit(setRadius(4));
+    await controller.reset({ kind: 'theme' }, 'Reset theme');
+    expect(controller.draft!.inputBuffer).toEqual({});
+    expect(workbench.previewIsLastValid).toBe(false);
+
+    // The same holds when the typed value is all there is to reset.
+    controller.setInputBuffer(key, { text: '9px', error: null });
+    await controller.reset({ kind: 'theme' }, 'Reset theme');
+    expect(controller.draft!.inputBuffer).toEqual({});
   });
 
   test('switching context renders that context’s map and adds no history', async () => {
@@ -663,7 +712,7 @@ describe('the library', () => {
 
     await controller.deleteTheme(second.id);
     await controller.flush();
-    expect(controller.permanentDeleteCopy(second.id)).toContain('embedded Cinder base');
+    expect(controller.permanentDeleteCopy(second.id)).toContain('leaves this browser for good');
     await controller.permanentlyDeleteTheme(second.id);
     expect(controller.library.entries[second.id]).toBeUndefined();
     expect(store.data.themes.has(second.id)).toBe(false);
@@ -728,5 +777,82 @@ describe('two tabs', () => {
     expect(copy.ok).toBe(true);
     expect(two.controller.active?.draft.envelope.name).toBe('Cinder default 2');
     expect(two.controller.conflict).toBeNull();
+  });
+});
+
+describe('what counts as a change', () => {
+  test('setting a token to the value it already has changes nothing', async () => {
+    const { controller } = tab(memoryThemeStore());
+    await controller.start();
+    await controller.commit(setRadius(11));
+    await controller.commit({
+      kind: 'reset',
+      label: 'Reset radius',
+      edit: { kind: 'remove-override', scope: 'shared', path: 'radius.medium' },
+    });
+    const stock = authoredValueOf(
+      controller.draft!.envelope,
+      { colorMode: 'light', motion: 'default' },
+      'radius.medium',
+    );
+    await controller.commit({
+      kind: 'edit',
+      label: 'Edit radius',
+      edit: {
+        kind: 'set-override',
+        scope: 'shared',
+        path: 'radius.medium',
+        node: { $type: 'dimension', $value: stock! },
+      },
+    });
+    expect(controller.changedPaths.size).toBe(0);
+  });
+
+  test.each(['space.2', 'accent.solid'])(
+    'the editors’ own edit of %s back to its value changes nothing',
+    async (path) => {
+      const { controller } = tab(memoryThemeStore());
+      await controller.start();
+      const context = { colorMode: 'light', motion: 'default' } as const;
+      const row = catalogueRowByPath(path)!;
+      const scope = path === 'space.2' ? 'shared' : 'light';
+      const stock = authoredValueOf(controller.draft!.envelope, context, path);
+      const type = async (value: unknown) => {
+        const built = buildEdit(
+          row,
+          controller.draft!.envelope,
+          context,
+          scope,
+          JSON.stringify(value),
+        );
+        if (!built.ok) throw new Error(built.message);
+        const outcome = await controller.commit({
+          kind: 'edit',
+          label: `Edit ${path}`,
+          edit: built.edit,
+          inputKey: path,
+        });
+        expect(outcome.ok).toBe(true);
+      };
+      await type(stock);
+      expect(controller.changedPaths.size).toBe(0);
+    },
+  );
+
+  test('only an edit to a token is measured for outlines', async () => {
+    const { controller, workbench } = tab(memoryThemeStore());
+    await controller.start();
+    const silent = (): boolean => workbench.revision === workbench.restoredRevision;
+    await controller.commit(setRadius(11));
+    expect(silent()).toBe(false);
+    await controller.undo();
+    expect(silent()).toBe(false);
+    await controller.commit(setRadius(13));
+    await controller.reset({ kind: 'theme' }, 'Reset theme');
+    expect(silent()).toBe(true);
+    await controller.undo();
+    expect(silent()).toBe(true);
+    await controller.createTheme('Second');
+    expect(silent()).toBe(true);
   });
 });

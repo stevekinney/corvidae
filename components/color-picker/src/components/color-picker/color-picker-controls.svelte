@@ -90,6 +90,8 @@
     onAlphaPointerUp,
     onAlphaPointerCancel,
   }: ColorPickerControlsProps = $props();
+
+  const huePosition = $derived(Math.min(100, (hue / 359) * 100));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -112,7 +114,7 @@
 >
   <div
     class="cinder-color-picker__gradient-handle"
-    style="left: {handlePosition.x}%; top: {handlePosition.y}%;"
+    style="left: {handlePosition.x}%; top: {handlePosition.y}%; transform: translate(calc({handlePosition.x}% * -1), calc({handlePosition.y}% * -1)); background: hsl({hue}, {saturation}%, {lightnessValue}%);"
     aria-hidden="true"
   ></div>
 </div>
@@ -137,7 +139,7 @@
 >
   <div
     class="cinder-color-picker__hue-thumb"
-    style="left: {Math.min(100, (hue / 359) * 100)}%;"
+    style="left: {huePosition}%; transform: translate(calc({huePosition}% * -1), -50%); background: {hueColor};"
     aria-hidden="true"
   ></div>
 </div>
@@ -164,7 +166,8 @@
   >
     <div
       class="cinder-color-picker__alpha-thumb"
-      style="left: {alphaValue * 100}%;"
+      style="left: {alphaValue * 100}%; transform: translate(calc({alphaValue *
+        100}% * -1), -50%); background: linear-gradient({previewColor}, {previewColor}) var(--cinder-checker-base);"
       aria-hidden="true"
     ></div>
   </div>
@@ -187,7 +190,7 @@
     class="cinder-color-picker__preview"
     data-cinder-alpha={isOpaqueForFormat(alphaValue, format) ? undefined : ''}
     aria-label={internalValue ? `Selected color: ${internalValue}` : 'Selected color: none'}
-    style="--cinder-color-picker-preview: {previewColor};"
+    style="--cinder-color-picker-preview: {previewColor}; --cinder-color-picker-base: hsl({hue}, {saturation}%, {lightnessValue}%);"
   ></div>
   <div class="cinder-color-picker__formats" role="group" aria-label="Copy color formats">
     <CopyButton

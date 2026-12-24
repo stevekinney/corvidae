@@ -1,17 +1,34 @@
 <script lang="ts">
   /*
-   * The checks panel (COR-259): the accessibility report for the committed revision, grouped by
-   * severity, with scoped wording only. It never says "Accessible" or "certified": it says what
-   * was checked (this revision, six contexts, the listed scenes) and what was not.
+   * The checks panel (COR-259): the accessibility report for the committed revision. The result
+   * leads, with its icon and how many there are; then come the things to fix, each with the two
+   * colors drawn. Suggestions (by rule), what passed and what the checks cover fold away under
+   * them. Scoped wording only. It never says "Accessible" or "certified": it says what was checked
+   * (the color pairs of the example scenes, in every context) and what was not.
    *
    * Background revalidation never moves focus. The aggregate result is announced once, after a
    * committed change, through a polite live region. A report for an older revision is shown as
    * out of date and can never read as a Pass.
    */
-  import { Button, Select } from '@lostgradient/cinder';
+  import { Button, Collapsible, Select } from '@lostgradient/cinder';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Eye from '@lucide/svelte/icons/eye';
+  import History from '@lucide/svelte/icons/history';
+  import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { tick, untrack } from 'svelte';
 
-  import { describeContexts, distinctOutcome, groupAcrossMotion } from './theme-check-grouping.ts';
+  import { undoIcon } from './theme-action-icons.svelte';
+  import {
+    acrossMotionKey,
+    clusterByToken,
+    describeContexts,
+    distinctOutcome,
+    groupAcrossMotion,
+    type FindingGroup,
+  } from './theme-check-grouping.ts';
   import { themePreviewSceneById } from './theme-preview-scenes.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import {
@@ -81,25 +98,15 @@
     'needs-review': 'Needs review',
     advisory: 'Suggestions',
   };
-  // Plain words for a first-time reader (owner decision, 2026-12-15); the rule names and exact
-  // measurements stay in each finding's details.
-  const SEVERITY_NOTES: Record<Severity, string> = {
-    'invalid-source':
-      'Some values are not valid, so the theme cannot be checked until they are fixed.',
-    'accessibility-error':
-      'Text or controls too faint to read or see. Fix these before you export the CSS.',
-    'needs-review':
-      'The checks could not measure these, usually because a color is see-through. Look at each one before you export the CSS.',
-    advisory: 'Suggestions from Cinder’s own guidelines. They never hold an export.',
-  };
+  const SEVERITY_ICONS = {
+    'invalid-source': OctagonAlert,
+    'accessibility-error': TriangleAlert,
+    'needs-review': Eye,
+    advisory: Lightbulb,
+  } as const;
 
-  /** Only an open group renders its findings, so a long advisory list costs nothing until read. */
-  let opened = $state<Record<Severity, boolean>>({
-    'invalid-source': true,
-    'accessibility-error': true,
-    'needs-review': true,
-    advisory: false,
-  });
+  /** The suggestion rules opened: their findings render only then. There are many, and none holds an export. */
+  let openRules = $state<Record<string, boolean>>({});
 
   const draft = $derived(controller?.draft ?? null);
   const report = $derived(session.report);
@@ -118,6 +125,29 @@
   );
   const records = $derived(report === null ? [] : allRecords(report));
   const passed = $derived(distinctOutcome(records, 'pass'));
+  const itemsOf = (severity: Severity): FindingGroup[] =>
+    grouped.find((group) => group.severity === severity)?.items ?? [];
+  const toFix = $derived(grouped.filter((group) => group.severity !== 'advisory'));
+  /** Items of one rule together, in the order the rules first appear. */
+  function byRule(items: readonly FindingGroup[]): Array<{ title: string; items: FindingGroup[] }> {
+    const rules = new Map<string, FindingGroup[]>();
+    for (const item of items) {
+      const { title } = ruleById(item.record.ruleId);
+      rules.set(title, [...(rules.get(title) ?? []), item]);
+    }
+    return [...rules].map(([title, ruleItems]) => ({ title, items: ruleItems }));
+  }
+  const suggestions = $derived(byRule(itemsOf('advisory')));
+  /** What passed, one line a rule, each check counted once across motion settings. */
+  const passedByRule = $derived.by(() => {
+    const rules = new Map<string, Set<string>>();
+    for (const record of records) {
+      if (record.severity !== null || record.outcome !== 'pass') continue;
+      const { title } = ruleById(record.ruleId);
+      rules.set(title, (rules.get(title) ?? new Set()).add(acrossMotionKey(record)));
+    }
+    return [...rules].map(([title, keys]) => ({ title, count: keys.size }));
+  });
   const exempt = $derived(distinctOutcome(records, 'exempt'));
   /** The summary counts what the list shows; source diagnostics are listed one by one. */
   const shownCounts = $derived(
@@ -131,17 +161,48 @@
     ) as Record<Severity, number>,
   );
 
-  const STATUS_LINES: Record<typeof readiness, string> = {
-    checking: 'Checking this revision in all six contexts.',
-    stale: 'These results are for an earlier revision and are out of date.',
-    'blocked-invalid-source': 'Some values are not valid. Fix them before you export.',
-    'blocked-accessibility-errors':
-      'Some colors are too faint to read. Fix them before you export the CSS; the source file always exports.',
-    'needs-review':
-      'Some colors could not be measured. Look at each one before you export the CSS.',
-    ready:
-      'Every checked color reads clearly in light and dark mode. The checks cover the example scenes, not every page you might build.',
-  };
+  type Result = { title: string; text: string; tone: string; icon: typeof CircleCheck };
+  const pairs = (count: number): string => `${count} color ${count === 1 ? 'pair' : 'pairs'}`;
+  const RESULTS: Record<typeof readiness, Result> = $derived({
+    checking: {
+      title: 'Checking your theme',
+      text: 'Measuring every color pair in light and dark mode.',
+      tone: 'neutral',
+      icon: LoaderCircle,
+    },
+    stale: {
+      title: 'Out of date',
+      text: 'The theme changed after these results.',
+      tone: 'neutral',
+      icon: History,
+    },
+    'blocked-invalid-source': {
+      title: 'Some values are not valid',
+      text: 'Fix them first. The rest of the theme cannot be checked, or exported, until then.',
+      tone: 'danger',
+      icon: OctagonAlert,
+    },
+    'blocked-accessibility-errors': {
+      // The list right below is headed with what is wrong and how many; this says what it means.
+      title: 'Fix these before you export the CSS',
+      text: 'You can export the source file any time.',
+      tone: 'danger',
+      icon: TriangleAlert,
+    },
+    'needs-review': {
+      title: `${pairs(shownCounts['needs-review'])} to look at`,
+      text: 'The checks could not measure these, usually because a color is see-through. Look at each one before you export the CSS.',
+      tone: 'warning',
+      icon: Eye,
+    },
+    ready: {
+      title: 'Ready to export',
+      text: 'Every checked color reads clearly in light and dark mode. The checks cover the example scenes, not every page you might build.',
+      tone: 'success',
+      icon: CircleCheck,
+    },
+  });
+  const result = $derived(RESULTS[readiness]);
 
   function show(record: ReportRecord): void {
     const path = record.tokenPaths[0];
@@ -173,23 +234,15 @@
 
   /** The finding ids that render, in reading order. */
   const renderedIds = (): string[] =>
-    grouped
-      .filter((group) => opened[group.severity])
-      .flatMap((group) => group.items.map((item) => item.record.id));
+    [
+      ...toFix.flatMap((group) => clusterByToken(group.items).map(({ lead }) => lead)),
+      ...suggestions.filter((rule) => openRules[rule.title] === true).flatMap((rule) => rule.items),
+    ].map((item) => item.record.id);
 
   const findingElement = (id: string): HTMLElement | null =>
     [...(root?.querySelectorAll<HTMLElement>('[data-finding-id]') ?? [])].find(
       (node) => node.dataset['findingId'] === id,
     ) ?? null;
-
-  /** From the summary to the first finding of a severity, opening its group. */
-  async function goTo(severity: Severity): Promise<void> {
-    opened[severity] = true;
-    await tick();
-    const first = grouped.find((group) => group.severity === severity)?.items[0];
-    if (first !== undefined) findingElement(first.record.id)?.focus();
-    else root?.querySelector<HTMLElement>('#checks-invalid-heading')?.focus();
-  }
 
   /** Set only by Apply or Undo, so background revalidation can never move focus. */
   let pendingFocus = $state.raw<{
@@ -264,69 +317,51 @@
   aria-busy={!current}
   bind:this={root}
 >
-  <p class="status" data-testid="checks-status" tabindex="-1" bind:this={statusLine}>
-    {STATUS_LINES[readiness]}
-  </p>
+  <div
+    class="result"
+    data-tone={result.tone}
+    data-testid="checks-status"
+    tabindex="-1"
+    bind:this={statusLine}
+  >
+    <result.icon size={20} strokeWidth={2} aria-hidden="true" />
+    <div class="result__words">
+      <p class="result__title">{result.title}</p>
+      <p>{result.text}</p>
+    </div>
+  </div>
   <div class="sr-only" role="status" aria-live="polite" data-testid="checks-announcer">
     {session.announcement}
   </div>
-  <div class="tools">
-    <Select
-      id="checks-fix-gamut"
-      label="Colors a fix may use"
-      options={[
-        { value: 'srgb', label: 'sRGB, for every screen (default)' },
-        { value: 'display-p3', label: 'Display P3, for wide-color screens' },
-      ]}
-      value={gamut}
-      onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
-    />
-    {#if undoable}
-      <Button
-        label="Undo last fix"
-        variant="secondary"
-        size="sm"
-        aria-label={`Undo last fix: ${controller?.undoLabel ?? ''}`}
-        onclick={() => void undoFix()}
-      />
-    {/if}
-  </div>
 
   {#if report !== null}
-    <p class="scope" data-testid="checks-scope">
-      Checked revision {report.stamp.sourceRevision} in light and dark mode with every motion setting
-      ({report.stamp.contexts.length} combinations), against the example scenes.
-    </p>
-    {#if counts !== null}
-      <ul class="counts" aria-label="Result counts">
-        {#each SEVERITIES as severity (severity)}
-          <li data-testid={`count-${severity}`}>
-            {#if shownCounts[severity] > 0}
-              <Button
-                label={`${SEVERITY_TITLES[severity]}: ${shownCounts[severity]}`}
-                variant="ghost"
-                size="sm"
-                flush
-                aria-label={`Go to the first finding in ${SEVERITY_TITLES[severity]}, ${shownCounts[severity]} in total`}
-                onclick={() => void goTo(severity)}
-              />
-            {:else}
-              <span class="counts__plain">{SEVERITY_TITLES[severity]}: 0</span>
-            {/if}
-          </li>
-        {/each}
-        <!-- Counted once across motion settings, as the findings are (UX audit C5). -->
-        <li><span class="counts__plain">Checks passed: {passed}</span></li>
-        <li><span class="counts__plain">Not applicable: {exempt}</span></li>
-      </ul>
+    {#if undoable}
+      <div>
+        <Button
+          label="Undo last fix"
+          leadingIcon={undoIcon}
+          variant="secondary"
+          size="sm"
+          aria-label={`Undo last fix: ${controller?.undoLabel ?? ''}`}
+          onclick={() => void undoFix()}
+        />
+      </div>
     {/if}
+
     {#if report.sourceValidity.status === 'invalid'}
-      <section aria-labelledby="checks-invalid-heading">
-        <h3 id="checks-invalid-heading" tabindex="-1">{SEVERITY_TITLES['invalid-source']}</h3>
-        <ul class="invalid">
+      <section class="group" data-tone="danger" aria-labelledby="checks-invalid-heading">
+        <h3 id="checks-invalid-heading" tabindex="-1">
+          <OctagonAlert size={16} strokeWidth={2} aria-hidden="true" />
+          {SEVERITY_TITLES['invalid-source']}
+        </h3>
+        <ul class="list">
           {#each report.sourceValidity.diagnostics as diagnostic (`${diagnostic.context}:${diagnostic.path}:${diagnostic.message}`)}
-            <li>
-              {diagnostic.path} ({diagnostic.context}): {diagnostic.message}
+            <li class="invalid">
+              <p>
+                <code>{diagnostic.path}</code>
+                <span class="muted">{describeContexts([diagnostic.context])}</span>
+              </p>
+              <p>{diagnostic.message}</p>
               {#if controller !== undefined}
                 <ThemeRemediationControl
                   {controller}
@@ -341,56 +376,186 @@
       </section>
     {/if}
 
-    {#each grouped as group (group.severity)}
-      <details
+    {#each toFix as group (group.severity)}
+      {@const Icon = SEVERITY_ICONS[group.severity]}
+      <section
         class="group"
-        open={opened[group.severity]}
-        ontoggle={(event) => (opened[group.severity] = event.currentTarget.open)}
+        data-tone={group.severity === 'needs-review' ? 'warning' : 'danger'}
         data-testid={`group-${group.severity}`}
+        aria-labelledby={`checks-${group.severity}-heading`}
       >
-        <summary>
-          <h3>{SEVERITY_TITLES[group.severity]} ({group.items.length})</h3>
-        </summary>
-        <p class="note">{SEVERITY_NOTES[group.severity]}</p>
-        {#if opened[group.severity]}
-          <ul class="list">
-            {#each group.items as item (item.record.id)}
-              <ThemeCheckFinding
-                record={item.record}
-                contexts={item.contexts}
-                onshow={show}
-                actions={remediation}
-              />
-            {/each}
-          </ul>
+        <h3 id={`checks-${group.severity}-heading`}>
+          <Icon size={16} strokeWidth={2} aria-hidden="true" />
+          <span data-testid={`count-${group.severity}`}
+            >{SEVERITY_TITLES[group.severity]} ({group.items.length})</span
+          >
+        </h3>
+        {#if group.severity !== 'needs-review'}
+          <!-- Beside the fixes it applies to, and only when there is something to fix. -->
+          <Select
+            id="checks-fix-gamut"
+            label="Colors a fix may use"
+            options={[
+              { value: 'srgb', label: 'sRGB, for every screen' },
+              { value: 'display-p3', label: 'Display P3, for wide-color screens' },
+            ]}
+            value={gamut}
+            onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
+          />
         {/if}
-      </details>
+        <ul class="list">
+          {#each clusterByToken(group.items) as { lead, others } (lead.record.id)}
+            <ThemeCheckFinding
+              record={lead.record}
+              contexts={lead.contexts}
+              others={others.map((other) => other.record)}
+              onshow={show}
+              actions={remediation}
+            />
+          {/each}
+        </ul>
+      </section>
     {/each}
 
-    <details class="group">
-      <summary><h3>What these checks do not cover</h3></summary>
-      <ul>
-        {#each report.untested as area (area)}
-          <li>{area}</li>
-        {/each}
-      </ul>
-    </details>
+    <div class="more">
+      {#if suggestions.length > 0}
+        <Collapsible
+          variant="flat"
+          animated={false}
+          trigger={`Suggestions (${shownCounts.advisory})`}
+          data-testid="group-advisory"
+        >
+          <p class="muted">From Cinder’s own guidelines. They never hold an export.</p>
+          {#each suggestions as rule (rule.title)}
+            <Collapsible
+              variant="flat"
+              animated={false}
+              bind:open={
+                () => openRules[rule.title] ?? false, (open) => (openRules[rule.title] = open)
+              }
+              labelClass="more__rule"
+              trigger={`${rule.title} (${rule.items.length})`}
+              data-testid="suggestion-rule"
+            >
+              {#if openRules[rule.title]}
+                <ul class="list">
+                  {#each rule.items as item (item.record.id)}
+                    <ThemeCheckFinding
+                      record={item.record}
+                      contexts={item.contexts}
+                      titled={false}
+                      onshow={show}
+                      actions={remediation}
+                    />
+                  {/each}
+                </ul>
+              {/if}
+            </Collapsible>
+          {/each}
+        </Collapsible>
+      {/if}
+      {#if passedByRule.length > 0}
+        <Collapsible
+          variant="flat"
+          animated={false}
+          trigger={`Passed (${passed})`}
+          data-testid="checks-passed"
+        >
+          <ul class="passed">
+            {#each passedByRule as rule (rule.title)}
+              <li>
+                <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{rule.title}</span>
+                <span class="passed__count">{rule.count}</span>
+              </li>
+            {/each}
+          </ul>
+        </Collapsible>
+      {/if}
+      <Collapsible
+        variant="flat"
+        animated={false}
+        trigger="What the checks cover"
+        data-testid="checks-scope"
+      >
+        <p>
+          Every color pair in the example scenes, in light and dark mode and with every motion
+          setting.{#if exempt > 0}
+            Another {exempt} pairs, such as disabled controls, have no minimum to meet.{/if}
+        </p>
+        <p class="more__label">Test these yourself:</p>
+        <ul class="untested">
+          {#each report.untested as area (area)}
+            <li>{area}</li>
+          {/each}
+        </ul>
+      </Collapsible>
+    </div>
   {/if}
 </div>
 
 <style>
   .panel {
     display: grid;
-    gap: 8px;
+    gap: 16px;
     min-width: 0;
   }
-  p {
+  p,
+  h3 {
     margin: 0;
   }
-  .status {
+  code {
+    font-size: var(--cinder-text-code);
+    overflow-wrap: anywhere;
+  }
+  .muted {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  /* The result: a status surface, so a tint and an icon, never a stripe down its edge. */
+  .result {
+    display: flex;
+    align-items: start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
+    font-size: var(--cinder-text-sm);
+  }
+  .result[data-tone='success'] {
+    background: var(--cinder-status-success-background);
+  }
+  .result[data-tone='warning'] {
+    background: var(--cinder-status-warning-background);
+  }
+  .result[data-tone='danger'] {
+    background: var(--cinder-status-danger-background);
+  }
+  .result > :global(svg) {
+    flex: none;
+  }
+  [data-tone='success'] > :global(svg),
+  .passed :global(svg) {
+    color: var(--cinder-status-success-text);
+  }
+  [data-tone='warning'] > :global(svg),
+  [data-tone='warning'] > h3 :global(svg) {
+    color: var(--cinder-status-warning-text);
+  }
+  [data-tone='danger'] > :global(svg),
+  [data-tone='danger'] > h3 :global(svg) {
+    color: var(--cinder-status-danger-text);
+  }
+  .result__words {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .result__title {
+    font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
   }
-  .status:focus-visible,
+  .result:focus-visible,
   #checks-invalid-heading:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow:
@@ -398,65 +563,69 @@
       0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
   }
   @media (forced-colors: active) {
-    .status:focus-visible,
+    .result {
+      border: 1px solid CanvasText;
+    }
+    .result:focus-visible,
     #checks-invalid-heading:focus-visible {
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 3px;
     }
   }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 8px;
-  }
-  .invalid {
+  .group {
     display: grid;
     gap: 8px;
+    min-width: 0;
   }
-  .scope,
-  .note {
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-  }
-  .counts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
-    gap: 2px 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--cinder-text-sm);
-  }
-  .counts li {
+  h3 {
     display: flex;
     align-items: center;
-  }
-  /* Plain counts line up with the flush ghost buttons beside them: same height, same text edge. */
-  .counts__plain {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--cinder-control-height-sm);
-    color: var(--cinder-text-muted);
-  }
-  summary {
-    cursor: pointer;
-  }
-  summary h3 {
-    display: inline;
-    margin: 0;
+    gap: 8px;
     font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
   }
-  .list {
+  .list,
+  .passed {
     margin: 0;
     padding: 0;
+    list-style: none;
   }
-  .group ul {
+  .invalid {
+    display: grid;
+    gap: 6px;
+    padding-block: 12px;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  .more {
+    border-block-start: 1px solid var(--cinder-border-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  /* A rule sits inside Suggestions, so it reads as a row of it, not as another section. */
+  .more :global(.more__rule) {
+    font-weight: var(--cinder-font-normal);
+  }
+  .more__label {
+    margin-block: 8px 4px;
+    font-weight: var(--cinder-font-medium);
+  }
+  .passed {
+    display: grid;
+    gap: 8px;
+  }
+  .passed li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .passed__count {
+    margin-inline-start: auto;
+    color: var(--cinder-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .untested {
+    margin: 0;
     padding-inline-start: 1.25rem;
-  }
-  .group .list {
-    padding-inline-start: 0;
   }
   .sr-only {
     position: absolute;

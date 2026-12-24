@@ -68,6 +68,8 @@ describe('the interoperability matrix', () => {
       const entry = loaded.find((candidate) => candidate.fixture.id === id)!;
       expect(canApply(entry.result)).toBe(true);
       const facts = Object.fromEntries(entry.result.facts.map((f) => [f.label, f.value]));
+      expect(entry.result.changes).toBe(0);
+      expect(entry.result.headline).toContain('changes nothing you can see');
       expect(facts['Known Cinder tokens']).toBe('0');
       expect(Number(facts['Source tokens (kept, no CSS)'])).toBeGreaterThan(10);
     }

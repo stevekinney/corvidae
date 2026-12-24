@@ -472,6 +472,8 @@ test.describe('1440px viewport', () => {
       // The top-left corner is outside the centered palette: a backdrop click.
       else await page.mouse.click(10, 10);
       await expect(palette(page)).toBeHidden();
+      // The dialog is hidden just before it gives back the page's scrolling and its listeners.
+      await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
     };
 
     // The first cycle loads and mounts the palette; it is the baseline.
@@ -556,6 +558,11 @@ test.describe('390px viewport', () => {
     await input.fill('no such component');
     const status = emptyMessage(page);
     await expect(status).toBeInViewport();
+    // The two boxes are read one after the other, so the sheet must have stopped sliding.
+    await input.evaluate(async (field) => {
+      const panel = field.closest('.cinder-command-palette__panel');
+      await Promise.all(panel?.getAnimations().map((animation) => animation.finished) ?? []);
+    });
     const field = await input.boundingBox();
     const message = await status.boundingBox();
     if (!field || !message)
@@ -701,4 +708,27 @@ test('component search stays in place through open, typing and close with classi
     expect(await layout()).toEqual(initial);
   }
   expect(consoleProblems.get(page)).toEqual([]);
+});
+
+// The blur once stayed at full strength until the closed list had been torn down, then vanished.
+test('Escape starts clearing the blurred backdrop along with the panel', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: TRIGGER_NAME }).click();
+  const palette = page.getByRole('dialog', { name: TRIGGER_NAME });
+  await expect(palette.getByRole('option').first()).toBeVisible();
+  await palette.evaluate(async (dialog) => {
+    await Promise.all(
+      dialog.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+    dialog.addEventListener('transitionrun', (event) => {
+      if (!(event instanceof TransitionEvent) || event.pseudoElement !== '::backdrop') return;
+      dialog.ownerDocument.documentElement.dataset[
+        `fading${event.propertyName.replace(/\W/g, '')}`
+      ] = '';
+    });
+  });
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-fadingbackdropfilter', '');
+  await expect(page.locator('html')).toHaveAttribute('data-fadingbackgroundcolor', '');
 });
