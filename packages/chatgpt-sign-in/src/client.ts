@@ -128,7 +128,14 @@ interface HeldRenewal extends Snapshot {
    * was made from. None began during that read.
    */
   seen: number;
+  /**
+   * Whether the store refused a write of it that no readable record has explained. Another writer
+   * may have won, so it is kept and not handed out until a write succeeds or a record settles it.
+   */
+  refused: boolean;
 }
+
+type LookedUp = { unknown: true } | { unknown: false; record: CredentialRecord | undefined };
 
 /** A stored account record: readable, or the typed reason it is not. */
 interface Stored {
@@ -650,8 +657,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
    * Whether a sign-in has been saved over the one `renewal` renews. The store answers when it can
    * be read; the saves this client has seen land answer when it cannot.
    */
-  async function isReplaced(clientId: string, renewal: HeldRenewal): Promise<boolean> {
-    const read = await lookUp(clientId);
+  function isReplaced(clientId: string, renewal: HeldRenewal, read: LookedUp): boolean {
     // Asked after the read: a sign-in may be saved while it runs.
     if (hasSeenReplacement(clientId, renewal)) return true;
     if (read.unknown || read.record === undefined) return false;
@@ -681,9 +687,12 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   async function getSession(clientId: string): Promise<Session | undefined> {
     const held = unsaved.get(clientId);
     if (held !== undefined) {
-      if (!(await isReplaced(clientId, held))) return sessionOf(held.record);
-      // A sign-out under way is revoking what is held, so it settles it.
-      if (!signingOut.has(clientId)) await discard(clientId, held);
+      const read = await lookUp(clientId);
+      if (isReplaced(clientId, held, read)) {
+        // A sign-out under way is revoking what is held, so it settles it.
+        if (!signingOut.has(clientId)) await discard(clientId, held);
+      } else if (!held.refused || (!read.unknown && read.record !== undefined))
+        return sessionOf(held.record);
     }
     const snapshot = await readSnapshot(clientId);
     return snapshot === undefined ? undefined : sessionOf(snapshot.record);
@@ -702,7 +711,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   /**
    * Where a renewal whose write threw, or was refused, stands. `saved`: the write landed.
    * `unsaved`: it is still to be written, over `revision`. `over`: a sign-in, another renewal or a
-   * sign-out has replaced it. `unknown`: the store cannot say.
+   * sign-out has replaced it. `unknown`: the store cannot say. `threw` is about the latest write
+   * only; an earlier refusal stays on the renewal.
    */
   type Standing =
     | { is: 'saved' | 'unsaved'; revision: string }
@@ -724,8 +734,19 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     if (hasSeenReplacement(clientId, renewal)) return { is: 'over' };
     const record = stored?.record;
     const kept: Standing = { is: 'unsaved', revision: renewal.revision };
-    // A record that cannot be read or is gone says nothing about a write that only threw.
-    if (stored === undefined || record === undefined) return threw ? kept : { is: 'over' };
+    // A record that cannot be read or is gone says nothing about a write that threw, nor about a
+    // refusal before it.
+    if (stored === undefined || record === undefined) {
+      if (!threw) return { is: 'over' };
+      if (!renewal.refused) return kept;
+      const error = new ChatgptSignInError(
+        'store_failed',
+        'The credential record cannot be read.',
+        true,
+        { cause: stored?.problem },
+      );
+      return { is: 'unknown', error };
+    }
     if (record.idToken !== renewal.record.idToken) return { is: 'over' };
     const { revision } = stored;
     // Both tokens: an issuer may rotate the refresh token and repeat the access token.
@@ -737,7 +758,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     // This client's own earlier write, which reported that it did not land.
     if (holdsOneOf(renewal.unconfirmed, record)) return { is: 'unsaved', revision };
     // A refusal that moved nothing is the store's, not another writer's.
-    return threw || revision === renewal.revision ? kept : { is: 'over' };
+    return !renewal.refused || revision === renewal.revision ? kept : { is: 'over' };
   }
 
   /** Tries to save a renewed record the last call could not. Returns the snapshot to continue from. */
@@ -749,6 +770,8 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         unsaved.delete(clientId);
         return { record: held.record, revision: written.revision };
       }
+      // Marked before the read back, so that nothing describes it while that runs.
+      held.refused = true;
     } catch {
       threw = true;
     }
@@ -761,14 +784,14 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
     }
     if (standing.is === 'unknown') {
       // A refusal that cannot be explained: nothing is sent until the store answers.
-      if (!threw) throw standing.error;
+      if (held.refused) throw standing.error;
       return held;
     }
     if (standing.is === 'saved') {
       unsaved.delete(clientId);
       return { record: held.record, revision: standing.revision };
     }
-    const moved = { ...held, revision: standing.revision };
+    const moved = { ...held, revision: standing.revision, refused: false };
     unsaved.set(clientId, moved);
     return moved;
   }
@@ -858,7 +881,13 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
         renewed.earliestRefreshAt = response.earliestRefreshAt;
       const baseRevision = snapshot.revision;
       const unconfirmed = new Set(snapshot.unconfirmed).add(pairOf(tokens));
-      const failed: HeldRenewal = { record: renewed, revision: baseRevision, seen, unconfirmed };
+      const failed: HeldRenewal = {
+        record: renewed,
+        revision: baseRevision,
+        seen,
+        unconfirmed,
+        refused: false,
+      };
       snapshot = undefined;
       let threw = false;
       try {
@@ -867,6 +896,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
           unsaved.delete(clientId);
           return tokenOf(renewed);
         }
+        failed.refused = true;
       } catch {
         threw = true;
       }
@@ -878,7 +908,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       // A refusal that cannot be explained may be the store's own, with the token just sent still
       // saved: the renewal is kept, and nothing is sent until the store answers. It is reported too,
       // since another writer may have won, and then nothing keeps it.
-      if (standing.is === 'unknown' && !threw) {
+      if (standing.is === 'unknown' && failed.refused) {
         leave(clientId);
         unsaved.set(clientId, failed);
         throw standing.error;
@@ -886,7 +916,9 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
       if (standing.is === 'unsaved' || standing.is === 'unknown') {
         // The renewed token is the only live one: hold it, and save it next.
         const moved =
-          standing.is === 'unsaved' ? { ...failed, revision: standing.revision } : failed;
+          standing.is === 'unsaved'
+            ? { ...failed, revision: standing.revision, refused: false }
+            : failed;
         unsaved.set(clientId, moved);
         if (threw) return tokenOf(renewed);
         held = moved;
@@ -982,9 +1014,7 @@ export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignI
   }
 
   /** Reads the record. `unknown` when the store cannot say what, if anything, is saved. */
-  async function lookUp(
-    clientId: string,
-  ): Promise<{ unknown: true } | { unknown: false; record: CredentialRecord | undefined }> {
+  async function lookUp(clientId: string): Promise<LookedUp> {
     try {
       const stored = await readStored(clientId);
       if (stored !== undefined && stored.record === undefined) return { unknown: true };

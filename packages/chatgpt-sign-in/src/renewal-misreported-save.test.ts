@@ -13,12 +13,20 @@ import { createMemoryCredentialStore } from './testing.ts';
 
 /** `lands`: the write is made and then throws. `fails`: it throws unmade. */
 type WriteFault = 'lands' | 'fails' | 'conflicts';
-type ReadFault = 'fails' | 'answers';
+/**
+ * `missing`, `garbled`: what the read says of the record, which stays as it was. `rotated`,
+ * `replaced`: another writer saved the sign-in's next tokens, or a new sign-in, before the read.
+ */
+type ReadFault = 'fails' | 'answers' | 'missing' | 'garbled' | 'rotated' | 'replaced';
 
 /** `oneAccessToken`: an issuer that rotates the refresh token and repeats the access token. */
-async function createWorld({ oneAccessToken = false } = {}) {
-  const time = Date.UTC(2026, 11, 12);
-  const now = () => time;
+async function createWorld({
+  oneAccessToken = false,
+  // Every token is inside the window, so each call renews and no clock moves.
+  renewalWindowMilliseconds = 10 * 365 * 86_400_000,
+} = {}) {
+  const clock = { time: Date.UTC(2026, 11, 12) };
+  const now = () => clock.time;
   const issuer = await createFakeIssuer({ now });
   const fetch = async (input: string, init?: RequestInit) => {
     const answer = await issuer.fetch(input, init);
@@ -30,9 +38,12 @@ async function createWorld({ oneAccessToken = false } = {}) {
   const faults = { clientId: '', writes: [] as WriteFault[], reads: [] as ReadFault[] };
   const store: CredentialStore = {
     ...inner,
-    read(key) {
-      if (key === faults.clientId && faults.reads.shift() === 'fails')
-        return Promise.reject(new Error('the store is unavailable'));
+    async read(key) {
+      const fault = key === faults.clientId ? faults.reads.shift() : undefined;
+      if (fault === 'fails') throw new Error('the store is unavailable');
+      if (fault === 'missing') return undefined;
+      if (fault === 'garbled') return { value: 'not a record', revision: 'garbled' };
+      if (fault === 'rotated' || fault === 'replaced') await anotherWriter(key, fault);
       return inner.read(key);
     },
     async write(key, value, expectedRevision) {
@@ -44,13 +55,19 @@ async function createWorld({ oneAccessToken = false } = {}) {
       return written;
     },
   };
+  async function anotherWriter(key: string, fault: 'rotated' | 'replaced') {
+    const stored = (await inner.read(key))!;
+    const record = stored.value as CredentialRecord;
+    const tokens = { ...record.tokens!, accessToken: 'theirs', refreshToken: 'theirs' };
+    const idToken = fault === 'replaced' ? 'another-sign-in' : record.idToken;
+    await inner.write(key, { ...record, idToken, tokens }, stored.revision);
+  }
   const options = {
     fetch,
     applicationName: 'Test Application',
     now,
     wait: () => Promise.resolve(),
-    // Every token is inside the window, so each call renews and no clock moves.
-    renewalWindowMilliseconds: 10 * 365 * 86_400_000,
+    renewalWindowMilliseconds,
   };
   const signIn = createChatgptSignIn({ ...options, store });
 
@@ -82,6 +99,7 @@ async function createWorld({ oneAccessToken = false } = {}) {
   }
 
   return {
+    clock,
     issuer,
     signIn,
     /** A second client on the same store, which the scripted faults do not reach. */
@@ -317,6 +335,131 @@ describe('the one replaced sign-in a client remembers', () => {
     await finishFirst();
 
     expect(await rejection(finishRenewal())).toMatchObject({ code: 'store_failed' });
+  });
+});
+
+/** What a call did with the renewal: handed it out, kept it back, or let it go. */
+type Outcome = 'served' | 'withheld' | 'discarded';
+type Attempt = [WriteFault | 'works', ReadFault];
+
+/** A client whose next call renews, and after it does not: the renewed token lasts an hour. */
+async function createDueWorld() {
+  const world = await createWorld({ renewalWindowMilliseconds: 5 * 60_000 });
+  world.clock.time += 56 * 60_000;
+  const call = async ([write, read]: Attempt): Promise<Outcome> => {
+    world.faults.writes = write === 'works' ? [] : [write];
+    // The first renewal reads the record before it writes it.
+    world.faults.reads = world.refreshesSent().length === 0 ? ['answers', read] : [read];
+    try {
+      const { accessToken } = await world.token();
+      return accessToken === world.issuer.issuedTokens.at(-2) ? 'served' : 'discarded';
+    } catch (error) {
+      return (error as { code?: string }).code === 'store_failed' ? 'withheld' : 'discarded';
+    }
+  };
+  return { ...world, call };
+}
+
+describe('the first write of a renewal', () => {
+  test.each<[WriteFault, ReadFault, Outcome]>([
+    ['lands', 'answers', 'served'],
+    ['fails', 'answers', 'served'],
+    ['fails', 'rotated', 'served'],
+    ['fails', 'replaced', 'discarded'],
+    ['fails', 'missing', 'served'],
+    ['fails', 'garbled', 'served'],
+    ['fails', 'fails', 'served'],
+    ['conflicts', 'answers', 'served'],
+    ['conflicts', 'rotated', 'discarded'],
+    ['conflicts', 'replaced', 'discarded'],
+    ['conflicts', 'missing', 'discarded'],
+    ['conflicts', 'garbled', 'discarded'],
+    ['conflicts', 'fails', 'withheld'],
+  ])('that %s, then a read that %s: %s', async (write, read, outcome) => {
+    const world = await createDueWorld();
+
+    expect(await world.call([write, read])).toBe(outcome);
+  });
+});
+
+const onlyThrew: Attempt = ['fails', 'fails'];
+const refused: Attempt = ['conflicts', 'fails'];
+
+describe('the next write of a held renewal', () => {
+  test.each<[Attempt, Attempt, Outcome]>([
+    [onlyThrew, ['works', 'answers'], 'served'],
+    [onlyThrew, ['lands', 'answers'], 'served'],
+    [onlyThrew, ['fails', 'answers'], 'served'],
+    [onlyThrew, ['fails', 'rotated'], 'served'],
+    [onlyThrew, ['fails', 'replaced'], 'discarded'],
+    [onlyThrew, ['fails', 'missing'], 'served'],
+    [onlyThrew, ['fails', 'garbled'], 'served'],
+    [onlyThrew, ['fails', 'fails'], 'served'],
+    [onlyThrew, ['conflicts', 'answers'], 'served'],
+    [onlyThrew, ['conflicts', 'rotated'], 'discarded'],
+    [onlyThrew, ['conflicts', 'replaced'], 'discarded'],
+    [onlyThrew, ['conflicts', 'missing'], 'discarded'],
+    [onlyThrew, ['conflicts', 'garbled'], 'discarded'],
+    [onlyThrew, ['conflicts', 'fails'], 'withheld'],
+    [refused, ['works', 'answers'], 'served'],
+    [refused, ['lands', 'answers'], 'served'],
+    [refused, ['fails', 'answers'], 'served'],
+    [refused, ['fails', 'rotated'], 'discarded'],
+    [refused, ['fails', 'replaced'], 'discarded'],
+    [refused, ['fails', 'missing'], 'withheld'],
+    [refused, ['fails', 'garbled'], 'withheld'],
+    [refused, ['fails', 'fails'], 'withheld'],
+    [refused, ['conflicts', 'answers'], 'served'],
+    [refused, ['conflicts', 'rotated'], 'discarded'],
+    [refused, ['conflicts', 'replaced'], 'discarded'],
+    [refused, ['conflicts', 'missing'], 'discarded'],
+    [refused, ['conflicts', 'garbled'], 'discarded'],
+    [refused, ['conflicts', 'fails'], 'withheld'],
+  ])('held after %j, then %j: %s', async (first, next, outcome) => {
+    const world = await createDueWorld();
+    await world.call(first);
+
+    expect(await world.call(next)).toBe(outcome);
+  });
+
+  test('refused after it only threw is still withheld when the write after throws', async () => {
+    const world = await createDueWorld();
+    await world.call(onlyThrew);
+    await world.call(refused);
+
+    expect(await world.call(['fails', 'fails'])).toBe('withheld');
+  });
+
+  test.each<ReadFault>(['fails', 'missing', 'garbled'])(
+    'that was withheld over a record that %s is saved once the store answers',
+    async (read) => {
+      const world = await createDueWorld();
+      await world.call(refused);
+      await world.call(['fails', read]);
+      const held = world.issuer.issuedTokens.at(-2);
+
+      const { accessToken } = await world.token();
+      expect(accessToken).toBe(held!);
+      const { tokens } = await world.saved();
+      expect(tokens!.accessToken).toBe(held!);
+      expect(world.issuer.liveRefreshTokens()).toContain(tokens!.refreshToken);
+    },
+  );
+
+  test('refused, then settled by a readable record, is served when a write throws', async () => {
+    const world = await createDueWorld();
+    await world.call(refused);
+    await world.call(['conflicts', 'answers']);
+
+    expect(await world.call(['fails', 'fails'])).toBe('served');
+  });
+
+  test('refused is not described over a record that is gone', async () => {
+    const world = await createDueWorld();
+    await world.call(refused);
+    world.faults.reads = ['missing', 'missing'];
+
+    expect(await world.signIn.getSession(world.clientId)).toBeUndefined();
   });
 });
 
