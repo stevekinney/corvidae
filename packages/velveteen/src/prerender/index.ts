@@ -175,6 +175,8 @@ export async function prerender(
         throw new Error("Production asset integrity mismatch");
       const file = url.slice(1);
       await write(file, bytes);
+      // The host reads its header rules and never serves them, so they are not a response.
+      if (url === "/_headers") continue;
       records.set(url, {
         url: new URL(url, origin).href,
         file,

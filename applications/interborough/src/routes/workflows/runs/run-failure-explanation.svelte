@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Why a failed run failed, as the Bureau stored it (COR-2533, `bureau.tasks.explain`): the
-   * Bureau's sentence, then the cause, the step, how often it was tried, the guardrails that fired,
+   * Bureau's sentence, then any error code, the step, how often it was tried, the guardrails that fired,
    * and what to do next, drawn by the one component the failure explanation panel draws it with, so
    * the two read alike. The words are the server's: Chat, the CLI and the panel give the same
    * answer, so this holds no sentence per category. The engine's stack, which the explanation

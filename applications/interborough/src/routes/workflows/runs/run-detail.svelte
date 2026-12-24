@@ -1218,6 +1218,7 @@
           startedAt={summary.startedAt}
           over={summary.over}
           versionStanding={instance.version}
+          currentVersionNamed={besideButtons !== undefined}
           schedule={startingSchedule}
           {missedSince}
           recordOrigin={task.data === undefined ? record?.origin : undefined}

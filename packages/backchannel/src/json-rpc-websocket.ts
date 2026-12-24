@@ -15,6 +15,7 @@
  *     (or socket disconnect at the transport layer).
  */
 
+import { LIVE_FEED_PING, LIVE_FEED_PONG } from './client/live-feed-wire.ts';
 import type { ConnectionLease } from './connection-lease.ts';
 import { faultErrorData, faultToJsonRpcError } from './fault-to-json-rpc.ts';
 import { dispatchJsonRpc, type JsonRpcSubscription } from './json-rpc-dispatch.ts';
@@ -437,6 +438,12 @@ export function createJsonRpcWebSocketSession(
 
   async function handleMessage(frame: string): Promise<void> {
     if (disposed || emitterBroken) return;
+
+    // The reconnecting client's heartbeat. A hibernating object's runtime answers the same frame.
+    if (frame === LIVE_FEED_PING) {
+      emit(JSON.parse(LIVE_FEED_PONG) as Record<string, unknown>);
+      return;
+    }
 
     const validation = validateMessageFrame(frame, maxFrameBytes);
     if (!validation.ok) {
