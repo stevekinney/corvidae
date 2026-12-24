@@ -61,7 +61,8 @@
     `const operators = { arrow: '/=>' };`,
     `lines.join(' },' );`,
     `expect(output).toBe(' }' );`,
-    `import { a } from ' ./x' ;`,
+    // Split so that the unused-code check does not read this sample as an import.
+    `${'import'} { a } from ' ./x' ;`,
     `const x = { a: "/" };`,
     `const x = { a: ' ' };`,
   ];
