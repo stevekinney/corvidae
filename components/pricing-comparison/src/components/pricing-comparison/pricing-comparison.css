@@ -62,6 +62,12 @@
     min-block-size: var(--cinder-touch-target-min);
   }
 
+  /* In both layouts the call to action stands apart from the price above it. */
+  :is(.cinder-pricing-comparison__header, .cinder-pricing-comparison__tier-header)
+    > :is(a, button, form) {
+    margin-block-start: var(--cinder-space-2);
+  }
+
   /* The same for a form action, whose button sits inside its form. */
   .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__form {
     justify-self: stretch;

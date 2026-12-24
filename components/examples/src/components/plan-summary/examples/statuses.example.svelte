@@ -10,7 +10,7 @@
   const statuses = ['ending', 'payment-problem', 'processing', 'ended'] as const;
 </script>
 
-<Grid minColumnWidth="16rem">
+<Grid minItemWidth="16rem">
   {#each statuses as status (status)}
     <PlanSummary
       plan={{

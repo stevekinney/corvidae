@@ -8,6 +8,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* Headings and paragraphs set their own wrapping, which cannot narrow a flex item. */
+  .cinder-upgrade-prompt :is(h2, h3, h4, h5, h6, p) {
+    overflow-wrap: anywhere;
+  }
+
   .cinder-upgrade-prompt[data-cinder-layout='row'] {
     display: flex;
     flex-wrap: wrap;

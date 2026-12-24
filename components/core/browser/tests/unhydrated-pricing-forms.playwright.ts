@@ -11,7 +11,7 @@
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { expect, test, type Locator, type Page, type Request, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import {
   openServerRenderedPage,
   renderServerPage,
@@ -103,20 +103,18 @@ async function press(page: Page, subject: Subject): Promise<void> {
   await expect(page).toHaveURL(url);
 }
 
-/*
- * A locator's `click()` and `press()` wait for a navigation they start to commit, so they never
- * return while its response is held. Raw mouse and keyboard input do not wait.
+/**
+ * Answers each post to `url` with no content, so the page stays with its form still being sent,
+ * and records them. A held response would not do: Playwright queries nothing on a page whose
+ * navigation is pending.
  */
-async function clickWithoutWaiting(page: Page, button: Locator): Promise<void> {
-  await button.scrollIntoViewIfNeeded();
-  const box = await button.boundingBox();
-  if (box === null) throw new Error('the button is not drawn');
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
-
-async function pressEnterWithoutWaiting(page: Page, button: Locator): Promise<void> {
-  await button.focus();
-  await page.keyboard.press('Enter');
+async function recordAndStay(page: Page, url: string): Promise<Request[]> {
+  const sent: Request[] = [];
+  await page.route(url, async (route) => {
+    sent.push(route.request());
+    await route.fulfill({ status: 204 });
+  });
+  return sent;
 }
 
 test.describe('unhydrated, with JavaScript off', () => {
@@ -136,23 +134,18 @@ test.describe('hydrated', () => {
       await page.goto(fixtureRoute('pricing-forms'), { waitUntil: 'load' });
       const form = await prepare(page, subject);
       const url = target(subject);
-      const held: Route[] = [];
-      await page.route(url, (route) => {
-        held.push(route);
-      });
+      const sent = await recordAndStay(page, url);
       const button = form.getByRole('button', { name: subject.button });
 
-      await Promise.all([page.waitForRequest(url), clickWithoutWaiting(page, button)]);
+      await Promise.all([page.waitForResponse(url), button.click()]);
       await expect(button).toHaveAttribute('aria-busy', 'true');
-      await clickWithoutWaiting(page, button);
-      await pressEnterWithoutWaiting(page, button);
+      await button.click({ force: true });
+      await button.press('Enter');
       // A round trip to the page, after which a second request would have been reported.
       await expect(button).toHaveAttribute('aria-busy', 'true');
 
-      expect(held).toHaveLength(1);
-      expectFields(held[0]!.request());
-      await held[0]!.fulfill(received);
-      await expect(page).toHaveURL(url);
+      expect(sent).toHaveLength(1);
+      expectFields(sent[0]!);
     });
 
     // Chromium under Playwright keeps no back/forward cache, so the way back loads the page anew.
@@ -173,12 +166,9 @@ test.describe('hydrated', () => {
       await page.goto(fixtureRoute('pricing-forms'), { waitUntil: 'load' });
       const form = await prepare(page, subject);
       const url = target(subject);
-      const held: Route[] = [];
-      await page.route(url, (route) => {
-        held.push(route);
-      });
+      const sent = await recordAndStay(page, url);
       const button = form.getByRole('button', { name: subject.button });
-      await Promise.all([page.waitForRequest(url), clickWithoutWaiting(page, button)]);
+      await Promise.all([page.waitForResponse(url), button.click()]);
       await expect(button).toHaveAttribute('aria-busy', 'true');
 
       await page.evaluate(() =>
@@ -186,8 +176,8 @@ test.describe('hydrated', () => {
       );
 
       await expect(button).not.toHaveAttribute('aria-busy', 'true');
-      await Promise.all([page.waitForRequest(url), clickWithoutWaiting(page, button)]);
-      await expect.poll(() => held.length).toBe(2);
+      await Promise.all([page.waitForResponse(url), button.click()]);
+      expect(sent).toHaveLength(2);
     });
   }
 });
