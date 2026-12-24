@@ -13,7 +13,6 @@ import { basename, join, resolve } from 'node:path';
 import { buildBrowser } from '@lostgradient/testing';
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
-import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   expect,
   test,
@@ -100,10 +99,11 @@ async function boxes(locator: Locator) {
 
 for (const javaScriptEnabled of [false, true]) {
   test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
-    test.use({ javaScriptEnabled });
+    // The viewport is stated here, not resized to: a resize waits on the page's own callbacks, which
+    // Firefox never runs for a page whose script is off.
+    test.use({ javaScriptEnabled, viewport: PHONE });
 
     test.beforeEach(async ({ page }) => {
-      await resizeAndSettle(page, PHONE);
       await openServerRenderedPage(page, rendered, { path: PATH });
     });
 
@@ -217,34 +217,35 @@ for (const javaScriptEnabled of [false, true]) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test.describe(`captures before script, ${theme}`, () => {
-    test.use({ javaScriptEnabled: false });
+  for (const [label, viewport] of [
+    ['390', PHONE],
+    ['1280', DESKTOP],
+  ] as const) {
+    test.describe(`captures before script, ${theme} at ${label}`, () => {
+      test.use({ javaScriptEnabled: false, viewport });
 
-    test('sidebar, group and menus', async ({ page }, testInfo) => {
-      for (const [label, viewport] of [
-        ['390', PHONE],
-        ['1280', DESKTOP],
-      ] as const) {
-        await resizeAndSettle(page, viewport);
-        await openServerRenderedPage(page, rendered, { path: PATH, theme });
+      test('sidebar, group and menus', async ({ page }, testInfo) => {
+        const open = () => openServerRenderedPage(page, rendered, { path: PATH, theme });
+        await open();
         await capture(page, testInfo, `closed-${label}-${theme}`);
 
         await page.getByTestId('group').locator('summary').click();
         await capture(page, testInfo, `group-open-${label}-${theme}`);
 
         for (const placement of ['inline', 'overlay'] as const) {
-          await openServerRenderedPage(page, rendered, { path: PATH, theme });
+          await open();
           await triggers(page.getByTestId(placement)).first().click();
           await capture(page, testInfo, `menu-${placement}-${label}-${theme}`);
         }
-      }
 
-      await resizeAndSettle(page, PHONE);
-      await openServerRenderedPage(page, rendered, { path: PATH, theme });
-      await page.getByRole('button', { name: 'Menu' }).click();
-      await capture(page, testInfo, `sidebar-open-390-${theme}`);
+        if (label === '390') {
+          await open();
+          await page.getByRole('button', { name: 'Menu' }).click();
+          await capture(page, testInfo, `sidebar-open-390-${theme}`);
+        }
+      });
     });
-  });
+  }
 }
 
 /** The hydrated `sidebar` fixture, and the rules it brought, for its server render to wear. */
