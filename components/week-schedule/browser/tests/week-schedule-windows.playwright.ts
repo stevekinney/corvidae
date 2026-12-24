@@ -37,7 +37,7 @@ for (const testId of ['narrow', 'wide'] as const) {
     for (const [range, description] of [
       [first!, firstDescription!],
       [second!, secondDescription!],
-    ]) {
+    ] as const) {
       if (testId === 'narrow') {
         expect(description.left).toBeCloseTo(range.left, 0);
         expect(description.top).toBeGreaterThanOrEqual(range.bottom - 1);
