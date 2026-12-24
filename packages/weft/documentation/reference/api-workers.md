@@ -127,6 +127,8 @@ If `signal` is already aborted when called, returns a failed result immediately 
 
 ## Remote Workers
 
+`@lostgradient/weft/worker` is the supported entry for a remote worker client, and it exports the client only: `RemoteWorker`, `LongPollWorker`, `defineWorker`, `implementWorkflow`, `remoteActivity`, and the types `RemoteWorkerOptions`, `LongPollWorkerOptions`, `RemoteActivityContext`, `RemoteWorkerActivityFunction`, `RemoteWorkerActivityImplementation`, `RemoteWorkerWorkflowDefinition`, `ActivityInterceptor`, `ActivityExecutionInterception`, `ActivityImplementation`, `DefinedWorker`, `RemoteActivityDeclaration`, `WorkerImplementation` and `WorkflowActivityImplementations`. `HeartbeatManager`, `WorkerRegistry`, worker versioning and the other engine-side names on this page come from `@lostgradient/weft`.
+
 ### `RemoteWorker`
 
 WebSocket-based remote worker client. Connects to the Weft server, sends a v8 registration, waits for `registerAck`, and then processes tasks dispatched by the server. Implements `Disposable`.
@@ -138,6 +140,7 @@ import { RemoteWorker, type RemoteWorkerOptions } from '@lostgradient/weft';
 type RemoteWorkerSurface = Disposable & {
   connect(): Promise<void>;
   disconnect(): Promise<{ unacknowledgedResults: number }>;
+  readonly ready: boolean;
   readonly inFlight: number;
   readonly connected: boolean;
   readonly shuttingDown: boolean;
@@ -152,7 +155,8 @@ const RemoteWorkerClass: new (options: RemoteWorkerOptions) => RemoteWorkerSurfa
 | `connect()` | `Promise<void>` | Open the WebSocket, register with the server, wait for `registerAck`, and start processing |
 | `disconnect()` | `Promise<{ unacknowledgedResults: number }>` | Graceful shutdown -- finish in-flight tasks, then close. Resolves with the number of buffered results still awaiting a `taskResultAck` (COR-240, v4) |
 | `inFlight` | `number` | Number of tasks currently being executed |
-| `connected` | `boolean` | Whether the WebSocket is open |
+| `connected` | `boolean` | Whether the WebSocket is open. It is open before the server has acknowledged the registration, so read `ready` for that |
+| `ready` | `boolean` | Whether the server has acknowledged the registration and the worker is accepting tasks |
 | `shuttingDown` | `boolean` | Whether a graceful shutdown is in progress |
 | `unacknowledgedResultCount` | `number` | Number of buffered results still awaiting a `taskResultAck` (COR-240, v4) |
 | `[Symbol.dispose]()` | `void` | Immediate shutdown -- abort all listeners and close. Unlike `disconnect()`, this discards any unacknowledged results rather than preserving them for a later reconnect |
@@ -177,7 +181,7 @@ const RemoteWorkerClass: new (options: RemoteWorkerOptions) => RemoteWorkerSurfa
 | `startedAt` | `number` | `Date.now()` | Worker process start time in epoch milliseconds |
 | `capabilities` | `Record<string, JSON value>` | `{}` | JSON metadata such as region, hardware class, or feature flags |
 
-The worker sends heartbeats every 10 seconds after registration is acknowledged and handles server-initiated `shutdown` messages gracefully. `connect()` rejects if the server sends `registerError` or if the socket closes before acknowledgement.
+The worker sends heartbeats every 10 seconds after registration is acknowledged and handles server-initiated `shutdown` messages gracefully. `connect()` rejects if the server sends `registerError`, a `protocolError` or a registration answer the worker cannot read, or if the socket closes before acknowledgement. A task offered before the acknowledgement is not run.
 
 **Example:**
 
@@ -268,8 +272,10 @@ import { LongPollWorker, type LongPollWorkerOptions } from '@lostgradient/weft';
 
 // The documented surface; assigning the real class checks it still matches.
 type LongPollWorkerSurface = Disposable & {
+  connect(): Promise<void>;
   start(): void;
   stop(): Promise<{ unacknowledgedResults: number }>;
+  readonly ready: boolean;
   readonly inFlight: number;
   readonly running: boolean;
   readonly unacknowledgedResultCount: number;
@@ -281,7 +287,9 @@ const LongPollWorkerClass: new (options: LongPollWorkerOptions) => LongPollWorke
 
 | Method / Property | Returns | Description |
 | --- | --- | --- |
-| `start()` | `void` | Start polling for tasks, and (COR-235) resume delivery of any result still buffered from a previous `stop()` |
+| `connect()` | `Promise<void>` | Register once, then poll. Resolves when the server accepts the registration. Rejects, leaving the worker stopped, when the server refuses it, answers without a session, cannot be reached, or `stop()` is called first |
+| `ready` | `boolean` | Whether the server has accepted the registration |
+| `start()` | `void` | Start polling for tasks, and (COR-235) resume delivery of any result still buffered from a previous `stop()`. It does not wait for the registration, and retries a refused one until `stop()` |
 | `stop()` | `Promise<{ unacknowledgedResults: number }>` | Stop polling, wait for in-flight activities up to `disconnectTimeoutMs`, then suspend result delivery. Resolves with the number of buffered results still awaiting a durable disposition -- mirrors `RemoteWorker.disconnect()`'s identical shape |
 | `inFlight` | `number` | Number of activities currently executing |
 | `running` | `boolean` | Whether the poll loop is active |

@@ -149,9 +149,9 @@ describe('RemoteWorker registration', () => {
     await waitForCondition(() => worker.connected, { label: 'socket open' });
     await quietFor(20);
 
+    expect(ran).toEqual([]);
     expect(settled).toBe(false);
     expect(worker.ready).toBe(false);
-    expect(ran).toEqual([]);
     await worker.disconnect();
     expect(await rejection).toThrow('disconnected before worker registration');
   });

@@ -1,4 +1,3 @@
-import type { ActivityInterceptor } from '../core/interceptor.ts';
 import { sleep } from '../runtime/portable.ts';
 import { normalizeWorkerJsonValue, resolveActivityTable } from './activity-table.ts';
 import {
@@ -11,61 +10,16 @@ import {
   executeWithInterceptors,
   type ComposedInterceptor,
 } from './execute-with-interceptors.ts';
+import type { InternalLongPollWorkerOptions } from './long-poll-options.ts';
+import { requestWorkerSession } from './long-poll-registration.ts';
 import {
   DEFAULT_RESULT_RETRY_BASE_DELAY_MS,
   DEFAULT_RESULT_RETRY_MAX_DELAY_MS,
   LongPollResultDelivery,
 } from './long-poll-result-delivery.ts';
-import type { WorkerManifest } from './manifest/index.ts';
-import { buildWorkerManifest, type RemoteWorkerOptions } from './options.ts';
-import type {
-  RemoteWorkerActivityFunction,
-  RemoteWorkerWorkflowDefinition,
-} from './workflow-activity-binding.ts';
-
-/**
- * Options accepted by `new LongPollWorker(...)`. `serverUrl` is the server's `http:` or `https:`
- * origin, and `headers` carries the credentials for registration and every later request.
- */
-export interface LongPollWorkerOptions {
-  serverUrl: string;
-  workflows: Record<string, RemoteWorkerWorkflowDefinition>;
-  deploymentName: string;
-  buildId: string;
-  concurrency?: number;
-  queue?: string;
-  artifactDigest?: string;
-  manifest?: WorkerManifest;
-  /** Runtime name reported in the manifest, such as `'bun'` or `'node'`. Defaults to `'unknown'`. */
-  runtimeName?: string;
-  runtimeVersion?: string;
-  startedAt?: number;
-  capabilities?: RemoteWorkerOptions['capabilities'];
-  pollTimeout?: number; // ms, default: 30000
-  heartbeatIntervalMs?: number;
-  headers?: Record<string, string>;
-  interceptors?: ActivityInterceptor[];
-  disconnectTimeoutMs?: number;
-  resultRetryBaseDelayMs?: number;
-  resultRetryMaxDelayMs?: number;
-}
-
-/** Construction options including the knob kept off the public {@link LongPollWorkerOptions}. */
-export interface InternalLongPollWorkerOptions extends LongPollWorkerOptions {
-  /**
-   * Pause used between registration retries, polls at capacity, and failed polls.
-   * Defaults to the portable `sleep`; tests inject one to observe or skip a back-off.
-   */
-  sleep?: (milliseconds: number) => Promise<void>;
-}
+import type { RemoteWorkerActivityFunction } from './workflow-activity-binding.ts';
 
 const WORKER_SESSION_CREDENTIAL_HEADER = 'Weft-Worker-Session-Token';
-
-type SessionRegistrationResponse = {
-  sessionId?: unknown;
-  sessionToken?: unknown;
-  error?: unknown;
-};
 
 type PolledTask = {
   operationId: string;
@@ -277,34 +231,6 @@ export class LongPollWorker implements Disposable {
     return { ...this.#options.headers, [WORKER_SESSION_CREDENTIAL_HEADER]: this.#sessionToken };
   }
 
-  #sessionRegistrationBody(): Record<string, unknown> {
-    return {
-      manifest: buildWorkerManifest({
-        serverUrl: this.#options.serverUrl,
-        workflows: this.#options.workflows,
-        deploymentName: this.#options.deploymentName,
-        buildId: this.#options.buildId,
-        ...(this.#options.artifactDigest !== undefined
-          ? { artifactDigest: this.#options.artifactDigest }
-          : {}),
-        ...(this.#options.manifest !== undefined ? { manifest: this.#options.manifest } : {}),
-        ...(this.#options.runtimeName !== undefined
-          ? { runtimeName: this.#options.runtimeName }
-          : {}),
-        ...(this.#options.runtimeVersion !== undefined
-          ? { runtimeVersion: this.#options.runtimeVersion }
-          : {}),
-        ...(this.#options.startedAt !== undefined ? { startedAt: this.#options.startedAt } : {}),
-        ...(this.#options.capabilities !== undefined
-          ? { capabilities: this.#options.capabilities }
-          : {}),
-      }),
-      concurrency: this.#options.concurrency ?? DEFAULT_CONCURRENCY,
-      queue: this.#options.queue ?? DEFAULT_QUEUE,
-      ...(this.#options.startedAt !== undefined ? { startedAt: this.#options.startedAt } : {}),
-    };
-  }
-
   #configureDelivery(resultUrl: string): LongPollResultDelivery {
     const headers = this.#sessionHeaders();
     if (this.#delivery !== null) {
@@ -324,37 +250,16 @@ export class LongPollWorker implements Disposable {
   /** Register a session, resolving with why it failed, or `undefined` once it is accepted. */
   async #registerSession(): Promise<string | undefined> {
     const { signal } = this.#abortController;
-    try {
-      const response = await fetch(this.#buildRegisterUrl(), {
-        method: 'POST',
-        headers: { ...this.#options.headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.#sessionRegistrationBody()),
-        signal,
-      });
-      const body = (await response.json().catch(() => ({}))) as SessionRegistrationResponse | null;
-      if (!response.ok) {
-        const detail = typeof body?.error === 'string' ? ` ${body.error}` : '';
-        return `HTTP ${String(response.status)}${detail}`;
-      }
-      if (
-        typeof body?.sessionId !== 'string' ||
-        body.sessionId.length === 0 ||
-        typeof body.sessionToken !== 'string' ||
-        body.sessionToken.length === 0
-      ) {
-        return 'the server answered without a session';
-      }
-      // A late answer to a registration that stop() abandoned must not report ready.
-      if (signal.aborted) return 'stopped';
-      this.#sessionId = body.sessionId;
-      this.#sessionToken = body.sessionToken;
-      const delivery = this.#configureDelivery(this.#buildResultUrl());
-      this.#ready = true;
-      delivery.flush();
-      return undefined;
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
+    const answer = await requestWorkerSession(this.#buildRegisterUrl(), this.#options, signal);
+    if (typeof answer === 'string') return answer;
+    // A late answer to a registration that stop() abandoned must not report ready.
+    if (signal.aborted) return 'stopped';
+    this.#sessionId = answer.sessionId;
+    this.#sessionToken = answer.sessionToken;
+    const delivery = this.#configureDelivery(this.#buildResultUrl());
+    this.#ready = true;
+    delivery.flush();
+    return undefined;
   }
 
   async #unregisterSession(): Promise<void> {

@@ -47,8 +47,8 @@ export {
   type WorkerImplementation,
   type WorkflowActivityImplementations,
 } from './authoring.ts';
+export type { LongPollWorkerOptions } from './long-poll-options.ts';
 export { LongPollWorker } from './long-poll.ts';
-export type { LongPollWorkerOptions } from './long-poll.ts';
 export type { RemoteWorkerOptions } from './options.ts';
 export type { RemoteActivityContext } from './remote-activity-context.ts';
 export type {

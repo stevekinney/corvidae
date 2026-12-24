@@ -1,6 +1,5 @@
 import { AgentCard } from '@a2a-js/sdk';
 import { createWorkflowAgentCard } from '@lostgradient/weft/a2a';
-import { buildQualifiedActivityTable } from './workflow-activity-binding.ts';
 import {
   defineWorker,
   implementWorkflow,
@@ -8,6 +7,7 @@ import {
 } from '@lostgradient/weft/worker/authoring';
 import { defineWorker as defineGeneratedWorker } from '@lostgradient/weft/worker/generated-authoring';
 import { workflow } from '../core/types.ts';
+import { buildQualifiedActivityTable } from './workflow-activity-binding.ts';
 
 const greeting = workflow({ name: 'greeting' })
   .activities({ greet: async (input: { name: string }) => `Hello, ${input.name}` })

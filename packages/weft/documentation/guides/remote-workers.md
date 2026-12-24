@@ -6,7 +6,7 @@ Your workflow engine runs on one machine, but your activities need to run on GPU
 
 ## Installed packages
 
-An installed consumer imports both classes from `@lostgradient/weft` or `@lostgradient/weft/worker`. This table covers two artifacts: the npm release `0.32.0` (integrity `sha512-ryB30I/OeYMdOAnIm80TvzjDdcqnE/9rr1KHoi/n4OQ1URDvtAt/CG9SlNMCC+3+Css1KNVt3n7v4WMT20dTPg==`), and a source tarball packed from a repository checkout.
+Import a worker client from `@lostgradient/weft/worker`, the entry that holds the client and nothing of the server's; `@lostgradient/weft` exports both classes too. This table covers two artifacts: the npm release `0.32.0` (integrity `sha512-ryB30I/OeYMdOAnIm80TvzjDdcqnE/9rr1KHoi/n4OQ1URDvtAt/CG9SlNMCC+3+Css1KNVt3n7v4WMT20dTPg==`), and a source tarball packed from a repository checkout.
 
 | Artifact | Runtime | Wire version | `RemoteWorker` | `LongPollWorker` |
 | --- | --- | --- | --- | --- |
@@ -21,6 +21,31 @@ The source tarball exports TypeScript, which Node does not load from `node_modul
 - **Wire version**: v8 of the [wire protocol](../reference/remote-worker-protocol.md).
 - **Storage capabilities**: the server's storage must provide `conditionalBatch`, or `serve()` throws. A worker takes no storage.
 - **Credentials**: with API key authentication, a worker sends its key in `headers`. The test's `RemoteWorker` sends `X-API-Key` and its `LongPollWorker` sends `Authorization: Bearer`, with a key that holds the `workers:write` scope. The server answers a long-polling registration with no key or a wrong key with `401`, and one whose key lacks the scope with `403`.
+
+## Readiness and refused registrations
+
+Both classes take the same `workflows` map. For typed activities, pass each workflow definition through `implementWorkflow` and the set through `defineWorker`, then give the worker its `workflows`.
+
+Await `connect()` on either class, and treat the worker as ready only once it resolves, which is also when `ready` turns `true`. Neither class has a registration timeout: while a server has not answered, `connect()` stays pending, `ready` stays `false` and no activity runs. Call `disconnect()` or `stop()` to give up, which rejects the pending `connect()`.
+
+| What happens | `RemoteWorker.connect()` | `LongPollWorker.connect()` |
+| --- | --- | --- |
+| The key is missing or wrong | Rejects when the upgrade or registration is refused | Rejects with `HTTP 401` |
+| The key lacks `workers:write` | Rejects | Rejects with `HTTP 403` |
+| The server speaks another protocol version | Rejects with the server's `registerError`, or because its `registerAck` cannot be read | Rejects with `HTTP 400` |
+| The server answers wrongly | Rejects on an unreadable answer or a `protocolError` | Rejects on a response without a session |
+| The connection closes during registration | Rejects | Rejects |
+
+`LongPollWorker.start()` does not wait for the registration: it retries a refused one until `stop()`, and says nothing. Use it only when a worker should keep trying, and watch `ready`.
+
+Storage is the server's concern. `serve()` throws over storage without `conditionalBatch`, so no worker can register with it.
+
+## Unsupported combinations
+
+- `RemoteWorker` takes a `ws:` or `wss:` URL, and `LongPollWorker` an `http:` or `https:` origin with no path.
+- `headers` on a `RemoteWorker` needs a runtime whose `WebSocket` accepts them on the upgrade request, such as Bun or Node. A browser's does not.
+- A `RemoteWorker` `queue` that differs from the queue its `serverUrl` names, or a `manifest` whose workflow types differ from `workflows`, throws at construction.
+- Buffered results are held in memory only, so [an exited process loses them](#result-delivery-and-acknowledgement).
 
 To check all of this again, run the following from `packages/weft`. It needs Node, Bun and access to the npm registry, and no provider account:
 
