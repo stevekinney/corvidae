@@ -166,7 +166,7 @@ for (const [name, Chart] of [
         .filter((label) => label.startsWith('The month'));
       expect(shown.length).toBeGreaterThan(0);
       expect(shown.length).toBeLessThan(months.length);
-      expect(shown[0]).toBe(months[0]!);
+      expect(shown[0]).toBe(months[0]);
     });
 
     test('labels the exact limits a caller sets, in place of a round tick beside one', () => {

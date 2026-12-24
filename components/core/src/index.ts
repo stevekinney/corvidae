@@ -1885,7 +1885,6 @@ export type {
   ChartReferenceLine,
   ChartReferenceLineSchema,
   ChartSchemaPoint,
-  ChartScrubEntry,
   ChartScrubReadout,
   ChartSharedProps,
   ChartTarget,

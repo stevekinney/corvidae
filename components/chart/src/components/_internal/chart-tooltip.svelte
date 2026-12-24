@@ -131,7 +131,7 @@
   wireTriggerAria={false}
   closeOnEscape={false}
   widthMode="content"
-  class={readout ? 'cinder-chart-tooltip__readout-popover' : undefined}
+  {...readout ? { class: 'cinder-chart-tooltip__readout-popover' } : {}}
 >
   {#snippet children()}
     {#if readout}
