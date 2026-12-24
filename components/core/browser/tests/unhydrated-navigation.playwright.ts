@@ -288,7 +288,8 @@ test.describe('hydrating', () => {
     for (const close of [
       () => toggle(page).click(),
       () => page.keyboard.press('Escape'),
-      () => page.getByTestId('outside').click(),
+      // The open panel covers the text after the bars, so press below it.
+      () => page.mouse.click(PHONE.width / 2, PHONE.height - 8),
     ]) {
       await toggle(page).click();
       await expectMenu(page, 'open');
