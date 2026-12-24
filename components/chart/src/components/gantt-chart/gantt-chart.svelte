@@ -220,6 +220,7 @@
           target={interaction.activeTarget}
           {geometry}
           content={tooltip}
+          pointerPassesThrough
         />
       {/if}
     </div>

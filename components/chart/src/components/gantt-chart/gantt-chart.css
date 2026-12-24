@@ -1,6 +1,10 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-gantt-chart {
+    /* The empty and loading states sit on the page like the other charts', not on an inset fill. */
+    --_cinder-chart-background: transparent;
+    --_cinder-chart-muted: var(--cinder-text-muted);
+
     container: cinder-gantt-chart / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);

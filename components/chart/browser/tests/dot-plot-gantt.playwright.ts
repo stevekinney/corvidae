@@ -120,6 +120,21 @@ async function expectReadable(page: Page, chart: Chart): Promise<void> {
   }
 }
 
+/**
+ * The drawing fills its plot, so a dot sits level with the value the axis names beside it. The
+ * value labels are placed in HTML and the dots in SVG, and only equal heights keep them agreeing.
+ */
+async function expectDrawingFillsPlot(page: Page): Promise<void> {
+  const heights = await page.locator('.cinder-dot-plot__plot').evaluateAll((plots) =>
+    plots.map((plot) => ({
+      plot: plot.getBoundingClientRect().height,
+      drawing: plot.querySelector(':scope > svg')!.getBoundingClientRect().height,
+    })),
+  );
+  expect(heights.length).toBeGreaterThan(0);
+  for (const height of heights) expect(height.drawing).toBeCloseTo(height.plot, 0);
+}
+
 /** Ticks on screen do not run into each other. */
 async function expectTicksApart(page: Page): Promise<void> {
   for (const axis of await page.locator('.cinder-gantt-chart__ticks').all()) {
@@ -127,7 +142,9 @@ async function expectTicksApart(page: Page): Promise<void> {
       nodes
         .map((node) => node.getBoundingClientRect())
         .filter((box) => box.width > 0)
-        .map(({ left, right }) => ({ left, right })),
+        .map(({ left, right }) => ({ left, right }))
+        // Right to left the ticks run the other way, so take them in screen order.
+        .toSorted((first, second) => first.left - second.left),
     );
     for (const [index, box] of boxes.entries()) {
       const next = boxes[index + 1];
@@ -154,6 +171,7 @@ test.describe('unhydrated', () => {
         await expect(page.locator(chart.mark).first()).toBeVisible();
         await expectReadable(page, chart);
         if (chart.component === 'gantt-chart') await expectTicksApart(page);
+        else await expectDrawingFillsPlot(page);
         await capture(page, `${chart.component}-unhydrated-${width}`);
       });
     }
@@ -169,6 +187,7 @@ for (const chart of CHARTS) {
         await openHydrated(page, chart, width, theme);
         await expectReadable(page, chart);
         if (chart.component === 'gantt-chart') await expectTicksApart(page);
+        else await expectDrawingFillsPlot(page);
         const overflow = await page.evaluate(
           'document.documentElement.scrollWidth - document.documentElement.clientWidth',
         );
@@ -190,7 +209,10 @@ for (const chart of CHARTS) {
         // The pointer goes to the middle of a mark. A full-page screenshot would move the page
         // under it and close the readout, so this takes the viewport.
         const mark = page.locator(chart.mark).nth(1);
+        // The element captures above scrolled the page, and the pointer reaches only what shows.
+        await mark.scrollIntoViewIfNeeded();
         const box = (await mark.boundingBox())!;
+        // One move, then nothing: a card that opened over the pointer would have closed itself.
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await expect(page.getByRole('tooltip')).toBeVisible();
         await capture(page, `${chart.component}-hovered-${state}`, { fullPage: false });

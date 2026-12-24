@@ -13,6 +13,7 @@
     placement,
     targets,
     readout,
+    pointerPassesThrough = false,
   }: {
     id: string;
     target?: ChartTarget | undefined;
@@ -34,6 +35,11 @@
      * crosshair at `x`, toward the wider side of the plot.
      */
     readout?: (ChartScrubReadout & { x: number }) | undefined;
+    /**
+     * The pointer goes through the card to the plot under it. For plots whose marks are close
+     * enough that the card, as it opens, can cover the pointer and close itself.
+     */
+    pointerPassesThrough?: boolean;
   } = $props();
 
   // Half the readout's usual width, in pixels: a point closer to a plot edge than this would have
@@ -131,7 +137,9 @@
   wireTriggerAria={false}
   closeOnEscape={false}
   widthMode="content"
-  {...readout ? { class: 'cinder-chart-tooltip__readout-popover' } : {}}
+  {...readout || pointerPassesThrough
+    ? { class: 'cinder-chart-tooltip__pass-through-popover' }
+    : {}}
 >
   {#snippet children()}
     {#if readout}

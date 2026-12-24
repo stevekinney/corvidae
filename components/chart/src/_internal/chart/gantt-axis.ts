@@ -236,7 +236,11 @@ export function createTimeAxis(
   return {
     minimum,
     maximum,
-    ticks: ticks.map((value) => ({ value, label: tickFormat.format(value) })),
+    ticks: ticks.map((value) => ({
+      value,
+      // A wrapped label breaks after the date, never between a time and its AM or PM.
+      label: tickFormat.format(value).replace(/ (?=[AP]M$)/, '\u00a0'),
+    })),
     formatValue: (value) => valueFormat.format(value),
   };
 }
