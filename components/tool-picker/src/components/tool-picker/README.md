@@ -99,6 +99,8 @@ The headings follow Cinder’s [group label pattern](../../../../core/documentat
 | `noMatchTitle` | `(opaque)` | no | — | The heading of the empty state, given what was typed. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCancel` | `(opaque)` | no | — | Called when the picker is closed without keeping its choices: Cancel, Escape or a click outside. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDone` | `(opaque)` | no | — | Called with the chosen values when Done is pressed, after `selected` is updated. Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called with the new state when the picker closes itself, before `onDone` or `onCancel`. Not called when the parent sets `open`. Not expressible in JSON Schema; see the component types for the signature. |
+| `onSelectedChange` | `(opaque)` | no | — | Called with the new values when Done changes `selected`, before `onDone`. Done with nothing changed calls only `onDone`. Not expressible in JSON Schema; see the component types for the signature. |
 | `triggerRef` | `(opaque)` | no | — | The element focus returns to when the picker closes, usually the button that opened it. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

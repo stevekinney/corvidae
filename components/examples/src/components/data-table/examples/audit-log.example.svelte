@@ -82,7 +82,7 @@
           label: days[String(row['day'])] ?? '',
           detail: zone,
         })}
-        onReachEnd={events.length < total ? loadMore : undefined}
+        onEndReached={events.length < total ? loadMore : undefined}
       ></DataTable>
     {/snippet}
     {#snippet detail(event)}

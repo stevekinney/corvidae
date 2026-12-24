@@ -36,6 +36,7 @@ Each option's circle sits beside the first line of its label, never the middle o
 | `value` | `string` | no | — | Bound selected value. |
 | `variant` | `"default"` \| `"card"` | no | — | Visual layout. 'card' wraps each radio row in a bordered surface. |
 | `children` | `(opaque)` | yes | — | Radio children. Not expressible in JSON Schema; see the component types for the signature. |
+| `onValueChange` | `(opaque)` | no | — | Called with the new value when a person chooses a radio. Not called when the parent sets `value`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

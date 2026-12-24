@@ -15,7 +15,7 @@ export type KeyValueEditorProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> 
    */
   entries?: KeyValueEntry[];
   /** Callback form of the resulting array, for when the parent does not use `bind:entries`. */
-  onValueChange?: (entries: KeyValueEntry[]) => void;
+  onEntriesChange?: (entries: KeyValueEntry[]) => void;
   /** Predicate receiving a row's key; routes that row's value through a password input when it returns `true`. */
   secret?: (key: string) => boolean;
   /**

@@ -173,7 +173,7 @@
             trigger={groupHeading}
             triggerClass="weft-tool-picker__group-trigger"
             open={groupOpen(group.key, index)}
-            onToggle={(next) => (toggled = { ...toggled, [group.key]: next })}
+            onOpenChange={(next) => (toggled = { ...toggled, [group.key]: next })}
           >
             <ul class="weft-tool-picker__list">
               {#each group.tools as tool (tool.name)}
@@ -184,7 +184,7 @@
                         id={`agent-tool-${tool.name}`}
                         label={toolHeading(tool)}
                         checked={selectedTool(tool.name)}
-                        onValueChange={(next) => chooseTool(tool.name, next)}
+                        onCheckedChange={(next) => chooseTool(tool.name, next)}
                       />
                       <!-- The identifier once, in monospace, then what the tool does and the level it
                          starts at: muted words with no select, which Access owns (rows 42h to 42j). -->

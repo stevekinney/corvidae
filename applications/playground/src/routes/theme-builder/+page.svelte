@@ -22,9 +22,7 @@
     createWorkerEvaluator,
     type EvaluationWorker,
   } from '../../shell-app/theme-worker-evaluator.ts';
-  import type { load } from './+page.server.ts';
 
-  let { data }: { data: ReturnType<typeof load> } = $props();
   const workbench = new ThemeWorkbenchState();
   let controller = $state<ThemeBuilderController>();
 
@@ -71,11 +69,6 @@
     };
   });
 </script>
-
-<svelte:head>
-  <title>{data.metadata.title}</title>
-  {@html data.metadata.tags}
-</svelte:head>
 
 <fieldset
   id="theme-builder-root"

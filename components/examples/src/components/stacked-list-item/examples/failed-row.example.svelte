@@ -24,10 +24,7 @@
 <DataList items={rows} key={(row) => row.id}>
   {#snippet children(row)}
     {#if row.id === 'refund'}
-      <StackedListItem
-        error="Couldn’t load this run’s details."
-        onRetryClick={() => (attempts += 1)}
-      >
+      <StackedListItem error="Couldn’t load this run’s details." onRetry={() => (attempts += 1)}>
         {#snippet status()}<StatusDot word={row.status} />{/snippet}
         {#snippet title()}{row.title}{/snippet}
         {#snippet time()}{row.time}{/snippet}

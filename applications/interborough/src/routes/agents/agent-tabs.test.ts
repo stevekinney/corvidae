@@ -483,7 +483,7 @@ describe('the Hooks tab', () => {
     const row = view.container.querySelector<HTMLElement>('li[data-hook="hook-1"]');
     expect(row?.querySelector('.ib-hooks__event')?.textContent).toBe('review.approved');
     expect(row?.textContent).toContain(
-      'When a review is approved, send a webhook to https://audit.example.com/refunds',
+      'When a review is approved, send a webhook to audit.example.com',
     );
     // Delivered and on, with the time of its last delivery (row 38t).
     expect(row?.querySelector('[data-status-word="Delivered"]')).not.toBeNull();

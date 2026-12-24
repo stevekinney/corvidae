@@ -867,7 +867,7 @@ describe('a goal’s page', () => {
     // The client's schema keeps the reason, and the row says it after how long the attempt took.
     await waitFor(() =>
       expect(view.container.querySelector('[data-attempt]')?.textContent).toContain(
-        'reply said hello',
+        'Reply said hello',
       ),
     );
   });
@@ -929,13 +929,13 @@ describe('a goal’s page', () => {
       expect(attempts[0]?.querySelector('time')?.getAttribute('datetime')).toBe(
         '2026-11-02T16:44:00.000Z',
       );
-      expect(attempts[0]?.textContent).toContain('Tool runner, Agent took 1\u00a0min 12\u00a0s');
+      expect(attempts[0]?.textContent).toContain('Tool runner Agent took 1\u00a0min 12\u00a0s');
       expect(attempts[1]?.getAttribute('data-status-word')).toBe('Check not met');
       expect(attempts[1]?.querySelector('time')?.getAttribute('datetime')).toBe(
         '2026-11-02T16:41:00.000Z',
       );
       expect(attempts[1]?.textContent).toContain(
-        'Tool runner, took 2\u00a0min 5\u00a0s, summary listed 3 of 4 refunds waiting for approval',
+        'Tool runner took 2\u00a0min 5\u00a0s Summary listed 3 of 4 refunds waiting for approval',
       );
     });
     const list = view.container.querySelector<HTMLElement>('.cinder-data-list');

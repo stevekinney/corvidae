@@ -101,7 +101,7 @@
   label="Fixture palette"
   {triggerRef}
   {...paletteProps}
-  {...onClosed !== undefined ? { onClose: onClosed } : {}}
+  {...onClosed !== undefined ? { onExitComplete: onClosed } : {}}
 >
   {#snippet items({ query: snippetQuery })}
     {#each matching(snippetQuery) as item (item.value)}

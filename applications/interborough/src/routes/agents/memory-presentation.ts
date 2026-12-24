@@ -68,20 +68,20 @@ export function writerName(
 }
 
 /**
- * Line two of a row: its kind, who wrote it and when, joined by commas ("Fact, From Tool runner,
- * 10:42 AM"), never a middle dot.
+ * The facts on line two of a row: its kind, who wrote it and when ("Fact", "From Tool runner",
+ * "10:42 AM").
  */
-export function rowLine(
+export function rowFacts(
   memory: Pick<Memory, 'kind' | 'writer' | 'createdAt'>,
   agentName: string,
   now: number,
   zone: string = viewerTimeZone(),
-): string {
+): readonly string[] {
   return [
     kindName(memory),
     MEMORY_COPY.from(writerName(memory, agentName, 'row')),
     memoryTimes(memory.createdAt, now, zone).row,
-  ].join(', ');
+  ];
 }
 
 /** The detail's context line: "Fact, remembered yesterday". */

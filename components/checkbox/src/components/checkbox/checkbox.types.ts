@@ -21,9 +21,9 @@ export type CheckboxProps = Omit<HTMLInputAttributes, 'class'> & {
   /** Bound checked state. */
   checked?: boolean;
   /** Intercept a proposed checked state before the bindable value is written. Return a replacement value to transform it. */
-  onValueChangeRequest?: (next: boolean) => boolean | void;
+  onCheckedChangeRequest?: (next: boolean) => boolean | void;
   /** Notify after the bindable value has been committed. */
-  onValueChange?: (next: boolean) => void;
+  onCheckedChange?: (next: boolean) => void;
   /** Bound indeterminate state. Mutually exclusive with `checked` visually. */
   indeterminate?: boolean;
   /** Visible label rendered in a `<label>` element associated via `for`. */

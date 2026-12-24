@@ -36,7 +36,7 @@
     onCommentSubmit,
     onExpand,
     onCancel,
-    onClose,
+    onDismiss,
     onExitComplete,
     class: customClassName,
     ...rest
@@ -287,7 +287,7 @@
   function requestClose(preventScroll = false): void {
     if (closeRequested) return;
     closeRequested = true;
-    onClose?.();
+    onDismiss?.();
     restoreFocus(preventScroll);
     // The latch only needs to survive the current synchronous burst of
     // scroll/resize events (so a coalesced movement dismisses once, not

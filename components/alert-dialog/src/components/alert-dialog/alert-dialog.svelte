@@ -18,19 +18,26 @@
     acknowledgeLabel = 'OK',
     cancelLabel,
     destructive = false,
+    onOpenChange,
     onAcknowledge,
     onCancel,
     triggerRef = null,
     class: className,
   }: AlertDialogProps = $props();
 
+  function setOpen(nextOpen: boolean): void {
+    if (open === nextOpen) return;
+    open = nextOpen;
+    onOpenChange?.(nextOpen);
+  }
+
   function handleAcknowledge() {
-    open = false;
+    setOpen(false);
     onAcknowledge();
   }
 
   function handleCancel() {
-    open = false;
+    setOpen(false);
     onCancel?.();
   }
 
@@ -39,7 +46,7 @@
 </script>
 
 <Modal
-  bind:open
+  bind:open={() => open, setOpen}
   {title}
   {triggerRef}
   role="alertdialog"

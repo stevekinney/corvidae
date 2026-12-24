@@ -74,7 +74,7 @@ describe('engine failure fails closed', () => {
     const harness = mountHarness(Terminal, {
       title: 'Shell',
       state: 'engine-load-failed',
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     } as TerminalProps);
@@ -108,7 +108,7 @@ describe('engine failure fails closed', () => {
       title: 'Shell',
       state: 'writable',
       controller,
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     } as TerminalProps);
@@ -137,7 +137,7 @@ describe('engine failure fails closed', () => {
     const harness = mountHarness(Terminal, {
       title: 'Shell',
       state: 'writable',
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     } as TerminalProps);
@@ -154,7 +154,7 @@ describe('engine failure fails closed', () => {
       title: 'Shell',
       state: 'engine-load-failed',
       error: 'The engine asset is blocked.',
-      onRecoveryRequest: () => {},
+      onRecover: () => {},
     } as TerminalProps);
     const labels = [...harness.target.querySelectorAll('button')].map((button) =>
       button.textContent?.trim(),
@@ -169,7 +169,7 @@ describe('engine failure fails closed', () => {
       state: 'writable',
       error: 'The engine asset is blocked.',
       controller: createFakeController(),
-      onRecoveryRequest: () => {},
+      onRecover: () => {},
     } as TerminalProps);
     await failed(harness);
     expect(harness.target.querySelectorAll('button')).toHaveLength(1);
@@ -195,7 +195,7 @@ describe('engine failure fails closed', () => {
       title: 'Shell',
       state: 'writable',
       controller: failedController,
-      onRecoveryRequest: () => {
+      onRecover: () => {
         props.controller = replacement;
       },
     });
@@ -229,7 +229,7 @@ type MutableControllerProps = {
   title: string;
   state: TerminalState;
   controller: TerminalRendererController | undefined;
-  onRecoveryRequest?: () => void;
+  onRecover?: () => void;
 };
 
 describe('recovery controls and controller-bound failures (COR-1516)', () => {
@@ -244,7 +244,7 @@ describe('recovery controls and controller-bound failures (COR-1516)', () => {
       title: 'Shell',
       state: 'writable',
       error: 'The engine asset is blocked.',
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     } as TerminalProps);
@@ -269,7 +269,7 @@ describe('recovery controls and controller-bound failures (COR-1516)', () => {
       state: 'writable',
       error: 'The engine asset is blocked.',
       controller,
-      onRecoveryRequest: () => {
+      onRecover: () => {
         requests += 1;
       },
     } as TerminalProps);
@@ -361,7 +361,7 @@ describe('recovery controls and controller-bound failures (COR-1516)', () => {
       title: 'Shell',
       state: 'writable',
       controller: createFakeController(),
-      onRecoveryRequest: () => {},
+      onRecover: () => {},
     });
     const harness = mountHarness(Terminal, props as unknown as TerminalProps);
     await failed(harness);

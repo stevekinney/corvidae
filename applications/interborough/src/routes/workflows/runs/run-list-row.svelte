@@ -3,7 +3,7 @@
    * One run on `/runs`, as the status-first two-line row every list shares (Cinder's
    * `StackedListItem`): the status word leads in its fixed column, then the title (two lines at
    * most, the whole title as its tooltip) and the time the run started on line one, and line two
-   * says what kind of run it is, which agent ran it and how it went (`runLineTwo`). The whole row is
+   * says what kind of run it is, which agent ran it and how it went (`runFacts`). The whole row is
    * one link to the run's page; the document router follows its link. A
    * running row keeps its place: its duration follows `now`, and its word changes where it stands.
    */
@@ -22,7 +22,8 @@
   import { formatAttemptsCost } from '~/src/lib/format/cost.ts';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
-  import { runLineTwo, runStatusWord, type RunRow } from './run-rows.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
+  import { runFacts, runStatusWord, type RunRow } from './run-rows.ts';
 
   interface Props {
     /** The run. */
@@ -82,8 +83,10 @@
       ? WORKFLOW_COPY.page.runs.waitingSignalLabel
       : undefined,
   );
-  const baseLineTwo = $derived(
-    runLineTwo(row, {
+  // Line two keeps what the run was; why the row does not open is the row's own description, so a
+  // line cut short never drops it first.
+  const facts = $derived(
+    runFacts(row, {
       now,
       zone,
       agentLabel,
@@ -94,9 +97,6 @@
       ...(scheduleHolds === undefined ? {} : { scheduleHolds }),
     }),
   );
-  // Line two keeps what the run was; why the row does not open is the row's own description, so a
-  // line cut short never drops it first.
-  const lineTwo = $derived(baseLineTwo);
   // The Cost column (COR-2525): what the run cost, or nothing at all for a run with no cost, so a
   // run the Bureau priced no request of never shows "$0.00" or a dash. An instance of a workflow
   // file says the sum of its steps that have a cost, as "At least" when a step has none.
@@ -138,7 +138,7 @@
   {...readable ? {} : { description: lockedNote }}
   {...readable ? { href: router.href(href ?? workflowDetailPath(row.id)) } : {}}
   tooltip={row.title}
-  metaTooltip={lineTwo}
+  metaTooltip={facts.join('\n')}
   {...attention.length === 0 ? {} : { badge: attentionBadges }}
   wrapMeta
   {...cost === undefined || phone ? {} : { trailing: costCell }}
@@ -151,7 +151,9 @@
   {#snippet time()}
     <time datetime={new Date(row.startedAt).toISOString()}>{clockTime(row.startedAt, zone)}</time>
   {/snippet}
-  {#snippet meta()}{lineTwo}{#if phone && cost !== undefined}, {@render costCell()}{/if}{/snippet}
+  {#snippet meta()}
+    <RowFacts {facts} last={phone && cost !== undefined ? costCell : undefined} />
+  {/snippet}
 </StackedListItem>
 
 <style>
@@ -166,6 +168,8 @@
     /* The cost wraps inside the row, so large text or a long sum never widens the page. */
     white-space: normal;
     overflow-wrap: anywhere;
+    /* The size of the time beside it: what a run cost is never louder than when it ran. */
+    font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
   }
 

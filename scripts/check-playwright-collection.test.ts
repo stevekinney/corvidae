@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-import { collectionResult, collectionSteps } from './check-playwright-collection.ts';
+import {
+  collectionConfigurations,
+  collectionResult,
+  emptyConfigurations,
+  prepareCommands,
+} from './check-playwright-collection.ts';
 
 describe('collectionResult', () => {
   test('passes a listing that collected tests and exited cleanly', () => {
@@ -34,9 +39,9 @@ describe('collectionResult', () => {
   });
 });
 
-describe('collectionSteps', () => {
+describe('collectionConfigurations', () => {
   test('lists the root fixture configuration and each component package configuration', () => {
-    const configurations = collectionSteps().map((step) => step.configuration);
+    const configurations = collectionConfigurations();
     expect(configurations[0]).toBe(
       'components/examples/browser/fixture-support/playwright.config.ts',
     );
@@ -44,18 +49,45 @@ describe('collectionSteps', () => {
     expect(configurations).toContain('components/editor/browser/playwright.config.ts');
     expect(configurations).toContain('components/terminal/browser/playwright.config.ts');
   });
+});
 
-  // A fresh checkout has none of the ignored manifests the specs read at module scope, and
-  // `--list` starts no web server to write them, so every configuration prepares its own first.
-  test('prepares each suite with the step that writes its manifest', () => {
-    const prepareBy = new Map(collectionSteps().map((step) => [step.configuration, step.prepare]));
+describe('prepareCommands', () => {
+  const sweeps = ['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts'];
+
+  // A fresh checkout has none of the ignored files the specs read at module scope, and `--list`
+  // starts no web server to write them. `prepare-sweeps.ts` writes them for a package with a sweep.
+  test('leaves packages with a component sweep to the root step, and prepares the others', () => {
+    const configurations = collectionConfigurations();
+    const root = join(import.meta.dir, '..');
+    const unswept = configurations
+      .slice(1)
+      .map((configuration) => dirname(configuration))
+      .filter((browser) => !existsSync(join(root, browser, 'tests/components-sweep.playwright.ts')))
+      .map((browser) => ['bun', `${browser}/harness.ts`, 'prepare']);
+    expect(prepareCommands(configurations)).toEqual([sweeps, ...unswept]);
+    for (const [, script] of [sweeps, ...unswept])
+      expect(existsSync(join(root, script ?? ''))).toBe(true);
+  });
+
+  test('prepares every package itself when there is no root suite', () => {
+    expect(prepareCommands(['components/toggle/browser/playwright.config.ts'])).toEqual([
+      ['bun', 'components/toggle/browser/harness.ts', 'prepare'],
+    ]);
+  });
+});
+
+describe('emptyConfigurations', () => {
+  test('names a configuration with no test in the listing', () => {
+    const output = [
+      'Listing tests:',
+      '  [components/a/browser/playwright.config.ts#chromium] › tests/a.playwright.ts:3:1 › a',
+      'Total: 1 test in 1 file',
+    ].join('\n');
     expect(
-      prepareBy.get('components/examples/browser/fixture-support/playwright.config.ts'),
-    ).toEqual(['bun', 'components/examples/browser/fixture-support/scripts/prepare-sweeps.ts']);
-    for (const name of ['chat', 'editor', 'terminal']) {
-      const prepare = prepareBy.get(`components/${name}/browser/playwright.config.ts`);
-      expect(prepare).toEqual(['bun', `components/${name}/browser/harness.ts`, 'prepare']);
-      expect(existsSync(join(import.meta.dir, '..', prepare?.[1] ?? ''))).toBe(true);
-    }
+      emptyConfigurations(
+        ['components/a/browser/playwright.config.ts', 'components/b/browser/playwright.config.ts'],
+        output,
+      ),
+    ).toEqual(['components/b/browser/playwright.config.ts']);
   });
 });

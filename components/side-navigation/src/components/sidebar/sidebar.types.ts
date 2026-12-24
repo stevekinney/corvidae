@@ -14,6 +14,11 @@ export type SidebarProps = Omit<
    */
   collapsed?: boolean;
   /**
+   * Called with the new state when the sidebar changes it: closing the mobile drawer, or opening
+   * from the icon rail. Not called when the parent sets `collapsed`.
+   */
+  onCollapsedChange?: (collapsed: boolean) => void;
+  /**
    * Accessible name for the outer landmark and the mobile drawer. Defaults to
    * `'Sidebar'` for convenience but must be unique per page. Navigation content
    * owns its own accessible name; for example, use `SideNavigation.ariaLabel`.

@@ -51,8 +51,10 @@ The leaf is also a named export of `@lostgradient/cinder`.
 | `children` | `(opaque)` | no | — | Tree items (snippet). Required when virtualized is false or omitted; mutually exclusive with items. Not expressible in JSON Schema; see the component types for the signature. |
 | `filterPredicate` | `(opaque)` | no | — | Custom filter predicate. Default: case-insensitive label substring matching. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | no | — | Data-driven Tree items. Required when virtualized is true; mutually exclusive with children. Not expressible in JSON Schema; see the component types for the signature. |
+| `onExpandedIdsChange` | `(opaque)` | no | — | Called with the new ids when the tree expands or collapses a branch, including through its `ref`. Expanding everything can call it once per level. Not called when the parent sets `expandedIds`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onFilterChange` | `(opaque)` | no | — | Fires whenever the built-in search input changes the filter query. Not expressible in JSON Schema; see the component types for the signature. |
 | `onReorder` | `(opaque)` | no | — | Called when a draggable item is dropped before, after, or into another tree item. Not expressible in JSON Schema; see the component types for the signature. |
+| `onSelectedIdsChange` | `(opaque)` | no | — | Called with the new ids when the tree changes its selection. Not called when the parent sets `selectedIds`. Not expressible in JSON Schema; see the component types for the signature. |
 | `ref` | `(opaque)` | no | — | Typed programmatic handle. Use `bind:ref` to receive it. Not expressible in JSON Schema; see the component types for the signature. |
 | `selectionControls` | `(opaque)` | no | — | Optional selection controls rendered before the role="tree" element. Not expressible in JSON Schema; see the component types for the signature. |
 | `virtualizedItem` | `(opaque)` | no | — | Optional custom virtualized row renderer. Not expressible in JSON Schema; see the component types for the signature. |

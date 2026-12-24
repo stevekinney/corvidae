@@ -34,7 +34,7 @@ The panel is as tall as its rows up to about half the viewport, then the list sc
 | `markerLabel` | `string` | no | — | The marker's accessible name when it has sources, for a marker whose children already say how many ("3 sources"). Defaults to `label` and the count, such as "Sources (3)". |
 | `children` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `labels` | `(opaque)` | no | — | The words Citation draws itself, for a host that translates them. Each one left out keeps its English default. Not expressible in JSON Schema; see the component types for the signature. |
-| `onCloseComplete` | `(opaque)` | no | — | Called after an open source panel or sheet has fully closed. Not expressible in JSON Schema; see the component types for the signature. |
+| `onExitComplete` | `(opaque)` | no | — | Called once the source popover or sheet has finished closing. A panel placed in the page has no closing animation and does not call it. Not expressible in JSON Schema; see the component types for the signature. |
 | `onExpandedChange` | `(opaque)` | no | — | With `inPlace`, called after the marker toggles `expanded`, with the new value. Not expressible in JSON Schema; see the component types for the signature. |
 | `sources` | `(opaque)` | yes | — | The sources behind the claim, in the order to show them. Every source is one row of one list, however many there are. Not expressible in JSON Schema; see the component types for the signature. |
 

@@ -103,7 +103,7 @@
     mutating
     checked={hook.enabled}
     disabled={togglePending || withdrawn}
-    onValueChangeRequest={(next) => {
+    onCheckedChangeRequest={(next) => {
       onToggle(next);
       // The switch follows the saved hook once it has been read again, not the press. Cinder
       // takes the returned boolean as the value to show, so hand back the saved one.

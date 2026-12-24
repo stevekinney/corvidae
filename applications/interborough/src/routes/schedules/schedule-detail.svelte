@@ -350,7 +350,7 @@
                   description: switchDescription,
                   descriptionVisible: false,
                 }}
-            onValueChangeRequest={() => {
+            onCheckedChangeRequest={() => {
               if (schedule.status === 'paused') actions.resume.mutate(target);
               else actions.pause.mutate(target);
               // The switch follows the schedule once the page has read it again, not the click.

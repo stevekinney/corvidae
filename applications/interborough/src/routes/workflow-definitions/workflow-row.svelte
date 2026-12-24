@@ -12,6 +12,7 @@
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
   import { router } from '~/src/lib/router.svelte.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import type { CatalogRow } from '~/src/lib/workflow-catalog.ts';
   import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import type { WorkflowListRow } from './workflow-presentation.ts';
@@ -77,16 +78,16 @@
         <span data-testid={part.testId}>{part.text}</span>{index < model.line.length - 1 ? ' ' : ''}
       {/each}
     {:else}
-      <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(', ')}>
-        {#each model.line as part, index (index)}
-          <span class="ib-workflow-line__part" data-testid={part.testId}>
-            {#if part.status !== undefined}<StatusDot
-                word={part.status}
-                size="sm"
-              />{:else}{part.text}{/if}</span
-          >{index < model.line.length - 1 ? ', ' : ''}
-        {/each}
-      </span>
+      {#snippet part(text: string, index: number)}
+        {@const entry = model.line[index]}
+        <span class="ib-workflow-line__part" data-testid={entry?.testId}
+          >{#if entry?.status !== undefined}<StatusDot
+              word={entry.status}
+              size="sm"
+            />{:else}{text}{/if}</span
+        >
+      {/snippet}
+      <RowFacts facts={model.line.map((entry) => entry.text)} fact={part} prose />
     {/if}
   {/snippet}
 </StackedListItem>

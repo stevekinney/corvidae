@@ -142,7 +142,7 @@ describe('Agent activity (AC1, AC5)', () => {
     const warningLine = warning?.querySelector('.cinder-grouped-list-item__subtitle');
     // (StatusDot's own markup ends in whitespace inside its inline-flex box, which draws nothing.)
     expect(warningLine?.textContent?.replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()).toBe(
-      'Warning, Tool runner asks to refund $42.00',
+      'Warning Tool runner asks to refund $42.00',
     );
     expect(warningLine?.querySelector('.cinder-badge')?.getAttribute('data-cinder-variant')).toBe(
       'warning',
@@ -176,7 +176,7 @@ describe('Agent activity (AC1, AC5)', () => {
         ?.getAttribute('data-cinder-lines'),
     ).toBe('2');
     expect(warning?.getAttribute('title')).toBe(
-      'Refund order 4471 waits on you\nWarning, Tool runner asks to refund $42.00',
+      'Refund order 4471 waits on you\nWarning\nTool runner asks to refund $42.00',
     );
     // No buttons: the link is the row's one action.
     expect(band(container).querySelectorAll('button')).toHaveLength(0);

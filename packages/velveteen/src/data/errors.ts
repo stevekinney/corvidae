@@ -39,6 +39,7 @@ export function redirect(status: number, location: string): never {
 export function getControl(value: unknown): Control | undefined {
   if (value && typeof value === "object" && control in value)
     return (value as ControlError)[control];
+  return undefined;
 }
 export class LoadFailure extends Error {
   readonly node: number;
