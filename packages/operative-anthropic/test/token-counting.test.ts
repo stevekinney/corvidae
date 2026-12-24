@@ -38,7 +38,10 @@
  * `batches.test.ts` rather than `mock.module()`, which mutates the
  * process-global module registry and races other files in this suite.
  */
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { ProviderError } from '@lostgradient/operative/provider-kit';
 import type {
@@ -276,8 +279,16 @@ describe('createAnthropicTokenCounter — SDK construction', () => {
     // Unlike the Gemini counter, this factory has no eager key resolver: the
     // SDK constructor itself rejects a missing key, from inside the same try
     // that guards the request. Either way the caller sees a ProviderError.
-    const previousKey = process.env['ANTHROPIC_API_KEY'];
-    delete process.env['ANTHROPIC_API_KEY'];
+    const requests = spyOn(globalThis, 'fetch').mockImplementation((() =>
+      Promise.reject(new Error('no request belongs here'))) as unknown as typeof fetch);
+    // The SDK looks for a signed-in profile under the home folder, so it gets an empty one, and no
+    // `ANTHROPIC_` variable. Without this the call would use whoever runs the test.
+    const emptyHome = mkdtempSync(join(tmpdir(), 'anthropic-no-profile-'));
+    const isolated = ['HOME', 'USERPROFILE', 'APPDATA', 'XDG_CONFIG_HOME'];
+    const names = Object.keys(Bun.env).filter((name) => name.startsWith('ANTHROPIC_'));
+    const saved = [...names, ...isolated].map((name) => [name, Bun.env[name]] as const);
+    for (const name of names) delete Bun.env[name];
+    for (const name of isolated) Bun.env[name] = emptyHome;
     try {
       const counter = createAnthropicTokenCounter();
       const error = await counter
@@ -289,8 +300,14 @@ describe('createAnthropicTokenCounter — SDK construction', () => {
 
       expect(error).toBeInstanceOf(ProviderError);
       expect((error as ProviderError).provider).toBe('anthropic');
+      expect(requests).not.toHaveBeenCalled();
     } finally {
-      if (previousKey !== undefined) process.env['ANTHROPIC_API_KEY'] = previousKey;
+      requests.mockRestore();
+      for (const [name, value] of saved) {
+        if (value === undefined) delete Bun.env[name];
+        else Bun.env[name] = value;
+      }
+      rmSync(emptyHome, { recursive: true, force: true });
     }
   });
 });
