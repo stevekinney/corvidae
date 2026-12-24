@@ -1,5 +1,5 @@
 import { $inputRule, $prose, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
-import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
+import { Plugin, EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
   readCaretContext,
@@ -16,6 +16,7 @@ import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
 import { isLiteralAutolink, minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
 import { createReferenceKeysPlugin, createReferenceSchemaPlugins } from './reference-plugin.ts';
 import { resolveReferenceSchemes, type ResolvedReferenceSchemes } from './reference-schemes.ts';
+import { imageNodeViews, type RemoteImageOption } from './remote-images.ts';
 import { createTemplateCompletionPlugin } from './template-completion-plugin.ts';
 import { createTemplateInvalidDecorationPlugin } from './template-invalid-decoration-plugin.ts';
 import {
@@ -498,6 +499,14 @@ export async function createEditor(
         : `${headingPrefix}-${slug.replaceAll('%', '%25').replaceAll('#', '%23')}`;
     });
   });
+  // A node view given by a plugin is in place when the view first draws the document, so an image
+  // in the initial content is held back before any `img` exists.
+  const { suppressRemoteImages } = config as EditorConfig & RemoteImageOption;
+  if (suppressRemoteImages) {
+    builder.use(
+      $prose(() => new Plugin({ props: { nodeViews: imageNodeViews(suppressRemoteImages) } })),
+    );
+  }
   let installedPlaceholders: PlaceholderEditorConfiguration | undefined = placeholders;
   const referenceSchemes = resolveReferenceSchemes(config.referenceSchemes);
   const { oncaretcontextchange, onbeforekeydown } = config;
@@ -648,3 +657,4 @@ export async function createEditor(
 }
 
 export { destroyEditor, setEditorReadonly } from './editor-lifecycle.ts';
+export { redrawImages } from './remote-images.ts';

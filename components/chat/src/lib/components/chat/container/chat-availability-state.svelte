@@ -61,8 +61,8 @@
 </script>
 
 {#if availability.kind === 'loading'}
-  {@const slow = isSlowRead(elapsed, availability.slowAfterSeconds)}
-  {@const reading = formatElapsedSeconds(elapsed)}
+  {const slow = $derived(isSlowRead(elapsed, availability.slowAfterSeconds))}
+  {const reading = $derived(formatElapsedSeconds(elapsed))}
   <div
     class="chat-availability chat-availability-loading"
     data-chat-availability="loading"
@@ -140,7 +140,7 @@
     />
   </div>
 {:else if availability.kind === 'unconfigured'}
-  {@const connect = availability.onConnect}
+  {const connect = $derived(availability.onConnect)}
   <div class="chat-availability">
     <EmptyState
       data-chat-availability="unconfigured"

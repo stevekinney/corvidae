@@ -429,12 +429,13 @@
         bind:value={() => choiceSelection, selectChoice}
       >
         {#each choices as choice, index (String(choice.value))}
-          {@const description =
+          {const description = $derived(
             holding && holdCopy?.selected !== undefined
               ? String(index) === choiceSelection
                 ? holdCopy.selected
                 : undefined
-              : choice.description}
+              : choice.description,
+          )}
           <ChoiceGridItem
             value={String(index)}
             disabled={busy || holding}

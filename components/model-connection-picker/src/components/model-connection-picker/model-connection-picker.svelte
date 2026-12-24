@@ -86,12 +86,13 @@
     />
   {/if}
   {#each connections as connection, position (connection.id)}
-    {@const name = `${connection.providerName}, ${connection.accountLabel}`}
-    {@const detail = connection.statusDetail ?? copy.statusDetail(connection.status)}
-    {@const rows = modelRows(connection, selected, copy)}
-    {@const blocked =
-      connection.status.kind === 'connected' ? undefined : copy.connectionUnavailable}
-    {@const description = readOnlyReason ?? blocked}
+    {const name = $derived(`${connection.providerName}, ${connection.accountLabel}`)}
+    {const detail = $derived(connection.statusDetail ?? copy.statusDetail(connection.status))}
+    {const rows = $derived(modelRows(connection, selected, copy))}
+    {const blocked = $derived(
+      connection.status.kind === 'connected' ? undefined : copy.connectionUnavailable,
+    )}
+    {const description = $derived(readOnlyReason ?? blocked)}
     <div
       class="model-connection-picker__connection"
       role="group"
