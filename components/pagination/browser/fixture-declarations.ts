@@ -3,5 +3,6 @@
  * serves and this one owns (COR-2092).
  */
 export const appFixtureDeclarations = {
+  'link-pagination': ['assertion'],
   pagination: ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

@@ -24,6 +24,7 @@ export const releaseWorkspaceDirectories = {
   cinder: 'components/core',
   editor: 'components/editor',
   chat: 'components/chat',
+  'model-connection-picker': 'components/model-connection-picker',
 } as const;
 
 /**
