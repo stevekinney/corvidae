@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from 'bun:test';
-import { readState, clientFor, SECRET_KEY } from '../src/push.test-support.ts';
+import { clientFor, readState, SECRET_KEY } from '../src/push.test-support.ts';
 import { createStripeStandIn } from '../src/testing.ts';
 import { runSandbox } from './sandbox.ts';
 

@@ -1935,7 +1935,8 @@ try {
     const browserEntry = join(consumer, 'browser.js');
     await Bun.write(browserEntry, `export * from '@lostgradient/billing/catalog';`);
     const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
-    if (!browser.success || (await browser.outputs[0]!.text()).includes('api.stripe.com')) {
+    const bundled = browser.success ? await browser.outputs[0]!.text() : undefined;
+    if (bundled === undefined || bundled.includes('api.stripe.com')) {
       throw new Error('The catalog entry does not bundle for a browser without the SDK');
     }
   } else if (library === 'cryptography') {

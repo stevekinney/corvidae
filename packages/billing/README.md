@@ -45,12 +45,12 @@ export default defineCatalog({
 
 ```sh
 export STRIPE_SECRET_KEY=sk_test_...
-bunx billing push --catalog billing.ts
+bunx --bun billing push --catalog billing.ts
 ```
 
 The command prints what it would create, change or archive, then asks. Without a terminal it changes nothing and exits 1 unless given `--yes`. With nothing to change it says so and exits 0. A live key needs `--live`, and `--live` with a test key is refused.
 
-The catalog file is loaded as it is, so run the command with Bun, or with Node 22.18 or later, which reads TypeScript.
+The catalog file is loaded as it is, so a TypeScript catalog needs Bun (the `--bun` above) or Node 22.18 or later. A JavaScript catalog needs Node 22.12 or later.
 
 The key is read only from `STRIPE_SECRET_KEY` and is never printed. A restricted key works with write access to Products, Prices and Customer portal.
 
@@ -58,7 +58,7 @@ A push:
 
 - creates products and prices, and renames a product or changes its tax code in place;
 - gives a new amount a new price, moves the lookup key to it and archives the old price. Existing subscriptions keep the price they have;
-- archives a price the catalog dropped, and a retired product with its prices;
+- archives a price the catalog dropped, and a retired product with its prices. Stripe cannot clear a product's default price, so if someone set one in the Dashboard, a retired product keeps that one price; nothing can be bought from an archived product;
 - keeps one customer portal configuration for the application, which lets a subscriber cancel at the end of the period, update a payment method, see invoices and switch between subscription prices. A switch is invoiced when it is made. It is never the account's default configuration, so pass its identifier when you open a portal session.
 
 It reads and changes only objects whose `application` metadata is the catalog's, so applications can share one account. It never creates a webhook destination.

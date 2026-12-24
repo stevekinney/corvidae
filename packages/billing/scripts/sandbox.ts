@@ -94,7 +94,8 @@ async function priceFor(stripe: Stripe, lookupKey: string): Promise<Stripe.Price
 async function scenario(
   stripe: Stripe,
   application: string,
-  push: (amount: number, retired: boolean) => Promise<void>,
+  /** Pushes the catalog and returns what the command printed. */
+  push: (amount: number, retired: boolean) => Promise<string>,
   write: (line: string) => void,
 ): Promise<void> {
   const before = await defaultPortal(stripe);
@@ -112,9 +113,9 @@ async function scenario(
   });
   check(subscription.status === 'active', 'the subscription is active', write);
 
-  // As the Dashboard does: a default price, which a push has to move or clear before archiving.
-  await stripe.products.update(old.product as string, { default_price: old.id });
-  await stripe.products.update(pack.product as string, { default_price: pack.id });
+  // A push assumes a price made through the API does not become its product's default.
+  const made = await stripe.products.retrieve(old.product as string);
+  check(!made.default_price, 'a pushed product has no default price', write);
 
   await push(1500, true);
   const current = await priceFor(stripe, `${application}.pro.monthly`);
@@ -133,12 +134,14 @@ async function scenario(
     write,
   );
   const retired = await stripe.products.retrieve(pack.product as string);
-  check(!retired.active && !retired.default_price, 'the retired product is archived', write);
+  check(!retired.active, 'the retired product is archived', write);
   const retiredPrice = await stripe.prices.retrieve(pack.id);
   check(!retiredPrice.active, "the retired product's price is archived", write);
 
-  await push(1500, true);
-  check((await defaultPortal(stripe)) === before, `the default portal is unchanged`, write);
+  const again = await push(1500, true);
+  check(again.includes('Nothing to change'), 'a second push changes nothing', write);
+  const after = await defaultPortal(stripe);
+  check(after === before, 'the default portal is unchanged', write);
 }
 
 /** Archives and cancels what this run created, carrying on past a failure and reporting it. */
@@ -155,17 +158,6 @@ async function cleanUp(
     ...[...created['/v1/billing_portal/configurations']].map(
       (id) =>
         [id, () => stripe.billingPortal.configurations.update(id, { active: false })] as const,
-    ),
-    // A default price cannot be archived, so it is cleared first.
-    ...[...created['/v1/products']].map(
-      (id) =>
-        [
-          id,
-          async () => {
-            const { default_price } = await stripe.products.retrieve(id);
-            if (default_price) await stripe.products.update(id, { default_price: '' });
-          },
-        ] as const,
     ),
     ...[...created['/v1/prices']].map(
       (id) => [id, () => stripe.prices.update(id, { active: false })] as const,
@@ -203,19 +195,25 @@ export async function runSandbox(host: SandboxHost): Promise<number> {
   });
   const directory = await mkdtemp(join(tmpdir(), 'billing-sandbox-'));
   let pushes = 0;
-  const push = async (amount: number, retired: boolean): Promise<void> => {
+  const push = async (amount: number, retired: boolean): Promise<string> => {
     // A new file each time: a module is loaded once for each path.
     const file = join(directory, `catalog-${++pushes}.mjs`);
     await Bun.write(file, catalogSource(application, amount, retired));
+    const lines: string[] = [];
+    const keep = (line: string) => {
+      lines.push(line);
+      write(line);
+    };
     const code = await runBillingCommand(['push', '--catalog', file, '--yes'], {
       environment: host.environment,
       isTerminal: false,
       confirm: async () => false,
-      write,
-      writeError: write,
+      write: keep,
+      writeError: keep,
       fetch,
     });
     if (code !== 0) throw new Error(`billing push exited ${code}`);
+    return lines.join('\n');
   };
   write(`Application: ${application}`);
   let passed = false;

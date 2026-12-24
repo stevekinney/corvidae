@@ -61,7 +61,7 @@ function faultyFetch(
   };
 }
 
-/** Two dashboard-set default prices, so that a push has to move one and clear the other. */
+/** Two dashboard-set default prices: a push moves one, and a retired product keeps the other. */
 async function setDefaultPrices(stripe: Stripe): Promise<void> {
   for await (const price of stripe.prices.list({ limit: 100 })) {
     if (price.recurring?.interval === 'year' || price.recurring === null) {
@@ -82,7 +82,11 @@ const scenarios: Scenario[] = [
     name: 'the first push',
     prepare: async () => {},
     catalog: before,
-    kinds: ['create portal configuration', 'create price with lookup key transfer', 'create product'],
+    kinds: [
+      'create portal configuration',
+      'create price with lookup key transfer',
+      'create product',
+    ],
   },
   {
     name: 'a changed catalog',
@@ -200,15 +204,34 @@ describe('a changed catalog', () => {
     );
   });
 
+  test('moves a default price, and leaves the one a retired product cannot give up', async () => {
+    const standIn = createStripeStandIn();
+    const stripe = clientFor(standIn.fetch);
+    await push(stripe, before);
+    await setDefaultPrices(stripe);
+    await push(stripe, after);
+    const state = await readState(stripe);
+    const named = (name: string) =>
+      state.products.find(({ metadata }) => metadata['product'] === name)!;
+    expect(named('pro').defaultPrice).toBe('pro 1500 month');
+    expect([named('theme').active, named('theme').defaultPrice]).toEqual([
+      false,
+      'theme 2500 once',
+    ]);
+    expect(await push(stripe, after)).toEqual([]);
+  });
+
   test('sells a retired product again with a new price', async () => {
     const { stripe } = await changed();
     const products = after.products as Catalog['products'];
     await push(stripe, withProducts({ ...products, theme: before.products.theme }));
     const state = await readState(stripe);
-    expect(state.products.find(({ metadata }) => metadata['product'] === 'theme')!.active).toBe(true);
-    expect(state.prices.filter(({ product, active }) => product === 'theme' && active)).toHaveLength(
-      1,
+    expect(state.products.find(({ metadata }) => metadata['product'] === 'theme')!.active).toBe(
+      true,
     );
+    expect(
+      state.prices.filter(({ product, active }) => product === 'theme' && active),
+    ).toHaveLength(1);
   });
 });
 
@@ -305,20 +328,27 @@ const pro = () => ({ application: 'demo', product: 'pro' });
 
 test('a lost reply that the SDK retries itself makes nothing twice', async () => {
   const standIn = createStripeStandIn();
-  const lost = new Set<string>();
+  const keys: (string | null)[] = [];
+  // One lost reply is enough: the SDK waits before each retry it makes.
   const client = clientFor(async (input, init) => {
     const request = new Request(input, init);
     const response = await standIn.fetch(request.clone());
-    const key = request.headers.get('idempotency-key');
-    if (key === null || lost.has(key)) return response;
-    lost.add(key);
-    return Response.json({ error: { type: 'api_error' } }, { status: 500 });
+    if (new URL(request.url).pathname !== '/v1/prices' || request.method !== 'POST') {
+      return response;
+    }
+    keys.push(request.headers.get('idempotency-key'));
+    return keys.length === 1
+      ? Response.json({ error: { type: 'api_error' } }, { status: 500 })
+      : response;
   });
   await push(client, before);
-  expect(lost.size).toBeGreaterThan(0);
+  // The retry carried the first attempt's key, so Stripe replayed what it had already made.
+  expect(keys.slice(0, 2)).toEqual([keys[0]!, keys[0]!]);
   const clean = createStripeStandIn();
   await push(clientFor(clean.fetch), before);
-  expect(await readState(clientFor(standIn.fetch))).toEqual(await readState(clientFor(clean.fetch)));
+  expect(await readState(clientFor(standIn.fetch))).toEqual(
+    await readState(clientFor(clean.fetch)),
+  );
 });
 
 test('never changes objects of another application, or of none, past the first page', async () => {

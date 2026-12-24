@@ -202,14 +202,14 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   function updateProduct(id: string, parameters: Parameters_): Product {
     only(parameters, ['name', 'tax_code', 'active', 'metadata', 'default_price']);
     const product = found(products, 'product', id);
-    const defaultPrice = parameters['default_price'] as string | undefined;
-    if (defaultPrice) {
-      const price = found(prices, 'price', defaultPrice);
+    // A default price can be moved, never cleared.
+    if (parameters['default_price'] !== undefined) {
+      const price = found(prices, 'price', text(parameters, 'default_price'));
       if (price.product !== id || !price.active) {
         throw new StripeFailure('The default price must be an active price of this product.');
       }
+      product.default_price = price.id;
     }
-    if (defaultPrice !== undefined) product.default_price = defaultPrice || null;
     if (parameters['name'] !== undefined) product.name = text(parameters, 'name');
     if (parameters['tax_code'] !== undefined) product.tax_code = text(parameters, 'tax_code');
     if (parameters['active'] !== undefined) product.active = flag(parameters['active']);
@@ -253,9 +253,7 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
       lookup_key: null,
       metadata: metadata({}, parameters['metadata']),
       product: product.id,
-      recurring: recurring
-        ? { interval: text(recurring, 'interval'), interval_count: 1 }
-        : null,
+      recurring: recurring ? { interval: text(recurring, 'interval'), interval_count: 1 } : null,
       type: recurring ? 'recurring' : 'one_time',
       unit_amount: amount,
     };

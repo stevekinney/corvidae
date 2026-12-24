@@ -31,7 +31,7 @@ export type Change =
   | { kind: 'create-price'; product: string; price: string; replaces: number | undefined }
   | { kind: 'create-portal' }
   | { kind: 'update-portal'; id: string }
-  | { kind: 'set-default-price'; product: string; id: string; price: string | undefined }
+  | { kind: 'set-default-price'; product: string; id: string; price: string }
   | { kind: 'archive-price'; product: string; id: string; label: string }
   | { kind: 'archive-product'; product: string; id: string };
 
@@ -323,15 +323,19 @@ export async function planPush(stripe: Stripe, catalog: Catalog): Promise<PushPl
       }
     }
 
-    const archived = active.filter((price) => !kept.has(price.id));
+    // Stripe keeps a product's default price active and has no way to clear the default, only to
+    // move it. A product still sold moves it to a current price; a retired one keeps that one
+    // price, which nobody can buy from an archived product.
     const defaultPrice = idOf(product?.default_price);
+    const archived = active.filter(
+      (price) => !kept.has(price.id) && !(definition.retired && price.id === defaultPrice),
+    );
     if (product !== undefined && archived.some((price) => price.id === defaultPrice)) {
-      // Stripe keeps a product's default price active, so it has to move first.
       defaults.push({
         kind: 'set-default-price',
         product: name,
         id: product.id,
-        price: definition.retired ? undefined : pricesOf(catalog, name)[0]![0],
+        price: pricesOf(catalog, name)[0]![0],
       });
     }
     for (const price of archived) {
@@ -392,9 +396,7 @@ export function describeChange(change: Change, catalog: Catalog): string {
     case 'update-portal':
       return `change the customer portal configuration ${change.id}`;
     case 'set-default-price':
-      return change.price === undefined
-        ? `change product ${change.product} (clear its default price)`
-        : `change product ${change.product} (default price becomes ${change.price})`;
+      return `change product ${change.product} (default price becomes ${change.price})`;
     case 'archive-price':
       return `archive price ${change.label} of ${change.product} (${change.id})`;
     case 'archive-product':
@@ -483,9 +485,7 @@ export async function applyPush(stripe: Stripe, plan: PushPlan): Promise<void> {
         break;
       case 'set-default-price':
         await stripe.products.update(change.id, {
-          // An empty value clears the field.
-          default_price:
-            change.price === undefined ? '' : prices.get(`${change.product}.${change.price}`)!,
+          default_price: prices.get(`${change.product}.${change.price}`)!,
         });
         break;
       case 'archive-price':

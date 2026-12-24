@@ -609,13 +609,17 @@ if (library === 'velveteen') {
                 ? { bun: '>=1.4.0' }
                 : {
                     node:
-                      library === 'cryptography' ||
-                      // Its inlined Cryptography hashes synchronously in the credential store.
-                      library === 'model-connections' ||
-                      library === 'operative' ||
-                      library === 'operative-anthropic'
-                        ? '>=22.3'
-                        : '>=22',
+                      // Its command loads a catalog module with `require`, which Node 22 has from
+                      // 22.12.
+                      library === 'billing'
+                        ? '>=22.12'
+                        : library === 'cryptography' ||
+                            // Its inlined Cryptography hashes synchronously in the credential store.
+                            library === 'model-connections' ||
+                            library === 'operative' ||
+                            library === 'operative-anthropic'
+                          ? '>=22.3'
+                          : '>=22',
                     bun: '>=1.4.0',
                   },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),

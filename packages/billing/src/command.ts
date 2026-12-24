@@ -3,10 +3,10 @@
  * environment, terminal and network.
  */
 
-import { Stripe } from 'stripe';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { Stripe } from 'stripe';
 import { defineCatalog, type Catalog } from './catalog.ts';
 import { applyPush, describeChange, planPush } from './push.ts';
 
@@ -121,11 +121,7 @@ export async function runBillingCommand(
       writeError(USAGE);
       return 2;
     }
-    return await push(
-      { catalog: values.catalog, yes: values.yes, live: values.live },
-      host,
-      write,
-    );
+    return await push({ catalog: values.catalog, yes: values.yes, live: values.live }, host, write);
   } catch (error) {
     // The message alone: an error object can carry request headers.
     writeError(error instanceof Error ? error.message : String(error));

@@ -41,8 +41,7 @@ export interface Product<Feature extends string = string> {
   readonly features: readonly Feature[];
   /** Prices by name, such as `monthly`. */
   readonly prices:
-    | Readonly<Record<string, Price<'monthly' | 'yearly'>>>
-    | Readonly<Record<string, Price<'once'>>>;
+    Readonly<Record<string, Price<'monthly' | 'yearly'>>> | Readonly<Record<string, Price<'once'>>>;
   /** A product no longer sold. It stays here so that people who bought it keep its features. */
   readonly retired?: boolean;
 }
