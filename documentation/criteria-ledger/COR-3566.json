@@ -1,7 +1,7 @@
 {
   "issue": "COR-3566",
   "branch": "steve/cor-3566-cinder-pricing-forms",
-  "checkedAt": "558812ba1aa9220c19a8a663dc53d3d35b269e49",
+  "checkedAt": "1d80643c1e169e22ee63a1b22da9222fea44a67a",
   "briefVersion": "2a89dfc62108",
   "status": "BLOCKED",
   "criteria": [
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "awaiting browser run of unhydrated-pricing-forms.playwright.ts; guard tests in form-submission.svelte.test.ts (7) and the component tests pass"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-pricing-forms.playwright.ts, 20 passed locally, headless Chromium"
     },
     {
       "id": "AC4",
@@ -42,13 +42,13 @@
     },
     {
       "id": "AC8",
-      "status": "not-met",
-      "evidence": "four a11y.md files written; axe in pricing-states.playwright.ts has not run"
+      "status": "met-on-branch",
+      "evidence": "four a11y.md files; axe in pricing-states.playwright.ts reports no violation in any state at 320, 768, 1280, light and dark"
     },
     {
       "id": "AC9",
       "status": "not-met",
-      "evidence": "awaiting pricing-states.playwright.ts captures and the design review of them"
+      "evidence": "102 captures, overflow and clipping check passes; the design review skill has not run"
     },
     {
       "id": "AC10",
