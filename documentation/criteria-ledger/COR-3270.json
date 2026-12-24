@@ -1,7 +1,7 @@
 {
   "issue": "COR-3270",
   "branch": "steve/cor-3270-provider-connections",
-  "checkedAt": "8b3c5cfe28",
+  "checkedAt": "a6c194cb49",
   "briefVersion": "7beb1ca5c17e",
   "status": "READY",
   "criteria": [
@@ -13,12 +13,12 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "same file: plan, workload, none descriptors and OAuth tokens refused; ambient variables and home profile unused"
+      "evidence": "operative-anthropic/test/connection.test.ts: plan, workload, none descriptors and OAuth tokens refused; every ANTHROPIC_ variable set, request equals a clean one, no span; same header rule in the OpenAI, Ollama and OpenRouter tests"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "same file: two accounts never share a key; conformance passes"
+      "evidence": "same file: two accounts never share a key; custom headers and tracing variables change nothing; conformance passes"
     }
   ]
 }

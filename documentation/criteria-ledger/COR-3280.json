@@ -1,7 +1,7 @@
 {
   "issue": "COR-3280",
   "branch": "steve/cor-3270-provider-connections",
-  "checkedAt": "8b3c5cfe28",
+  "checkedAt": "a6c194cb49",
   "briefVersion": "fd9711f4cde8",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "sign-in.test.ts failed write and disconnect rows; existing output-limit tests pass"
+      "evidence": "sign-in.test.ts: failed write and disconnect rows; save and revoke both failing returns cleanup-failed with the connectionId, on pasted and PKCE paths"
     }
   ]
 }
