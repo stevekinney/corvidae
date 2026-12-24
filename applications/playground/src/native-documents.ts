@@ -67,6 +67,7 @@ export function createNativeDocuments(
     | 'loadLanding'
     | 'loadGuide'
     | 'loadMcpServer'
+    | 'loadTypography'
     | 'liveReload'
     | 'liveRevision'
     | 'exampleVersions'
@@ -236,6 +237,10 @@ export function createNativeDocuments(
       },
       loadGuide: () => loadProse('guide'),
       loadMcpServer: () => loadProse('mcpServer'),
+      loadTypography: async () => ({
+        ...(await loadSidebar()),
+        liveReload: !prerendering && isLiveReloadAdvertised(),
+      }),
       documentedComponents: discoverDocumentedComponents,
     };
     const hooks: ServerHooks = {
