@@ -322,6 +322,10 @@ describe('over the socket', () => {
         const socket = await run.socket(index);
         socket.open();
         await socket.acknowledge(`sub_${index}`, '7');
+        socket.notify('weft.events.replay-complete', {
+          subscriptionId: `sub_${index}`,
+          cursor: '7',
+        });
         socket.notify('weft.events.terminated', {
           subscriptionId: `sub_${index}`,
           reason: 'server-closed',
@@ -329,12 +333,22 @@ describe('over the socket', () => {
         });
         waits.push(await run.fire(isBackoff));
       }
-      const third = await run.socket(2);
-      third.open();
+      // The server answers a subscribe it cannot serve with an error, not a termination.
+      const refusing = await run.socket(2);
+      refusing.open();
+      const refused = await refusing.next('probe.follow');
+      refusing.receive({
+        jsonrpc: '2.0',
+        id: refused.id,
+        error: { code: -32099, message: 'later', data: { weftCode: code, retryable: true } },
+      });
+      waits.push(await run.fire(isBackoff));
+      const last = await run.socket(3);
+      last.open();
 
-      const request = await third.next('probe.follow');
+      const request = await last.next('probe.follow');
       expect(request.params).toEqual({ feed: 'jobs', fromCursor: '7' });
-      expect(waits).toEqual([50, 100]);
+      expect(waits).toEqual([50, 100, 200]);
       reading.controller.abort();
       await reading.done;
     },

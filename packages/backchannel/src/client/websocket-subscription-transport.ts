@@ -66,7 +66,7 @@ type Ending = 'done' | 'retry';
 type Progress = {
   cursor: string | undefined;
   failures: number;
-  /** Times in a row the server ended it for now, which a socket that answers does not clear. */
+  /** Times the server has ended it for now since the last event. */
   strained: number;
   caughtUp: boolean;
 };
@@ -192,10 +192,11 @@ async function* take(
   if (item.kind === 'reply') return acknowledged(call, item);
   call.progress.failures = 0;
   const message = messageOf(call.operationName, item.method, item.params);
-  if (message === 'retry') call.progress.strained += 1;
+  // The server answered, so count these separately: the wait grows until an event gets through.
+  if (message === 'retry') call.progress.failures = call.progress.strained++;
   if (typeof message !== 'object') return message;
   yield* hand(message, call.progress);
-  call.progress.strained = 0;
+  if (message.type === 'event') call.progress.strained = 0;
   return undefined;
 }
 
@@ -339,7 +340,7 @@ export function webSocketSubscriptionTransport(
     while (!isAborted(signal)) {
       if ((yield* attempt(call)) === 'done') return;
       if (isAborted(signal)) return;
-      await pause(Math.max(progress.failures, progress.strained - 1), signal);
+      await pause(progress.failures, signal);
       progress.failures += 1;
     }
   }
