@@ -264,7 +264,8 @@
         "src/core/realm/__fixtures__/node-runtime-activity-handler.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-worker.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-child.fixture.ts",
-        "src/__fixtures__/node-worker-factory-gated.fixture.ts"
+        "src/__fixtures__/node-worker-factory-gated.fixture.ts",
+        "src/worker/__fixtures__/installed-consumer/candidate.ts"
       ],
       "project": [
         "src/**/*.ts!",
