@@ -68,7 +68,12 @@
     align-items: center;
     gap: var(--cinder-space-5);
     min-inline-size: 1.5rem;
-    min-block-size: 1.5rem;
+    /* The button's own height in the bar: its 1rem icon inside its padding and border. */
+    min-block-size: calc(1rem + 2 * var(--cinder-space-1) + 2 * var(--cinder-border-width));
+  }
+
+  .cinder-code-block--floating-meta .cinder-code-block__copy-slot {
+    min-block-size: var(--_cinder-code-block-float-size);
   }
 
   /* Only the language gives way in a narrow block; Copy keeps its size. */
