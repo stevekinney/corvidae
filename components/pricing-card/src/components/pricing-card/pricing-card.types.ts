@@ -24,11 +24,9 @@ type PricingCardDiscriminant =
   | {
       href?: undefined;
       /**
-       * Called when the CTA is activated. Required when `href` is not set — the
-       * button is the only way to activate the CTA. Optional when `href` is set,
-       * but not mutually exclusive with it — pass both to navigate and also run
-       * a side effect such as analytics tracking (mirrors the cinder Button
-       * anchor branch).
+       * Called when the CTA is activated. Required when neither `href` nor `formAction` is set,
+       * since the button then does nothing else. Optional beside either of them, where it runs as
+       * well as the navigation or the form's submission, for example for analytics.
        */
       onPlanSelect: () => void;
       target?: never;
@@ -42,11 +40,9 @@ type PricingCardDiscriminant =
        */
       href: string;
       /**
-       * Called when the CTA is activated. Required when `href` is not set — the
-       * button is the only way to activate the CTA. Optional when `href` is set,
-       * but not mutually exclusive with it — pass both to navigate and also run
-       * a side effect such as analytics tracking (mirrors the cinder Button
-       * anchor branch).
+       * Called when the CTA is activated. Required when neither `href` nor `formAction` is set,
+       * since the button then does nothing else. Optional beside either of them, where it runs as
+       * well as the navigation or the form's submission, for example for analytics.
        */
       onPlanSelect?: () => void;
       /** `target` for the CTA anchor. */
@@ -61,7 +57,11 @@ type PricingCardDiscriminant =
        * before the page hydrates. Not allowed with `href`.
        */
       formAction: FormAction;
-      /** Called when the CTA is pressed, beside the form's submission, for example for analytics. */
+      /**
+       * Called when the CTA is activated. Required when neither `href` nor `formAction` is set,
+       * since the button then does nothing else. Optional beside either of them, where it runs as
+       * well as the navigation or the form's submission, for example for analytics.
+       */
       onPlanSelect?: () => void;
       target?: never;
       rel?: never;

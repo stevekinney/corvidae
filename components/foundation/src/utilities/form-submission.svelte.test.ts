@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -7,7 +7,12 @@ setupHappyDom();
 
 const { createFormSubmission } = await import('./form-submission.svelte.ts');
 
-afterEach(() => document.body.replaceChildren());
+beforeEach(() => jest.useFakeTimers());
+
+afterEach(() => {
+  jest.useRealTimers();
+  document.body.replaceChildren();
+});
 
 type Submission = ReturnType<typeof createFormSubmission>;
 type Listener = (event: Event) => void;
@@ -32,30 +37,30 @@ function submit(form: HTMLFormElement): boolean {
 
 const cancel: Listener = (event) => event.preventDefault();
 
-/** Lets the check the guard queued on submit run: tasks of the same delay run in order. */
-const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Runs the check the guard queued on submit. */
+const runQueuedCheck = () => jest.runAllTimers();
 
 const restored = { persisted: true } as PageTransitionEvent;
 
 describe('createFormSubmission', () => {
-  test('lets a form be sent once', async () => {
+  test('lets a form be sent once', () => {
     const submission = createFormSubmission();
     const form = formFor(submission, 'pro');
     expect(submit(form)).toBe(false);
     expect(submit(form)).toBe(true);
-    await nextTask();
+    runQueuedCheck();
     expect(submission.isPending('pro')).toBe(true);
     expect(submit(form)).toBe(true);
   });
 
-  test('refuses every other form while one is being sent', async () => {
+  test('refuses every other form while one is being sent', () => {
     const submission = createFormSubmission();
     const pro = formFor(submission, 'pro');
     const team = formFor(submission, 'team');
     expect(submit(pro)).toBe(false);
     expect(submit(team)).toBe(true);
     expect(submit(pro)).toBe(true);
-    await nextTask();
+    runQueuedCheck();
     expect(submission.isPending('pro')).toBe(true);
     expect(submission.isPending('team')).toBe(false);
     expect(submission.isBlocked('team')).toBe(true);
@@ -69,7 +74,7 @@ describe('createFormSubmission', () => {
     expect(submission.isBlocked('team')).toBe(false);
   });
 
-  test('clears the mark when an ancestor cancels, and lets the next press through', async () => {
+  test('clears the mark when an ancestor cancels, and lets the next press through', () => {
     const submission = createFormSubmission();
     const form = formFor(submission, 'pro');
     const parent = form.parentElement!;
@@ -77,27 +82,27 @@ describe('createFormSubmission', () => {
     submit(form);
     // Until the event has finished, a quick second press is still refused.
     expect(submission.isPending('pro')).toBe(true);
-    await nextTask();
+    runQueuedCheck();
     expect(submission.isPending('pro')).toBe(false);
     expect(submission.isBlocked('team')).toBe(false);
 
     parent.removeEventListener('submit', cancel);
     expect(submit(form)).toBe(false);
-    await nextTask();
+    runQueuedCheck();
     expect(submission.isPending('pro')).toBe(true);
   });
 
-  test('is usable again when the back button restores the page', async () => {
+  test('is usable again when the back button restores the page', () => {
     const submission = createFormSubmission();
     const form = formFor(submission, 'pro');
     submit(form);
-    await nextTask();
+    runQueuedCheck();
     submission.onpageshow(restored);
     expect(submission.isPending('pro')).toBe(false);
     expect(submit(form)).toBe(false);
   });
 
-  test('the check of a cancelled submission does not clear a later one', async () => {
+  test('the check of a cancelled submission does not clear a later one', () => {
     const submission = createFormSubmission();
     const form = formFor(submission, 'pro');
     const parent = form.parentElement!;
@@ -106,17 +111,17 @@ describe('createFormSubmission', () => {
     parent.removeEventListener('submit', cancel);
     submission.onpageshow(restored);
     expect(submit(form)).toBe(false);
-    await nextTask();
+    runQueuedCheck();
     expect(submission.isPending('pro')).toBe(true);
   });
 
-  test('survives its form being removed before the check runs', async () => {
+  test('survives its form being removed before the check runs', () => {
     const submission = createFormSubmission();
     const form = formFor(submission, 'pro');
     form.parentElement!.addEventListener('submit', cancel);
     submit(form);
     document.body.replaceChildren();
-    await nextTask();
+    runQueuedCheck();
     expect(submission.isPending('pro')).toBe(false);
   });
 });

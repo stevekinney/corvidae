@@ -435,12 +435,13 @@ describe('PricingComparison with a formAction', () => {
       includedLabel: 'Compris',
       notIncludedLabel: 'Absent',
       loadingStatus: 'Envoi…',
+      featuresLabel: 'Fonctions',
     });
     await fireEvent.submit(required(container, 'thead form'));
-    for (const value of ['Conseillé', 'Compris', 'Absent', 'Envoi…']) {
+    for (const value of ['Conseillé', 'Compris', 'Absent', 'Envoi…', 'Fonctions']) {
       expect(container.textContent).toContain(value);
     }
-    for (const value of ['Most popular', 'Included', 'Not included', 'Submitting']) {
+    for (const value of ['Most popular', 'Included', 'Not included', 'Submitting', 'Features']) {
       expect(container.textContent).not.toContain(value);
     }
   });

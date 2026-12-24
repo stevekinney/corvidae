@@ -103,6 +103,22 @@ async function press(page: Page, subject: Subject): Promise<void> {
   await expect(page).toHaveURL(url);
 }
 
+/*
+ * A locator's `click()` and `press()` wait for a navigation they start to commit, so they never
+ * return while its response is held. Raw mouse and keyboard input do not wait.
+ */
+async function clickWithoutWaiting(page: Page, button: Locator): Promise<void> {
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (box === null) throw new Error('the button is not drawn');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+async function pressEnterWithoutWaiting(page: Page, button: Locator): Promise<void> {
+  await button.focus();
+  await page.keyboard.press('Enter');
+}
+
 test.describe('unhydrated, with JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -126,10 +142,12 @@ test.describe('hydrated', () => {
       });
       const button = form.getByRole('button', { name: subject.button });
 
-      await Promise.all([page.waitForRequest(url), button.click()]);
+      await Promise.all([page.waitForRequest(url), clickWithoutWaiting(page, button)]);
       await expect(button).toHaveAttribute('aria-busy', 'true');
-      await button.click({ force: true });
-      await button.press('Enter');
+      await clickWithoutWaiting(page, button);
+      await pressEnterWithoutWaiting(page, button);
+      // A round trip to the page, after which a second request would have been reported.
+      await expect(button).toHaveAttribute('aria-busy', 'true');
 
       expect(held).toHaveLength(1);
       expectFields(held[0]!.request());
@@ -137,7 +155,8 @@ test.describe('hydrated', () => {
       await expect(page).toHaveURL(url);
     });
 
-    test(`${subject.name} is usable after the back button`, async ({ page }) => {
+    // Chromium under Playwright keeps no back/forward cache, so the way back loads the page anew.
+    test(`${subject.name} loads usable again after the back button`, async ({ page }) => {
       const start = fixtureRoute('pricing-forms');
       await page.goto(start, { waitUntil: 'load' });
       await press(page, subject);
@@ -149,9 +168,8 @@ test.describe('hydrated', () => {
       await press(page, subject);
     });
 
-    // A browser under test may reload on the way back rather than restore the saved page, so the
-    // restore is also announced by hand on a page whose form is still being sent.
-    test(`${subject.name} is usable when a saved page is restored`, async ({ page }) => {
+    // The saved-page case: the restore is announced by hand on a page whose form is still being sent.
+    test(`${subject.name} is usable when told a saved page was restored`, async ({ page }) => {
       await page.goto(fixtureRoute('pricing-forms'), { waitUntil: 'load' });
       const form = await prepare(page, subject);
       const url = target(subject);
@@ -160,7 +178,7 @@ test.describe('hydrated', () => {
         held.push(route);
       });
       const button = form.getByRole('button', { name: subject.button });
-      await Promise.all([page.waitForRequest(url), button.click()]);
+      await Promise.all([page.waitForRequest(url), clickWithoutWaiting(page, button)]);
       await expect(button).toHaveAttribute('aria-busy', 'true');
 
       await page.evaluate(() =>
@@ -168,7 +186,7 @@ test.describe('hydrated', () => {
       );
 
       await expect(button).not.toHaveAttribute('aria-busy', 'true');
-      await Promise.all([page.waitForRequest(url), button.click()]);
+      await Promise.all([page.waitForRequest(url), clickWithoutWaiting(page, button)]);
       await expect.poll(() => held.length).toBe(2);
     });
   }

@@ -346,6 +346,18 @@ describe('PricingCard CSS contract', () => {
     );
   });
 
+  test.each([
+    ['$9/mo', '$9', '/mo'],
+    ['$9 / month', '$9', '/month'],
+    ['29 € / par mois', '29 €', '/par mois'],
+  ])('splits %s and keeps the spaces inside the period', (price, amount, unit) => {
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, price } });
+    expect(container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(unit);
+    expect(container.querySelector('.cinder-pricing-card__price')?.textContent).toBe(
+      `${amount}${unit}`,
+    );
+  });
+
   test('featured shows the default badge, marks the root and makes the CTA primary', () => {
     const { container } = render(PricingCard, { props: { ...BASE_PROPS, featured: true } });
     const root = container.querySelector('.cinder-pricing-card');

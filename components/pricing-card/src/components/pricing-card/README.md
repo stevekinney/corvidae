@@ -88,7 +88,7 @@ Set `featured` on the tier the page recommends. It draws an accent border and ri
 | `selected` | `boolean` | no | `false` | Whether this card is the currently selected plan. |
 | `selectedLabel` | `string` | no | `"Selected"` | The text of the flag a `selected` card shows in its header. |
 | `formAction` | `(opaque)` | no | — | When set, the CTA is a submit button in a form that posts `fields` to `action`. Not allowed with `href`. Not expressible in JSON Schema; see the component types for the signature. |
-| `onPlanSelect` | `(opaque)` | no | — | Called when the CTA is activated. Required when `href` is not set — the button is the only way to activate the CTA. Optional when `href` is set, but not mutually exclusive with it — pass both to navigate and also run a side effect such as analytics tracking (mirrors the cinder Button anchor branch). Not expressible in JSON Schema; see the component types for the signature. |
+| `onPlanSelect` | `(opaque)` | no | — | Called when the CTA is activated. Required when neither `href` nor `formAction` is set, since the button then does nothing else. Optional beside either of them, where it runs as well as the navigation or the form's submission, for example for analytics. Not expressible in JSON Schema; see the component types for the signature. |
 | `target` | `(opaque)` | no | — | `target` for the CTA anchor. Only applied when `href` is set. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

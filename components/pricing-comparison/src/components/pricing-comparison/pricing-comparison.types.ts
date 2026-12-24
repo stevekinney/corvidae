@@ -110,4 +110,9 @@ export type PricingComparisonProps = Omit<HTMLAttributes<HTMLElement>, 'class' |
    * @default "Submitting…"
    */
   loadingStatus?: string;
+  /**
+   * The heading, hidden visually, of the table's column of feature names.
+   * @default "Features"
+   */
+  featuresLabel?: string;
 };

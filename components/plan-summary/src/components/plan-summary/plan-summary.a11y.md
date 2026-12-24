@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: Pending the COR-3566 design review.
-- Review outcome: Pending.
+- Reviewer: Cinder maintainers
+- Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
 - Nearest neighbours: Card, EmptyState, PricingCard.
 - Why this component exists: A plan has five states, each with its own words and an announcement, and an empty state. Every paid application would hand-build the same ones.
 - Findings and resolutions: It composes Card, Badge, Button and EmptyState. The status is a badge word and a sentence, so it never rests on colour.

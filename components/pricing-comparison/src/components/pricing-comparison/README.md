@@ -57,6 +57,7 @@ Wrap the comparison in a display `Section` for its title, and set `headingLevel`
 | `captionVisible` | `boolean` | no | `false` | Whether the caption is drawn. `false` keeps it in the table for assistive technology only. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-pricing-comparison`. |
 | `featuredLabel` | `string` | no | `"Most popular"` | The visible label in the featured tier's header. |
+| `featuresLabel` | `string` | no | `"Features"` | The heading, hidden visually, of the table's column of feature names. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | The heading level of each plan's name in the stacked layout. Pick the level under the section's own title. |
 | `includedLabel` | `string` | no | `"Included"` | The text, hidden visually, of a feature a tier includes. |
 | `loadingStatus` | `string` | no | `"Submitting…"` | Announced while a tier's `formAction` form is being sent. |

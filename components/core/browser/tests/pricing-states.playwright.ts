@@ -10,6 +10,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { expect, test, type Page } from '@playwright/test';
 
 const WIDTHS = [320, 768, 1280] as const;
+const VIEWPORTS = { 320: 'mobile', 768: 'tablet', 1280: 'desktop' } as const;
 const THEMES = ['light', 'dark'] as const;
 const STATES = [
   'card-form',
@@ -82,7 +83,7 @@ for (const theme of THEMES) {
       const buckets = await runAxe(page, {
         slug: 'pricing-states',
         theme,
-        viewport: String(width),
+        viewport: VIEWPORTS[width],
         fixture: 'assertion',
       });
       expect(Object.values(buckets).flat()).toEqual([]);

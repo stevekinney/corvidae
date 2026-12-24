@@ -39,6 +39,7 @@
     includedLabel = 'Included',
     notIncludedLabel = 'Not included',
     loadingStatus = 'Submitting…',
+    featuresLabel = 'Features',
     class: customClassName,
     ...rest
   }: PricingComparisonProps = $props();
@@ -201,7 +202,7 @@
       <thead>
         <tr>
           <td class="cinder-pricing-comparison__corner"
-            ><VisuallyHidden>Features</VisuallyHidden></td
+            ><VisuallyHidden>{featuresLabel}</VisuallyHidden></td
           >
           {#each renderableTiers as tier (tier.id)}
             <th scope="col" data-cinder-featured={tier.featured ? '' : undefined}>
