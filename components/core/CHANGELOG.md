@@ -21,6 +21,7 @@
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
 - `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
 - `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
+- `NavigationItem` keeps its padding and corners, and draws no line under itself, when a page loads the shared row styles after it. This also holds for every other component built on those rows.
 
 ## 0.39.0
 
