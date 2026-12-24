@@ -42,8 +42,14 @@ describe('a write to Bureau while the documents open', () => {
   ] as const) {
     test(name, async () => {
       const environment = await temporaryHome();
-      for (let start = 0; start < startsBefore; start++)
-        await (await startHost({ environment, port: 0, openDocumentCandidate: documents })).close();
+      for (let start = 0; start < startsBefore; start++) {
+        const earlier = await startHost({
+          environment,
+          port: 0,
+          openDocumentCandidate: documents,
+        });
+        await earlier.close();
+      }
 
       let answer: string | undefined;
       const host = await startHost({

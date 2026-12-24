@@ -1,4 +1,3 @@
-import { yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
 import { createApplication } from '@lostgradient/velveteen/server';
 import { expect, test } from 'bun:test';
 
@@ -104,9 +103,8 @@ test('refreshes a hosted application, before and after it listens', async () => 
   void applications.refresh().then(() => (settled += 1));
   await applications.listen(7234);
   void applications.refresh().then(() => (settled += 1));
-  // Both refreshes are promise chains, so one turn of the event loop finishes them.
-  await yieldEventLoopTurn();
-  expect({ settled, ...calls }).toEqual({ settled: 2, refreshes: 2, disposals: 0 });
+  await waitUntil(() => settled === 2, { message: 'both refreshes to return' });
+  expect(calls).toEqual({ refreshes: 2, disposals: 0 });
   await applications.dispose();
   expect(calls.disposals).toBe(1);
 });
