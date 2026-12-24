@@ -532,3 +532,49 @@ describe('CodeEditor — Tab (AC7)', () => {
     });
   });
 });
+
+describe('the frame and field states', () => {
+  const frameOf = (view: Rendered): HTMLElement =>
+    requiredInstance(view.container.querySelector('.cinder-code-editor__input'), HTMLElement);
+
+  test('an error marked on any line turns the frame red, and a warning does not', async () => {
+    const value = `${'a\n'.repeat(40)}b`;
+    const view = render(CodeEditor, {
+      ...base,
+      value,
+      diagnostics: [{ line: 41, message: 'Not defined.', severity: 'warning' }],
+    });
+    expect(frameOf(view).classList).not.toContain('cinder-code-editor__input--invalid');
+
+    await view.rerender({
+      ...base,
+      value,
+      diagnostics: [{ line: 41, message: 'Not defined.', severity: 'error' }],
+    });
+
+    expect(frameOf(view).classList).toContain('cinder-code-editor__input--invalid');
+  });
+
+  test('a read-only field is framed as read-only, and a disabled one as disabled only', async () => {
+    const view = render(CodeEditor, { ...base, readonly: true });
+    expect(frameOf(view).classList).toContain('cinder-code-editor__input--readonly');
+
+    await view.rerender({ ...base, readonly: true, disabled: true });
+
+    expect(frameOf(view).classList).not.toContain('cinder-code-editor__input--readonly');
+  });
+
+  test('a disabled field marks its label disabled, and the description follows the control', () => {
+    const view = render(CodeEditor, { ...base, disabled: true, description: 'Help.' });
+    const label = requiredInstance(view.container.querySelector('label'), HTMLElement);
+    const description = requiredInstance(
+      view.container.querySelector('.cinder-code-editor__description'),
+      HTMLElement,
+    );
+
+    expect(label.hasAttribute('data-disabled')).toBe(true);
+    expect(
+      frameOf(view).compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+  });
+});

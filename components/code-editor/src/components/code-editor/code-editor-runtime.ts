@@ -148,30 +148,16 @@ const themes = new Map<string, Extension>();
 function createTheme(classPrefix: string): Extension {
   const existing = themes.get(classPrefix);
   if (existing) return existing;
-  const surface = `var(--_${classPrefix}-surface, var(--cinder-control-background))`;
-  const edgeShadow = 'color-mix(in oklab, var(--cinder-text-default) 22%, transparent)';
-  // A shadow on each edge that has more content beyond it, painted whatever the platform does with
-  // scrollbars (an overlay bar hides, and a headless or touch browser paints none), so a body that
-  // scrolls always says so. Each shadow is covered by a surface-coloured gradient that scrolls with
-  // the content (`local`), which uncovers the shadow only while there is content past that edge.
-  const scrollEdgeShadows = {
-    backgroundImage: [
-      `linear-gradient(${surface} 30%, transparent)`,
-      `linear-gradient(transparent, ${surface} 70%)`,
-      `linear-gradient(to left, ${surface} 30%, transparent)`,
-      `linear-gradient(to bottom, ${edgeShadow}, transparent)`,
-      `linear-gradient(to top, ${edgeShadow}, transparent)`,
-      `linear-gradient(to left, ${edgeShadow}, transparent)`,
-    ].join(', '),
-    backgroundRepeat: 'no-repeat',
-    backgroundPosition: 'left top, left bottom, right top, left top, left bottom, right top',
-    backgroundSize: '100% 1.5rem, 100% 1.5rem, 1.5rem 100%, 100% 0.5rem, 100% 0.5rem, 0.5rem 100%',
-    backgroundAttachment: 'local, local, local, scroll, scroll, scroll',
+  // The same tone in both themes' shadows: dark, never a pale glow on a dark surface.
+  const edgeShadow = 'var(--cinder-scroll-shadow-color)';
+  const selection = {
+    backgroundColor: 'color-mix(in oklch, var(--cinder-accent-solid), transparent 70%)',
   };
   const theme = EditorView.theme({
     '&': {
       fontFamily: 'var(--cinder-font-mono)',
-      fontSize: 'var(--cinder-text-sm)',
+      // The textarea's size, floor included, so touch never zooms and the text does not resize.
+      fontSize: 'max(var(--cinder-text-sm), var(--_cinder-field-text-floor, 0px))',
       color: 'var(--cinder-text-default)',
       backgroundColor: 'transparent',
       minWidth: '0',
@@ -183,8 +169,28 @@ function createTheme(classPrefix: string): Extension {
       fontFamily: 'inherit',
       lineHeight: editorLineHeight,
       overflow: 'auto',
-      ...scrollEdgeShadows,
     },
+    // A shadow on each edge that has more content beyond it, painted whatever the platform does
+    // with scrollbars (an overlay bar hides, and a headless or touch browser paints none). It is
+    // its own layer above the content, so a marked line's tint never covers it; `showScrollCues`
+    // sizes each gradient.
+    [`.${classPrefix}__cue`]: {
+      position: 'absolute',
+      zIndex: '250',
+      pointerEvents: 'none',
+      backgroundImage: [
+        `linear-gradient(to bottom, ${edgeShadow}, transparent)`,
+        `linear-gradient(to top, ${edgeShadow}, transparent)`,
+        `linear-gradient(to left, ${edgeShadow}, transparent)`,
+      ].join(', '),
+      backgroundRepeat: 'no-repeat',
+      backgroundPosition: 'left top, left bottom, right top',
+      backgroundSize: '0 0, 0 0, 0 0',
+    },
+    // `drawSelection` hides the native caret and selection and draws its own.
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--cinder-text-default)' },
+    '.cm-selectionBackground': selection,
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': selection,
     // One line of text in the editor's font, never seen: its height is the line height.
     [`.${classPrefix}__metrics`]: {
       position: 'absolute',
@@ -219,10 +225,7 @@ function createTheme(classPrefix: string): Extension {
     '.cm-scroller::-webkit-scrollbar-corner': { background: 'var(--cinder-scrollbar-track)' },
     // Three rows is the least an editor shows, so an empty one still reads as an editor.
     '.cm-content, .cm-gutter': { minHeight: contentHeight('3') },
-    '.cm-content': {
-      padding: 'var(--cinder-space-1) 0 0',
-      caretColor: 'var(--cinder-text-default)',
-    },
+    '.cm-content': { padding: 'var(--cinder-space-1) 0 0' },
     '.cm-line': { padding: '0 var(--cinder-space-2)' },
     '.cm-gutters': {
       // A disabled editor sets the gutter variable so the gutter takes the same surface as the
@@ -236,6 +239,13 @@ function createTheme(classPrefix: string): Extension {
     // A single line has nothing to number, so its gutter is not drawn.
     [`&.${classPrefix}__cm--single-line .cm-gutters`]: { display: 'none' },
     '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--cinder-text-default)' },
+    // Both gutters have set widths, so the textarea can reserve the same room before they exist
+    // (`code-editor.css`).
+    '.cm-lineNumbers .cm-gutterElement': {
+      boxSizing: 'border-box',
+      minInlineSize: `calc(var(--_${classPrefix}-gutter-digits, 2) * 1ch + var(--cinder-space-3) + var(--cinder-space-2))`,
+    },
+    '.cm-foldGutter': { inlineSize: 'calc(1.5ch + 2 * var(--cinder-space-1))' },
     // Fold markers appear while the pointer is over the gutter or the editor has focus.
     '.cm-foldGutter .cm-gutterElement': { cursor: 'pointer', padding: '0 var(--cinder-space-1)' },
     '.cm-foldGutter span': { opacity: '0' },
@@ -481,6 +491,32 @@ const swallowMeasureRequests = EditorView.scrollHandler.of(
   (_view, _range, scroll) => scroll.yMargin === measureRequestMargin,
 );
 
+const scrollCues = new WeakMap<EditorView, HTMLElement>();
+
+/** Size each edge shadow to whether there is content past that edge, clear of the scrollbars. */
+function showScrollCues(view: EditorView): void {
+  const cue = scrollCues.get(view);
+  if (!cue) return;
+  view.requestMeasure({
+    key: cue,
+    read: ({ scrollDOM }) => ({
+      above: scrollDOM.scrollTop > 0,
+      below: scrollDOM.scrollTop + scrollDOM.clientHeight < scrollDOM.scrollHeight - 1,
+      right: scrollDOM.scrollLeft + scrollDOM.clientWidth < scrollDOM.scrollWidth - 1,
+      inlineScrollbar: scrollDOM.offsetWidth - scrollDOM.clientWidth,
+      blockScrollbar: scrollDOM.offsetHeight - scrollDOM.clientHeight,
+    }),
+    write: ({ above, below, right, inlineScrollbar, blockScrollbar }) => {
+      cue.style.inset = `0 ${inlineScrollbar}px ${blockScrollbar}px 0`;
+      cue.style.backgroundSize = [
+        `100% ${above ? '0.5rem' : '0'}`,
+        `100% ${below ? '0.5rem' : '0'}`,
+        `${right ? '0.75rem' : '0'} 100%`,
+      ].join(', ');
+    },
+  });
+}
+
 /** Create a CodeMirror editor in `options.parent`. */
 export function createCodeEditor(options: CodeEditorOptions): CodeEditorHandle {
   const { classPrefix } = options;
@@ -515,6 +551,7 @@ export function createCodeEditor(options: CodeEditorOptions): CodeEditorHandle {
         createTheme(classPrefix),
         swallowMeasureRequests,
         EditorView.updateListener.of((update) => {
+          if (update.docChanged || update.geometryChanged) showScrollCues(update.view);
           if (!update.docChanged) return;
           if (
             update.transactions.some((transaction) => transaction.annotation(programmaticChange))
@@ -538,6 +575,14 @@ export function createCodeEditor(options: CodeEditorOptions): CodeEditorHandle {
   metricsProbe.setAttribute('aria-hidden', 'true');
   metricsProbe.textContent = '0';
   view.dom.append(metricsProbe);
+  const cue = document.createElement('span');
+  cue.className = `${classPrefix}__cue`;
+  cue.setAttribute('aria-hidden', 'true');
+  view.dom.append(cue);
+  scrollCues.set(view, cue);
+  const onScroll = (): void => showScrollCues(view);
+  view.scrollDOM.addEventListener('scroll', onScroll, { passive: true });
+  showScrollCues(view);
   const measureAgain = (): void => {
     view.dispatch({
       effects: [
@@ -599,6 +644,7 @@ export function createCodeEditor(options: CodeEditorOptions): CodeEditorHandle {
     destroy: () => {
       metricsResize?.disconnect();
       widthResize?.disconnect();
+      view.scrollDOM.removeEventListener('scroll', onScroll);
       view.destroy();
     },
   };

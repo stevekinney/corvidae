@@ -13,6 +13,8 @@
     tabIndents?: boolean;
     readonly?: boolean;
     disabled?: boolean;
+    description?: string;
+    wrap?: 'soft' | 'off';
   };
 
   let {
@@ -23,6 +25,8 @@
     tabIndents = false,
     readonly = false,
     disabled = false,
+    description,
+    wrap,
   }: FixtureProps = $props();
 
   let source = $state(
@@ -58,6 +62,8 @@
     {tabIndents}
     {readonly}
     {disabled}
+    {description}
+    {wrap}
     {...diagnostics === undefined ? {} : { diagnostics }}
   />
   <button type="button" data-testid="after">After the editor</button>

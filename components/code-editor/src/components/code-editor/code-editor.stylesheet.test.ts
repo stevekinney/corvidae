@@ -8,7 +8,9 @@ const runtime = await Bun.file(new URL('./code-editor-runtime.ts', import.meta.u
 const css = await Bun.file(new URL('./code-editor.css', import.meta.url)).text();
 
 test('the scroller paints edge shadows and a disabled gutter takes the frame surface', () => {
-  expect(runtime).toContain("backgroundAttachment: 'local, local, local, scroll, scroll, scroll'");
+  // A layer above the content, so a marked line's tint cannot cover a shadow.
+  expect(runtime).toContain('[`.${classPrefix}__cue`]');
+  expect(runtime).toContain("const edgeShadow = 'var(--cinder-scroll-shadow-color)'");
   expect(runtime).toContain('var(--_${classPrefix}-gutter, var(--cinder-surface-raised))');
   expect(css).toMatch(/--_cinder-code-editor-gutter: var\(--cinder-control-background-disabled\)/);
 });

@@ -161,8 +161,11 @@
     feedbackIsError || hasDiagnostics ? 'true' : normalizedConsumerInvalid,
   );
   const placeholderText = $derived(placeholder ?? `e.g. ${example}`);
-  // The frame goes red for what the caller says is wrong; a parse problem is marked at its line.
-  const frameInvalid = $derived(Boolean(externalError) || consumerMarksInvalid);
+  // The frame goes red for what the caller says is wrong, a marked line included since it may be
+  // below the fold. A parse problem alone is marked at its line.
+  const frameInvalid = $derived(
+    Boolean(externalError) || consumerMarksInvalid || (!parseProblem && hasDiagnostics),
+  );
   // With an external error the draft is not parsed, so Format stays available and simply does
   // nothing for source that is not valid JSON.
   const canFormat = $derived(

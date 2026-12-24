@@ -106,14 +106,18 @@
             ? 'true'
             : undefined)),
   );
+  // The frame goes red for an error marked below the fold too, where the marked line is not seen.
   const frameInvalid = $derived(
     host
       ? host.frameInvalid
-      : consumerInvalid !== undefined &&
+      : (consumerInvalid !== undefined &&
           consumerInvalid !== null &&
           consumerInvalid !== false &&
-          consumerInvalid !== 'false',
+          consumerInvalid !== 'false') ||
+          listedDiagnostics.some((diagnostic) => diagnostic.severity === 'error'),
   );
+  // What the textarea reserves for the line numbers, so no text moves when the editor loads.
+  const lineCount = $derived(textareaValue.split('\n').length);
   const editorAttributes = $derived.by(() => {
     const attributes: Record<string, string> = { 'aria-labelledby': `${id}-label` };
     // The editable area takes over the field's id once it is mounted, so the label and every
@@ -294,8 +298,15 @@
       !wrapsLines && part('input--nowrap'),
       disabled && part('input--disabled'),
       frameInvalid && part('input--invalid'),
+      readonly && !disabled && part('input--readonly'),
+      lineCount < 2 && part('input--single-line'),
     )}
-    style={`--_cinder-code-editor-rows: ${rows};${host ? ` --_${host.classPrefix}-rows: ${rows};` : ''}`}
+    style={['cinder-code-editor', ...(host ? [host.classPrefix] : [])]
+      .map(
+        (prefix) =>
+          `--_${prefix}-rows: ${rows}; --_${prefix}-gutter-digits: ${Math.max(2, String(lineCount).length)};`,
+      )
+      .join(' ')}
   >
     {#if host}{@render host.toolbar()}{/if}
     <div class={part('body')}>
@@ -369,6 +380,7 @@
   {label}
   {description}
   {required}
+  {disabled}
   class={classNames(host?.classPrefix, 'cinder-code-editor', className)}
   labelClass={part('label')}
   descriptionClass={part('description')}

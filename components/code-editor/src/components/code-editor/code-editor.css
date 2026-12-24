@@ -7,33 +7,17 @@
   .cinder-code-editor.cinder-form-field {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-1-5);
     min-inline-size: 0;
   }
 
-  /* FormFieldFrame renders label, control, description, then the diagnostics; these restore the
-     label, description, control, diagnostics order. */
-  .cinder-code-editor > .cinder-form-field__label {
-    order: 1;
-  }
-
-  .cinder-code-editor > .cinder-form-field__description {
-    order: 2;
-  }
-
-  .cinder-code-editor > .cinder-code-editor__input {
-    order: 3;
-  }
-
-  .cinder-code-editor > .cinder-code-editor__diagnostics {
-    order: 4;
-  }
-
+  /* The field is laid out and set as Textarea's is: label, control, description. */
   .cinder-code-editor__label,
   .cinder-code-editor__label.cinder-form-field__label {
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-semibold);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-snug);
   }
 
   .cinder-code-editor__label.cinder-form-field__label[data-disabled] {
@@ -44,7 +28,8 @@
   .cinder-code-editor__description.cinder-form-field__description {
     margin: 0;
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-normal);
   }
 
   /* The frame: one bordered, rounded box around the editor. It clips its children, so the
@@ -63,6 +48,18 @@
 
   .cinder-code-editor__input--invalid {
     border-color: var(--cinder-control-border-invalid);
+  }
+
+  /* Read-only, framed as Textarea frames it: a recessed fill and a dashed edge, with the text in
+     full colour. Compound, so it holds over a component built on this one. */
+  .cinder-code-editor__input.cinder-code-editor__input--readonly {
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm pick between two surface tokens, not a colour literal */
+    --_cinder-code-editor-surface: light-dark(
+      color-mix(in oklch, var(--cinder-surface-inset), var(--cinder-border-ink) 6%),
+      var(--cinder-surface-raised)
+    );
+    --_cinder-code-editor-gutter: var(--_cinder-code-editor-surface);
+    border-style: dashed;
   }
 
   /* A disabled editor takes the disabled control surface and loses its colour, never an opacity
@@ -103,19 +100,35 @@
     display: block;
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: calc(3 * 1.5em + 2 * var(--cinder-space-2));
-    max-block-size: calc(var(--_cinder-code-editor-rows, 8) * 1.5em + 2 * var(--cinder-space-2));
+    /* The loaded editor's box: its height, its top padding, and the room its gutters take, so
+       nothing moves when it replaces this. Keep these equal to the theme in
+       `code-editor-runtime.ts`. */
+    min-block-size: calc(3 * 1.5em + var(--cinder-space-1));
+    max-block-size: calc(var(--_cinder-code-editor-rows, 8) * 1.5em + var(--cinder-space-1));
     resize: vertical;
     margin: 0;
     border: 0;
     border-radius: 0;
-    padding: var(--cinder-space-2);
+    padding: var(--cinder-space-1) var(--cinder-space-2) 0;
+    padding-inline-start: calc(
+      var(--_cinder-code-editor-gutter-digits, 2) * 1ch + 1.5ch + 2 * var(--cinder-space-1) +
+        var(--cinder-space-3) + 2 * var(--cinder-space-2) + 1px
+    );
     background: transparent;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono);
     font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: 1.5;
     field-sizing: content;
+  }
+
+  /* A single line has no gutter to reserve. */
+  .cinder-code-editor__input--single-line .cinder-code-editor__textarea {
+    padding-inline-start: var(--cinder-space-2);
+  }
+
+  .cinder-code-editor__input--readonly .cinder-code-editor__textarea {
+    cursor: default;
   }
 
   .cinder-code-editor__textarea::-webkit-scrollbar {
@@ -161,7 +174,8 @@
     padding: 0;
     list-style: none;
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-normal);
     overflow-wrap: anywhere;
   }
 
