@@ -130,7 +130,12 @@ const cases = [
       await fireEvent.mouseDown(screen.getByRole('option', { name: 'Banana', hidden: true }));
     },
   },
-  { component: 'Accordion', ...chosen, reported: ['b'], act: press('Banana') },
+  {
+    component: 'Accordion',
+    ...chosen,
+    reported: ['b'],
+    act: () => fireEvent.click(screen.getByText('Banana')),
+  },
   {
     component: 'Tree selected',
     ...chosen,
