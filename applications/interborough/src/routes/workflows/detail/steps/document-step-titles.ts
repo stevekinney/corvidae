@@ -130,6 +130,18 @@ function stepOfEntry(
 }
 
 /**
+ * Whether two entries are one operation. An operation that was open when the engine restarted is
+ * issued again as a later entry under the same `stepIndex`, and the earlier one is left as it was.
+ */
+function sameOperation(one: WorkflowTimelineEntry, other: WorkflowTimelineEntry): boolean {
+  return (
+    one.stepIndex !== undefined &&
+    one.stepIndex === other.stepIndex &&
+    one.operationType === other.operationType
+  );
+}
+
+/**
  * The titles of `entries`, by each entry's `step` (its key in the list). `reachedAt` is the step the
  * run's history last started, counted from one. The pause the engine takes after a failed try is no
  * step of the file, and says what it is.
@@ -143,10 +155,13 @@ export function documentStepTitles(
   if (steps === undefined) return titles;
   const ordered = canonicalSteps(steps);
   const reached = reachedAt === undefined || reachedAt === null ? undefined : reachedAt - 1;
-  for (const [position, entry] of entries.entries()) {
-    const before = entries[position - 1];
+  for (const [position, issued] of entries.entries()) {
+    // An operation issued more than once is named by its last entry, the one that has its branches.
+    const last = entries.findLastIndex((other) => other === issued || sameOperation(other, issued));
+    const entry = entries[last] ?? issued;
+    const before = entries.slice(0, position).findLast((other) => !sameOperation(other, issued));
     // The step last started says where the run is, which is its last entry and no earlier one.
-    const here = position === entries.length - 1 ? reached : undefined;
+    const here = last === entries.length - 1 ? reached : undefined;
     const step = stepOfEntry(entry, before, ordered, here);
     const pause =
       step === undefined &&
@@ -158,7 +173,7 @@ export function documentStepTitles(
       : step === undefined
         ? undefined
         : titleOf(steps, ordered, step, entry.operationType);
-    if (title !== undefined) titles.set(entry.step, title);
+    if (title !== undefined) titles.set(issued.step, title);
   }
   return titles;
 }

@@ -112,6 +112,37 @@ describe('documentStepTitles', () => {
     },
   );
 
+  test('names every entry of an operation the engine issued again after a restart', () => {
+    const again = (overrides: Partial<WorkflowTimelineEntry>) =>
+      [0, 1].map(() => entry({ stepIndex: 7, status: 'running', ...overrides }));
+    const wait = again({ operationType: 'race' });
+    expect(titlesOf(wait, STEPS, 3)).toEqual(['Wait for approval', 'Wait for approval']);
+    const group = again({ operationType: 'parallel' });
+    expect(titlesOf(group, STEPS, 5)).toEqual(['Check both sides', 'Check both sides']);
+
+    // Once it settles, only the last entry has the branches, and the run has moved on.
+    const settled = {
+      ...wait[1]!,
+      status: 'completed' as const,
+      branches: [branch({ documentStep: 2 })],
+    };
+    expect(
+      titlesOf([wait[0]!, settled, entry({ stepIndex: 8, documentStep: 0 })], STEPS, 1),
+    ).toEqual(['Wait for approval', 'Wait for approval', 'Find the last release']);
+
+    const start = again({ operationType: 'child-workflow', operationLabel: 'publish' });
+    const twice = [STEPS[1]!, STEPS[1]!];
+    expect(titlesOf([entry({ stepIndex: 6, documentStep: 1 }), ...start], twice).slice(1)).toEqual([
+      'Publish the notes',
+      'Publish the notes',
+    ]);
+    const tried = entry({ stepIndex: 6, documentStep: 0, status: 'failed' });
+    expect(titlesOf([tried, ...again({ operationType: 'sleep' })]).slice(1)).toEqual([
+      'Wait before the next try',
+      'Wait before the next try',
+    ]);
+  });
+
   test('names no wait or group the history does not place', () => {
     const going = (operationType: string) =>
       entry({ operationType, operationLabel: operationType, status: 'running' });
