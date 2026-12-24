@@ -31,7 +31,7 @@
 - A word too long for a `PricingCard` feature now wraps instead of being cut off, a price period keeps its own spaces, and each `PricingComparison` call to action stands further from its price. `PricingComparison` accepts `featuresLabel`.
 - `PricingCard` draws check marks instead of dots, its plan name larger, and `selected` as a sentence-case badge. It accepts `headingLevel`.
 - `PricingComparison` lines its plans up along the bottom of the table header, and in a wide stacked card a call to action takes its own width. A link and a form button are now the same height.
-- A `Button` with a wrapped `label` stays wrapped while it loads, and a wrapped link label is centred like a button's.
+- A wrapped `Button` label is now centred on a link as it is on a button.
 - The `GroupedList` quick-add button is always in the row, and the input is `required`, instead of the button appearing once there is text.
 - `Pagination` renders real links: `buildHref` with `totalPages` links previous, next and every page number, and `previousHref` and `nextHref` link previous and next for a caller with cursors. They work in server HTML that is never hydrated. The types reject mixing them with each other or with the button and callback props.
 - `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.

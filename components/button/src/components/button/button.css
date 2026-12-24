@@ -97,16 +97,13 @@
  * alone, so it keeps its variant's colors and doesn't read as permanently disabled.
  */
   .cinder-button[data-cinder-loading] {
+    /* The pinned width and the spinner leave the words no room to wrap: they overflow evenly into
+       the padding on one line, as the spinner rule below describes. */
+    white-space: nowrap;
     cursor: progress;
     /* Full strength by default, as the Save in flight frame draws it. A page that dims the
        button while it works (Connecting…) sets the token on it. */
     opacity: var(--cinder-button-loading-opacity, 1);
-  }
-
-  /* Words passed as children have no label box for the no-shrink rule below to hold, so without
-     this the spinner would take their room and wrap a short label while the button loads. */
-  .cinder-button[data-cinder-loading]:where(:not(:has(> .cinder-button__label))) {
-    white-space: nowrap;
   }
 
   /* Spinner — visible feedback for sighted users while `aria-busy` informs assistive tech.
