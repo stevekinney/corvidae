@@ -24,6 +24,7 @@
     observeRootMargin = '0% 0% -70% 0%',
     collapsible = false,
     open = $bindable(true),
+    onOpenChange,
     'aria-label': _ariaLabelAttribute,
     'aria-labelledby': _ariaLabelledbyAttribute,
     ...rest
@@ -86,6 +87,14 @@
   });
 
   $effect(() => tracker.sync(normalizedItems, observeRootMargin));
+
+  /** A parent's write reaches `details` too and fires `toggle`; only the person's is reported. */
+  function handleToggle(event: Event & { currentTarget: HTMLDetailsElement }) {
+    const next = event.currentTarget.open;
+    if (next === open) return;
+    open = next;
+    onOpenChange?.(next);
+  }
 
   function handleItemClick(event: MouseEvent, id: string) {
     const element = document.getElementById(id);
@@ -160,7 +169,7 @@
     aria-label={validatedAriaLabel}
     {...rest}
   >
-    <details class="cinder-table-of-contents__disclosure" bind:open>
+    <details class="cinder-table-of-contents__disclosure" {open} ontoggle={handleToggle}>
       <summary class="cinder-table-of-contents__summary">{validatedAriaLabel}</summary>
       {@render renderItems(normalizedItems)}
     </details>

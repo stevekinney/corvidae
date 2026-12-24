@@ -53,6 +53,8 @@ export type TableOfContentsProps = Omit<
    * @default true
    */
   open?: boolean;
+  /** Called when the person opens or closes the collapsible list, with the new value. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 export interface TableOfContentsSchemaProps {
