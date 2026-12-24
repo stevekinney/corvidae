@@ -239,6 +239,36 @@ describe('createAnthropicTokenCounter — injected client', () => {
   });
 });
 
+/** Every variable the SDK can take a credential, a profile or an endpoint from. */
+const CREDENTIAL_VARIABLES = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_CONFIG_DIR',
+  'ANTHROPIC_CUSTOM_HEADERS',
+  'ANTHROPIC_FEDERATION_RULE_ID',
+  'ANTHROPIC_IDENTITY_TOKEN',
+  'ANTHROPIC_IDENTITY_TOKEN_FILE',
+  'ANTHROPIC_ORGANIZATION_ID',
+  'ANTHROPIC_PROFILE',
+  'ANTHROPIC_SCOPE',
+  'ANTHROPIC_SERVICE_ACCOUNT_ID',
+  'ANTHROPIC_WORKSPACE_ID',
+];
+
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+
 describe('createAnthropicTokenCounter — SDK construction', () => {
   it('constructs a real @anthropic-ai/sdk client from apiKey and baseURL, lazily', async () => {
     const server = createRecordingServer(COUNT_RESPONSE);
@@ -284,11 +314,13 @@ describe('createAnthropicTokenCounter — SDK construction', () => {
     // The SDK looks for a signed-in profile under the home folder, so it gets an empty one, and no
     // `ANTHROPIC_` variable. Without this the call would use whoever runs the test.
     const emptyHome = mkdtempSync(join(tmpdir(), 'anthropic-no-profile-'));
-    const isolated = ['HOME', 'USERPROFILE', 'APPDATA', 'XDG_CONFIG_HOME'];
-    const names = Object.keys(Bun.env).filter((name) => name.startsWith('ANTHROPIC_'));
-    const saved = [...names, ...isolated].map((name) => [name, Bun.env[name]] as const);
-    for (const name of names) delete Bun.env[name];
-    for (const name of isolated) Bun.env[name] = emptyHome;
+    const restoreEnvironment = setEnvironment({
+      HOME: emptyHome,
+      USERPROFILE: emptyHome,
+      APPDATA: emptyHome,
+      XDG_CONFIG_HOME: emptyHome,
+      ...Object.fromEntries(CREDENTIAL_VARIABLES.map((name) => [name, undefined])),
+    });
     try {
       const counter = createAnthropicTokenCounter();
       const error = await counter
@@ -303,10 +335,7 @@ describe('createAnthropicTokenCounter — SDK construction', () => {
       expect(requests).not.toHaveBeenCalled();
     } finally {
       requests.mockRestore();
-      for (const [name, value] of saved) {
-        if (value === undefined) delete Bun.env[name];
-        else Bun.env[name] = value;
-      }
+      restoreEnvironment();
       rmSync(emptyHome, { recursive: true, force: true });
     }
   });

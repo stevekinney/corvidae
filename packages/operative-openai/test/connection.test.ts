@@ -132,6 +132,19 @@ afterEach(() => {
   for (const spy of spies.splice(0)) spy.mockRestore();
 });
 
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+
 describe('AC1: the selected payer takes its own endpoint with a fresh token', () => {
   it('sends a plan connection to the plan endpoint, with the token read for each request', async () => {
     const world = createWorld();
@@ -241,8 +254,7 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
         OPENAI_ADMIN_KEY: 'sk-admin-ambient',
         OPENAI_WEBHOOK_SECRET: 'ambient-webhook',
       };
-      const saved = Object.keys(ambient).map((name) => [name, Bun.env[name]] as const);
-      Object.assign(Bun.env, ambient);
+      const restoreEnvironment = setEnvironment(ambient);
       const spies = (['debug', 'log', 'info', 'warn', 'error', 'trace'] as const).map((method) =>
         spyOn(console, method).mockImplementation(() => {}),
       );
@@ -262,10 +274,7 @@ describe('AC1: the selected payer takes its own endpoint with a fresh token', ()
       } finally {
         written = Bun.inspect(spies.flatMap((spy) => spy.mock.calls));
         for (const spy of spies) spy.mockRestore();
-        for (const [name, value] of saved) {
-          if (value === undefined) delete Bun.env[name];
-          else Bun.env[name] = value;
-        }
+        restoreEnvironment();
       }
 
       expect(sent).toEqual([

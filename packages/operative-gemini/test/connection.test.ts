@@ -28,6 +28,7 @@ import {
   type ModelConnectionFetch,
   type StreamingHandle,
 } from '@lostgradient/operative/provider-kit';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import { createGeminiConnection, type GeminiWorkloadTarget } from '../src/connection.ts';
 
@@ -76,18 +77,27 @@ function captureConsole(): () => string {
   };
 }
 
-const previous = new Map<string, string | undefined>();
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+let restoreEnvironment: () => void;
 let ambientFetch: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 beforeEach(() => {
-  for (const [name, value] of Object.entries({
+  restoreEnvironment = setEnvironment({
     ...AMBIENT,
     HOME: home,
     CLOUDSDK_CONFIG: join(home, '.config/gcloud'),
     GOOGLE_APPLICATION_CREDENTIALS: applicationDefault,
-  })) {
-    previous.set(name, Bun.env[name]);
-    Bun.env[name] = value;
-  }
+  });
   ambientFetch = spyOn(globalThis, 'fetch').mockImplementation((() => {
     throw new Error('the SDK used the ambient fetch');
   }) as unknown as typeof fetch);
@@ -95,10 +105,7 @@ beforeEach(() => {
 afterEach(() => {
   expect(ambientFetch).not.toHaveBeenCalled();
   ambientFetch.mockRestore();
-  for (const [name, value] of previous) {
-    if (value === undefined) delete Bun.env[name];
-    else Bun.env[name] = value;
-  }
+  restoreEnvironment();
 });
 
 function context(signal?: AbortSignal): GenerateContext {
@@ -466,19 +473,21 @@ describe('listing models', () => {
     const host = createExampleConnectionHost(WORKLOAD, TOKEN);
     const { sent, fetch } = recording();
     const workload = bind(host, fetch, TARGET).discoveryProvider();
-    await expect(
+    const listed = await rejectionOf(
       workload.discover({ connection: host.connection(), request: claim(host) }),
-    ).rejects.toThrow('deployment-unavailable');
+    );
+    expect(String(listed)).toContain('deployment-unavailable');
 
     const keyed = createExampleConnectionHost({}, KEY);
-    await expect(
+    const another = await rejectionOf(
       bind(keyed, fetch)
         .discoveryProvider()
         .discover({
           connection: { ...keyed.connection(), id: 'another' },
           request: claim(keyed),
         }),
-    ).rejects.toThrow('reauthorize');
+    );
+    expect(String(another)).toContain('reauthorize');
     expect(sent).toEqual([]);
   });
 });

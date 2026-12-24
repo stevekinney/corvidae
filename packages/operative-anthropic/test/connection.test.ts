@@ -111,24 +111,28 @@ for (const [path, body] of [
 }
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
-const previous = new Map<string, string | undefined>();
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+let restoreEnvironment: () => void;
 beforeEach(() => {
-  for (const [name, value] of Object.entries({
+  restoreEnvironment = setEnvironment({
     ...AMBIENT,
     HOME: home,
     XDG_CONFIG_HOME: join(home, '.config'),
     ANTHROPIC_CONFIG_DIR: join(home, '.config/anthropic'),
-  })) {
-    previous.set(name, Bun.env[name]);
-    Bun.env[name] = value;
-  }
+  });
 });
-afterEach(() => {
-  for (const [name, value] of previous) {
-    if (value === undefined) delete Bun.env[name];
-    else Bun.env[name] = value;
-  }
-});
+afterEach(() => restoreEnvironment());
 
 /** Everything written to any console method from now until the test restores them. */
 function captureConsole(): () => string {
@@ -252,8 +256,8 @@ describe('an API-key connection', () => {
   });
 
   it('sends the version a client with a clean environment sends', async () => {
-    const saved = Object.keys(AMBIENT).map((name) => [name, Bun.env[name]] as const);
-    for (const [name] of saved) delete Bun.env[name];
+    const unset = Object.fromEntries(Object.keys(AMBIENT).map((name) => [name, undefined]));
+    const restoreAmbient = setEnvironment(unset);
     const clean = recording();
     try {
       const client = new Anthropic({
@@ -267,7 +271,7 @@ describe('an API-key connection', () => {
         messages: [{ role: 'user', content: PROMPT }],
       });
     } finally {
-      for (const [name, value] of saved) if (value !== undefined) Bun.env[name] = value;
+      restoreAmbient();
     }
     const { sent, fetch } = recording();
     await bind(hostFor(), fetch).generate(MODEL)(context());

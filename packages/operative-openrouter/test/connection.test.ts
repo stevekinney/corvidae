@@ -39,19 +39,23 @@ const AMBIENT = {
   OPENAI_LOG: 'debug',
   OPENROUTER_API_KEY: 'sk-or-ambient',
 };
-const previous = new Map<string, string | undefined>();
+/** Sets each variable, `undefined` removing it, and returns what puts them all back. */
+function setEnvironment(values: Record<string, string | undefined>): () => void {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
+  const apply = (next: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(next)) {
+      if (value === undefined) delete Bun.env[name];
+      else Bun.env[name] = value;
+    }
+  };
+  apply(values);
+  return () => apply(saved);
+}
+let restoreEnvironment: () => void;
 beforeEach(() => {
-  for (const [name, value] of Object.entries(AMBIENT)) {
-    previous.set(name, Bun.env[name]);
-    Bun.env[name] = value;
-  }
+  restoreEnvironment = setEnvironment(AMBIENT);
 });
-afterEach(() => {
-  for (const [name, value] of previous) {
-    if (value === undefined) delete Bun.env[name];
-    else Bun.env[name] = value;
-  }
-});
+afterEach(() => restoreEnvironment());
 
 function context(signal?: AbortSignal): GenerateContext {
   const conversation = new Conversation();
