@@ -153,6 +153,17 @@ for (const [name, Chart] of [
       }
     });
 
+    test('keeps a long marker label inside the plot, clear of the y ticks', () => {
+      const { container } = render(Chart, {
+        label: 'Speed',
+        series: numericSeries,
+        markers: [{ seriesId: 'speed', x: 1, label: 'Compute passes object storage' }],
+      });
+
+      const [box] = labelBoxes(container);
+      expect(box!.left).toBeGreaterThanOrEqual(0);
+    });
+
     test('thins x labels that would print over each other', () => {
       const months = Array.from({ length: 8 }, (_, index) => `The month numbered ${index + 1}`);
       const { container } = render(Chart, {

@@ -29,6 +29,12 @@ function boxOf(place: LabelPlace, width: number): Box {
   return { left: left - HALO, right: left + width + HALO, top, bottom: top + LABEL_HEIGHT };
 }
 
+/** The y ticks sit before the plot, so no label's text starts left of it. */
+function startingInPlot(place: LabelPlace, width: number): LabelPlace {
+  const textLeft = boxOf(place, width).left + HALO;
+  return textLeft < 0 ? { ...place, x: place.x - textLeft } : place;
+}
+
 function overlaps(first: Box, second: Box): boolean {
   return (
     first.left < second.right &&
@@ -53,8 +59,8 @@ export function separateLabels(options: {
   const steps = Math.ceil((bottom - top) / LABEL_HEIGHT);
   for (const label of labels) {
     const width = widthOf(label.text);
-    const own: LabelPlace = { x: label.x, y: label.y, anchor: label.anchor };
-    const sides = label.otherPlace ? [own, label.otherPlace] : [own];
+    const own = startingInPlot({ x: label.x, y: label.y, anchor: label.anchor }, width);
+    const sides = label.otherPlace ? [own, startingInPlot(label.otherPlace, width)] : [own];
     const free = (place: LabelPlace): boolean => {
       const box = boxOf(place, width);
       return !taken.some((other) => overlaps(box, other));

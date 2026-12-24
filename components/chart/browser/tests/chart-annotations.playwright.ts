@@ -77,6 +77,10 @@ test.describe('chart annotations', () => {
               '.cinder-line-chart__tick-label:not([x="-8"]), .cinder-area-chart__tick-label:not([x="-8"])',
             ),
           );
+          const yTicks = '.cinder-line-chart__tick-label, .cinder-area-chart__tick-label';
+          await expectApart(
+            chart.locator(`.cinder-chart-annotations__label, :is(${yTicks})[x="-8"]`),
+          );
         }
         await expect(endLabels.first()).toHaveCSS('paint-order', /stroke/);
         await expect(page.locator('.cinder-chart-annotations__reference-line').first()).toHaveCSS(
