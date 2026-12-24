@@ -424,9 +424,9 @@
     border-radius: calc(var(--cinder-radius-md) - var(--cinder-space-2));
   }
 
+  .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'],
   .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
-    .cinder-navigation-item[data-variant='mobile'][data-active='true'],
-  .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'] {
+    .cinder-navigation-item[data-variant='mobile'][data-active='true'] {
     background-color: var(--cinder-surface-inset);
   }
 
@@ -455,9 +455,9 @@
     }
 
     /* The active mobile row is a tint, which collapses to Canvas here. */
+    .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'],
     .cinder-navigation__items[data-cinder-mobile-panel][data-cinder-visible]
-      .cinder-navigation-item[data-variant='mobile'][data-active='true'],
-    .cinder-navigation__items:is(:popover-open) .cinder-navigation-item[data-active='true'] {
+      .cinder-navigation-item[data-variant='mobile'][data-active='true'] {
       background-color: SelectedItem;
       color: SelectedItemText;
     }

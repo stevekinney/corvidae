@@ -18,7 +18,7 @@ export function toggleSnippet(buttonId = 'toggle-btn') {
   return createRawSnippet<
     [
       {
-        'aria-expanded': string;
+        'aria-expanded'?: string;
         'aria-controls': string;
         onclick?: (event: MouseEvent) => void;
         onkeydown?: (event: KeyboardEvent) => void;
@@ -28,7 +28,7 @@ export function toggleSnippet(buttonId = 'toggle-btn') {
     render: () => `<button type="button" id="${buttonId}">Menu</button>`,
     setup(element: Element) {
       const attrs = getAttrs();
-      element.setAttribute('aria-expanded', attrs['aria-expanded']);
+      if (attrs['aria-expanded']) element.setAttribute('aria-expanded', attrs['aria-expanded']);
       element.setAttribute('aria-controls', attrs['aria-controls']);
       if (attrs.onclick) {
         element.addEventListener('click', (event) => {
@@ -48,7 +48,7 @@ export function glyphToggleSnippet(buttonId = 'toggle-glyph-btn') {
   return createRawSnippet<
     [
       {
-        'aria-expanded': string;
+        'aria-expanded'?: string;
         'aria-controls': string;
         onclick?: (event: MouseEvent) => void;
         onkeydown?: (event: KeyboardEvent) => void;
@@ -59,7 +59,7 @@ export function glyphToggleSnippet(buttonId = 'toggle-glyph-btn') {
       `<button type="button" id="${buttonId}" aria-label="Open menu"><span aria-hidden="true">☰</span></button>`,
     setup(element: Element) {
       const attrs = getAttrs();
-      element.setAttribute('aria-expanded', attrs['aria-expanded']);
+      if (attrs['aria-expanded']) element.setAttribute('aria-expanded', attrs['aria-expanded']);
       element.setAttribute('aria-controls', attrs['aria-controls']);
       if (attrs.onclick) {
         element.addEventListener('click', (event) => {

@@ -281,6 +281,7 @@
     "unhydrated-disclosures.playwright.ts": "core",
     "unhydrated-image.playwright.ts": "core",
     "unhydrated-list-links.playwright.ts": "core",
+    "unhydrated-navigation.playwright.ts": "core",
     "unhydrated-relative-time.playwright.ts": "core",
     "unhydrated-table-of-contents.playwright.ts": "core",
     "unhydrated-tabs.playwright.ts": "core",
