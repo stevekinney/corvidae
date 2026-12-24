@@ -70,6 +70,8 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    /* The loading icon turns; its square's empty corners would scroll this one-glyph box. */
+    overflow: clip;
   }
 
   .cinder-media-controls__svg {

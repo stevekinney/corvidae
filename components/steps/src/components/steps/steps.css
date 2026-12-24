@@ -661,6 +661,11 @@
     font-weight: var(--cinder-font-normal);
   }
 
+  /* The turning ring's square reaches past the marker by its empty corners; clip them. */
+  .cinder-steps__marker:has(> .cinder-steps__spinner) {
+    overflow: clip;
+  }
+
   .cinder-steps__spinner {
     inline-size: 0.875rem;
     block-size: 0.875rem;

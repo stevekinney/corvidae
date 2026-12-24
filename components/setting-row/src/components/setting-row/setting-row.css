@@ -160,6 +160,11 @@
     flex: none;
   }
 
+  /* The turning glyph's empty corners reach a pixel past the line it is in. */
+  .cinder-setting-row__status-line[data-cinder-status='saving'] {
+    overflow: clip;
+  }
+
   .cinder-setting-row__glyph--spinning {
     animation: cinder-setting-row-spin 1.2s linear infinite;
   }

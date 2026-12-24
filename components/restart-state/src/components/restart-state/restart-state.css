@@ -55,6 +55,8 @@
     display: inline-flex;
     flex: none;
     color: var(--cinder-accent-text);
+    /* The restarting icon turns; its square's empty corners would scroll this one-glyph box. */
+    overflow: clip;
   }
 
   .cinder-restart-state__card[data-cinder-phase='reconnecting'] .cinder-restart-state__icon {
