@@ -1,14 +1,14 @@
 {
   "issue": "COR-3529",
   "branch": "steve/cor-3529-velveteen-public-origin",
-  "checkedAt": "8e3e46ae8b71cb8765b335117fb3e2c6c0f86823",
+  "checkedAt": "a9b7f62870786986cdda94e4cf261f8d2e230ddd",
   "briefVersion": "2755871781f6",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "not-met",
-      "evidence": "Types and failing test only."
+      "status": "needs-decision",
+      "evidence": "With shared sign-in on, the loopback address admits no browser session, so signing in through both cannot pass as written."
     },
     {
       "id": "AC2",
