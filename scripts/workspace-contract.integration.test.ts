@@ -202,7 +202,6 @@ const libraries = [
   'model-connection-picker',
   'worker-host',
   'web-push',
-  'billing',
   ...cinderFamilies,
 ];
 
