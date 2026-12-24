@@ -142,6 +142,7 @@ async function host(shared = true) {
     runOwner: async () => undefined,
     contributorsOf: async () => ({ known: false }),
     contributorsOfContext: async () => ({ known: false }),
+    recordRunRefusal: () => undefined,
     plan: () => plan as unknown as ChatgptPlan,
   });
   const routes = connections.routes({

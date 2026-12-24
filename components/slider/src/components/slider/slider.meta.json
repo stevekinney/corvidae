@@ -25,6 +25,7 @@
     "with-ticks",
     "with-value-text",
     "compact-header-and-value",
-    "reversible-preview"
+    "reversible-preview",
+    "position"
   ]
 }
