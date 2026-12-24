@@ -1,20 +1,19 @@
 <script lang="ts">
   /**
    * Why a run failed, drawn from Cinder's parts (COR-2533, COR-2543): the Bureau's sentence first,
-   * then the facts in a two-column list (the cause, the step, how often it was tried, each
+   * then the facts in a two-column list (the error's code, the step, how often it was tried, each
    * guardrail that fired), then what to do next. The Run page and the failure explanation panel
    * both draw the answer with this one component, so they cannot drift apart. A run the Bureau will
    * not explain is drawn here too, as a refusal, in the same type and the same stack, with a
    * sentence of its own (`refusalSentence`) in place of the Bureau's message. Every part is text,
    * never markup. The host names the step itself when it has a heading that does
-   * (`showStep={false}`), so a step is never named twice on one card. The cause is plain text on
-   * the label's edge, not a badge: a badge's fill is the alert's own tint on a failed run's card.
+   * (`showStep={false}`), so a step is never named twice on one card. The cause has no row,
+   * because the sentence already says it, and a run with no other fact has no list.
    */
   import { DescriptionList, Stack, Text, type DescriptionListItem } from '@lostgradient/cinder';
 
   import {
     FAILURE_EXPLANATION_LABELS as labels,
-    failureCategoryLabel,
     refusalSentence,
     type ExplanationModel,
     type ExplanationRefusal,
@@ -34,7 +33,8 @@
 
   const facts = $derived.by((): DescriptionListItem[] => {
     if (model === undefined) return [];
-    const items: DescriptionListItem[] = [{ id: 'cause', term: labels.cause, definition: cause }];
+    const items: DescriptionListItem[] = [];
+    if (model.code !== null) items.push({ id: 'code', term: labels.code, definition: code });
     if (showStep && model.step !== null) {
       items.push({ id: 'step', term: labels.step, definition: model.step });
     }
@@ -48,13 +48,8 @@
   });
 </script>
 
-{#snippet cause()}
-  <span data-explanation="cause">
-    {model === undefined ? '' : failureCategoryLabel(model.category)}
-    {#if model !== undefined && model.causeDetail !== ''}{' '}<span data-explanation="cause-detail"
-        >{model.causeDetail}</span
-      >{/if}
-  </span>
+{#snippet code()}
+  <code data-explanation="code">{model?.code}</code>
 {/snippet}
 
 {#snippet guardrails()}
@@ -70,7 +65,9 @@
 {#if model !== undefined}
   <Stack gap="var(--cinder-space-3)" data-explanation="root">
     <Text variant="body" data-explanation="summary">{model.summary}</Text>
-    <DescriptionList items={facts} variant="two-column" sideBySide density="compact" />
+    {#if facts.length > 0}
+      <DescriptionList items={facts} variant="two-column" sideBySide density="compact" />
+    {/if}
     <Text variant="body" data-explanation="remediation">
       <strong>{labels.next}.</strong>
       {model.remediation}
