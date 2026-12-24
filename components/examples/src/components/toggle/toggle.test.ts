@@ -152,7 +152,7 @@ describe('Toggle — disabled state', () => {
     );
     // Disabled buttons do not fire click events in browsers; verify aria-checked unchanged.
     fireEvent.click(button);
-    expect((button as HTMLInputElement).checked).toBe(false);
+    expect(button.checked).toBe(false);
   });
 });
 
@@ -198,7 +198,7 @@ describe('Toggle — interactive behaviour', () => {
       HTMLInputElement,
     );
     await fireEvent.click(button);
-    expect((button as HTMLInputElement).checked).toBe(true);
+    expect(button.checked).toBe(true);
   });
 
   test('second click toggles checked back to false', async () => {
@@ -209,7 +209,7 @@ describe('Toggle — interactive behaviour', () => {
     );
     await fireEvent.click(button);
     await fireEvent.click(button);
-    expect((button as HTMLInputElement).checked).toBe(false);
+    expect(button.checked).toBe(false);
   });
 
   test('data-cinder-checked attribute reflects checked state', async () => {
@@ -234,7 +234,7 @@ describe('Toggle — interactive behaviour', () => {
       HTMLInputElement,
     );
     expect(button.getAttribute('type')).toBe('checkbox');
-    expect((button as HTMLInputElement).checked).toBe(false);
+    expect(button.checked).toBe(false);
 
     // Should not throw.
     await fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' });
@@ -247,7 +247,7 @@ describe('Toggle — interactive behaviour', () => {
       HTMLInputElement,
     );
     expect(button.getAttribute('type')).toBe('checkbox');
-    expect((button as HTMLInputElement).checked).toBe(false);
+    expect(button.checked).toBe(false);
 
     // Should not throw.
     await fireEvent.keyDown(button, { key: ' ', code: 'Space' });
@@ -355,7 +355,7 @@ describe('Toggle — rendered label', () => {
       HTMLElement,
     );
     await fireEvent.click(label);
-    expect((button as HTMLInputElement).checked).toBe(true);
+    expect(button.checked).toBe(true);
   });
 
   test('clicking the label of a disabled toggle does not flip checked', async () => {
@@ -371,7 +371,7 @@ describe('Toggle — rendered label', () => {
       HTMLElement,
     );
     await fireEvent.click(label);
-    expect((button as HTMLInputElement).checked).toBe(false);
+    expect(button.checked).toBe(false);
   });
 
   test('disabled sets data-disabled on the label', () => {

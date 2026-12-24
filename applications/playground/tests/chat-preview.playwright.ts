@@ -245,7 +245,10 @@ test('Kitchen Sink controls keep their labels and keyboard targets at phone widt
     track.y + track.height / 2,
   );
   await expect
-    .poll(async () => (await slider.screenshot({ animations: 'disabled' })).equals(resting))
+    .poll(async () => {
+      const hovered = await slider.screenshot({ animations: 'disabled' });
+      return hovered.equals(resting);
+    })
     .toBe(false);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   const prefixed = page.locator('.cinder-select__prefix:visible').first();

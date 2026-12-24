@@ -180,9 +180,10 @@ const serverHtml = new Map<Case, string>(
 
 const clientComponents = Object.fromEntries(
   await Promise.all(
-    (Object.keys(COMPONENTS) as Kind[]).map(
-      async (kind) => [kind, (await import(sourceOf(kind))).default] as const,
-    ),
+    (Object.keys(COMPONENTS) as Kind[]).map(async (kind) => {
+      const source = await import(sourceOf(kind));
+      return [kind, source.default] as const;
+    }),
   ),
 ) as Record<Kind, Component<Record<string, unknown>>>;
 
@@ -212,7 +213,7 @@ async function start(
   const [kind, props] = CASES[name];
   // `extra` may carry accessors, which a spread would flatten to their first value.
   const clientProps = Object.defineProperties(
-    { ...props } as Record<string, unknown>,
+    { ...props },
     Object.getOwnPropertyDescriptors(extra),
   );
   const instance = hydrate(clientComponents[kind], { target: form, props: clientProps });

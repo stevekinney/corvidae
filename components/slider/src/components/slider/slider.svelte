@@ -344,8 +344,9 @@
       let next = raw;
       if (snap(raw, min, max, safeStep, snapList) === current()) {
         const key = raw > current() ? 'ArrowUp' : 'ArrowDown';
-        const step = safeStep || (max - min) / 100;
-        next = keyboardValue(current(), key, min, max, step, safePageStep, snapList, false) ?? raw;
+        const increment = safeStep || (max - min) / 100;
+        next =
+          keyboardValue(current(), key, min, max, increment, safePageStep, snapList, false) ?? raw;
       }
       const alone = !gesture;
       if (alone) beginGesture({ key: 'input' });

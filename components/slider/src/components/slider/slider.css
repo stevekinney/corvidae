@@ -243,7 +243,7 @@
     top: 50%;
     inset-inline: 0;
     width: calc(var(--_cinder-slider-thumb-size) + 2 * var(--cinder-space-1-5));
-    height: calc(var(--_cinder-slider-thumb-size) + 2 * var(--cinder-space-1-5));
+    aspect-ratio: 1;
     transform: translate(-50%, -50%);
     margin-inline: calc(
         var(--_cinder-slider-thumb-size) / 2 + var(--_cinder-slider-pos) *
@@ -257,7 +257,6 @@
   @media (any-pointer: coarse) {
     .cinder-slider__halo {
       width: var(--cinder-touch-target-min);
-      height: var(--cinder-touch-target-min);
     }
   }
 

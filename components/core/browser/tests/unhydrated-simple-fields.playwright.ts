@@ -55,7 +55,7 @@ const EDITED: Record<string, string> = {
 };
 
 const byName = (entries: [string, string][]): [string, string][] =>
-  [...entries].sort(([left], [right]) => left.localeCompare(right));
+  entries.toSorted(([left], [right]) => left.localeCompare(right));
 
 let rendered: ServerRenderedPage;
 

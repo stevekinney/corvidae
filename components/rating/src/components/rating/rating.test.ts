@@ -45,7 +45,7 @@ describe('Rating rendering', () => {
   test('unrated state leaves no aria-checked="true" option', () => {
     const { container } = render(Rating, { props: { id: 'r', label: 'Q', value: 0 } });
     const all = options(container);
-    expect(all.every((option) => option.checked === false)).toBe(true);
+    expect(all.every((option) => !option.checked)).toBe(true);
   });
 
   test('unrated state puts focus on the first option', () => {

@@ -24,7 +24,7 @@ Star rating control with bindable numeric value, optional half-star precision, a
 | `class` | `string` | no | — | Extra class names appended to the root group element. |
 | `count` | `number` | no | — | Number of rating slots. Normalized to an integer in `[1, 10]`; non-finite or out-of-range values fall back to `5`. |
 | `description` | `string` | no | — | Optional description text rendered below the rating. |
-| `disabled` | `boolean` | no | — | Disable every rating control. |
+| `disabled` | `boolean` | no | — | Disable every rating control and the hidden input. |
 | `error` | `string` | no | — | Optional error message; sets `aria-invalid="true"` on the rating group. |
 | `id` | `string` | yes | — | Stable id used as the radio-group id prefix. |
 | `label` | `string` | no | — | Visible group label rendered above the rating. |
