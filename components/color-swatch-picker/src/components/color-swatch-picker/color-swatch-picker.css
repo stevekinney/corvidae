@@ -103,6 +103,44 @@
     border-radius: var(--cinder-radius-sm);
   }
 
+  /* ── Two tones ──────────────────────────────────────────────────────────── */
+
+  /* The angle is physical, so `color` stays in the top left in a right-to-left page too. */
+  .cinder-color-swatch-picker__swatch[data-cinder-two-tone] {
+    --_cinder-swatch-fill: linear-gradient(
+      135deg,
+      var(--swatch-color) 50%,
+      var(--swatch-secondary-color) 50%
+    );
+    background-image: var(--_cinder-swatch-fill);
+  }
+
+  /* The tick sits across the split, where no one color is behind it: it takes its own disc, in
+     the color opposite the tick, so it reads on black, white or anything between. The disc is
+     smaller than a plain swatch's tick so both colors still show around it at every size. */
+  .cinder-color-swatch-picker__swatch[data-cinder-two-tone] .cinder-color-swatch-picker__indicator {
+    box-sizing: border-box;
+    width: max(10px, calc(var(--swatch-size, 32px) * 0.5));
+    height: max(10px, calc(var(--swatch-size, 32px) * 0.5));
+    padding: 1px;
+    border-radius: 50%;
+    background: var(--_cinder-swatch-halo);
+  }
+
+  .cinder-color-swatch-picker__swatch[data-cinder-two-tone]
+    .cinder-color-swatch-picker__indicator
+    > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* At `xs` the disc is 10px, and a padded tick would be thin enough to render gray. */
+  .cinder-color-swatch-picker[data-cinder-size='xs']
+    .cinder-color-swatch-picker__swatch[data-cinder-two-tone]
+    .cinder-color-swatch-picker__indicator {
+    padding: 0;
+  }
+
   /* ── Alpha checkerboard — color layer on top, checkerboard beneath ──────── */
 
   .cinder-color-swatch-picker__swatch[data-cinder-alpha] {
@@ -110,7 +148,7 @@
      * shared grid signalling "see-through" in both light and dark chrome. */
     background-color: var(--cinder-checker-base);
     background-image:
-      linear-gradient(var(--swatch-color), var(--swatch-color)),
+      var(--_cinder-swatch-fill, linear-gradient(var(--swatch-color), var(--swatch-color))),
       linear-gradient(45deg, var(--cinder-checker-tile) 25%, transparent 25%),
       linear-gradient(-45deg, var(--cinder-checker-tile) 25%, transparent 25%),
       linear-gradient(45deg, transparent 75%, var(--cinder-checker-tile) 75%),

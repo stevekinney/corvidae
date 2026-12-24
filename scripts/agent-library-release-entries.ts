@@ -3,6 +3,7 @@ import armorer from '../packages/armorer/package.json';
 import backchannelMcp from '../packages/backchannel-mcp/package.json';
 import backchannelSvelte from '../packages/backchannel-svelte/package.json';
 import backchannel from '../packages/backchannel/package.json';
+import billing from '../packages/billing/package.json';
 import bungalow from '../packages/bungalow/package.json';
 import bureauSdk from '../packages/bureau-sdk/package.json';
 import chatgptSignIn from '../packages/chatgpt-sign-in/package.json';
@@ -23,12 +24,14 @@ import storageD1 from '../packages/storage-d1/package.json';
 import storagePostgres from '../packages/storage-postgres/package.json';
 import storage from '../packages/storage/package.json';
 import velveteen from '../packages/velveteen/package.json';
+import webPush from '../packages/web-push/package.json';
 import workerdTesting from '../testing/workerd/package.json';
 
 export const libraryManifests = {
   'api-key-settings': apiKeySettings,
   armorer,
   backchannel,
+  billing,
   'backchannel-mcp': backchannelMcp,
   'backchannel-svelte': backchannelSvelte,
   bungalow,
@@ -51,6 +54,7 @@ export const libraryManifests = {
   'storage-d1': storageD1,
   'storage-postgres': storagePostgres,
   velveteen,
+  'web-push': webPush,
   'workerd-testing': workerdTesting,
 };
 
@@ -73,6 +77,8 @@ export const releaseEntries = {
   'workerd-testing': workerdTesting.exports,
   credentials: credentials.exports,
   cryptography: cryptography.exports,
+  'web-push': webPush.exports,
+  billing: billing.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
   // `./worker-testing` imports neither, so a consumer can run it against its own host.
   backchannel: {

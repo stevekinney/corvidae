@@ -1,10 +1,16 @@
+/** One accepted key, held as its digest, with what the host attaches to it. */
 export type ConstantTimeApiKeyEntry<T> = {
+  /** SHA-256 of the key. */
   readonly digest: Uint8Array;
+  /** What the host gets back when this key is presented. */
   readonly value: T;
 };
 
+/** A fixed set of accepted keys. */
 export type ConstantTimeApiKeyMatcher<T> = {
+  /** The accepted keys. */
   readonly entries: ReadonlyArray<ConstantTimeApiKeyEntry<T>>;
+  /** Whether `presentedKey` is one of them, comparing every digest in full. */
   matches(presentedKey: string): Promise<boolean>;
 };
 
@@ -15,6 +21,7 @@ export async function digestApiKey(key: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(key)));
 }
 
+/** Digests a key into an entry. */
 export async function createConstantTimeApiKeyEntry<T>(
   key: string,
   value: T,
@@ -22,9 +29,11 @@ export async function createConstantTimeApiKeyEntry<T>(
   return { digest: await digestApiKey(key), value };
 }
 
+/** A matcher over bare keys, whose entries carry no value. */
 export async function createConstantTimeApiKeyMatcher(
   keys: ReadonlyArray<string>,
 ): Promise<ConstantTimeApiKeyMatcher<undefined>>;
+/** A matcher over keys that each carry a value. */
 export async function createConstantTimeApiKeyMatcher<T>(
   keys: ReadonlyArray<{ readonly key: string; readonly value: T }>,
 ): Promise<ConstantTimeApiKeyMatcher<T>>;
@@ -71,6 +80,7 @@ export function findConstantTimeDigestMatch<T>(
   return matchedIndex === -1 ? null : entries[matchedIndex]!;
 }
 
+/** The entry a presented key matches, or `null`, without revealing which by timing. */
 export async function findConstantTimeApiKeyMatch<T>(
   presentedKey: string,
   entries: ReadonlyArray<ConstantTimeApiKeyEntry<T>>,

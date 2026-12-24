@@ -1,0 +1,38 @@
+{
+  "issue": "COR-3492",
+  "branch": "steve/cinder-control-options",
+  "checkedAt": "e47505e91f425bbcf5d1730e66229c350daf11de",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "slider-range-visible.test.ts, no fill in single and range mode, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "slider-range-visible.test.ts, the track without the fill is identical, exit 0; no thumb or focus ring rule changed"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "slider-range-visible.test.ts, keyboard, mouse and touch calls and ARIA values equal, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "slider-range-visible.test.ts, omitted equals true, exit 0; a guard that also passes on the old source"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Slider README, Positions and amounts, and examples/position.example.svelte, read"
+    },
+    {
+      "id": "DESIGN",
+      "status": "met-on-branch",
+      "evidence": "design review of pull request 1981, unfilled slider captures from a Sprite at 5bdb1064fd: nothing blocking"
+    }
+  ]
+}

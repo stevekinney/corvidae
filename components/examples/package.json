@@ -117,6 +117,7 @@
     "postcss": "catalog:",
     "postcss-selector-parser": "catalog:",
     "svelte-check": "catalog:",
+    "svelte2tsx": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:"
   },

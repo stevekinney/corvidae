@@ -68,6 +68,7 @@
     listEmpty,
     listFooter,
     header,
+    compactActions = true,
     openFirst = false,
     reopenFirst = true,
     notFound,
@@ -413,7 +414,7 @@
       <!-- The header keeps its whole width: its title starts on the search field's edge, and the
            list toggle is not in it but on the divider (drawn once, outside the pane). -->
       <header class="cinder-list-detail__header">
-        <CompactActions>
+        <CompactActions compact={compactActions}>
           {@render header()}
         </CompactActions>
       </header>

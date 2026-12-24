@@ -46,6 +46,7 @@ const library = z
     'backchannel',
     'backchannel-mcp',
     'backchannel-svelte',
+    'billing',
     'bungalow',
     'bureau-sdk',
     'chatgpt-sign-in',
@@ -66,6 +67,7 @@ const library = z
     'storage-d1',
     'storage-postgres',
     'velveteen',
+    'web-push',
     'workerd-testing',
   ])
   .parse(values.package);
@@ -252,7 +254,11 @@ const declaredDependencies = new Map(
   }),
 );
 const externalDependencies = new Set<string>();
-const pending = new Set(entries.values());
+// A command the package installs ships with its entries, though none of them imports it.
+const commands = Object.entries(
+  ('bin' in workspaceManifest ? workspaceManifest.bin : {}) as Record<string, string>,
+).map(([name, path]) => [name, resolve(workspace, path)] as const);
+const pending = new Set([...entries.values(), ...commands.map(([, source]) => source)]);
 const catalogVersions = new Map(Object.entries(catalog));
 
 function releasePath(source: string): string {
@@ -603,16 +609,27 @@ if (library === 'velveteen') {
                 ? { bun: '>=1.4.0' }
                 : {
                     node:
-                      library === 'cryptography' ||
-                      // Its inlined Cryptography hashes synchronously in the credential store.
-                      library === 'model-connections' ||
-                      library === 'operative' ||
-                      library === 'operative-anthropic'
-                        ? '>=22.3'
-                        : '>=22',
+                      // Its command loads a catalog module with `require`, which Node 22 has from
+                      // 22.12.
+                      library === 'billing'
+                        ? '>=22.12'
+                        : library === 'cryptography' ||
+                            // Its inlined Cryptography hashes synchronously in the credential store.
+                            library === 'model-connections' ||
+                            library === 'operative' ||
+                            library === 'operative-anthropic'
+                          ? '>=22.3'
+                          : '>=22',
                     bun: '>=1.4.0',
                   },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
+          ...(commands.length > 0
+            ? {
+                bin: Object.fromEntries(
+                  commands.map(([name, source]) => [name, releasePath(source) + '.js']),
+                ),
+              }
+            : {}),
           exports,
           dependencies,
           peerDependencies,

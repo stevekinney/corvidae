@@ -171,18 +171,12 @@ export type SharedActorAgentNameAttention_30e4f494 = {
     | null;
   readonly contextId: string;
   readonly createdAt: string;
-  readonly failure: {
-    readonly errorCode: string | null;
-    readonly errorKind: string | null;
-    readonly step: SharedIndexLabel_b9e5acc3 | null;
-    readonly toolCall: { readonly callId: string; readonly name: string } | null;
-  } | null;
+  readonly failure: SharedErrorCodeErrorKindStep_57f4672e | null;
   readonly finishReason: string | null;
   readonly id: string;
   readonly kind: 'chat' | 'schedule-fire' | 'catalog';
   readonly openWaits: ReadonlyArray<
-    | { readonly kind: 'human-wait'; readonly reviewId: string; readonly signalName: string }
-    | { readonly callId: string; readonly kind: 'tool-approval'; readonly reviewId: string }
+    SharedKindReviewIdSignalName_eab02e45 | SharedCallIdKindReviewId_6d14a218
   >;
   readonly origin:
     | SharedAgentNameContextIdKind_ac63222c
@@ -197,30 +191,14 @@ export type SharedActorAgentNameAttention_30e4f494 = {
     | SharedKindPluginWorkflowId_b0296d57
     | null;
   readonly owner: string;
-  readonly retrying: { readonly attempt: number; readonly label: string } | null;
+  readonly retrying: SharedAttemptLabel_12507ed0 | null;
   readonly stalledSince: string | null;
   readonly status: 'submitted' | 'working' | 'input-required' | 'completed' | 'failed' | 'canceled';
   readonly statusMessage: string | null;
   readonly updatedAt: string;
-  readonly usage: {
-    readonly completionTokens: number;
-    readonly costUsd: number | null;
-    readonly promptTokens: number;
-    readonly totalTokens: number;
-  } | null;
+  readonly usage: SharedCompletionTokensCostUsdP_d1874ac1 | null;
   readonly wakeAt: string | null;
-  readonly workflow: {
-    readonly awaitingSignal: string | null;
-    readonly scheduleId: string | null;
-    readonly scheduleName: string | null;
-    readonly steps: SharedAtTotal_4df37293 | null;
-    readonly tick: {
-      readonly event: 'came-due' | 'missed-runs';
-      readonly missedRuns: number | null;
-      readonly whileStopped: boolean;
-    } | null;
-    readonly type: string;
-  };
+  readonly workflow: SharedAwaitingSignalScheduleId_0d425163;
 };
 export type SharedAdmissionSequenceAdmitte_e74023ec = {
   readonly admissionSequence: number;
@@ -500,6 +478,7 @@ export type SharedAttemptIdGoalRunIdKind_492a23d4 = {
   readonly goalRunId: string;
   readonly kind: 'goal';
 };
+export type SharedAttemptLabel_12507ed0 = { readonly attempt: number; readonly label: string };
 export type SharedAttemptsCostUsdDurationM_9b91e38e = {
   readonly attempts: number;
   readonly costUsd: number | null;
@@ -511,6 +490,18 @@ type SharedAttemptsDelayMillisecond_2e376a75 = {
   readonly attempts: number;
   readonly delayMilliseconds?: number;
   readonly jitter?: boolean;
+};
+export type SharedAwaitingSignalScheduleId_0d425163 = {
+  readonly awaitingSignal: string | null;
+  readonly scheduleId: string | null;
+  readonly scheduleName: string | null;
+  readonly steps: SharedAtTotal_4df37293 | null;
+  readonly tick: {
+    readonly event: 'came-due' | 'missed-runs';
+    readonly missedRuns: number | null;
+    readonly whileStopped: boolean;
+  } | null;
+  readonly type: string;
 };
 export type SharedBreakingFromKind_01f3feee = {
   readonly breaking: false;
@@ -588,6 +579,11 @@ export type SharedBreakingKindStep_f7c54476 = {
   readonly kind: 'step-reworded';
   readonly step: number;
 };
+export type SharedCallIdKindReviewId_6d14a218 = {
+  readonly callId: string;
+  readonly kind: 'tool-approval';
+  readonly reviewId: string;
+};
 type SharedCallsSeconds_35295711 = { readonly calls?: number; readonly seconds?: number };
 export type SharedChangedContextIdGranteeO_3863cba0 = {
   readonly changed: boolean;
@@ -645,6 +641,12 @@ export type SharedCommandOutcome_2d8e5749 = {
 export type SharedCommandOutcome_69ccd5e0 = {
   readonly command: SharedConfigVersionFailureId_72126ec5;
   readonly outcome: 'replayed';
+};
+export type SharedCompletionTokensCostUsdP_d1874ac1 = {
+  readonly completionTokens: number;
+  readonly costUsd: number | null;
+  readonly promptTokens: number;
+  readonly totalTokens: number;
 };
 type SharedConfigVersionFailureId_72126ec5 = {
   readonly configVersion: number;
@@ -809,6 +811,12 @@ type SharedEnabledThresholdPercent_0fce5636 = {
   readonly enabled: boolean;
   readonly thresholdPercent?: number;
 };
+export type SharedErrorCodeErrorKindStep_57f4672e = {
+  readonly errorCode: string | null;
+  readonly errorKind: string | null;
+  readonly step: SharedIndexLabel_b9e5acc3 | null;
+  readonly toolCall: { readonly callId: string; readonly name: string } | null;
+};
 type SharedFailedAtReasonSuperseded_bfabdc72 = {
   readonly failedAt: string;
   readonly reason:
@@ -882,6 +890,11 @@ export type SharedKindPrincipalSurface_7ee42644 = {
   readonly kind: 'person';
   readonly principal: string;
   readonly surface: 'web' | 'palette' | 'api';
+};
+export type SharedKindReviewIdSignalName_eab02e45 = {
+  readonly kind: 'human-wait';
+  readonly reviewId: string;
+  readonly signalName: string;
 };
 export type SharedMaximumAttemptsMaximumTo_703052e7 = {
   readonly maximumAttempts: number;

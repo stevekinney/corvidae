@@ -141,24 +141,24 @@ describe('line two of a row (C3-07)', () => {
     expect(parts).toEqual([
       { words: 'Acme audit' },
       { code: 'acme-audit:redact-secrets' },
-      { words: 'priority 100' },
-      { words: 'has side effects' },
+      { words: 'Priority 100' },
+      { words: 'Has side effects' },
     ]);
     expect(parts.map(hookPartText)).toEqual([
       'Acme audit',
       'acme-audit:redact-secrets',
-      'priority 100',
-      'has side effects',
+      'Priority 100',
+      'Has side effects',
     ]);
   });
 
-  test('reads "no side effects" for a safe hook, and a Bureau hook as Interborough', () => {
+  test('reads "No side effects" for a safe hook, and a Bureau hook as Interborough', () => {
     expect(
       hookLineParts(
         { id: 'onRunStart#1', source: 'bureau', priority: 1000, replay: 'safe' },
         context,
       ).map(hookPartText),
-    ).toEqual(['Interborough', 'onRunStart#1', 'priority 1000', 'no side effects']);
+    ).toEqual(['Interborough', 'onRunStart#1', 'Priority 1000', 'No side effects']);
   });
 
   test('says an extreme priority as an order, never as its sixteen digits', () => {
@@ -170,16 +170,16 @@ describe('line two of a row (C3-07)', () => {
     expect(line(-9_007_199_254_740_991)).toEqual([
       'Interborough',
       'guard',
-      'runs last',
-      'no side effects',
+      'Runs last',
+      'No side effects',
     ]);
     expect(line(9_007_199_254_740_991)).toEqual([
       'Interborough',
       'guard',
-      'runs first',
-      'no side effects',
+      'Runs first',
+      'No side effects',
     ]);
-    expect(line(3000)).toEqual(['Interborough', 'guard', 'priority 3000', 'no side effects']);
+    expect(line(3000)).toEqual(['Interborough', 'guard', 'Priority 3000', 'No side effects']);
   });
 
   test('leaves out the priority and the replay of a hook known only from its failure, and a source it has none of', () => {

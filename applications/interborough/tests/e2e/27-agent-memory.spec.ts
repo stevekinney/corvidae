@@ -101,6 +101,48 @@ test.describe('the memory page /agents/:agent/memory', () => {
     });
   }
 
+  test('a phone keeps the search and one Filter button above the memories, and filters from its sheet', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await page.goto(`${E2E_SHOWCASE_URL}/agents/tool-runner/memory`);
+    const rows = page.locator('[data-memory]');
+    await expect(rows.first()).toBeVisible();
+    const all = await rows.count();
+    const filter = page.getByRole('button', { name: MEMORY_COPY.filter.open(0) });
+    const { searchBox, filterBox, exportBox, addBox, rowBox } = await readBoxes(page, {
+      searchBox: searchOf(page),
+      filterBox: filter,
+      exportBox: page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }),
+      addBox: page.getByRole('button', { name: MEMORY_COPY.add.action, exact: true }),
+      rowBox: rows.first(),
+    });
+    // One row of controls: the buttons stand at the end of the search, on its middle line and as tall
+    // as it, and the first memory follows. The box read is the input's, inside the field's border.
+    const fieldBorder = 1;
+    let end = searchBox.x + searchBox.width;
+    for (const box of [filterBox, exportBox, addBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(end);
+      expect(box.y).toBeCloseTo(searchBox.y - fieldBorder, 0);
+      expect(box.height).toBeCloseTo(searchBox.height + 2 * fieldBorder, 0);
+      // A phone's controls are drawn compact and reach a finger's size through their hit area.
+      expect(box.height).toBeLessThanOrEqual(36);
+      end = box.x + box.width;
+    }
+    // Nothing stands between that row and the first memory.
+    const below = rowBox.y - (searchBox.y + searchBox.height);
+    expect(below).toBeGreaterThan(0);
+    expect(below).toBeLessThanOrEqual(48);
+
+    await filter.click();
+    const sheet = page.getByRole('dialog', { name: MEMORY_COPY.filter.sheetTitle });
+    await sheet.getByLabel(MEMORY_COPY.filter.writerLabel).selectOption('you');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: MEMORY_COPY.filter.open(1) })).toBeVisible();
+    expect(await rows.count()).toBeLessThan(all);
+  });
+
   test('renders the five-row Memory loading state under the live header at desktop and phone (COR-2023 45y)', async ({
     page,
   }) => {
@@ -649,7 +691,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await expect(field).toHaveValue(flagged);
   });
 
-  test('opens a row on click, and names its kind, writer and time in plain words', async ({
+  test('opens a row on click, and names its kind and time in plain words', async ({
     page,
     request,
   }) => {
@@ -663,8 +705,10 @@ test.describe('the memory page /agents/:agent/memory', () => {
     // A row has one button: the opener. Correct and Forget are on the open memory.
     await expect(row.locator('xpath=ancestor::li').getByRole('button')).toHaveCount(1);
     await expect(row.locator('[data-memory-line]')).toContainText(
-      new RegExp(`^${MEMORY_COPY.kind.fact} From `),
+      new RegExp(`^${MEMORY_COPY.kind.fact} `),
     );
+    // The agent wrote it, and this is the agent's own page.
+    await expect(row.locator('[data-memory-line]')).not.toContainText('From ');
     await expect(row).not.toContainText('Episodic');
 
     await row.locator('.ib-memory__content').click();
@@ -813,6 +857,8 @@ test.describe('the memory page /agents/:agent/memory', () => {
         const addAction = capturePage.getByRole('button', { name: MEMORY_COPY.add.action });
         await expect(heading).toBeInViewport({ ratio: 1 });
         await expect(description).toBeInViewport({ ratio: 1 });
+        // On a phone they stand in the list's search row, which an open memory replaces.
+        if ((capturePage.viewportSize()?.width ?? 0) < 640) return;
         await expect(exportAction).toBeInViewport({ ratio: 1 });
         await expect(addAction).toBeInViewport({ ratio: 1 });
       },

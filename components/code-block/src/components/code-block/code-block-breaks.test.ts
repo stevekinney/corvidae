@@ -9,6 +9,11 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { Highlighter } from '@lostgradient/foundation/utilities/highlighter.ts';
 import { setupHappyDom } from '@lostgradient/testing';
+import typescript from '@shikijs/langs/typescript';
+import nightOwl from '@shikijs/themes/night-owl';
+import { createHighlighterCoreSync } from 'shiki/core';
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+
 import { splitWords } from './code-block-lines.ts';
 
 /** Every piece of `text` a wrapping block may break between, whitespace runs as pieces of their own. */
@@ -22,6 +27,50 @@ const { default: CodeBlock } = await import('./code-block.svelte');
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
+});
+
+const nightOwlHighlighter = createHighlighterCoreSync({
+  themes: [nightOwl],
+  langs: [typescript],
+  engine: createJavaScriptRegexEngine(),
+});
+
+describe('quotes in a wrapping block of real Night Owl tokens', () => {
+  const boxesOf = async (code: string): Promise<string[]> => {
+    const highlightedHtml = nightOwlHighlighter.codeToHtml(code, {
+      lang: 'typescript',
+      theme: 'night-owl',
+      tokenizeTimeLimit: 0,
+    });
+    const { container } = render(CodeBlock, { code, wrap: true, highlightedHtml });
+    await waitFor(() => expect(container.querySelector('.cinder-code-block__word')).not.toBeNull());
+    expect(container.querySelector('pre')?.textContent).toBe(code);
+    return [...container.querySelectorAll('.cinder-code-block__word')].map(
+      (box) => box.textContent ?? '',
+    );
+  };
+
+  test('keeps each opening quote with its string', async () => {
+    for (const quote of ["'", '"', '`']) {
+      const boxes = await boxesOf(
+        `const a = { theme: ${quote}night-owl${quote}, at: f(${quote}en-GB${quote}) };`,
+      );
+
+      expect(boxes, quote).toContain(`${quote}night-owl${quote},`);
+      expect(boxes.join('|'), quote).toContain(`${quote}en-GB${quote}`);
+      expect(
+        boxes.filter((box) => /[\s([{=:,]["'`]+$/.test(box)),
+        quote,
+      ).toEqual([]);
+    }
+  });
+
+  test('keeps a closing quote with its word, and leaves a break after the punctuation', async () => {
+    const boxes = await boxesOf('const a = [{ type: "a-b" } ];');
+
+    // The box ends at the closing quote: what follows the space can start a row of its own.
+    expect(boxes[0]).toBe('"a-b"');
+  });
 });
 
 const ENDPOINT = 'http://127.0.0.1:7405/bureau/mcp';

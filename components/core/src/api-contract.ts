@@ -430,6 +430,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       timeCaption: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       urgency: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       staleAge: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      staleLabel: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       // Text actions (COR-2329): buttons at the end of the row, full width under it on a phone.
       actions: { optional: true, type_kind: 'TSArrayType', default: NO_DEFAULT },
       actionsTogether: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
@@ -606,6 +607,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       onLoadingCancel: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       backLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Back') },
       backVisible: { optional: true, type_kind: 'TSBooleanKeyword', default: B(true) },
+      compactActions: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       detailLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Details') },
       emptyTitle: { optional: true, type_kind: 'TSStringKeyword', default: L('Nothing selected') },
       emptyDescription: {
@@ -783,17 +785,15 @@ export const CONTRACT: Record<string, ComponentContract> = {
   },
 
   pagination: {
-    kind: 'literal',
+    // `totalPages`, `hasPreviousPage`, `hasNextPage`, `onCurrentPageChange`, `onPrevious`, `onNext` and the
+    // link props differ by mode, so they live in the `PaginationMode` union, which the AST checker cannot see here.
+    // `pagination.types.test.ts` checks which of them each mode accepts.
+    kind: 'intersection',
+    html_attrs: 'HTMLAttributes',
     props: {
       currentPage: { optional: true, type_kind: 'TSNumberKeyword', default: B(1) },
-      onCurrentPageChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
-      totalPages: { optional: true, type_kind: 'TSNumberKeyword', default: NO_DEFAULT },
-      hasPreviousPage: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
-      hasNextPage: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       totalCount: { optional: true, type_kind: 'TSNumberKeyword', default: NO_DEFAULT },
       countLabel: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
-      onPrevious: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
-      onNext: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {},
@@ -856,6 +856,10 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // COR-2227: a `grouped` row's icon block and its trailing bar.
       leading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       trailing: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      // COR-3557: a `grouped` surface with no line between its rows.
+      divided: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
+      // COR-3558: a `grouped` row drawn as a time-led GroupedListItem.
+      timed: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       dayBand: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2423: the day band's own words, its label and an optional muted detail

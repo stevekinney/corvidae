@@ -120,7 +120,7 @@ describe('Settings › Data and retention', () => {
     expect((within(row).getByRole('spinbutton') as HTMLInputElement).value).toBe('30');
   });
 
-  test('every row has a sentence-case name with its raw key beside it, and the Bureau’s description', async () => {
+  test('every row has a sentence-case name and the Bureau’s description, and never its raw key', async () => {
     const { view } = open();
     const expected = [
       [
@@ -139,7 +139,7 @@ describe('Settings › Data and retention', () => {
     for (const [key, label, description] of expected) {
       const row = await rowReady(view, key);
       expect(row.textContent).toContain(label);
-      expect(row.querySelector('.cinder-setting-row__identifier')?.textContent).toBe(key);
+      expect(row.textContent).not.toContain(key);
       expect(row.textContent).toContain(description);
       // Memory deletes while unset, so it has no choice to make: no segmented control at all, only
       // the days (decisions, B11 after round 3).

@@ -58,6 +58,11 @@ test('replaying a seed preserves its stable manifest', async () => {
         roles: ['user'],
       }),
     );
+    // Both began at 9:46 AM. The question was asked second, so it is always the later of the two.
+    const order = first.chats.map(({ id }) => id);
+    expect(order.indexOf('sample-chat-release-notes-fix')).toBe(
+      order.indexOf('sample-chat-release-helper-held') - 1,
+    );
     expect(await manifest()).toEqual(first);
   } finally {
     await rm(root, { recursive: true, force: true });

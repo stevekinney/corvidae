@@ -76,18 +76,18 @@ export const WORKFLOW_COPY = {
     runsToday: (count: number): string => `${String(count)} ${count === 1 ? 'run' : 'runs'} today`,
     runningRuns: (count: number): string => `${String(count)} running`,
     /** When an engine-defined workflow last ran, which its row says after its counts. */
-    lastRan: (when: string): string => `last ${when}`,
+    lastRan: (when: string): string => `Last ran ${when}`,
     runningStep: (step: number | null, totalSteps: number | null): string =>
       step === null || totalSteps === null
         ? 'Running'
         : `Running, step ${String(step)} of ${String(totalSteps)}`,
     waitingOnYou: 'Waiting on you',
     waiting: 'Waiting',
-    lastRunDone: 'last run done',
+    lastRunDone: 'Last run done',
     /** Said beside the Failed status word, so it names only where the run stopped. */
-    lastRunFailedAtStep: (step: number): string => `stopped at step ${String(step)}`,
-    lastRunCanceled: 'last run canceled',
-    lastRunTimedOut: 'last run timed out',
+    lastRunFailedAtStep: (step: number): string => `Stopped at step ${String(step)}`,
+    lastRunCanceled: 'Last run canceled',
+    lastRunTimedOut: 'Last run timed out',
     /** A file the Bureau cannot use, named by its file. */
     fileName: (id: string): string => `${id}.json`,
     schedules: (count: number): string => `${String(count)} schedules`,
@@ -251,7 +251,6 @@ export const WORKFLOW_COPY = {
       startsOnPlugin: (what: string): string => `Starts when ${what}`,
       /** Several schedules start a type that code registered. */
       startsFromMany: (count: number): string => `Starts from ${String(count)} schedules`,
-      startYourself: 'you can also start it yourself',
       runsAs: (agent: string): string => `runs as ${agent}`,
       /** "Last run" and the date, which is a link to the run, follow each other. */
       lastRunLabel: 'Last run',
@@ -262,10 +261,6 @@ export const WORKFLOW_COPY = {
       lastRunToday: (clock: string): string => `Last run today, ${clock}`,
       todayAt: (clock: string): string => `today, ${clock}`,
       neverRun: 'Never run',
-      /** "file" and the file's name, which is set in monospace, follow each other. */
-      fileLabel: 'file',
-      /** The schedule the file defines, with its name as a link between these. */
-      scheduleDefined: { before: 'Schedule: ', after: ', defined in this file.' },
       /** A schedule that starts the workflow without being defined in the file. */
       alsoStartedBy: { before: 'Also started by the ', after: ' schedule' },
       alsoStartedByMany: (count: number): string => `Also started by ${String(count)} schedules.`,
@@ -993,9 +988,8 @@ export const WORKFLOW_COPY = {
     heading: 'Saved versions',
     description: 'Saved versions of this workflow, newest first.',
     caption: 'Saved versions of this workflow',
-    /** One row's title: the day the version first ran and its short hash, "Oct 19, 8:00 AM, version 1.3.0, current version". */
-    versionTitle: (when: string, shortVersion: string, current: boolean): string =>
-      `${when}, version ${shortVersion}, ${current ? 'current version' : 'older version'}`,
+    /** One row's title: "Version 1.3.0". */
+    versionTitle: (version: string): string => `Version ${version}`,
     /** The accessible name of the control that copies a version's full hash. */
     copyVersion: (shortVersion: string): string => `Copy version ${shortVersion}`,
     /** When the version last ran, after its verdict: "last run Thu, Oct 29, 9:15 AM". */
@@ -1008,12 +1002,10 @@ export const WORKFLOW_COPY = {
     renamedStep: (step: number): string => `renamed step ${String(step)}`,
     changedStep: (step: number): string => `changed step ${String(step)}`,
     changedFile: 'changed workflow settings',
-    runsKeepGoing: 'Runs in flight keep going.',
-    current: 'current version',
-    older: 'older version',
+    /** The mark on the one version new runs start on. */
+    current: 'Current',
     runsOnVersion: (count: number, date?: string): string =>
-      `Run${count === 1 ? '' : 's'} on this version: ${String(count)}${date === undefined ? '' : ` (${date})`}`,
-    noRunsOnVersion: 'No runs on this version yet',
+      `${String(count)} ${count === 1 ? 'run' : 'runs'}${date === undefined ? '' : ` (last ${date})`}`,
     /** The footnote under the list. */
     footnote:
       'Compatibility says whether a run started on one version can continue after the next is saved. Scheduled and chat runs always start on the current version.',
@@ -1028,7 +1020,8 @@ export const WORKFLOW_COPY = {
     compatible: 'Compatible',
     incompatible: 'Breaking',
     noCurrent: 'No current revision',
-    noComparison: 'No compatibility comparison',
+    /** The oldest version, which has none before it to compare with. */
+    noComparison: 'First version',
     noCurrentDescription: 'There is no current revision to compare with.',
     /** Why a revision is not compatible with the current one. */
     reason: (reason: string): string => {

@@ -67,7 +67,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
-        "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
+        "!src/lib/components/chat/host-question-dock-harness.test.svelte!",
+        "!src/**/*.test-support.ts!"
       ],
       "ignoreDependencies": ["@lostgradient/component-tooling"]
     },
@@ -286,7 +287,8 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "src/workerd-fixture.ts",
-        "src/workerd-d1-consent-fixture.ts"
+        "src/workerd-d1-consent-fixture.ts",
+        "src/sessions.workerd-suite.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -295,6 +297,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/sessions.workerd-suite.ts!",
         "!src/workerd-fixture.ts!",
         "!src/workerd-d1-consent-fixture.ts!"
       ]
@@ -366,6 +370,29 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!"
       ]
+    },
+    "packages/web-push": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/generate-vapid-keys.ts!",
+        "src/endpoint.test-support.ts",
+        "src/rfc8291.test-support.ts",
+        "src/subscriber.test-support.ts",
+        "src/workerd-fixture.ts"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!"]
+    },
+    "packages/billing": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "src/bin.ts!",
+        "src/push.test-support.ts",
+        "src/workerd-fixture.ts",
+        "scripts/sandbox.ts"
+      ],
+      "project": ["src/**/*.ts!", "scripts/**/*.ts", "!src/**/*.test.ts!"]
     },
     "packages/cryptography": {
       "entry": [

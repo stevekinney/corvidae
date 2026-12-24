@@ -28,7 +28,8 @@ Not applicable; links, row actions and the quick-add input are focusable in docu
 | --- | --- | --- |
 | Tab | Row link or action | Moves focus to the next link or control. |
 | Enter | Row link | Follows the link; the whole row is the target. |
-| Enter | Quick-add input | Submits the trimmed text to `onItemAdd` and clears the input. |
+| Enter | Quick-add input | Submits the trimmed text to `onItemAdd` and clears the input, or posts the form to `action` when there is no callback. An empty required input blocks submission. |
+| Enter or Space | Quick-add button | Submits the row, as Enter in the input does. |
 
 ### Assistive-technology announcements
 
@@ -36,4 +37,4 @@ The group is a list, named by its header when it has one. The quick-add input is
 
 ## Forced colors
 
-The group draws a border in forced-colors mode, a selected row an outline, and separators use system colours.
+The group draws a border in forced-colors mode, a selected row an outline, and separators use system colours. With `divided={false}` rows have no separator in any mode; space and each row's text part them, and the list's items are announced as before.

@@ -9,7 +9,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 // so we register happy-dom's globals first and then dynamic-import testing-library below.
 setupHappyDom();
 
-const { cleanup, render, screen } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, screen } = await import('@testing-library/svelte');
 const { default: PricingComparison } = await import('./pricing-comparison.svelte');
 
 afterEach(() => cleanup());
@@ -379,10 +379,32 @@ describe('PricingComparison layout rules', () => {
     expect(css).not.toMatch(/padding-inline-start:\s*calc\(var\(--cinder-space-5\)/);
   });
 
-  test('a stacked plan action spans its card at a touch-sized height', () => {
+  test('a stacked plan action spans a narrow card and takes its own width on a wide one', () => {
+    expect(css).toMatch(/__tier-header\s*>\s*:is\(a, button\)\s*\{[^}]*justify-self:\s*stretch/);
     expect(css).toMatch(
-      /__tier-header\s*>\s*:is\(a, button\)\s*\{[^}]*justify-self:\s*stretch[^}]*min-block-size:\s*var\(--cinder-touch-target-min\)/s,
+      /__tier\s*\{[^}]*container:\s*cinder-pricing-comparison-tier \/ inline-size/,
     );
+    expect(css).toMatch(/@container cinder-pricing-comparison-tier \(width >= 30rem\)/);
+  });
+
+  test('no rule makes one kind of action taller than the other', () => {
+    expect(css).not.toContain('--cinder-touch-target-min');
+  });
+
+  test('the table header cells align to their end edge, so the actions share a row', () => {
+    expect(css).toMatch(/thead th\s*\{[^}]*vertical-align:\s*bottom/);
+  });
+
+  test('a plan without an action keeps its place in the header row', () => {
+    const tiers = PROPS.tiers.map((tier, index) => {
+      if (index > 0) return tier;
+      const { callToAction: _callToAction, ...rest } = tier;
+      return rest;
+    });
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    expect(
+      container.querySelectorAll('thead .cinder-pricing-comparison__action-spacer'),
+    ).toHaveLength(2);
   });
 });
 
@@ -392,5 +414,98 @@ describe('PricingComparison plan tagline', () => {
     expect(css).toMatch(
       /\.cinder-pricing-comparison__tier-description\s*\{[^}]*text-wrap:\s*balance/,
     );
+  });
+});
+
+describe('PricingComparison with a formAction', () => {
+  const tiers = [
+    {
+      id: 'team',
+      name: 'Team',
+      price: '$29',
+      callToAction: {
+        label: 'Choose Team',
+        formAction: { action: '/checkout', fields: { plan: 'team' } },
+      },
+    },
+    {
+      id: 'business',
+      name: 'Business',
+      price: '$99',
+      callToAction: { label: 'Talk to us', href: '/contact' },
+    },
+  ];
+
+  test('draws a posting form in the table and in the stacked layout', () => {
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    for (const layout of ['thead', '.cinder-pricing-comparison__stacked']) {
+      const forms = [...required(container, layout).querySelectorAll('form')];
+      expect(forms).toHaveLength(1);
+      expect(forms[0]!.getAttribute('method')).toBe('post');
+      expect(forms[0]!.getAttribute('action')).toBe('/checkout');
+      expect(forms[0]!.querySelector('input[name="plan"]')?.getAttribute('value')).toBe('team');
+      expect(forms[0]!.querySelector('button')?.getAttribute('type')).toBe('submit');
+      expect(required(container, layout).querySelector('a')?.getAttribute('href')).toBe('/contact');
+    }
+  });
+
+  test('replaces every default visible string', async () => {
+    const { container } = render(PricingComparison, {
+      ...PROPS,
+      tiers: [{ ...tiers[0]!, featured: true }, tiers[1]!],
+      featuredLabel: 'Conseillé',
+      includedLabel: 'Compris',
+      notIncludedLabel: 'Absent',
+      loadingStatus: 'Envoi…',
+      featuresLabel: 'Fonctions',
+    });
+    await fireEvent.submit(required(container, 'thead form'));
+    for (const value of ['Conseillé', 'Compris', 'Absent', 'Envoi…', 'Fonctions']) {
+      expect(container.textContent).toContain(value);
+    }
+    for (const value of ['Most popular', 'Included', 'Not included', 'Submitting', 'Features']) {
+      expect(container.textContent).not.toContain(value);
+    }
+  });
+
+  test('refuses another plan while one is being sent, leaving its button focusable', async () => {
+    const two = [
+      tiers[0]!,
+      {
+        ...tiers[1]!,
+        callToAction: { label: 'Choose Business', formAction: { action: '/checkout' } },
+      },
+    ];
+    const { container } = render(PricingComparison, { ...PROPS, tiers: two });
+    const [team, business] = [...required(container, 'thead').querySelectorAll('form')];
+    const submit = (form: HTMLFormElement) => {
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(submit(team!)).toBe(false);
+    expect(submit(business!)).toBe(true);
+    expect(submit(team!)).toBe(true);
+    await Promise.resolve();
+    const other = business!.querySelector('button')!;
+    expect(other.getAttribute('aria-disabled')).toBe('true');
+    expect(other.getAttribute('aria-busy')).not.toBe('true');
+    expect(other.disabled).toBe(false);
+    expect(team!.querySelector('button')?.getAttribute('aria-busy')).toBe('true');
+    expect(team!.querySelector('button')?.hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  test('stops a second submission of the same plan, until the back button restores the page', async () => {
+    const { container } = render(PricingComparison, { ...PROPS, tiers });
+    const form = required(container, 'thead form');
+    const submit = () => {
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(submit()).toBe(false);
+    expect(submit()).toBe(true);
+    await fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(submit()).toBe(false);
   });
 });

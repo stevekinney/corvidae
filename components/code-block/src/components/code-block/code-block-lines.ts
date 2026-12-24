@@ -2,14 +2,14 @@
  * Line numbers and notes for highlighted code.
  *
  * A highlighter hands CodeBlock one HTML string, so the block cannot number its lines while it
- * renders them. After the string is in the document this module finds the line elements the
+ * renders them. `markCodeLines` rewrites the string itself: it finds the line elements the
  * highlighter drew (Shiki wraps each line in `<span class="line">`), marks them as CodeBlock lines
- * so one stylesheet numbers plain and highlighted code alike, and inserts each note after its line.
+ * so one stylesheet numbers plain and highlighted code alike, and writes each note after its line.
+ * It reads no DOM, so the server and the browser draw the same HTML with the same function.
  */
+import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 import type { Attachment } from 'svelte/attachments';
 import type { CodeBlockAnnotation, CodeBlockAnnotationTone } from './code-block.types.ts';
-
-const svgNamespace = 'http://www.w3.org/2000/svg';
 
 /** The icon paths for each tone: a triangle for a problem, a circled letter for information. */
 const glyphs: Record<CodeBlockAnnotationTone, readonly string[]> = {
@@ -173,8 +173,14 @@ export interface WordRun {
 /** Closing punctuation with nothing else in it: the ` },` that ends `"type": "string" },`. */
 const ONLY_CLOSING = /^[,;:.)\]}"'”’»›]+$/u;
 
-/** The same, with the spaces that part it from the word before it on its line. */
-const SPACED_CLOSING = /^[^\S\n]+[,;:.)\]}"'”’»›]+$/u;
+/**
+ * The same, with the spaces that part it from the word before it on its line. A straight quote or a
+ * backtick after a space opens a string and never closes one.
+ */
+const SPACED_CLOSING = /^[^\S\n]+[,;:.)\]}”’»›]+$/u;
+
+/** Quotes that end a run of text and open the string after it: at its start, or after `(` or a space. */
+const OPENING_QUOTES = /(?<=^|[\s([{=:,])["'`]+$/;
 
 /**
  * Cuts `text` into its words and the whitespace between them, each word with the pieces it may break
@@ -254,6 +260,10 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
   }
   const moves: Move[] = [];
   for (const box of boxes) {
+    const opening = takeOpeningQuotes(container, box);
+    if (opening !== undefined) moves.push(opening);
+  }
+  for (const box of boxes) {
     // A line can close in more than one token (` }`, then `,`), so each one that follows joins.
     for (
       let move = joinClosingPunctuation(container, box);
@@ -264,10 +274,12 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
     }
   }
   return () => {
-    for (const { node, parent, before } of moves.toReversed()) {
+    for (const { node, parent, before, copy } of moves.toReversed()) {
       parent.insertBefore(node, before);
-      parent.normalize();
+      copy?.parentNode?.removeChild(copy);
     }
+    // Merged only once every move is undone: merging removes text nodes a move refers to.
+    for (const { parent } of moves) parent.normalize();
     for (const box of boxes) box.replaceWith(box.textContent);
   };
 };
@@ -280,12 +292,35 @@ interface Move {
   readonly node: Node;
   readonly parent: Node;
   readonly before: Node | null;
+  /** The token made to carry it, which the cleanup removes. */
+  readonly copy?: Node;
 }
 
 /** Whether two text nodes are on one line of highlighted code. */
 const sameLine = (first: Text, second: Text): boolean =>
   !first.data.includes('\n') &&
   first.parentElement?.closest('.line') === second.parentElement?.closest('.line');
+
+/**
+ * A highlighter may give the quote that opens a string a token of its own, outside the box of the
+ * string's text, where a row can end between the two. Moves it to the front of `box`, in its own
+ * token so it keeps its color.
+ */
+function takeOpeningQuotes(container: HTMLElement, box: HTMLElement): Move | undefined {
+  let first: Node | null = box.firstChild;
+  while (first?.firstChild != null) first = first.firstChild;
+  if (!(first instanceof Text)) return undefined;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  walker.currentNode = first;
+  const previous = walker.previousNode();
+  if (!(previous instanceof Text) || !sameLine(previous, first)) return undefined;
+  if (previous.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) return undefined;
+  const match = OPENING_QUOTES.exec(previous.data);
+  if (match === null) return undefined;
+  // The quote is cut from whatever leads it.
+  const quote = match.index > 0 ? previous.splitText(match.index) : previous;
+  return moveIntoBox(container, box, quote, 'prepend');
+}
 
 /**
  * A highlighter gives a comma after a string a token of its own, outside the string's box. A URL
@@ -300,21 +335,49 @@ function joinClosingPunctuation(container: HTMLElement, box: HTMLElement): Move 
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   walker.currentNode = last;
   const next = walker.nextNode();
-  if (!(next instanceof Text) || next.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) {
-    return undefined;
-  }
+  if (!(next instanceof Text) || next.parentElement?.closest(KEEP_WHOLE)) return undefined;
   if (last instanceof Text && !sameLine(last, next)) return undefined;
-  const punctuation = (CLOSING_PUNCTUATION.exec(next.data) ?? SPACED_CLOSING.exec(next.data))?.[0];
-  if (punctuation === undefined) return undefined;
+  // A token that closes a string and its line (`') };`) has a box of its own with no word in it,
+  // which a row can end in front of: the whole box joins.
+  const closingBox = next.parentElement?.closest(`.${wordClass}`);
+  if (closingBox != null) {
+    // A box that already holds this one has this text in it: there is nothing to move.
+    if (closingBox.contains(box)) return undefined;
+    if (/[\p{L}\p{N}]/u.test(closingBox.textContent)) return undefined;
+    return moveIntoBox(container, box, closingBox, 'append');
+  }
+  // A quote that opens the next string, as in `('`, stays with that string.
+  const punctuation = (CLOSING_PUNCTUATION.exec(next.data) ??
+    SPACED_CLOSING.exec(next.data))?.[0].replace(/(?<=[([{=:,])["'`]+$/, '');
+  if (punctuation === undefined || punctuation === '') return undefined;
   if (punctuation.length < next.data.length) next.splitText(punctuation.length);
-  const token = next.parentElement;
-  const node =
-    token !== null && token !== container && token.childNodes.length === 1 ? token : next;
+  return moveIntoBox(container, box, next, 'append');
+}
+
+/**
+ * Moves `content`, the text or box next to `box` in reading order and never a node that holds it, to
+ * one end of `box`, in the color it was drawn in: its token goes along when it holds nothing else,
+ * and a copy of the token goes along when it does.
+ */
+function moveIntoBox(
+  container: HTMLElement,
+  box: HTMLElement,
+  content: ChildNode,
+  place: 'append' | 'prepend',
+): Move | undefined {
+  const token = content.parentElement;
+  const alone = token !== null && token !== container && token.childNodes.length === 1;
+  const node = alone ? token : content;
   const parent = node.parentNode;
   if (parent === null) return undefined;
   const before = node.nextSibling;
-  box.append(node);
-  return { node, parent, before };
+  const copy =
+    !alone && token?.matches('span[style]:not(.line)') === true
+      ? token.cloneNode(false)
+      : undefined;
+  copy?.appendChild(node);
+  box[place](copy ?? node);
+  return copy === undefined ? { node, parent, before } : { node, parent, before, copy };
 }
 
 /**
@@ -352,77 +415,244 @@ export function lineToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__line--${tone}`;
 }
 
+/** The class a line takes when `highlightedLines` names it. */
+export const highlightedLineClass = 'cinder-code-block__line--highlighted';
+
+/** The class a note takes inside a highlighted range: its line and the next are both highlighted. */
+export const highlightedNoteClass = 'cinder-code-block__annotation--highlighted';
+
 /** The class a note takes for its tone. */
 export function annotationToneClass(tone: CodeBlockAnnotationTone): string {
   return `cinder-code-block__annotation--${tone}`;
 }
 
-function buildAnnotation(annotation: CodeBlockAnnotation): HTMLElement {
-  const tone = annotation.tone ?? 'danger';
+const escapedCharacters = new Map([
+  ['&', '&amp;'],
+  ['<', '&lt;'],
+  ['>', '&gt;'],
+  ['"', '&quot;'],
+  ["'", '&#39;'],
+]);
+
+const escapeText = (text: string): string =>
+  text.replaceAll(/[&<>"']/g, (character) => escapedCharacters.get(character) ?? character);
+
+/**
+ * A message as Svelte draws one in plain code: whatever a JavaScript caller passes is read as text,
+ * and `null` or `undefined` as nothing.
+ */
+const messageText = (message: unknown): string => [message].join('');
+
+/** The note's markup. A message is text, and a tone outside the three is drawn as `danger`. */
+function annotationMarkup(annotation: CodeBlockAnnotation, inRange: boolean): string {
+  const tone = toneOf(annotation);
+  const paths = glyphs[tone].map((data) => `<path d="${data}"></path>`).join('');
   // A `<small>` and not a `<span>`: the stylesheet that keeps Shiki's own span backgrounds and
   // colors off the code (and swaps token colors in dark mode) targets every span in the block.
-  const note = document.createElement('small');
-  note.className = `cinder-code-block__annotation ${annotationToneClass(tone)}`;
-  note.setAttribute('role', 'note');
-  const icon = document.createElementNS(svgNamespace, 'svg');
-  for (const [name, value] of Object.entries({
-    width: '14',
-    height: '14',
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '2',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  })) {
-    icon.setAttribute(name, value);
+  return (
+    `<small class="${classNames('cinder-code-block__annotation', annotationToneClass(tone), inRange && highlightedNoteClass)}" role="note">` +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+    `stroke-linejoin="round" aria-hidden="true">${paths}</svg>` +
+    `${escapeText(messageText(annotation.message))}</small>`
+  );
+}
+
+function toneOf(annotation: CodeBlockAnnotation): CodeBlockAnnotationTone {
+  const tone = annotation.tone ?? 'danger';
+  return Object.hasOwn(glyphs, tone) ? tone : 'danger';
+}
+
+/** A tag (with its quoted attribute values, which may hold `>`) or a comment. */
+const markupPattern = /<!--[\s\S]*?-->|<(\/?)([A-Za-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+
+const attributePattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+
+const voidElements = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'wbr']);
+
+/** One line element of highlighted HTML: its opening tag, and where its closing tag ends. */
+interface LineElement {
+  readonly start: number;
+  readonly openEnd: number;
+  end: number;
+}
+
+function hasClass(attributes: string, name: string): boolean {
+  for (const match of attributes.matchAll(attributePattern)) {
+    if (match[1]?.toLowerCase() !== 'class') continue;
+    return (match[2] ?? match[3] ?? match[4] ?? '').split(/\s+/).includes(name);
   }
-  for (const data of glyphs[tone]) {
-    const path = document.createElementNS(svgNamespace, 'path');
-    path.setAttribute('d', data);
-    icon.append(path);
+  return false;
+}
+
+/** The elements with the class `line` that are children of a `<code>` element, in order. */
+function findLines(html: string): LineElement[] {
+  const lines: LineElement[] = [];
+  const open: { name: string; line?: LineElement }[] = [];
+  for (const match of html.matchAll(markupPattern)) {
+    const [tag, slash, rawName, attributes = ''] = match;
+    if (rawName === undefined) continue;
+    const name = rawName.toLowerCase();
+    const end = match.index + tag.length;
+    if (slash === '/') {
+      const position = open.findLastIndex((element) => element.name === name);
+      if (position === -1) continue;
+      // Only its own closing tag ends a line: one a parent's tag closes is left unended.
+      const closed = open.splice(position)[0];
+      if (closed?.line) closed.line.end = end;
+      continue;
+    }
+    if (voidElements.has(name) || attributes.trimEnd().endsWith('/')) continue;
+    const line =
+      open.at(-1)?.name === 'code' && hasClass(attributes, 'line')
+        ? { start: match.index, openEnd: end, end: -1 }
+        : undefined;
+    if (line) lines.push(line);
+    open.push(line ? { name, line } : { name });
   }
-  note.append(icon, annotation.message);
-  return note;
+  return lines;
+}
+
+/** `tag` with `classes` added to its class attribute. */
+function addClasses(tag: string, classes: readonly string[]): string {
+  return tag.replace(
+    /(\sclass\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i,
+    (_match, lead: string, double?: string, single?: string, bare?: string) =>
+      `${lead}"${[double ?? single ?? bare ?? '', ...classes].join(' ')}"`,
+  );
+}
+
+/** How many lines `code` has: the newline that ends it starts no further line. */
+export function countLines(code: string): number {
+  return (code.endsWith('\n') ? code.slice(0, -1) : code).split('\n').length;
 }
 
 /**
- * An attachment that prepares the lines of highlighted code and draws `annotations` under theirs.
- *
- * `onLines` is told whether the highlighter drew line elements at all. A highlighter that does
- * not, such as one that returns a single `<code>` element, cannot be numbered, and the block
- * falls back to its plain rendering, which can.
+ * The one-based line numbers `ranges` names in code of `lineCount` lines. A number or a
+ * `[start, end]` pair (inclusive) that is backwards, outside the code or not whole is left out and
+ * reported to `ignore`.
  */
-export function decorateHighlightedLines(
-  annotations: readonly CodeBlockAnnotation[] | undefined,
-  onLines: (found: boolean) => void,
-): Attachment<HTMLElement> {
-  return (container) => {
-    const lines = [...container.querySelectorAll<HTMLElement>('pre code > .line, code > .line')];
-    onLines(lines.length > 0);
-    const marked: [HTMLElement, string][] = [];
-    const inserted: HTMLElement[] = [];
-    for (const line of lines) line.classList.add('cinder-code-block__line');
-    for (const annotation of annotations ?? []) {
-      const line = lines[Math.trunc(annotation.line) - 1];
-      if (!line) continue;
-      const toneClass = lineToneClass(annotation.tone ?? 'danger');
-      line.classList.add(toneClass);
-      marked.push([line, toneClass]);
-      // Notes for one line keep the order they were given in.
-      let anchor: Element = line;
-      while (anchor.nextElementSibling?.classList.contains('cinder-code-block__annotation')) {
-        anchor = anchor.nextElementSibling;
-      }
-      const note = buildAnnotation(annotation);
-      anchor.after(note);
-      inserted.push(note);
+export function selectLines(
+  ranges: readonly (number | readonly [number, number])[],
+  lineCount: number,
+  ignore: (range: number | readonly [number, number]) => void,
+): Set<number> {
+  const selected = new Set<number>();
+  for (const range of ranges) {
+    // A JavaScript caller can hand over `null` or an object, which is ignored like any bad range.
+    const [start = Number.NaN, end = Number.NaN] = Array.isArray(range) ? range : [range, range];
+    const valid =
+      Number.isInteger(start) &&
+      Number.isInteger(end) &&
+      start >= 1 &&
+      start <= end &&
+      end <= lineCount;
+    if (!valid) {
+      ignore(range);
+      continue;
     }
-    return () => {
-      for (const note of inserted) note.remove();
-      for (const [line, toneClass] of marked) line.classList.remove(toneClass);
-      for (const line of lines) line.classList.remove('cinder-code-block__line');
-    };
+    for (let line = start; line <= end; line += 1) selected.add(line);
+  }
+  return selected;
+}
+
+/** A last segment this long or shorter is never shortened inside itself. */
+const WHOLE_SEGMENT = 16;
+
+/** How much of the end of a longer last segment stays visible: its extension and a little more. */
+const SEGMENT_END = 10;
+
+/**
+ * Cuts a filename for shortening in the middle: the `directory` gives way first, then the `stem`
+ * (the start of a long last segment), and the `end` is always shown. The parts joined are exactly
+ * `filename`.
+ */
+export function splitFilename(filename: string): { directory: string; stem: string; end: string } {
+  // The last separator with something after it, so a trailing slash stays with its segment.
+  const separator = /[\\/](?=[^\\/]+[\\/]?$)/.exec(filename)?.index ?? -1;
+  // Too short a directory to hold an ellipsis stays with the segment.
+  const directory = separator > 3 ? filename.slice(0, separator) : '';
+  // By code point, so a pair of surrogates is never cut apart.
+  const rest = Array.from(filename.slice(directory.length));
+  const kept = rest.length <= WHOLE_SEGMENT ? rest.length : SEGMENT_END;
+  return {
+    directory,
+    stem: rest.slice(0, rest.length - kept).join(''),
+    end: rest.slice(rest.length - kept).join(''),
   };
+}
+
+/**
+ * Highlighted `html` with its lines marked as CodeBlock lines and each of `annotations` written after
+ * its line, or `null` when the highlighter drew no line elements (one `<code>` element, say), which
+ * leaves nothing to number.
+ *
+ * Shiki draws an empty line after a trailing newline. `code` says it has one, and that line stays
+ * unmarked, so highlighted code numbers the same lines plain code does.
+ */
+export function markCodeLines(
+  html: string,
+  code: string,
+  annotations: readonly CodeBlockAnnotation[] | undefined,
+  highlightedLines?: ReadonlySet<number>,
+): string | null {
+  const lines = findLines(html);
+  // A line with no closing tag of its own is markup too broken to write notes into.
+  if (lines.length === 0 || lines.some((line) => line.end === -1)) return null;
+  const last = lines.at(-1);
+  if (
+    code.endsWith('\n') &&
+    lines.length === code.split('\n').length &&
+    last !== undefined &&
+    // Empty of text: Shiki's plain languages end with an empty span inside the empty line.
+    html.slice(last.start, last.end).replaceAll(/<[^>]*>/g, '') === ''
+  ) {
+    lines.pop();
+  }
+
+  const notes = lines.map((): CodeBlockAnnotation[] => []);
+  for (const annotation of annotations ?? [])
+    notes[Math.trunc(annotation.line) - 1]?.push(annotation);
+
+  let marked = '';
+  let copied = 0;
+  for (const [index, line] of lines.entries()) {
+    const own = notes[index] ?? [];
+    const classes = new Set([
+      'cinder-code-block__line',
+      ...own.map((annotation) => lineToneClass(toneOf(annotation))),
+      ...(highlightedLines?.has(index + 1) ? [highlightedLineClass] : []),
+    ]);
+    marked += html.slice(copied, line.start);
+    marked += addClasses(html.slice(line.start, line.openEnd), [...classes]);
+    marked += html.slice(line.openEnd, line.end);
+    const inRange = highlightedLines?.has(index + 1) === true && highlightedLines.has(index + 2);
+    marked += own.map((annotation) => annotationMarkup(annotation, inRange)).join('');
+    copied = line.end;
+  }
+  return marked + html.slice(copied);
+}
+
+/**
+ * The background and text color a highlighter painted its `<pre>` with, as CSS values: Shiki writes
+ * one pair inline, or a light and a dark pair as custom properties. `null` when it painted neither.
+ */
+export function readThemeColors(html: string): { background: string; text: string } | null {
+  const attributes = /<pre\b((?:"[^"]*"|'[^']*'|[^'">])*)>/i.exec(html)?.[1] ?? '';
+  const style = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attributes);
+  const declarations = new Map(
+    (style?.[1] ?? style?.[2] ?? '').split(';').map((declaration) => {
+      const colon = declaration.indexOf(':');
+      return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()] as const;
+    }),
+  );
+  const pair = (light: string, dark: string): string | undefined => {
+    const first = declarations.get(light);
+    const second = declarations.get(dark);
+    return first && second ? `light-dark(${first}, ${second})` : undefined;
+  };
+  const background =
+    pair('--shiki-light-bg', '--shiki-dark-bg') || declarations.get('background-color');
+  const text = pair('--shiki-light', '--shiki-dark') || declarations.get('color');
+  return background && text ? { background, text } : null;
 }

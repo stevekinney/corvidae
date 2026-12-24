@@ -74,6 +74,11 @@ describe('StackedListItem badge (R10-01)', () => {
     expect(badge).toMatch(/white-space:\s*nowrap;/);
     // Several marks side by side (a run's states) are spaced by the slot, not by the page.
     expect(badge).toMatch(/gap:\s*var\(--cinder-space-1\);/);
+    // The mark's line is the title's, so a status word there never makes line one taller.
+    const lineHeight = /line-height:\s*[^;]+;/;
+    expect(lineHeight.exec(badge)?.[0]).toBe(
+      lineHeight.exec(ruleBody('.cinder-stacked-list-item__title'))?.[0],
+    );
     // ... and where they do not fit beside the title they drop whole to a line under it; a single
     // badge keeps the nowrap row above.
     const several = ruleBody(

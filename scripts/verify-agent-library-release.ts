@@ -42,6 +42,7 @@ const library = z
     'backchannel',
     'backchannel-mcp',
     'backchannel-svelte',
+    'billing',
     'bungalow',
     'bureau-sdk',
     'chatgpt-sign-in',
@@ -62,6 +63,7 @@ const library = z
     'storage-d1',
     'storage-postgres',
     'velveteen',
+    'web-push',
     'workerd-testing',
   ])
   .parse(positionals[0]);
@@ -1830,6 +1832,113 @@ try {
     await $`node ${join(consumer, 'node_modules/typescript/bin/tsc')} -p tsconfig.json`.cwd(
       consumer,
     );
+  } else if (library === 'web-push') {
+    // The installed command prints a key pair, and the installed sender signs and encrypts with it,
+    // on Node and on Bun, without the network.
+    const keys = await $`${join(consumer, 'node_modules/.bin/generate-vapid-keys')}`.text();
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { createECDH, randomBytes } from 'node:crypto';
+      import { sendWebPush } from '@lostgradient/web-push';
+
+      // The keys arrive on standard input, so no file holds the private one.
+      let input = '';
+      for await (const chunk of process.stdin) input += chunk;
+      let length = 0;
+      const result = await sendWebPush(
+        {
+          endpoint: 'https://push.example.net/release-smoke',
+          keys: {
+            p256dh: createECDH('prime256v1').generateKeys('base64url'),
+            auth: randomBytes(16).toString('base64url'),
+          },
+        },
+        'release smoke',
+        {
+          vapid: { ...JSON.parse(input), subject: 'mailto:release@example.com' },
+          fetch: async (url, init) => {
+            length = init.body.length;
+            return new Response(null, { status: 201 });
+          },
+        },
+      );
+      strictEqual(result.outcome, 'delivered');
+      strictEqual(length, 86 + 'release smoke'.length + 17);
+    `,
+    );
+    await $`node ${verificationFile} < ${Buffer.from(keys)}`.cwd(consumer);
+    await $`bun ${verificationFile} < ${Buffer.from(keys)}`.cwd(consumer);
+    // The sender runs on Web Crypto alone, so the root entry bundles for a Worker.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(packageName)};`);
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
+  } else if (library === 'billing') {
+    // The installed command loads a catalog and refuses to run without a key, on Node and on Bun,
+    // and the installed stand-in answers the installed SDK.
+    const source = `
+      import { defineCatalog, monthly } from '@lostgradient/billing/catalog';
+      export default defineCatalog({
+        application: 'smoke',
+        currency: 'usd',
+        features: [],
+        products: {
+          pro: { name: 'Pro', taxCode: 'txcd_10103001', features: [], prices: { monthly: monthly(1) } },
+        },
+      });
+    `;
+    await Bun.write(join(consumer, 'catalog.mjs'), source);
+    await Bun.write(join(consumer, 'catalog.ts'), source);
+    const command = join(consumer, 'node_modules/.bin/billing');
+    for (const [runtime, file] of [
+      ['node', 'catalog.mjs'],
+      ['bun', 'catalog.ts'],
+    ] as const) {
+      const refused = await $`${runtime} ${command} push --catalog ${file}`
+        .cwd(consumer)
+        .env({ ...rootScriptEnvironment(), STRIPE_SECRET_KEY: '' })
+        .quiet()
+        .nothrow();
+      if (
+        refused.exitCode !== 1 ||
+        !refused.stderr.toString().includes('STRIPE_SECRET_KEY is not set')
+      ) {
+        throw new Error(`billing on ${runtime}: ${refused.stderr.toString()}`);
+      }
+    }
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { Stripe } from 'stripe';
+      import { createStripeStandIn } from '@lostgradient/billing/testing';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const stripe = new Stripe('sk_test_release_smoke', {
+        httpClient: Stripe.createFetchHttpClient(createStripeStandIn().fetch),
+      });
+      const product = await stripe.products.create({ name: 'Pro' });
+      strictEqual((await stripe.products.retrieve(product.id)).name, 'Pro');
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    // A pricing page imports the catalog entry alone, so it bundles without the SDK.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(browserEntry, `export * from '@lostgradient/billing/catalog';`);
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    const bundled = browser.success ? await browser.outputs[0]!.text() : undefined;
+    if (bundled === undefined || bundled.includes('api.stripe.com')) {
+      throw new Error('The catalog entry does not bundle for a browser without the SDK');
+    }
   } else if (library === 'cryptography') {
     // The installed package seals a value and opens it under the exported, re-imported key, and its
     // synchronous hash finds `node:crypto`, on Node and on Bun.
@@ -1937,7 +2046,9 @@ try {
     library === 'operative' ||
     library === 'operative-anthropic' ||
     library === 'operative-openai' ||
-    library === 'operative-openrouter'
+    library === 'operative-openrouter' ||
+    library === 'web-push' ||
+    library === 'billing'
   ) {
     await typeCheckEntryPoints(consumer, packageName);
   }

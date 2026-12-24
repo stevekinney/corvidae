@@ -31,7 +31,7 @@ export type MissedRuns = {
   readonly title: string;
   /** The agent the schedule runs, or `null` when it names none. */
   readonly agentName: string | null;
-  /** The schedule's cadence in its own zone and the viewer's: "every day at 3:00 AM (9:00 AM UTC)". */
+  /** The schedule's cadence in its own zone and the viewer's: "Every day at 3:00 AM (9:00 AM UTC)". */
   readonly cadence: string;
   /** How many runs it missed. */
   readonly count: number;
@@ -44,10 +44,6 @@ export type MissedRuns = {
   /** The schedule's page. */
   readonly schedulePath: string;
 };
-
-function lowerFirst(text: string): string {
-  return `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-}
 
 /** A schedule's cadence as `cadenceText` reads it, from the Bureau's view of the schedule. */
 function cadenceOf(schedule: BureauSchedule): ScheduleCadence {
@@ -78,7 +74,7 @@ export function missedRunsOf(
     scheduleId: schedule.id,
     title: schedule.description ?? TASK_COPY.list.missed.untitled,
     agentName: schedule.agentName,
-    cadence: lowerFirst(cadenceText(cadenceOf(schedule), now).full),
+    cadence: cadenceText(cadenceOf(schedule), now).full,
     count: open.reduce((total, row) => total + row.count, 0),
     since: oldest.occurrence,
     loggedAt: Math.max(...open.map((row) => row.recordedAt)),
@@ -167,7 +163,7 @@ export function occurrenceWords(at: number, zone: string): string {
 
 /**
  * The facts of the missed row's second line: "Schedule", "Assistant", and, where the row has room,
- * "every day at 3:00 AM (9:00 AM UTC)". The status column says how many runs were missed and the
+ * "Every day at 3:00 AM (9:00 AM UTC)". The status column says how many runs were missed and the
  * time says since when, so the line repeats neither. The schedule's own zone stays in the cadence.
  */
 export function missedFacts(

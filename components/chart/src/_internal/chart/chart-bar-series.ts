@@ -7,6 +7,7 @@ import type {
   BarChartSeries,
   ChartAxisConfiguration,
 } from '../../components/chart.types.ts';
+import { hasAxisRange } from './chart-axis-range.ts';
 import { HORIZONTAL_CATEGORY_LABEL_GAP } from './chart-layout.ts';
 import {
   chartPaletteColor,
@@ -56,6 +57,7 @@ export function renderBarSeries(options: BarRenderingOptions) {
     const rowValues: BarChartModel['tableRows'][number]['values'] = [];
     // The outermost visible segment on each side of the baseline, the only one with a rounded end.
     const outermost: { positive?: BarChartPlacedBar; negative?: BarChartPlacedBar } = {};
+    const categoryBars: BarChartPlacedBar[] = [];
     visibleSeries.forEach((item) => {
       const value = ownEntry(datum, item.valueKey);
       if (typeof value !== 'number') return;
@@ -66,6 +68,13 @@ export function renderBarSeries(options: BarRenderingOptions) {
         if (options.mode === 'stacked') outermost[side] = bar;
         else bar.roundedEnd = roundedEndOf(side, orientation);
       }
+      categoryBars.push(bar);
+    });
+    if (outermost.positive) outermost.positive.roundedEnd = roundedEndOf('positive', orientation);
+    if (outermost.negative) outermost.negative.roundedEnd = roundedEndOf('negative', orientation);
+    for (const bar of categoryBars) {
+      // A bar wholly outside a limited axis is not drawn or focusable, and keeps its table row.
+      if (hasAxisRange(options.valueAxis) && !clipBarToPlot(bar, options)) continue;
       bars.push(bar);
       targets.push({
         ...bar,
@@ -73,9 +82,7 @@ export function renderBarSeries(options: BarRenderingOptions) {
         y: bar.y + bar.height / 2,
         xLabel: bar.categoryLabel,
       });
-    });
-    if (outermost.positive) outermost.positive.roundedEnd = roundedEndOf('positive', orientation);
-    if (outermost.negative) outermost.negative.roundedEnd = roundedEndOf('negative', orientation);
+    }
     if (rowValues.length > 0) {
       tableRows.push({
         categoryKey: category.key,
@@ -86,6 +93,32 @@ export function renderBarSeries(options: BarRenderingOptions) {
   }
   targets.sort((a, b) => (orientation === 'vertical' ? a.x - b.x : a.y - b.y));
   return { categoryTicks, bars, targets, tableRows };
+}
+
+/**
+ * Cuts a bar to the plot, and says whether any of it is left. A bar's rounded end is a CSS
+ * `clip-path`, which would replace an SVG one, so the bar itself is shortened; a cut end is square.
+ */
+function clipBarToPlot(bar: BarChartPlacedBar, options: BarRenderingOptions): boolean {
+  const vertical = options.orientation === 'vertical';
+  const limit = vertical ? options.geometry.plotHeight : options.geometry.plotWidth;
+  const start = vertical ? bar.y : bar.x;
+  const end = start + (vertical ? bar.height : bar.width);
+  const low = Math.min(Math.max(start, 0), limit);
+  const high = Math.min(Math.max(end, 0), limit);
+  // A zero value has no length to lose; it stays while its baseline is on the plot.
+  if (!(high > low)) return end === start && start >= 0 && start <= limit;
+  const cutLow = low > start;
+  const cutHigh = high < end;
+  if (
+    (cutLow && (bar.roundedEnd === 'top' || bar.roundedEnd === 'left')) ||
+    (cutHigh && (bar.roundedEnd === 'bottom' || bar.roundedEnd === 'right'))
+  ) {
+    delete bar.roundedEnd;
+  }
+  if (vertical) Object.assign(bar, { y: low, height: high - low });
+  else Object.assign(bar, { x: low, width: high - low });
+  return true;
 }
 
 /** A bar's end away from the baseline: up or right for a positive value, down or left below it. */

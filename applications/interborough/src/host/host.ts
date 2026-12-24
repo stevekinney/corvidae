@@ -1473,6 +1473,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         (await held.bureau?.contributorsOf(runId)) ?? { known: false },
       contributorsOfContext: async (runId) =>
         (await held.bureau?.contributorsOfContext(runId)) ?? { known: false },
+      recordRunRefusal: (runId, refusal) => held.bureau?.recordRunRefusal(runId, refusal),
       plan: () => chatgptPlan,
     });
     const chatgptPlan: ChatgptPlan = createChatgptPlan({
@@ -2533,6 +2534,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     bureauHandler = createBureauHandler(bureau, {
       workspace,
       hiddenModels: connectionGate.hiddenModels,
+      readsRunRefusals: connectionGate.readsRunRefusals,
       ...contributedOperations(connectionGate.operations(), options.reviewedOperations),
       // The local caller, unless the request carries a credential. With an A2A key configured
       // (COR-1904), a credential is checked against it, and A2A's JSON-RPC routes require one.

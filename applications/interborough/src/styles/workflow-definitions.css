@@ -155,13 +155,6 @@
   gap: var(--cinder-space-4);
 }
 
-/* A workflow with no title is its identifier alone, bold and monospaced. */
-.ib-workflow-row__id {
-  font-family: var(--cinder-font-mono);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
 /* The identifier beside a title is secondary: smaller, muted and not bold. */
 .ib-workflow-row__slug {
   font-family: var(--cinder-font-mono);
@@ -172,11 +165,6 @@
 
 /* Line two is a run of facts told apart by commas, which wraps between them; each fact (the run
    in progress included) is one unit that never breaks inside. */
-.ib-workflow-line__part {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* The code name under an internal workflow's name: small, monospaced, and not a link. */
 .ib-workflows__code-name {
   display: block;
@@ -300,20 +288,6 @@
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
   overflow-wrap: anywhere;
-}
-
-/* The parts of a header line are inline, not flex items: a flex item drops the space that ends "Last run ". */
-.ib-workflow__line .ib-workflow-line__part {
-  display: inline;
-}
-
-/* A line of whole clauses puts each fact on a short line of its own, each starting with a capital. */
-.ib-workflow__line[data-stacked] .ib-workflow-line__part {
-  display: block;
-}
-
-.ib-workflow__line[data-stacked] .ib-workflow-line__part::first-letter {
-  text-transform: uppercase;
 }
 
 .ib-workflow__line code {

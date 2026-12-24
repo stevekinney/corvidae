@@ -230,7 +230,7 @@ async function expectCompactMissedRuns(
   await expect(lineTwo).toBeVisible();
   await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule\s+Assistant\s*$/);
   await expect(row.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
-  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('since Oct 30');
+  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('Since Oct 30');
   await expect(show).toBeVisible();
   await expect(show).toBeEnabled();
   expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
@@ -520,7 +520,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       await openRuns(page, 1280);
       await expect(
         page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-      ).toHaveText(/^\s*Schedule\s+Assistant\s+every day at .+\s*$/);
+      ).toHaveText(/^\s*Schedule\s+Assistant\s+Every day at .+\s*$/);
       // This ordinary ready frame owns the paired light and dark desktop captures. The dedicated
       // dark case below remains an accessibility and legibility check only.
       await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
@@ -854,9 +854,9 @@ for (const width of WIDTHS) {
       const lineTwo = scheduled.locator('.cinder-stacked-list-item__line-two');
       await expect(lineTwo).toContainText('Schedule');
       await expect(lineTwo).toContainText('Order refund can’t load');
-      await expect(lineTwo).toContainText('no provider is connected');
+      await expect(lineTwo).toContainText('No provider is connected');
       await expect(lineTwo).toContainText('Tool runner');
-      await expect(lineTwo).toContainText('due today at 11:00\u00a0AM');
+      await expect(lineTwo).toContainText('Due today at 11:00\u00a0AM');
       await captureForDesignReview(page, { route: '/runs', state: 'row states', source: SOURCE });
     });
   }

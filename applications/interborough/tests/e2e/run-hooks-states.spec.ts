@@ -184,7 +184,7 @@ for (const width of WIDTHS) {
       await expect(hooks(page).nth(2).locator('time')).toHaveCount(0);
       // Line two: who, the id in monospace, the priority and the replay words.
       await expect(hooks(page).nth(2)).toContainText(
-        'Interborough onRunStart#1 priority 1000 no side effects',
+        'Interborough onRunStart#1 Priority 1000 No side effects',
       );
       await expect(
         hooks(page).nth(0).locator('code', { hasText: 'acme-audit:redact-secrets' }),
