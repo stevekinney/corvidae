@@ -1556,6 +1556,8 @@
         "src/utilities/shortcut-keys.ts",
         "src/utilities/sortable-controller.svelte.ts",
         "src/utilities/sortable-controller.types.ts",
+        "src/utilities/split-price.test.ts",
+        "src/utilities/split-price.ts",
         "src/utilities/status-glyph.ts",
         "src/utilities/stringify.test.ts",
         "src/utilities/stringify.ts",
@@ -2063,7 +2065,7 @@
       "kind": "family",
       "layer": 4,
       "components": ["pricing-card"],
-      "dependencies": ["badge", "button", "foundation"],
+      "dependencies": ["badge", "button", "card", "foundation"],
       "modules": []
     },
     "pricing-comparison": {

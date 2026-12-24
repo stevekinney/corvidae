@@ -146,6 +146,7 @@
         price="$99 / month"
         features={['Everything in Pro', 'Audit log']}
         callToActionLabel="Current plan"
+        onPlanSelect={() => {}}
         selected
       />
     </Grid>
