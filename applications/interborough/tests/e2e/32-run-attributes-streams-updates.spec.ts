@@ -154,7 +154,7 @@ test('operator reads a run’s update history, then sends an update that outlast
     await expect(timeline.getByText('Loading the timeline')).toBeVisible();
     const trigger = await openSendUpdate(page.locator('[data-section="change"]'));
     await trigger.press('Enter');
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger.locator('..')).toHaveJSProperty('open', false);
   } finally {
     releaseTimeline();
   }

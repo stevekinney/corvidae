@@ -181,7 +181,7 @@
     />
   </section>
 
-  <Collapsible trigger="Review controls" idBase="review-controls">
+  <Collapsible lazy trigger="Review controls" idBase="review-controls">
     <section class="review" aria-labelledby="review-heading">
       <h2 id="review-heading">Review controls</h2>
       <p>

@@ -29,6 +29,7 @@ export type {
   TableProps,
   TableSectionContext,
   TableSort,
+  TableSortLink,
   TableVerticalAlign,
 } from './table.types.ts';
 export { Table };

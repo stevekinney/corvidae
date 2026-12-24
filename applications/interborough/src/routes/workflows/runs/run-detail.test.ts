@@ -8,6 +8,11 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import {
+  findDisclosure,
+  getDisclosure,
+  isDisclosureOpen,
+} from '../../../lib/disclosure.test-support.ts';
 
 import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
 import { TASK_COPY } from '~/src/application/copy/tasks.ts';
@@ -510,7 +515,7 @@ describe('How it ran', () => {
       tasks: [taskFixture({ id: 'run-1', status: 'completed' })],
       scopes: BUREAU_ONLY,
     });
-    const trigger = await done.findByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
+    const trigger = await findDisclosure(done.container, RUN_DETAIL_COPY.howItRan.heading);
     expect(done.queryByRole('heading', { level: 3, name: 'Activity' })).toBeNull();
 
     await fireEvent.click(trigger);
@@ -542,7 +547,7 @@ describe('the page', () => {
     expect(header(view.container)?.textContent).toContain('Done');
     expect(view.queryAllByRole('tab').length).toBe(0);
     // A finished run's how it ran is folded up; a person opens it for the activity.
-    expect(view.getByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading })).not.toBeNull();
+    expect(getDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading)).not.toBeNull();
     expect(view.queryByRole('heading', { level: 3, name: 'Activity' })).toBeNull();
     for (const name of ['Input and output', 'Run details']) {
       expect(view.getByRole('heading', { level: 2, name })).not.toBeNull();
@@ -664,8 +669,8 @@ describe('a goal’s attempt', () => {
     await view.findByRole('heading', { level: 1, name: 'Goal goal-1' });
     expect(header(view.container)?.textContent).toContain(WORD[state]);
     // The note is under How it ran, which a finished attempt's page gives closed (row 54a).
-    const howItRan = view.getByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
-    if (howItRan.getAttribute('aria-expanded') !== 'true') await fireEvent.click(howItRan);
+    const howItRan = getDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
+    if (!isDisclosureOpen(howItRan)) await fireEvent.click(howItRan);
     expect(await view.findByText(TASK_COPY.goalAttemptNoteBureauOnly)).not.toBeNull();
   });
 

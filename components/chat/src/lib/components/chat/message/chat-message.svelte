@@ -1268,6 +1268,7 @@
            dot (COR-2438). -->
       {#if systemRow}
         <Collapsible
+          lazy
           class="chat-message-system"
           triggerClass="chat-message-system-toggle"
           variant="flat"

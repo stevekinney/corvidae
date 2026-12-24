@@ -11,6 +11,7 @@
   import type { TabProps } from './tab.types.ts';
   import { untrack } from 'svelte';
 
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import { rovingTabIndex } from '@lostgradient/foundation/_internal/collection.ts';
   import { getTabsContext } from '../tabs/tabs-context.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -20,6 +21,7 @@
   let {
     value,
     id,
+    href,
     controls,
     label,
     disabled = false,
@@ -68,7 +70,25 @@
   const isActive = $derived(tabs.isActive(value));
   const isFocusable = $derived(tabs.isFocusable(value));
 
-  let buttonElement: HTMLButtonElement | undefined = $state();
+  let buttonElement: HTMLAnchorElement | undefined = $state();
+
+  // Without script every enabled tab is a link reachable with Tab; the roving tab stop starts once
+  // the arrow keys that replace it can run.
+  let attached = $state(false);
+  $effect(() => {
+    attached = true;
+  });
+  const tabIndex = $derived(attached ? rovingTabIndex(isFocusable) : isFocusable ? 0 : undefined);
+
+  $effect(() => {
+    if (tabs.links && !href) {
+      devWarn(`[cinder Tab] Tabs has \`links\`, so the "${value}" tab needs an \`href\`.`);
+    } else if (!tabs.links && href) {
+      devWarn(
+        `[cinder Tab] the "${value}" tab has an \`href\`, which needs \`links\` on its Tabs.`,
+      );
+    }
+  });
 
   // Capture the registry key once. `Tab.value` is treated as immutable after
   // mount (see module-level note above); reading it via `untrack` here makes
@@ -155,30 +175,17 @@
     });
   });
 
-  function handleClick(): void {
+  function handleClick(event: MouseEvent): void {
+    // A modified or middle click opens the link elsewhere.
+    if (event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
     if (disabled) return;
     tabs.select(value);
   }
 </script>
 
-<button
-  {...rest}
-  bind:this={buttonElement}
-  type="button"
-  role="tab"
-  id={tabId}
-  class={classNames('cinder-tab', className)}
-  data-cinder-value={value}
-  data-cinder-active={isActive ? '' : undefined}
-  data-cinder-disabled={disabled || undefined}
-  data-variant={tabs.orientation}
-  aria-selected={isActive}
-  aria-controls={panelId}
-  tabindex={rovingTabIndex(isFocusable)}
-  {disabled}
-  onclick={handleClick}
-  onkeydown={tabs.handleKeydown}
->
+{#snippet content()}
   {@render children()}
   {#if countValue !== undefined}
     <!-- Not aria-hidden: the pill is part of the tab's name ("Workers 1 needs attention"). -->
@@ -197,4 +204,45 @@
       {@render trailing()}
     </span>
   {/if}
-</button>
+{/snippet}
+
+{#if tabs.links}
+  <li class="cinder-tab-list__item">
+    <a
+      {...rest}
+      bind:this={buttonElement}
+      href={disabled ? undefined : href}
+      id={tabId}
+      class={classNames('cinder-tab', className)}
+      data-cinder-value={value}
+      data-cinder-active={isActive ? '' : undefined}
+      data-cinder-disabled={disabled || undefined}
+      aria-disabled={disabled ? 'true' : undefined}
+      data-variant={tabs.orientation}
+      aria-current={isActive ? 'page' : undefined}
+    >
+      {@render content()}
+    </a>
+  </li>
+{:else}
+  <a
+    {...rest}
+    bind:this={buttonElement}
+    href={disabled ? undefined : `#${panelId}`}
+    role="tab"
+    id={tabId}
+    class={classNames('cinder-tab', className)}
+    data-cinder-value={value}
+    data-cinder-active={isActive ? '' : undefined}
+    data-cinder-disabled={disabled || undefined}
+    data-variant={tabs.orientation}
+    aria-selected={isActive}
+    aria-controls={panelId}
+    aria-disabled={disabled ? 'true' : undefined}
+    tabindex={tabIndex}
+    onclickcapture={handleClick}
+    onkeydown={tabs.handleKeydown}
+  >
+    {@render content()}
+  </a>
+{/if}

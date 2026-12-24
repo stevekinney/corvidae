@@ -591,7 +591,7 @@ describe('behavior', () => {
     });
 
     await fireEvent.click(
-      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+      Array.from(container.querySelectorAll('summary')).find((button) =>
         button.textContent?.includes('Text log'),
       )!,
     );
@@ -600,7 +600,7 @@ describe('behavior', () => {
     ).toContain('plain execution log');
 
     await fireEvent.click(
-      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+      Array.from(container.querySelectorAll('summary')).find((button) =>
         button.textContent?.includes('Payload'),
       )!,
     );
@@ -663,7 +663,7 @@ describe('behavior', () => {
     render(RunStepTimeline, { steps: [repeatedSteps[0]!] });
 
     const triggers = Array.from(
-      document.body.querySelectorAll<HTMLButtonElement>('.cinder-collapsible__trigger'),
+      document.body.querySelectorAll<HTMLElement>('.cinder-collapsible__trigger'),
     );
     expect(triggers).toHaveLength(3);
     expect(new Set(triggers.map((trigger) => trigger.id)).size).toBe(triggers.length);
@@ -1172,8 +1172,10 @@ describe('selection', () => {
 
     await fireEvent.click(getByRole('link', { name: 'Open logs' }));
     await fireEvent.keyDown(getByRole('link', { name: 'Open logs' }), { key: 'Enter' });
-    await fireEvent.click(getByRole('button', { name: 'Output' }));
-    await fireEvent.keyDown(getByRole('button', { name: 'Output' }), { key: 'Enter' });
+    const output = requiredInstance(container.querySelector('summary'), HTMLElement);
+    expect(output.textContent?.trim()).toBe('Output');
+    await fireEvent.click(output);
+    await fireEvent.keyDown(output, { key: 'Enter' });
 
     expect(selectedStepIds).toEqual([]);
     await fireEvent.click(requiredInstance(stepRowByPath(container, 'inspect'), HTMLElement));
@@ -1519,20 +1521,16 @@ describe('branch groups', () => {
     const { container } = render(RunStepTimeline, {
       steps: [threeLaneGroup] as RunStepTimelineEntry[],
     });
-    const trigger = container.querySelector(
-      '.cinder-run-step-timeline__item--branch [aria-expanded]',
-    );
-    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    const trigger = container.querySelector('.cinder-run-step-timeline__item--branch summary');
+    expect(trigger?.closest('details')?.open).toBe(false);
   });
 
   test('stays expanded below the threshold', () => {
     const { container } = render(RunStepTimeline, {
       steps: [branchGroup] as RunStepTimelineEntry[],
     });
-    const trigger = container.querySelector(
-      '.cinder-run-step-timeline__item--branch [aria-expanded]',
-    );
-    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+    const trigger = container.querySelector('.cinder-run-step-timeline__item--branch summary');
+    expect(trigger?.closest('details')?.open).toBe(true);
   });
 
   test('stays expanded past the threshold when a lane has an active step', () => {
@@ -1553,10 +1551,8 @@ describe('branch groups', () => {
     const { container } = render(RunStepTimeline, {
       steps: [activeWideGroup] as RunStepTimelineEntry[],
     });
-    const trigger = container.querySelector(
-      '.cinder-run-step-timeline__item--branch [aria-expanded]',
-    );
-    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+    const trigger = container.querySelector('.cinder-run-step-timeline__item--branch summary');
+    expect(trigger?.closest('details')?.open).toBe(true);
   });
 
   test('respects an explicit collapsed=true even with an active lane step', () => {
@@ -1573,10 +1569,8 @@ describe('branch groups', () => {
     const { container } = render(RunStepTimeline, {
       steps: [collapsedActive] as RunStepTimelineEntry[],
     });
-    const trigger = container.querySelector(
-      '.cinder-run-step-timeline__item--branch [aria-expanded]',
-    );
-    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    const trigger = container.querySelector('.cinder-run-step-timeline__item--branch summary');
+    expect(trigger?.closest('details')?.open).toBe(false);
   });
 
   test('keeps an auto-opened branch open after its active lane step becomes terminal', async () => {
@@ -1600,8 +1594,8 @@ describe('branch groups', () => {
     const { container, rerender } = render(RunStepTimeline, {
       steps: [runningGroup] as RunStepTimelineEntry[],
     });
-    const selector = '.cinder-run-step-timeline__item--branch [aria-expanded]';
-    expect(container.querySelector(selector)?.getAttribute('aria-expanded')).toBe('true');
+    const selector = '.cinder-run-step-timeline__item--branch summary';
+    expect(container.querySelector(selector)?.closest('details')?.open).toBe(true);
 
     // Lane B's step finishes — no more current work anywhere in the group.
     const settledGroup: RunStepBranchGroup = {
@@ -1614,7 +1608,7 @@ describe('branch groups', () => {
     };
     await rerender({ steps: [settledGroup] as RunStepTimelineEntry[] });
 
-    expect(container.querySelector(selector)?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector(selector)?.closest('details')?.open).toBe(true);
   });
 
   test('keeps a user-opened collapsed branch open across an unrelated status change', async () => {
@@ -1635,21 +1629,20 @@ describe('branch groups', () => {
     const { container, rerender } = render(RunStepTimeline, {
       steps: [wideGroup] as RunStepTimelineEntry[],
     });
-    const trigger = container.querySelector<HTMLButtonElement>(
+    const trigger = container.querySelector<HTMLElement>(
       '.cinder-run-step-timeline__item--branch .cinder-collapsible__trigger',
     )!;
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.closest('details')?.open).toBe(false);
 
     await fireEvent.click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger.closest('details')?.open).toBe(true);
 
     // An unrelated re-render with structurally-equal group data.
     await rerender({ steps: [{ ...wideGroup }] as RunStepTimelineEntry[] });
     expect(
-      container
-        .querySelector('.cinder-run-step-timeline__item--branch [aria-expanded]')
-        ?.getAttribute('aria-expanded'),
-    ).toBe('true');
+      container.querySelector('.cinder-run-step-timeline__item--branch summary')?.closest('details')
+        ?.open,
+    ).toBe(true);
   });
 
   test('respects an explicit collapsed override regardless of threshold', () => {
@@ -1657,10 +1650,8 @@ describe('branch groups', () => {
     const { container } = render(RunStepTimeline, {
       steps: [collapsed] as RunStepTimelineEntry[],
     });
-    const trigger = container.querySelector(
-      '.cinder-run-step-timeline__item--branch [aria-expanded]',
-    );
-    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    const trigger = container.querySelector('.cinder-run-step-timeline__item--branch summary');
+    expect(trigger?.closest('details')?.open).toBe(false);
   });
 
   test('renders steps and branch groups together, preserving order', () => {

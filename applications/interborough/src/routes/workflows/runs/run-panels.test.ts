@@ -18,6 +18,7 @@ import {
   spyOn,
   test,
 } from 'bun:test';
+import { findDisclosure, isDisclosureOpen } from '../../../lib/disclosure.test-support.ts';
 
 import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
@@ -232,9 +233,9 @@ const responseTo = (id: number) =>
  * closed, so a person opens it and then chooses the tab to reach them.
  */
 async function openInspector(view: ReturnType<typeof openRun>): Promise<void> {
-  const trigger = await view.findByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
-  if (trigger.getAttribute('aria-expanded') !== 'true') await fireEvent.click(trigger);
-  await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
+  const trigger = await findDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
+  if (!isDisclosureOpen(trigger)) await fireEvent.click(trigger);
+  await waitFor(() => expect(isDisclosureOpen(trigger)).toBe(true));
   const tab = await view.findByRole('tab', { name: RUN_DETAIL_COPY.howItRan.tabs.inspector });
   if (tab.getAttribute('aria-selected') !== 'true') await fireEvent.click(tab);
   await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'));

@@ -1279,7 +1279,7 @@ describe('answering a Bureau question', () => {
     const disclosure = await findByTestId('review-said');
     expect(disclosure.textContent).toContain('said');
     expect(disclosure.textContent).toContain('I found two release branches');
-    const trigger = disclosure.querySelector('button');
+    const trigger = disclosure.querySelector('summary');
     if (!trigger) throw new Error('Missing context disclosure');
     await fireEvent.click(trigger);
     await waitFor(() => expect(disclosure.textContent).toContain(said));

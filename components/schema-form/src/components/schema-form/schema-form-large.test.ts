@@ -23,6 +23,14 @@ async function submit(container: HTMLElement): Promise<void> {
   await flush();
 }
 
+/** The summary of the group whose name matches: a `<summary>` has no role to query by. */
+function groupSummary(name: RegExp): HTMLElement {
+  const found = [...document.body.querySelectorAll('summary')].find((summary) =>
+    name.test(summary.textContent ?? ''),
+  );
+  return requiredInstance(found, HTMLElement);
+}
+
 /** Eighteen fields: required and optional ones interleaved, one record, one required group, one optional group. */
 const largeSchema = {
   type: 'object',
@@ -93,9 +101,9 @@ describe('SchemaForm large schemas', () => {
 
     const orderId = screen.getByLabelText(/Order ID/);
     const quantity = screen.getByRole('spinbutton', { name: /Quantity/ });
-    const billing = screen.getByRole('button', { name: /Billing/ });
+    const billing = groupSummary(/Billing/);
     const note = screen.getByLabelText(/Note/);
-    const shipping = screen.getByRole('button', { name: /Shipping/ });
+    const shipping = groupSummary(/Shipping/);
     expect(
       shipping.querySelector('.cinder-schema-form__group-label.cinder-group-label'),
     ).not.toBeNull();
@@ -114,13 +122,11 @@ describe('SchemaForm large schemas', () => {
   test('opens required groups, closes optional ones, and summarizes a closed group', async () => {
     await mountLarge();
 
-    expect(screen.getByRole('button', { name: /Billing/ }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(groupSummary(/Billing/).closest('details')?.open).toBe(true);
     expect(screen.getByLabelText(/Currency/)).toBeTruthy();
 
-    const shipping = screen.getByRole('button', { name: /Shipping/ });
-    expect(shipping.getAttribute('aria-expanded')).toBe('false');
+    const shipping = groupSummary(/Shipping/);
+    expect(shipping.closest('details')?.open).toBe(false);
     expect(screen.queryByLabelText(/Tracking Number/)).toBeNull();
     expect(shipping.textContent).toContain('Carrier, Tracking Number…, none set');
   });
@@ -128,13 +134,13 @@ describe('SchemaForm large schemas', () => {
   test('a closed group summarizes the values it holds', async () => {
     await mountLarge();
 
-    await fireEvent.click(screen.getByRole('button', { name: /Shipping/ }));
+    await fireEvent.click(groupSummary(/Shipping/));
     await fireEvent.input(screen.getByLabelText(/Carrier/), { target: { value: 'UPS' } });
     await fireEvent.click(screen.getByRole('checkbox', { name: /Expedited/ }));
-    await fireEvent.click(screen.getByRole('button', { name: /Shipping/ }));
+    await fireEvent.click(groupSummary(/Shipping/));
 
-    const shipping = screen.getByRole('button', { name: /Shipping/ });
-    expect(shipping.getAttribute('aria-expanded')).toBe('false');
+    const shipping = groupSummary(/Shipping/);
+    expect(shipping.closest('details')?.open).toBe(false);
     expect(shipping.textContent).toContain('UPS, Expedited');
   });
 
@@ -227,9 +233,7 @@ describe('SchemaForm large schemas', () => {
       requiredInstance(screen.getByRole('searchbox', { name: 'Find a field' }), HTMLInputElement)
         .value,
     ).toBe('');
-    expect(screen.getByRole('button', { name: /Shipping/ }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(groupSummary(/Shipping/).closest('details')?.open).toBe(true);
     // A blank required field is missing, not short.
     expect(screen.getByText('Carrier is required.')).toBeTruthy();
   });
@@ -457,7 +461,7 @@ describe('SchemaForm large schemas: review corrections', () => {
     await fireEvent.input(screen.getByRole('textbox', { name: /Aliases/ }), {
       target: { value: 'nickname' },
     });
-    await fireEvent.click(screen.getByRole('button', { name: /Extras/ }));
+    await fireEvent.click(groupSummary(/Extras/));
     expect(screen.queryByRole('textbox', { name: /Aliases/ })).toBeNull();
     await submit(container);
 

@@ -36,6 +36,7 @@ export type {
   HostRecord,
   PendingAttempt,
   PlanUse,
+  RenewalClaim,
   RevocationOutcome,
   Session,
   SignOutResult,

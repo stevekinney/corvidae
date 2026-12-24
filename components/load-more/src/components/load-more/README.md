@@ -52,6 +52,7 @@ A table that loads its next page as its end scrolls into view makes the request 
 | `errorMessage` | `string` | no | — | Replaces the whole failure message shown after `onLoadMore` rejects. By default it reads "Couldn’t load more {itemLabel}." followed by the count when `loadedCount` and `totalCount` are set. |
 | `failed` | `boolean` | no | `false` | Opens in the failed state: the footer says "Couldn’t load more {itemLabel}." with the count and offers the retry button, as if the last load had rejected. For a list whose own trigger (a table that loads as its end scrolls into view) made the request and it failed, so the footer can take over with the same retry any keyboard user can press. Pressing the button clears it, and a rejection sets it again. |
 | `hasMore` | `boolean` | no | — | Whether more items are available. Bindable. |
+| `href` | `string` | no | — | The next page's address. The button becomes a link to it, so a page without script can still reach it. A plain click then loads in place through `onLoadMore`; without `onLoadMore`, and on a modified or middle click, the browser follows the link. |
 | `itemLabel` | `string` | no | `"items"` | What the list holds, in the plural, for the failure message: "runs" gives "Couldn’t load more runs." |
 | `loadedCount` | `number` | no | — | How many items the list shows now. With `totalCount` the footer reads "Showing 10 of 19" next to its button, and keeps that count when a load fails. |
 | `loading` | `boolean` | no | — | Whether a load is in progress. Bindable. |
