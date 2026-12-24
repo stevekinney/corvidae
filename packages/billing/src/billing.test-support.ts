@@ -71,6 +71,28 @@ export interface ShopOptions {
   clock?: ReturnType<typeof createClock>;
   secretKey?: string;
   onError?: (error: BillingError) => void;
+  onPurchase?: Options['onPurchase'];
+}
+
+/** A store that notes what is asked of it. */
+export function countedStorage(storage: Storage) {
+  const calls: string[] = [];
+  const note = <Result>(name: string, result: Result): Result => {
+    calls.push(name);
+    return result;
+  };
+  const counted: Storage = {
+    capabilities: () => storage.capabilities(),
+    get: (key) => note('get', storage.get(key)),
+    put: (key, value) => note('put', storage.put(key, value)),
+    delete: (key) => note('delete', storage.delete(key)),
+    batch: (operations) => note('batch', storage.batch(operations)),
+    conditionalBatch: (conditions, operations) =>
+      note('conditionalBatch', storage.conditionalBatch!(conditions, operations)),
+    scan: (prefix, options) => note('scan', storage.scan(prefix, options)),
+    [Symbol.dispose]: () => {},
+  };
+  return { counted, calls };
 }
 
 export async function createShop(options: ShopOptions = {}) {
@@ -93,6 +115,7 @@ export async function createShop(options: ShopOptions = {}) {
       storage,
       stripe: { secretKey, fetch },
       now: clock.now,
+      ...(options.onPurchase ? { onPurchase: options.onPurchase } : {}),
       onError: (error) => {
         errors.push(error);
         // Returned, so that a rejection reaches whatever called this.

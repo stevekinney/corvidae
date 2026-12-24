@@ -12,7 +12,9 @@ export type BillingErrorCode =
   | 'unknown-status'
   | 'charge-unavailable'
   | 'multiple-subscriptions'
-  | 'write-conflict';
+  | 'write-conflict'
+  | 'refresh-failed'
+  | 'purchase-hook-failed';
 
 /** An error billing reports to `onError`, rejects with, or both. */
 export class BillingError extends Error {

@@ -6,10 +6,16 @@
  */
 
 import { Stripe } from 'stripe';
-import { assertAccountId, type BillingContext } from './billing.ts';
+import type { BillingContext } from './billing.ts';
 import { BillingError } from './errors.ts';
 import { namesAccount } from './facts.ts';
-import { encodeRecord, parsePointer, type AccountRecord, type CustomerRequest } from './records.ts';
+import {
+  assertAccountId,
+  encodeRecord,
+  parsePointer,
+  type AccountRecord,
+  type CustomerRequest,
+} from './records.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

@@ -4,7 +4,7 @@
  */
 
 import type { Catalog, Product } from './catalog.ts';
-import type { AccountRecord, SessionFact, SubscriptionFact } from './records.ts';
+import type { AccountRecord, Grant, SessionFact, SubscriptionFact } from './records.ts';
 
 /** How a subscription stands. */
 export type PlanStatus = 'active' | 'ending' | 'payment-problem' | 'processing' | 'ended';
@@ -173,6 +173,13 @@ function planState(
   };
 }
 
+export const grantState = ({ id, feature, reason, expiresAt }: Grant): GrantState => ({
+  id,
+  feature,
+  reason,
+  ...(expiresAt === null ? {} : { expiresAt: iso(expiresAt) }),
+});
+
 export function summarize<Feature extends string>(
   record: AccountRecord,
   catalog: Catalog<Feature>,
@@ -203,10 +210,13 @@ export function summarize<Feature extends string>(
     purchases.push({ id: session.id, product: name, name: product.name, purchasedAt, status });
   }
 
+  const grants = record.grants.filter(({ expiresAt }) => expiresAt === null || now < expiresAt);
+  for (const { feature } of grants) given.add(feature);
+
   return {
     plan: current === undefined ? null : planState(catalog, current),
     purchases,
-    grants: [],
+    grants: grants.map(grantState),
     features: catalog.features.filter((feature) => given.has(feature)),
     checkedAt: record.facts === null ? null : iso(record.facts.readStartedAt),
   };

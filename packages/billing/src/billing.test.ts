@@ -1,9 +1,10 @@
 /** Reading Stripe, saving what was paid for, and answering from storage alone. */
 
 import { BillingError, createBilling } from '@lostgradient/billing';
-import { MemoryStorage, type Storage } from '@lostgradient/storage';
+import { MemoryStorage } from '@lostgradient/storage';
 import { describe, expect, test } from 'bun:test';
 import {
+  countedStorage,
   createShop,
   SECRET_KEY,
   shopCatalog,
@@ -22,27 +23,6 @@ const failureOf = (call: Promise<unknown>) =>
 
 const codes = (shop: Shop) => shop.errors.map(({ code }) => code);
 const statuses = (items: { status: string }[]) => items.map(({ status }) => status);
-
-/** A store that notes what is asked of it. */
-function countedStorage(storage: Storage) {
-  const calls: string[] = [];
-  const note = <Result>(name: string, result: Result): Result => {
-    calls.push(name);
-    return result;
-  };
-  const counted: Storage = {
-    capabilities: () => storage.capabilities(),
-    get: (key) => note('get', storage.get(key)),
-    put: (key, value) => note('put', storage.put(key, value)),
-    delete: (key) => note('delete', storage.delete(key)),
-    batch: (operations) => note('batch', storage.batch(operations)),
-    conditionalBatch: (conditions, operations) =>
-      note('conditionalBatch', storage.conditionalBatch!(conditions, operations)),
-    scan: (prefix, options) => note('scan', storage.scan(prefix, options)),
-    [Symbol.dispose]: () => {},
-  };
-  return { counted, calls };
-}
 
 describe('createBilling', () => {
   const catalog = shopCatalog('shop');

@@ -7,7 +7,7 @@
  */
 
 import type { BatchOperation, Storage } from '@lostgradient/storage';
-import type { Report } from './errors.ts';
+import { BillingError, type Report } from './errors.ts';
 
 /** How many times a write that lost to another is tried, in all. */
 export const WRITE_ATTEMPTS = 5;
@@ -116,6 +116,16 @@ const MAXIMUM_ACCOUNT_BYTES = 256;
 export function isAccountId(value: unknown): value is string {
   if (typeof value !== 'string' || value === '' || !value.isWellFormed()) return false;
   return new TextEncoder().encode(value).byteLength <= MAXIMUM_ACCOUNT_BYTES;
+}
+
+/** Refuses an account id before anything is read or written for it. */
+export function assertAccountId(accountId: unknown): asserts accountId is string {
+  if (!isAccountId(accountId)) {
+    throw new BillingError(
+      'invalid-input',
+      'An account id is valid Unicode of 1 to 256 bytes in UTF-8.',
+    );
+  }
 }
 
 const TIME_DIGITS = 15;

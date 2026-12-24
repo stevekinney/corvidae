@@ -8,15 +8,35 @@ import { Stripe } from 'stripe';
 import { defineCatalog, type Catalog, type Product } from './catalog.ts';
 import { BillingError, reporterFor } from './errors.ts';
 import { readStripe, unrecognized, type Reading, type SessionRead } from './facts.ts';
+import { createGrants, type GrantRequest } from './grants.ts';
 import {
+  assertAccountId,
   createStore,
-  isAccountId,
   recordKeys,
   WRITE_ATTEMPTS,
   type AccountRecord,
   type HookState,
 } from './records.ts';
-import { subscriptionsOf, summarize, type BillingSummary } from './summary.ts';
+import { refreshStale, type RefreshStaleResult } from './stale.ts';
+import {
+  productNameOfPrice,
+  subscriptionsOf,
+  summarize,
+  type BillingSummary,
+  type GrantState,
+} from './summary.ts';
+
+/** A paid Checkout Session, as `onPurchase` is told of it. */
+export interface Purchase {
+  /** The account that bought. */
+  accountId: string;
+  /** The id of the Checkout Session, the same each time one purchase is told of. */
+  purchaseId: string;
+  /** The product's name in the catalog, such as `pro`. */
+  product: string;
+  /** The price's name when it was bought, such as `pro.monthly`. */
+  price: string;
+}
 
 /** Options of `createBilling`. */
 export interface BillingOptions<Feature extends string = string> {
@@ -31,6 +51,12 @@ export interface BillingOptions<Feature extends string = string> {
     /** Replaces the network, for tests. */
     fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   };
+  /**
+   * Told of each paid Checkout Session at least once, and never of a renewal or a plan switch. A
+   * call that throws is made again by the next `refresh`, so make it safe to repeat for one
+   * `purchaseId`. Don't call `refresh` for the same account from inside it.
+   */
+  onPurchase?: (purchase: Purchase) => void | Promise<void>;
   /** Told of what went wrong, whether or not the call rejects. It can change no result. */
   onError?: (error: BillingError) => void;
   /** The time in milliseconds. `Date.now` unless given. */
@@ -45,13 +71,22 @@ export interface Billing<Feature extends string = string> {
   has(accountId: string, feature: Feature): Promise<boolean>;
   /** Everything the account has, from what was last saved. */
   summary(accountId: string): Promise<BillingSummary<Feature>>;
+  /** Gives the account a feature without a purchase. */
+  grant(accountId: string, request: GrantRequest<Feature>): Promise<GrantState>;
+  /** Takes a grant away, and says whether there was one. */
+  removeGrant(accountId: string, grantId: string): Promise<boolean>;
+  /**
+   * Refreshes the accounts tried longest ago, at most `limit` of them. Call it from a schedule to
+   * put right what a missed webhook left wrong.
+   */
+  refreshStale(options: { limit: number }): Promise<RefreshStaleResult>;
 }
 
 const KEY = /^(?:sk|rk)_(test|live)_/;
 
 /** What every part of billing works with, checked and copied from the options. */
 export function billingContext<Feature extends string>(options: BillingOptions<Feature>) {
-  const { storage, onError, now = Date.now } = options;
+  const { storage, onError, onPurchase, now = Date.now } = options;
   const { secretKey, fetch } = options.stripe;
   const catalog = defineCatalog(options.catalog);
   if (!storage.conditionalBatch || !storage.capabilities().conditionalBatch) {
@@ -68,6 +103,7 @@ export function billingContext<Feature extends string>(options: BillingOptions<F
   return {
     catalog,
     report,
+    onPurchase,
     now: () => Math.floor(now()),
     store: createStore(storage, recordKeys(catalog.application, mode), report),
     stripe: new Stripe(secretKey, {
@@ -83,15 +119,6 @@ export type BillingContext<Feature extends string = string> = ReturnType<
   typeof billingContext<Feature>
 >;
 
-export function assertAccountId(accountId: unknown): asserts accountId is string {
-  if (!isAccountId(accountId)) {
-    throw new BillingError(
-      'invalid-input',
-      'An account id is valid Unicode of 1 to 256 bytes in UTF-8.',
-    );
-  }
-}
-
 const readNumberOf = (record: AccountRecord): number => record.facts?.readNumber ?? 0;
 
 const isPaid = (session: SessionRead): boolean =>
@@ -99,14 +126,30 @@ const isPaid = (session: SessionRead): boolean =>
     ? session.charge?.status === 'succeeded'
     : session.firstInvoice?.paid === true;
 
-const hookState = (before: HookState | undefined, session: SessionRead): HookState =>
-  before === 'done' || isPaid(session) ? 'done' : 'not-due';
+/**
+ * A purchase that starts waiting for `onPurchase` waits until it has been told of. With no
+ * `onPurchase` set, a purchase paid now is done, so a hook added later is not told of it.
+ */
+function hookState(
+  before: HookState | undefined,
+  session: SessionRead,
+  hooked: boolean,
+): HookState {
+  if (before === 'done' || before === 'waiting') return before;
+  if (!isPaid(session)) return 'not-due';
+  return hooked ? 'waiting' : 'done';
+}
 
 /**
  * The record with what was read put in it. Everything `refresh` does not own is kept, including
  * what another caller changed while Stripe was being read.
  */
-function withReading(record: AccountRecord, reading: Reading, startedAt: number): AccountRecord {
+function withReading(
+  record: AccountRecord,
+  reading: Reading,
+  startedAt: number,
+  hooked: boolean,
+): AccountRecord {
   const { facts } = record;
   const subscriptions = new Map(facts?.subscriptions.map((entry) => [entry.id, entry]));
   const sessions = new Map(facts?.sessions.map((entry) => [entry.id, entry]));
@@ -126,7 +169,7 @@ function withReading(record: AccountRecord, reading: Reading, startedAt: number)
       })),
       sessions: reading.sessions.map((entry) => {
         const before = sessions.get(entry.id);
-        return { ...before, ...entry, hook: hookState(before?.hook, entry) };
+        return { ...before, ...entry, hook: hookState(before?.hook, entry, hooked) };
       }),
     },
   };
@@ -153,9 +196,51 @@ function reportRead(
   }
 }
 
+/** The record with one waiting purchase marked as told of, if it still waits. */
+function told(record: AccountRecord, sessionId: string): AccountRecord | undefined {
+  const { facts } = record;
+  const waiting = facts?.sessions.find(({ id, hook }) => id === sessionId && hook === 'waiting');
+  if (!facts || !waiting) return undefined;
+  const sessions = facts.sessions.map((session) =>
+    session === waiting ? { ...session, hook: 'done' as const } : session,
+  );
+  return { ...record, facts: { ...facts, sessions } };
+}
+
+/**
+ * Tells `onPurchase` of each purchase still waiting. One that throws stays waiting for the next
+ * `refresh`, and does not stop the others.
+ */
+async function tellOfPurchases(
+  context: BillingContext,
+  accountId: string,
+  record: AccountRecord,
+): Promise<void> {
+  const { onPurchase, report, store } = context;
+  if (onPurchase === undefined) return;
+  for (const { id, price, hook } of record.facts?.sessions ?? []) {
+    if (hook !== 'waiting') continue;
+    const product = productNameOfPrice(price);
+    try {
+      await onPurchase({ accountId, purchaseId: id, product, price });
+    } catch {
+      report(
+        'purchase-hook-failed',
+        `onPurchase failed for ${id}, so the next refresh calls it again.`,
+        accountId,
+      );
+      continue;
+    }
+    await store.update(accountId, (current) => {
+      const marked = told(current, id);
+      return marked ? { record: marked, result: undefined } : { result: undefined };
+    });
+  }
+}
+
 /**
  * Reads Stripe and saves what it says. A read is thrown away, and made again, if another caller
- * saved one after it began.
+ * saved one after it began. Then `onPurchase` is told of what is waiting for it.
  */
 export async function refreshAccount<Feature extends string>(
   context: BillingContext<Feature>,
@@ -178,10 +263,12 @@ export async function refreshAccount<Feature extends string>(
     }
     const { reading, basedOn, startedAt } = latest;
     if (basedOn === readNumberOf(loaded.record)) {
-      const record = withReading(loaded.record, reading, startedAt);
+      const hooked = context.onPurchase !== undefined;
+      const record = withReading(loaded.record, reading, startedAt, hooked);
       const operations = store.moveAttempt(accountId, loaded.record.attemptedAt, startedAt);
       if (await store.save(accountId, loaded, record, operations)) {
         reportRead(context, accountId, reading, record);
+        await tellOfPurchases(context, accountId, record);
         return summarize(record, catalog, now());
       }
     }
@@ -202,6 +289,9 @@ export function billingFor<Feature extends string>(
   }
   return {
     summary,
+    ...createGrants(context),
+    refreshStale: (options) =>
+      refreshStale(context, (accountId) => refreshAccount(context, accountId), options),
     async refresh(accountId) {
       assertAccountId(accountId);
       return refreshAccount(context, accountId);

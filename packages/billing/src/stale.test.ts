@@ -1,0 +1,238 @@
+/** `refreshStale`: the accounts tried longest ago, so that a missed webhook is put right. */
+
+import { describe, expect, test } from 'bun:test';
+import {
+  countedStorage,
+  createShop,
+  HOUR,
+  START,
+  stripeFailure,
+  watched,
+  type Shop,
+} from './billing.test-support.ts';
+
+const failureOf = (call: Promise<unknown>) =>
+  call.then(
+    () => 'resolved',
+    (error: unknown) => error,
+  );
+
+/** Accounts that each bought a theme pack, an hour apart, the first the longest ago. */
+async function buyers(...accounts: string[]) {
+  const shop = await createShop();
+  const bought = new Map<string, Awaited<ReturnType<Shop['buy']>>>();
+  for (const account of accounts) {
+    bought.set(account, await shop.buy(account, 'themes.lifetime'));
+    shop.clock.advance(HOUR);
+  }
+  return { ...shop, bought };
+}
+
+/** Which of these accounts have been read from Stripe. */
+async function read(shop: Shop, accounts: string[]) {
+  const found: string[] = [];
+  for (const account of accounts) {
+    const { checkedAt } = await shop.billing.summary(account);
+    if (checkedAt !== null) found.push(account);
+  }
+  return found;
+}
+
+const attemptKey = (shop: Shop, time: number, account: string) => shop.keys.attempt(time, account);
+
+/** That an account has one attempt key, for the time in its record. */
+async function expectOneAttempt(shop: Shop, account: string) {
+  const { attemptedAt } = await shop.record(account);
+  const keys = await shop.attemptKeys();
+  expect(keys.filter((key) => key.endsWith(`:${account}`))).toEqual([
+    attemptKey(shop, attemptedAt!, account),
+  ]);
+}
+
+describe('refreshStale', () => {
+  test('refreshes the accounts tried longest ago, and says whether more remain', async () => {
+    const shop = await buyers('cyd', 'ada', 'bob');
+    expect(await shop.billing.refreshStale({ limit: 2 })).toEqual({
+      refreshed: 2,
+      failed: 0,
+      more: true,
+    });
+    expect(await read(shop, ['ada', 'bob', 'cyd'])).toEqual(['ada', 'cyd']);
+    shop.clock.advance(HOUR);
+    const { fetch, requests } = watched(shop.standIn);
+    const { billing } = shop.connect({ fetch });
+    expect(await billing.refreshStale({ limit: 1 })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: true,
+    });
+    expect(requests[0]).toContain(shop.bought.get('bob')!.customer);
+  });
+
+  test('says no more remain once every account was tried since the call began', async () => {
+    const shop = await buyers('ada', 'bob');
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 2,
+      failed: 0,
+      more: false,
+    });
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 0,
+      failed: 0,
+      more: false,
+    });
+  });
+
+  test('alone corrects access when every webhook was missed', async () => {
+    const shop = await createShop();
+    const theme = await shop.buy('ada', 'themes.lifetime');
+    const plan = await shop.buy('ada', 'pro.monthly');
+    shop.clock.advance(HOUR);
+    await shop.billing.refreshStale({ limit: 10 });
+    expect(await shop.billing.summary('ada')).toMatchObject({
+      features: ['export', 'themes', 'priority'],
+    });
+    shop.standIn.refund(theme.charge);
+    shop.standIn.endSubscription(plan.subscription);
+    shop.clock.advance(HOUR);
+    await shop.billing.refreshStale({ limit: 10 });
+    expect(await shop.billing.summary('ada')).toMatchObject({ features: [] });
+  });
+
+  test('tells onPurchase of what it finds', async () => {
+    const told: string[] = [];
+    const shop = await createShop({ onPurchase: ({ price }) => void told.push(price) });
+    await shop.buy('ada', 'themes.lifetime');
+    shop.clock.advance(HOUR);
+    await shop.billing.refreshStale({ limit: 1 });
+    expect(told).toEqual(['themes.lifetime']);
+  });
+
+  for (const limit of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1', undefined]) {
+    test(`refuses a limit of ${String(limit)} before any read`, async () => {
+      const shop = await createShop();
+      const { counted, calls } = countedStorage(shop.storage);
+      const { billing } = shop.connect({ storage: counted });
+      const refreshing = billing.refreshStale({ limit: limit as number });
+      expect(await failureOf(refreshing)).toMatchObject({ code: 'invalid-input' });
+      expect(calls).toEqual([]);
+    });
+  }
+});
+
+describe('an attempt key that no account answers to', () => {
+  const pointer = (account: string) => ({ version: 1, account });
+  const none = { refreshed: 0, failed: 0, more: false };
+
+  test('is removed when it names no account billing accepts', async () => {
+    const shop = await createShop();
+    await shop.put(`${shop.keys.attempts}000000000000001:%E0%A4%A`, pointer('ada'));
+    await shop.put(`${shop.keys.attempts}000000000000002:`, pointer(''));
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual(none);
+    expect(await shop.attemptKeys()).toEqual([]);
+  });
+
+  test('is removed when the account has no record', async () => {
+    const shop = await createShop();
+    await shop.put(attemptKey(shop, 1, 'ghost'), pointer('ghost'));
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual(none);
+    expect(await shop.attemptKeys()).toEqual([]);
+  });
+
+  test('is removed when the account has no customer', async () => {
+    const shop = await createShop();
+    await shop.billing.grant('ada', { feature: 'export', reason: 'Beta tester' });
+    const before = await shop.record('ada');
+    await shop.put(attemptKey(shop, 1, 'ada'), pointer('ada'));
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual(none);
+    expect(await shop.attemptKeys()).toEqual([]);
+    expect(await shop.record('ada')).toEqual(before);
+  });
+
+  test('is removed, and its account refreshed once, when the record has another time', async () => {
+    const shop = await buyers('ada');
+    await shop.put(attemptKey(shop, 1, 'ada'), pointer('ada'));
+    await shop.put(attemptKey(shop, 2, 'ada'), pointer('ada'));
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: false,
+    });
+    expect(await shop.record('ada')).toMatchObject({ facts: { readNumber: 1 } });
+    await expectOneAttempt(shop, 'ada');
+  });
+
+  test('is replaced when it is the only one and the record has another time', async () => {
+    const shop = await buyers('ada');
+    const [key] = await shop.attemptKeys();
+    await shop.storage.delete(key!);
+    await shop.put(attemptKey(shop, 1, 'ada'), pointer('ada'));
+    expect(await shop.billing.refreshStale({ limit: 10 })).toMatchObject({ refreshed: 1 });
+    await expectOneAttempt(shop, 'ada');
+  });
+});
+
+describe('an account that fails in refreshStale', () => {
+  /** A shop where Stripe fails every request about `ada`, and `ada` is tried first. */
+  async function failing() {
+    const shop = await buyers('ada', 'bob');
+    const { customer } = shop.bought.get('ada')!;
+    const { fetch } = watched(shop.standIn, (request) =>
+      request.includes(customer) ? stripeFailure(500) : undefined,
+    );
+    return { ...shop, billing: shop.connect({ fetch }).billing };
+  }
+
+  test('is reported, moves to the back, and does not stop the others', async () => {
+    const shop = await failing();
+    const now = shop.clock.now();
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 1,
+      failed: 1,
+      more: false,
+    });
+    expect(shop.errors.map(({ code, accountId }) => [code, accountId])).toEqual([
+      ['refresh-failed', 'ada'],
+    ]);
+    expect(shop.errors[0]!.message).not.toContain('card@example.com');
+    expect(await shop.record('ada')).toMatchObject({ attemptedAt: now, facts: null });
+    expect(await shop.record('bob')).toMatchObject({ facts: { readNumber: 1 } });
+    await expectOneAttempt(shop, 'ada');
+  });
+
+  test('waits its turn behind accounts tried before it failed', async () => {
+    const shop = await failing();
+    await shop.billing.refreshStale({ limit: 1 });
+    shop.clock.advance(HOUR);
+    expect(await shop.billing.refreshStale({ limit: 1 })).toEqual({
+      refreshed: 1,
+      failed: 0,
+      more: true,
+    });
+  });
+
+  test('moves only its attempt key when its record cannot be read', async () => {
+    const shop = await buyers('ada', 'bob');
+    await shop.put(shop.keys.account('ada'), 'not a record');
+    const before = await shop.storage.get(shop.keys.account('ada'));
+    const now = shop.clock.now();
+    expect(await shop.billing.refreshStale({ limit: 10 })).toEqual({
+      refreshed: 1,
+      failed: 1,
+      more: false,
+    });
+    expect(shop.errors.map(({ code }) => code)).toEqual(['invalid-record', 'refresh-failed']);
+    expect(await shop.storage.get(shop.keys.account('ada'))).toEqual(before);
+    const keys = await shop.attemptKeys();
+    expect(keys.filter((key) => key.endsWith(':ada'))).toEqual([attemptKey(shop, now, 'ada')]);
+  });
+
+  test('starts from the oldest key, whatever order the accounts were made in', async () => {
+    const shop = await buyers('zed', 'ada');
+    const { fetch, requests } = watched(shop.standIn);
+    await shop.connect({ fetch }).billing.refreshStale({ limit: 1 });
+    expect(requests[0]).toContain(shop.bought.get('zed')!.customer);
+    const [oldest] = await shop.attemptKeys();
+    expect(oldest).toBe(attemptKey(shop, START + HOUR, 'ada'));
+  });
+});
