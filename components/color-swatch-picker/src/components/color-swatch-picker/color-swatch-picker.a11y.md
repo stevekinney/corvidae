@@ -7,7 +7,7 @@ The component renders `<ul role="listbox">` with `<li role="option">` children. 
 Each option carries:
 
 - `aria-selected` (`true` on the selected item, `false` on others).
-- `aria-label` computed as `name ? \`${name}, ${color}\` : color` — both the human label and the hex code are read aloud so users know both what the swatch represents and its value.
+- `aria-label` computed from the swatch. A single-tone swatch with a `name` is announced as the name followed by its color, and an unnamed one by its color, so users know both what the swatch represents and its value. A two-tone swatch (one with a `secondaryColor`) with a `name` is announced by the `name` alone; an unnamed one is announced by both colors.
 - `aria-disabled="true"` on disabled swatches; they remain in the DOM so users browsing in virtual cursor mode can still perceive that a swatch exists and is unavailable.
 
 ## Roving tabindex
