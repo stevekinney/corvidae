@@ -134,14 +134,14 @@ describe('moving between the tabs of one agent', () => {
     const view = mount();
     const before = await frame(view);
     await waitFor(() => expect(served.callsTo('bureau.agents.list').length).toBeGreaterThan(0));
-    await quietFor();
+    await quietFor(50);
     const asked = served.callsTo('bureau.agents.list').length;
     // Past the time the list stays fresh, so a page that mounted again would read it again.
     setSystemTime(new Date(Date.now() + 60_000));
 
     router.navigate('/agents/researcher/hooks');
     await selected(view, /^Hooks/);
-    await quietFor();
+    await quietFor(50);
 
     expect(served.callsTo('bureau.agents.list').length).toBe(asked);
     expectSameFrame(view, before);
