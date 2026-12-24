@@ -24,7 +24,7 @@ type Task = { operationId: string; attemptToken: string };
 type Answer = { status: 'completed' | 'failed' | 'cancelled'; value?: string; error?: string };
 
 /** The workflow's own retry of the activity, apart from the ledger's retry of a lapsed task. */
-const workflowRetry = { maxAttempts: 2, initialBackoff: 0 };
+const workflowRetry = { maxAttempts: 2, initialBackoff: 0, backoffMultiplier: 1, maxBackoff: 0 };
 
 /** An engine that runs `greeting` remotely; a second one on the same storage recovers it. */
 function createEngine(storage: MemoryStorage, maxAttempts: number, retry?: typeof workflowRetry) {
@@ -413,9 +413,11 @@ describe.each(['live', 'recovered'] as const)(
         const engine = answer === null ? await recover(host, 3, workflowRetry) : host.engine;
 
         await waitForCondition(
-          async () =>
-            (await tasks(host.storage)) > 1 ||
-            (await engine.get(host.handle.id))?.status !== 'running',
+          async () => {
+            if ((await tasks(host.storage)) > 1) return true;
+            const state = await engine.get(host.handle.id);
+            return state?.status !== 'running';
+          },
           { label: 'the workflow ending, or a second task' },
         );
         expect(await tasks(host.storage)).toBe(1);
@@ -441,7 +443,8 @@ describe.each(['live', 'recovered'] as const)(
         expect(await worker.answer(again, done)).toBe(200);
         expect(await answer).toEqual({ value: 'done' });
       } else {
-        expect((await engine.get(host.handle.id))?.status).toBe('running');
+        const state = await engine.get(host.handle.id);
+        expect(state?.status).toBe('running');
       }
     });
   },
