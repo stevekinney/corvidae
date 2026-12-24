@@ -7,12 +7,12 @@
    * A color the picker cannot hold opens its own channels instead of being converted.
    */
   import { Button, ColorPicker, Input } from '@lostgradient/cinder';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { on } from 'svelte/events';
 
   import ThemeColorChip from './theme-color-chip.svelte';
   import ThemeColorChannels from './theme-color-channels.svelte';
-  import { colorFromPicker, pickerBinding } from './theme-color-editing.ts';
+  import { colorFromPicker, keepPickerFocus, pickerBinding } from './theme-color-editing.ts';
   import { useReviewHost } from './theme-editor-actions.svelte';
   import { authoredText, parseColorText, type DtcgColor } from './theme-color-model.ts';
   import { VERBATIM_FIELD } from './theme-token-edit.ts';
@@ -101,9 +101,26 @@
     onchange(start.text);
   }
 
+  /** Counts the pickers a drag was cut off in: a new one takes the place of each. */
+  let pickerRound = $state(0);
+  function endDrag(): void {
+    if (before === null) return;
+    before = null;
+    drawn = null;
+    void keepPickerFocus(region);
+    pickerRound += 1;
+  }
+  // Escape, Reset or Undo changed the text mid-drag, so the rest of that drag is dropped.
+  $effect(() => {
+    const now = text;
+    untrack(() => {
+      if (drawn?.text !== now) endDrag();
+    });
+  });
+
   function typed(next: string): void {
     channelText = null;
-    before = null;
+    endDrag();
     onchange(next);
   }
 
@@ -134,16 +151,18 @@
 
 {#snippet controls()}
   {#if binding?.direct === true && !byChannel}
-    <ColorPicker
-      label={`Color picker for ${subject}`}
-      labelVisible={false}
-      alpha
-      format="oklch"
-      value={pickerValue}
-      {disabled}
-      onValueChange={picked}
-      onValueCommit={released}
-    />
+    {#key pickerRound}
+      <ColorPicker
+        label={`Color picker for ${subject}`}
+        labelVisible={false}
+        alpha
+        format="oklch"
+        value={pickerValue}
+        {disabled}
+        onValueChange={picked}
+        onValueCommit={released}
+      />
+    {/key}
   {:else if color !== null}
     <!-- The picker would convert this color's space, so its own channels edit it. -->
     <div class="channels">

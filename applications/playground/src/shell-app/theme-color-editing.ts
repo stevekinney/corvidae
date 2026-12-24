@@ -10,6 +10,7 @@
  */
 
 import { evaluateCssColor } from '@lostgradient/cinder/tokens/runtime';
+import { tick } from 'svelte';
 
 import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
 import {
@@ -115,6 +116,16 @@ export function pickerBinding(color: DtcgColor): PickerBinding {
     };
   }
   return { direct: true, value, writeSpace: color.colorSpace === 'srgb' ? 'srgb' : 'oklch' };
+}
+
+/** While a picker is replaced, its focused control hands the keyboard to the same new one. */
+export async function keepPickerFocus(region: HTMLElement | null): Promise<void> {
+  const focused = document.activeElement;
+  const name = focused?.getAttribute('aria-label') ?? null;
+  if (region === null || name === null || !region.contains(focused)) return;
+  await tick();
+  for (const control of region.querySelectorAll<HTMLElement>('[tabindex]'))
+    if (control.getAttribute('aria-label') === name) control.focus({ preventScroll: true });
 }
 
 /**

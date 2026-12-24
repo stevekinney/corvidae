@@ -160,6 +160,29 @@ test('the picker survives a drag into its most vivid corner', async ({ page }) =
   await expect(picker.getByRole('slider', { name: 'Hue' })).toBeVisible();
 });
 
+test("Escape during a drag drops a shadow's color and the rest of the drag", async ({ page }) => {
+  await openBuilder(page, { width: 1280, height: 800 });
+  await page.getByText('Foundations', { exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search tokens' }).fill('shadow.medium');
+  await page.locator('.tokens__list button').filter({ hasText: 'medium' }).first().tap();
+  const text = page.locator('input[id$="color-text"]').first();
+  const saved = await text.inputValue();
+  await page.getByTestId('color-swatch').first().tap();
+  const gradient = page.getByTestId('inline-color-picker').getByRole('application');
+  const square = (await gradient.boundingBox())!;
+  await gradient.focus();
+  await page.mouse.move(square.x + square.width / 2, square.y + square.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(square.x + square.width / 3, square.y + square.height / 3, { steps: 4 });
+  await expect(text).not.toHaveValue(saved);
+  await page.keyboard.press('Escape');
+  await expect(text).toHaveValue(saved);
+  await expect(gradient).toBeFocused();
+  await page.mouse.move(square.x + 20, square.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(text).toHaveValue(saved);
+});
+
 test('a drag the browser takes for a scroll puts back the text as it was typed', async ({
   page,
 }) => {

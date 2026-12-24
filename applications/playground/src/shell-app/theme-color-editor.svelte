@@ -29,6 +29,7 @@
     colorFromPicker,
     calculatedColor,
     committedColor,
+    keepPickerFocus,
     pickerBinding,
   } from './theme-color-editing.ts';
   import {
@@ -161,6 +162,7 @@
   } | null>(null);
   /** Counts the pickers a drag was cut off in: a new one takes the place of each. */
   let pickerRound = $state(0);
+  let pickerRegion = $state<HTMLElement | null>(null);
   const pickerUsable = $derived(binding !== null && (binding.direct || pickerEngaged));
   const shippedCss = $derived(controller.shippedValues.get(row.cssProperty) ?? 'Not evaluated yet');
   const draftCss = $derived(controller.draftValues.get(row.cssProperty) ?? 'Not evaluated yet');
@@ -280,6 +282,7 @@
     if (before === null) return;
     before = null;
     drawn = null;
+    void keepPickerFocus(pickerRegion);
     pickerRound += 1;
   }
 
@@ -553,6 +556,7 @@
         <div
           class="picker"
           data-testid="color-picker-region"
+          bind:this={pickerRegion}
           {@attach (region) => on(region, 'pointercancel', canceled)}
         >
           {#key pickerRound}

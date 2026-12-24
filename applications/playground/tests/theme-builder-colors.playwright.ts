@@ -183,11 +183,14 @@ test('Escape during a drag drops the color and the rest of the drag', async ({ p
   await openColors(page);
   await oneMode(page);
   const saved = await field(page, 'text').inputValue();
-  await field(page, 'text').focus();
+  const square = page.getByTestId('color-picker-region').getByRole('application');
+  await square.focus();
   await startDrag(page);
   await expect(field(page, 'text')).not.toHaveValue(saved);
   await page.keyboard.press('Escape');
   await expect(field(page, 'text')).toHaveValue(saved);
+  // The square had the keyboard, and the one that replaces it keeps it.
+  await expect(square).toBeFocused();
   await page.mouse.move(700, 400, { steps: 4 });
   await page.mouse.up();
   await expect(field(page, 'text')).toHaveValue(saved);
