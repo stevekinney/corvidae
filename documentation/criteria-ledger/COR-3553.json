@@ -1,7 +1,7 @@
 {
   "issue": "COR-3553",
   "branch": "steve/cor-3553-shared-store-renewal",
-  "checkedAt": "ac12edcada8aa66993a463a21569320a3f72cbb0",
+  "checkedAt": "0082a20cc6e69527bb861698f388407cb2d777be",
   "briefVersion": "134f94ccf794",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "renewal-shared-store.test.ts: a renewing process that stops partway"
+      "evidence": "renewal-shared-store.test.ts: a renewing process that stops partway, including a restarted process that reports signedIn false"
     },
     {
       "id": "AC3",
