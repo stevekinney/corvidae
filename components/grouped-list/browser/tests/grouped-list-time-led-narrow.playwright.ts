@@ -1,15 +1,9 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
-import {
-  readOnePixel,
-  readPixelRegion,
-} from '../../../../testing/testing/src/playwright/pixel-probe.ts';
 
-// COR-3557: in a narrow time-led row the name is never broken inside a word, each separator starts
-// at the text column, and the stale marker's text can be hovered on a linked row.
-
-test.use({ deviceScaleFactor: 2 });
+// COR-3557: in a narrow time-led row the name is never broken inside a word, a list can drop its
+// row lines, and the stale marker's text can be hovered on a linked row.
 
 async function open(page: Page): Promise<void> {
   await resizeAndSettle(page, { width: 900, height: 900 });
@@ -79,50 +73,43 @@ test('in a 350px container the name, the stale age and the distance share the fi
   expect(long.brokenWords).toEqual([]);
 });
 
-/** Whether the separator under a row is drawn at this many pixels past the name's start edge. */
-async function separatorAt(page: Page, testId: string, offset: number): Promise<boolean> {
-  const row = page.getByTestId(testId);
-  await row.scrollIntoViewIfNeeded();
-  const edge = await row.evaluate((element) => {
-    const content = element.querySelector('.cinder-grouped-list-item__content')!;
-    const title = element.querySelector('.cinder-grouped-list-item__title')!;
-    const rightToLeft = getComputedStyle(element).direction === 'rtl';
-    const name = title.getBoundingClientRect();
-    return {
-      start: rightToLeft ? name.right : name.left,
-      sign: rightToLeft ? -1 : 1,
-      bottom: content.getBoundingClientRect().bottom,
-    };
+/** The bottom line each row of a list draws, and the space between one row's text and the next's. */
+function rowLines(page: Page, testId: string) {
+  return page.getByTestId(testId).evaluate((host) => {
+    const contents = [
+      ...host.querySelectorAll<HTMLElement>(
+        '.cinder-grouped-list-item__content, .cinder-grouped-list__add-form',
+      ),
+    ];
+    const widths = contents.map((content) => getComputedStyle(content).borderBlockEndWidth);
+    const texts = [
+      ...host.querySelectorAll(
+        '.cinder-grouped-list-item__text, .cinder-grouped-list-item__heading',
+      ),
+    ]
+      .filter((element) => getComputedStyle(element).display !== 'contents')
+      .map((element) => element.getBoundingClientRect());
+    const gaps = texts.slice(1).map((box, index) => box.top - texts[index]!.bottom);
+    return { widths, gaps };
   });
-  const x = edge.start + edge.sign * offset;
-  const surface = await readOnePixel(page, { x, y: edge.bottom - 6 });
-  // The hairline lands on a fraction of a pixel, so the last pixels of the row are read.
-  const edgePixels = await readPixelRegion(
-    page,
-    { x, y: edge.bottom - 3, width: 1, height: 3.5 },
-    0,
-  );
-  return edgePixels.some(
-    (pixel) => pixel.r !== surface.r || pixel.g !== surface.g || pixel.b !== surface.b,
-  );
 }
 
-test('each separator starts at the text column, and a row with no lead keeps its own', async ({
-  page,
-}) => {
-  await open(page);
-  for (const testId of [
-    'stale-280',
-    'stale-350',
-    'stale-720',
-    'lead-first',
-    'rtl-first',
-    'plain-first',
-  ]) {
-    expect(await separatorAt(page, testId, 2), `${testId} under the name`).toBe(true);
-    expect(await separatorAt(page, testId, -3), `${testId} before the name`).toBe(false);
-  }
-});
+for (const forcedColors of ['none', 'active'] as const) {
+  test(`a list with divided={false} draws no lines and keeps its rows apart (forced colors ${forcedColors})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors });
+    await open(page);
+    for (const testId of ['undivided-timed', 'undivided-kinds']) {
+      const { widths, gaps } = await rowLines(page, testId);
+      expect(widths.length, testId).toBeGreaterThan(3);
+      expect(new Set(widths), testId).toEqual(new Set(['0px']));
+      for (const gap of gaps) expect(gap, testId).toBeGreaterThanOrEqual(24);
+    }
+    const divided = await rowLines(page, 'timed-350');
+    expect(new Set(divided.widths)).toEqual(new Set(['1px']));
+  });
+}
 
 test('the stale marker of a linked row can be hovered, and carries the full text', async ({
   page,

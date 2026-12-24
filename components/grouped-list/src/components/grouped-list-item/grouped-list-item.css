@@ -119,42 +119,26 @@
     border-block-end-color: transparent;
   }
 
-  /* In a row with a lead the separator starts at the text column, past the lead and its gap. The
-     lead is inside the content part, so the content draws no edge (a transparent one would come
-     back under forced colours): the line is painted as its background, and the padding keeps the
-     room the edge took. Forced colours drops backgrounds, so there the whole edge returns. */
-  .cinder-grouped-list-item:where(
-      :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__lead)
-    )
-    > .cinder-grouped-list-item__content {
-    /* @runtime-state */
-    --_cinder-grouped-list-item-separator-start: calc(5rem + var(--cinder-space-3));
-    /* @runtime-state */
-    --_cinder-grouped-list-item-separator-color: var(--cinder-border-faint);
+  /* A list set to `divided={false}` draws no line under any row and gives each row a little more
+     room instead. The edge has no width, so forced colours draws none either. The attribute is on
+     the list's surface, and on a placeholder's. */
+  [data-cinder-divided='false'] > .cinder-grouped-list-item > .cinder-grouped-list-item__content {
+    padding-block: var(--cinder-space-3);
     border-block-end-width: 0;
-    padding-block-end: calc(var(--cinder-space-2-5) + var(--cinder-border-width));
-    background-image: linear-gradient(var(--_cinder-grouped-list-item-separator-color) 0 0);
-    background-repeat: no-repeat;
-    background-origin: border-box;
-    background-position: right bottom;
-    background-size: calc(100% - var(--_cinder-grouped-list-item-separator-start))
-      var(--cinder-border-width);
   }
 
-  .cinder-grouped-list-item.cinder-grouped-list-item--timed > .cinder-grouped-list-item__content {
-    --_cinder-grouped-list-item-separator-start: calc(7rem + var(--cinder-space-3));
+  /* The leading slot's block padding follows the content's, so it stays on the title's line. */
+  [data-cinder-divided='false']
+    > .cinder-grouped-list-item
+    > .cinder-grouped-list-item__leading[data-cinder-leading='icon'] {
+    min-block-size: calc(var(--_cinder-grouped-list-item-title-line) + 2 * var(--cinder-space-3));
+    padding-block: var(--cinder-space-3);
   }
 
-  /* The line ends at the row's inline end, which is the left when the row reads right to left. */
-  .cinder-grouped-list-item:where([dir='rtl'], [dir='rtl'] *):not(
-      :where([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    )
-    > .cinder-grouped-list-item__content {
-    background-position: left bottom;
-  }
-
-  .cinder-grouped-list-item:last-child > .cinder-grouped-list-item__content {
-    background-image: none;
+  [data-cinder-divided='false']
+    > .cinder-grouped-list-item
+    > .cinder-grouped-list-item__leading[data-cinder-leading='control'] {
+    padding-block-start: calc(var(--cinder-space-3) + (1lh - 1.25rem) / 2);
   }
 
   /* A time-led row's wrappers take no part in a wide row. */
@@ -585,7 +569,6 @@
        then the stale age and the trailing value, then the subtitle under both. The columns after
        the heading are one per trailing part, so the gap is each part's own margin. */
     .cinder-grouped-list-item.cinder-grouped-list-item--timed > .cinder-grouped-list-item__content {
-      --_cinder-grouped-list-item-separator-start: calc(6.25rem + var(--cinder-space-3));
       display: grid;
       grid-auto-flow: column;
       grid-template-columns: auto minmax(0, 1fr);
@@ -865,14 +848,6 @@
 
     .cinder-grouped-list-item__content {
       border-block-end-color: GrayText;
-    }
-
-    .cinder-grouped-list-item:where(
-        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__lead)
-      )
-      > .cinder-grouped-list-item__content {
-      border-block-end-width: var(--cinder-border-width);
-      padding-block-end: var(--cinder-space-2-5);
     }
   }
 }

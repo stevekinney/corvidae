@@ -49,6 +49,18 @@ describe('Skeleton grouped leading and trailing', () => {
     ).toHaveLength(3);
   });
 
+  test('divided={false} marks the surface, and leaving it unset adds nothing', () => {
+    const plain = render(Skeleton, { props: { variant: 'grouped', rows: 2 } });
+    expect(plain.container.querySelector('[data-cinder-divided]')).toBeNull();
+    cleanup();
+    const { container } = render(Skeleton, {
+      props: { variant: 'grouped', rows: 2, divided: false },
+    });
+    expect(
+      container.querySelector('.cinder-skeleton-grouped')?.getAttribute('data-cinder-divided'),
+    ).toBe('false');
+  });
+
   test('leading draws an icon block before each row’s content, and trailing a bar on the title’s line', () => {
     const { container } = render(Skeleton, {
       props: { variant: 'grouped', rows: 3, leading: true, trailing: true },

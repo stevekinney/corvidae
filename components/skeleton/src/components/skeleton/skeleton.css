@@ -298,6 +298,12 @@
     border-block-end-color: transparent;
   }
 
+  /* divided={false}: the list's own rule for its timed rows is in its stylesheet. */
+  .cinder-skeleton-grouped[data-cinder-divided='false'] .cinder-skeleton-grouped-content {
+    padding-block: var(--cinder-space-3);
+    border-block-end-width: 0;
+  }
+
   /* The text column of a grouped-list row: a title line and a subtitle line, each a line box in the
    * real row's own type (the title at base size and snug leading, the subtitle at small size and the
    * inherited leading), so the placeholder row is exactly as tall as the row it stands for. */

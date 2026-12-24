@@ -26,6 +26,33 @@
       </GroupedList>
     </div>
   </div>
+  <div data-testid="undivided-350" class="width-350">
+    <div data-testid="placeholder">
+      <Skeleton
+        variant="grouped"
+        rows={2}
+        timed
+        trailing
+        divided={false}
+        chevronColumn
+        label="Loading places"
+      />
+    </div>
+    <div data-testid="loaded">
+      <GroupedList aria-label="Open now, no lines" divided={false}>
+        <GroupedListItem href="/place/rooftop" timeWindow="4–6 pm" timeCaption="45 min left">
+          {#snippet title()}The Rooftop{/snippet}
+          {#snippet subtitle()}$6 frozen drinks{/snippet}
+          {#snippet trailing()}0.1 mi{/snippet}
+        </GroupedListItem>
+        <GroupedListItem href="/place/dogs" timeWindow="4–7 pm" timeCaption="1 h 45 min left">
+          {#snippet title()}Two Dogs Taproom{/snippet}
+          {#snippet subtitle()}$2 off all drafts{/snippet}
+          {#snippet trailing()}0.3 mi{/snippet}
+        </GroupedListItem>
+      </GroupedList>
+    </div>
+  </div>
   <div data-testid="width-720" class="width-720">
     <div data-testid="placeholder">
       <Skeleton variant="grouped" rows={2} timed trailing chevronColumn label="Loading places" />

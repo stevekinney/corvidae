@@ -35,6 +35,7 @@
     leading = false,
     trailing = false,
     timed = false,
+    divided = true,
     chevronColumn = false,
     statusMarker = 'bar',
     statusColumn = true,
@@ -265,7 +266,11 @@
     {/if}
     {#if visible && shape === 'grouped'}
       <!-- A grouped list's rows: one rounded surface, separators inset at the text. -->
-      <div class="cinder-skeleton-grouped" aria-hidden="true">
+      <div
+        class="cinder-skeleton-grouped"
+        data-cinder-divided={divided ? undefined : 'false'}
+        aria-hidden="true"
+      >
         {#each { length: rowCount } as _, index (index)}
           {#if timed}
             {@render timedRow()}

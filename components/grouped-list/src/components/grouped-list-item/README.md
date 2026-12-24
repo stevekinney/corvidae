@@ -47,8 +47,6 @@ Pass `timeWindow` instead of a `lead` snippet for a row led by time, such as a h
 
 The name leads. In a row at least 26rem wide the name keeps at least 10rem, and a trailing value that would leave it less moves to a line of its own under it, at the end. In a row narrower than 26rem, as on a phone, the stale marker and the trailing value sit at the end of the title's line instead of in columns of their own, and the subtitle takes the width under all of them, so a long subtitle uses the whole text column; the value is capped at 6rem and wraps inside it. The name is never broken inside a word to make room: when its longest word would not fit beside them, the marker and the value move together to a line of their own under it. A photo gives up some of its width in a very narrow row for the same reason.
 
-In a row with a lead, a time window or a `lead` snippet, the separator starts at the text column, past the lead. A row without one is unchanged.
-
 ```svelte
 <script lang="ts">
   import { GroupedList, GroupedListItem } from '@lostgradient/cinder';

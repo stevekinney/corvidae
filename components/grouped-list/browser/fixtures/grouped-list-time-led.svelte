@@ -4,7 +4,7 @@
 </script>
 
 <!-- COR-3557: time-led rows in a 280px, a 350px and a 720px container. A narrow name is never
-     broken inside a word, and every separator starts at the text column. -->
+     broken inside a word. COR-3557 AC4: the same rows in a list with `divided={false}`. -->
 <div class="example-frame">
   <div data-testid="timed-280" class="width-280">
     <GroupedList aria-label="Open now 280">
@@ -282,6 +282,60 @@
     </GroupedList>
   </div>
 
+  <div data-testid="undivided-timed" class="width-350">
+    <GroupedList aria-label="Open now, no lines" divided={false}>
+      <GroupedListItem href="/place/0" timeWindow="2–8 pm" timeCaption="2 h 45 min left">
+        {#snippet title()}Sunken Ship{/snippet}
+        {#snippet subtitle()}$3 PBR and $5 shot-and-a-beer{/snippet}
+        {#snippet trailing()}1.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/1" timeWindow="3–6 pm" timeCaption="45 min left">
+        {#snippet title()}Larimer Lantern{/snippet}
+        {#snippet subtitle()}$8 classics and $6 house wine<br />Half-price snacks until 6{/snippet}
+        {#snippet trailing()}0.2 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/2" timeWindow="3–6 pm" timeCaption="45 min left">
+        {#snippet title()}Corner Pocket{/snippet}
+        {#snippet subtitle()}$4 drafts and $8 wings{/snippet}
+        {#snippet trailing()}1.6 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/3" timeWindow="4–7 pm" timeCaption="1 h 45 min left">
+        {#snippet title()}Two Dogs Taproom{/snippet}
+        {#snippet subtitle()}$2 off all drafts{/snippet}
+        {#snippet trailing()}0.3 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/4" timeWindow="4–7 pm" timeCaption="1 h 45 min left">
+        {#snippet title()}Brass Owl{/snippet}
+        {#snippet subtitle()}$9 wine flights<br />$6 spritzes on the patio{/snippet}
+        {#snippet trailing()}1.8 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/place/5" timeWindow="4–6 pm" timeCaption="45 min left">
+        {#snippet title()}The Rooftop{/snippet}
+        {#snippet subtitle()}$6 frozen drinks{/snippet}
+        {#snippet trailing()}0.1 mi{/snippet}
+      </GroupedListItem>
+    </GroupedList>
+  </div>
+  <div data-testid="undivided-kinds" class="width-350">
+    <GroupedList aria-label="Every kind of row, no lines" divided={false} onItemAdd={() => {}}>
+      <GroupedListItem href="/runs/1">
+        {#snippet lead()}45 min left{/snippet}
+        {#snippet title()}Nightly backup{/snippet}
+        {#snippet subtitle()}Running{/snippet}
+      </GroupedListItem>
+      <GroupedListItem href="/runs/2">
+        {#snippet leading()}<span aria-hidden="true">·</span>{/snippet}
+        {#snippet title()}Index rebuild{/snippet}
+      </GroupedListItem>
+      <GroupedListItem actions={[{ label: 'Review', href: '/review' }]} suggested>
+        {#snippet title()}Corner Pocket{/snippet}
+        {#snippet trailing()}1.6 mi{/snippet}
+      </GroupedListItem>
+      <GroupedListItem>
+        {#snippet title()}Ada changed the due date{/snippet}
+      </GroupedListItem>
+    </GroupedList>
+  </div>
   <div data-testid="rtl-list" class="width-350" dir="rtl">
     <GroupedList aria-label="Runs, right to left">
       <GroupedListItem href="/runs/1" data-testid="rtl-first" timeWindow="3–6 pm">

@@ -25,13 +25,11 @@ function measure(rows: Locator, parts: Record<Part, string>): Promise<Row[]> {
   }, parts);
 }
 
-for (const width of [350, 720] as const) {
-  test(`in a ${width}px container the placeholder lines up with the loaded row`, async ({
-    page,
-  }) => {
+for (const host_ of ['width-350', 'width-720', 'undivided-350'] as const) {
+  test(`in ${host_} the placeholder lines up with the loaded row`, async ({ page }) => {
     await resizeAndSettle(page, { width: 900, height: 900 });
     await page.goto(fixtureRoute('skeleton-time-led'), { waitUntil: 'load' });
-    const host = page.getByTestId(`width-${width}`);
+    const host = page.getByTestId(host_);
     const placeholder = await measure(
       host.getByTestId('placeholder').locator('.cinder-grouped-list-item'),
       {
