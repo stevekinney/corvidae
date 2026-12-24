@@ -246,10 +246,11 @@ async function openHydrating(
 
 for (const javaScriptEnabled of [false, true]) {
   test.describe(`unhydrated, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
-    test.use({ javaScriptEnabled });
+    // The viewport is set before the page opens: Firefox never finishes the frames
+    // `resizeAndSettle` waits for on a page with scripting off.
+    test.use({ javaScriptEnabled, viewport: PHONE });
 
     test.beforeEach(async ({ page }) => {
-      await resizeAndSettle(page, PHONE);
       await openServerRenderedPage(page, rendered, { path: PATH });
     });
 
@@ -316,9 +317,15 @@ for (const javaScriptEnabled of [false, true]) {
       expect(new Set(read.links.map((box) => box.height)).size).toBe(1);
       expect(new Set(read.links.map((box) => box.top)).size).toBeGreaterThan(1);
     });
+  });
+}
 
-    test('a wide bar shows the same links in line, with no toggle', async ({ page }) => {
-      await resizeAndSettle(page, { width: 1280, height: 800 });
+for (const javaScriptEnabled of [false, true]) {
+  test.describe(`unhydrated and wide, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+    test.use({ javaScriptEnabled, viewport: { width: 1280, height: 800 } });
+
+    test('shows the same links in line, with no toggle', async ({ page }) => {
+      await openServerRenderedPage(page, rendered, { path: PATH });
 
       await expect(toggle(page)).toBeHidden();
       await expectMenu(page, 'open');
@@ -489,19 +496,27 @@ test.describe('the open menu', () => {
     expect(hydrating.errors).toEqual([]);
   });
 
-  test('returns focus to a Dropdown trigger inside it on Escape', async ({ page }) => {
-    const errors = await openSceneHydrated(page, 'dropdown');
-    const more = scene(page).getByRole('button', { name: 'More' });
-    await more.focus();
-    await page.keyboard.press('Enter');
-    await expect(scene(page).getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+  for (const { name, item } of [
+    { name: 'More', item: 'Settings' },
+    { name: 'Actions', item: 'Archive' },
+  ]) {
+    test(`returns focus to the ${name} Dropdown trigger inside it on Escape`, async ({ page }) => {
+      const errors = await openSceneHydrated(page, 'dropdown');
+      const trigger = scene(page).getByRole('button', { name });
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(scene(page).getByRole('menuitem', { name: item })).toBeVisible();
+      if (name === 'More') {
+        await expect(scene(page).getByRole('menuitem', { name: item })).toBeFocused();
+      }
 
-    await page.keyboard.press('Escape');
-    await expect(scene(page).getByRole('menuitem', { name: 'Settings' })).toBeHidden();
-    await expect(more).toBeFocused();
-    await expect(sceneToggle(page)).toHaveAttribute('aria-expanded', 'true');
-    expect(errors).toEqual([]);
-  });
+      await page.keyboard.press('Escape');
+      await expect(scene(page).getByRole('menuitem', { name: item })).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(sceneToggle(page)).toHaveAttribute('aria-expanded', 'true');
+      expect(errors).toEqual([]);
+    });
+  }
 
   test('closes a MegaMenu panel on the first Escape and itself on the second', async ({ page }) => {
     const errors = await openSceneHydrated(page, 'mega');

@@ -60,6 +60,12 @@
             <DropdownItem>Settings</DropdownItem>
           </DropdownMenu>
         </Dropdown>
+        <Dropdown>
+          {#snippet trigger()}
+            <Button label="Actions" />
+          {/snippet}
+          <DropdownItem>Archive</DropdownItem>
+        </Dropdown>
       {/if}
       {#if scene === 'mega'}
         <MegaMenu

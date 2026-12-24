@@ -215,6 +215,18 @@
     if (isPanelShown()) panel.hidePopover();
   });
 
+  // WebKit's `showModal()` closes an open popover without a `toggle` event, so a dialog opening
+  // is watched for while the menu is open.
+  $effect(() => {
+    if (!mobilePanelOpen || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver((records) => {
+      const dialogChanged = records.some((record) => record.target instanceof HTMLDialogElement);
+      if (dialogChanged && !isPanelShown()) setMobileMenuOpen(false);
+    });
+    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    return () => observer.disconnect();
+  });
+
   // The browser opens and closes a popover itself (the toggle before hydration, a press outside,
   // a close request), and the menu's state follows it.
   function handlePopoverToggle(event: ToggleEvent): void {
