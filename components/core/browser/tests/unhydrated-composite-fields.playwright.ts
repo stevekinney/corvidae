@@ -174,7 +174,10 @@ async function fieldBoxes(page: Page): Promise<string[]> {
     const origin = (await form.boundingBox())!;
     for (const field of FIELDS) {
       const wrapper = form.locator(`[data-field="${field}"]`);
-      const controls = wrapper.locator('input:visible, button:visible, select:visible');
+      // A mounted required field adds a one-pixel `aria-hidden` validity proxy, which nobody sees.
+      const controls = wrapper.locator(
+        ':is(input, button, select):visible:not([aria-hidden="true"])',
+      );
       for (const element of [wrapper, ...(await controls.all())]) {
         const box = await element.boundingBox();
         expect(box, field).not.toBeNull();

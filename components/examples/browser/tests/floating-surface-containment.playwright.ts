@@ -61,24 +61,32 @@ test.describe('floating surfaces escape component containment', () => {
     await expect(emptyState).toHaveText('No results for “not-a-fruit”');
   });
 
-  test('MultiSelect listbox panel portals outside a clipping ancestor', async ({ page }) => {
+  test('MultiSelect listbox panel escapes a clipping ancestor', async ({ page }) => {
     // Regression test: the panel used to be `position: absolute` inside
     // `.cinder-multi-select__control`, so any ancestor with `overflow:
-    // hidden` clipped it regardless of z-index. It now portals directly to
-    // `document.body`, mirroring HoverCard/DropdownMenu's single-element
-    // portal shape (see multi-select.svelte).
+    // hidden` clipped it regardless of z-index. It is now a popover shown in
+    // the top layer under its trigger (COR-3460).
     await openFixture(page, 'multi-select');
     const clippingBounds = await clipComponent(page, '.cinder-multi-select');
 
-    await page.getByRole('button', { name: 'Fruits' }).first().click();
+    const trigger = page.getByRole('button', { name: 'Fruits' }).first();
+    await trigger.click();
     // Class-based, not `#fruit-popover` — the playground's snapshot-mode example
-    // mounting prefixes every id (e.g. `example-mount-basic-fruit-popover`), which
-    // would make a raw id selector fail regardless of whether the portal worked.
-    const panel = page.locator('body > .cinder-multi-select__panel').first();
+    // mounting prefixes every id (e.g. `example-mount-basic-fruit-popover`).
+    const panel = page.locator('.cinder-multi-select__panel:popover-open').first();
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.y < clippingBounds.top || box!.y + box!.height > clippingBounds.bottom).toBe(true);
+    expect(Math.abs(box!.x - (await trigger.boundingBox())!.x)).toBeLessThanOrEqual(2);
+    // `toBeVisible` ignores clipping, so hit-test a point near the panel's bottom edge.
+    const painted = await panel.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return element.contains(
+        document.elementFromPoint(bounds.x + bounds.width / 2, bounds.bottom - 8),
+      );
+    });
+    expect(painted).toBe(true);
   });
 
   test('NavigationBar mobile panel portals outside the bar surface', async ({ page }) => {
