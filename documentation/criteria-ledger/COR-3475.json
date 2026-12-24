@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3475",
+  "branch": "steve/cor-3474-new-charts",
+  "checkedAt": "027806510ff92dd0bb7000cadd9684da98acca5b",
+  "briefVersion": "33a8fd478835",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "chart.types.ts GanttRow and GanttBar; gantt-chart.test.ts, exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "gantt-model.test.ts elapsed and time scales, bars on the axis and evenly spaced ticks around clock changes in ten zones, and the repeated hour in three, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "gantt-chart.test.ts end-before-start; browser spec minimum 2 pixels"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "gantt-chart.test.ts: puts overlapping bars on separate lanes and the rest on one, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "gantt-chart.test.ts focus target and data table cases, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "gantt-chart.test.ts icons and legend; gantt-layout.test.ts icon placement; browser spec icon inside from 20 pixels, or beside a narrower bar when its lane has room"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "gantt-chart.test.ts keyboard readout and Home, End and arrow cases, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "dot-plot-gantt.playwright.ts unhydrated and hydrated at 320"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "gantt-chart-server-render.integration.test.ts reads the visible row and tick labels, exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "README, a11y note, meta.json, schema types, two examples; component-tooling tests exit 0"
+    }
+  ]
+}

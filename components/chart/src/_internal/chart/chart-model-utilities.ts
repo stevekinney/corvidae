@@ -324,10 +324,12 @@ export function nearestTarget(
   targets: readonly ChartTarget[],
   x: number,
   y: number,
-  axis: 'x' | 'y' = 'x',
+  axis: 'x' | 'y' | 'xy' = 'x',
 ): ChartTarget | undefined {
   if (targets.length === 0) return undefined;
   if (targets.length === 1) return targets[0];
+  // Scattered marks form no columns to search, so every target is a candidate.
+  if (axis === 'xy') return closestTarget(targets, x, y);
   const pointerKey = axis === 'x' ? x : y;
   // Binary search for the leftmost target whose key is >= pointer, then
   // compare the adjacent dominant-axis buckets. The nearest target can live in
@@ -367,9 +369,17 @@ export function nearestTarget(
     addBucket(low - 1);
   }
 
+  return closestTarget(candidates, x, y);
+}
+
+function closestTarget(
+  targets: readonly ChartTarget[],
+  x: number,
+  y: number,
+): ChartTarget | undefined {
   let nearest: ChartTarget | undefined;
   let nearestDistance = Number.POSITIVE_INFINITY;
-  for (const target of candidates) {
+  for (const target of targets) {
     const targetDistance = Math.hypot(target.x - x, target.y - y);
     if (targetDistance >= nearestDistance) continue;
     nearest = target;
