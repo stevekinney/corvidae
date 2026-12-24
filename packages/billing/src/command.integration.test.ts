@@ -8,6 +8,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { processEnvironment } from './environment-configuration.ts';
 
 /** Assembled, so that no file holds a string a secret scanner reads as a live key. */
 const KEY = ['sk', 'test', '51ChildProcessKeyThatMustNeverBePrinted'].join('_');
@@ -48,7 +49,7 @@ async function runBin(name: string, files: Record<string, string>) {
   for (const [file, source] of Object.entries(files)) await Bun.write(join(folder, file), source);
   const { stdout, stderr, exitCode } = await runWithHangGuard(
     [process.execPath, BIN, 'push', '--catalog', join(folder, 'catalog.ts')],
-    { cwd: directory, env: { PATH: process.env['PATH'] ?? '', STRIPE_SECRET_KEY: KEY } },
+    { cwd: directory, env: { PATH: processEnvironment()['PATH'] ?? '', STRIPE_SECRET_KEY: KEY } },
   );
   return { output: `${stdout.toString()}\n${stderr.toString()}`, exitCode };
 }

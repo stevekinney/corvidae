@@ -15,13 +15,13 @@ import type Stripe from 'stripe';
 import type { Catalog, Interval, Price, Product } from './catalog.ts';
 
 /** The products one portal configuration can offer (Stripe: "up to 10 products"). */
-export const MAXIMUM_PORTAL_PRODUCTS = 10;
+const MAXIMUM_PORTAL_PRODUCTS = 10;
 /** Stripe's page size limit, and the most lookup keys one list request takes. */
 const PAGE_SIZE = 100;
 const LOOKUP_KEY_BATCH = 10;
 
 /** A push that changes nothing, because what Stripe holds cannot be made to match safely. */
-export class PushRefusedError extends Error {
+class PushRefusedError extends Error {
   override readonly name = 'PushRefusedError';
 }
 

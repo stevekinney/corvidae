@@ -10,7 +10,7 @@ import {
   readState,
   SECRET_KEY,
 } from './push.test-support.ts';
-import { planPush, PushRefusedError } from './push.ts';
+import { planPush } from './push.ts';
 import type { StripeStandIn } from './testing.ts';
 
 const writes = (standIn: StripeStandIn) =>
@@ -314,7 +314,7 @@ async function refusal(stripe: Stripe, standIn: StripeStandIn, catalog: Catalog)
     () => undefined,
     (reason: unknown) => reason,
   );
-  expect(error).toBeInstanceOf(PushRefusedError);
+  expect(error).toMatchObject({ name: 'PushRefusedError' });
   expect(writes(standIn)).toHaveLength(written);
   return (error as Error).message;
 }

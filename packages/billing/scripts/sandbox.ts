@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { Stripe } from 'stripe';
 import { monthly, once, type CatalogDefinition, type Product } from '../src/catalog.ts';
 import { redact, runBillingCommand } from '../src/command.ts';
-import { stripeEnvironment } from '../src/environment-configuration.ts';
+import { processEnvironment } from '../src/environment-configuration.ts';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -251,7 +251,7 @@ export async function runSandbox(host: SandboxHost): Promise<number> {
 
 if (import.meta.main) {
   process.exitCode = await runSandbox({
-    environment: stripeEnvironment(),
+    environment: processEnvironment(),
     write: (line) => void process.stdout.write(line + '\n'),
     fetch: globalThis.fetch,
   });
