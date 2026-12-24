@@ -1,0 +1,48 @@
+{
+  "issue": "COR-3491",
+  "branch": "steve/cinder-control-options",
+  "checkedAt": "b4eb26563c51c1e59efd883360be819670e7932d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "two-tone fixture captured on a Sprite in both shapes at xs, md and xl, light and dark, read"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "color-swatch-picker-two-tone.test.ts, shared color, three swatches, each selectable, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "color-swatch-picker-two-tone.test.ts, onValueChange and bound value receive value, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "color-swatch-picker.test.ts unmodified, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "captures of the selected black and white swatch read; the tick sits on its own contrasting disc"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "color-swatch-picker-two-tone.test.ts, name alone or both colors, exit 0; failed on the old source"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "color-swatch-picker-two-tone.test.ts, checkerboard for either translucent color, exit 0; capture of a translucent second color read"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "ColorSwatchPicker README and examples/theme-picker.example.svelte, read"
+    }
+  ]
+}

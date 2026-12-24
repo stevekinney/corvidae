@@ -1,0 +1,28 @@
+{
+  "issue": "COR-3490",
+  "branch": "steve/cinder-control-options",
+  "checkedAt": "b4eb26563c51c1e59efd883360be819670e7932d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/slider/browser/tests/knob-focus-ring.playwright.ts, ring color case, on a Sprite at cefc2e26bd, exit 0; failed with knob.css from ca3afd9c29 (box-shadow none)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "knob.css :focus-visible rules read; the same browser case asserts the accent color is absent from the ring"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "knob-focus-ring.playwright.ts, forced colors case, on a Sprite, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "knob-focus-ring.playwright.ts covers AC1 and AC3; the AC1 case failed with the old stylesheet and the forced-colors case passed, as expected"
+    }
+  ]
+}
