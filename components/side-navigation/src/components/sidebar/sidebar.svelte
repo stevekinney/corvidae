@@ -209,6 +209,8 @@
      breakpoint, and below it the popover is closed until something opens it. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- The tab stop is -1, and only while the drawer is a modal dialog, which takes its focus. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <aside
   bind:this={element}
   {...rest}

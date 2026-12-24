@@ -57,7 +57,8 @@ function triggers(menu: Locator): Locator {
 }
 
 async function boxes(locator: Locator) {
-  return Promise.all((await locator.all()).map((element) => element.boundingBox()));
+  const elements = await locator.all();
+  return Promise.all(elements.map((element) => element.boundingBox()));
 }
 
 for (const javaScriptEnabled of [false, true]) {

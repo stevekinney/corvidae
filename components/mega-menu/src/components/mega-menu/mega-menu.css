@@ -339,8 +339,8 @@
     /* Overlay: the content covers the nav's box and takes no line; the panel hangs under it. */
     .cinder-mega-menu__disclosure--overlay[open]::details-content {
       position: absolute;
+      /* No inline inset: it keeps its place at the row's own start, in either direction. */
       inset-block: 0;
-      inset-inline-start: 0;
       inline-size: min(48rem, calc(100vw - 2 * var(--cinder-space-4)));
       pointer-events: none;
       z-index: var(--cinder-z-dropdown);
