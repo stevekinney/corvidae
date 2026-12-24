@@ -315,6 +315,38 @@ describe('an account that fails in refreshStale', () => {
     });
   });
 
+  test('moves a readable account back though the key it visited has gone', async () => {
+    const shop = await buyers('ada');
+    const [visited] = await shop.attemptKeys();
+    const now = shop.clock.now();
+    const fetch = async () => {
+      await shop.storage.delete(visited!);
+      return stripeFailure(500);
+    };
+    await shop.connect({ fetch }).billing.refreshStale({ limit: 10 });
+    expect(await shop.record('ada')).toMatchObject({ attemptedAt: now });
+    await expectOneAttempt(shop, 'ada');
+  });
+
+  test('takes an unreadable account another call moved, on the last try, for moved', async () => {
+    const shop = await buyers('ada');
+    await shop.put(shop.keys.account('ada'), 'not a record');
+    const [visited] = await shop.attemptKeys();
+    const theirs = attemptKey(shop, shop.clock.now() + 1, 'ada');
+    let writes = 0;
+    const storage = writing(shop, async (conditions, operations) => {
+      writes += 1;
+      if (writes < 5) return false;
+      await shop.storage.delete(visited!);
+      await shop.put(theirs, { version: 1, account: 'ada' });
+      return shop.storage.conditionalBatch!(conditions, operations);
+    });
+    await shop.connect({ storage }).billing.refreshStale({ limit: 10 });
+    expect(shop.errors.map(({ code }) => code)).toEqual(['invalid-record', 'refresh-failed']);
+    expect(writes).toBe(5);
+    expect(await shop.attemptKeys()).toEqual([theirs]);
+  });
+
   test('moves only its attempt key when its record cannot be read', async () => {
     const shop = await buyers('ada', 'bob');
     await shop.put(shop.keys.account('ada'), 'not a record');

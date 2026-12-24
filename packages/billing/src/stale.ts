@@ -22,8 +22,9 @@ export interface RefreshStaleResult {
  * Puts an account that failed behind the others, and says whether it did. A record that cannot be
  * read is left as it is, and only its key moves.
  *
- * The write needs the visited key to be there still: once it is gone another call has moved the
- * account, and a second key would follow an unreadable record for good.
+ * Only that move needs the visited key to be there still, because the record cannot say which key
+ * is current. A key that is gone was moved by another call, which counts as moved here: a second
+ * key would follow the record for good. A write that saves a record never needs the old key.
  */
 async function moveToBack(
   context: BillingContext,
@@ -38,8 +39,12 @@ async function moveToBack(
     const record = bytes === null ? undefined : parseAccount(bytes);
     // An account with no customer has no place in the queue: the next call removes its key.
     if (bytes === null || record?.customers.length === 0) return false;
-    const held = await storage.get(visited);
-    if (held === null) return false;
+    const conditions = [{ key: account, expectedValue: bytes }];
+    if (record === undefined) {
+      const held = await storage.get(visited);
+      if (held === null) return true;
+      conditions.push({ key: visited, expectedValue: held });
+    }
     const at = now();
     const next = keys.attempt(at, accountId);
     const old = new Set([visited]);
@@ -57,11 +62,9 @@ async function moveToBack(
       const value = encodeRecord({ ...record, attemptedAt: at });
       operations.push({ type: 'put', key: account, value });
     }
-    const conditions = [
-      { key: account, expectedValue: bytes },
-      { key: visited, expectedValue: held },
-    ];
     if (await write(conditions, operations)) return true;
+    // Lost to the call that moved the key: nothing to retry, and nothing to report.
+    if (record === undefined && (await storage.get(visited)) === null) return true;
   }
   store.conflict(accountId);
   return false;
