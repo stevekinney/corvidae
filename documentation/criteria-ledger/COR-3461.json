@@ -1,9 +1,9 @@
 {
   "issue": "COR-3461",
   "branch": "steve/cor-3461-date-and-folder-fields",
-  "checkedAt": "11d9372cec2e073c68f292fe021b543252da5071",
+  "checkedAt": "98d4b5e9f247b6d431db09d4e1ca62c7f121985d",
   "briefVersion": "26af39e9825a",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "unhydrated-date-fields.playwright.ts written, not yet run"
+      "status": "met-on-branch",
+      "evidence": "unhydrated-date-fields.playwright.ts with JavaScript off and on, on a Sprite at 98d4b5e9f2; exit 0"
     },
     {
       "id": "AC4",
@@ -47,8 +47,8 @@
     },
     {
       "id": "AC9",
-      "status": "not-met",
-      "evidence": "unhydrated-date-fields.playwright.ts written, not yet run here or against main"
+      "status": "met-on-branch",
+      "evidence": "the same spec passes at 98d4b5e9f2 and failed 6 of 6 at 24a1679dbd with the date component sources restored to 0a4c3b9587"
     }
   ]
 }

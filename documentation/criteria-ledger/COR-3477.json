@@ -1,9 +1,9 @@
 {
   "issue": "COR-3477",
   "branch": "steve/cor-3461-date-and-folder-fields",
-  "checkedAt": "11d9372cec2e073c68f292fe021b543252da5071",
+  "checkedAt": "98d4b5e9f247b6d431db09d4e1ca62c7f121985d",
   "briefVersion": "103f38669db6",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -47,8 +47,8 @@
     },
     {
       "id": "AC9",
-      "status": "not-met",
-      "evidence": "folder-drop.playwright.ts written, not yet run"
+      "status": "met-on-branch",
+      "evidence": "folder-drop.playwright.ts passes on a Sprite at 98d4b5e9f2; failed 3 of 3 at 24a1679dbd with the component sources restored to 0a4c3b9587"
     }
   ]
 }
