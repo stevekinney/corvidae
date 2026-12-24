@@ -1,14 +1,14 @@
 {
   "issue": "COR-3502",
   "branch": "steve/cor-3502-refusal-reason",
-  "checkedAt": "2832f719fc456838ee7602e93ba5016bc6b68e8f",
+  "checkedAt": "67053a65ea0b8af0ef5486539c361b7cb942e567",
   "briefVersion": "bac86a905b96",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "connection-shaped-runs.test.ts 'keeps why it was refused' and 'tells someone the plan was shared with' pass, and both fail with the recording call removed. Scheduled and by-hand agent runs only: a workflow instance (signal or hook start) is not a task and tasks.explain stays generic for it."
+      "evidence": "connection-shaped-runs.test.ts 'keeps why it was refused' and 'tells someone the plan was shared with' pass, and both fail with the recording call removed. Covers scheduled and by-hand agent runs. A workflow instance (signal or hook start) is not a task and tasks.explain stays generic for it; its agent step is a task, appears in tasks.list and carries the reason (from the independent review)."
     },
     {
       "id": "AC2",
