@@ -653,7 +653,8 @@ async function sendImages(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Set later' }).click();
 }
 
-const ARRIVING = ['html', 'picture', 'plain', 'flavor', 'dropped', 'typed'];
+/** The ways that draw an image. Typed Markdown stays text in this surface, so it draws none. */
+const ARRIVING = ['html', 'picture', 'plain', 'flavor', 'dropped'];
 
 test('loads remote images when nothing holds them back', async ({ componentPage }) => {
   const { page, requested } = await openOptions(componentPage);
@@ -673,7 +674,7 @@ test('requests no remote image, however it arrives, and keeps it in the value', 
   await expect(page.locator('#held .markdown-editor-held-image')).toHaveText(
     'Remote image not loaded: Later',
   );
-  for (const name of ARRIVING) {
+  for (const name of [...ARRIVING, 'typed']) {
     await expect(page.getByTestId('received-value')).toContainText(
       `https://images.example/${name}.png`,
     );
