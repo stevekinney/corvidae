@@ -1,69 +1,69 @@
 {
   "issue": "COR-3436",
   "branch": "steve/cor-3436-sessions",
-  "checkedAt": "9779bea75514cc6b7764d90e615d0b91f7acb3cc",
+  "checkedAt": "042df378a469713b6f47d82624810af1e9c95ba6",
   "briefVersion": "0a4f2db4e1f9",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
-      "status": "not-met",
-      "evidence": "Declared in src/sessions.ts; not implemented"
+      "status": "met-on-branch",
+      "evidence": "createSessions exported from @lostgradient/credentials/sessions; src/sessions.test.ts 248 pass, exit 0"
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "Contract and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "Shared contract cases for list, renew, end, endOthers, endAll, renewal against ending, shared summary shape and provider; unreadable rows; sessions.test.ts and workerd suite, exit 0"
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "Contract and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "Exact Set-Cookie and origin cases exit 0; browser/tests/session-cookie.playwright.ts 3 passed in Chromium, Firefox and WebKit on a Sprite; WebKit failed when the cookie was forced Secure"
     },
     {
       "id": "AC4",
-      "status": "not-met",
-      "evidence": "Contract and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "Lifetime, renewal, shortened and renewal-off cases; sessions.test.ts exit 0"
     },
     {
       "id": "AC5",
-      "status": "not-met",
-      "evidence": "Contract and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "Proof replaces the entry, old cookie refused, other person's proof changes nothing, requireRecent ten minutes; sessions.test.ts exit 0"
     },
     {
       "id": "AC6",
-      "status": "not-met",
-      "evidence": "Store and object interfaces declared; not implemented"
+      "status": "met-on-branch",
+      "evidence": "One suite over memory, D1, SQLite objects and key-value objects in workerd: credentials test:slow 474 pass, 0 fail on a Sprite"
     },
     {
       "id": "AC7",
-      "status": "not-met",
-      "evidence": "Contract and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "Ending, purge and alarm cases; a no-op alarm failed 16 cases and an always-reset alarm failed 2 on a Sprite; workerd lane exit 0"
     },
     {
       "id": "AC8",
-      "status": "not-met",
-      "evidence": "IssuerSession declared; not implemented"
+      "status": "met-on-branch",
+      "evidence": "issuerSession holds signedInAt and stillSignedIn for any method; sessions.test.ts and approval contract exit 0"
     },
     {
       "id": "AC9",
-      "status": "not-met",
-      "evidence": "Approval states described in session-concurrency.md; issuer unchanged"
+      "status": "met-on-branch",
+      "evidence": "approval-contract.ts over both stores for browser and device; issuer.test.ts and oauth-store.test.ts 268 pass, exit 0; mcp test:slow 18 pass on a Sprite without admission-redis (no Docker); sessionCondition removed"
     },
     {
       "id": "AC10",
-      "status": "not-met",
-      "evidence": "Declared and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "isSameOriginWrite(request, publicOrigin) case table; sessions.test.ts exit 0"
     },
     {
       "id": "AC11",
-      "status": "not-met",
-      "evidence": "Contract and cases written; not implemented"
+      "status": "met-on-branch",
+      "evidence": "Listener cases for endings, sign-out, purge and alarm; a failing listener is reported; sessions.test.ts and workerd lane exit 0"
     },
     {
       "id": "AC12",
-      "status": "not-met",
-      "evidence": "README section written; release:check not added"
+      "status": "met-on-branch",
+      "evidence": "README shows both stores against real Workers types; bun run --filter @lostgradient/credentials release:check exit 0"
     }
   ]
 }
