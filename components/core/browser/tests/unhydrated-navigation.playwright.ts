@@ -178,6 +178,7 @@ for (const javaScriptEnabled of [false, true]) {
     });
 
     test('opens the menu by pointer and follows a link', async ({ page }) => {
+      await expectMenu(page, 'closed');
       await toggle(page).click();
       await expectMenu(page, 'open');
       await expectPanelUnderToggle(page);
