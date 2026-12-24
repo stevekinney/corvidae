@@ -2,8 +2,7 @@
 
 ## 0.41.0
 
-- `CodeEditor` edits JavaScript, TypeScript, Markdown, YAML, JSON and plain text, loading only the chosen language. It is a `textarea` that posts with its form until CodeMirror loads, takes `diagnostics`, and keeps Tab for moving focus unless `tabIndents` is set.
-- `JsonEditor` is built on `CodeEditor`. It now lays out its label and description as `Textarea` does, shows a read-only field and a focused invalid one as `Textarea` does, turns its frame red for a line marked through `diagnostics`, and draws a caret and selection that can be seen in the dark theme.
+- New `--cinder-reading-*` tokens set long text for reading: seven roles, each with a size, line height, weight and letter spacing, and `--cinder-reading-measure`, a line of about 68 letters. The theme builder edits them.
 - Breaking: `Collapsible`, `AccordionItem` and `Faq` are a native `<details>` and `<summary>`, so a page that runs no script opens them, and closed content is in the server HTML. The trigger is no longer a `button`: it carries no `aria-expanded`, and a disabled one carries `aria-disabled`. `lazy` on `Collapsible` and `AccordionItem` mounts content only while open.
 - Breaking: every `TabPanel` is in the page, the inactive ones hidden until found, and each `Tab` is a link, so a disabled one carries `aria-disabled` rather than `disabled`. `lazy` on `TabPanel` mounts content only while active. `Tabs` accepts `links`, which draws the bar as a list of the caller's links.
 - `LoadMore` accepts `href` and `Table` accepts `sortLinks`, so a page that runs no script can page and sort.
@@ -12,6 +11,8 @@
 - `ColorPicker`: a swipe up or down that starts on the hue or alpha slider scrolls the page instead of changing the color. A slider whose drag the browser cancels puts the earlier color back, and `onValueChange` reports it.
 - `ColorPicker`: a handle at the end of its track stays inside it, and all of it can be dragged. Its swatch, and `ColorField`'s, show a see-through color solid on one half.
 - `ColorPicker`: black, white and gray keep the hue chosen for them when the page hands the same color back.
+- `CodeEditor` edits JavaScript, TypeScript, Markdown, YAML, JSON and plain text, loading only the chosen language. It is a `textarea` that posts with its form until CodeMirror loads, takes `diagnostics`, and keeps Tab for moving focus unless `tabIndents` is set.
+- `JsonEditor` is built on `CodeEditor`. It now lays out its label and description as `Textarea` does, shows a read-only field and a focused invalid one as `Textarea` does, turns its frame red for a line marked through `diagnostics`, and draws a caret and selection that can be seen in the dark theme.
 - `PricingCard` accepts `formAction`, and a `PricingComparison` tier's `callToAction` accepts `formAction` in place of `href`: a button in a form that sends a `POST`, with or without JavaScript. The `FormAction` type is exported. `PricingCard` also accepts `selectedLabel`.
 - `PlanSummary` shows a person's current plan and its status, and `UpgradePrompt` says which plan opens a locked feature.
 - A word too long for a `PricingCard` feature now wraps instead of being cut off, a price period keeps its own spaces, and each `PricingComparison` call to action stands further from its price. `PricingComparison` accepts `featuresLabel`.
