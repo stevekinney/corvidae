@@ -26,6 +26,7 @@ const accepted: PaginationProps[] = [
   { hasNextPage: true },
   { onPrevious: call },
   { onNext: call },
+  { totalPages: 3, onCurrentPageChange: (page) => void page },
 ];
 
 // @ts-expect-error totalPages is a number.
@@ -48,6 +49,9 @@ const numberedHasPrevious: PaginationProps = { ...numbered, hasPreviousPage: tru
 // @ts-expect-error page links take no hasNextPage.
 const numberedHasNext: PaginationProps = { ...numbered, hasNextPage: true };
 
+// @ts-expect-error page links take no onCurrentPageChange.
+const numberedPageChange: PaginationProps = { ...numbered, onCurrentPageChange: call };
+
 // @ts-expect-error a previous cursor link takes no onPrevious.
 const previousPreviousCall: PaginationProps = { ...previous, onPrevious: call };
 // @ts-expect-error a previous cursor link takes no onNext.
@@ -57,6 +61,9 @@ const previousHasPrevious: PaginationProps = { ...previous, hasPreviousPage: tru
 // @ts-expect-error a previous cursor link takes no hasNextPage.
 const previousHasNext: PaginationProps = { ...previous, hasNextPage: true };
 
+// @ts-expect-error a previous cursor link takes no onCurrentPageChange.
+const previousPageChange: PaginationProps = { ...previous, onCurrentPageChange: call };
+
 // @ts-expect-error a next cursor link takes no onPrevious.
 const nextPreviousCall: PaginationProps = { ...next, onPrevious: call };
 // @ts-expect-error a next cursor link takes no onNext.
@@ -65,6 +72,9 @@ const nextNextCall: PaginationProps = { ...next, onNext: call };
 const nextHasPrevious: PaginationProps = { ...next, hasPreviousPage: true };
 // @ts-expect-error a next cursor link takes no hasNextPage.
 const nextHasNext: PaginationProps = { ...next, hasNextPage: true };
+
+// @ts-expect-error a next cursor link takes no onCurrentPageChange.
+const nextPageChange: PaginationProps = { ...next, onCurrentPageChange: call };
 
 // @ts-expect-error a cursor link with no URL is still a cursor link, so it takes no hasNextPage.
 const emptyPreviousHasNext: PaginationProps = { previousHref: undefined, hasNextPage: true };
@@ -79,7 +89,7 @@ const numberedAndNext: PaginationProps = { ...numbered, ...next };
 const numberedWithoutTotal: PaginationProps = { buildHref };
 
 test('Pagination modes are mutually exclusive', () => {
-  expect(accepted).toHaveLength(14);
+  expect(accepted).toHaveLength(15);
   expect([
     textTotal,
     textHasPrevious,
@@ -103,5 +113,8 @@ test('Pagination modes are mutually exclusive', () => {
     numberedAndPrevious,
     numberedAndNext,
     numberedWithoutTotal,
-  ]).toHaveLength(22);
+    numberedPageChange,
+    previousPageChange,
+    nextPageChange,
+  ]).toHaveLength(25);
 });

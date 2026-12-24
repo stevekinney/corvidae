@@ -253,7 +253,7 @@ export function waitingLabel(item: NotificationItem): string {
   return item.detail === '' ? item.title : `${item.title}, ${item.detail}`;
 }
 
-/** What a waiting item's row says after its sentence: the kind of wait ("Approval, waiting", "Question"). */
+/** What a waiting item's row says after its sentence: the kind of wait ("Approval", "Question"). */
 export function waitingMeta(item: NotificationItem): string {
   return item.kind === 'approval'
     ? PALETTE_COPY.waitingMeta.approval
@@ -418,13 +418,13 @@ export function runStanding(run: Pick<RunMatch, 'status' | 'waiting'>): string {
 }
 
 /**
- * What a run's row says after its title: the agent that ran, then how it stands ("Tool runner,
- * waiting for approval"). A run called after its agent does not name the agent twice.
+ * What a run's row says after its title: the agent that ran, then how it stands ("Tool runner",
+ * "waiting for approval"). A run called after its agent does not name the agent twice.
  */
-export function runMeta(run: RunMatch, agentText: string | undefined): string {
+export function runMeta(run: RunMatch, agentText: string | undefined): readonly string[] {
   return agentText === undefined || agentText === run.title
-    ? runStanding(run)
-    : `${agentText}, ${runStanding(run)}`;
+    ? [runStanding(run)]
+    : [agentText, runStanding(run)];
 }
 
 /** How many of the newest runs the palette reads to search them. */

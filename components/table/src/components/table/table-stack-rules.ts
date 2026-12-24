@@ -249,16 +249,16 @@ const CARD_RULES: readonly StackRule[] = [
       'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, 0px); border-radius: 0; box-shadow: none; isolation: isolate;',
   },
   // Selection reserves a trailing grid column. Its block size is zero so a short title sets the
-  // track height, and the hit area can extend through the row's padding.
+  // track height, and the hit area can extend through the row's padding. The room after the control
+  // is its own margin, not the row's padding, so the fields keep the width they have without it.
   {
     selectors: ['& .cinder-table__body .cinder-table__row:has(> .cinder-table__cell--selection)'],
-    declarations:
-      'grid-template-columns: minmax(0, 1fr) auto auto auto; padding-inline-end: var(--cinder-space-4);',
+    declarations: 'grid-template-columns: minmax(0, 1fr) auto auto auto;',
   },
   {
     selectors: ['& .cinder-table__body .cinder-table__row > .cinder-table__cell--selection'],
     declarations:
-      'grid-column: 4; grid-row: 1; align-self: start; align-items: center; inline-size: max-content; block-size: 0; margin-inline-start: var(--cinder-space-4); margin-block-start: calc(0.5lh + var(--_cinder-table-title-label-offset, 0px)); font-size: var(--cinder-text-base); position: relative; z-index: 1;',
+      'grid-column: 4; grid-row: 1; align-self: start; align-items: center; inline-size: max-content; block-size: 0; margin-inline: var(--cinder-space-4) max(0px, var(--cinder-space-4) - var(--_cinder-table-row-inset-end, 0px)); margin-block-start: calc(0.5lh + var(--_cinder-table-title-label-offset, 0px)); font-size: var(--cinder-text-base); position: relative; z-index: 1;',
   },
   {
     selectors: [

@@ -678,6 +678,8 @@ describe('a run recovery resumes on a newer definition', () => {
     });
     expect(held).toMatchObject({ state: 'complete', people: [ALICE, BOB, DAVE] });
     expect(await second.bureau.contributorsOf(task.id)).toEqual(known(ALICE, BOB, DAVE));
+    // Its chat holds them too, since what the run wrote there is sent with every later run of it.
+    expect(await second.bureau.contributorsOfContext(task.id)).toEqual(known(ALICE, BOB, DAVE));
   });
 });
 

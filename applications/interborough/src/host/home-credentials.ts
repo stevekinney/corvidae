@@ -79,6 +79,8 @@ export type HomeCredentials = {
   readonly signInStore: SealedCredentialStore;
   /** The registry of the home's stable connection identifiers. */
   readonly registry: ConnectionRegistry;
+  /** The store of the home's connection ownership and grant record (`connection-access.ts`). */
+  readonly sharingStore: SealedCredentialStore;
   /**
    * Removes every older record a sealed one supersedes, the pointer's client included. It repairs
    * a removal that was interrupted, and rejects when an older record is still readable.
@@ -140,8 +142,9 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
     },
     ...now,
   });
+  const sealed = createSealedCredentialStore({ records, keys, workspaceId, ...now });
   const registry = createConnectionRegistry({
-    store: createSealedCredentialStore({ records, keys, workspaceId, ...now }),
+    store: sealed,
     workspaceId,
     ownerId,
     audience,
@@ -150,6 +153,7 @@ export function createHomeCredentials(options: HomeCredentialsOptions): HomeCred
   return {
     signInStore,
     registry,
+    sharingStore: sealed,
     async reconcileConnections(providers) {
       const sources = [
         {

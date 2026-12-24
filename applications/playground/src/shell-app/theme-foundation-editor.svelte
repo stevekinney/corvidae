@@ -300,7 +300,7 @@
       label="Protect this value"
       description="Presets that change a whole scale skip it, and it cannot be edited until you turn this off."
       checked={locked}
-      onValueChange={(next) => void controller.setLocked(row.path, next)}
+      onCheckedChange={(next) => void controller.setLocked(row.path, next)}
     />
 
     {#if applyDisabled}

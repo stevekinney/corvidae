@@ -98,14 +98,14 @@ The component treats that point as a Floating UI virtual anchor, not as the pane
   id="my-selection-popover"
   open={isOpen}
   {position}
-  onClose={handleClose}
+  onDismiss={handleClose}
   onCommentSubmit={handleCommentSubmit}
 />
 ```
 
 ## Custom actions
 
-By default the popover offers the comment flow: an "Add comment" button that expands into an inline composer. Pass an `actions` snippet to replace that flow with your own controls, such as a quote action. The snippet is called with `{ close }`; calling `close` dismisses the popover through the same path as Escape and an outside click, so `onClose` fires.
+By default the popover offers the comment flow: an "Add comment" button that expands into an inline composer. Pass an `actions` snippet to replace that flow with your own controls, such as a quote action. The snippet is called with `{ close }`; calling `close` dismisses the popover through the same path as Escape and an outside click, so `onDismiss` fires.
 
 ```svelte
 <SelectionPopover
@@ -113,7 +113,7 @@ By default the popover offers the comment flow: an "Add comment" button that exp
   open={isOpen}
   {position}
   label="Quote selection"
-  onClose={handleClose}
+  onDismiss={handleClose}
 >
   {#snippet actions({ close })}
     <Button
@@ -134,8 +134,8 @@ With `actions` given:
 - `onCommentSubmit` and `onExpand` are never called, and Enter and Space no longer expand the popover.
 - Focus moves to the first action once the popover is positioned and open. If a pointer is still down, as in a drag-select, the move waits for the pointer to be released so the selection is not cut short. Open the popover once the selection gesture has finished where you can (for example on `pointerup` or `selectionchange` after a drag); keyboard selection with Shift and the arrow keys has no such release, so the move takes focus as soon as the popover is positioned.
 - The actions are one Tab stop. Left and Right arrows move focus between them, and Home and End jump to the first and last. This is the same implementation `Toolbar` uses, so editable controls keep Home and End and let Left and Right move focus only at the matching caret boundary, and disabling or enabling an action re-computes the Tab stop.
-- On close, focus returns to the element that had it before the popover opened. After a mouse selection that is usually the page body, so name a specific element yourself in `onClose` if focus should land somewhere else.
-- Escape and a pointer press outside call `onClose`, exactly as without `actions`.
+- On close, focus returns to the element that had it before the popover opened. After a mouse selection that is usually the page body, so name a specific element yourself in `onDismiss` if focus should land somewhere else.
+- Escape and a pointer press outside call `onDismiss`, exactly as without `actions`.
 - Selection tracking stays with the caller, as in the other examples.
 
 The `label` prop sets the toolbar's accessible name and defaults to "Selection actions". Give it a name that fits the actions you render.
@@ -150,10 +150,10 @@ The `label` prop sets the toolbar's accessible name and defaults to "Selection a
 | `id` | `string` | yes | — | Unique identifier for the popover. |
 | `label` | `string` | no | `"Selection actions"` | Accessible name of the toolbar. |
 | `open` | `boolean` | no | — | Whether the popover is visible. |
-| `actions` | `(opaque)` | no | — | Caller-supplied actions that replace the built-in comment button and inline composer. Called with `{ close }`; `close` dismisses the popover through the same path as Escape and an outside click, so `onClose` fires. When given, `onCommentSubmit` and `onExpand` are never called, Enter and Space no longer expand the popover, and focus moves to the first action when the popover opens. Not expressible in JSON Schema; see the component types for the signature. |
+| `actions` | `(opaque)` | no | — | Caller-supplied actions that replace the built-in comment button and inline composer. Called with `{ close }`; `close` dismisses the popover through the same path as Escape and an outside click, so `onDismiss` fires. When given, `onCommentSubmit` and `onExpand` are never called, Enter and Space no longer expand the popover, and focus moves to the first action when the popover opens. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCancel` | `(opaque)` | no | — | Called when the composer is canceled. Not expressible in JSON Schema; see the component types for the signature. |
-| `onClose` | `(opaque)` | no | — | Called when the popover should close. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCommentSubmit` | `(opaque)` | no | — | Called when a comment is submitted. Not expressible in JSON Schema; see the component types for the signature. |
+| `onDismiss` | `(opaque)` | no | — | Called when the person dismisses the popover: Escape, a press outside, `close` from `actions`, or a page scroll or viewport resize (ignored while a pointer is held, and for the composer's own on-screen keyboard). In the open composer, the first Escape cancels the composer instead. Not called when the parent sets `open` to `false`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onExitComplete` | `(opaque)` | no | — | Called once the popover's exit transition has genuinely finished and it has fully unmounted from the layout (see `_internal/OVERLAY-POLICY.md` § "Transition lifecycle"). This component intentionally never unmounts ITS OWN root element while closing — `data-cinder-visible`/ `data-cinder-closing` drive the retained fade instead of an `{#if}` gate — so a consumer that wraps this component in its own `{#if}` keyed directly on the same state that flips `open` false would destroy the whole component instance before its exit transition ever gets a chance to play. Use this callback to decouple that wrapping condition from the live open state: keep the consumer's own mount gate true until this fires, then clear it. Not expressible in JSON Schema; see the component types for the signature. |
 | `onExpand` | `(opaque)` | no | — | Called when the compact action expands into the composer. Not expressible in JSON Schema; see the component types for the signature. |
 | `position` | `(opaque)` | yes | — | Viewport-relative anchor point for the popover. Not expressible in JSON Schema; see the component types for the signature. |

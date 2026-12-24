@@ -1,10 +1,34 @@
 # Cinder changelog
 
-## Unreleased
+## 0.40.0
 
+- Breaking: callbacks are named one way across Cinder. A callback that reports a bindable prop is `on<Prop>Change`, `on<Prop>ChangeRequest` can refuse the change, `onDismiss` means the person closed it, `onExitComplete` means the closing animation finished, and a lowercase name is always the DOM's own event. The old names are gone:
+  - `Checkbox` and `Toggle`: `onValueChange` is `onCheckedChange`, and `onValueChangeRequest` is `onCheckedChangeRequest`.
+  - `Collapsible`, and the detail of a `RunStepTimeline` step: `onToggle` is `onOpenChange`.
+  - `Carousel`: `onSlideChange` is `onActiveIndexChange`.
+  - `KeyValueEditor`: `onValueChange` is `onEntriesChange`.
+  - `Citation`: `onCloseComplete` is `onExitComplete`. `CommandPalette`: `onClose` is `onExitComplete`.
+  - `SelectionPopover`: `onClose` is `onDismiss`.
+  - `DataTable`: `onReachEnd` is `onEndReached`.
+  - `DropZone`: `onFiles` is `onFilesAccepted`.
+  - `StackedListItem`: `onRetryClick` is `onRetry`. `TerminalFrame`: `onReloadRequest` is `onReload`.
+  - `Image`: `onLoad` and `onError` are `onload` and `onerror`.
+- More components say when they change a bindable prop, so a page can listen without binding. Each callback runs only when the component makes the change, never when the page does or when a form resets.
+  - `onOpenChange`: `AlertDialog`, `CommandMenu`, `CommandPalette`, `ConfirmDialog`, `Drawer`, `Dropdown`, `InlineConfirm`, `Modal`, `Popover`, `SpeedDial`, `ToolCallPanel`, `ToolCallRail` and `ToolPicker`. `NavigationBar` has `onMobileMenuOpenChange`.
+  - `onExpandedChange`: `SideNavigationGroup`, `StackedListItem` and `Text`. `Accordion` and `Tree` have `onExpandedIdsChange`, and `Sidebar` has `onCollapsedChange`.
+  - Selection: `ChoiceGrid` has `onValueChange` and `onValuesChange`, `DataTable` has `onSelectedRowIdsChange`, `MultiSelect` and `Tree` have `onSelectedIdsChange`, `RadioGroup` has `onValueChange`, and `ToolPicker` has `onSelectedChange`.
+  - `Pagination` has `onCurrentPageChange`, and `Textarea` has `onValueChange`.
+- A `FeatureList` item accepts `titleHref`, which links its title, and `links`, a row of `{ label, href }` links under its description (`FeatureListLink`). The title's font, size, weight, letter spacing and line height can be set with custom properties such as `--cinder-feature-list-title-font-family`.
+- `ArticleCard` accepts `layout="plain"`, with no box and the date in a column of its own, and custom properties for the title's font, size, weight, letter spacing and line height, such as `--cinder-article-card-title-font-size`.
+- `Hero` and `ArticleHeader` titles can be set at display sizes with custom properties for the font, size, weight, letter spacing, line height and widest width, such as `--cinder-hero-title-font-size` and `--cinder-hero-title-max-inline-size`. Unset, they look as before.
+- A word too long for a `Hero` title, an `ArticleCard` title or a `FeatureList` item now wraps instead of running out of its box.
 - `NewsletterSignup` accepts `action`, `method`, `emailName` and `hiddenFields`, and the quick-add row of `GroupedList` accepts `action`, `method`, `name` and `hiddenFields`, so both submit natively, including in server HTML that is never hydrated. Both forms post by default, so a form with no `action` no longer puts the address in the URL.
 - The `GroupedList` quick-add button is always in the row, and the input is `required`, instead of the button appearing once there is text.
 - `Pagination` renders real links: `buildHref` with `totalPages` links previous, next and every page number, and `previousHref` and `nextHref` link previous and next for a caller with cursors. They work in server HTML that is never hydrated. The types reject mixing them with each other or with the button and callback props.
+- `Image` accepts `sources`, drawn as a `<picture>` around the image, and the `image` of `ArticleHeader` and `ArticleCard` accepts `sources`, `srcset` and `sizes`.
+- `Image`, and the pictures in `ArticleHeader`, `ArticleCard` and `PersonCard`, show in server HTML before any script runs. They were transparent until hydration. An image the script finds still loading carries `data-cinder-loading` and fades in as before.
+- `RelativeTime` writes a calendar date in server HTML, such as "December 22, 2026", where it wrote nothing. It changes to the relative label on hydration.
+- `NavigationItem` keeps its padding and corners, and draws no line under itself, when a page loads the shared row styles after it. This also holds for every other component built on those rows.
 
 ## 0.39.0
 

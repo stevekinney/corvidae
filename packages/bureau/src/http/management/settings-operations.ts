@@ -34,9 +34,10 @@ import { SETTING_LOCK_REASONS } from '../../settings/settings-schema.ts';
 import type { BureauSettings, SettingsChange } from '../../settings/types.ts';
 import { ownerOfPrincipal } from '../owner-predicate.ts';
 import { unaryTransports as transports, unknownKeyPolicy } from './management-schemas.ts';
+import type { ModelVisibilityHost } from '../../agent-models.ts';
 
 /** What the settings operations read from the handler's `host`. */
-export type BureauSettingsOperationHost = {
+export type BureauSettingsOperationHost = ModelVisibilityHost & {
   readonly settings: BureauSettings;
   /** The clock that stamps events; the default runtime's where the handler names none. */
   readonly runtime?: Pick<RuntimeServices, 'clock'>;
@@ -188,7 +189,9 @@ export const settingsUpdateOperation = defineOperation<
   unknownKeyPolicy,
   invoke: async ({ input, host, principal }) => {
     const owner = ownerOfPrincipal(principal);
+    const hides = await host.hiddenModels(principal);
     const result = await host.settings.update(input.patch, {
+      ...(hides === undefined ? {} : { hides }),
       expectedRevision: input.expectedRevision,
       ...(owner === undefined ? {} : { principal: owner }),
     });

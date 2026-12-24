@@ -82,6 +82,16 @@ test('stale', () => { void fixtureRoute; });
 });
 const staleRun = await guard(stale);
 
+const other = 'components/other/browser';
+const empty = layout({
+  ...files,
+  [`${other}/playwright.config.ts`]: files[`${browser}/playwright.config.ts`],
+  [`${other}/harness.ts`]: files[`${browser}/harness.ts`],
+  [`${other}/tests/other.playwright.ts`]: `export {};
+`,
+});
+const emptyRun = await guard(empty);
+
 // A long listing from a process that ends with `process.exit`, as Playwright does. The child also
 // says whether each stream is a file, because a pipe only loses the end when its reader is late.
 const longListing = run(
@@ -104,7 +114,7 @@ afterAll(() => {
 describe('check-playwright-collection', () => {
   test('prepares a package suite whose manifest is missing, then lists it', () => {
     expect(manifestBefore).toBe(false);
-    expect(freshRun.output).toContain(`${browser}/playwright.config.ts: Total: 1 test in 1 file`);
+    expect(freshRun.output).toContain('OK (1 configurations). Total: 1 test in 1 file');
     expect(freshRun.exitCode).toBe(0);
     expect(manifestAfter).toBe(true);
   });
@@ -122,5 +132,11 @@ describe('check-playwright-collection', () => {
     expect(staleRun.output).toContain('does not load every spec');
     expect(staleRun.output).toContain('./overlay-fixture.ts');
     expect(staleRun.exitCode).toBe(1);
+  });
+
+  test('fails a configuration that collects no test while another one does', () => {
+    expect(emptyRun.output).toContain(`${other}/playwright.config.ts collects no test`);
+    expect(emptyRun.output).not.toContain(`${browser}/playwright.config.ts collects no test`);
+    expect(emptyRun.exitCode).toBe(1);
   });
 });

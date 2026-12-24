@@ -25,8 +25,8 @@
    * ran a version that is not the active one. The run identifier, the
    * revision and the tags are on the run's own page (owner, 2026-12-23). On a page of one
    * workflow's runs the name would repeat the heading, so the row leads with when it started,
-   * and a stacked one
-   * says there, in place of its age, that the version it ran is not the active one.
+   * and a stacked one says there, in place of its age, that the version it ran is not the active
+   * one.
    * The name is what a person calls the workflow, with its type in the title. The name is the row's
    * primary text in the normal face; the run identifier is secondary monospace
    * text shown whole and broken only after its separators (a `<wbr>` after
@@ -191,11 +191,14 @@
             </span>
           </Table.Cell>
           <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-name">
+            <!-- A stacked row hides its identifier, so its link says it: many runs share a name. -->
             <a
               class="weft-workflows-table__run-link"
               title={row.type}
               href={router.href(workflowRunPath(row.type, row.id))}
-              >{oneType ? formatDateTime(row.createdAt) : workflowTypeName(row.type)}</a
+              >{oneType ? formatDateTime(row.createdAt) : workflowTypeName(row.type)}<span
+                class="weft-workflows-table__link-id cinder-sr-only">, {row.id}</span
+              ></a
             >
             {#if tags.length > 0}
               <span class="weft-workflows-table__tags">

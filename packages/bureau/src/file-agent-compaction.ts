@@ -14,10 +14,22 @@
  * @module file-agent-compaction
  */
 
-import type { GenerateFunction, StepContext } from '@lostgradient/operative';
-import { createContextCompactor } from '@lostgradient/operative';
+import type {
+  AgentInput,
+  AgentRunContext,
+  ContextManagementOptions,
+  GenerateFunction,
+  StepContext,
+} from '@lostgradient/operative';
+import type { AnyRunnableAgent } from './agent-catalog';
+import {
+  createContextCompactor,
+  hasDefinitionResolver,
+  OPERATIVE_RESOLVE_RUN_OPTIONS,
+} from '@lostgradient/operative';
 import { createToolbox } from 'armorer';
 import { Conversation, type Message, messageText } from 'conversationalist';
+import { duringRun, forCurrentRun } from './model-call-run';
 
 /** What the summarizer is told to do. */
 export const COMPACTION_SYSTEM_PROMPT =
@@ -85,12 +97,13 @@ export function createFileAgentCompactor(
       }
       return;
     }
+    const ask = forCurrentRun(generate);
     const compact = createContextCompactor({
       summarize: async (messages) => {
         const request = new Conversation();
         request.appendSystemMessage(COMPACTION_SYSTEM_PROMPT);
         request.appendUserMessage(transcriptOf(messages));
-        const response = await generate({
+        const response = await ask({
           conversation: request,
           step: 0,
           signal: context.signal,
@@ -102,6 +115,73 @@ export function createFileAgentCompactor(
         return response.content;
       },
     });
-    await compact(conversation, context);
+    try {
+      await compact(conversation, context);
+    } catch (error) {
+      // COR-3235 — a run that may not use the summarizer goes on with the conversation as it is:
+      // failing the step would fail every later one too, on a chat whose own model it may use.
+      if (!isCallerRefusal(error)) throw error;
+      options.diagnose(
+        `Agent "${options.agentId}" could not compact its conversation: this run may not use the summarizer model.`,
+        error,
+      );
+    }
+  };
+}
+
+/**
+ * Whether a provider refused the call because of who asked, as distinct from a model the model
+ * policy forbids: `explanation: 'permission'`, as a host's eligibility policy reports it, or
+ * `withheldFromCaller`, on the refusal of a model the caller is not to know of.
+ */
+function isCallerRefusal(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (Reflect.get(error, 'explanation') === 'permission' ||
+      Reflect.get(error, 'withheldFromCaller') === true)
+  );
+}
+
+/**
+ * COR-3235 — makes each run of `agent` that names a run ID compact as that run, whether it is
+ * started with `run()` or from its resolved options, as a durable run is.
+ */
+export function bindCompactionToRuns(agent: AnyRunnableAgent): void {
+  const run = agent.run.bind(agent);
+  const resolve = hasDefinitionResolver(agent)
+    ? agent[OPERATIVE_RESOLVE_RUN_OPTIONS].bind(agent)
+    : undefined;
+  Object.assign(agent, {
+    run: (input: AgentInput, context?: AgentRunContext) =>
+      context?.runId === undefined
+        ? run(input, context)
+        : duringRun(context.runId, () => run(input, context)),
+    ...(resolve === undefined
+      ? {}
+      : {
+          [OPERATIVE_RESOLVE_RUN_OPTIONS]: async (input: AgentInput, context?: AgentRunContext) => {
+            const options = await resolve(input, context);
+            const { contextManagement, runId } = options;
+            return contextManagement === undefined || runId === undefined
+              ? options
+              : { ...options, contextManagement: compactingRun(contextManagement, runId) };
+          },
+        }),
+  });
+}
+
+/**
+ * COR-3235 — `contextManagement` bound to run `runId`, so the summary its compaction asks for is
+ * asked for that run.
+ */
+function compactingRun(
+  contextManagement: ContextManagementOptions,
+  runId: string,
+): ContextManagementOptions {
+  const { onCompact } = contextManagement;
+  return {
+    ...contextManagement,
+    onCompact: (conversation, context) => duringRun(runId, () => onCompact(conversation, context)),
   };
 }

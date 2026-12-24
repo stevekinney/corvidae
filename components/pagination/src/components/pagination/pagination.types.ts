@@ -20,6 +20,12 @@ type PaginationMode =
       /** Total number of pages. Omit when only previous/next availability is known. Required with `buildHref`. */
       totalPages?: number;
       /**
+       * Called with the new page when a person moves to it. Not called when the parent sets
+       * `currentPage`, and never in callback mode, where `onPrevious` and `onNext` report instead.
+       * Not for the link modes.
+       */
+      onCurrentPageChange?: (page: number) => void;
+      /**
        * Whether a previous page is available. When totalPages is unknown, defaults to currentPage > 1.
        * In callback mode (`onPrevious` or `onNext` given) Previous is enabled only when `onPrevious` is
        * given and this is true. Not for the link modes.
@@ -56,6 +62,7 @@ type PaginationMode =
       totalPages: number;
       previousHref?: undefined;
       nextHref?: undefined;
+      onCurrentPageChange?: undefined;
       hasPreviousPage?: undefined;
       hasNextPage?: undefined;
       onPrevious?: undefined;
@@ -72,6 +79,7 @@ type PaginationMode =
       /** The URL of the next page, for a caller that has cursors. See `previousHref`. */
       nextHref?: string | undefined;
       totalPages?: number;
+      onCurrentPageChange?: undefined;
       hasPreviousPage?: undefined;
       hasNextPage?: undefined;
       onPrevious?: undefined;

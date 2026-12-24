@@ -78,13 +78,9 @@ import {
   setManifestCache,
   setManifestPromise,
 } from './manifest-cache.ts';
-import {
-  documentHead,
-  type ComponentDocumentData,
-  type DocumentServices,
-} from './native-document-data.ts';
+import type { ComponentDocumentData, DocumentServices } from './native-document-data.ts';
 import { createNativeDocuments } from './native-documents.ts';
-import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
+import { PLAYGROUND_ROOT, PLAYGROUND_TEMP_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
 import {
   affectedVariableOwners,
@@ -96,12 +92,7 @@ import {
   tokenTypeInputs,
 } from './prepared-component-facts.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
-import {
-  documentationPageMetadata,
-  escapeHtml,
-  FAVICON_HREF,
-  PRE_PAINT_THEME_SCRIPT,
-} from './render-shell.ts';
+import { escapeHtml, FAVICON_HREF, PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
 import {
   isSnapshotMode,
@@ -115,6 +106,7 @@ import {
   isLiveReloadAdvertised,
   sseClients,
 } from './sse-broadcast.ts';
+import { removeStaleProcessOutput } from './stale-process-output.ts';
 import {
   handleComponentsStyleRoute,
   handlePackageComponentStyleRoute,
@@ -661,10 +653,6 @@ async function loadNativeComponent(
     sidebarComponents,
     sidebarCategories,
     stylesheets: componentStylesheetUrls,
-    head: documentHead(
-      documentationPageMetadata(componentName),
-      readEnvironmentConfiguration().playgroundBaseUrl ?? url.origin,
-    ),
     liveReload: isLiveReloadAdvertised(),
     snapshot,
     preview,
@@ -1058,7 +1046,13 @@ const documentServices = {
   },
 } satisfies Omit<
   DocumentServices,
-  'loadLanding' | 'loadGuide' | 'loadMcpServer' | 'liveReload' | 'liveRevision' | 'exampleVersions'
+  | 'loadLanding'
+  | 'loadGuide'
+  | 'loadMcpServer'
+  | 'liveReload'
+  | 'liveRevision'
+  | 'exampleVersions'
+  | 'documentedComponents'
 >;
 const nativeDocuments = createNativeDocuments(documentServices);
 const staticDocuments = createNativeDocuments(documentServices, true);
@@ -1252,6 +1246,11 @@ export async function startServer(port: number = PORT): Promise<PlaygroundServer
 }
 
 if (import.meta.main) {
+  // In the background, because removing many old builds can take minutes, and before the warmup,
+  // because a server stopped during it would never get here.
+  removeStaleProcessOutput(PLAYGROUND_TEMP_ROOT).catch((error: unknown) => {
+    console.error('[playground] could not remove old build output:', error);
+  });
   const server = await startServer();
   let shutdownPromise: Promise<void> | null = null;
 

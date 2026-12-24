@@ -2543,6 +2543,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -6111,7 +6112,9 @@
       "name": "@lostgradient/worker-host",
       "dependencies": {
         "@lostgradient/backchannel": "workspace:*",
+        "@lostgradient/host-eligibility": "workspace:*",
         "@lostgradient/lifecycle": "workspace:*",
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "zod": "catalog:",
       },

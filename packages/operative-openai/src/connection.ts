@@ -411,11 +411,16 @@ function safeUsage(value: unknown): GenerateResponse['usage'] {
   const total = wholeNumber(usage['total']);
   if (prompt === undefined || completion === undefined || total === undefined) return undefined;
   const cacheReadTokens = wholeNumber(usage['cacheReadTokens']);
+  const reported = Array.isArray(usage['unstated']) ? (usage['unstated'] as unknown[]) : [];
+  const unstated = (['prompt', 'completion', 'total'] as const).filter((count) =>
+    reported.includes(count),
+  );
   return {
     prompt,
     completion,
     total,
     ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(unstated.length === 0 ? {} : { unstated }),
   };
 }
 

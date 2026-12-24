@@ -87,6 +87,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       multiple: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       headingLevel: { optional: true, type_kind: 'TSTypeReference', default: L(3) },
       expandedIds: { optional: false, type_kind: 'TSArrayType', default: B([]) },
+      onExpandedIdsChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {
@@ -490,7 +491,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     html_attrs: 'HTMLAttributes',
     props: {
       entries: { optional: true, type_kind: 'TSArrayType', default: B([]) },
-      onValueChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      onEntriesChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       secret: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       addLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Add pair') },
       removeLabel: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
@@ -702,6 +703,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
         default: L('after-brand'),
       },
       mobileMenuOpen: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
+      onMobileMenuOpenChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       label: { optional: true, type_kind: 'TSStringKeyword', default: L('Main navigation') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
@@ -781,8 +783,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
   },
 
   pagination: {
-    // `totalPages`, `hasPreviousPage`, `hasNextPage`, `onPrevious`, `onNext` and the link props differ by
-    // mode, so they live in the `PaginationMode` union, which the AST checker cannot see here.
+    // `totalPages`, `hasPreviousPage`, `hasNextPage`, `onCurrentPageChange`, `onPrevious`, `onNext` and the
+    // link props differ by mode, so they live in the `PaginationMode` union, which the AST checker cannot see here.
     // `pagination.types.test.ts` checks which of them each mode accepts.
     kind: 'intersection',
     html_attrs: 'HTMLAttributes',
@@ -946,6 +948,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     props: {
       id: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       value: { optional: true, type_kind: 'TSStringKeyword', default: B('') },
+      onValueChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       label: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       error: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
@@ -1000,8 +1003,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       descriptionPlacement: { optional: true, type_kind: 'TSUnionType', default: L('inline') },
       nameDetail: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       mutating: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
-      onValueChangeRequest: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
-      onValueChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      onCheckedChangeRequest: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      onCheckedChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       labelVisible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       stateText: { optional: true, type_kind: 'TSTypeLiteral', default: NO_DEFAULT },
       name: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },

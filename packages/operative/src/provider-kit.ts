@@ -95,3 +95,4 @@ export type {
 export { isStrictCompatible } from './structured-output/response-schema.ts';
 export type { ResponseFormat, ToolChoice } from './structured-output/types.ts';
 export type { JSONValue } from './types.ts';
+export { mergeUnstated, unstatedCounts } from './unstated-counts.ts';

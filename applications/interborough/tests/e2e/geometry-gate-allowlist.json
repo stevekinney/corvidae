@@ -137,13 +137,6 @@
     "width": 375,
     "pointer": "touch",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__time and div.cinder-stacked-list-item__trailing"
-  },
-  {
-    "route": "/hooks",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
     "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
   },
   {
@@ -180,13 +173,6 @@
     "pointer": "fine",
     "rule": "gap-off-scale",
     "subject": "section.ib-hook-step at 9px"
-  },
-  {
-    "route": "/runs",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__line-two and div.cinder-stacked-list-item__trailing"
   },
   {
     "route": "/settings",

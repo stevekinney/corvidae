@@ -33,6 +33,7 @@ Item headings default to `h3`. If the accordion sits under an `h3` group heading
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | Heading level inherited by items without an explicit level. |
 | `multiple` | `boolean` | no | `false` | When true, multiple items may be expanded simultaneously. |
 | `children` | `(opaque)` | yes | — | AccordionItem children. Not expressible in JSON Schema; see the component types for the signature. |
+| `onExpandedIdsChange` | `(opaque)` | no | — | Called with the new IDs when a person opens or closes an item. Not called when the parent sets `expandedIds`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

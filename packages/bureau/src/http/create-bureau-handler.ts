@@ -77,6 +77,8 @@ import {
   defineBureauEventsSubscriptionOperation,
 } from '../bureau-events-operation.ts';
 import { type AgentDefinitions, mediaCapabilitiesOf } from '../agent-catalog.ts';
+import type { HiddenModel } from '../agent-models.ts';
+import { type WithheldAgentsHost, withholdingAgents } from './withheld-agents.ts';
 import { agentExamplesSchema } from '../agent-examples.ts';
 import { readFileAgentBinding } from '../agent-file-catalog.ts';
 import { AGENT_IDENTIFIER_PATTERN } from '../agent-file.ts';
@@ -453,6 +455,7 @@ export type BureauHandlerSource = Pick<
     | 'list'
     | 'detail'
     | 'models'
+    | 'withheld'
     | 'tools'
     | 'revisions'
     | 'versions'
@@ -477,7 +480,8 @@ type AgentDescription = { readonly name: string; readonly description?: string |
 export type BureauHandlerHost = {
   readonly reviewedTasks: Pick<BureauTasks, 'start'>;
   readonly reviewedRunState: BureauInternals['reviewedRunState'];
-} & BureauEventsOperationHost &
+} & WithheldAgentsHost &
+  BureauEventsOperationHost &
   RunEventsOperationHost &
   BureauReviewsOperationHost &
   BureauOwnershipHost &
@@ -625,6 +629,12 @@ export type BureauHandlerOptions = {
   readonly operations?: readonly RegistrableOperation<BureauHandlerHost>[];
   /** Public effect schemas contributed to this deployment's Reviews responses. */
   readonly reviewEffects?: readonly z.ZodObject[];
+  /**
+   * The model catalog rows withheld from a caller, or `undefined` when it reads every row. Every
+   * operation that lists models answers that caller as for a catalog without them. Omitted, every
+   * caller reads every row.
+   */
+  readonly hiddenModels?: (principal: Principal) => Promise<HiddenModel | undefined>;
   /** Server-supplied current membership for this runtime's workspace, resolved after authentication. */
   readonly workspace?: WorkspaceMembershipOptions;
   /**
@@ -710,6 +720,7 @@ const OPTION_NAMES: ReadonlySet<string> = new Set([
   'authenticateRequest',
   'operations',
   'reviewEffects',
+  'hiddenModels',
   'workspace',
   'unauthenticatedAccess',
   'mounts',
@@ -1198,16 +1209,30 @@ function listedAgentsOf(
  * A tried agent (COR-1911) is in no catalog, so it is not decided here: its name is a way to a
  * chat only in the context it was started with, by its owner, which Bureau checks when the run
  * starts (a name held for no context, another context or another owner is `NOT_FOUND`).
+ *
+ * An agent whose own model is withheld from the caller (`hiddenModels`) is answered as one that
+ * cannot be started, which is what it is while the model is not connected (COR-3235).
  */
 function createStartable(
   bureau: BureauHandlerSource,
   a2aAgents: readonly string[],
-): { readonly includes: (agentName: string, principal: Principal) => boolean } {
+  hiddenModels: BureauHandlerOptions['hiddenModels'],
+): {
+  readonly includes: (agentName: string, principal: Principal) => Promise<boolean>;
+} {
   return {
-    includes: (agentName, principal) =>
-      isTryAgentName(agentName) ||
-      (bureau.agents.find(agentName) !== undefined &&
-        mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents))),
+    includes: async (agentName, principal) => {
+      if (isTryAgentName(agentName)) return true;
+      const agent = bureau.agents.find(agentName);
+      if (
+        agent === undefined ||
+        !mayNameAgent(principal, agentName, () => listedAgentsOf(bureau, a2aAgents))
+      ) {
+        return false;
+      }
+      const hides = await hiddenModels?.(principal);
+      return hides === undefined || !bureau.agents.withheld(hides).has(agentName);
+    },
   };
 }
 
@@ -1308,6 +1333,10 @@ function createA2AMount(
     ...(options.signing === undefined ? {} : { signing: options.signing }),
     bureau,
     optedIn: createA2AOptIn(bureau, a2aAgents),
+    withheldFrom: async (principal) => {
+      const hides = await options.hiddenModels?.(principal);
+      return hides === undefined ? new Set<string>() : bureau.agents.withheld(hides);
+    },
     shared: () =>
       listedAgentsOf(bureau, a2aAgents)
         .filter((agent) => agent.a2a)
@@ -1427,6 +1456,7 @@ export function buildBureauHandlerHost(
   workspace?: WorkspaceMembershipOptions,
   contributions: readonly RegistrableOperation<BureauHandlerHost>[] = [],
   effects: readonly z.ZodObject[] = [],
+  hiddenModels?: BureauHandlerOptions['hiddenModels'],
 ): BureauHandlerHost {
   const operations = describeOperations(composeBureauOperations(contributions, effects));
   return {
@@ -1531,8 +1561,10 @@ export function buildBureauHandlerHost(
       },
       internals: bureau.internals,
     },
+    hiddenModels: async (principal) => hiddenModels?.(principal),
+    withheldAgents: (hides) => bureau.agents.withheld(hides),
     agentModels: {
-      describe: (agentName) => bureau.agents.models(agentName),
+      describe: (agentName, hides) => bureau.agents.models(agentName, hides),
     },
     agentReferences: {
       has: (agentName) => bureau.agents.list().some((agent) => agent.id === agentName),
@@ -1631,7 +1663,7 @@ export function buildBureauHandlerHost(
     settings: bureau.settings,
     respond: (request) => bureau.tasks.respond(request),
     diagnostics: { snapshot: () => bureau.internals.diagnostics() },
-    attention: () => bureau.attention(),
+    attention: (hides) => bureau.attention(hides),
     deployment: {
       id: bureau.id,
       state: () => bureau.lifecycle,
@@ -1713,11 +1745,16 @@ export function createBureauHandler(
     options.workspace,
     options.operations,
     options.reviewEffects,
+    options.hiddenModels,
   );
   const authenticate =
     options.authenticateRequest ??
     handlerAuthenticate(options.authentication, unauthenticatedAccess);
-  const operations = composeBureauOperations(options.operations, options.reviewEffects);
+  // COR-3235 — every operation answers a caller as though the agents withheld from them were not
+  // there.
+  const operations = composeBureauOperations(options.operations, options.reviewEffects).map(
+    withholdingAgents,
+  );
 
   const mounts: WorkspaceClassifiedMount[] = [
     classifyWorkspaceMount(createAssetsMount(bureau.assets!, options.workspace), 'explicit-share'),
@@ -1732,7 +1769,7 @@ export function createBureauHandler(
                 mayAccess: host.ownership.mayAccess,
                 ownerOf: (resource) => bureau.ownerOf(resource),
               },
-              createStartable(bureau, options.a2aAgents ?? []),
+              createStartable(bureau, options.a2aAgents ?? [], options.hiddenModels),
               options.agUi,
             ),
             'private-owned',

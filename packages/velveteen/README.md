@@ -24,6 +24,88 @@ The option adds a browser graph analysis pass. Use it for features rendered on d
 
 `createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
 
+## Page metadata
+
+Export `metadata` from `+layout.ts` and `+page.ts`, and Velveteen renders one title, description, canonical link, set of Open Graph tags and JSON-LD script for the page. It does the same after a client navigation. The root layout holds what every page shares:
+
+```ts
+// routes/+layout.ts
+import type { LayoutMetadata } from "@lostgradient/velveteen/universal";
+
+export const metadata = {
+  origin: "https://example.com",
+  siteName: "Example",
+  title: (page) => `${page} | Example`,
+  image: {
+    src: "/share.png",
+    alt: "The Example logo",
+    width: 1200,
+    height: 630,
+  },
+} satisfies LayoutMetadata;
+```
+
+A page adds its own. Use a function when the values come from its loaded data or parameters:
+
+```ts
+// routes/articles/[slug]/+page.ts
+import type { PageMetadata } from "@lostgradient/velveteen/universal";
+
+export const metadata = (({ data }) => ({
+  title: data.title,
+  description: data.summary,
+  type: "article",
+  structuredData: ({ canonical, image }) => ({
+    "@type": "Article",
+    headline: data.title,
+    url: canonical,
+    image,
+  }),
+})) satisfies PageMetadata<{ title: string; summary: string }>;
+```
+
+Each field comes from the closest route that declares it, and replaces an inherited one whole: a page's `image` keeps nothing of the layout's.
+
+- `title` passes through the nearest layout's `title` function. `title: { absolute: "Example" }` skips it. `og:title` is the title without what that function adds.
+- `canonical` is the origin and path unless the page names another page's. The query is never part of it.
+- `noindex: true` asks search engines to skip the page, and leaves out its canonical link and structured data. When the root layout exports `metadata`, every error page gets `noindex` and nothing else. For a mostly private site, set `noindex: true` in the root layout and `noindex: false` on each public page.
+- `structuredData` takes one schema.org object, a list of them, or a function that receives the page's resolved values. Velveteen adds `@context` and escapes the script.
+- `origin`, `siteName` and `locale` belong to layouts. Pass `origin` to `createApplication` to override the declared one, for a staging host for example.
+
+Metadata must be available without waiting, so load data in `load` and read it from `data`. The browser cannot read a server module, so exporting `metadata` from a `.server.ts` file is an error. Don't also write a `<title>` or one of these tags in a component's `<svelte:head>`: Svelte keeps both copies of a `<meta>`. A page with `ssr = false` gets its tags only once the browser renders it, so crawlers that run no JavaScript miss them. An application that exports no `metadata` gets none of these tags.
+
+### Sitemap and robots.txt
+
+`sitemap` and `robots` make request handlers:
+
+```ts
+// routes/sitemap.xml/+server.ts
+import { sitemap } from "@lostgradient/velveteen/server";
+import { articleSlugs } from "../../articles.ts";
+
+export const GET = sitemap({
+  entries: async () =>
+    (await articleSlugs()).map((slug) => `/articles/${slug}`),
+});
+```
+
+```ts
+// routes/robots.txt/+server.ts
+import { robots } from "@lostgradient/velveteen/server";
+
+export const GET = robots({ disallow: ["/account"] });
+```
+
+The sitemap lists every page route without parameters, plus `entries`. It leaves out a page whose metadata object sets `noindex` or names another page as `canonical`. A metadata function needs a request to answer, so the sitemap goes by what the layouts declare. When a function turns `noindex` on, list the page under `exclude`. When it turns off a layout's `noindex`, name the page in `entries`, even if its route takes no parameters:
+
+```ts
+// routes/+layout.ts sets noindex: true, and routes/+page.ts exports
+// ({ data }) => ({ title: data.title, noindex: false })
+export const GET = sitemap({ entries: () => ["/"] });
+```
+
+Naming a page doesn't override `noindex: true` in its own metadata object, or a layout's when the page has no metadata function. Paths in `entries` and `exclude` are full paths on the site, including any base path. `robots` names the sitemap when the application has a `/sitemap.xml` route. Both need the origin as part of a metadata object, not a function, or from `createApplication`.
+
 ## Prerendered navigation on static hosts
 
 Use `createApplication({ generation, prerendering: true, staticData: true })` when the host serves files without negotiating on the Accept header. Export each HTML route's data response with Accept set to the exported `dataMediaType`, then write it to the path returned by `staticPageDataPath(pathname)`. Serve those files with the same media type. The generated browser entry uses the sidecars for client navigation. `documentFallback: true` lets a failed client navigation continue as a regular browser document load.

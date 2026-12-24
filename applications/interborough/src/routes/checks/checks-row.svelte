@@ -2,16 +2,17 @@
   /**
    * One result on `/checks`, using Cinder's `StackedListItem`. The title and trailing time share the first
    * line. The status leads in a fixed column on desktop and starts the metadata line on phones.
-   * The metadata says what kind of result it is, which agent it judged, a scorer's score and the
-   * check's version (`checkLineTwo`). The whole row is one link, to the goal when it has one and
-   * otherwise to the run. `StatusDot` shows the outcome once.
+   * The metadata says what kind of result it is, which agent it judged and a scorer's score
+   * (`checkFacts`); the row's tooltip adds the check's version. The whole row is one link, to the
+   * goal when it has one and otherwise to the run. `StatusDot` shows the outcome once.
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
   import type { CheckRow } from '~/src/lib/bureau-checks.ts';
   import { clockTime } from '~/src/lib/format/clock.ts';
   import { router } from '~/src/lib/router.svelte.ts';
-  import { checkLineTwo, checkPath, checkTitle, checkWord } from './checks-rows.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
+  import { checkFacts, checkPath, checkTitle, checkVersion, checkWord } from './checks-rows.ts';
 
   interface Props {
     /** The result. */
@@ -26,7 +27,8 @@
 
   const word = $derived(checkWord(row));
   const name = $derived(checkTitle(row));
-  const lineTwo = $derived(checkLineTwo(row, agentLabel));
+  const facts = $derived(checkFacts(row, agentLabel));
+  const version = $derived(checkVersion(row));
   const at = $derived(Date.parse(row.timestamp));
 </script>
 
@@ -35,20 +37,34 @@
   data-status={word}
   href={router.href(checkPath(row))}
   tooltip={name}
-  metaTooltip={lineTwo}
+  metaTooltip={[...facts, ...(version === undefined ? [] : [version])].join('\n')}
   wrapMeta
 >
-  {#snippet status()}<StatusDot {word} />{/snippet}
+  {#snippet status()}<span class="ib-checks-row__status"><StatusDot {word} /></span>{/snippet}
   {#snippet title()}
     <span class="ib-checks-row__name">{name}</span>
   {/snippet}
   {#snippet time()}
     <time class="ib-checks-row__time" datetime={row.timestamp}>{clockTime(at, zone)}</time>
   {/snippet}
-  {#snippet meta()}{lineTwo}{/snippet}
+  {#snippet meta()}<RowFacts {facts} />{/snippet}
 </StackedListItem>
 
 <style>
+  /* Wide rows lay the outcome out as if this wrapper were not there. */
+  .ib-checks-row__status {
+    display: contents;
+  }
+
+  /* On a phone the outcome leads line two. The words share one slot, so what follows them starts on
+   * one edge down the list. It holds the longest, "Couldn’t check". */
+  @media (max-width: 639.98px) {
+    .ib-checks-row__status {
+      display: inline-block;
+      min-inline-size: 6.25rem;
+    }
+  }
+
   .ib-checks-row__name {
     display: -webkit-box;
     -webkit-box-orient: vertical;

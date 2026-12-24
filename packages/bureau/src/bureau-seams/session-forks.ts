@@ -4,6 +4,7 @@
  * `createBureau`; the contexts facade, the review records and the steering admission call into it.
  */
 import type { AgentDefinitions } from '../agent-catalog';
+import type { HiddenModel } from '../agent-models';
 import { externalRunnerOf, isExternalSession, runnerStateMetadata } from '../external-runner-agent';
 import type { AnyToolbox } from 'armorer';
 import { getOwn } from 'conversationalist';
@@ -119,7 +120,12 @@ export function createSessionForks<D extends AgentDefinitions>(
     // Copied before anything awaits: every check and the decision itself
     // read this copy, so a caller changing its own request object later
     // cannot alter what was validated (its run, or its requested value).
-    const snapshot = structuredClone(request);
+    const { hiddenModels, ...data } = request;
+    const snapshot: SteeringCommandRequest = {
+      ...structuredClone(data),
+      // A predicate, which holds nothing of the caller's to change.
+      ...(hiddenModels === undefined ? {} : { hiddenModels }),
+    };
     // A durable submission reads the engine and the log from its first
     // await to its last, so shutdown waits for the whole of it before it
     // disposes either; once shutdown starts, none begins.
@@ -149,8 +155,9 @@ export function createSessionForks<D extends AgentDefinitions>(
   function unpricedSwitchRefusalOf(
     agentName: string,
     override: { readonly model: string; readonly provider?: string | undefined },
+    hides?: HiddenModel,
   ): string | undefined {
-    const agent = core.agentCatalog.find(agentName) ?? core.tryAgents.peek(agentName);
+    const agent = agentSeenBy(agentName, hides);
     const budgeted = agent === undefined ? undefined : readFileAgentCostBudget(agent);
     if (budgeted === undefined) return undefined;
     return unpricedSwitchReason(
@@ -158,6 +165,15 @@ export function createSessionForks<D extends AgentDefinitions>(
       allowedDescriptorsOfFileAgent(budgeted.models, core.models.catalog().descriptors),
       override,
     );
+  }
+
+  /**
+   * The agent `agentName` as whoever is refused the models `hides` answers for finds it: not at all
+   * when it runs on one of them (COR-3235).
+   */
+  function agentSeenBy(agentName: string, hides: HiddenModel | undefined) {
+    if (hides !== undefined && core.agentCatalog.withheld(hides).has(agentName)) return undefined;
+    return core.agentCatalog.find(agentName) ?? core.tryAgents.peek(agentName);
   }
 
   /**
@@ -170,8 +186,9 @@ export function createSessionForks<D extends AgentDefinitions>(
   function agentAllowsModel(
     agentName: string,
     override: { readonly model: string; readonly provider?: string | undefined },
+    hides?: HiddenModel,
   ): boolean {
-    const agent = core.agentCatalog.find(agentName) ?? core.tryAgents.peek(agentName);
+    const agent = agentSeenBy(agentName, hides);
     if (agent === undefined) return true;
     const descriptors = core.models.catalog().descriptors;
     const allowed = describeAgentModels(agent, descriptors);
@@ -357,6 +374,14 @@ export function createSessionForks<D extends AgentDefinitions>(
       await core.forkLedger.complete(outcome.entry, failure);
       return answerOfFork(failure);
     }
+    // COR-3235 — the copy takes its source's people, read after the history was copied.
+    const made = await sessions.load(claim.contextId);
+    if (made !== undefined) {
+      await core.runContributors.chats.copy(
+        { chatId: sessionId, incarnation: session.incarnation },
+        { chatId: claim.contextId, incarnation: made.incarnation },
+      );
+    }
     const carried =
       claim.override === null
         ? null
@@ -414,8 +439,13 @@ export function createSessionForks<D extends AgentDefinitions>(
     contextId: string,
     request: SteeringCommandRequest,
   ): Promise<SteeringCommandAdmissionOutcome> {
+    // COR-3235: the copy is its owner's, so the model is carried as they would switch to it.
+    const hiddenModels = await options.hiddenModelsOfOwner?.(request.principal);
     try {
-      return await submitSteeringCommand(contextId, request);
+      return await submitSteeringCommand(contextId, {
+        ...request,
+        ...(hiddenModels === undefined ? {} : { hiddenModels }),
+      });
     } catch (error) {
       if (!(error instanceof UnpricedSwitchRefusedError)) throw error;
       return {
@@ -528,10 +558,14 @@ export function createSessionForks<D extends AgentDefinitions>(
    */
   async function getContextWindow(
     contextId: string,
-    windowOptions?: { readonly incarnation?: string | undefined },
+    windowOptions?: {
+      readonly incarnation?: string | undefined;
+      readonly hiddenModels?: HiddenModel | undefined;
+    },
   ): Promise<ContextWindowReport | undefined> {
     // Read before the first await: the caller's options are not read again.
     const expectedIncarnation = windowOptions?.incarnation;
+    const hides = windowOptions?.hiddenModels;
     const sessions = peers.requireSessionStore();
     const session = await sessions.load(contextId);
     if (session === undefined) return undefined;
@@ -541,8 +575,7 @@ export function createSessionForks<D extends AgentDefinitions>(
     const steering = await getSessionSteering(contextId);
     // Deleted while its steering was read.
     if (steering === undefined) return undefined;
-    const agent =
-      core.agentCatalog.find(session.agentName) ?? core.tryAgents.peek(session.agentName);
+    const agent = agentSeenBy(session.agentName, hides);
     const catalog = core.models.catalog().descriptors;
     const named =
       steering.model ?? (agent === undefined ? null : describeAgentModels(agent, catalog).default);

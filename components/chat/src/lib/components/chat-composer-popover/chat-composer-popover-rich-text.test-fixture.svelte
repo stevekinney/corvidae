@@ -23,7 +23,7 @@
 
   function handleKeyDown(event: KeyboardEvent): void {
     if (event.isComposing) return;
-    composerProps.oncomposerkeydown(event);
+    composerProps.onComposerKeyDown(event);
     if (event.defaultPrevented) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -48,7 +48,7 @@
     aria-label="Message"
     oninput={handleInput}
     onkeydown={handleKeyDown}
-    onpointerup={composerProps.oncomposerselectionchange}
-    onblur={composerProps.oncomposerblur}
+    onpointerup={composerProps.onComposerSelectionChange}
+    onblur={composerProps.onComposerBlur}
   ></div>
 </form>

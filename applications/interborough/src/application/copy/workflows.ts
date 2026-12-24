@@ -75,13 +75,8 @@ export const WORKFLOW_COPY = {
     runs: (count: number): string => `${String(count)} ${count === 1 ? 'run' : 'runs'}`,
     runsToday: (count: number): string => `${String(count)} ${count === 1 ? 'run' : 'runs'} today`,
     runningRuns: (count: number): string => `${String(count)} running`,
-    /** The complete activity caption for an engine-defined workflow row. */
-    codeActivity: (today: number, running: number, last: string): string =>
-      [
-        `${String(today)} ${today === 1 ? 'run' : 'runs'} today`,
-        ...(running === 0 ? [] : [`${String(running)} running`]),
-        `last ${last}`,
-      ].join(', '),
+    /** When an engine-defined workflow last ran, which its row says after its counts. */
+    lastRan: (when: string): string => `last ${when}`,
     runningStep: (step: number | null, totalSteps: number | null): string =>
       step === null || totalSteps === null
         ? 'Running'

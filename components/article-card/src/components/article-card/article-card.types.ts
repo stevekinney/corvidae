@@ -1,5 +1,7 @@
 import type { HTMLAttributes } from 'svelte/elements';
 
+import type { ImageSource } from '@lostgradient/image/components/image/image.types.ts';
+
 /** The picture at the top, or inline start, of an article card. */
 export type ArticleCardImage = {
   /** Image source URL. */
@@ -10,6 +12,12 @@ export type ArticleCardImage = {
   width?: number;
   /** Native pixel height, so the browser can reserve space before the image loads. */
   height?: number;
+  /** Alternative formats or crops, drawn as a `<picture>`, as `Image` takes them. */
+  sources?: ImageSource[];
+  /** Candidate URLs of the image with width or density descriptors. */
+  srcset?: string;
+  /** Slot widths for a `srcset` with width descriptors. */
+  sizes?: string;
 };
 
 /** The person who wrote a post. */
@@ -23,9 +31,9 @@ export type ArticleCardAuthor = {
 };
 
 /**
- * How the card is arranged: `stacked` puts the image above the text, `horizontal` puts it beside the text when the card is wide enough, and `featured` is a larger card for a lead post.
+ * How the card is arranged: `stacked` puts the image above the text, `horizontal` puts it beside the text when the card is wide enough, `featured` is a larger card for a lead post, and `plain` draws no box and puts the date in a column of its own.
  */
-export type ArticleCardLayout = 'stacked' | 'horizontal' | 'featured';
+export type ArticleCardLayout = 'stacked' | 'horizontal' | 'featured' | 'plain';
 
 /** The heading level of the post title. Pick the level that fits the page's outline. */
 export type ArticleCardHeadingLevel = 2 | 3 | 4;

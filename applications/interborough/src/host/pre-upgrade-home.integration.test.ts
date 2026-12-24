@@ -696,6 +696,14 @@ describe('a home with a granted plan and an API key', () => {
     );
     expect(world.issuer.requestsTo('/api/accounts/oauth/token')).toHaveLength(1);
     expect(exported.has('secrets/openai-api-key')).toBe(true);
+
+    // A restart opens it and adds no record. A home with one person has no sharing record.
+    const sealed = await sealedNames(world.directory);
+    await closeHost(world, host);
+    const restarted = await startAt(world);
+    expect(await statusOf(restarted)).toMatchObject({ signedIn: true });
+    await closeHost(world, restarted);
+    expect(await sealedNames(world.directory)).toEqual(sealed);
     expect(blocked).toEqual([]);
   });
 

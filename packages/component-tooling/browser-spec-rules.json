@@ -5,6 +5,7 @@
     "unhydrated-pagination.playwright.ts": "@lostgradient/cinder",
     "a11y-regressions.playwright.ts": "@lostgradient/cinder",
     "alternate-theme.playwright.ts": "@lostgradient/cinder",
+    "article-card-plain.playwright.ts": "@lostgradient/cinder",
     "border-tier-computed-audit.playwright.ts": "@lostgradient/cinder",
     "breadcrumbs-first-paint.playwright.ts": "@lostgradient/breadcrumbs",
     "chart-focus-rings.playwright.ts": "@lostgradient/chart",
@@ -13,9 +14,11 @@
     "color-token-completeness.playwright.ts": "@lostgradient/cinder",
     "components-sweep.playwright.ts": "@lostgradient/chat",
     "components.playwright.ts": "@lostgradient/cinder",
+    "display-titles.playwright.ts": "@lostgradient/cinder",
     "ease-spring-token.playwright.ts": "@lostgradient/cinder",
     "editors-json-schema-form.playwright.ts": "@lostgradient/json-schema-editor",
     "editors-json-schema-state.playwright.ts": "@lostgradient/json-schema-editor",
+    "feature-list-links.playwright.ts": "@lostgradient/cinder",
     "feed-log-follow.playwright.ts": "@lostgradient/cinder",
     "filter-bar-first-paint.playwright.ts": "@lostgradient/filter-bar",
     "markdown-rhythm.playwright.ts": "@lostgradient/cinder",
@@ -28,7 +31,10 @@
     "theme-parity-light-ladder.playwright.ts": "@lostgradient/cinder",
     "token-css-drives-styles.playwright.ts": "@lostgradient/cinder",
     "tree-dnd.playwright.ts": "@lostgradient/cinder",
-    "remaining-public-mounts.playwright.ts": "@lostgradient/cinder"
+    "remaining-public-mounts.playwright.ts": "@lostgradient/cinder",
+    "image-sources.playwright.ts": "@lostgradient/image",
+    "unhydrated-image.playwright.ts": "@lostgradient/cinder",
+    "unhydrated-relative-time.playwright.ts": "@lostgradient/cinder"
   },
   "engines": {
     "keyboard-scroll.playwright.ts": [

@@ -31,6 +31,7 @@ export type {
   CredentialRecord,
   CredentialStore,
   Diagnostic,
+  DroppedTokenRevocation,
   FetchImplementation,
   HostRecord,
   PendingAttempt,

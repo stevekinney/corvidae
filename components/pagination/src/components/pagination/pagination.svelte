@@ -10,6 +10,7 @@
 
   let {
     currentPage = $bindable(1),
+    onCurrentPageChange,
     totalPages,
     hasPreviousPage,
     hasNextPage = false,
@@ -113,6 +114,7 @@
   function goToPage(page: number): void {
     if (page < 1 || (totalPages !== undefined && page > totalPages) || page === currentPage) return;
     currentPage = page;
+    onCurrentPageChange?.(page);
   }
 
   // Where the step links go; `undefined` is an unavailable step.

@@ -46,7 +46,7 @@ A Collapsible inside another Collapsible's panel is flat by default, so a disclo
 
 ### State model
 
-`open` is bindable. Without `bind:open`, it seeds local state and can still be updated by parent prop changes, but trigger clicks update local state only. Use `bind:open` (or mirror `onToggle` in the parent) when parent and trigger interactions must stay fully synchronized. `onToggle` fires on every toggle with the next boolean, so one-way observers stay in sync.
+`open` is bindable. Without `bind:open`, it seeds local state and can still be updated by parent prop changes, but trigger clicks update local state only. Use `bind:open` (or mirror `onOpenChange` in the parent) when parent and trigger interactions must stay fully synchronized. `onOpenChange` fires on every toggle with the next boolean, so one-way observers stay in sync.
 
 The `trigger` prop is either a string or a snippet receiving `{ open, disabled }`, letting the label react to state (for example, swapping "Show" and "Hide"). Use `triggerAriaLabel` when you need a dedicated accessible name on the internal trigger button. It accepts either a static string or a state-aware function (`({ open, disabled }) => string`) for dynamic labels and stable `getByRole(..., { name })` selectors.
 
@@ -79,7 +79,7 @@ For multiple coordinated sections where opening one may close others, use [`Acco
 | `variant` | `"default"` \| `"flat"` \| `"disclosure"` | no | `"default"` | Visual treatment. `'default'` is a bordered card with a raised trigger. `'flat'` drops the border, the raised trigger background, and the horizontal padding, so the disclosure reads as a row on the surrounding surface. Its trigger label is semibold. |
 | `children` | `(opaque)` | yes | — | Panel content shown when open. Not expressible in JSON Schema; see the component types for the signature. |
 | `leadingIcon` | `(opaque)` | no | — | Optional decorative icon rendered inside the disclosure trigger. Not expressible in JSON Schema; see the component types for the signature. |
-| `onToggle` | `(opaque)` | no | — | Fired on every successful toggle with the next open state. Not called while disabled. Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Fired on every successful toggle with the next open state. Not called while disabled. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

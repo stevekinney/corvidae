@@ -28,6 +28,8 @@
 
   .cinder-feature-list__text {
     min-inline-size: 0;
+    /* A stacked item sizes this to its content; the cap lets a long word break. */
+    max-inline-size: 100%;
     overflow-wrap: break-word;
   }
 
@@ -50,14 +52,19 @@
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
+    /* The text is a flex item, which `break-word` would not let shrink below its longest word. */
+    overflow-wrap: anywhere;
   }
 
   .cinder-feature-list__title {
     margin: 0;
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-lg);
-    font-weight: var(--cinder-font-semibold);
-    line-height: var(--cinder-leading-snug);
+    font-family: var(--cinder-feature-list-title-font-family, inherit);
+    font-size: var(--cinder-feature-list-title-font-size, var(--cinder-text-lg));
+    font-weight: var(--cinder-feature-list-title-font-weight, var(--cinder-font-semibold));
+    /* Unset, `revert-layer` leaves the spacing the foundation's heading rule gives, when it loads. */
+    letter-spacing: var(--cinder-feature-list-title-letter-spacing, revert-layer);
+    line-height: var(--cinder-feature-list-title-line-height, var(--cinder-leading-snug));
     text-wrap: balance;
   }
 
@@ -75,9 +82,20 @@
     font-size: var(--cinder-text-base);
   }
 
+  .cinder-feature-list__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-4);
+    margin: var(--cinder-space-3) 0 0;
+    padding: 0;
+    font-size: var(--cinder-text-base);
+    list-style: none;
+  }
+
   /* The link's focus ring is drawn around its box, which hugs the glyphs and crosses the
      underline. A little padding, cancelled by an equal negative margin so layout does not move,
      lets the ring clear the text. */
+  .cinder-feature-list__links .cinder-link,
   .cinder-feature-list__link .cinder-link {
     padding: var(--cinder-space-0-5) var(--cinder-space-1);
     margin: calc(-1 * var(--cinder-space-0-5)) calc(-1 * var(--cinder-space-1));
@@ -112,7 +130,9 @@
 
   .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__title {
     display: inline;
+    /* The size and line height settings are for `grid`: here the title shares the run-in line. */
     font-size: var(--cinder-text-base);
+    line-height: var(--cinder-leading-snug);
   }
 
   .cinder-feature-list[data-cinder-presentation='list'][data-cinder-icon-style='inline']
@@ -137,7 +157,8 @@
     margin-inline-end: var(--cinder-space-2);
   }
 
-  .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__link {
+  .cinder-feature-list[data-cinder-presentation='list']
+    :is(.cinder-feature-list__link, .cinder-feature-list__links) {
     margin-block-start: var(--cinder-space-1);
   }
 

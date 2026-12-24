@@ -18,6 +18,7 @@
 
   import { HOME_COPY } from '~/src/application/copy/home.ts';
   import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import RowFacts from '~/src/lib/row-facts.svelte';
   import { chatsWithFailedRun, recentTasksQuery } from '~/src/lib/recent-tasks.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { listIsClear } from '~/src/lib/worth-showing.ts';
@@ -77,7 +78,10 @@
           {#each rows as row (row.id)}
             <GroupedListItem data-chat={row.id} href={router.href(chatSessionPath(row.id))}>
               {#snippet title()}{row.title}{/snippet}
-              {#snippet subtitle()}<StatusDot word={row.status} />{#if row.latest !== undefined}, {row.latest}{/if}{/snippet}
+              {#snippet subtitle()}
+                {#snippet first()}<StatusDot word={row.status} />{/snippet}
+                <RowFacts {first} facts={row.latest === undefined ? [] : [row.latest]} prose />
+              {/snippet}
               {#snippet trailing()}{row.time}{/snippet}
             </GroupedListItem>
           {/each}

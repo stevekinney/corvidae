@@ -1629,11 +1629,11 @@ test.describe('trigger state', () => {
           params['workflow'] === TRIGGER_FILE ? { ...(result as object), runs: [run] } : result,
       });
       await page.goto(`${path}?tab=runs`);
-      // Line two names the trigger's plugin by its title: "Trigger, GitHub, 4 s", never "github trigger started".
+      // Line two names the trigger's plugin by its title: "Trigger GitHub 4 s", never "github trigger started".
       await expect(
         page
           .locator('main')
-          .getByText(/Trigger, GitHub, /)
+          .getByText(/Trigger GitHub /)
           .first(),
       ).toBeVisible();
       await captureForDesignReview(page, {
@@ -1675,7 +1675,7 @@ test.describe('trigger state', () => {
         'bureau.tasks.list': (result) => ({ ...(result as object), tasks: [task] }),
       });
       await page.goto('/runs');
-      await expect(page.getByText(/Trigger, GitHub, /).first()).toBeVisible();
+      await expect(page.getByText(/Trigger GitHub /).first()).toBeVisible();
       await captureForDesignReview(page, {
         route: '/runs',
         state: 'trigger-started-run',

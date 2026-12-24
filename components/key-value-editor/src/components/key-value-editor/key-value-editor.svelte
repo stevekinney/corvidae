@@ -14,7 +14,7 @@
   import './key-value-editor.css';
   let {
     entries = $bindable([]),
-    onValueChange,
+    onEntriesChange,
     secret,
     addLabel = 'Add pair',
     removeLabel = (key) => `Remove ${key || 'pair'}`,
@@ -44,7 +44,7 @@
     rows = next;
     lastExternalEntries = next;
     entries = next;
-    onValueChange?.(next);
+    onEntriesChange?.(next);
   }
   function update(id: string, field: 'key' | 'value', value: string) {
     if (id === pendingId) {

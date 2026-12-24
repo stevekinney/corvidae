@@ -557,6 +557,7 @@ export type {
   FeatureListHeadingLevel,
   FeatureListIconStyle,
   FeatureListItem,
+  FeatureListLink,
   FeatureListPresentation,
   FeatureListProps,
 } from '@lostgradient/feature-list/components/feature-list/index.ts';
@@ -704,6 +705,7 @@ export type {
   ImageFit,
   ImageProps,
   ImageSize,
+  ImageSource,
 } from '@lostgradient/image/components/image/index.ts';
 
 export { default as Input } from '@lostgradient/input/components/input/index.ts';

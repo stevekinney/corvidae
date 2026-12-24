@@ -571,7 +571,7 @@ describe('hosted OAuth issuer', () => {
     expect(html).not.toContain('changed-subject');
   });
 
-  test('consent allows only the selected registered callback origin', async () => {
+  test('consent allows and names only the selected registered callback origin', async () => {
     using storage = new MemoryStorage();
     const origin = 'https://issuer.test';
     const resource = `${origin}/mcp`;
@@ -588,17 +588,25 @@ describe('hosted OAuth issuer', () => {
         principalForGrant: async () => ({ delegableScopes: ['read'] }),
       },
     });
-    const callbacks = [
-      'https://client.test/oauth/callback?app=one',
-      'http://127.0.0.1:46213/callback',
-    ];
+    // The client picks its own name, so the page also has to say where the approval goes.
+    const destinations = [
+      ['https://client.test/oauth/callback?app=one', '<strong>client.test</strong>'],
+      ['https://attacker.test:8443/claude.ai/callback', '<strong>attacker.test:8443</strong>'],
+      // A Cyrillic letter that looks like the Latin one is shown encoded.
+      ['https://cl\u0430ude.test/callback', '<strong>xn--clude-5ve.test</strong>'],
+      [
+        'http://127.0.0.1:46213/callback',
+        'an app on this computer at <strong>127.0.0.1:46213</strong>',
+      ],
+    ] as const;
     const registration = await issuer.handle(
       new Request(`${origin}/oauth/register`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          client_name: 'Claude',
           application_type: 'native',
-          redirect_uris: callbacks,
+          redirect_uris: destinations.map(([callback]) => callback),
           token_endpoint_auth_method: 'none',
         }),
       }),
@@ -616,12 +624,16 @@ describe('hosted OAuth issuer', () => {
       });
       return issuer.handle(new Request(`${origin}/oauth/authorize?${query}`));
     };
-    for (const callback of callbacks) {
+    for (const [callback, destination] of destinations) {
       const response = await authorize(callback);
       expect(response.status).toBe(200);
       expect(response.headers.get('content-security-policy')).toBe(
-        `default-src 'none'; form-action 'self' ${new URL(callback).origin}; base-uri 'none'`,
+        `default-src 'none'; form-action 'self' ${new URL(callback).origin}; base-uri 'none'; frame-ancestors 'none'`,
       );
+      expect(response.headers.get('x-frame-options')).toBe('DENY');
+      const html = await response.text();
+      expect(html).toContain('<h1>Authorize Claude</h1>');
+      expect(html).toContain(`<p>Approving sends access to ${destination}.</p>`);
     }
     const unregistered = await authorize('https://unregistered.test/callback');
     expect(unregistered.status).toBe(400);

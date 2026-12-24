@@ -67,6 +67,7 @@ The key distinction between AlertDialog and ConfirmDialog is _who initiates_ the
 | `title` | `string` | yes | — | Text rendered as the dialog's visible heading and accessible label. |
 | `onAcknowledge` | `(opaque)` | yes | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `onCancel` | `(opaque)` | no | — | Called when the user cancels (cancel button, Escape, or backdrop per the dialog's policy). Not expressible in JSON Schema; see the component types for the signature. |
+| `onOpenChange` | `(opaque)` | no | — | Called with the new state when the dialog closes itself, before `onAcknowledge` or `onCancel`. Not called when the parent sets `open`. Not expressible in JSON Schema; see the component types for the signature. |
 | `triggerRef` | `(opaque)` | no | — | A prop whose shape is not captured by the JSON schema; see the component types for the exact signature. |
 
 <!-- generated:props:end -->

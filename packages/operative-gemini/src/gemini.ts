@@ -20,6 +20,7 @@ import {
   isProviderContractError,
   ProviderError,
   resolveCommonParameters,
+  unstatedCounts,
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
@@ -135,6 +136,12 @@ function buildGeminiUsage(usageMetadata: GeminiUsageMetadata): GenerateResponse[
     prompt: freshPromptTokens + toolUseTokens,
     completion: completionTokens,
     total: usageMetadata.totalTokenCount ?? promptTokens + toolUseTokens + completionTokens,
+    // Thinking and tool-use counts are absent when there was none, so neither is needed.
+    ...unstatedCounts(
+      usageMetadata.promptTokenCount,
+      usageMetadata.candidatesTokenCount,
+      usageMetadata.totalTokenCount,
+    ),
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }
@@ -926,7 +933,10 @@ export function createGeminiProvider(options: GeminiProviderOptions): GenerateFu
 
           const toolCalls = parseGeminiToolCalls(toGeminiParts(parts));
 
-          if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
+          if (mapped.violation !== undefined) {
+            const stopSeen = candidates[0]?.finishReason != null;
+            throw geminiViolationError(mapped.violation, usage, stopSeen);
+          }
           // A response that did not end normally is discarded whole: its text may be cut short and
           // its function calls incomplete, so none of it is returned or executed.
           assertGeminiStop({
@@ -1084,8 +1094,10 @@ export function createGeminiProviderStream(
             if (context.signal?.aborted) break;
             const candidates = chunk.candidates ?? [];
             const parts = candidates[0]?.content?.parts ?? [];
-            if (candidates[0]?.finishReason !== undefined) terminal = candidates[0];
-            if (chunk.promptFeedback !== undefined) promptFeedback = chunk.promptFeedback;
+            // A later chunk that states nothing keeps what an earlier one said: the wire can say
+            // `null`, and a chunk after the stop can carry no reason at all.
+            if (candidates[0]?.finishReason != null) terminal = candidates[0];
+            if (chunk.promptFeedback?.blockReason != null) promptFeedback = chunk.promptFeedback;
 
             for (const part of parts) {
               mapper.push(part, position);
@@ -1116,7 +1128,10 @@ export function createGeminiProviderStream(
 
         const usage = latestUsageMetadata ? buildGeminiUsage(latestUsageMetadata) : undefined;
         // Thrown only now, after the drain, so the error carries the usage the stream reported.
-        if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
+        if (mapped.violation !== undefined) {
+          const stopSeen = terminal?.finishReason != null;
+          throw geminiViolationError(mapped.violation, usage, stopSeen);
+        }
         // A stream that ended abnormally, or that never delivered a `finishReason`, is discarded
         // whole. An aborted stream is the caller's cancellation, not the provider's verdict.
         if (!context.signal?.aborted) {

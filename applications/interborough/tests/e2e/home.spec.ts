@@ -323,10 +323,10 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     const rows = card.getByRole('listitem');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Which environment should the release go to?');
-    await expect(rows.nth(0)).toContainText('Question, Request human input, 1 h ago');
+    await expect(rows.nth(0)).toContainText('Question Request human input 1 h ago');
     await expect(rows.nth(0).getByRole('link', { name: 'Answer' })).toBeVisible();
     await expect(rows.nth(1)).toContainText('Refund order 4471 for $42.00?');
-    await expect(rows.nth(1)).toContainText('Approval, Tool runner, Dangerous, 4 min ago');
+    await expect(rows.nth(1)).toContainText('Approval Tool runner Dangerous 4 min ago');
     await expect(rows.nth(1).getByRole('link', { name: 'Review' })).toBeVisible();
     // COR-2329: the Spotlight is the list's title, so the list has no heading of its own, and
     // "Open Reviews" sits beside the Spotlight, ending where the list does.
@@ -1301,9 +1301,9 @@ test.describe('Home on a phone (05c, 05o, 05p, 05q)', () => {
     const rows = needsYou(page).getByRole('listitem');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Which environment should the release go to?');
-    await expect(rows.nth(0)).toContainText('Question, Request human input');
+    await expect(rows.nth(0)).toContainText('Question Request human input');
     await expect(rows.nth(1)).toContainText('Refund order 4471 for $42.00?');
-    await expect(rows.nth(1)).toContainText('Approval, Tool runner, Dangerous');
+    await expect(rows.nth(1)).toContainText('Approval Tool runner Dangerous');
     for (const [index, name] of [
       [0, 'Answer'],
       [1, 'Review'],
