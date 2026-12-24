@@ -21,6 +21,7 @@
     displayValue,
     labelVisible = true,
     valueVisible = true,
+    icon,
     disabled: disabledProp = false,
     class: className,
     onValueChange,
@@ -141,6 +142,7 @@
 </script>
 
 <div class={classNames('cinder-knob', className)} data-cinder-disabled={disabled || undefined}>
+  {#if icon}<span class="cinder-knob__icon" aria-hidden="true">{@render icon()}</span>{/if}
   <span class={labelVisible ? 'cinder-knob__label' : 'cinder-sr-only'}>{label}</span>
   <div
     {...rest}
