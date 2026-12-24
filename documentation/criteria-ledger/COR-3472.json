@@ -1,7 +1,7 @@
 {
   "issue": "COR-3472",
   "branch": "steve/cinder-chart-annotations",
-  "checkedAt": "742b866df63c4eae97a38a6ebef549879318d39c",
+  "checkedAt": "44b84e061860f559ae3a937c9183b84aa05860cb",
   "briefVersion": "1ab09266edd5",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "line-chart-annotations.test.ts checks the label layout, exit 0; the browser box overlap test in chart-annotations.playwright.ts has not run (CI only)"
+      "evidence": "line-chart-annotations.test.ts checks the label layout, exit 0; the browser box overlap test passed in CI at 2073e643cf for end labels; its wider form at this head has not run"
     },
     {
       "id": "AC4",
