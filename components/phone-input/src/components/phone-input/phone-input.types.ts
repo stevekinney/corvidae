@@ -82,7 +82,7 @@ export type PhoneInputProps = {
   disabled?: boolean;
   /** Mark the group as required for assistive technology. */
   required?: boolean;
-  /** Form-control name applied to the hidden `<input>` that submits with the form. */
+  /** Form-control name. Submits `name.country` and `name.national`, and the E.164 value as `name` once mounted. */
   name?: string;
   /** Extra class names appended to the root element. */
   class?: string;

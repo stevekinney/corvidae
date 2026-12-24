@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "beta",
+  "purpose": "Edit source code or Markdown in a highlighted, lazily loaded CodeMirror view over a native textarea that posts with its form.",
+  "tags": ["form", "code", "editor", "markdown"],
+  "useWhen": [
+    "Editing JavaScript, TypeScript, Markdown, YAML, JSON or plain source text inside a form."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Editing JSON with validity status, formatting and schema completion.",
+      "alternative": "json-editor"
+    },
+    { "reason": "Showing code without allowing changes.", "alternative": "code-block" },
+    { "reason": "Free-form prose with no syntax to show.", "alternative": "textarea" }
+  ],
+  "related": ["json-editor", "textarea", "code-block"],
+  "rationale": "Nearest alternative: JsonEditor edits only JSON, and is built on this component.",
+  "a11y": {
+    "keyboard": [
+      {
+        "keys": "Tab",
+        "action": "Moves focus out of the editor, or indents when tabIndents is on."
+      },
+      { "keys": "Shift+Tab", "action": "Moves focus back, or outdents when tabIndents is on." },
+      { "keys": "Escape then Tab", "action": "Moves focus out when tabIndents is on." }
+    ],
+    "notes": [
+      "The editable area is labelled by the visible label and described by the description and diagnostics; a native textarea with the same wiring serves until the editor loads and wherever it cannot."
+    ]
+  }
+}

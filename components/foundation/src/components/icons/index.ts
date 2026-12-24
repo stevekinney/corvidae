@@ -32,6 +32,7 @@ export { default as FileImage } from '@lucide/svelte/icons/file-image';
 export { default as FileSpreadsheet } from '@lucide/svelte/icons/file-spreadsheet';
 export { default as FileText } from '@lucide/svelte/icons/file-text';
 export { default as FileVideo } from '@lucide/svelte/icons/file-video-camera';
+export { default as Folder } from '@lucide/svelte/icons/folder';
 export { default as FolderGit2 } from '@lucide/svelte/icons/folder-git-2';
 export { default as FolderKanban } from '@lucide/svelte/icons/folder-kanban';
 export { default as Funnel } from '@lucide/svelte/icons/funnel';
@@ -46,8 +47,10 @@ export { default as Inbox } from '@lucide/svelte/icons/inbox';
 export { default as Info } from '@lucide/svelte/icons/info';
 export { default as Italic } from '@lucide/svelte/icons/italic';
 export { default as Layers } from '@lucide/svelte/icons/layers';
+export { default as Library } from '@lucide/svelte/icons/library';
 export { default as LinkIcon } from '@lucide/svelte/icons/link';
 export { default as List } from '@lucide/svelte/icons/list';
+export { default as ListChecks } from '@lucide/svelte/icons/list-checks';
 export { default as ListOrdered } from '@lucide/svelte/icons/list-ordered';
 export { default as MapIcon } from '@lucide/svelte/icons/map';
 export { default as MapPin } from '@lucide/svelte/icons/map-pin';
@@ -78,6 +81,7 @@ export { default as TriangleAlert } from '@lucide/svelte/icons/triangle-alert';
 export { default as Undo2 } from '@lucide/svelte/icons/undo-2';
 export { default as Unlink } from '@lucide/svelte/icons/unlink';
 export { default as User } from '@lucide/svelte/icons/user';
+export { default as Users } from '@lucide/svelte/icons/users';
 export { default as VideoOff } from '@lucide/svelte/icons/video-off';
 export { default as WifiOff } from '@lucide/svelte/icons/wifi-off';
 export { default as Workflow } from '@lucide/svelte/icons/workflow';
@@ -90,7 +94,8 @@ export { default as X } from '@lucide/svelte/icons/x';
  * stay in the application that owns them.
  *
  * - navigation: `home` (`House`), `inbox` (`Inbox`), `today` (`Sun`), `search` (`Search`),
- *   `settings` (`Settings`), `saved` (`Bookmark`), `map` (`MapIcon`), `list` (`List`)
+ *   `settings` (`Settings`), `saved` (`Bookmark`), `map` (`MapIcon`), `list` (`List`), `tasks`
+ *   (`ListChecks`), `folder` (`Folder`), `people` (`Users`), `library` (`Library`)
  * - entities: `person` (`User`), `project` (`FolderKanban`), `area` (`Layers`), `calendar`
  *   (`CalendarIcon`), `place` (`MapPin`), `run` (`Play`), `agent` (`Bot`), `workflow`
  *   (`Workflow`), `schedule` (`CalendarClock`), `review` (`ClipboardCheck`)

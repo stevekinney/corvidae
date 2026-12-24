@@ -2,13 +2,14 @@
 @layer cinder.components {
   /* ========================================
  * SLIDER
- * Single-thumb and dual-thumb (range) slider following the WAI-ARIA
- * `role="slider"` pattern. Thumbs are absolutely positioned along the
- * track via the `--_cinder-slider-pos` custom property — a fraction in
- * [0, 1], not a percentage — mapped onto `--_cinder-slider-travel`, an
- * interval inset by half the thumb size on each side so thumb centers
- * never place a border box outside the root's layout bounds (COR-291).
- * Reduced-motion: thumb position transitions are suppressed.
+ * Single-thumb and dual-thumb (range) slider. Each thumb is a native range
+ * input laid along the track. The fill, ticks and halos are placed with the
+ * `--_cinder-slider-pos` custom property — a fraction in [0, 1], not a
+ * percentage — mapped onto `--_cinder-slider-travel`, an interval inset by
+ * half the thumb size on each side so thumb centers never place a border box
+ * outside the root's layout bounds (COR-291).
+ * The thumb and the fill move at once: a native thumb cannot be transitioned, and a fill that
+ * eased behind it would trail it.
  * ======================================== */
 
   .cinder-slider {
@@ -117,9 +118,6 @@
     inset-block: 0;
     background: var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
-    transition:
-      margin-inline-start var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease),
-      margin-inline-end var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease);
     margin-inline: calc(
         var(--_cinder-slider-thumb-size) / 2 + var(--_cinder-slider-low) *
           var(--_cinder-slider-travel)
@@ -145,6 +143,19 @@
               var(--_cinder-slider-travel)
           )
       );
+  }
+
+  /* Script redraws the fill and the number as a thumb moves. With none, both would go on showing the
+     served value beside a thumb that moved, so neither is drawn. A page still waiting for its script
+     keeps them, and a disabled slider cannot move. */
+  @media (scripting: none) {
+    .cinder-slider:not([data-cinder-disabled]) .cinder-slider__range {
+      display: none;
+    }
+
+    .cinder-slider:not([data-cinder-disabled]) .cinder-slider__value {
+      visibility: hidden;
+    }
   }
 
   .cinder-slider__ticks {
@@ -180,50 +191,90 @@
     inset-inline: 0;
   }
 
+  /* Each thumb is a native range input laid along the whole track. Only its thumb is painted and
+     only its thumb takes the pointer, so two of them can share a track. The browser moves it
+     without script, over the same travel the fill and the ticks use. */
   .cinder-slider__thumb {
     position: absolute;
     top: 50%;
+    inset-inline: 0;
+    width: 100%;
+    height: var(--_cinder-slider-thumb-size);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    appearance: none;
+    background: transparent;
+    outline: none;
+    transform: translateY(-50%);
+    pointer-events: none;
+    touch-action: none;
+  }
+
+  .cinder-slider__thumb::-webkit-slider-runnable-track {
+    height: var(--_cinder-slider-thumb-size);
+    background: transparent;
+  }
+
+  .cinder-slider__thumb::-moz-range-track {
+    background: transparent;
+  }
+
+  .cinder-slider__thumb::-webkit-slider-thumb {
+    appearance: none;
+    box-sizing: border-box;
     width: var(--_cinder-slider-thumb-size);
     height: var(--_cinder-slider-thumb-size);
     background: var(--cinder-surface-raised, white);
     border: 2px solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
-    transform: translate(-50%, -50%);
-    cursor: grab;
     box-shadow: var(--cinder-shadow-sm);
-    /* Touch-action is set on the track for the same reason; explicitly setting
-   * it on the thumb prevents older Chromium-on-Android from intercepting the
-   * gesture for scrolling when pointerdown lands directly on the thumb. */
-    touch-action: none;
-    transition:
-      margin-inline-start var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease),
-      box-shadow var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease);
+    cursor: grab;
+    pointer-events: auto;
+    transition: box-shadow var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease);
+  }
+
+  .cinder-slider__thumb::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--_cinder-slider-thumb-size);
+    height: var(--_cinder-slider-thumb-size);
+    background: var(--cinder-surface-raised, white);
+    border: 2px solid var(--cinder-accent-solid);
+    border-radius: var(--cinder-radius-full);
+    box-shadow: var(--cinder-shadow-sm);
+    cursor: grab;
+    pointer-events: auto;
+    transition: box-shadow var(--cinder-duration-fast, 120ms) var(--cinder-ease-standard, ease);
+  }
+
+  /* The painted thumb is 18px; its hit area is a larger invisible box around it, 30px, and the
+     44px touch target on a coarse pointer, so a small thumb is never a small target. */
+  .cinder-slider__halo {
+    position: absolute;
+    top: 50%;
+    inset-inline: 0;
+    width: calc(var(--_cinder-slider-thumb-size) + 2 * var(--cinder-space-1-5));
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
     margin-inline: calc(
         var(--_cinder-slider-thumb-size) / 2 + var(--_cinder-slider-pos) *
           var(--_cinder-slider-travel)
       )
       auto;
-    inset-inline: 0;
-  }
-
-  /* The painted thumb is 18px; its hit area is a larger invisible box around it, 30px, and the
-     44px touch target on a coarse pointer, so a small thumb is never a small target. */
-  .cinder-slider__thumb::before {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--cinder-space-1-5));
+    cursor: grab;
+    touch-action: none;
   }
 
   @media (any-pointer: coarse) {
-    .cinder-slider__thumb::before {
-      inset: calc((var(--_cinder-slider-thumb-size) - var(--cinder-touch-target-min)) / 2);
+    .cinder-slider__halo {
+      width: var(--cinder-touch-target-min);
     }
   }
 
   .cinder-slider__tick:is([dir='rtl'], [dir='rtl'] *):where(
       :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ),
-  .cinder-slider__thumb:is([dir='rtl'], [dir='rtl'] *):where(
+  .cinder-slider__halo:is([dir='rtl'], [dir='rtl'] *):where(
       :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ) {
     transform: translate(50%, -50%);
@@ -237,8 +288,18 @@
     z-index: 2;
   }
 
+  /* The vendor pseudo-elements are never listed together: a browser drops a whole rule that names
+     one it does not know. */
   @media (hover: hover) {
-    .cinder-slider:not([data-cinder-disabled]) .cinder-slider__thumb:hover:not(:focus-visible) {
+    .cinder-slider:not([data-cinder-disabled])
+      .cinder-slider__thumb:not(:focus-visible)::-webkit-slider-thumb:hover {
+      box-shadow:
+        0 0 0 var(--cinder-space-1) color-mix(in oklab, var(--cinder-accent-solid) 18%, transparent),
+        var(--cinder-shadow-sm);
+    }
+
+    .cinder-slider:not([data-cinder-disabled])
+      .cinder-slider__thumb:not(:focus-visible)::-moz-range-thumb:hover {
       box-shadow:
         0 0 0 var(--cinder-space-1) color-mix(in oklab, var(--cinder-accent-solid) 18%, transparent),
         var(--cinder-shadow-sm);
@@ -246,38 +307,69 @@
   }
 
   .cinder-slider__thumb:active {
-    cursor: grabbing;
     /* cinder-z-index-local: dragged thumb remains the target when range thumbs overlap. */
     z-index: 2;
+  }
+
+  .cinder-slider__thumb:active::-webkit-slider-thumb {
+    cursor: grabbing;
+  }
+
+  .cinder-slider__thumb:active::-moz-range-thumb {
+    cursor: grabbing;
   }
 
   /* The ring stands off the thumb as its own halo, the filled-control formula: a page-coloured gap,
      then the ring. Drawn tight, it merged with the thumb's accent border and read as a thicker
      border, hard to tell from the thumbs beside it. */
-  .cinder-slider__thumb:focus-visible {
+  .cinder-slider__thumb:focus-visible::-webkit-slider-thumb {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-filled-shadow), var(--cinder-shadow-sm);
+  }
+
+  .cinder-slider__thumb:focus-visible::-moz-range-thumb {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-filled-shadow), var(--cinder-shadow-sm);
   }
 
   @media (forced-colors: active) {
-    .cinder-slider__thumb:focus-visible {
+    .cinder-slider__thumb:focus-visible::-webkit-slider-thumb {
+      outline: var(--cinder-ring-width) solid Highlight;
+      outline-offset: 1px;
+    }
+
+    .cinder-slider__thumb:focus-visible::-moz-range-thumb {
       outline: var(--cinder-ring-width) solid Highlight;
       outline-offset: 1px;
     }
   }
 
-  .cinder-slider[data-cinder-disabled] .cinder-slider__thumb {
+  .cinder-slider[data-cinder-disabled] .cinder-slider__thumb::-webkit-slider-thumb {
     background: var(--cinder-control-background-disabled);
     border-color: var(--cinder-control-border-disabled);
     box-shadow: none;
     cursor: not-allowed;
   }
 
+  .cinder-slider[data-cinder-disabled] .cinder-slider__thumb::-moz-range-thumb {
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  .cinder-slider[data-cinder-disabled] .cinder-slider__halo {
+    cursor: not-allowed;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-slider__range,
+      .cinder-slider__thumb::-webkit-slider-thumb {
+      transition: none;
+    }
+
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
-      .cinder-slider__thumb {
+      .cinder-slider__thumb::-moz-range-thumb {
       transition: none;
     }
   }

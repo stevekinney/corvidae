@@ -11,6 +11,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { firstClass } from './cinder-release-stylesheet-class.ts';
 
 /** What this reads of Vite's build output. Vite is installed beside the release, not in Corvidae. */
 type OutputAsset = { type: 'asset'; fileName: string; source: string | Uint8Array };
@@ -35,19 +36,8 @@ const { exports }: { exports: Record<string, string | { svelte?: string }> } = J
   readFileSync(join(packageRoot, 'package.json'), 'utf8'),
 );
 
-// The execution controls are not a Cinder package: their stylesheets declare classes without the
-// `cinder-` prefix, and their root entry re-exports a component whose stylesheet sits with it.
+// The execution controls' root entry re-exports a component whose stylesheet sits with it.
 const isExecutionControls = process.argv[2] === 'execution-controls';
-
-/** The class a component stylesheet's first rule names, which its built CSS must still hold. */
-function firstClass(stylesheet: string): string | undefined {
-  const rules = readFileSync(stylesheet, 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '');
-  const className = isExecutionControls ? /\.([a-z][\w-]*)/ : /\.(cinder-[\w-]+)/;
-  // Read inside the block: its own opening line holds `.components`.
-  const opening = '@layer cinder.components {';
-  const start = rules.indexOf(opening);
-  return start === -1 ? undefined : className.exec(rules.slice(start + opening.length))?.[1];
-}
 
 /** A component entry's own stylesheet and the name its barrel exports the component by. */
 function componentOf(barrel: string): { exportName: string; stylesheet: string } | undefined {
@@ -73,7 +63,7 @@ for (const [entry, target] of Object.entries(exports)) {
   const library = typeof target === 'string' ? undefined : target.svelte;
   if (library === undefined || basename(library) !== 'index.js') continue;
   const component = componentOf(join(packageRoot, library));
-  const className = component && firstClass(component.stylesheet);
+  const className = component && firstClass(readFileSync(component.stylesheet, 'utf8'));
   if (component && className !== undefined) {
     components.set(entry.slice(2) || 'index', {
       specifier: `${packageName}${entry.slice(1)}`,

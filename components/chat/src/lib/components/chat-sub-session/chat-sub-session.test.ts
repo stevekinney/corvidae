@@ -32,7 +32,7 @@ describe('chat sub-session data contract', () => {
     expect(viewportRule).toContain('overflow: auto');
     expect(stylesheet).not.toContain('mask-image');
     expect(stylesheet).not.toContain('.chat-sub-session::after');
-    expect(source).toContain('class:chat-sub-session-live={live}');
+    expect(source).toContain("{ 'chat-sub-session-live': live }");
     expect(stylesheet).toContain('.chat-sub-session-live .chat-message');
     expect(stylesheet).toContain('prefers-reduced-motion');
     expect(source).toContain('role="log"');

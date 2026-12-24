@@ -252,12 +252,12 @@
     },
     "lint": {
       "outputs": [],
-      "dependsOn": ["transit", "metadata"],
+      "dependsOn": ["transit", "metadata", "types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts"]
     },
     "@lostgradient/interborough#lint": {
       "outputs": [],
-      "dependsOn": ["transit", "metadata"],
+      "dependsOn": ["transit", "metadata", "types"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts",
@@ -273,7 +273,7 @@
     },
     "typecheck": {
       "outputs": [],
-      "dependsOn": ["transit", "^types"],
+      "dependsOn": ["transit", "^types", "types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
     },
     "@lostgradient/examples#typecheck": {
@@ -296,7 +296,7 @@
     },
     "@lostgradient/cinder#typecheck": {
       "outputs": [],
-      "dependsOn": ["transit", "^types", "metadata"],
+      "dependsOn": ["transit", "^types", "metadata", "types"],
       "inputs": ["$TURBO_DEFAULT$"]
     },
     "release:check": {
@@ -1564,7 +1564,7 @@
     },
     "@lostgradient/ventriloquist#lint": {
       "outputs": [],
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "types"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts",
@@ -1692,7 +1692,7 @@
     },
     "@lostgradient/cinder#lint": {
       "outputs": [],
-      "dependsOn": ["transit", "metadata"],
+      "dependsOn": ["transit", "metadata", "types"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/check-inherited-key-reads.ts",

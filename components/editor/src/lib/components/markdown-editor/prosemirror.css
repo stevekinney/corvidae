@@ -99,6 +99,24 @@
     }
   }
 
+  /* The note drawn where a remote image was held back. The dashed edge says something is absent,
+     without relying on color. */
+  .ProseMirror .markdown-editor-held-image {
+    display: inline-block;
+    max-inline-size: 100%;
+    padding-inline: var(--cinder-space-2);
+    border: 1px dashed var(--cinder-border-control);
+    border-radius: var(--cinder-radius-sm);
+    color: var(--cinder-text-muted);
+    overflow-wrap: anywhere;
+    cursor: default;
+  }
+
+  .ProseMirror .markdown-editor-held-image.ProseMirror-selectednode {
+    outline: 2px solid var(--cinder-accent-solid);
+    outline-offset: 1px;
+  }
+
   /* Template placeholder invalid token decoration (DEP-583). The wavy line is
      the non-color cue; the diagnostics summary carries the text. */
   .markdown-editor .template-placeholder-invalid {

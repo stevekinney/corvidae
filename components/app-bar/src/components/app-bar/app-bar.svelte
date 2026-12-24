@@ -18,12 +18,19 @@
     onclick?: ((event: MouseEvent) => void) | undefined;
     disabled?: boolean | undefined;
     icon?: Snippet;
+    /** Set on an action of the list, so focus can follow it; Back has none. */
+    identity?: string;
   };
 </script>
 
 <script lang="ts">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 
+  import {
+    actionIdentity,
+    followActionFocus,
+    keyActions,
+  } from '@lostgradient/foundation/_internal/action-focus.svelte.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
@@ -55,6 +62,18 @@
   );
   const hasLeading = $derived(back !== undefined || leading !== undefined);
   const hasTrailing = $derived(trailing !== undefined || (actions?.length ?? 0) > 0);
+
+  const barId = $props.id();
+  const keyedActions = $derived(keyActions(actions ?? []));
+  let bar: HTMLDivElement | undefined;
+
+  followActionFocus({
+    scope: barId,
+    track: () => {
+      for (const { key, href } of actions ?? []) void [key, href];
+    },
+    owner: () => bar,
+  });
 </script>
 
 {#snippet iconControl(control: IconControl)}
@@ -64,6 +83,7 @@
         variant="ghost"
         iconOnly
         href={control.href}
+        data-cinder-action={control.identity}
         aria-label={control.label}
         aria-disabled={control.disabled ? 'true' : undefined}
         onclick={control.onclick}
@@ -79,6 +99,7 @@
       <Button
         variant="ghost"
         iconOnly
+        data-cinder-action={control.identity}
         aria-label={control.label}
         aria-disabled={control.disabled ? 'true' : undefined}
         onclick={control.onclick}
@@ -95,6 +116,7 @@
 {/snippet}
 
 <div
+  bind:this={bar}
   class={classNames('cinder-app-bar', className)}
   data-cinder-title-visible={titleVisible ? '' : undefined}
   data-cinder-title-wrap={titleWrap ? '' : undefined}
@@ -128,8 +150,8 @@
   {#if hasTrailing}
     <div class="cinder-app-bar__trailing">
       {#if trailing}{@render trailing()}{/if}
-      {#each actions ?? [] as action, index (index)}
-        {@render iconControl(action)}
+      {#each keyedActions as { action, eachKey } (eachKey)}
+        {@render iconControl({ ...action, identity: actionIdentity(barId, eachKey) })}
       {/each}
     </div>
   {/if}

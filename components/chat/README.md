@@ -147,10 +147,11 @@ export function readInventory(result: ToolResult | undefined): Inventory | undef
 
 <Chat {conversation}>
   {#snippet messagePart(part, renderDefault)}
-    {@const inventory =
+    {const inventory = $derived(
       part.type === 'tool-call' && part.pair.call.name === 'lookup_inventory'
         ? readInventory(part.pair.result)
-        : undefined}
+        : undefined,
+    )}
     {#if inventory}
       <Badge>{inventory.item}: {inventory.available} available</Badge>
     {:else}

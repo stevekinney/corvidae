@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte';
   import type { Ctx } from '@milkdown/kit/ctx';
   import type { ActiveMarks, ActiveBlockType } from '../../../editor/index.ts';
+  import type { MarkdownToolbarButton } from './toolbar-button-names.ts';
 
   export type EditorToolbarProps = Omit<HTMLAttributes<HTMLDivElement>, 'id' | 'class'> & {
     /** Required unique ID for accessibility */
@@ -33,6 +34,13 @@
     actions?: Snippet | undefined;
     /** Additional CSS classes */
     class?: string;
+    /**
+     * The buttons to draw, in order. They all stay in view, wrapping in a narrow row, and an
+     * absent list draws the whole toolbar with its overflow menu.
+     */
+    buttons?: readonly MarkdownToolbarButton[] | undefined;
+    /** The toolbar's accessible name. Defaults to "Formatting toolbar". */
+    label?: string | undefined;
   };
 </script>
 
@@ -83,9 +91,11 @@
     onRedo,
     actions,
     class: className,
+    buttons,
+    label = 'Formatting toolbar',
     // Destructure aria-label so it doesn't leak into Toolbar's ...rest spread.
-    // EditorToolbar owns its accessible label ("Formatting toolbar"); consumer
-    // overrides are intentionally ignored here.
+    // EditorToolbar owns its accessible label (`label`); an `aria-label` is
+    // intentionally ignored here.
     'aria-label': _ariaLabel,
     ...rest
   }: EditorToolbarProps = $props();
@@ -168,40 +178,52 @@
     bind:this={leadingElement}
   >
     <div class="toolbar-group" role="group" aria-label="History">
-      <ToolbarButton
-        icon={Undo2}
-        label="Undo"
-        shortcut={getShortcutDisplay('Mod-z')}
-        disabled={disabled || !canUndo}
-        onclick={() => onUndo?.()}
-        data-testid="toolbar-undo"
-      />
-      <ToolbarButton
-        icon={Redo2}
-        label="Redo"
-        shortcut={getShortcutDisplay('Mod-Shift-z')}
-        disabled={disabled || !canRedo}
-        onclick={() => onRedo?.()}
-        data-testid="toolbar-redo"
-      />
+      {@render undoButton()}
+      {@render redoButton()}
     </div>
 
     <ToolbarSeparator />
 
     <!-- Block type dropdown -->
     <div class="toolbar-group" role="group" aria-label="Block type">
-      <ToolbarDropdown
-        id={`${id}-block-type`}
-        value={currentBlockType}
-        options={blockTypeOptions}
-        {disabled}
-        onchange={handleBlockTypeChange}
-      />
+      {@render blockTypeDropdown()}
     </div>
   </div>
 {/snippet}
 
-{#snippet textFormattingButtons()}
+{#snippet undoButton()}
+  <ToolbarButton
+    icon={Undo2}
+    label="Undo"
+    shortcut={getShortcutDisplay('Mod-z')}
+    disabled={disabled || !canUndo}
+    onclick={() => onUndo?.()}
+    data-testid="toolbar-undo"
+  />
+{/snippet}
+
+{#snippet redoButton()}
+  <ToolbarButton
+    icon={Redo2}
+    label="Redo"
+    shortcut={getShortcutDisplay('Mod-Shift-z')}
+    disabled={disabled || !canRedo}
+    onclick={() => onRedo?.()}
+    data-testid="toolbar-redo"
+  />
+{/snippet}
+
+{#snippet blockTypeDropdown()}
+  <ToolbarDropdown
+    id={`${id}-block-type`}
+    value={currentBlockType}
+    options={blockTypeOptions}
+    {disabled}
+    onchange={handleBlockTypeChange}
+  />
+{/snippet}
+
+{#snippet boldButton()}
   <ToolbarButton
     icon={Bold}
     label="Bold"
@@ -212,6 +234,9 @@
     onclick={handleBold}
     data-testid="toolbar-bold"
   />
+{/snippet}
+
+{#snippet italicButton()}
   <ToolbarButton
     icon={Italic}
     label="Italic"
@@ -224,6 +249,11 @@
   />
 {/snippet}
 
+{#snippet textFormattingButtons()}
+  {@render boldButton()}
+  {@render italicButton()}
+{/snippet}
+
 {#snippet moreTextFormattingButtons()}
   <!-- A part of the group that overflows before Bold and Italic do. `display: contents` keeps
        its buttons laid out as the group's own. -->
@@ -233,27 +263,35 @@
     data-toolbar-instance-id={toolbarInstanceId}
     bind:this={textFormattingMoreElement}
   >
-    <ToolbarButton
-      icon={Code}
-      label="Inline Code"
-      shortcut={getShortcutDisplay('Mod-e')}
-      toggle
-      pressed={activeMarks.code}
-      {disabled}
-      onclick={handleCode}
-      data-testid="toolbar-code"
-    />
-    <ToolbarButton
-      icon={Strikethrough}
-      label="Strikethrough"
-      shortcut={getShortcutDisplay('Mod-Shift-s')}
-      toggle
-      pressed={activeMarks.strikethrough}
-      {disabled}
-      onclick={handleStrikethrough}
-      data-testid="toolbar-strikethrough"
-    />
+    {@render codeButton()}
+    {@render strikethroughButton()}
   </div>
+{/snippet}
+
+{#snippet codeButton()}
+  <ToolbarButton
+    icon={Code}
+    label="Inline Code"
+    shortcut={getShortcutDisplay('Mod-e')}
+    toggle
+    pressed={activeMarks.code}
+    {disabled}
+    onclick={handleCode}
+    data-testid="toolbar-code"
+  />
+{/snippet}
+
+{#snippet strikethroughButton()}
+  <ToolbarButton
+    icon={Strikethrough}
+    label="Strikethrough"
+    shortcut={getShortcutDisplay('Mod-Shift-s')}
+    toggle
+    pressed={activeMarks.strikethrough}
+    {disabled}
+    onclick={handleStrikethrough}
+    data-testid="toolbar-strikethrough"
+  />
 {/snippet}
 
 {#snippet textFormattingChunk(primary: boolean, more: boolean)}
@@ -286,18 +324,22 @@
   >
     <ToolbarSeparator />
     <div class="toolbar-group" role="group" aria-label="Links">
-      <ToolbarButton
-        icon={LinkIcon}
-        label="Insert Link"
-        shortcut={getShortcutDisplay('Mod-k')}
-        aria-haspopup="dialog"
-        aria-expanded={linkPopoverOpen}
-        {disabled}
-        onclick={handleLink}
-        data-testid="toolbar-link"
-      />
+      {@render linkButton()}
     </div>
   </div>
+{/snippet}
+
+{#snippet linkButton()}
+  <ToolbarButton
+    icon={LinkIcon}
+    label="Insert Link"
+    shortcut={getShortcutDisplay('Mod-k')}
+    aria-haspopup="dialog"
+    aria-expanded={linkPopoverOpen}
+    {disabled}
+    onclick={handleLink}
+    data-testid="toolbar-link"
+  />
 {/snippet}
 
 {#snippet listsChunk()}
@@ -309,28 +351,36 @@
   >
     <ToolbarSeparator />
     <div class="toolbar-group" role="group" aria-label="Lists">
-      <ToolbarButton
-        icon={List}
-        label="Bullet List"
-        shortcut={getShortcutDisplay('Mod-Shift-8')}
-        toggle
-        pressed={activeBlockType.type === 'listItem' && activeBlockType.listType === 'bullet'}
-        {disabled}
-        onclick={handleBulletList}
-        data-testid="toolbar-bullet-list"
-      />
-      <ToolbarButton
-        icon={ListOrdered}
-        label="Ordered List"
-        shortcut={getShortcutDisplay('Mod-Shift-7')}
-        toggle
-        pressed={activeBlockType.type === 'listItem' && activeBlockType.listType === 'ordered'}
-        {disabled}
-        onclick={handleOrderedList}
-        data-testid="toolbar-ordered-list"
-      />
+      {@render bulletListButton()}
+      {@render orderedListButton()}
     </div>
   </div>
+{/snippet}
+
+{#snippet bulletListButton()}
+  <ToolbarButton
+    icon={List}
+    label="Bullet List"
+    shortcut={getShortcutDisplay('Mod-Shift-8')}
+    toggle
+    pressed={activeBlockType.type === 'listItem' && activeBlockType.listType === 'bullet'}
+    {disabled}
+    onclick={handleBulletList}
+    data-testid="toolbar-bullet-list"
+  />
+{/snippet}
+
+{#snippet orderedListButton()}
+  <ToolbarButton
+    icon={ListOrdered}
+    label="Ordered List"
+    shortcut={getShortcutDisplay('Mod-Shift-7')}
+    toggle
+    pressed={activeBlockType.type === 'listItem' && activeBlockType.listType === 'ordered'}
+    {disabled}
+    onclick={handleOrderedList}
+    data-testid="toolbar-ordered-list"
+  />
 {/snippet}
 
 {#snippet blockOperationsChunk()}
@@ -342,30 +392,78 @@
   >
     <ToolbarSeparator />
     <div class="toolbar-group" role="group" aria-label="Block operations">
-      <ToolbarButton
-        icon={Quote}
-        label="Blockquote"
-        shortcut={getShortcutDisplay('Mod-Shift-9')}
-        toggle
-        pressed={activeBlockType.type === 'blockquote'}
-        {disabled}
-        onclick={handleBlockquote}
-        data-testid="toolbar-blockquote"
-      />
+      {@render blockquoteButton()}
     </div>
   </div>
 {/snippet}
 
+{#snippet blockquoteButton()}
+  <ToolbarButton
+    icon={Quote}
+    label="Blockquote"
+    shortcut={getShortcutDisplay('Mod-Shift-9')}
+    toggle
+    pressed={activeBlockType.type === 'blockquote'}
+    {disabled}
+    onclick={handleBlockquote}
+    data-testid="toolbar-blockquote"
+  />
+{/snippet}
+
+{#snippet namedButton(name: MarkdownToolbarButton)}
+  {#if name === 'undo'}
+    {@render undoButton()}
+  {:else if name === 'redo'}
+    {@render redoButton()}
+  {:else if name === 'block-type'}
+    {@render blockTypeDropdown()}
+  {:else if name === 'bold'}
+    {@render boldButton()}
+  {:else if name === 'italic'}
+    {@render italicButton()}
+  {:else if name === 'code'}
+    {@render codeButton()}
+  {:else if name === 'strikethrough'}
+    {@render strikethroughButton()}
+  {:else if name === 'link'}
+    {@render linkButton()}
+  {:else if name === 'bullet-list'}
+    {@render bulletListButton()}
+  {:else if name === 'ordered-list'}
+    {@render orderedListButton()}
+  {:else}
+    {@render blockquoteButton()}
+  {/if}
+{/snippet}
+
 <Toolbar
   {id}
-  aria-label="Formatting toolbar"
+  aria-label={label}
   aria-controls={editorId}
   aria-disabled={disabled || undefined}
   tabindex={disabled ? 0 : undefined}
-  class={classNames('editor-toolbar', className)}
-  {@attach toolbarOverflowSetup}
+  class={classNames('editor-toolbar', buttons && 'editor-toolbar--listed', className)}
+  {@attach buttons ? undefined : toolbarOverflowSetup}
   {...rest as Record<string, unknown>}
 >
+  {#if buttons}
+    {#each buttons as name (name)}
+      {@render namedButton(name)}
+    {/each}
+  {:else}
+    {@render wholeToolbar()}
+  {/if}
+
+  {#if actions}
+    <div class="toolbar-trailing" bind:this={trailingElement}>
+      <div class="toolbar-actions-measure" bind:this={actionsMeasureElement}>
+        {@render actions()}
+      </div>
+    </div>
+  {/if}
+</Toolbar>
+
+{#snippet wholeToolbar()}
   <!-- Undo/Redo + Block type participate in the same priority overflow as
        the formatting groups, so narrow host rows keep every action reachable
        through the shared More formatting popover instead of clipping them. -->
@@ -437,15 +535,7 @@
       <MoreHorizontal class="cinder-icon-sm" />
     </Button>
   </div>
-
-  {#if actions}
-    <div class="toolbar-trailing" bind:this={trailingElement}>
-      <div class="toolbar-actions-measure" bind:this={actionsMeasureElement}>
-        {@render actions()}
-      </div>
-    </div>
-  {/if}
-</Toolbar>
+{/snippet}
 
 <style>
   /*

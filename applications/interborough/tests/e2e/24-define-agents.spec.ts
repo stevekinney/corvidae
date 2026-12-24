@@ -559,11 +559,11 @@ test.describe('an agent that exists', () => {
     await makeAgent(request, 'e2e-a2a');
     await page.goto('/agents/e2e-a2a/edit');
     const a2a = page.getByRole('switch', { name: copy.a2aLabel });
-    await expect(a2a).toHaveAttribute('aria-checked', 'false');
+    await expect(a2a).not.toBeChecked();
 
     // The switch alone writes nothing: the opt-in is saved with the rest of the definition.
     await a2a.click();
-    await expect(a2a).toHaveAttribute('aria-checked', 'true');
+    await expect(a2a).toBeChecked();
     const beforeSave = await readAgent(request, 'e2e-a2a');
     expect(beforeSave.a2a).toBe(false);
     await page.getByRole('button', { name: copy.saveAction }).click();
@@ -579,9 +579,9 @@ test.describe('an agent that exists', () => {
 
     await page.goto('/agents/e2e-a2a/edit');
     const again = page.getByRole('switch', { name: copy.a2aLabel });
-    await expect(again).toHaveAttribute('aria-checked', 'true');
+    await expect(again).toBeChecked();
     await again.click();
-    await expect(again).toHaveAttribute('aria-checked', 'false');
+    await expect(again).not.toBeChecked();
     await page.getByRole('button', { name: copy.saveAction }).click();
     await expect(page).toHaveURL(/\/agents\/e2e-a2a$/);
     const afterOptOut = await readAgent(request, 'e2e-a2a');

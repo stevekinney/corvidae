@@ -761,8 +761,8 @@ describe('what the row says of the embedders (EM6-17, EM6-18, EM6-19)', () => {
     expect(trigger(container).hasAttribute('disabled')).toBe(true);
     expect(
       (
-        container.querySelector('[data-setting="tools.wakeup"] button[role="switch"]') as
-          HTMLButtonElement | undefined
+        container.querySelector('[data-setting="tools.wakeup"] input[role="switch"]') as
+          HTMLInputElement | undefined
       )?.disabled,
     ).toBe(false);
     failing = false;

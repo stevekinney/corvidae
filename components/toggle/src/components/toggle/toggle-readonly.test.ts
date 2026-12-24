@@ -13,8 +13,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function switchOf(container: HTMLElement): HTMLButtonElement {
-  return requiredInstance(container.querySelector('button'), HTMLButtonElement);
+function switchOf(container: HTMLElement): HTMLInputElement {
+  return requiredInstance(container.querySelector('input[role="switch"]'), HTMLInputElement);
 }
 
 describe('Toggle read-only and description (row 72r)', () => {
@@ -32,11 +32,11 @@ describe('Toggle read-only and description (row 72r)', () => {
     const button = switchOf(container);
     expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-readonly')).toBe('true');
-    expect(button.getAttribute('aria-checked')).toBe('true');
+    expect(button.checked).toBe(true);
     button.focus();
     expect(document.activeElement).toBe(button);
     await fireEvent.click(button);
-    expect(button.getAttribute('aria-checked')).toBe('true');
+    expect(button.checked).toBe(true);
     expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
@@ -54,7 +54,7 @@ describe('Toggle read-only and description (row 72r)', () => {
     await fireEvent.click(
       requiredInstance(container.querySelector('.cinder-toggle-field__label'), HTMLElement),
     );
-    expect(switchOf(container).getAttribute('aria-checked')).toBe('false');
+    expect(switchOf(container).checked).toBe(false);
     expect(onCheckedChange).not.toHaveBeenCalled();
   });
 
@@ -105,10 +105,10 @@ describe('Toggle read-only and description (row 72r)', () => {
 
   test('a read-only switch that is on is drawn in a muted accent, at rest and on hover (row 72r)', async () => {
     const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
-    const muted = css.indexOf('[data-cinder-readonly][data-cinder-checked],');
+    const muted = css.indexOf('[data-cinder-readonly]:has(> :checked),');
     expect(muted).toBeGreaterThan(-1);
     const block = css.slice(muted, css.indexOf('}', muted));
-    expect(block).toContain('[data-cinder-readonly][data-cinder-checked]:hover');
+    expect(block).toContain('[data-cinder-readonly]:has(> :checked):hover');
     expect(block).toContain('background-color: var(--_cinder-toggle-track-readonly)');
     expect(css).toMatch(
       /--_cinder-toggle-track-readonly: color-mix\(\s*in oklch,\s*var\(--cinder-accent-solid\)/,
@@ -139,15 +139,15 @@ describe('Toggle disabled and inert track', () => {
   test('repaints the track with the disabled tokens, on and off, never for a pending switch', async () => {
     const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-fill-disabled\);/,
+      /\.cinder-toggle:has\(> :disabled\):not\(\[data-cinder-server-locked\]\):not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-fill-disabled\);/,
     );
     // The off track is not the disabled control surface (it equals the page in dark), and the on
     // track is a step past the off one.
     expect(css).not.toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-control-background-disabled\)/,
+      /\.cinder-toggle:has\(> :disabled\):not\(\[data-cinder-server-locked\]\):not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-control-background-disabled\)/,
     );
     expect(css).toMatch(
-      /\.cinder-toggle\[data-cinder-checked\]:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*color-mix\([^;]*--cinder-text-disabled/,
+      /\.cinder-toggle:has\(> :checked\):has\(> :disabled\):not\(\[data-cinder-server-locked\]\):not\(\s*\[data-cinder-pending\]\s*\),[^{]*\{[^}]*background-color:\s*color-mix\([^;]*--cinder-text-disabled/,
     );
     const { container } = render(Toggle, {
       props: { id: 'locked', label: 'Active', disabled: true },

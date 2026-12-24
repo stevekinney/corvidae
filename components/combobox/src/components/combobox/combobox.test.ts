@@ -100,6 +100,14 @@ function render(...args: Parameters<typeof renderIntoContainer>) {
 }
 
 describe('Combobox', () => {
+  // The type requires `options`, but an untyped mount without them always drew an empty field.
+  test('mounts without `options`', () => {
+    const { container } = renderIntoContainer(Combobox, {
+      props: { id: 'bare', label: 'Bare' } as never,
+    });
+    expect(container.querySelector('#bare')).not.toBeNull();
+  });
+
   test('clears the anchored inline-size cap when the panel docks', () => {
     const selector = ".cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked']";
     expect(declarationsFor(readComboboxStyles(), selector).get('max-inline-size')).toBe('none');

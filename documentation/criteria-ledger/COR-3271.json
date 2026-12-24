@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3271",
+  "branch": "steve/cor-3270-provider-connections",
+  "checkedAt": "6305b82783",
+  "briefVersion": "39225bc8272f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "operative-gemini/test/connection.test.ts: key route, authorized project route, mixed billing and audience mismatch send nothing"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "same file: plan, none, harness, partner-billed refused; no ambient key or default credential used"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same file: malformed listing, cancellation, missing usage, partial stream, conformance, no cachedContent"
+    }
+  ]
+}

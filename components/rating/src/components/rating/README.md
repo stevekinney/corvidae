@@ -13,6 +13,10 @@ Star rating control with bindable numeric value, optional half-star precision, a
 <Rating id="rating" bind:value={score} label="Quality" />
 ```
 
+## Without script
+
+Server HTML that is never hydrated still picks and submits, and the stars fill up to the checked radio, half steps included. A stylesheet rule draws that until the script takes over.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -26,10 +30,10 @@ Star rating control with bindable numeric value, optional half-star precision, a
 | `description` | `string` | no | — | Optional description text rendered below the rating. |
 | `disabled` | `boolean` | no | — | Disable every rating control and the hidden input. |
 | `error` | `string` | no | — | Optional error message; sets `aria-invalid="true"` on the rating group. |
-| `id` | `string` | yes | — | Stable id used as the radio-group id prefix and as the hidden input id. |
+| `id` | `string` | yes | — | Stable id used as the radio-group id prefix. |
 | `label` | `string` | no | — | Visible group label rendered above the rating. |
 | `labelVisible` | `boolean` | no | `true` | Whether the `label` is visibly rendered. Set `false` to visually hide it while keeping it programmatically associated. |
-| `name` | `string` | no | — | Form-control name applied to the hidden `<input>` that submits with the form. |
+| `name` | `string` | no | — | Form-control name. The checked radio submits it; an unrated rating submits nothing. |
 | `precision` | `"whole"` \| `"half"` | no | — | Precision of each step. Defaults to `'whole'`. |
 | `readonly` | `boolean` | no | — | Render a non-interactive display with an accessible text equivalent. |
 | `required` | `boolean` | no | — | Mark the group as required for assistive technology. |

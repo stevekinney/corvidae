@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3229",
+  "branch": "steve/cor-3229-remote-worker-client",
+  "checkedAt": "56612b1d03868b3fbb6611913055a21fcd01e1bb",
+  "briefVersion": "702971c3efa8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/worker/installed-consumer.integration.test.ts (Sprite; rerun on the pushed head)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "registration-refusal.test.ts, long-poll-session-loss.test.ts, server/long-poll-lease-lapse.test.ts and server/remote-task-settlement.test.ts: every way a remote task ends tells the parked workflow once, a task whose cancellation was requested is not retried, and a failed claim is offered again"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker, server and routing tests exit 0; the worker entry exports the client only, with WorkerManifest and RemoteWorkerCapabilities"
+    }
+  ]
+}
