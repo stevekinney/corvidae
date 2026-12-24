@@ -60,6 +60,12 @@ async function read(client: CDPSession): Promise<PaintedSliderThumb> {
   };
 }
 
+/** The thumb's `box-shadow` alone, the thing a hover or focus check watches. */
+export async function sliderThumbShadow(input: Locator): Promise<string> {
+  const { boxShadow } = await paintedSliderThumb(input);
+  return boxShadow;
+}
+
 /**
  * Measures the thumb of `input`, an `input[type="range"]`, where it is now: scroll it into view first
  * to point at it. Chromium only.

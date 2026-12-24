@@ -15,7 +15,10 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from '../../../../testing/testing/src/playwright/layout-fixture.ts';
-import { paintedSliderThumb } from '../../../../testing/testing/src/playwright/slider-thumb.ts';
+import {
+  paintedSliderThumb,
+  sliderThumbShadow,
+} from '../../../../testing/testing/src/playwright/slider-thumb.ts';
 
 const SLIDER_ROUTE = fixtureRoute('slider');
 
@@ -214,15 +217,15 @@ test.describe('Slider layout bounds', () => {
     // The endpoint thumb's focus ring stays visible under font scaling.
     await blurToBody(page);
     const minThumb = page.locator('#example-mount-endpoint-min input[type="range"]');
-    const resting = await paintedSliderThumb(minThumb);
+    const resting = await sliderThumbShadow(minThumb);
     await tabUntilFocused(page, minThumb, 'minimum-endpoint thumb');
     await expect(minThumb).toBeFocused();
     expect(await minThumb.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
     await expect
-      .poll(async () => (await paintedSliderThumb(minThumb)).boxShadow, {
+      .poll(() => sliderThumbShadow(minThumb), {
         message: 'the focused thumb paints a ring',
       })
-      .not.toBe(resting.boxShadow);
-    expect((await paintedSliderThumb(minThumb)).boxShadow).not.toBe('none');
+      .not.toBe(resting);
+    expect(await sliderThumbShadow(minThumb)).not.toBe('none');
   });
 });
