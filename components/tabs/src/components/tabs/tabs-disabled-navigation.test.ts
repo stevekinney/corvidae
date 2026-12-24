@@ -37,7 +37,7 @@ describe('Tabs disabled navigation', () => {
     expect(tabs[0]?.getAttribute('tabindex')).toBe('-1');
     expect(tabs[1]?.getAttribute('tabindex')).toBe('-1');
     expect(tabs[2]?.getAttribute('tabindex')).toBe('0');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('C body');
   });
 
@@ -54,7 +54,7 @@ describe('Tabs disabled navigation', () => {
     expect(tabs[0]?.getAttribute('tabindex')).toBe('0');
     expect(tabs[1]?.getAttribute('tabindex')).toBe('-1');
     expect(tabs[2]?.getAttribute('tabindex')).toBe('-1');
-    const panel = container.querySelector('[role="tabpanel"]');
+    const panel = container.querySelector('[role="tabpanel"]:not([hidden])');
     expect(panel?.textContent).toContain('A body');
   });
 

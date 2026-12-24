@@ -1,7 +1,7 @@
 /**
  * The restore fallbacks (COR-487). None of them guesses a value:
  *
- * - "Restore affected overrides" removes the draft's own overrides of the tokens a finding
+ * - "Go back to Cinder’s values" removes the draft's own overrides of the tokens a finding
  *   names, in that finding's color mode, so they read the shipped base again. It is offered
  *   only when the result passes the same regression check as any other proposal.
  * - "Restore last valid value" returns the token an invalid-source diagnostic names to the
@@ -12,7 +12,7 @@
 
 import { CONTRAST_PAIRINGS } from '@lostgradient/cinder/tokens/runtime';
 
-import { ruleById } from './theme-check-rules.ts';
+import { describeContexts } from './theme-check-grouping.ts';
 import type { ReportRecord } from './theme-check-types.ts';
 import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
 import {
@@ -108,7 +108,7 @@ async function measurementsAfter(
   });
 }
 
-/** "Restore affected overrides" for a finding, or `null` when it is not offerable. */
+/** "Go back to Cinder’s values" for a finding, or `null` when it is not offerable. */
 export async function proposeRestoreOverrides(
   request: RemediationRequest,
 ): Promise<RemediationProposal | null> {
@@ -123,7 +123,7 @@ export async function proposeRestoreOverrides(
   const proposal: RemediationProposal = {
     action: 'restore-overrides',
     label: ACTION_LABELS['restore-overrides'],
-    title: `Restore affected overrides in ${colorMode} mode`,
+    title: `Go back to Cinder’s values in ${colorMode} mode`,
     binding: bindingFor(draft, record, paths.join(',')),
     gamut: request.gamut,
     algorithmVersion: REMEDIATION_ALGORITHM_VERSION,
@@ -131,7 +131,7 @@ export async function proposeRestoreOverrides(
     changes: changeRowsFor(impact, draft),
     measurements: await measurementsAfter(request, impact.state),
     notes: [
-      `Removes your overrides of ${paths.join(', ')} in the ${colorMode} color mode so they read the shipped value again. Nothing is invented, and locked tokens are kept.`,
+      `Drops what you set for ${paths.join(', ')} in ${colorMode} mode, so Cinder’s own values apply again. Values you protected stay.`,
     ],
     resolved: 0,
   };
@@ -143,8 +143,7 @@ export async function proposeRestoreOverrides(
 export function manualInstruction(record: ReportRecord): string {
   const where =
     record.tokenPaths.length === 0 ? 'the affected tokens' : record.tokenPaths.join(', ');
-  const rule = ruleById(record.ruleId);
-  return `Edit ${where} by hand in ${record.context}: ${record.message} (${rule.title}). Then check that this finding is gone.`;
+  return `To fix it, change ${where} by hand for ${describeContexts([record.context])}.`;
 }
 
 /** The offer for a finding that is not a contrast repair: a safe restore, or the manual step. */

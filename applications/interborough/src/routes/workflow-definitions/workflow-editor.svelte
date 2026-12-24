@@ -491,7 +491,7 @@
         <Tabs.Trigger value="json">{copy.builder.jsonTab}</Tabs.Trigger>
       </Tabs.List>
       {#each ['builder', 'json'] as panel (panel)}
-        <Tabs.Panel value={panel}>
+        <Tabs.Panel lazy value={panel}>
           <Skeleton
             variant="form"
             rows={4}

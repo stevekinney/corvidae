@@ -30,7 +30,7 @@ The component renders a hidden `<input>` so it shows up in `FormData` and partic
 
 ## Touch precision and fine selection
 
-Both the gradient and the sliders are pointer-driven. On touch devices, the gradient handle is small relative to a fingertip — landing on an exact value is impractical, regardless of which `format` the picker is configured to emit. This is the same limitation every visual color picker has. Consumers building touch-first interfaces should pair the picker with a text field for exact entry, or expose preset swatches that cover the values they actually care about.
+Both the gradient and the sliders are pointer-driven. A slider changes the color when a finger moves sideways or taps, and a swipe up or down that starts on it scrolls the page and leaves the color alone. The gradient uses both directions, so a swipe that starts there always picks a color. On touch devices, the gradient handle is small relative to a fingertip — landing on an exact value is impractical, regardless of which `format` the picker is configured to emit. This is the same limitation every visual color picker has. Consumers building touch-first interfaces should pair the picker with a text field for exact entry, or expose preset swatches that cover the values they actually care about.
 
 ## Reduced motion
 

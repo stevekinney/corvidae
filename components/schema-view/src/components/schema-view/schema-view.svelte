@@ -183,7 +183,13 @@
 {/snippet}
 
 {#snippet rawDisclosure()}
-  <Collapsible variant="flat" animated={false} trigger={rawLabel} class="cinder-schema-view__raw">
+  <Collapsible
+    lazy
+    variant="flat"
+    animated={false}
+    trigger={rawLabel}
+    class="cinder-schema-view__raw"
+  >
     <div class="cinder-schema-view__document">
       <JsonViewer value={schema} initialDepth={2} />
     </div>

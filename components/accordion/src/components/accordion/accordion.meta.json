@@ -24,18 +24,18 @@
     "keyboard": [
       {
         "keys": "Tab",
-        "action": "Moves focus to the next focusable element (accordion header buttons are in the natural tab order)."
+        "action": "Moves focus to the next focusable element (accordion headers are in the natural tab order)."
       },
       { "keys": "Shift + Tab", "action": "Moves focus to the previous focusable element." },
       {
         "keys": "Enter / Space",
-        "action": "When focus is on a header button, toggles the associated panel open or closed."
+        "action": "When focus is on a header, toggles the associated panel open or closed."
       }
     ],
     "notes": [
-      "Each trigger is a native button exposing aria-expanded and aria-controls, so screen readers announce open/closed state.",
+      "Each trigger is a native summary inside a details element, so the browser announces open/closed state and opens it without script.",
       "Panels intentionally omit role=\"region\" to keep the page's landmark list clean.",
-      "Disabled items set the native disabled attribute on their trigger, removing them from the tab order."
+      "Disabled items set aria-disabled and tabindex=-1 on their summary, removing them from the tab order."
     ]
   },
   "compound": { "parts": ["accordion-item"] }

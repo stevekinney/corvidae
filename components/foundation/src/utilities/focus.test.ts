@@ -31,6 +31,32 @@ describe('restoreFocusTo', () => {
     expect(document.activeElement).toBe(a);
   });
 
+  // Safari never focuses a tapped button, so it ringed the button focus came back to.
+  test('asks for no ring after a tap, and leaves a field or a key press to the browser', () => {
+    const button = document.createElement('button');
+    const field = document.createElement('input');
+    document.body.append(button, field);
+    const requests: (FocusOptions | undefined)[] = [];
+    for (const target of [button, field]) target.focus = (options) => void requests.push(options);
+    const root = document.documentElement;
+
+    try {
+      root.setAttribute('data-cinder-input-modality', 'pointer');
+      restoreFocusTo(button);
+      restoreFocusTo(field);
+      root.setAttribute('data-cinder-input-modality', 'keyboard');
+      restoreFocusTo(button);
+      expect(requests).toEqual([
+        { focusVisible: false, preventScroll: true },
+        undefined,
+        undefined,
+      ]);
+    } finally {
+      root.removeAttribute('data-cinder-input-modality');
+      field.remove();
+    }
+  });
+
   test('no-ops and returns false for a disconnected element', () => {
     const detached = document.createElement('button');
     expect(detached.isConnected).toBe(false);

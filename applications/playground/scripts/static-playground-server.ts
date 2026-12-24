@@ -7,7 +7,7 @@
  * The order is: redirects first, then the filesystem (with clean URLs), then rewrites,
  * and a path that matches no file is a 404 with the export's own `404.html`, as the Worker's
  * `not_found_handling: "404-page"` serves it. Configured headers apply to every matching response,
- * including redirects and 404s.
+ * including redirects and 404s, except that an error answer is always `no-store`.
  *
  * `scripts/check-static-playground.ts` runs this as its own child process, so the server's death
  * is a real event the runner must notice:
@@ -99,12 +99,15 @@ function respondStatically(
   try {
     pathname = decodeURIComponent(url.pathname);
   } catch {
-    return new Response('Bad Request', { status: 400, headers: headersFor(configuration, '/') });
+    return new Response('Bad Request', {
+      status: 400,
+      headers: headersFor(configuration, '/', 400),
+    });
   }
   const redirect = staticRedirect(configuration, url);
   if (redirect !== undefined) return redirect;
-  const headers = headersFor(configuration, url.pathname);
   if (configuration.cleanUrls && pathname.endsWith('.html')) {
+    const headers = headersFor(configuration, url.pathname, 308);
     const clean = pathname.replace(/(?:\/index)?\.html$/, '') || '/';
     headers.set('Location', `${clean}${url.search}`);
     return new Response(null, { status: 308, headers });
@@ -118,12 +121,14 @@ function respondStatically(
       if (file !== undefined) break;
     }
   }
+  const status = file === undefined ? 404 : 200;
+  const headers = headersFor(configuration, url.pathname, status);
   if (file === undefined) {
     // The Worker's `not_found_handling: "404-page"` serves the export's own 404.html.
     const notFound = fileInside(root, '/404.html');
-    if (notFound === undefined) return new Response('Not Found', { status: 404, headers });
+    if (notFound === undefined) return new Response('Not Found', { status, headers });
     headers.set('Content-Type', 'text/html; charset=utf-8');
-    return new Response(Bun.file(notFound), { status: 404, headers });
+    return new Response(Bun.file(notFound), { status, headers });
   }
   if (!headers.has('Content-Type')) {
     headers.set(
@@ -131,7 +136,7 @@ function respondStatically(
       CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
     );
   }
-  return new Response(Bun.file(file), { status: 200, headers });
+  return new Response(Bun.file(file), { status, headers });
 }
 
 export type StaticServer = { origin: string; port: number; stop: () => Promise<void> };

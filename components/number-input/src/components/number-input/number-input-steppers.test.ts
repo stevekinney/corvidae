@@ -29,6 +29,40 @@ describe('Stepper buttons and keyboard', () => {
     expect(calls).toEqual([3]);
   });
 
+  test('a unit menu takes the steppers’ place, and picking a unit leaves the number alone', async () => {
+    const units: string[] = [];
+    const values: Array<number | null> = [];
+    const { container } = render(NumberInput, {
+      props: {
+        id: 'n',
+        label: 'Blur',
+        value: 4,
+        locale: 'en-US',
+        units: [{ value: 'px' }, { value: 'rem' }],
+        unit: 'px',
+        onUnitChange: (next: string) => units.push(next),
+        onValueChange: (next: number | null) => values.push(next),
+      },
+    });
+    expect(container.querySelectorAll('button')).toHaveLength(0);
+    const menu = container.querySelector('select')!;
+    expect(menu.getAttribute('aria-label')).toBe('Blur unit');
+    await fireEvent.change(menu, { target: { value: 'rem' } });
+    expect(units).toEqual(['rem']);
+    expect(values).toEqual([]);
+    expect(getInput(container).value).toBe('4');
+  });
+
+  // An iPhone's decimal keypad has no minus key.
+  test('a range that reaches below zero asks for a keyboard with a minus key', async () => {
+    const { container, rerender } = render(NumberInput, {
+      props: { id: 'n', value: 0, min: -10, locale: 'en-US' },
+    });
+    expect(getInput(container).getAttribute('inputmode')).toBe('text');
+    await rerender({ min: 0 });
+    expect(getInput(container).getAttribute('inputmode')).toBe('decimal');
+  });
+
   test('Increment disabled at max', () => {
     const { container } = render(NumberInput, {
       props: { id: 'n', value: 10, max: 10, locale: 'en-US' },

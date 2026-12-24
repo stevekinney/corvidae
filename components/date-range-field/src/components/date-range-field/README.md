@@ -28,6 +28,19 @@ Values are ISO-8601 local strings. `granularity="day"` emits `YYYY-MM-DD`; time 
 />
 ```
 
+### In a form
+
+Pass `name` and the field submits its two visible texts as `name.start` and `name.end`, such as `stay.start=2026-06-10`. That holds in server HTML that is never hydrated, where the text inputs are the way in. `required` marks both inputs, so the browser blocks an empty submission. An empty field submits empty strings, and a disabled one submits nothing. A form reset empties the value along with the text.
+
+The text is submitted as it stands, so validate it on the server: unhydrated, text that is not a date arrives as typed and the two ends are not clamped.
+
+```svelte
+<form method="post">
+  <DateRangeField id="stay" name="stay" label="Stay" required />
+  <button type="submit">Book</button>
+</form>
+```
+
 ### With custom presets
 
 ```svelte
@@ -117,7 +130,9 @@ type DateRangeDatePreset = {
 | `granularity` | `"day"` \| `"hour"` \| `"minute"` \| `"second"` | no | — | Date-time precision. Defaults to day precision. |
 | `id` | `string` | yes | — | Unique identifier used to generate accessible IDs for labels and error regions. |
 | `label` | `string` | no | — | Visible legend rendered above the start/end inputs. |
+| `name` | `string` | no | — | Submits the two visible texts as `name.start` and `name.end` in a native form, including server HTML that never hydrates. Each text is the value, or what the person typed when that is not a date, so validate it on the server. |
 | `presetsVisible` | `boolean` | no | `true` | Whether the preset buttons render. Set `false` for date inputs only. |
+| `required` | `boolean` | no | — | Marks both inputs required, so the browser blocks an empty submission. |
 | `startLabel` | `string` | no | — | Accessible label for the start input. Defaults to "Start date" for day granularity and "Start date and time" for datetime granularities. |
 | `disabledDate` | `(opaque)` | no | — | Return true to disable a specific day in the calendar. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | Called when the user changes the date range (preset or manual input). Not expressible in JSON Schema; see the component types for the signature. |

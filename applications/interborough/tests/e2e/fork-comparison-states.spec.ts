@@ -192,9 +192,11 @@ if (CAPTURING) {
       await lineage.getByRole('button', { name: 'Compare with source' }).click();
       const comparison = lineage.locator('[data-section="fork-comparison"]');
 
-      const shared = comparison.getByRole('button', { name: '2 steps the same as the source' });
+      const shared = comparison
+        .locator('summary')
+        .filter({ hasText: '2 steps the same as the source' });
       await captureLineage(page, 'comparison ready, every kind of step', async () => {
-        await expect(shared).toHaveAttribute('aria-expanded', 'false');
+        await expect(shared.locator('..')).toHaveJSProperty('open', false);
         const kinds = ['changed', 'unchanged', 'source-only', 'fork-only'];
         for (const [position, kind] of kinds.entries()) {
           await expect(
@@ -266,7 +268,7 @@ async function openForkPanel(page: Page, runId: string): Promise<Locator> {
   await page.goto(`/runs/${encodeURIComponent(runId)}`);
   await openHowItRan(page);
   await page.getByRole('tab', { name: 'Events and logs' }).click();
-  await page.getByRole('button', { name: 'Checkpoints' }).click();
+  await page.locator('summary').filter({ hasText: 'Checkpoints' }).click();
   const list = page.locator('.weft-checkpoints-tab__list');
   await expect(list).toBeVisible();
   await list.locator('.weft-checkpoints-tab__row').first().click();
@@ -543,7 +545,7 @@ test.describe('fork-comparison-states: /runs/:run, the run panels on a workflow 
         'changed',
       );
       await expect(
-        card.getByRole('button', { name: '2 steps the same as the source' }),
+        card.locator('summary').filter({ hasText: '2 steps the same as the source' }),
       ).toBeVisible();
     });
   });

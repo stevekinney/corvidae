@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   chooseCategory,
@@ -84,7 +84,14 @@ test('A6: outlines mark only what can be seen, and they and their note go after 
         const box = mark.getBoundingClientRect();
         const over = hidden.find((element) => {
           const rect = element.getBoundingClientRect();
-          return Math.abs(rect.left - box.left - 2) < 1 && Math.abs(rect.top - box.top - 2) < 1;
+          // All four edges: a closed tab panel's content, in the page but not shown, can share a
+          // corner with the visible tab an outline is rightly drawn around.
+          return (
+            Math.abs(rect.left - box.left - 2) < 1 &&
+            Math.abs(rect.top - box.top - 2) < 1 &&
+            Math.abs(rect.width - box.width + 4) < 1 &&
+            Math.abs(rect.height - box.height + 4) < 1
+          );
         });
         if (over !== undefined) record.outlinedHidden.push(over.tagName + '.' + over.className);
       }
@@ -135,7 +142,7 @@ test('A7 at 900px: a long message keeps the bar one row and Undo where it was', 
   await chooseCategory(page, 'Colors');
   await page.getByRole('button', { name: 'Create palette' }).click();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
-  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+  await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted', {
     timeout: 60_000,
   });
   await page.getByRole('button', { name: 'Apply palette' }).click();
@@ -173,7 +180,7 @@ test('B1: a token you changed ends on your value once your theme loads', async (
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
   await expect(
     page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
-  ).toHaveText('oklch(45% 0.2 20)');
+  ).toHaveText('oklch(0.45 0.2 20)');
   const row = page.locator('[data-token-path="accent.solid"]');
   await expect(row).toHaveAttribute('aria-label', /, changed$/);
   await expect
@@ -218,12 +225,18 @@ test('C3: the token list names what a value reads by its path, never by a CSS na
 async function valueFieldClear(page: Page, path = 'accent.solid'): Promise<boolean> {
   const value = page.locator(`[id="theme-builder-color-${path.replaceAll('.', '-')}-text"]`);
   const field = (await value.boundingBox())!;
+  // On a phone the Apply row is the sheet's footer, outside the editor.
   const actions = (await page
-    .locator('[data-testid="color-token-editor"] .actions')
+    .locator('[data-testid="color-token-editor"] .actions, .cinder-drawer__footer .actions')
+    .filter({ visible: true })
     .boundingBox())!;
   const height = page.viewportSize()!.height;
   return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
 }
+
+/** A field with something at its end, whole: the input inside is clipped by a pixel all round. */
+const wholeField = (page: Page, input: Locator): Locator =>
+  page.locator('.cinder-input-group').filter({ has: input });
 
 test('enlarged text leaves the focused value clear of the pinned actions in a short window', async ({
   page,
@@ -234,15 +247,19 @@ test('enlarged text leaves the focused value clear of the pinned actions in a sh
   await value.focus();
   await expect(value).toBeFocused();
   await expect.poll(() => valueFieldClear(page)).toBe(true);
-  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
+  // The picker is under the value it edits, and "Apply to" after it.
   await value.press('Tab');
-  await expect(page.getByLabel('Apply to', { exact: true })).toBeFocused();
+  await expect(page.getByLabel(/^Color saturation/)).toBeFocused();
+  await page.getByLabel('Apply to', { exact: true }).focus();
   await expect(page.getByLabel('Apply to', { exact: true })).toBeInViewport({ ratio: 1 });
+  await value.focus();
+  await value.press('Tab');
   await resizeAndSettle(page, { width: 768, height: 450 });
   await page.keyboard.press('Shift+Tab');
   await expect(value).toBeFocused();
   await expect.poll(() => valueFieldClear(page)).toBe(true);
-  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
 });
 
 for (const width of [768, 800]) {
@@ -264,19 +281,26 @@ for (const width of [768, 800]) {
     await expect(selected).toBeInViewport({ ratio: 1 });
     await expect(selected).toHaveCSS('border-radius', '0px');
     await expect(selected.locator('.row__swatch')).toHaveCSS('border-radius', '0px');
-    await expect(selected).toHaveCSS('border-inline-start-style', 'solid');
+    // The owner ruled out accent stripes: a selected row is a tint and a weight.
+    await expect(selected).toHaveCSS('border-inline-start-width', '0px');
     const list = page.locator('[data-scroll-region="catalogue"]');
     const rowBox = (await selected.boundingBox())!;
     const listBox = (await list.boundingBox())!;
     expect(rowBox.x).toBe(listBox.x);
     expect(Math.round(rowBox.width)).toBe(await list.evaluate((node) => node.clientWidth));
-    await expect(value).toBeInViewport({ ratio: 1 });
-    await expect(scope).toBeInViewport({ ratio: 1 });
+    await expect(wholeField(page, value)).toBeInViewport({ ratio: 1 });
+    // The hue slider is in view above the pinned Apply row, not behind it.
+    const hue = page.getByTestId('editor-slot').getByRole('slider', { name: 'Hue' });
+    await expect(hue).toBeInViewport({ ratio: 1 });
     await expect(apply).toBeInViewport({ ratio: 1 });
+    const hueBox = (await hue.boundingBox())!;
+    expect(hueBox.y + hueBox.height).toBeLessThan((await apply.boundingBox())!.y);
     expect(await valueFieldClear(page)).toBe(true);
     const save = (await page.getByTestId('save-state').boundingBox())!;
     const menu = (await page.getByTestId('theme-name').boundingBox())!;
     expect(save.y).toBeLessThan(menu.y + menu.height);
+    // One line: "Saved locally" once broke inside both words here.
+    expect(save.height).toBeLessThan(24);
 
     await scope.selectOption('color-mode');
     const color = 'oklch(0.45 0.2 20)';
@@ -286,7 +310,7 @@ for (const width of [768, 800]) {
     await waitForPreviewApplied(page);
     await expect(
       page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
-    ).toHaveText('oklch(45% 0.2 20)');
+    ).toHaveText('oklch(0.45 0.2 20)');
   });
 }
 
@@ -310,16 +334,19 @@ for (const size of [
     await expect(editor.getByTestId('color-authored-text')).toHaveCount(0);
     // One disclosure for the rest, not a header "Details" as well.
     await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
-    const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
-    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('summary').filter({ hasText: /^\s*Details\s*$/ })).toHaveCount(0);
+    const advanced = page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ });
+    await expect(advanced.locator('..')).toHaveJSProperty('open', false);
     await advanced.click();
     await expect(page.getByLabel('Color space')).toBeVisible();
     // Opened once, it stays open for the next color, so a reader of channels is not asked again.
     await selectToken(page, 'Colors', 'accent.text');
-    await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await expect(
+      page
+        .locator('summary')
+        .filter({ hasText: /^\s*Advanced\s*$/ })
+        .locator('..'),
+    ).toHaveJSProperty('open', true);
   });
 }
 
@@ -327,7 +354,7 @@ for (const size of [
   { width: 375, height: 740 },
   { width: 320, height: 640 },
 ]) {
-  test(`B4: at ${size.width} by ${size.height} the phone sheet opens with the value field in view and the picker in Advanced`, async ({
+  test(`B4: at ${size.width} by ${size.height} the phone sheet opens with the value field in view and the picker under it`, async ({
     page,
   }) => {
     await resizeAndSettle(page, size);
@@ -337,10 +364,14 @@ for (const size of [
     await page.locator('[data-token-path="accent.solid"]').click();
     await expect(page.getByTestId('color-token-editor')).toBeVisible();
     await expect.poll(() => valueFieldClear(page)).toBe(true);
-    // One disclosure in the sheet: the picker is with the rest in Advanced.
+    // The picker is there without opening anything: folded into Advanced, it went unnoticed.
     await expect(page.getByRole('button', { name: 'More ways to set the color' })).toHaveCount(0);
-    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await expect(
+      page
+        .locator('summary')
+        .filter({ hasText: /^\s*Advanced\s*$/ })
+        .locator('..'),
+    ).toHaveJSProperty('open', false);
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
     // Apply stays pinned in view while the picker is, so a picked color can be applied.
     await page.getByTestId('color-picker-region').scrollIntoViewIfNeeded();
@@ -357,8 +388,9 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
   await openAdvanced(page);
   const disclosures = ['Colors that follow this one', 'Where this value comes from'];
   for (const name of disclosures) {
-    const toggle = page.getByRole('button', { name, exact: true });
-    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    const toggle = page.locator('summary').filter({ hasText: name });
+    const open = await toggle.locator('..').evaluate((details) => details.hasAttribute('open'));
+    if (!open) await toggle.click();
   }
   await expect(page.getByTestId('source-revision')).toBeVisible();
   // A long token path may wrap. The action for each path still belongs in one column.
@@ -388,6 +420,8 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
       .filter((element) => {
         const style = getComputedStyle(element);
         return (
+          // A text field with something at its end draws its own edge on a wrapper.
+          !element.matches('.cinder-input-group') &&
           element.getBoundingClientRect().width > 60 &&
           (['Top', 'Right', 'Bottom', 'Left'] as const).every(
             (side) =>
@@ -402,12 +436,12 @@ test('C1 and C8: the builder speaks plainly and draws no box inside the editor',
 
   // Moving the editor into the phone sheet and back must preserve the open inspector.
   await resizeAndSettle(page, { width: 375, height: 667 });
-  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toBeHidden();
+  await expect(page.locator('summary').filter({ hasText: /^\s*Advanced\s*$/ })).toBeHidden();
   await resizeAndSettle(page, DESKTOP);
   for (const name of ['Advanced', ...disclosures]) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    await expect(page.locator('summary').filter({ hasText: name }).locator('..')).toHaveJSProperty(
+      'open',
+      true,
     );
   }
 });
@@ -430,7 +464,7 @@ for (const viewport of [
     await expect(panel.locator('[id="palette-family"]')).toHaveValue('success');
     await expect(panel.locator('[id="palette-seed"]')).toHaveValue(/^(#|oklch\()/);
     await expect(panel.getByTestId('palette-picker')).toBeVisible();
-    await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+    await expect(page.getByTestId('palette-fit')).toHaveAttribute('data-state', 'fitted', {
       timeout: 60_000,
     });
     const apply = panel.getByRole('button', { name: 'Apply palette' });
@@ -538,11 +572,11 @@ test('C5: one count per finding, a short context, and Show in editor beside the 
   await expect(panel).toHaveAttribute('data-readiness', 'blocked-accessibility-errors', {
     timeout: 30_000,
   });
-  // The badge, the summary and the announcement give one number.
+  // The badge, the heading and the announcement give one number.
   const badgeText = await page.getByTestId('findings-count').innerText();
   const badge = badgeText.replace(/\D+/g, '');
   const summary = await panel.getByTestId('count-accessibility-error').innerText();
-  expect(summary).toBe(`Too faint to read: ${badge}`);
+  expect(summary).toBe(`Too faint to read (${badge})`);
   await expect(panel.getByTestId('checks-announcer')).toContainText(
     `: ${badge} too faint to read,`,
   );
@@ -627,14 +661,14 @@ test('C6: Export names the files after the theme, shows both ways to load it, an
   await openBuilder(page, { width: 375, height: 812 });
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Export theme' });
-  await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByTestId('export-formats')).toBeVisible({ timeout: 60_000 });
   const name = dialog.getByLabel('Theme name');
   await expect(name).toHaveValue('Cinder default');
   await expect(dialog).toContainText('give it a name of your own');
   await name.fill('Harbor');
   await name.press('Enter');
   await expect(page.getByTestId('theme-name')).toHaveText('Harbor');
-  await expect(dialog.getByTestId('export-base')).toContainText('of “Harbor”');
+  await expect(dialog.getByTestId('export-css-usage')).toContainText('harbor.css');
   // Exactly the two lines a person copies, with no stray indentation.
   const usage = await dialog.getByTestId('export-css-usage').evaluate((node) => node.textContent);
   expect(usage).toBe("import '@lostgradient/cinder';\nimport './harbor.css';");
@@ -649,10 +683,93 @@ test('C6: Export names the files after the theme, shows both ways to load it, an
   await dialog.getByRole('button', { name: /^Download CSS/ }).click();
   const downloaded = await download;
   expect(downloaded.suggestedFilename()).toBe('harbor-lights.css');
-  // The long digest breaks inside the dialog instead of running off its edge.
-  const base = (await dialog.getByTestId('export-base').boundingBox())!;
-  const body = (await dialog.getByTestId('export-dialog').boundingBox())!;
-  expect(base.x + base.width).toBeLessThanOrEqual(body.x + body.width + 0.5);
+  // With every format open, nothing runs off the dialog's edge, and one button closes it.
+  await dialog.locator('summary').filter({ hasText: 'Other formats' }).click();
+  const overflow = await dialog
+    .getByTestId('export-dialog')
+    .evaluate((body) => body.scrollWidth - body.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(dialog.getByRole('button', { name: /close/i })).toHaveCount(1);
+});
+
+test('a ready-made theme opens as its own theme, without outlines, and leaves the open one alone', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  const menu = page.getByRole('button', { name: /^Theme: / });
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Paperback' }).click();
+  await expect(page.getByTestId('theme-name')).toHaveText('Paperback');
+  await expect(page.getByTestId('history-notice')).toContainText('Started from Paperback', {
+    timeout: 30_000,
+  });
+  await waitForPreviewApplied(page);
+  const frame = await previewFrame(page);
+  const canvas = () => frame.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const paperback = await canvas();
+  // It changes nearly every element, so outlining each one would cover the theme just chosen.
+  await expect(frame.locator('[data-theme-preview-marks]')).toHaveCount(0);
+
+  await menu.click();
+  await page.getByRole('menuitemradio', { name: 'Cinder default' }).click();
+  await expect(page.getByTestId('theme-name')).toHaveText('Cinder default');
+  await waitForPreviewApplied(page);
+  await expect.poll(canvas).not.toBe(paperback);
+  await selectToken(page, 'Colors', 'accent.solid');
+  const shipped = await page.getByTestId('shipped-value').first().innerText();
+  await expect(page.getByTestId('draft-value').first()).toHaveText(shipped);
+});
+
+// An Apply pressed while the palette is still being fitted waits for that. The panel stays open
+// across a theme switch, so the waiting Apply once landed on the theme switched to.
+test('switching themes drops an Apply that is waiting for its palette', async ({ page }) => {
+  await openBuilder(page, DESKTOP);
+  await chooseThemeMenuItem(page, 'Paperback');
+  await expect(page.getByTestId('theme-name')).toHaveText('Paperback');
+  await waitForPreviewApplied(page);
+  await chooseCategory(page, 'Colors');
+  await page.getByRole('button', { name: 'Create palette' }).click();
+  const panel = page.getByTestId('palette-panel');
+  await panel.getByRole('textbox', { name: 'Seed color' }).fill('#0f766e');
+  // Both presses land inside the fit, which waits a quarter of a second before it even starts.
+  await page.evaluate(async () => {
+    const find = (selector: string, text: RegExp) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].find((node) =>
+        text.test(node.getAttribute('aria-label') ?? node.textContent ?? ''),
+      );
+    find('[data-testid="palette-panel"] button', /Apply palette/)!.click();
+    find('button', /^Theme: /)!.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (document.querySelector('[data-testid="palette-fit"][data-state="fitted"]')) {
+      throw new Error('The palette was already fitted, so this would prove nothing.');
+    }
+    find('[role="menuitemradio"]', /Cinder default/)!.click();
+  });
+  await expect(page.getByTestId('theme-name')).toHaveText('Cinder default');
+  await expect(page.locator('[data-testid="palette-fit"][data-state="fitted"]')).toBeAttached({
+    timeout: 30_000,
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Apply palette' })).toBeEnabled();
+  await expect(page.getByTestId('workbench-announcer')).not.toContainText('Applied the');
+  await expect(
+    page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true }),
+  ).toBeDisabled();
+});
+
+test('a key in running text leaves the lines of its paragraph evenly spaced', async ({ page }) => {
+  await openBuilder(page, DESKTOP);
+  const frame = await previewFrame(page);
+  const prose = frame.locator('.everything__prose');
+  await prose.scrollIntoViewIfNeeded();
+  const { height, lineHeight } = await prose.evaluate((node) => ({
+    height: node.getBoundingClientRect().height,
+    lineHeight: Number.parseFloat(getComputedStyle(node).lineHeight),
+  }));
+  const lines = height / lineHeight;
+  expect(lines).toBeGreaterThan(1.5);
+  // Whole lines only: a key taller than its line adds a fraction of one.
+  expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.02);
 });
 
 // UX audit C7: the theme menu lists your themes even when there is one, and New theme says what
@@ -716,7 +833,7 @@ test('B13: a component’s grid shows each variant at each size, and a size toke
 
   // The button's extra-small height is the same as the control height it reads from.
   await selectToken(page, 'Foundations', 'control.height.xs');
-  await page.locator('#theme-builder-foundation-control-height-xs-unit').selectOption('px');
+  await page.locator('#theme-builder-foundation-control-height-xs-amount-unit').selectOption('px');
   await page.locator('#theme-builder-foundation-control-height-xs-amount').fill('48');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await waitForPreviewApplied(page);
@@ -817,7 +934,7 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   const picked = bar.getByRole('list', { name: 'Tokens it uses' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(bar).toContainText('Click part of the preview');
+  await expect(bar).toContainText('Choose part of the preview');
 
   const frame = await previewFrame(page);
   const address = frame.url();
@@ -833,7 +950,7 @@ test('B12: Find a token lists what a clicked part reads, and opens one in the ed
   await expect(picked.getByRole('button', { name: 'button.height.md', exact: true })).toHaveCount(
     0,
   );
-  await picked.getByRole('button', { name: /^Show all \d+$/ }).click();
+  await bar.getByRole('button', { name: /^Show all \d+$/ }).click();
   await picked.getByRole('button', { name: 'button.height.md', exact: true }).click();
   await expect(page.getByTestId('selected-token-path')).toHaveText('button.height.md');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -858,6 +975,8 @@ test('B12 on a phone: Find a token sits under the strip, and a pick opens the ed
   const frame = await previewFrame(page);
   await frame.getByRole('button', { name: 'Sign up' }).first().click();
   const bar = page.getByTestId('pick-bar');
+  // It hangs over the token list, which once showed through its words.
+  await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await bar.getByRole('button', { name: 'accent.contrast', exact: true }).click();
   await expect(
     page.getByTestId('selected-token-path').filter({ visible: true }).first(),
@@ -865,6 +984,23 @@ test('B12 on a phone: Find a token sits under the strip, and a pick opens the ed
   // The sheet opens on the chosen color's value, as it does from the token list.
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
   await expect.poll(() => valueFieldClear(page, 'accent.contrast')).toBe(true);
+});
+
+// Done after a pick read the finder's own element once it was gone, and the whole page was
+// replaced by "Something went wrong".
+test('B12: Done after a pick closes the finder and leaves the builder as it was', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 375, height: 812 });
+  await page.getByTestId('find-token').click();
+  const frame = await previewFrame(page);
+  await frame.getByRole('button', { name: 'Sign up' }).first().click();
+  const bar = page.getByTestId('pick-bar');
+  await expect(bar).toContainText('Button “Sign up” uses');
+  await bar.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId('theme-workbench')).toBeVisible();
+  await expect(page.getByTestId('find-token')).toHaveAttribute('aria-pressed', 'false');
 });
 
 // UX audit C10: a switch between light and dark lands at once. Left to Cinder's transitions,
@@ -1008,7 +1144,7 @@ test('B9: Load from Google Fonts loads a missing family, keeps it, and exports i
   // The exported CSS starts by loading it, and Export says so.
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Export theme' });
-  await expect(dialog.getByTestId('export-base')).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByTestId('export-formats')).toBeVisible({ timeout: 60_000 });
   await expect(dialog.getByTestId('export-web-fonts')).toContainText(
     'The file starts by loading Harbor Serif from Google Fonts.',
   );

@@ -12,7 +12,7 @@ const title = 'Lobster Tank Notebook observations from the current testing round
 test('the default Accordion fixture retains its three plain titles', async ({ page }) => {
   await page.goto(route);
   const accordion = page.locator('.cinder-accordion');
-  await expect(accordion.getByRole('button')).toHaveText([
+  await expect(accordion.locator('summary')).toHaveText([
     'What is Cinder?',
     'How do I install it?',
     'Does it support SSR?',
@@ -35,10 +35,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
 
         const accordion = page.locator('.cinder-accordion');
-        const trigger = accordion.getByRole('button', {
-          name: `${title} testing 7 firsthand`,
-          exact: true,
-        });
+        const trigger = accordion.locator('summary').filter({ hasText: title });
         await expect(trigger).toBeVisible();
         await page.evaluate(async () => {
           await document.fonts.ready;
@@ -93,9 +90,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
         await trigger.focus();
         await trigger.press('Enter');
-        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await expect(trigger.locator('..')).toHaveJSProperty('open', true);
         await trigger.press('Space');
-        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await expect(trigger.locator('..')).toHaveJSProperty('open', false);
       });
     });
   }

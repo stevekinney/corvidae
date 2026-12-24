@@ -113,10 +113,10 @@ test.describe('the sample world', () => {
     await page.keyboard.press('Escape');
     await expect(details).toBeFocused();
     const advanced = page.getByTestId('advanced-diagnostics');
-    const disclosure = advanced.locator('button[aria-expanded]');
+    const disclosure = advanced.locator('summary');
     await disclosure.focus();
     await page.keyboard.press('Enter');
-    await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    await expect(advanced).toHaveJSProperty('open', true);
     await expect(advanced.locator('[data-section="checks"]')).toContainText('3 need attention');
     await expect(page.getByTestId('needs-attention').locator('li')).toHaveCount(3);
     await showAdvanced(page);
@@ -369,10 +369,7 @@ test.describe('the sample world', () => {
       const advanced = main.getByTestId('advanced-diagnostics');
       await expect(advanced).toContainText('Advanced');
       await expect(advanced).toContainText('Metrics, alerts and checks');
-      await expect(advanced.locator('button[aria-expanded]')).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
+      await expect(advanced).toHaveJSProperty('open', false);
       await expect(advanced.getByRole('link', { name: 'Open metrics', exact: true })).toBeHidden();
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -489,10 +486,10 @@ test.describe('the sample world', () => {
       await page.goto('/health');
       await settled(page);
       const advanced = page.getByTestId('advanced-diagnostics');
-      const disclosure = advanced.locator('button[aria-expanded]');
+      const disclosure = advanced.locator('summary');
       await disclosure.focus();
       await page.keyboard.press('Enter');
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+      await expect(advanced).toHaveJSProperty('open', true);
       await expect(disclosure).toBeFocused();
       await showAdvanced(page);
 
@@ -536,7 +533,7 @@ test.describe('the sample world', () => {
 
       await disclosure.focus();
       await page.keyboard.press('Enter');
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+      await expect(advanced).toHaveJSProperty('open', false);
       await expect(disclosure).toBeFocused();
     }
   });
@@ -550,10 +547,7 @@ test.describe('the sample world', () => {
     await settled(page);
     const advanced = page.getByTestId('advanced-diagnostics');
 
-    await expect(advanced.locator('button[aria-expanded]')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await expect(advanced).toHaveJSProperty('open', true);
     await expect(advanced.locator('[data-section]')).toHaveCount(3);
     await expect(advanced.locator('[data-section="metrics"]')).toContainText(
       'Storage use, runs started, time to finish; each opens its chart.',

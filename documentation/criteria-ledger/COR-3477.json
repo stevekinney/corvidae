@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3477",
+  "branch": "steve/cor-3461-date-and-folder-fields",
+  "checkedAt": "98d4b5e9f247b6d431db09d4e1ca62c7f121985d",
+  "briefVersion": "103f38669db6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "drop-zone-folders.test.ts and file-upload-folders.test.ts: every file in a dropped folder with its path; exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "file-upload-folders.test.ts: Choose folder button, unnamed input; exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "both folder test files: a loose file and a folder of two as three files; exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "dropped-entries.test.ts: every batch of a folder answering 100 at a time; exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "folder tests: rejected by path for accept and maxSize, reading stops past maxFiles; exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "folder tests: delivers what it can read, rejects the rest as unreadable; exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "folder tests test.each drops again, unmounts, is disabled; exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "folder tests with foldersAllowed off: no file, rejected once; exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "folder-drop.playwright.ts passes on a Sprite at 98d4b5e9f2; failed 3 of 3 at 24a1679dbd with the component sources restored to 0a4c3b9587"
+    }
+  ]
+}

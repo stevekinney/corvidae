@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -188,13 +188,14 @@ describe('SchemaForm with a secret field', () => {
     const { container } = render(SchemaForm, { props: { schema: largeSecretSchema } });
     await flush();
 
-    const group = screen.getByRole('button', { name: /Account/ });
-    await fireEvent.click(group);
+    const group = () => requiredInstance(container.querySelector('summary'), HTMLElement);
+    expect(group().textContent).toContain('Account');
+    await fireEvent.click(group());
     await flush();
     await fireEvent.input(screen.getByLabelText(/Token/), { target: { value: 'sk-live-123' } });
     await fireEvent.input(screen.getByLabelText(/Owner/), { target: { value: 'ada' } });
     await flush();
-    await fireEvent.click(screen.getByRole('button', { name: /Account/ }));
+    await fireEvent.click(group());
     await flush();
 
     expect(container.textContent).toContain('ada');

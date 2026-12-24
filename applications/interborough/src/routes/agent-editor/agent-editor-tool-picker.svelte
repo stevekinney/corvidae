@@ -169,6 +169,7 @@
         {/snippet}
         <fieldset class="weft-tool-picker__group" data-group={group.key} aria-label={group.label}>
           <Collapsible
+            lazy
             variant="flat"
             trigger={groupHeading}
             triggerClass="weft-tool-picker__group-trigger"

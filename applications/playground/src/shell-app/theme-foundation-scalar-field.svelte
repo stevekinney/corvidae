@@ -2,12 +2,12 @@
   /*
    * The numeric field of a foundation editor (COR-489): dimension, duration, number and font
    * weight. The text stays exactly as typed, so partial input is visible while it is invalid;
-   * a unit select sits beside it for dimensions and durations, and a slider (opacity, font
+   * dimensions and durations choose their unit inside the same field, and a slider (opacity, font
    * weight, unitless line height) always has this numeric field as its equivalent. One slider
    * gesture is one history transaction: the editor opens it on the first pointer or key press
    * and closes it on release.
    */
-  import { Input, Select, Slider } from '@lostgradient/cinder';
+  import { Input, Slider } from '@lostgradient/cinder';
 
   import type { CatalogueRow } from './theme-builder-catalogue.ts';
   import {
@@ -18,6 +18,7 @@
     type FieldErrors,
     type FoundationFields,
   } from './theme-foundation-values.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
 
   type Scalar = Extract<FoundationFields, { amount: string }>;
 
@@ -28,6 +29,9 @@
     idBase: string;
     label: (part: string) => string;
     disabled: boolean;
+    /** Off in a shadow layer, whose fields are narrow and many: what they accept is said only when
+        a value is refused. */
+    hinted?: boolean;
     onchange: (next: Scalar) => void;
     onslide: (amount: string) => void;
     ongesture: { begin: () => void; end: () => void };
@@ -40,6 +44,7 @@
     idBase,
     label,
     disabled,
+    hinted = true,
     onchange,
     onslide,
     ongesture,
@@ -48,18 +53,17 @@
 
   const slider = $derived(sliderSpecFor(row));
   const numeric = $derived(parseNumberText(fields.amount));
-  const hint = $derived(profileHint(row.profile));
   const units = $derived.by(() => {
     if (fields.kind !== 'dimension' && fields.kind !== 'duration') return null;
     const known = UNITS[fields.kind];
     return known.includes(fields.unit) ? known : [...known, fields.unit];
   });
+  /** An iPhone's decimal keypad has no minus key, so a value that may be negative needs the other. */
+  const signed = $derived((row.profile?.range?.min ?? -1) < 0);
+  const problem = $derived(errors['amount'] ?? errors['unit']);
+  // The range is said once: an error states it, so the hint steps aside while there is one.
   const description = $derived(
-    fields.kind === 'dimension'
-      ? `Changing the unit keeps the number. ${hint}`.trim()
-      : fields.kind === 'fontWeight'
-        ? `A number from 1 to 1000 or a DTCG name such as bold. ${hint}`.trim()
-        : hint,
+    problem === undefined && (units === null || hinted) ? profileHint(row.profile) : '',
   );
 
   function keydown(event: KeyboardEvent): void {
@@ -73,30 +77,26 @@
 <svelte:window onpointerup={ongesture.end} onpointercancel={ongesture.end} />
 
 <div class="scalar">
-  <div class="scalar__inputs" onkeydown={keydown} role="presentation">
+  <div onkeydown={keydown} role="presentation">
     <Input
       id={`${idBase}-amount`}
       label={label(fields.kind === 'fontWeight' ? 'weight' : 'value')}
-      inputmode="decimal"
-      autocomplete="off"
-      spellcheck={false}
+      inputmode={signed ? 'text' : 'decimal'}
+      {...VERBATIM_FIELD}
       {disabled}
       {...description === '' ? {} : { description }}
-      {...errors['amount'] === undefined ? {} : { error: errors['amount'] }}
+      {...problem === undefined ? {} : { error: problem }}
       value={fields.amount}
       onValueChange={(amount) => onchange({ ...fields, amount })}
+      {...units !== null && 'unit' in fields
+        ? {
+            units: units.map((unit) => ({ value: unit })),
+            unit: fields.unit,
+            unitLabel: label('unit'),
+            onUnitChange: (unit: string) => onchange({ ...fields, unit }),
+          }
+        : {}}
     />
-    {#if units !== null && (fields.kind === 'dimension' || fields.kind === 'duration')}
-      <Select
-        id={`${idBase}-unit`}
-        label={label('unit')}
-        options={units.map((unit) => ({ value: unit, label: unit }))}
-        value={fields.unit}
-        {disabled}
-        {...errors['unit'] === undefined ? {} : { error: errors['unit'] }}
-        onchange={(event) => onchange({ ...fields, unit: event.currentTarget.value })}
-      />
-    {/if}
   </div>
   {#if slider !== null && numeric !== undefined}
     <div
@@ -121,16 +121,9 @@
 </div>
 
 <style>
-  .scalar,
-  .scalar__inputs {
+  .scalar {
     display: grid;
     gap: 8px;
     min-width: 0;
-  }
-  @media (min-width: 480px) {
-    .scalar__inputs {
-      grid-template-columns: minmax(0, 1fr) minmax(5rem, 7rem);
-      align-items: start;
-    }
   }
 </style>

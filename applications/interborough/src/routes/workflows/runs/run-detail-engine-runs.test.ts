@@ -7,6 +7,11 @@
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import {
+  findDisclosure,
+  getDisclosure,
+  isDisclosureOpen,
+} from '../../../lib/disclosure.test-support.ts';
 
 import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
@@ -179,8 +184,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
   }
 
   async function openInspectorTab(view: ReturnType<typeof mount>): Promise<void> {
-    const trigger = await view.findByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
-    if (trigger.getAttribute('aria-expanded') !== 'true') await fireEvent.click(trigger);
+    const trigger = await findDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
+    if (!isDisclosureOpen(trigger)) await fireEvent.click(trigger);
     const tab = await view.findByRole('tab', { name: RUN_DETAIL_COPY.howItRan.tabs.inspector });
     if (tab.getAttribute('aria-selected') !== 'true') await fireEvent.click(tab);
   }
@@ -236,11 +241,11 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     expect(lineage).not.toBeNull();
     expect(lineage?.contains(compare)).toBe(true);
     // It leads the "How it ran" disclosure, which is closed: no tab has been opened to reach it.
-    const howItRan = view.getByRole('button', { name: RUN_DETAIL_COPY.howItRan.heading });
+    const howItRan = getDisclosure(view.container, RUN_DETAIL_COPY.howItRan.heading);
     expect(lineage?.compareDocumentPosition(howItRan) === Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       true,
     );
-    expect(howItRan.getAttribute('aria-expanded')).not.toBe('true');
+    expect(isDisclosureOpen(howItRan)).toBe(false);
   });
 
   /**
@@ -616,8 +621,8 @@ describe('an instance of a workflow file opened from the Runs list', () => {
       ],
     };
     const inspectorPanels = async (view: ReturnType<typeof mount>) => {
-      const trigger = await view.findByRole('button', { name: 'How it ran' });
-      if (trigger.getAttribute('aria-expanded') !== 'true') await fireEvent.click(trigger);
+      const trigger = await findDisclosure(view.container, 'How it ran');
+      if (!isDisclosureOpen(trigger)) await fireEvent.click(trigger);
       const tab = await view.findByRole('tab', { name: 'Inspector' });
       if (tab.getAttribute('aria-selected') !== 'true') await fireEvent.click(tab);
       return [...view.container.querySelectorAll('[data-section="plugin-panel"]')];

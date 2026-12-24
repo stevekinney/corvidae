@@ -11,6 +11,7 @@
     type FieldErrors,
     type FoundationFields,
   } from './theme-foundation-values.ts';
+  import { VERBATIM_FIELD } from './theme-token-edit.ts';
 
   type Bezier = Extract<FoundationFields, { kind: 'cubicBezier' }>;
 
@@ -27,7 +28,9 @@
   let { fields, errors, idBase, label, disabled, committed, onchange, onenter }: Props = $props();
 
   const SIZE = 80;
-  const PAD = 10;
+  // Only room for the stroke, so the curve reaches its frame's edges; a control point past the
+  // unit square still draws, outside it.
+  const PAD = 2;
   const x = (value: number) => PAD + value * (SIZE - PAD * 2);
   const y = (value: number) => SIZE - PAD - value * (SIZE - PAD * 2);
 
@@ -58,8 +61,7 @@
         id={`${idBase}-${part}`}
         label={label(part)}
         inputmode="decimal"
-        autocomplete="off"
-        spellcheck={false}
+        {...VERBATIM_FIELD}
         {disabled}
         {...part === 'x1' || part === 'x2' ? { description: 'Between 0 and 1.' } : {}}
         {...errors[part] === undefined ? {} : { error: errors[part] }}
@@ -102,8 +104,15 @@
     gap: 8px;
   }
   .bezier__curve {
-    width: 120px;
-    height: 120px;
+    inline-size: min(100%, 8rem);
+    aspect-ratio: 1;
+    overflow: visible;
     color: var(--cinder-text-default);
+  }
+  /* On a phone the curve takes the sheet's width. */
+  @media (width < 768px) {
+    .bezier__curve {
+      inline-size: 100%;
+    }
   }
 </style>
