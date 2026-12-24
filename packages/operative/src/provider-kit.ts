@@ -27,6 +27,8 @@ export type {
   ModelConnectionBinding,
   ModelConnectionBindingOptions,
   ModelConnectionDescriptor,
+  ModelConnectionDiscoveryProvider,
+  ModelConnectionDiscoveryRequest,
   ModelConnectionFetch,
   ModelConnectionGateState,
   ModelConnectionRequest,

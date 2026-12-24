@@ -13,6 +13,7 @@ import type {
   WireEvent,
 } from './conformance-types.ts';
 import type { ConnectionBilling } from './descriptor.ts';
+import type { DiscoveryProviderRequest } from './discovery.ts';
 import { classifyProviderFailure, type ProviderFailureCode } from './provider-failure.ts';
 
 /** The provider's stream format: what it sends to open, per chunk of text, to close and to fail. */
@@ -109,16 +110,25 @@ function terminalFor(error: unknown): AdapterEvent {
   };
 }
 
-/** An inference adapter for a provider connection that serves API keys and lists no models. */
-export function createConnectionAdapter(segment: ConnectionSegment): AdapterFactory {
+/**
+ * An inference adapter for a provider connection that serves API keys. `discover` is the
+ * connection's model listing over the same wire; without it the adapter lists nothing.
+ */
+export function createConnectionAdapter(
+  segment: ConnectionSegment,
+  discover?: (wire: ProviderWire, request: DiscoveryProviderRequest) => Promise<unknown>,
+): AdapterFactory {
   return (wire) => ({
     abilities: {
       modes: ['api'],
       purposes: ['model-inference'],
-      discovery: false,
+      discovery: discover !== undefined,
       liveQuota: false,
       cancellation: true,
     },
+    ...(discover === undefined
+      ? {}
+      : { discover: (request: DiscoveryProviderRequest) => discover(wire, request) }),
     async *infer(context, input) {
       let end: WireEnd | undefined;
       for (let unit = 0; unit < input.segments; unit += 1) {

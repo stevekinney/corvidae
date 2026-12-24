@@ -165,6 +165,41 @@ export interface ModelConnectionBinding {
     invoke: (fetch: ModelConnectionFetch) => Promise<GenerateResponse>,
     rebuild?: (error: unknown) => Error | undefined,
   ): Promise<GenerateResponse>;
+  /**
+   * Lists models through the host's admission. A request for any other connection or person than
+   * the bound one is refused, and nothing is sent. `list` returns the raw answer for the host to
+   * parse, or throws with the HTTP `status`; what reaches the caller carries only a discovery
+   * `code`.
+   */
+  discover(
+    asked: ModelConnectionDiscoveryRequest<ModelConnectionDescriptor>,
+    list: (fetch: ModelConnectionFetch) => Promise<unknown>,
+  ): Promise<unknown>;
+}
+
+/** What discovery asks of a provider. `DiscoveryProviderRequest` satisfies it. */
+export interface ModelConnectionDiscoveryRequest<Connection extends ModelConnectionDescriptor> {
+  /** The descriptor discovery was asked about. */
+  readonly connection: Connection;
+  /** Who discovery was asked for. */
+  readonly request: ModelConnectionRequest;
+}
+
+/** The provider side of `createModelDiscovery`: `ModelDiscoveryProvider` accepts it. */
+export interface ModelConnectionDiscoveryProvider<Connection extends ModelConnectionDescriptor> {
+  /** Lists the connection's models, or throws a failure whose `code` discovery classifies. */
+  discover(request: ModelConnectionDiscoveryRequest<Connection>): Promise<unknown>;
+}
+
+/** A listing that did not happen: a fixed message and the `code` discovery reads. */
+function discoveryFailure(failure: string): Error {
+  let code = 'unreachable';
+  if (failure === 'quota-exhausted') code = 'quota-exhausted';
+  else if (failure === 'runtime-unavailable') code = 'deployment-unavailable';
+  else if (['reauthorize', 'operation-denied', 'account-changed'].includes(failure)) {
+    code = 'reauthorize';
+  }
+  return Object.assign(new Error(code), { code });
 }
 
 /** What a denial is recorded as, so the host knows what to do next. */
@@ -202,7 +237,8 @@ function vendorErrorType(error: unknown): string | undefined {
 /** Maps what a provider call threw to a stable code. Anything unexplained may have completed. */
 function codeForFailure(error: unknown, statusCode: number | undefined): string {
   if (statusCode === 401 || statusCode === 403) return 'reauthorize';
-  if (statusCode === 429) return 'quota-exhausted';
+  // 402 is a spent balance, as OpenRouter reports it.
+  if (statusCode === 402 || statusCode === 429) return 'quota-exhausted';
   if (statusCode !== undefined && statusCode >= 500) return 'transient';
   const type = vendorErrorType(error);
   if (type === 'authentication_error' || type === 'permission_error') return 'reauthorize';
@@ -502,5 +538,46 @@ export function createModelConnectionBinding<
     return value.response;
   }
 
-  return { gate, call };
+  async function discover(
+    asked: ModelConnectionDiscoveryRequest<ModelConnectionDescriptor>,
+    list: (fetch: ModelConnectionFetch) => Promise<unknown>,
+  ): Promise<unknown> {
+    const { connection: other, request: claim } = asked;
+    if (
+      other.id !== connection.id ||
+      other.revision !== connection.revision ||
+      other.auth !== connection.auth ||
+      other.billing !== connection.billing ||
+      claim.principal !== request.principal ||
+      claim.workspace !== request.workspace ||
+      claim.deployment !== request.deployment
+    ) {
+      throw discoveryFailure('reauthorize');
+    }
+    const requests = gate(undefined);
+    let outcome: Awaited<ReturnType<typeof admission.dispatch<unknown>>>;
+    try {
+      outcome = await admission.dispatch<unknown>(connection, request, async () => {
+        try {
+          return await list(requests.fetch);
+        } catch (error) {
+          const record = typeof error === 'object' && error !== null ? error : {};
+          const status = wholeNumber(Reflect.get(record, 'status'));
+          const code =
+            requests.state.denial === undefined
+              ? codeForFailure(error, status)
+              : codeForDenial(requests.state.denial);
+          throw Object.assign(new Error(code), { code });
+        }
+      });
+    } catch {
+      throw discoveryFailure('transient');
+    }
+    if (!outcome.ok) {
+      throw discoveryFailure(outcome.record.failure ?? codeForDenial(outcome.record.reason));
+    }
+    return outcome.value;
+  }
+
+  return { gate, call, discover };
 }

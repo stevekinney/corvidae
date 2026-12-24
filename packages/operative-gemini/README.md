@@ -78,6 +78,21 @@ Each generate call issues one `POST` to `/v1beta/models/{model}:generateContent`
 
 Gemini's `generateContent` API has no request-level metadata field, so Operative's `requestMetadata` option is an explicit no-op for both factories. It is accepted so a host can pass one options object to every provider.
 
+## Model connections
+
+`@lostgradient/operative-gemini/connection` binds this provider to one host-authorized [model connection](../model-connections/README.md). `createGeminiConnection({ admission, connection, request, fetch, workload })` returns `generate(model)`, `stream(model)` and `discoveryProvider()`. Every request is admitted again immediately before it is sent and goes through your `fetch`.
+
+| Descriptor | `workload` | Where requests go | Credential sent |
+| --- | --- | --- | --- |
+| `api-key` billed to `api-key` | must be absent | the Developer API, `generativelanguage.googleapis.com` | `x-goog-api-key` |
+| `workload-identity` billed to `platform` | `{ project, location }`, required | Gemini Enterprise Agent Platform (Vertex AI), only under that project and location | the access token your credential operation returns, as a bearer token |
+
+Anything else (a personal sign-in, a subscription, a signed-in command line, a partner grant, mixed billing) is refused before a credential is read, and there is no fallback to developer credits, another project or an ambient key. An OAuth access token stored as an API key, and an API key stored as a workload token, are refused with `credential-refused`. You mint the workload token; this package never asks Google's auth library for one.
+
+Explicit context caching (`cachedContent`, `cacheClient`, `assembler` and its options) is refused on a connection, and no client outlives a call, so no cached content can cross accounts. `discoveryProvider()` lists the Developer API's models; a workload connection reports `deployment-unavailable`.
+
+`@google/genai` 2.22.0 takes no `fetch`, so the connection replaces the client's transport method and fails closed (`transport-unsupported`) if a release no longer has one. The SDK still looks at `GOOGLE_API_KEY` and `GEMINI_API_KEY` while it is constructed, and warns when both are set, but the explicit options mean neither value is used. Its two client modes, and the authentication each takes, are described in the [SDK's documentation](https://github.com/googleapis/js-genai/blob/main/README.md) and the [API key guide](https://ai.google.dev/gemini-api/docs/api-key). Checked 2026-12-24 against `@google/genai` 2.22.0.
+
 ## Cached content
 
 Gemini's prompt cache is an explicitly created server resource. There are two ways to use it, and they are mutually exclusive.

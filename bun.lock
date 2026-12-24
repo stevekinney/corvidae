@@ -5840,6 +5840,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/model-connections": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
