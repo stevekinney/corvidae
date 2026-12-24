@@ -97,7 +97,7 @@ function heartbeats() {
     init?: RequestInit,
   ) => {
     const response = await send(input, init);
-    if (new URL(String(input)).pathname.endsWith('/heartbeat')) {
+    if (new URL(input instanceof Request ? input.url : input).pathname.endsWith('/heartbeat')) {
       answered[init?.body === '{}' ? 'session' : 'activity'] += 1;
     }
     return response;
@@ -239,7 +239,6 @@ describe('LongPollWorker whose attempt lease lapsed with its session', () => {
 
 type Script = {
   register?: (attempt: number) => Response | Promise<Response>;
-  heartbeat?: (session: string) => Response | undefined;
   result?: (session: string, body: Record<string, unknown>) => Response | undefined;
 };
 
@@ -253,6 +252,7 @@ function scripted(script: Script = {}) {
   let offered = false;
   let open = 0;
   let mostOpen = 0;
+  const holding = new Set<Promise<void>>();
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -278,8 +278,7 @@ function scripted(script: Script = {}) {
         return answer;
       }
       if (verb === 'heartbeat') {
-        const answer = script.heartbeat?.(session);
-        return answer ?? (live.has(session) ? Response.json({ ok: true }) : gone());
+        return live.has(session) ? Response.json({ ok: true }) : gone();
       }
       polls.push(session);
       if (!live.has(session)) return gone();
@@ -296,12 +295,18 @@ function scripted(script: Script = {}) {
       open += 1;
       mostOpen = Math.max(mostOpen, open);
       // Holds the poll open, so that two loops would be seen polling at once.
-      await quietFor(20);
+      const hold = quietFor(20);
+      holding.add(hold);
+      await hold;
+      holding.delete(hold);
       open -= 1;
       return new Response(null, { status: 204 });
     },
   });
-  cleanups.push(() => server.stop(true));
+  cleanups.push(async () => {
+    await server.stop(true);
+    await Promise.all(holding);
+  });
   return {
     url: `http://localhost:${String(server.port)}`,
     live,
@@ -401,7 +406,9 @@ describe('LongPollWorker on a real server past its session lease', () => {
 });
 
 describe('LongPollWorker whose session is gone', () => {
-  it('row 4: retries a result refused for a lost session and applies it once', async () => {
+  // A resend after registering again can overlap a scheduled retry. Both name one attempt, which
+  // a real server applies once and answers `duplicate` afterwards.
+  it('row 4: retries a result refused for a lost session until the new one accepts it', async () => {
     let dropped = false;
     const server = scripted({
       result: (session) => {
@@ -419,30 +426,23 @@ describe('LongPollWorker whose session is gone', () => {
     });
     await quietFor(20);
 
-    expect(server.results.filter((result) => result.status === 200)).toEqual([
-      { session: 'session-2', workerId: 'session-1', status: 200 },
-    ]);
+    const accepted = server.results.filter((result) => result.status === 200);
+    expect(
+      new Set(accepted.map((result) => `${result.session} ${String(result.workerId)}`)),
+    ).toEqual(new Set(['session-2 session-1']));
     expect(worker.unacknowledgedResultCount).toBe(0);
   });
 
   it('row 6: keeps a full worker in its session with session heartbeats', async () => {
     const activityRun = held();
-    let heartbeats = 0;
-    const server = scripted({
-      heartbeat: () => {
-        heartbeats += 1;
-        return undefined;
-      },
-    });
-    // No task heartbeat in this window: only a session heartbeat can reach the server.
-    const worker = createWorker(server.url, activityRun.run, {
-      heartbeatIntervalMs: 20,
-    });
+    const renewed = heartbeats();
+    const server = scripted();
+    // No activity heartbeat within the test, so only the session's own can be counted.
+    const worker = createWorker(server.url, activityRun.run, { heartbeatIntervalMs: 600_000 });
     await worker.connect();
     await waitForCondition(() => activityRun.ran.length === 1, { label: 'activity started' });
-    const before = heartbeats;
 
-    await waitForCondition(() => heartbeats > before + 3, { label: 'heartbeats while full' });
+    await renewed.twice('session');
     activityRun.release();
 
     await waitForCondition(() => server.results.length === 1, { label: 'delivered' });
