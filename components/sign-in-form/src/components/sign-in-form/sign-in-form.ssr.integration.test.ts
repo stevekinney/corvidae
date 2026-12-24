@@ -2,7 +2,11 @@
 
 import { describe, expect, test } from 'bun:test';
 
-import { renderSvelteOnServer, setupHappyDom } from '@lostgradient/testing';
+import {
+  prepareSvelteServerSource,
+  renderSvelteOnServer,
+  setupHappyDom,
+} from '@lostgradient/testing';
 
 import type { SignInAttempt, SignInMethod } from './sign-in-form.types.ts';
 
@@ -23,6 +27,7 @@ const START: SignInAttempt = { purpose: 'sign-in', step: 'start' };
 
 const SOURCE = new URL('./sign-in-form.svelte', import.meta.url).pathname;
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+await prepareSvelteServerSource(SOURCE);
 const serverHtml = parse(await renderSvelteOnServer(SOURCE, { methods: ALL, attempt: START }));
 const serverWaitHtml = parse(
   await renderSvelteOnServer(SOURCE, {
