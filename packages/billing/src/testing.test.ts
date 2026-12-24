@@ -17,6 +17,25 @@ test('replays a request under its idempotency key until Stripe forgets it', asyn
   expect(forgotten.id).not.toBe(first.id);
 });
 
+test('answers 500 to the next POST, and saves that against its key as Stripe does', async () => {
+  const standIn = createStripeStandIn();
+  const stripe = clientFor(standIn.fetch);
+  const failed = { statusCode: 500 };
+  const names = async () => {
+    const { data } = await stripe.products.list();
+    return data.map(({ name }) => name).toSorted();
+  };
+  standIn.failNextPost();
+  const key = { idempotencyKey: 'one' };
+  expect(await rejectionOf(stripe.products.create({ name: 'Pro' }, key))).toMatchObject(failed);
+  expect(await rejectionOf(stripe.products.create({ name: 'Pro' }, key))).toMatchObject(failed);
+  expect(await names()).toEqual([]);
+  await stripe.products.create({ name: 'Basic' });
+  standIn.failNextPost({ afterTheWork: true });
+  expect(await rejectionOf(stripe.products.create({ name: 'Team' }))).toMatchObject(failed);
+  expect(await names()).toEqual(['Basic', 'Team']);
+});
+
 test("answers with Stripe's errors", async () => {
   const standIn = createStripeStandIn();
   const stripe = clientFor(standIn.fetch);
@@ -37,7 +56,7 @@ test("answers with Stripe's errors", async () => {
   });
   const unknown = stripe.products.create({ name: 'Pro', description: 'x' });
   expect(await throwingRejectionOf(unknown)).toThrow('unknown parameter: description');
-  const uncovered = Promise.resolve(stripe.customers.list());
+  const uncovered = Promise.resolve(stripe.coupons.list());
   expect(await throwingRejectionOf(uncovered)).toThrow('Unrecognized request URL');
 });
 

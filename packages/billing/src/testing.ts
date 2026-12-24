@@ -2,8 +2,9 @@
  * A stand-in for Stripe that answers the SDK's own requests from memory, on Web APIs alone, so it
  * runs in Bun and in workerd.
  *
- * It covers products, prices, lookup keys, customer portal configurations, idempotency keys and
- * Stripe's errors for them. It refuses a path or a parameter it does not model, at any depth, and
+ * It covers products, prices, lookup keys, customer portal configurations, customers, Checkout
+ * Sessions, subscriptions, invoices, charges, disputes, idempotency keys and Stripe's errors for
+ * them. It refuses a path or a parameter it does not model, at any depth, and
  * a value it can tell is wrong, so a test cannot pass on behaviour it only appears to have. It does
  * not know Stripe's tax codes: any string is accepted as one, as is any well-formed currency.
  *
@@ -19,6 +20,8 @@
  * ```
  */
 
+import { createAccountState, type StripeStandInActions } from './testing-accounts.ts';
+import { merged, missing, page, required } from './testing-page.ts';
 import {
   boolean,
   decode,
@@ -35,6 +38,8 @@ import {
   type Reader,
 } from './testing-parameters.ts';
 
+export type { CompletedSession, StripeStandInActions } from './testing-accounts.ts';
+
 /** One request the stand-in received. */
 export interface StandInRequest {
   /** The HTTP method, such as `POST`. */
@@ -44,19 +49,30 @@ export interface StandInRequest {
 }
 
 /** An in-memory Stripe account. */
-export interface StripeStandIn {
+export interface StripeStandIn extends StripeStandInActions {
   /** Give this to `Stripe.createFetchHttpClient`. */
   readonly fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   /** Every request received, in order. */
   readonly requests: readonly StandInRequest[];
   /** Drops the saved responses, as Stripe does a day after a request. */
   forgetIdempotencyKeys(): void;
+  /**
+   * Answers 500 to the next `POST`, and saves that answer against its idempotency key as Stripe
+   * does, so the same key is answered 500 again. With `afterTheWork`, the request is carried out
+   * first, as it can be when Stripe fails.
+   */
+  failNextPost(options?: { afterTheWork?: boolean }): void;
 }
 
 /** Options of `createStripeStandIn`. */
 export interface StripeStandInOptions {
   /** Accept only this key. Any secret or restricted key is accepted without it. */
   readonly secretKey?: string;
+  /**
+   * The time, in milliseconds, that customers, sessions and payments are stamped with.
+   * `Date.now` unless given.
+   */
+  readonly now?: () => number;
 }
 
 interface Product {
@@ -152,17 +168,6 @@ const LISTS = {
   },
 };
 
-const missing = (kind: string, id: string) =>
-  new StripeFailure(`No such ${kind}: '${id}'`, 404, 'resource_missing');
-
-function required(parameters: Parameters_, key: string): string {
-  const value = Object.hasOwn(parameters, key) ? parameters[key] : undefined;
-  if (typeof value !== 'string') {
-    throw new StripeFailure(`Missing required param: ${key}.`, 400, 'parameter_missing');
-  }
-  return value;
-}
-
 const flag = (value: unknown): boolean => value === 'true';
 
 /** A new configuration must say of each feature it names whether it is enabled. */
@@ -173,32 +178,6 @@ function requireEnabled(features: unknown): void {
   for (const [name, given] of Object.entries(features as Record<string, Parameters_>)) {
     if (given['enabled'] === undefined) throw missingParameter(`features[${name}][enabled]`);
   }
-}
-
-/** Metadata after an update: an empty value unsets its key, and `''` unsets them all. */
-function merged(current: Record<string, string>, update: unknown): Record<string, string> {
-  if (update === '') return {};
-  const entries = Object.entries({ ...current, ...(update as Record<string, string> | undefined) });
-  return Object.fromEntries(entries.filter(([, value]) => value !== ''));
-}
-
-/**
- * Newest first, one page at a time, as Stripe lists. The cursor names any object of the kind, even
- * one the filter no longer matches.
- */
-function page<T extends { id: string }>(
-  objects: Map<string, T>,
-  kind: string,
-  matches: (item: T) => boolean,
-  parameters: Parameters_,
-) {
-  const newest = [...objects.values()].toReversed();
-  const after = parameters['starting_after'] as string | undefined;
-  const cursor = newest.findIndex((item) => item.id === after);
-  if (after !== undefined && cursor === -1) throw missing(kind, after);
-  const rest = newest.slice(cursor + 1).filter(matches);
-  const limit = Number(parameters['limit'] ?? 10);
-  return { object: 'list', data: rest.slice(0, limit), has_more: rest.length > limit };
 }
 
 /** Creates an empty in-memory Stripe account. */
@@ -469,26 +448,33 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
     return { ...listed, data: listed.data.map((portal) => shown(portal, expand !== undefined)) };
   }
 
-  const routes = new Map([
+  const catalogRoutes = new Map([
     ['products', productRoute],
     ['prices', priceRoute],
     ['billing_portal/configurations', portalRoute],
   ]);
+  const account = createAccountState({
+    now: options.now ?? Date.now,
+    price: (id) => prices.get(id),
+  });
 
   function route(method: string, url: URL, body: string): unknown {
     const [, resource = '', id, extra] =
-      /^\/v1\/(products|prices|billing_portal\/configurations)(?:\/([^/]+))?(\/.*)?$/.exec(
+      /^\/v1\/(billing_portal\/configurations|checkout\/sessions|[a-z]+)(?:\/([^/]+))?(\/.*)?$/.exec(
         url.pathname,
       ) ?? [];
     const post = method === 'POST';
-    const answer = routes.get(resource);
-    if (answer === undefined || extra !== undefined || (!post && method !== 'GET')) {
+    const catalog = catalogRoutes.get(resource);
+    const bought = account.routes.get(resource);
+    const known = catalog ? post || method === 'GET' : bought !== undefined;
+    if (!known || extra !== undefined) {
       throw new StripeFailure(`Unrecognized request URL (${method}: ${url.pathname}).`, 404);
     }
     if (post && url.search !== '') {
       throw new StripeFailure(`This stand-in does not model a query on a POST: ${url.search}`);
     }
-    return answer(post, id, post ? new URLSearchParams(body) : url.searchParams);
+    const query = post ? new URLSearchParams(body) : url.searchParams;
+    return catalog ? catalog(post, id, query) : bought!(method, id, query, url.pathname);
   }
 
   function authorize(header: string | null): void {
@@ -506,12 +492,23 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
   const answer = (status: number, body: string) =>
     new Response(body, {
       status,
-      headers: { 'content-type': 'application/json', 'request-id': `req_${requests.length}` },
+      headers: {
+        'content-type': 'application/json',
+        'request-id': `req_${requests.length}`,
+        // Its own saved failure would only be sent back to the SDK again.
+        ...(status === 500 ? { 'stripe-should-retry': 'false' } : {}),
+      },
     });
 
+  let failure: { afterTheWork: boolean } | undefined;
+
   return {
+    ...account.actions,
     requests,
     forgetIdempotencyKeys: () => saved.clear(),
+    failNextPost({ afterTheWork = false } = {}) {
+      failure = { afterTheWork };
+    },
     async fetch(input, init) {
       const request = new Request(input, init);
       const url = new URL(request.url);
@@ -533,9 +530,20 @@ export function createStripeStandIn(options: StripeStandInOptions = {}): StripeS
           }
           return answer(earlier.status, earlier.body);
         }
-        const result = JSON.stringify(route(request.method, url, body));
-        if (key !== null) saved.set(key, { request: fingerprint, status: 200, body: result });
-        return answer(200, result);
+        let status = 200;
+        let result: string;
+        const failing = request.method === 'POST' ? failure : undefined;
+        if (failing !== undefined) {
+          failure = undefined;
+          if (failing.afterTheWork) route(request.method, url, body);
+          status = 500;
+          const error = { type: 'api_error', message: 'Stripe failed to answer.' };
+          result = JSON.stringify({ error });
+        } else {
+          result = JSON.stringify(route(request.method, url, body));
+        }
+        if (key !== null) saved.set(key, { request: fingerprint, status, body: result });
+        return answer(status, result);
       } catch (error) {
         if (!(error instanceof StripeFailure)) throw error;
         const { message, code, type } = error;

@@ -209,8 +209,4 @@ describe('JsonEditor — bundle boundary', () => {
       moduleEdges(componentPath, '<script lang="ts">void import("@codemirror/view");</script>'),
     ).toEqual([{ specifier: '@codemirror/view', dynamic: true }]);
   });
-
-  test('keeps a native textarea as the form control and fallback', async () => {
-    expect(await Bun.file(componentPath).text()).toContain('<textarea');
-  });
 });

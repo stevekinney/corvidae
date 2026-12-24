@@ -539,7 +539,7 @@ test.describe('the keys', () => {
     await open(page, '/settings');
     const toggle = page.getByRole('switch', { name: SETTINGS_COPY.keyboard.singleKeyLabel });
     await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toBeChecked();
 
     // On: G then R goes to Reviews. Each chord is typed at the times a person presses it
     // (`shortcut-support.ts`), so the off case below is off because of the setting, not the timing.
@@ -567,9 +567,9 @@ test.describe('the keys', () => {
     // The choice survives a reload; back on, a key typed into a field still does nothing.
     await page.goto('/settings');
     const back = page.getByRole('switch', { name: SETTINGS_COPY.keyboard.singleKeyLabel });
-    await expect(back).toHaveAttribute('aria-checked', 'false');
+    await expect(back).not.toBeChecked();
     await back.click();
-    await expect(back).toHaveAttribute('aria-checked', 'true');
+    await expect(back).toBeChecked();
     await page.goto('/chats/new');
     const composer = page.getByRole('textbox', { name: 'Message' });
     await composer.click();

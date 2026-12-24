@@ -240,9 +240,7 @@ describe('editing a chat', () => {
     open(`/schedules/${AGENT_SCHEDULE}/edit`, { scheduleContinuing: [AGENT_SCHEDULE] });
     const form = await page();
 
-    expect(
-      form.getByRole('switch', { name: /Continue one chat/ }).getAttribute('aria-checked'),
-    ).toBe('true');
+    expect(form.getByRole('switch', { name: /Continue one chat/ })).toHaveProperty('checked', true);
     await fireEvent.click(form.getByRole('switch', { name: /Continue one chat/ }));
     await fireEvent.click(form.getByRole('button', { name: SAVE }));
 
