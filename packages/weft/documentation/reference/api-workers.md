@@ -127,7 +127,7 @@ If `signal` is already aborted when called, returns a failed result immediately 
 
 ## Remote Workers
 
-`@lostgradient/weft/worker` is the supported entry for a remote worker client, and it exports the client only: `RemoteWorker`, `LongPollWorker`, `defineWorker`, `implementWorkflow`, `remoteActivity`, and the types `RemoteWorkerOptions`, `LongPollWorkerOptions`, `RemoteActivityContext`, `RemoteWorkerActivityFunction`, `RemoteWorkerActivityImplementation`, `RemoteWorkerWorkflowDefinition`, `ActivityInterceptor`, `ActivityExecutionInterception`, `ActivityImplementation`, `DefinedWorker`, `RemoteActivityDeclaration`, `WorkerImplementation` and `WorkflowActivityImplementations`. `HeartbeatManager`, `WorkerRegistry`, worker versioning and the other engine-side names on this page come from `@lostgradient/weft`.
+`@lostgradient/weft/worker` is the supported entry for a remote worker client, and it exports the client only: `RemoteWorker`, `LongPollWorker`, `defineWorker`, `implementWorkflow`, `remoteActivity`, and the types `RemoteWorkerOptions`, `LongPollWorkerOptions`, `WorkerManifest`, `RemoteWorkerCapabilities`, `RemoteActivityContext`, `RemoteWorkerActivityFunction`, `RemoteWorkerActivityImplementation`, `RemoteWorkerWorkflowDefinition`, `ActivityInterceptor`, `ActivityExecutionInterception`, `ActivityImplementation`, `DefinedWorker`, `RemoteActivityDeclaration`, `WorkerImplementation` and `WorkflowActivityImplementations`. `HeartbeatManager`, `WorkerRegistry`, worker versioning and the other engine-side names on this page come from `@lostgradient/weft`.
 
 ### `RemoteWorker`
 
@@ -289,7 +289,7 @@ const LongPollWorkerClass: new (options: LongPollWorkerOptions) => LongPollWorke
 | --- | --- | --- |
 | `connect()` | `Promise<void>` | Register once, then poll. Resolves when the server accepts the registration. Rejects, leaving the worker stopped, when the server refuses it, answers without a session, cannot be reached, or `stop()` is called first |
 | `ready` | `boolean` | Whether the server has accepted the registration |
-| `start()` | `void` | Start polling for tasks, and (COR-235) resume delivery of any result still buffered from a previous `stop()`. It does not wait for the registration, and retries a refused one until `stop()` |
+| `start()` | `void` | Start polling for tasks, and (COR-235) resume delivery of any result still buffered from a previous `stop()`. It does not wait for the registration: a failure that may pass is retried until `stop()`, and a `400`, `401`, `403` or `409` stops the worker. See [a lost session](../guides/remote-workers.md#a-long-polling-session-that-is-lost) |
 | `stop()` | `Promise<{ unacknowledgedResults: number }>` | Stop polling, wait for in-flight activities up to `disconnectTimeoutMs`, then suspend result delivery. Resolves with the number of buffered results still awaiting a durable disposition -- mirrors `RemoteWorker.disconnect()`'s identical shape |
 | `inFlight` | `number` | Number of activities currently executing |
 | `running` | `boolean` | Whether the poll loop is active |

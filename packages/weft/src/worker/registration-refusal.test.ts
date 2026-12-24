@@ -120,6 +120,27 @@ describe('RemoteWorker registration', () => {
       'Server rejected the registration: no',
     ],
     [
+      'the answer is not JSON',
+      (socket) => {
+        socket.send('hello');
+        send(socket, task);
+      },
+      'Server sent an unreadable answer',
+    ],
+    [
+      'the answer is of an unknown type',
+      (socket) => send(socket, { type: 'welcome' }, task),
+      'Server sent an unreadable answer',
+    ],
+    [
+      'the answer is null',
+      (socket) => {
+        socket.send('null');
+        send(socket, task);
+      },
+      'Server sent an unreadable answer',
+    ],
+    [
       'the connection closes during registration',
       (socket) => socket.close(),
       'WebSocket closed before worker registration completed',
@@ -310,12 +331,66 @@ describe('LongPollWorker registration', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('refuses connect() while start() is still retrying', async () => {
-    const { url } = longPollServer(() => new Response(null, { status: 401 }));
+  it('rejects a connect() made while start() is retrying, and start() keeps trying', async () => {
+    const { url } = longPollServer(() => new Response(null, { status: 503 }));
     const worker = track(new LongPollWorker({ ...identity, serverUrl: url }));
     worker.start();
 
-    expect(await throwingRejectionOf(worker.connect())).toThrow('call stop() first');
+    expect(await throwingRejectionOf(worker.connect())).toThrow('HTTP 503');
+    expect(worker.running).toBe(true);
+    await worker.stop();
+  });
+});
+
+describe('a rejection never repeats a credential', () => {
+  const secret = 'SENTINELSECRET';
+  const headers = { 'X-API-Key': `${secret}\nOTHER=1` };
+
+  async function message(connecting: () => Promise<unknown>): Promise<string> {
+    try {
+      await connecting();
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return 'resolved';
+  }
+
+  it.each([
+    [
+      'a long-polling header with a line break',
+      () =>
+        track(
+          new LongPollWorker({ ...identity, serverUrl: 'http://localhost:1', headers }),
+        ).connect(),
+    ],
+    [
+      'a WebSocket header with a line break',
+      () =>
+        track(new RemoteWorker({ ...identity, serverUrl: 'ws://localhost:1', headers })).connect(),
+    ],
+    [
+      'a long-polling URL that cannot be parsed',
+      () =>
+        track(new LongPollWorker({ ...identity, serverUrl: `localhost?key=${secret}` })).connect(),
+    ],
+    [
+      'a WebSocket URL that cannot be parsed',
+      async () => new RemoteWorker({ ...identity, serverUrl: `ws://user:${secret}@[` }),
+    ],
+    [
+      'a WebSocket URL whose queue conflicts',
+      async () =>
+        new RemoteWorker({
+          ...identity,
+          queue: 'b',
+          serverUrl: `ws://user:${secret}@localhost/v1/tasks/a/stream?key=${secret}`,
+        }),
+    ],
+  ])('for %s', async (_, connecting) => {
+    const said = await message(connecting);
+
+    expect(said).not.toBe('resolved');
+    expect(said).not.toContain(secret);
   });
 });
 

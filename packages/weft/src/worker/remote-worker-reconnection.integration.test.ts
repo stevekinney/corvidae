@@ -49,6 +49,7 @@ import { RemoteWorker } from './index.ts';
 import { sha256Hex } from './manifest/content-digest.ts';
 import type { WorkerManifest, WorkerWorkflowContract } from './manifest/index.ts';
 import { WORKER_MANIFEST_VERSION } from './manifest/index.ts';
+import type { InternalRemoteWorkerOptions } from './options.ts';
 import type { ServerToWorkerMessage, TaskMessage } from './protocol.ts';
 import { REMOTE_WORKER_PROTOCOL_VERSION } from './protocol.ts';
 
@@ -989,7 +990,7 @@ describe('RemoteWorker durability — backpressure decline is redelivered', () =
       workerId: 'sdk-worker-a',
       deploymentName: 'test-deployment',
       buildId: 'test-build',
-      maxBufferedResults: 0,
+      ...({ maxBufferedResults: 0 } satisfies Partial<InternalRemoteWorkerOptions>),
       workflows: {
         orders: {
           name: 'orders',

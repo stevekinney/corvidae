@@ -49,7 +49,9 @@ export {
 } from './authoring.ts';
 export type { LongPollWorkerOptions } from './long-poll-options.ts';
 export { LongPollWorker } from './long-poll.ts';
+export type { WorkerManifest } from './manifest/index.ts';
 export type { RemoteWorkerOptions } from './options.ts';
+export type { RemoteWorkerCapabilities } from './protocol-messages.ts';
 export type { RemoteActivityContext } from './remote-activity-context.ts';
 export type {
   RemoteWorkerActivityFunction,
@@ -101,13 +103,17 @@ function createWorkerWebSocket(
   url: string,
   headers: Record<string, string> | undefined,
 ): WebSocket {
-  if (headers === undefined) return new WebSocket(url);
-
   // Bun supports custom WebSocket upgrade headers; the DOM lib only types the
   // browser constructor overload, so the worker client narrows to Bun's shape
   // at construction time while preserving tests that replace global WebSocket.
   const Constructor = WebSocket as unknown as BunWebSocketConstructor;
-  return new Constructor(url, { headers });
+  try {
+    return headers === undefined ? new WebSocket(url) : new Constructor(url, { headers });
+  } catch {
+    // The runtime's error quotes the header or URL it rejects, either of which can hold a
+    // credential.
+    throw new Error('RemoteWorker could not open its WebSocket: check serverUrl and headers');
+  }
 }
 
 // The server accepts a worker-stream path with or without the external
@@ -158,6 +164,8 @@ function resolveWorkerConnectUrl(
   serverUrl: string,
   explicitQueue: string | undefined,
 ): { url: string; queue: string } {
+  // No message here quotes `serverUrl` whole: its userinfo or query string can hold a credential.
+  if (!URL.canParse(serverUrl)) throw new Error('RemoteWorker serverUrl is not a valid URL');
   const parsed = new URL(serverUrl);
   const match = WORKER_STREAM_PATH_RE.exec(parsed.pathname);
 
@@ -166,7 +174,7 @@ function resolveWorkerConnectUrl(
     assertValidQueueName(embeddedQueue);
     if (explicitQueue !== undefined && explicitQueue !== embeddedQueue) {
       throw new Error(
-        `RemoteWorker serverUrl "${serverUrl}" already encodes queue "${embeddedQueue}", which ` +
+        `RemoteWorker serverUrl "${parsed.protocol}//${parsed.host}${parsed.pathname}" already encodes queue "${embeddedQueue}", which ` +
           `conflicts with the "queue" option "${explicitQueue}". Pass either a bare server ` +
           `origin with the "queue" option, or a complete worker-stream serverUrl with no ` +
           `"queue" option — not both.`,
@@ -269,7 +277,8 @@ export class RemoteWorker implements Disposable {
    */
   #lastSessionGeneration: number | undefined;
 
-  constructor(options: InternalRemoteWorkerOptions) {
+  constructor(options: RemoteWorkerOptions) {
+    const { maxBufferedResults }: InternalRemoteWorkerOptions = options;
     this.#activityTable = resolveActivityTable(options);
     if (options.manifest !== undefined) {
       assertManifestMatchesWorkflows(options.manifest, options.workflows);
@@ -294,9 +303,7 @@ export class RemoteWorker implements Disposable {
     this.#taskAbortControllers = new AttemptControllerTable();
     this.#composedInterceptor = buildComposedInterceptor(options.interceptors);
     this.#pendingRegistration = null;
-    this.#taskResultOutbox = new TaskResultOutbox(
-      options.maxBufferedResults ?? MAX_BUFFERED_TASK_RESULTS,
-    );
+    this.#taskResultOutbox = new TaskResultOutbox(maxBufferedResults ?? MAX_BUFFERED_TASK_RESULTS);
     this.#disposed = false;
     this.#lastSessionGeneration = undefined;
     this.#heartbeat = new HeartbeatManager(() => {
@@ -511,6 +518,7 @@ export class RemoteWorker implements Disposable {
       rawData = JSON.parse(String(event.data));
     } catch {
       console.warn('[weft] Received non-JSON server message — ignoring');
+      this.#rejectUnreadableRegistrationAnswer(null, 'it is not JSON');
       return null;
     }
 
@@ -529,13 +537,14 @@ export class RemoteWorker implements Disposable {
 
   /**
    * An answer to the registration that cannot be read, such as a `registerAck` naming another
-   * protocol version, would otherwise leave `connect()` pending for good.
+   * protocol version or a frame that is not JSON, would otherwise leave `connect()` pending for
+   * good.
    */
   #rejectUnreadableRegistrationAnswer(frame: unknown, reason: string): void {
     if (this.#pendingRegistration === null) return;
     const type = (frame as { type?: unknown } | null)?.type;
-    if (type !== 'registerAck' && type !== 'registerError') return;
-    this.#handleRegisterError(`Server sent an unreadable ${type}: ${reason}`);
+    const answer = type === 'registerAck' || type === 'registerError' ? type : 'answer';
+    this.#handleRegisterError(`Server sent an unreadable ${answer}: ${reason}`);
   }
 
   #handleRegisterAck(sessionGeneration: number): void {

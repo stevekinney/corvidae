@@ -36,7 +36,19 @@ Await `connect()` on either class, and treat the worker as ready only once it re
 | The server answers wrongly | Rejects on an unreadable answer or a `protocolError` | Rejects on a response without a session |
 | The connection closes during registration | Rejects | Rejects |
 
-`LongPollWorker.start()` does not wait for the registration: it retries a refused one until `stop()`, and says nothing. Use it only when a worker should keep trying, and watch `ready`.
+To put a deadline on `connect()`, race it against your own timer, then call `stop()` or `disconnect()`. No error message repeats a header value, or the userinfo or query string of `serverUrl`.
+
+`LongPollWorker.start()` does not wait for the registration. It retries one that fails for the moment, such as an unreachable server or a `503`, until `stop()`. A `400`, `401`, `403` or `409` answers the same however often it is asked, so the worker stops, sets `running` to `false` and logs the refusal. Use `start()` only when a worker should keep trying, and watch `ready`.
+
+## A long-polling session that is lost
+
+A server that restarts, or hears nothing for the length of the session lease, no longer holds a `LongPollWorker`'s session. The worker renews the lease every 15 seconds while it holds one, including when every slot is busy. When the server answers that the session is gone, `ready` turns `false`, the worker registers again, and `ready` turns `true` only once the server accepts it. `connect()` on a worker that reports ready asks the server first, so it does not resolve for a session the server has dropped. A refusal on the way back follows the rules above.
+
+Running activities carry on, and each result is sent to the new session:
+
+- It is applied once if the server still holds that attempt's lease.
+- It is refused and dropped if the lease has lapsed or another worker holds the task. The new session cannot renew an attempt claimed by the old one, so an activity has at most one visibility timeout to finish after the loss.
+- A cancellation requested after the loss does not reach an activity that was already running.
 
 `disconnect()` and `stop()` wait for running activities, not for acknowledgements: the server can apply a result before the worker hears that it has. To leave with nothing outstanding, wait for `unacknowledgedResultCount` to reach `0` first.
 

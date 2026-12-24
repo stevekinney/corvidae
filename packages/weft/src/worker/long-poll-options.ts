@@ -34,8 +34,10 @@ export interface LongPollWorkerOptions {
   resultRetryMaxDelayMs?: number;
 }
 
-/** Construction options including the knob kept off the public {@link LongPollWorkerOptions}. */
+/** Construction options including the knobs kept off the public {@link LongPollWorkerOptions}. */
 export interface InternalLongPollWorkerOptions extends LongPollWorkerOptions {
+  /** How often the session's lease is renewed, whether or not the worker is polling. */
+  sessionKeepAliveIntervalMs?: number;
   /**
    * Pause used between registration retries, polls at capacity, and failed polls.
    * Defaults to the portable `sleep`; tests inject one to observe or skip a back-off.
