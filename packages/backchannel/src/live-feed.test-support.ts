@@ -6,12 +6,11 @@
 import { Database } from 'bun:sqlite';
 import { z } from 'zod';
 
+import type { HibernatableSocket, HibernationContext } from './hibernating-socket.ts';
 import {
   createHibernatingLiveFeed,
-  type HibernatableSocket,
   type HibernatingLiveFeed,
   type HibernatingLiveFeedOptions,
-  type HibernationContext,
 } from './hibernating-websocket.ts';
 import { defineOperation } from './operation-registry.ts';
 import { anonymousPrincipal } from './principal.ts';
@@ -216,11 +215,11 @@ export function createTestLiveFeed(
 
 /** The delivered sequences and the other notifications, in order. */
 export function frames(socket: TestSocket): unknown[] {
-  return socket.sent.flatMap((frame) => {
+  return socket.sent.flatMap((frame): unknown[] => {
     const params = frame['params'] as Record<string, unknown> | undefined;
     switch (frame['method']) {
       case 'weft.events.deliver':
-        return [(params?.['envelope'] as Event).sequence];
+        return [(params?.['envelope'] as Event | undefined)?.sequence];
       case 'weft.events.replay-complete':
         return [`caught-up:${String(params?.['cursor'])}`];
       case 'weft.events.reload':

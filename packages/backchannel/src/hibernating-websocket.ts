@@ -12,10 +12,9 @@ import {
   LIVE_FEED_METHODS,
   LIVE_FEED_PING,
   LIVE_FEED_PONG,
-  LIVE_FEED_RESERVED_PREFIX,
   LIVE_FEED_SOCKET_TAG,
 } from './client/live-feed-wire.ts';
-import { faultErrorData, faultToJsonRpcError } from './fault-to-json-rpc.ts';
+import { faultErrorData } from './fault-to-json-rpc.ts';
 import {
   readSocketAttachment,
   storeSocketAttachment,
@@ -23,14 +22,20 @@ import {
   type AttachmentValue,
   type SocketAttachment,
 } from './hibernating-attachment.ts';
+import {
+  assertApplicationTag,
+  assertApplicationTags,
+  closeSocket,
+  isOpen,
+  originAllowed,
+  send,
+  sendError,
+  type HibernatableSocket,
+  type HibernationContext,
+} from './hibernating-socket.ts';
 import { dispatchJsonRpc } from './json-rpc-dispatch.ts';
 import { parseJsonRpcRequest } from './json-rpc-parse.ts';
-import {
-  JSON_RPC_ERROR_CODES,
-  JSON_RPC_VERSION,
-  type JsonRpcId,
-  type JsonRpcRequest,
-} from './json-rpc-protocol.ts';
+import { JSON_RPC_ERROR_CODES, type JsonRpcId, type JsonRpcRequest } from './json-rpc-protocol.ts';
 import { SESSION_METHODS } from './json-rpc-websocket-subscriptions.ts';
 import { validateMessageFrame } from './json-rpc-websocket-validation.ts';
 import {
@@ -50,32 +55,6 @@ import {
   type FollowedFeed,
   type SqliteReplayLog,
 } from './sqlite-replay-live-backend.ts';
-
-/** A socket of the object, as far as the live feed uses one. */
-export type HibernatableSocket = {
-  /** 1 while the socket is open. */
-  readonly readyState: number;
-  /** Sends one text frame. */
-  send(message: string): void;
-  /** Starts the closing handshake. */
-  close(code?: number, reason?: string): void;
-  /** Keeps a copy of `value` with the socket. Throws when it is over the runtime's limit. */
-  serializeAttachment(value: unknown): void;
-  /** Reads the copy back. */
-  deserializeAttachment(): unknown;
-};
-
-/** The part of a `DurableObjectState` the live feed uses. */
-export type HibernationContext = {
-  /** Accepts a socket the object may hibernate with. */
-  acceptWebSocket(socket: HibernatableSocket, tags?: string[]): void;
-  /** The object's sockets, all of them or those carrying `tag`. */
-  getWebSockets(tag?: string): HibernatableSocket[];
-  /** The tags a socket was accepted with. */
-  getTags(socket: HibernatableSocket): string[];
-  /** Sets the one frame the runtime answers without waking the object. */
-  setWebSocketAutoResponse(pair: unknown): void;
-};
 
 /** Options for {@link createHibernatingLiveFeed}. */
 export type HibernatingLiveFeedOptions<TEnvelope extends SequencedEventEnvelope, Host = unknown> = {
@@ -134,9 +113,6 @@ export type HibernatingLiveFeed = {
 
 const MAX_SUBSCRIPTIONS = 100;
 const MAX_FRAME_BYTES = 1024 * 1024;
-const MAX_APPLICATION_TAGS = 9;
-const MAX_TAG_CHARACTERS = 256;
-
 type RuntimeGlobals = {
   readonly WebSocketRequestResponsePair?: new (request: string, response: string) => unknown;
 };
@@ -149,55 +125,34 @@ type Dispatched =
     }
   | { readonly ok: false; readonly fault: OperationFault };
 
-const isOpen = (socket: HibernatableSocket): boolean => socket.readyState === 1;
-
 const internalFault: OperationFault = {
   code: 'EngineFailure',
   message: 'internal error',
   data: {},
 };
 
-function send(socket: HibernatableSocket, frame: Record<string, unknown>): void {
-  if (!isOpen(socket)) return;
-  try {
-    socket.send(JSON.stringify({ jsonrpc: JSON_RPC_VERSION, ...frame }));
-  } catch {
-    // The connection is gone. Its attachment goes with it, and the client resumes from its cursor.
+/** The socket's attachment. One this version cannot read closes the socket to be opened again. */
+function attachmentOf(socket: HibernatableSocket): SocketAttachment | undefined {
+  const attachment = readSocketAttachment(socket.deserializeAttachment());
+  if (attachment === undefined) {
+    closeSocket(socket, LIVE_FEED_CLOSE_CODES.RESUBSCRIBE, 'resubscribe');
   }
+  return attachment;
 }
 
-function sendError(socket: HibernatableSocket, id: JsonRpcId, fault: OperationFault): void {
-  send(socket, { id, error: faultToJsonRpcError(fault) });
-}
-
-function closeSocket(socket: HibernatableSocket, code: number, reason: string): void {
-  try {
-    socket.close(code, reason);
-  } catch {
-    // Already closed.
+/** Sends each event the filter keeps. `false` when one does not match its schema. */
+function sendEvents(
+  socket: HibernatableSocket,
+  subscriptionId: string,
+  events: readonly unknown[],
+  { source, parses }: Extract<Dispatched, { ok: true }>,
+): boolean {
+  for (const envelope of events) {
+    if (!(source.filter?.(envelope as never) ?? true)) continue;
+    if (!parses(envelope)) return false;
+    send(socket, { method: SESSION_METHODS.DELIVER, params: { subscriptionId, envelope } });
   }
-}
-
-function assertApplicationTag(tag: string): void {
-  if (
-    tag.length === 0 ||
-    tag.length > MAX_TAG_CHARACTERS ||
-    tag === LIVE_FEED_SOCKET_TAG ||
-    tag.startsWith(LIVE_FEED_RESERVED_PREFIX)
-  ) {
-    throw new RangeError(`"${tag.slice(0, 40)}" cannot be a socket tag`);
-  }
-}
-
-/** Whether a page of this origin may open a socket here. A request with no `Origin` is not a page. */
-function originAllowed(request: Request, allowed: readonly string[]): boolean {
-  const origin = request.headers.get('origin');
-  if (origin === null || allowed.includes(origin)) return true;
-  try {
-    return new URL(origin).host === new URL(request.url).host;
-  } catch {
-    return false;
-  }
+  return true;
 }
 
 /** Creates a {@link HibernatingLiveFeed}. */
@@ -219,14 +174,6 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
 
   const owns = (socket: HibernatableSocket): boolean =>
     context.getTags(socket).includes(LIVE_FEED_SOCKET_TAG);
-
-  function attachmentOf(socket: HibernatableSocket): SocketAttachment | undefined {
-    const attachment = readSocketAttachment(socket.deserializeAttachment());
-    if (attachment === undefined) {
-      closeSocket(socket, LIVE_FEED_CLOSE_CODES.RESUBSCRIBE, 'resubscribe');
-    }
-    return attachment;
-  }
 
   /** The principal of an open socket, or `undefined` once the socket has been closed. */
   async function principalOf(
@@ -287,7 +234,7 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
       });
     };
     if (!dispatched.ok) return terminate('server-closed', dispatched.fault);
-    const { feed, filter } = dispatched.source;
+    const { feed } = dispatched.source;
     const delivery = deliveryFor(log, feed, subscription.after, heads.get(feed) ?? -1);
     if (delivery.kind === 'wait') return subscription;
     if (delivery.kind === 'reload') {
@@ -295,15 +242,8 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
         method: LIVE_FEED_METHODS.RELOAD,
         params: { subscriptionId, cursor: delivery.cursor },
       });
-    } else {
-      for (const envelope of delivery.events) {
-        if (!(filter?.(envelope as never) ?? true)) continue;
-        if (!dispatched.parses(envelope)) return terminate('validation-failed', internalFault);
-        send(socket, {
-          method: SESSION_METHODS.DELIVER,
-          params: { subscriptionId, envelope },
-        });
-      }
+    } else if (!sendEvents(socket, subscriptionId, delivery.events, dispatched)) {
+      return terminate('validation-failed', internalFault);
     }
     if (!subscription.caughtUp) {
       send(socket, {
@@ -412,8 +352,16 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
     if (!validation.ok) return send(socket, { id: validation.id, error: validation.error });
     // Every frame is checked against the session as it is now, so an ended one runs nothing.
     const principal = await principalOf(socket, attachment.session);
-    if (principal === undefined) return;
-    const parsed = parseJsonRpcRequest(validation.parsed);
+    if (principal !== undefined) await answer(socket, validation.parsed, principal);
+  }
+
+  /** One frame from an open socket whose session is live. */
+  async function answer(
+    socket: HibernatableSocket,
+    body: unknown,
+    principal: Principal,
+  ): Promise<void> {
+    const parsed = parseJsonRpcRequest(body);
     if (parsed.kind === 'single') {
       const { method, id = null, params } = parsed.request;
       if (method === SESSION_METHODS.UNSUBSCRIBE) {
@@ -421,11 +369,19 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
       }
       if (registry.get(method)?.kind === 'subscription') {
         // A subscription nobody can be told the id of is not started.
-        if (parsed.isNotification) return;
-        return subscribe(socket, parsed.request, principal);
+        return parsed.isNotification ? undefined : subscribe(socket, parsed.request, principal);
       }
     }
-    const result = await dispatchJsonRpc(validation.parsed, dispatchContext(principal));
+    await call(socket, body, principal);
+  }
+
+  /** Anything that is not a subscription: the catalog's ordinary dispatch. */
+  async function call(
+    socket: HibernatableSocket,
+    body: unknown,
+    principal: Principal,
+  ): Promise<void> {
+    const result = await dispatchJsonRpc(body, dispatchContext(principal));
     // A command's answer waits for its writes, as an event does.
     await log.durableHeads();
     if (result.kind === 'single') send(socket, { ...result.response });
@@ -434,8 +390,7 @@ export function createHibernatingLiveFeed<TEnvelope extends SequencedEventEnvelo
   return {
     async accept(request, socket, acceptOptions) {
       const tags = [...(acceptOptions.tags ?? [])];
-      if (tags.length > MAX_APPLICATION_TAGS) throw new RangeError('A socket takes nine tags');
-      tags.forEach(assertApplicationTag);
+      assertApplicationTags(tags);
       const session = structuredClone(acceptOptions.session);
       if (!originAllowed(request, allowedOrigins)) return false;
       context.acceptWebSocket(socket, [LIVE_FEED_SOCKET_TAG, ...tags]);

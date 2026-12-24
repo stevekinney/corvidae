@@ -208,6 +208,73 @@ function sequenceOfCursor(cursor: Cursor): number {
   };
 }
 
+/** A place to wait for a publish. One that lands while nobody waits is remembered. */
+function createLatch(wakers: Set<() => void>, ended: AbortSignal) {
+  let pending = true;
+  let resume: (() => void) | undefined;
+  const wake = () => {
+    pending = true;
+    resume?.();
+  };
+  wakers.add(wake);
+  ended.addEventListener('abort', wake, { once: true });
+  return {
+    async wait(): Promise<void> {
+      if (!pending) await new Promise<void>((resolve) => (resume = resolve));
+      resume = undefined;
+      pending = false;
+    },
+    release(): void {
+      wakers.delete(wake);
+      ended.removeEventListener('abort', wake);
+    },
+  };
+}
+
+type FollowSource<TEnvelope extends SequencedEventEnvelope> = {
+  readonly log: SqliteReplayLog<TEnvelope>;
+  readonly feed: string;
+  readonly from: number | undefined;
+  readonly wakers: Set<() => void>;
+  readonly ended: AbortSignal;
+  readonly filter: ((envelope: TEnvelope) => boolean) | undefined;
+};
+
+/** What one delivery yields to a follower. */
+function elementsOf<TEnvelope extends SequencedEventEnvelope>(
+  delivery: Exclude<Delivery<TEnvelope>, { kind: 'wait' }>,
+  filter: ((envelope: TEnvelope) => boolean) | undefined,
+): (TEnvelope | SubscriptionReload)[] {
+  if (delivery.kind === 'reload') return [new SubscriptionReload(delivery.cursor)];
+  return delivery.events.filter((entry) => filter?.(entry) ?? true);
+}
+
+async function* followFrom<TEnvelope extends SequencedEventEnvelope>(
+  source: FollowSource<TEnvelope>,
+): AsyncGenerator<TEnvelope | SubscriptionReload | SubscriptionCaughtUp> {
+  const { log, feed, ended, filter } = source;
+  let after = source.from ?? log.position(feed).prunedThrough;
+  let caughtUp = false;
+  const latch = createLatch(source.wakers, ended);
+  try {
+    while (!ended.aborted) {
+      await latch.wait();
+      const heads = await log.durableHeads();
+      if (ended.aborted) return;
+      const delivery = deliveryFor(log, feed, after, heads.get(feed) ?? -1);
+      if (delivery.kind === 'wait') continue;
+      after = delivery.after;
+      yield* elementsOf(delivery, filter);
+      if (!caughtUp) {
+        caughtUp = true;
+        yield new SubscriptionCaughtUp(String(after));
+      }
+    }
+  } finally {
+    latch.release();
+  }
+}
+
 /** Creates a {@link SqliteReplayLog}, creating its tables if they are missing. */
 export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
   options: SqliteReplayLogOptions,
@@ -318,48 +385,10 @@ export function createSqliteReplayLog<TEnvelope extends SequencedEventEnvelope>(
       const closed = new AbortController();
       const ended = signal === undefined ? closed.signal : AbortSignal.any([signal, closed.signal]);
 
-      async function* generate() {
-        let after = from ?? position(feed).prunedThrough;
-        let caughtUp = false;
-        // Set by a publish that lands while this is reading or yielding, so no wake is lost.
-        let pending = true;
-        let resume: (() => void) | undefined;
-        const wake = () => {
-          pending = true;
-          resume?.();
-        };
-        wakers.add(wake);
-        ended.addEventListener('abort', wake, { once: true });
-        try {
-          while (!ended.aborted) {
-            if (!pending) await new Promise<void>((resolve) => (resume = resolve));
-            resume = undefined;
-            pending = false;
-            const head = (await durableHeads()).get(feed) ?? -1;
-            if (ended.aborted) return;
-            const delivery = deliveryFor(log, feed, after, head);
-            if (delivery.kind === 'wait') continue;
-            after = delivery.after;
-            if (delivery.kind === 'reload') yield new SubscriptionReload(delivery.cursor);
-            else {
-              for (const entry of delivery.events) {
-                if (filterEnvelope?.(entry) ?? true) yield entry;
-              }
-            }
-            if (!caughtUp) {
-              caughtUp = true;
-              yield new SubscriptionCaughtUp(String(after));
-            }
-          }
-        } finally {
-          wakers.delete(wake);
-          ended.removeEventListener('abort', wake);
-        }
-      }
-
       const iterable: ClosableAsyncIterable<TEnvelope | SubscriptionReload | SubscriptionCaughtUp> =
         {
-          [Symbol.asyncIterator]: () => generate(),
+          [Symbol.asyncIterator]: () =>
+            followFrom({ log, feed, from, wakers, ended, filter: filterEnvelope }),
           async close() {
             closed.abort();
           },

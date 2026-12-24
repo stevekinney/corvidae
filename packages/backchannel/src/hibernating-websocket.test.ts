@@ -1,4 +1,4 @@
-import { awakeTurns } from '@lostgradient/testing/wait-until';
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
 import { LIVE_FEED_PING } from './client/live-feed-wire.ts';
@@ -65,7 +65,7 @@ describe('delivery', () => {
     await live.feed.publish();
     await live.feed.publish();
 
-    expect((socket.sent[0]?.['result'] as { cursor: string }).cursor).toBe('-1');
+    expect(socket.sent[0]?.['result']).toMatchObject({ cursor: '-1' });
     expect(frames(socket)).toEqual([1, 'caught-up:1', 2]);
   });
 
@@ -78,8 +78,8 @@ describe('delivery', () => {
     const stale = await live.open();
     await live.subscribe(stale, { feed: 'jobs', fromCursor: '0' });
 
-    expect((fresh.sent[0]?.['result'] as { cursor: string }).cursor).toBe('1');
-    expect((stale.sent[0]?.['result'] as { cursor: string }).cursor).toBe('0');
+    expect(fresh.sent[0]?.['result']).toMatchObject({ cursor: '1' });
+    expect(stale.sent[0]?.['result']).toMatchObject({ cursor: '0' });
     expect(frames(fresh)).toEqual([2, 'caught-up:2']);
     expect(frames(stale)).toEqual(['reload:2', 'caught-up:2']);
   });
@@ -92,7 +92,7 @@ describe('delivery', () => {
     const held = Promise.withResolvers<void>();
     live.storage.gate.held = held;
     const published = live.feed.publish();
-    await awakeTurns(5);
+    await quietFor(20);
     expect(frames(socket)).toEqual(['caught-up:-1']);
 
     // Another request's write, whose durability nothing has waited for.

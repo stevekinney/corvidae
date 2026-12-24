@@ -112,8 +112,9 @@ describe('createSqliteReplayLog', () => {
     const followed = log.follow('jobs');
     const iterator = followed[Symbol.asyncIterator]();
 
-    expect((await iterator.next()).value).toEqual(event(4));
-    expect((await iterator.next()).value).toEqual(new SubscriptionCaughtUp('4'));
+    const followedEvent = await iterator.next();
+    const marker = await iterator.next();
+    expect([followedEvent.value, marker.value]).toEqual([event(4), new SubscriptionCaughtUp('4')]);
     await followed.close();
   });
 
