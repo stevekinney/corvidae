@@ -1,4 +1,5 @@
 import { packageSuiteConfiguration } from '@lostgradient/testing/browser/playwright-configuration';
+import { browserChildEnvironment } from '@lostgradient/testing/environment-configuration';
 import { devices } from '@playwright/test';
 import { tmpdir } from 'node:os';
 
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 // where the job runs as root and the home directory belongs to the runner's user.
 const firefoxHome =
   process.getuid?.() === 0
-    ? { launchOptions: { env: { ...process.env, HOME: tmpdir() } as Record<string, string> } }
+    ? { launchOptions: { env: { ...browserChildEnvironment(), HOME: tmpdir() } } }
     : {};
 
 export default packageSuiteConfiguration({
