@@ -24,6 +24,7 @@ import {
 } from '@lostgradient/operative/provider-kit';
 
 import { createOllamaConnection } from '../src/ollama-connection.ts';
+import { isOpenAIOutputLimitError } from '../src/openai-errors.ts';
 
 const MODEL = { model: 'llama3.2' };
 const PROMPT = 'canary-prompt';
@@ -221,6 +222,49 @@ describe('the configured server', () => {
     );
     expect(host.failures).toEqual([]);
   });
+});
+
+describe('an answer cut off at the output limit', () => {
+  it.each(['generate', 'stream'] as const)(
+    'is the model ending on a %s call, not an uncertain completion',
+    async (kind) => {
+      const frame = { id: 'c', object: 'chat.completion.chunk' };
+      respond = (path) => {
+        if (path === '/api/tags') return Response.json({ models: tags });
+        if (kind === 'generate') {
+          return Response.json({
+            ...completion,
+            choices: [{ ...completion.choices[0], finish_reason: 'length' }],
+          });
+        }
+        const chunks = [
+          { ...frame, choices: [{ index: 0, delta: { content: ANSWER } }] },
+          { ...frame, choices: [{ index: 0, delta: {}, finish_reason: 'length' }] },
+        ];
+        return new Response(
+          `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')}data: [DONE]\n\n`,
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
+      };
+      const host = createExampleConnectionHost(LOCAL);
+      const connection = bind(host);
+      const call =
+        kind === 'generate'
+          ? connection.generate(MODEL)(context())
+          : connection.stream(MODEL)({
+              ...context(),
+              streaming: { update: () => {}, messageId: 'message-1' },
+            });
+      const error: unknown = await call.catch((thrown: unknown) => thrown);
+
+      expect(isOpenAIOutputLimitError(error)).toBe(true);
+      const limit = error as Error;
+      expect(JSON.stringify([limit.message, Object.entries(limit), limit.cause])).not.toContain(
+        ANSWER,
+      );
+      expect(host.failures).toEqual([]);
+    },
+  );
 });
 
 describe('the console', () => {

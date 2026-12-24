@@ -24,6 +24,7 @@ import {
 } from '@lostgradient/operative/provider-kit';
 
 import { resolveOpenAIModel } from './openai-catalog.ts';
+import { isOpenAIOutputLimitError } from './openai-errors.ts';
 import type { OpenAIClient, OpenAIProviderOptions, OpenAIStreamingClient } from './openai-types.ts';
 import { createOpenAIProvider, createOpenAIProviderStream } from './openai.ts';
 
@@ -154,7 +155,10 @@ export function createOllamaConnection<
   }
 
   /** A refusal made here keeps its reason and spends no selection: nothing was dispatched. */
-  const rebuild = (error: unknown) => (error instanceof ModelConnectionError ? error : undefined);
+  // A refusal of this module's, and an output limit, which is the model's ending and carries no
+  // answer text.
+  const rebuild = (error: unknown) =>
+    error instanceof ModelConnectionError || isOpenAIOutputLimitError(error) ? error : undefined;
 
   function snapshot(model: OllamaConnectionModelOptions) {
     return snapshotConnectionModelOptions(model, OWNED_OPTIONS);
