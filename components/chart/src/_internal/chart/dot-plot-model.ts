@@ -61,6 +61,8 @@ export type DotPlotInterval = {
   highY: number;
   lowCut: boolean;
   highCut: boolean;
+  /** The side the value's own marker stands at, if the value is off the axis. */
+  edge: DotPlotMarker['edge'] | undefined;
   /** The point's height, or `null` when the value itself is off the axis and has a marker. */
   y: number | null;
 };
@@ -232,9 +234,14 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
       const dotCenter = bandStart + bandWidth * (shared ? 0.3 : 0.5);
       const spreadWidth = bandWidth * (shared ? 0.5 : 1);
       const here = observations.filter((observation) => observation.category === category);
-      // Values that share a place are spread: equal ones, and all those beyond one limit.
+      // Values that share a place are spread: equal ones, and all those drawn at one edge of the
+      // plot, whether they stand on the limit or beyond it.
+      const [floor, ceiling] = domain;
       const placeOf = (value: number): number | 'above' | 'below' =>
-        valueScale.beyond(value) ?? value;
+        value >= ceiling ? 'above' : value <= floor ? 'below' : value;
+      const marked = new Set(
+        here.flatMap(({ value }) => (valueScale.beyond(value) ? [placeOf(value)] : [])),
+      );
       const ties = new Map<number | string, number>();
       for (const { value } of here) ties.set(placeOf(value), (ties.get(placeOf(value)) ?? 0) + 1);
       const seen = new Map<number | string, number>();
@@ -244,7 +251,8 @@ export function createDotPlotModel(options: DotPlotModelOptions): DotPlotModel {
         const count = ties.get(placeOf(value))!;
         const order = seen.get(placeOf(value)) ?? 0;
         seen.set(placeOf(value), order + 1);
-        const size = edge ? MARKER_WIDTH : DOT_DIAMETER;
+        // One step for the whole group, wide enough for its widest mark.
+        const size = marked.has(placeOf(value)) ? MARKER_WIDTH : DOT_DIAMETER;
         const step = Math.min(largestStep(size), spreadWidth / count);
         const id = chartResourceId(item.id, category, String(position));
         const x = dotCenter + (order - (count - 1) / 2) * step;
@@ -345,6 +353,7 @@ function addEstimate(
     highY: scale(clamp(high)),
     lowCut: beyond(low) !== undefined,
     highCut: beyond(high) !== undefined,
+    edge,
     y: edge ? null : mark.y,
   });
 }

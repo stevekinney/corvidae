@@ -246,6 +246,31 @@ describe('DotPlot axis limits', () => {
   });
 
   test.each([
+    ['maximum', 8, 31],
+    ['minimum', 2, 1],
+  ])('keeps a dot at the %s apart from a marker beyond it', (_, atLimit, beyond) => {
+    const { container } = render(DotPlot, {
+      ...base,
+      yAxis: { minimum: 2, maximum: 8 },
+      series: [
+        {
+          id: 'a',
+          label: 'A',
+          observations: [atLimit, beyond].map((value) => ({ category: 'After', value })),
+        },
+      ],
+    });
+    const places = [...dots(container), ...all(container, '.cinder-dot-plot__marker')].map((mark) =>
+      percent(
+        mark.hasAttribute('cx') ? mark : mark.parentElement!,
+        mark.hasAttribute('cx') ? 'cx' : 'x',
+      ),
+    );
+    expect(places).toHaveLength(2);
+    expect(places[0]).not.toBeCloseTo(places[1]!, 5);
+  });
+
+  test.each([
     ['cut by the limit', { value: 10, low: 5, high: 12 }, 1],
     ['wholly beyond it', { value: 20, low: 18, high: 22 }, 0],
   ])('keeps an estimate %s readable and focusable', (_, estimate, intervals) => {
@@ -271,6 +296,44 @@ describe('DotPlot axis limits', () => {
     });
     expect(all(container, '.cinder-dot-plot__cap')).toHaveLength(1);
     expect(percent(all(container, '.cinder-dot-plot__interval')[0]!, 'y2')).toBe(0);
+  });
+
+  const cuts = (container: HTMLElement) =>
+    all(container, '.cinder-dot-plot__cut').map((cut) => [
+      cut.getAttribute('data-cinder-end'),
+      percent(cut.parentElement!, 'y'),
+    ]);
+  const estimate = (value: number, low: number, high: number) =>
+    render(DotPlot, {
+      ...base,
+      yAxis: { minimum: 10, maximum: 20 },
+      series: [{ id: 'a', label: 'A', estimates: [{ category: 'After', value, low, high }] }],
+    }).container;
+
+  test.each([
+    [
+      'both ends',
+      [15, 8, 24],
+      [
+        ['low', 100],
+        ['high', 0],
+      ],
+    ],
+    ['the low end', [15, 8, 18], [['low', 100]]],
+    ['the high end', [15, 12, 24], [['high', 0]]],
+    ['neither end', [15, 12, 18], []],
+  ])('draws a chevron where %s of an interval is cut', (_, [value, low, high], expected) => {
+    expect(cuts(estimate(value!, low!, high!))).toEqual(expected as never);
+  });
+
+  test('leaves the chevron out where the marker for the value stands', () => {
+    expect(cuts(estimate(8, 4, 24))).toEqual([['high', 0]]);
+  });
+
+  test('centers the focus ring of a limit marker on its triangle', () => {
+    const { container } = render(DotPlot, { ...base, yAxis: { minimum: 15, maximum: 25 } });
+    const offsets = targets(container).map((target) => (target as SVGElement).style.translate);
+    expect(offsets.toSorted()).toEqual(['', '0 -4px', '0 4px', '0 4px']);
   });
 });
 

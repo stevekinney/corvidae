@@ -195,6 +195,11 @@
     stroke-width: 2;
   }
 
+  .cinder-dot-plot__cut {
+    fill: none;
+    stroke-width: 2;
+  }
+
   /* A ring of the surface keeps a point clear of the interval behind it. */
   .cinder-dot-plot__point {
     stroke: var(--cinder-surface-canvas);
@@ -234,7 +239,8 @@
   @media (forced-colors: active) {
     .cinder-dot-plot__link,
     .cinder-dot-plot__interval,
-    .cinder-dot-plot__cap {
+    .cinder-dot-plot__cap,
+    .cinder-dot-plot__cut {
       stroke: CanvasText;
     }
 

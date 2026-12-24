@@ -28,7 +28,7 @@ Categories run along the x-axis and values up the y-axis. Each series takes `obs
 
 Observations of one series that share a `pairId` in two neighboring categories are joined by a line. A pair holds one value per category, and a series holds one estimate per category. An estimate whose `low`, `value` and `high` are not in order, an unknown category or a repeated category throws an error that names it.
 
-`yAxis.minimum` and `yAxis.maximum` fix the value axis: a value beyond a limit is drawn as a triangle at that edge of the plot, pointing outward, which takes focus and reads the real value and which side of the axis it is on. Lines and intervals are cut at the plot's edge, and every value keeps its table row.
+`yAxis.minimum` and `yAxis.maximum` fix the value axis: a value beyond a limit is drawn as a triangle at that edge of the plot, pointing outward, which takes focus and reads the real value and which side of the axis it is on. Lines and intervals are cut at the plot's edge, and every value keeps its table row. An interval's cut end has an open chevron in place of its cap, meaning it goes on past the axis; where the value itself is off that side, its triangle stands there instead.
 
 ## Guidance
 

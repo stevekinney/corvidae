@@ -78,6 +78,13 @@
       theme,
     }),
   );
+  /** A limit marker's target sits at its tip, so its focus ring is drawn around the triangle. */
+  function ringOffset(targetId: string): string | undefined {
+    const edge = model.markers.find((marker) => marker.id === targetId)?.edge;
+    if (!edge) return undefined;
+    return `0 ${edge === 'above' ? MARKER_DEPTH / 2 : -MARKER_DEPTH / 2}px`;
+  }
+
   // The model's positions are percentages, so the server's HTML fits any width. The pointer and
   // the readout work in pixels of the measured plot.
   const targets = $derived(
@@ -226,8 +233,21 @@
                       y1={`${interval.lowY}%`}
                       y2={`${interval.highY}%`}
                     />
-                    {#each [{ end: 'low', y: interval.lowY, cut: interval.lowCut }, { end: 'high', y: interval.highY, cut: interval.highCut }] as cap (cap.end)}
-                      {#if !cap.cut}
+                    {#each [{ end: 'low', y: interval.lowY, cut: interval.lowCut, side: 'below', tail: -CAP }, { end: 'high', y: interval.highY, cut: interval.highCut, side: 'above', tail: CAP }] as cap (cap.end)}
+                      {#if cap.cut}
+                        <!-- An open chevron says the interval goes on. Where the value itself is off
+                             that side, its own marker stands there. -->
+                        {#if interval.edge !== cap.side}
+                          <svg x={`${interval.x}%`} y={`${cap.y}%`} overflow="visible">
+                            <path
+                              class="cinder-dot-plot__cut"
+                              data-cinder-end={cap.end}
+                              stroke={interval.color}
+                              d={`M${-CAP} ${cap.tail} L0 0 L${CAP} ${cap.tail}`}
+                            />
+                          </svg>
+                        {/if}
+                      {:else}
                         <!-- A nested viewport puts a cap of pixel length at a percentage. -->
                         <svg x={`${interval.x}%`} y={`${cap.y}%`} overflow="visible">
                           <line
@@ -300,6 +320,7 @@
                     cx={`${target.x}%`}
                     cy={`${target.y}%`}
                     r={DOT_DIAMETER}
+                    style:translate={ringOffset(target.id)}
                     tabindex="0"
                     role="img"
                     data-cinder-target-id={target.id}

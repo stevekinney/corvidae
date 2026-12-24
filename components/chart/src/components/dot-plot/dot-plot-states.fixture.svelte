@@ -56,9 +56,11 @@
       label: 'Observed',
       observations: [
         { category: 'Below', value: 1 },
-        { category: 'Within', value: 14 },
-        { category: 'Above', value: 31 },
+        // A pair whose line crosses the upper limit, and a value standing exactly on it.
+        { category: 'Within', value: 14, pairId: 'run' },
+        { category: 'Above', value: 31, pairId: 'run' },
         { category: 'Above', value: 38 },
+        { category: 'Above', value: 20 },
       ],
     },
     {
