@@ -238,7 +238,7 @@
 
   @starting-style {
     .cinder-sidebar:popover-open > .cinder-sidebar__panel {
-      translate: -100% 0;
+      translate: var(--_cinder-sidebar-slide);
     }
 
     .cinder-sidebar:popover-open::backdrop {
