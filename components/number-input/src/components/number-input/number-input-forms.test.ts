@@ -1,5 +1,5 @@
 import { requiredInstance } from '@lostgradient/testing';
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 import {
@@ -48,6 +48,33 @@ describe('Form integration', () => {
     expect(hidden).not.toBeNull();
     expect(hidden?.value).toBe('1234.5');
     expect(hidden?.getAttribute('name')).toBe('q');
+  });
+
+  test('a form reset returns the bound unit, not only the menu that shows it', async () => {
+    const form = document.createElement('form');
+    document.body.appendChild(form);
+    let unit: string | undefined = 'rem';
+    const { container } = render(NumberInput, {
+      target: form,
+      props: {
+        id: 'blur',
+        value: 4,
+        units: [{ value: 'px' }, { value: 'rem' }],
+        get unit() {
+          return unit;
+        },
+        set unit(next: string | undefined) {
+          unit = next;
+        },
+      },
+    });
+    const menu = container.querySelector('select')!;
+    await fireEvent.change(menu, { target: { value: 'px' } });
+    expect(unit).toBe('px');
+    form.reset();
+    await waitFor(() => expect(menu.value).toBe('rem'));
+    expect(unit).toBe('rem');
+    form.remove();
   });
 
   test('form reset (uncontrolled) restores value and fires onValueChange', async () => {

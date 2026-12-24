@@ -523,13 +523,10 @@
       ? { trailing: trailingContent, trailingInteractive: true }
       : {
           units,
-          unit,
           ...(unitLabel === undefined ? {} : { unitLabel }),
-          onUnitChange: (next: string) => {
-            unit = next;
-            onUnitChange?.(next);
-          },
+          ...(onUnitChange === undefined ? {} : { onUnitChange }),
         }}
+    bind:unit
     aria-invalid={resolvedAriaInvalid}
     aria-describedby={[consumerDescribedBy, internalErrorId].filter(Boolean).join(' ') || undefined}
     aria-valuenow={resolvedAriaValueNow}
