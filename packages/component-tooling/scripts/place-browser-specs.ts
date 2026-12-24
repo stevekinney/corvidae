@@ -34,8 +34,6 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { splitA11yRegressions } from './split-a11y-regressions.ts';
-
 export const REPOSITORY_ROOT = resolve(import.meta.dirname, '..', '..', '..');
 export const ROOT_SUITE = 'testing/browser-fixtures';
 export const MAP_PATH = 'packages/component-tooling/browser-spec-placement.json';
@@ -64,8 +62,6 @@ export type PlacementMap = {
   baselines: Record<string, string>;
   /** A baseline image another spec captures (`<slug>/<file>`) to that spec's package directory. */
   baselineFiles: Record<string, string>;
-  /** Each independently owned case group of the original a11y regression spec. */
-  splitSpecs?: Record<string, string>;
 };
 
 /** One workspace under `components/`. */
@@ -729,15 +725,6 @@ export function differences(recorded: PlacementMap, computed: PlacementMap): str
         lines.push(`${key}.${name}: recorded ${left ?? '(none)'}, computed ${right ?? '(none)'}`);
     }
   }
-  const recordedSplits = recorded.splitSpecs ?? {};
-  const computedSplits = computed.splitSpecs ?? {};
-  for (const name of new Set([...Object.keys(recordedSplits), ...Object.keys(computedSplits)])) {
-    if (recordedSplits[name] !== computedSplits[name]) {
-      lines.push(
-        `splitSpecs.${name}: recorded ${recordedSplits[name] ?? '(none)'}, computed ${computedSplits[name] ?? '(none)'}`,
-      );
-    }
-  }
   return lines;
 }
 
@@ -788,35 +775,6 @@ export async function computePlacement(root: string): Promise<{
   const declarations = moved ? await packageDeclarations(root) : before.declarations;
   const repository = readRepository(root, Object.keys(declarations));
   const result = place(repository, { ...inventory, declarations }, readRules(root));
-  if (!moved) {
-    const original = join(root, ROOT_SUITE, 'tests', 'a11y-regressions.playwright.ts');
-    if (existsSync(original)) {
-      const groups = splitA11yRegressions(read(original));
-      result.map.splitSpecs = {};
-      for (const slug of groups.keys()) {
-        const family = repository.workspaces.get(`@lostgradient/${slug}`);
-        const directory = family?.directory ?? result.map.appFixtures[slug];
-        if (!directory) {
-          result.problems.push(`No owner for a11y fixture '${slug}'.`);
-          continue;
-        }
-        result.map.splitSpecs[slug] = posix.join(
-          'components',
-          directory,
-          'browser',
-          'tests',
-          `a11y-regressions-${slug}.playwright.ts`,
-        );
-      }
-      delete result.map.specs['a11y-regressions.playwright.ts'];
-    }
-  } else {
-    if (recorded?.splitSpecs !== undefined) result.map.splitSpecs = recorded.splitSpecs;
-    for (const [slug, path] of Object.entries(recorded?.splitSpecs ?? {})) {
-      if (!existsSync(join(root, path)))
-        result.problems.push(`Missing split browser case '${slug}' at ${path}.`);
-    }
-  }
   return { ...result, moved };
 }
 

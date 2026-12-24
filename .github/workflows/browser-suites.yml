@@ -212,7 +212,8 @@ jobs:
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: browser-packages
-      - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run test:browser --concurrency=1 --filter=@lostgradient/chat --filter=@lostgradient/editor --filter=@lostgradient/terminal --filter=@lostgradient/credentials
+      # `--continue`: one package's failure doesn't hide the suites after it; the step still fails.
+      - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run test:browser --concurrency=1 --continue --filter=@lostgradient/chat --filter=@lostgradient/editor --filter=@lostgradient/terminal --filter=@lostgradient/credentials
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
           CI_REPLAY_CREDENTIAL_BOUNDARY: producer-scrubbed
