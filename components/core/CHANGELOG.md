@@ -6,6 +6,11 @@
 - A turning spinner no longer makes a small box scroll. `Spinner`'s ring is drawn by a pseudo-element inside a still box, so restyle it with `--cinder-spinner-track` and `--cinder-spinner-indicator`; a `border` set on `.cinder-spinner` now draws a second, still ring. `RestartState`, `MediaPlayer`, `ConnectionIndicator` and `Steps` no longer turn a box that reaches past its slot either, and `RestartState` draws a circular mark while restarting.
 - `ChatInput`'s sending spinner turns: it is now a `Spinner`.
 - `--cinder-toast-reserve-padding` is `0px` rather than `0` while no notification stays open, so a `calc()` that adds it to a length is valid.
+- `StackedListItem`, `PageHeader` (`overflow`), `AppBar` and `EmptyState` actions accept `key`. A keyed action keeps its button and focus while its key stays; without one a button is tied to its position, so a list that changes can hand a focused button another action. When a focused action goes away, focus goes to the open menu that held it, the menu's button, or the component.
+- `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
+- A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
+
+> > > > > > > origin/main
 
 ## 0.41.0
 

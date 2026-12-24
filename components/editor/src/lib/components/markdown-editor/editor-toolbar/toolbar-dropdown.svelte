@@ -58,7 +58,7 @@
   </DropdownTrigger>
   <DropdownMenu>
     {#each options as option (option.type)}
-      {@const isActive = option.type === value}
+      {const isActive = $derived(option.type === value)}
       <DropdownItem
         onclick={() => handleSelect(option.type)}
         data-active={isActive ? '' : undefined}

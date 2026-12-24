@@ -2301,8 +2301,8 @@
        before any text is typed) -- listing it here too would duplicate it under a second,
        ambiguous "Save" control for the exact same draft. -->
   {#if effectiveDiffReviewState}
-    {@const hiddenDrafts = effectiveDiffReviewState.drafts.filter(
-      (draft) => draft.draftId !== activeDiffDraftId,
+    {const hiddenDrafts = $derived(
+      effectiveDiffReviewState.drafts.filter((draft) => draft.draftId !== activeDiffDraftId),
     )}
     <DiffReviewDraftsInventory
       drafts={hiddenDrafts}

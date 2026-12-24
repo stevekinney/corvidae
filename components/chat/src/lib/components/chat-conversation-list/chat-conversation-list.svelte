@@ -164,7 +164,7 @@
     {:else}
       <ul class="cinder-chat-conversation-list__items">
         {#each sortedConversations as conversation (conversation.id)}
-          {@const isActive = conversation.id === activeConversationId}
+          {const isActive = $derived(conversation.id === activeConversationId)}
           <li class="cinder-chat-conversation-list__item">
             {#if onSelectConversation}
               <button
