@@ -245,7 +245,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   {
     changed: [/^(?:components|packages)\/[^/]+\/src\/.*\.svelte$/],
     workspace: '',
-    tests: ['scripts/svelte-compile-warnings.test.ts'],
+    tests: ['scripts/svelte-compile-warnings.slow.test.ts'],
     reads: 'every component, which it compiles with the oldest and a newer Svelte',
   },
   {

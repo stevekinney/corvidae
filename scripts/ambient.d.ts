@@ -8,7 +8,7 @@
 // type-checks.
 declare module '*.css' {}
 
-// `svelte-newest` aliases a newer Svelte release for `svelte-compile-warnings.test.ts`. Svelte types
+// `svelte-newest` aliases a newer Svelte release for `svelte-compile-warnings.slow.test.ts`. Svelte types
 // its subpaths as ambient modules under its own name, which an alias does not carry.
 declare module 'svelte-newest/compiler' {
   export * from 'svelte/compiler';

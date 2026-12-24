@@ -3,7 +3,7 @@ import { join } from 'node:path';
 /**
  * Every warning the given Svelte compiler raises on the given components, one line each. A consumer
  * that builds with strict warnings, as Velveteen does, cannot use a component that warns (COR-3433).
- * The release verifier runs it on an installed package, and `svelte-compile-warnings.test.ts` on the
+ * The release verifier runs it on an installed package, and `svelte-compile-warnings.slow.test.ts` on the
  * workspace's sources.
  */
 export async function svelteCompileWarnings({
