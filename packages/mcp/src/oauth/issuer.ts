@@ -1,5 +1,4 @@
 import { sha256HexSync, timingSafeEqualHex } from '@lostgradient/cryptography';
-import type { ConditionalBatchCondition } from '@lostgradient/storage';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { VerifiedGrant } from '../http.ts';
@@ -16,11 +15,18 @@ import {
   loopbackHosts,
 } from './security-utilities.ts';
 
+/**
+ * Looks the signed-in session up again. An approval is written first and can be redeemed only when
+ * this then answers `true`, so a session that ended before the look approves nothing.
+ */
+type StillSignedIn = () => Promise<boolean>;
 type Identity = {
   subject: string;
   tenant: string;
   binding: string;
-  sessionCondition?: ConditionalBatchCondition & { deadline?: number | undefined };
+  /** When the person last proved who they are, in epoch milliseconds. The issuer does not read it. */
+  signedInAt?: number;
+  stillSignedIn: StillSignedIn;
 };
 type Options = {
   issuer: string;
@@ -111,19 +117,30 @@ function drawUserCode({ alphabet, length }: { alphabet: string; length: number }
 type SessionIdentity = {
   subject: string;
   tenant: string;
-  sessionCondition?: Identity['sessionCondition'];
+  stillSignedIn?: StillSignedIn;
 };
 /** Copies a caller's session identity before anything awaits. */
 function snapshotIdentity<T extends SessionIdentity>(identity: T) {
-  const condition = identity.sessionCondition;
-  return {
-    ...identity,
-    sessionCondition: condition && {
-      key: condition.key,
-      expectedValue: condition.expectedValue?.slice() ?? null,
-      deadline: condition.deadline,
-    },
-  };
+  return { ...identity, stillSignedIn: identity.stillSignedIn?.bind(identity) };
+}
+/** An approval needs the second look, so leaving it out is an error rather than a skipped check. */
+function requireStillSignedIn(stillSignedIn: StillSignedIn | undefined): StillSignedIn {
+  if (typeof stillSignedIn !== 'function')
+    throw new TypeError('An approval needs identity.stillSignedIn');
+  return stillSignedIn;
+}
+/** Takes the second look, and discards what was written unless the session is still signed in. */
+async function lookAgain(
+  stillSignedIn: StillSignedIn,
+  discard: () => Promise<void>,
+): Promise<boolean> {
+  let live = false;
+  try {
+    live = await stillSignedIn();
+  } finally {
+    if (!live) await discard();
+  }
+  return live;
 }
 const lastUseWindow = 60_000;
 const random = () => randomBytes(32).toString('base64url');
@@ -527,14 +544,7 @@ function createHostedOAuth(configuration: Options) {
     const form = text === null ? null : parameters(text);
     const session = await options.identity.session(request);
     if (!form || !session) return error('invalid_request');
-    const identity = {
-      ...session,
-      sessionCondition: session.sessionCondition && {
-        key: session.sessionCondition.key,
-        expectedValue: session.sessionCondition.expectedValue?.slice() ?? null,
-        deadline: session.sessionCondition.deadline,
-      },
-    };
+    const identity = snapshotIdentity(session);
     const transaction = form.get('transaction') ?? '';
     const binding = {
       issuer: options.issuer,
@@ -551,28 +561,27 @@ function createHostedOAuth(configuration: Options) {
     if (pending.state) destination.searchParams.set('state', pending.state);
     destination.searchParams.set('iss', options.issuer);
     if (decision === 'deny') {
-      if (!(await options.store.denyConsent(transaction, binding, identity.sessionCondition)))
-        return error('invalid_request');
+      if (!(await options.store.denyConsent(transaction, binding))) return error('invalid_request');
       destination.searchParams.set('error', 'access_denied');
     } else if (decision === 'approve') {
       const principal = await authority(identity);
       if (!principal || pending.scopes.some((scope) => !principal.delegableScopes.includes(scope)))
         return error('access_denied', 403);
+      const stillSignedIn = requireStillSignedIn(identity.stillSignedIn);
       const code = random();
+      const grantId = randomUUID();
+      const discard = () => options.store.discardConsentApproval(grantId, code);
       if (
-        !(await options.store.approveConsent(
-          transaction,
-          binding,
-          {
-            grantId: randomUUID(),
-            code,
-            subject: identity.subject,
-            tenant: identity.tenant,
-            resource: pending.resource,
-            scopes: pending.scopes,
-          },
-          identity.sessionCondition,
-        ))
+        !(await options.store.approveConsent(transaction, binding, {
+          grantId,
+          code,
+          subject: identity.subject,
+          tenant: identity.tenant,
+          resource: pending.resource,
+          scopes: pending.scopes,
+        })) ||
+        !(await lookAgain(stillSignedIn, discard)) ||
+        !(await options.store.activateGrant(grantId))
       )
         return error('invalid_request');
       destination.searchParams.set('code', code);
@@ -973,15 +982,17 @@ function createHostedOAuth(configuration: Options) {
     };
   };
   /**
-   * Approves a code for the signed-in identity, creating its grant. The application's page must
+   * Approves a code for the signed-in identity, creating its grant. `identity.stillSignedIn` is
+   * required, and the device is told to keep waiting until it answers. The application's page must
    * protect this like any session action.
    */
   const approveDeviceCode = async (
     userCode: string,
-    identity: SessionIdentity,
+    identity: SessionIdentity & { stillSignedIn: StillSignedIn },
   ): Promise<'approved' | 'forbidden' | 'unavailable'> => {
     if (!device) return 'unavailable';
     const member = snapshotIdentity(identity);
+    const stillSignedIn = requireStillSignedIn(member.stillSignedIn);
     const principal = await authority(member);
     if (!principal) return 'forbidden';
     const code = await pendingDeviceCode(userCode);
@@ -991,20 +1002,19 @@ function createHostedOAuth(configuration: Options) {
       : code.scopes;
     if (!scopes.length || scopes.some((scope) => !principal.delegableScopes.includes(scope)))
       return 'forbidden';
-    const approved = await options.store.approveDeviceCode(
+    const server = { issuer: options.issuer, resource: options.resource };
+    const grantId = randomUUID();
+    const discard = () => options.store.discardDeviceApproval(userCode, grantId);
+    const written = await options.store.approveDeviceCode(
       userCode,
-      {
-        issuer: options.issuer,
-        resource: options.resource,
-        grantId: randomUUID(),
-        subject: member.subject,
-        tenant: member.tenant,
-        scopes,
-      },
+      { ...server, grantId, subject: member.subject, tenant: member.tenant, scopes },
       clock(),
-      member.sessionCondition,
     );
-    return approved ? 'approved' : 'unavailable';
+    if (!written || !(await lookAgain(stillSignedIn, discard))) return 'unavailable';
+    if (await options.store.activateDeviceApproval(userCode, grantId, server, clock()))
+      return 'approved';
+    await discard();
+    return 'unavailable';
   };
   /** Denies a code. An identity with no principal decides nothing. */
   const denyDeviceCode = async (
@@ -1018,7 +1028,6 @@ function createHostedOAuth(configuration: Options) {
       userCode,
       { issuer: options.issuer, resource: options.resource },
       clock(),
-      member.sessionCondition,
     );
     return denied ? 'denied' : 'unavailable';
   };

@@ -254,12 +254,12 @@ for (const width of WIDTHS) {
         const lineage = page.getByTestId('run-lineage');
         await expect(lineage.getByRole('listitem')).toHaveText([
           /^You$/,
-          /^Run Release notes, Mon, Nov 2, 10:45\sAM$/,
+          /^Run Release notes Mon, Nov 2, 10:45\sAM$/,
           /^This run$/,
         ]);
         await expect(lineage).not.toContainText('Schedule');
         // The current version, and the branch the person gave it (54p).
-        await expect(page.getByText('1.3.0, current version')).toBeVisible();
+        await expect(page.getByText(/1\.3\.0\s+Current version/)).toBeVisible();
         await expect(page.locator('[data-section="input-output"]')).toContainText(/Branch\s*main/);
         await expect(page.locator('[data-section="input-output"]')).toContainText('1 field');
         await expect(page.locator('[data-section="input-output"]')).not.toContainText(
@@ -366,7 +366,7 @@ for (const width of WIDTHS) {
 
         const header = page.locator('[data-run-header]');
         await expect(header).toContainText('Waiting');
-        await expect(header).toContainText('waiting for signal');
+        await expect(header).toContainText('Waiting for signal');
         // What it waits for, and nothing of its step (56g).
         await expect(header).not.toContainText('step 2 of 4');
         await expect(header).toContainText('notes-approved');

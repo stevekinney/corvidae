@@ -5,6 +5,7 @@
 export const appFixtureDeclarations = {
   'all-css': ['assertion'],
   'app-bar': ['assertion'],
+  'app-bar-title-wrap': ['assertion'],
   backdrop: ['assertion'],
   callout: ['assertion'],
   'checkbox-group': ['assertion'],
@@ -33,6 +34,9 @@ export const appFixtureDeclarations = {
   popover: ['assertion'],
   portal: ['assertion'],
   'pricing-card': ['assertion'],
+  'pricing-forms': ['assertion'],
+  'pricing-pending': ['assertion'],
+  'pricing-states': ['assertion'],
   'rtl-logical-insets': ['assertion'],
   section: ['assertion'],
   'section-heading': ['assertion'],

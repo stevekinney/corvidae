@@ -29,11 +29,13 @@ describe('the status line under an agent’s description', () => {
   test('says a chat waits on the person first, in amber, then the count, with no middle dot', () => {
     expect(agentStatusLine(usage(1, 1), { known: true, unavailable: false })).toEqual({
       tone: 'warning',
-      text: 'Waiting on you, 3 chats started by you',
+      text: 'Waiting on you',
+      chats: '3 chats started by you',
     });
     expect(agentStatusLine(usage(0, 2), { known: true, unavailable: false })).toEqual({
       tone: 'info',
-      text: 'Running, 3 chats started by you',
+      text: 'Running',
+      chats: '3 chats started by you',
     });
     expect(agentStatusLine(usage(0, 0), { known: true, unavailable: false })).toEqual({
       tone: null,
@@ -59,7 +61,8 @@ describe('the status line under an agent’s description', () => {
   test('says an agent a disabled plugin ships is unavailable, in a neutral tone, whatever its chats do', () => {
     expect(agentStatusLine(usage(1, 0, 1), { known: true, unavailable: true })).toEqual({
       tone: 'neutral',
-      text: 'Unavailable, 1 chat started by you',
+      text: 'Unavailable',
+      chats: '1 chat started by you',
     });
     expect(agentStatusLine(undefined, { known: false, unavailable: true })).toEqual({
       tone: 'neutral',

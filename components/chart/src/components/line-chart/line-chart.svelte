@@ -4,9 +4,13 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { isInsidePlot, PLOT_CLIP_BLEED } from '../../_internal/chart/chart-axis-range.ts';
+  import { ChartScrub } from '../../_internal/chart/chart-scrub.svelte.ts';
   import {
     assertValidNonNegativeInteger,
     chartPaletteColor,
+    chartResourceId,
     createCartesianModel,
     dataTableClass,
     formatDataTableCaption,
@@ -20,8 +24,18 @@
     createPointFocusRingGeometry,
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
+  import {
+    findLineEnd,
+    layoutEndLabels,
+    type EndLabelAnchor,
+  } from '../../_internal/chart/chart-end-labels.ts';
+  import { createHorizontalCategoryLabelLayout } from '../../_internal/chart/chart-layout.ts';
+  import { seriesDash } from '../../_internal/chart/chart-line-style.ts';
+  import ChartAnnotations from '../_internal/chart-annotations.svelte';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
+  import ChartEndLabels from '../_internal/chart-end-labels.svelte';
+  import ChartScrubber from '../_internal/chart-scrubber.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { LineChartProps } from './line-chart.types.ts';
@@ -43,6 +57,12 @@
     theme,
     tooltip = false,
     mark,
+    referenceLines,
+    markers,
+    interactionMode = 'point',
+    selectedX = $bindable(),
+    onSelectedXChange,
+    endLabelsVisible = false,
     class: customClassName,
     empty,
     loadingContent,
@@ -73,15 +93,25 @@
     return interaction.observeResize(rootElement);
   });
 
-  // With more than one series, each line after the first is drawn dashed in a distinct pattern,
-  // so two series differ by more than hue (colour-blind readers, greyscale prints). A single
-  // series stays solid.
-  const SERIES_DASH_PATTERNS = [undefined, '7 4', '2 4'] as const;
-  function lineDash(seriesId: string): string | undefined {
-    if (series.length < 2) return undefined;
-    const index = series.findIndex((candidate) => candidate.id === seriesId);
-    return SERIES_DASH_PATTERNS[index % SERIES_DASH_PATTERNS.length];
-  }
+  // End labels are drawn past the plot, so the model keeps room for the widest one.
+  const labelledSeries = $derived(series.filter((item) => !hiddenSeriesIds.includes(item.id)));
+  // Laid out over every series, so that hiding one moves neither the plot's edge nor the legend.
+  const endLabelLayout = $derived(
+    endLabelsVisible
+      ? createHorizontalCategoryLabelLayout(
+          series.map((item) => item.label),
+          interaction.measuredWidth,
+          { measureText, measurementElement: rootElement, measurementVersion },
+        )
+      : undefined,
+  );
+  // A shortened end label leaves the legend as the one place a reader can get the whole name.
+  const placedLegend = $derived(
+    legendPosition === 'none' &&
+      endLabelLayout?.labels.some((shown, index) => shown !== series[index]?.label)
+      ? 'top'
+      : legendPosition,
+  );
 
   const model = $derived(
     createCartesianModel({
@@ -96,14 +126,41 @@
       measureText,
       measurementElement: rootElement,
       measurementVersion,
+      referenceLines,
+      markers,
+      minimumEndMargin: endLabelLayout?.marginLeft,
     }),
   );
+  const scrubbing = $derived(interactionMode === 'scrub');
+  const scrub = new ChartScrub(() => ({
+    model,
+    series,
+    hiddenSeriesIds,
+    xAxis,
+    yAxis,
+    selectedX,
+    select: (value) => {
+      selectedX = value;
+      onSelectedXChange?.(value);
+    },
+  }));
   const keyboardEnabled = $derived(
-    model.targets.length > 0 && model.targets.length <= maximumInteractivePoints,
+    !scrubbing && model.targets.length > 0 && model.targets.length <= maximumInteractivePoints,
   );
+  const clipId = $derived(model.clipped ? chartResourceId(rootId, 'clip', 'plot') : undefined);
+  const clipPath = $derived(clipId ? `url(#${clipId})` : undefined);
+  const warnings = $derived.by(() => {
+    if (loading || model.empty) return '';
+    const selection = scrubbing ? scrub.selectionWarning : undefined;
+    return [...model.annotations.warnings, ...(selection ? [selection] : [])].join('\n');
+  });
+  $effect(() => {
+    if (!warnings) return;
+    for (const warning of warnings.split('\n')) devWarn(`[cinder/line-chart] ${warning}`);
+  });
   const hasDataTable = $derived(dataTableVisibility !== 'hidden');
   const guidanceId = $derived(
-    !keyboardEnabled && hasDataTable && model.targets.length > 0
+    !scrubbing && !keyboardEnabled && hasDataTable && model.targets.length > 0
       ? `${rootId}-table-guidance`
       : undefined,
   );
@@ -130,6 +187,26 @@
       : null,
   );
 
+  const endLabels = $derived.by(() => {
+    if (!endLabelLayout) return [];
+    const anchors: EndLabelAnchor[] = labelledSeries.flatMap((item) => {
+      // Read from the points the path is drawn from, so a label and its line cannot disagree.
+      const drawn = model.normalizedSeries.find((candidate) => candidate.id === item.id);
+      const end = drawn && findLineEnd(drawn.points, model.geometry);
+      if (!end) return [];
+      return [
+        {
+          seriesId: item.id,
+          label: endLabelLayout.labels[series.indexOf(item)] ?? item.label,
+          fullLabel: item.label,
+          color: drawn.color,
+          ...end,
+        },
+      ];
+    });
+    return layoutEndLabels(anchors, model.geometry.plotHeight);
+  });
+
   $effect(() => {
     assertValidNonNegativeInteger(
       'line-chart',
@@ -142,6 +219,9 @@
   $effect(() => {
     interaction.clearStaleTargets(loading, model.empty, model.targets);
   });
+
+  const sliderDrawn = $derived(scrubbing && !loading && !model.empty && scrub.positions.length > 0);
+  $effect(() => scrub.settle(sliderDrawn));
 
   function rememberKeyboardFocusModality(event: KeyboardEvent): void {
     if (
@@ -197,7 +277,7 @@
     <p id={descriptionId} class="cinder-line-chart__description">{description}</p>
   {/if}
 
-  {#if legendVisible(legendPosition, series.length) && legendPosition === 'top'}
+  {#if legendVisible(placedLegend, series.length) && placedLegend === 'top'}
     <div class="cinder-line-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
         {#if series.length === 1}
@@ -238,6 +318,16 @@
       {#if !loading && !model.empty}
         <title id="{rootId}-svg-title">{label}</title>
         <g transform={`translate(${model.geometry.marginLeft}, ${model.geometry.marginTop})`}>
+          {#if clipId}
+            <clipPath id={clipId}>
+              <rect
+                x={-PLOT_CLIP_BLEED}
+                y={-PLOT_CLIP_BLEED}
+                width={model.geometry.plotWidth + PLOT_CLIP_BLEED * 2}
+                height={model.geometry.plotHeight + PLOT_CLIP_BLEED * 2}
+              />
+            </clipPath>
+          {/if}
           {#each model.yTicks as tick, index (tick)}
             {const tickY = $derived(
               model.geometry.plotHeight -
@@ -270,7 +360,7 @@
               transform="rotate(-90)">{yAxis.label}</text
             >
           {/if}
-          {#each model.xTicks as tick (tick.label)}
+          {#each model.xTicks as tick (tick.key)}
             <text
               class="cinder-line-chart__tick-label"
               x={tick.x}
@@ -297,11 +387,21 @@
                   series.find((candidate) => candidate.id === item.id),
                 )}
                 {#if sourceSeries}
-                  {@render mark({
-                    series: sourceSeries,
-                    points: item.points,
-                    geometry: model.geometry,
-                  })}
+                  {#if clipPath}
+                    <g clip-path={clipPath}
+                      >{@render mark({
+                        series: sourceSeries,
+                        points: item.points,
+                        geometry: model.geometry,
+                      })}</g
+                    >
+                  {:else}
+                    {@render mark({
+                      series: sourceSeries,
+                      points: item.points,
+                      geometry: model.geometry,
+                    })}
+                  {/if}
                 {/if}
               {/if}
             {/each}
@@ -312,12 +412,13 @@
                   class="cinder-line-chart__line"
                   d={item.path}
                   stroke={item.color}
-                  stroke-dasharray={lineDash(item.id)}
+                  stroke-dasharray={seriesDash(series, item.id)}
+                  clip-path={clipPath}
                   aria-hidden="true"
                   data-cinder-series={item.id}
                 />
                 {#each item.points as point (point.x.key)}
-                  {#if point.y !== null}
+                  {#if point.y !== null && (!model.clipped || isInsidePlot({ x: point.pixelX, y: point.pixelY }, model.geometry))}
                     <circle
                       class="cinder-line-chart__point"
                       cx={point.pixelX}
@@ -343,7 +444,24 @@
               aria-hidden="true"
             />
           {/if}
-          {#if model.targets.length > 0}
+          {#if model.annotations.referenceLines.length > 0 || model.annotations.markers.length > 0}
+            <ChartAnnotations
+              annotations={model.annotations}
+              geometry={model.geometry}
+              {endLabels}
+              {measureText}
+              measurementElement={rootElement}
+              {measurementVersion}
+            />
+          {/if}
+          {#if endLabels.length > 0}
+            <ChartEndLabels labels={endLabels} />
+          {/if}
+          {#if scrubbing}
+            {#if scrub.positions.length > 0}
+              <ChartScrubber {scrub} geometry={model.geometry} {label} />
+            {/if}
+          {:else if model.targets.length > 0}
             <rect
               class="cinder-line-chart__hit-surface"
               role="presentation"
@@ -442,7 +560,8 @@
     {#if tooltip}
       <ChartTooltip
         id={`${rootId}-tooltip`}
-        target={interaction.activeTarget}
+        target={scrubbing ? undefined : interaction.activeTarget}
+        readout={sliderDrawn ? scrub.readout : undefined}
         geometry={model.geometry}
         targets={model.targets}
         content={tooltip}
@@ -461,20 +580,27 @@
       caption={formatDataTableCaption(
         dataTableCaption ?? label,
         model.tableRows.length,
-        model.targets.length,
+        model.dataPointCount,
       )}
       headers={['Series', xAxis?.label ?? 'Category', 'Value']}
-      rows={model.tableRows.map((row) => ({
-        id: row.id,
-        header: row.seriesLabel,
-        cells: [row.xLabel, row.valueLabel],
-      }))}
+      rows={[
+        ...model.tableRows.map((row) => ({
+          id: row.id,
+          header: row.seriesLabel,
+          cells: [row.xLabel, row.valueLabel],
+        })),
+        ...model.annotations.rows.map((row) => ({
+          id: row.id,
+          header: row.header,
+          cells: [row.xLabel, row.valueLabel],
+        })),
+      ]}
       visibilityClass={dataTableClass(dataTableVisibility)}
       describedBy={guidanceId}
     />
   {/if}
 
-  {#if legendVisible(legendPosition, series.length) && legendPosition === 'bottom'}
+  {#if legendVisible(placedLegend, series.length) && placedLegend === 'bottom'}
     <div class="cinder-line-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
         {#if series.length === 1}

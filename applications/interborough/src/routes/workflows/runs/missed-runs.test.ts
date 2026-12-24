@@ -81,7 +81,7 @@ describe('missedRunsOf', () => {
     expect(missed?.occurrences).toEqual(
       MISSES.map((miss) => miss.occurrence).toSorted((left, right) => right - left),
     );
-    expect(missed?.cadence.startsWith('every day at ')).toBe(true);
+    expect(missed?.cadence.startsWith('Every day at ')).toBe(true);
   });
 
   test('is nothing when the schedule has fired since every miss', () => {
@@ -110,7 +110,7 @@ describe('the words of the missed row', () => {
     expect(missedFacts(missed, label, true)).toEqual([
       'Schedule',
       'Assistant',
-      expect.stringMatching(/^every day at /),
+      expect.stringMatching(/^Every day at /),
     ]);
   });
 });

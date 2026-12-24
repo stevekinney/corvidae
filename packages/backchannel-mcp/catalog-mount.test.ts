@@ -83,6 +83,7 @@ test('mounts a hosted issuer and catalog in a Velveteen app', async () => {
         subject: role,
         tenant: 'team',
         binding: 'session',
+        stillSignedIn: async () => true,
       }),
       signIn: async () => new Response(null, { status: 401 }),
       principalForGrant: async ({ subject }) => ({
@@ -949,7 +950,12 @@ test('declares an application-enforced scope and checks it through the captured 
     defaultScopes: ['equipment:read'],
     scopeDescriptions: { 'equipment:read': 'Read equipment' },
     identity: {
-      session: async () => ({ subject: 'user', tenant: 'team', binding: 'session' }),
+      session: async () => ({
+        subject: 'user',
+        tenant: 'team',
+        binding: 'session',
+        stillSignedIn: async () => true,
+      }),
       signIn: async () => new Response(null, { status: 401 }),
       principalForGrant: async () => ({
         principal,
@@ -1116,7 +1122,12 @@ test('signs a command-line client in with the device grant', async () => {
       permittedScopes: ['events:receive'],
     },
     identity: {
-      session: async () => ({ subject: 'user', tenant: 'team', binding: 'session' }),
+      session: async () => ({
+        subject: 'user',
+        tenant: 'team',
+        binding: 'session',
+        stillSignedIn: async () => true,
+      }),
       signIn: async () => new Response(null, { status: 401 }),
       principalForGrant: async () => ({ principal, delegableScopes: ['events:receive'] }),
     },
@@ -1208,7 +1219,11 @@ test('signs a command-line client in with the device grant', async () => {
     expect(issued.status).toBe(200);
     const code = await issued.json();
     expect(
-      await captured!.approveDeviceCode!(code.user_code, { subject: 'user', tenant: 'team' }),
+      await captured!.approveDeviceCode!(code.user_code, {
+        subject: 'user',
+        tenant: 'team',
+        stillSignedIn: async () => true,
+      }),
     ).toBe('approved');
     const token = await form('/oauth/token', {
       grant_type: deviceGrant,

@@ -323,6 +323,14 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     message: 'We just shipped audit logs',
   },
   'pricing-comparison': { caption: 'Feature comparison of the Starter and Team plans' },
+  // A prompt reading "reason" and "planName", with nothing to press, offers no upgrade.
+  'upgrade-prompt': {
+    title: 'Exports are a Pro feature',
+    reason: 'Download every record as a spreadsheet.',
+    planName: 'Pro',
+    price: '$29 / month',
+    href: '#pricing',
+  },
   // A hero titled "Hero" with no description reads as a broken page, not a headline.
   hero: {
     title: 'Deploys you can take back',

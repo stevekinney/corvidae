@@ -54,6 +54,8 @@ export type HostConnectionsOptions = {
   readonly contributorsOf: Bureau['contributorsOf'];
   /** Everyone who shaped the earlier messages of the chat a run sends. */
   readonly contributorsOfContext: Bureau['contributorsOfContext'];
+  /** Keeps with a run why it was refused the plan (COR-3502). */
+  readonly recordRunRefusal: Bureau['recordRunRefusal'];
   /** The plan, which is built with {@link HostConnections.planOptions}. */
   readonly plan: () => ChatgptPlan;
 };
@@ -122,8 +124,11 @@ export function createHostConnections(options: HostConnectionsOptions) {
           refusalMessage: async (runId: string | undefined) => {
             const owner = runId === undefined ? undefined : await runOwner(runId);
             // Only one who may use the plan is told why their run may not: to anyone else it is
-            // not theirs to know of.
-            return (await access.mayUse(planId, owner)) ? PLAN_NOT_FOR_THIS_RUN : undefined;
+            // not theirs to know of. So is the reason kept with the run (COR-3502), for a run
+            // that says nothing where it was started.
+            if (runId === undefined || !(await access.mayUse(planId, owner))) return undefined;
+            options.recordRunRefusal(runId, 'plan-not-for-this-run');
+            return PLAN_NOT_FOR_THIS_RUN;
           },
         }
       : {}),
@@ -169,6 +174,13 @@ export function createHostConnections(options: HostConnectionsOptions) {
       const actor = principal.method === 'unauthenticated' ? undefined : principal.workspace;
       return (await mayRead(actor)) ? undefined : planRow;
     },
+    /**
+     * Who may be told why a run was refused the plan (COR-3502): whoever may use it now. A home
+     * with one person records no such reason.
+     */
+    readsRunRefusals: async (principal: Principal) =>
+      shared &&
+      (await mayRead(principal.method === 'unauthenticated' ? undefined : principal.workspace)),
     /** The same, for Bureau's own lookups, which know only whom they act for. */
     hiddenModelsOfOwner: async (owner: string) => {
       if (!shared || (await ownerMayUse(owner))) return undefined;

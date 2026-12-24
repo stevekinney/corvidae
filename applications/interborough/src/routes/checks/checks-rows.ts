@@ -138,23 +138,41 @@ export function scoreText(score: number): string {
 }
 
 /**
- * The facts on line two of a row, in order: the kind word, the agent's name (left out when the row
- * has none), and for a scorer its score. The version is not drawn: nearly every row would repeat
- * it, so the row's tooltip says it (`checkVersion`).
+ * The facts on line two of a row, in order: the kind word, the goal or the run it judged by name
+ * (left out when no name is known, never said as an identifier), the agent's name (left out when
+ * the row has none), and for a scorer its score. The version is not drawn: nearly every row would
+ * repeat it, so the row's tooltip says it (`checkVersion`).
  *
  * @param agentLabel - The name an agent goes by, from its identifier.
+ * @param subject - What the check judged, by name, from `checkSubject`.
  */
 export function checkFacts(
   row: Pick<CheckRow, 'kind' | 'agentName' | 'score'>,
   agentLabel: (agentName: string) => string,
+  subject?: string,
 ): readonly string[] {
   return [
     CHECKS_COPY.kindWords[row.kind],
+    ...(subject === undefined ? [] : [subject]),
     ...(row.agentName === null ? [] : [agentLabel(row.agentName)]),
     ...(row.kind === 'scorer.recorded' && row.score !== null
       ? [CHECKS_COPY.score(scoreText(row.score))]
       : []),
   ];
+}
+
+/**
+ * What a check judged, by name: its goal's when it judged a goal, else its run's title, which for a
+ * chat's run is the chat's. `undefined` when the lists read do not hold it.
+ */
+export function checkSubject(
+  row: Pick<CheckRow, 'goalRunId' | 'runId'>,
+  names: {
+    readonly goals: ReadonlyMap<string, string>;
+    readonly runs: ReadonlyMap<string, string>;
+  },
+): string | undefined {
+  return row.goalRunId === null ? names.runs.get(row.runId) : names.goals.get(row.goalRunId);
 }
 
 /** The version a check's id carries, in words ("version 3"), or `undefined` when it has none. */

@@ -15,6 +15,7 @@
     footer,
     more,
     children,
+    divided = true,
     onItemAdd,
     action,
     method = 'post',
@@ -46,7 +47,12 @@
   {#if header}
     <p id={headerId} class="cinder-grouped-list__header cinder-group-label">{header}</p>
   {/if}
-  <ul {...rest} class="cinder-grouped-list__group" aria-labelledby={header ? headerId : undefined}>
+  <ul
+    {...rest}
+    class="cinder-grouped-list__group"
+    data-cinder-divided={divided ? undefined : 'false'}
+    aria-labelledby={header ? headerId : undefined}
+  >
     {#if onItemAdd !== undefined || action !== undefined}
       <li class="cinder-grouped-list__add">
         <form class="cinder-grouped-list__add-form" {action} {method} onsubmit={submit}>
