@@ -10,8 +10,6 @@
 - `DataList` keeps focus on a row it moves, gives it to a row whose focused control goes, and gives it to the list when the focused row is taken out.
 - A held Enter or Space that reaches a menu button focus was handed to does not open the menu.
 
-> > > > > > > origin/main
-
 ## 0.41.0
 
 - New `--cinder-reading-*` tokens set long text for reading: seven roles, each with a size, line height, weight and letter spacing, and `--cinder-reading-measure`, a line of about 68 letters. The theme builder edits them.
