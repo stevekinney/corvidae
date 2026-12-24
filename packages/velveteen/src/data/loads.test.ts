@@ -401,9 +401,9 @@ test("a component starts importing before the universal modules arrive, and its 
 
 test("malformed error page stylesheets are rejected before they reach the document", () => {
   for (const errorStylesheets of [{}, [1], [[1]]])
-    expect(() =>
-      assertPayload({ ...payload(), errorStylesheets } as unknown),
-    ).toThrow("Invalid page payload");
+    expect(() => assertPayload({ ...payload(), errorStylesheets })).toThrow(
+      "Invalid page payload",
+    );
   expect(() =>
     assertPayload({ ...payload(), errorStylesheets: [null, ["/a.css"]] }),
   ).not.toThrow();

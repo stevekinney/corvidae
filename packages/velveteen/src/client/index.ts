@@ -172,10 +172,14 @@ export async function startClient(
           const next = await resolveBranch(registry, failed, expected.loads);
           // A missing sheet leaves the error page unstyled, never unshown. The first navigation
           // aborts the initial controller, so these sheets load under a signal of their own.
-          await ensureStylesheets(
-            failed.stylesheets,
-            new AbortController().signal,
-          ).catch(report);
+          try {
+            await ensureStylesheets(
+              failed.stylesheets,
+              new AbortController().signal,
+            );
+          } catch (sheetError) {
+            report(sheetError);
+          }
           if (!disposed && state.page === expected) {
             page = next;
             state.page = next;
